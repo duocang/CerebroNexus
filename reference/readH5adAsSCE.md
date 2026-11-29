@@ -20,7 +20,8 @@ readH5adAsSCE(
   extra_modalities = NULL,
   verbose = FALSE,
   .root = NULL,
-  .stream_x = FALSE
+  .stream_x = FALSE,
+  .metadata_only = FALSE
 )
 ```
 
@@ -95,6 +96,13 @@ readH5adAsSCE(
   Internal: do not read an X with more than 2^31 - 1 non-zero values,
   describe it for streaming (see
   [`convertH5adToCerebro`](https://www.mheming.com/CerebroNexus/reference/convertH5adToCerebro.md)).
+
+- .metadata_only:
+
+  Internal: read cells, genes, metadata and embeddings but no matrix
+  values; empty matrices stand in for them and what `convertSCEToSeurat`
+  needs from them is recorded in `metadata(sce)$.cerebro_deferred_h5ad`
+  (used by the Builder for large files). Leave `FALSE`.
 
 ## Value
 
@@ -187,23 +195,23 @@ convertSCEToCerebro(
   assay = "X",
   groups = "sample"
 )
-#> [20:54:04] Calculating most expressed genes and mean expression for each group...
-#> [20:54:04] Processing group: sample
-#> [20:54:04] Most expressed genes and mean expression calculation completed.
-#> [20:54:04] expression_matrix_mode = "auto": 1,000 cells, so "embedded".
-#> [20:54:04] Initializing Cerebro object...
-#> [20:54:04] Adding expression data (embedded)...
-#> [20:54:04] Collecting available meta data...
-#> [20:54:04] Extracting all meta data columns...
-#> [20:54:04] Extracting dimensional reductions...
-#> [20:54:04] Will export the following dimensional reductions: UMAP
-#> [20:54:04] Extracting tables of most expressed genes...
-#> [20:54:04] Extracting tables of mean expression...
-#> [20:54:04] Extracting marker genes table...
-#> [20:54:04] No trajectories to extract...
-#> [20:54:04] Overview of Cerebro object:
+#> [22:00:18] Calculating most expressed genes and mean expression for each group...
+#> [22:00:18] Processing group: sample
+#> [22:00:18] Most expressed genes and mean expression calculation completed.
+#> [22:00:18] expression_matrix_mode = "auto": 1,000 cells, so "embedded".
+#> [22:00:18] Initializing Cerebro object...
+#> [22:00:18] Adding expression data (embedded)...
+#> [22:00:18] Collecting available meta data...
+#> [22:00:18] Extracting all meta data columns...
+#> [22:00:18] Extracting dimensional reductions...
+#> [22:00:18] Will export the following dimensional reductions: UMAP
+#> [22:00:18] Extracting tables of most expressed genes...
+#> [22:00:18] Extracting tables of mean expression...
+#> [22:00:18] Extracting marker genes table...
+#> [22:00:18] No trajectories to extract...
+#> [22:00:18] Overview of Cerebro object:
 #> class: Cerebro
-#> exporter package version: 8.5.6
+#> exporter package version: 8.5.7
 #> experiment name: SingleCellExperiment
 #> organism: Human
 #> date of analysis: 
@@ -223,8 +231,8 @@ convertSCEToCerebro(
 #> Immune repertoire:
 #> HLA typing: none
 #> Spatial data:
-#> [20:54:04] Saving Cerebro object to: /tmp/nix-shell-4210-2138992539/Rtmp68fH5s/output/cerebro_SingleCellExperiment.crb
-#> [20:54:04] Done!
+#> [22:00:18] Saving Cerebro object to: /tmp/nix-shell-4237-1387945396/RtmpEsjST2/output/cerebro_SingleCellExperiment.crb
+#> [22:00:18] Done!
 #> Successfully exported: cerebro_SingleCellExperiment.crb
 # }
 ```
