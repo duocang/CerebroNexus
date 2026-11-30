@@ -64,7 +64,11 @@
 ## when the package is installed so a fresh installation with an empty user
 ## cache directory serves the pre-rendered UI and bundled JS/CSS immediately.
 .writeViewerDocument <- function(package_dir) {
-  package_dir_norm <- normalizePath(package_dir, winslash = "/", mustWork = TRUE)
+  package_dir_norm <- normalizePath(
+    package_dir,
+    winslash = "/",
+    mustWork = TRUE
+  )
   out_dir <- file.path(package_dir_norm, "viewer-document")
   dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
   version <- as.character(read.dcf(
@@ -90,7 +94,10 @@
     cerebro_root = package_dir_norm
   )
   source(file.path(package_dir_norm, "viewer/ui_cache.R"), local = env)
-  source(file.path(package_dir_norm, "viewer/core/kept_document.R"), local = env)
+  source(
+    file.path(package_dir_norm, "viewer/core/kept_document.R"),
+    local = env
+  )
   source(file.path(package_dir_norm, "viewer/shiny_UI.R"), local = env)
   ui_obj <- env$ui
   relativize <- function(paths) {
@@ -104,7 +111,10 @@
       "__CEREBRO_PACKAGE_DIR__",
       ifelse(
         startsWith(normed, prefix),
-        paste0("__CEREBRO_PACKAGE_DIR__/", substring(normed, nchar(prefix) + 1L)),
+        paste0(
+          "__CEREBRO_PACKAGE_DIR__/",
+          substring(normed, nchar(prefix) + 1L)
+        ),
         normed
       )
     )

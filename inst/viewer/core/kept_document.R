@@ -492,13 +492,18 @@ viewerDocumentRestore <- function(
   if (from_installed && is.list(kept)) {
     if (
       !identical(kept$r_version, R.version.string) ||
-        (!is.null(version) && !identical(kept$version, as.character(version))) ||
+        (!is.null(version) &&
+          !identical(kept$version, as.character(version))) ||
         !identical(kept$transport, viewerDocumentTransport(FALSE))
     ) {
       return(NULL)
     }
     if (is.character(resource_paths) && length(resource_paths)) {
-      root_norm <- normalizePath(installed_root, winslash = "/", mustWork = FALSE)
+      root_norm <- normalizePath(
+        installed_root,
+        winslash = "/",
+        mustWork = FALSE
+      )
       resource_paths <- stats::setNames(
         sub("^__CEREBRO_PACKAGE_DIR__", root_norm, unname(resource_paths)),
         names(resource_paths)
