@@ -2162,8 +2162,26 @@ spatial_grid_stream_split <- function(
     function(panel) as.integer(panel$count),
     0L
   )
+  ## Sections whose positions come from a Viewer Pack file carry none here,
+  ## and a frame with such sections always streams: its first message names
+  ## the files.
+  from_file <- vapply(
+    panels[section_at],
+    function(panel) is.list(panel$geometry_resource),
+    logical(1)
+  )
   dots <- list(...)
   if (
+    is.null(dots$first) &&
+      all(from_file) &&
+      length(section_at) <= 12L &&
+      n <= 1e6
+  ) {
+    ## Compact Pack-backed grids (e.g. CosMx 8 sections, 800k cells) carry no
+    ## coordinates over WebSocket; send all visible sections in one batch
+    ## instead of splitting across two event-loop turns and draw passes.
+    dots$first <- n
+  } else if (
     is.null(dots$first) &&
       n < spatial_grid_stream_min &&
       length(section_at) >= spatial_grid_stream_min_sections
@@ -2176,14 +2194,6 @@ spatial_grid_stream_split <- function(
   batches <- do.call(
     spatial_grid_stream_batches,
     c(list(counts = counts, order = match(shown, sections)), dots)
-  )
-  ## Sections whose positions come from a Viewer Pack file carry none here,
-  ## and a frame with such sections always streams: its first message names
-  ## the files.
-  from_file <- vapply(
-    panels[section_at],
-    function(panel) is.list(panel$geometry_resource),
-    logical(1)
   )
   if (length(batches) < 2L && !any(from_file)) {
     return(NULL)

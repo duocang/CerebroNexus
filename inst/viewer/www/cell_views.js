@@ -1506,7 +1506,7 @@
     }
     drawQueueFrame = 0;
   }
-  var TIME_SLICE_POINTS_THRESHOLD = 500000;
+  var TIME_SLICE_POINTS_THRESHOLD = 1500000;
   function totalQueuePoints(list) {
     var total = 0, fallback = (D && D.n) || 0;
     for (var i = 0; i < list.length; i++) {
