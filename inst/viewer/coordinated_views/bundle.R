@@ -810,8 +810,17 @@ cv_build_groups <- function(crb, md, colors_fn, only = NULL) {
     if (!length(lev)) {
       next
     }
+    codes <- if (is.factor(v)) {
+      if (identical(levels(v), lev)) {
+        as.integer(v) - 1L
+      } else {
+        (match(levels(v), lev) - 1L)[as.integer(v)]
+      }
+    } else {
+      match(as.character(v), lev) - 1L
+    }
     groups[[g]] <- cv_group(
-      match(as.character(v), lev) - 1L,
+      codes,
       lev,
       colors_fn(g, lev)
     )
