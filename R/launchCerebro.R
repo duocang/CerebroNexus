@@ -506,7 +506,9 @@ launchCerebro <- function(
       ) {
         viewer_document <- viewerDocumentRestore(
           viewer_document_key(),
-          start_tab = viewerStartTab(Cerebro.options)
+          start_tab = viewerStartTab(Cerebro.options),
+          installed_root = Cerebro.options[["cerebro_root"]],
+          version = Cerebro.options[["cerebro_version"]]
         )
         viewer_document_capture <- is.null(viewer_document)
       }

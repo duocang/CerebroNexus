@@ -60,6 +60,104 @@
   invisible(out)
 }
 
+## Write viewer-document/default.ui.rds and viewer-document/default.document.rds
+## when the package is installed so a fresh installation with an empty user
+## cache directory serves the pre-rendered UI and bundled JS/CSS immediately.
+.writeViewerDocument <- function(package_dir) {
+  package_dir_norm <- normalizePath(package_dir, winslash = "/", mustWork = TRUE)
+  out_dir <- file.path(package_dir_norm, "viewer-document")
+  dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
+  version <- as.character(read.dcf(
+    file.path(package_dir_norm, "DESCRIPTION"),
+    "Version"
+  )[[1L]])
+  old_opt <- options(CerebroNexus.ui_cache = FALSE)
+  on.exit(options(old_opt), add = TRUE)
+  before_paths <- names(shiny::resourcePaths())
+  on.exit(
+    {
+      added <- setdiff(names(shiny::resourcePaths()), before_paths)
+      for (p in added) {
+        try(shiny::removeResourcePath(p), silent = TRUE)
+      }
+    },
+    add = TRUE
+  )
+  env <- new.env(parent = environment())
+  env$Cerebro.options <- list(
+    mode = "closed",
+    cerebro_version = version,
+    cerebro_root = package_dir_norm
+  )
+  source(file.path(package_dir_norm, "viewer/ui_cache.R"), local = env)
+  source(file.path(package_dir_norm, "viewer/core/kept_document.R"), local = env)
+  source(file.path(package_dir_norm, "viewer/shiny_UI.R"), local = env)
+  ui_obj <- env$ui
+  relativize <- function(paths) {
+    if (!length(paths)) {
+      return(paths)
+    }
+    normed <- normalizePath(unname(paths), winslash = "/", mustWork = FALSE)
+    prefix <- paste0(package_dir_norm, "/")
+    rel <- ifelse(
+      normed == package_dir_norm,
+      "__CEREBRO_PACKAGE_DIR__",
+      ifelse(
+        startsWith(normed, prefix),
+        paste0("__CEREBRO_PACKAGE_DIR__/", substring(normed, nchar(prefix) + 1L)),
+        normed
+      )
+    )
+    stats::setNames(rel, names(paths))
+  }
+  ui_res_paths <- env$viewerUiCacheResourcePaths()
+  saveRDS(
+    list(
+      ui = ui_obj,
+      packages = env$viewerUiCachePackages(ui_obj, ui_res_paths),
+      resource_paths = relativize(ui_res_paths),
+      r_version = R.version.string,
+      version = version,
+      www_prefix = "cerebro_www"
+    ),
+    file.path(out_dir, "default.ui.rds"),
+    compress = FALSE
+  )
+  app <- shiny::shinyApp(ui_obj, function(input, output, session) {})
+  resp <- app$httpHandler(list(
+    REQUEST_METHOD = "GET",
+    PATH_INFO = "/",
+    QUERY_STRING = ""
+  ))
+  if (is.null(resp) || !identical(as.integer(resp$status), 200L)) {
+    return(invisible(NULL))
+  }
+  html <- if (is.raw(resp$content)) {
+    resp$content
+  } else {
+    charToRaw(enc2utf8(paste(as.character(resp$content), collapse = "\n")))
+  }
+  doc_res_paths <- env$viewerDocumentResourcePaths()
+  saveRDS(
+    list(
+      html = html,
+      bundle = tryCatch(
+        env$viewerDocumentBundle(html, doc_res_paths),
+        error = function(error) NULL
+      ),
+      resource_paths = relativize(doc_res_paths),
+      packages = env$viewerUiCachePackageTable(unname(doc_res_paths)),
+      r_version = R.version.string,
+      version = version,
+      www_prefix = "cerebro_www",
+      transport = env$viewerDocumentTransport(FALSE)
+    ),
+    file.path(out_dir, "default.document.rds"),
+    compress = FALSE
+  )
+  invisible(out_dir)
+}
+
 ## R CMD INSTALL evaluates this file after copying inst/ into R_PACKAGE_DIR.
 ## Without the byte code the Viewer runs as before, so a failure only warns.
 local({
@@ -74,6 +172,16 @@ local({
       error = function(error) {
         warning(
           "Viewer byte code was not written: ",
+          conditionMessage(error),
+          call. = FALSE
+        )
+      }
+    )
+    tryCatch(
+      .writeViewerDocument(package_dir),
+      error = function(error) {
+        warning(
+          "Viewer pre-rendered document was not written: ",
           conditionMessage(error),
           call. = FALSE
         )
