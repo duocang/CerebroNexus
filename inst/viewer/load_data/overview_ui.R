@@ -205,7 +205,8 @@ viewerOverviewUI <- function(
                 "load_data_annotation",
                 "Group by",
                 choices = names(annotations),
-                width = "100%"
+                width = "100%",
+                selectize = FALSE
               ),
               htmltools::tagAppendChild(
                 shiny::uiOutput("load_data_annotation_plot"),

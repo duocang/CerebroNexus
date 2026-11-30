@@ -549,16 +549,17 @@ spatial_projection_update_plot <- function(input) {
         label
       ]] %||%
         list()
-      panel_coordinates <- coordinates[cells, , drop = FALSE]
       extent <- plot_parameters[["roi_extents"]][[label]]
-      if (
+      panel_coordinates <- if (
         identical(plot_parameters[["roi_mode"]], "separate") &&
           is.list(extent) &&
           length(extent$x) == 2L &&
           length(extent$y) == 2L &&
           all(is.finite(c(extent$x, extent$y)))
       ) {
-        panel_coordinates <- data.frame(x = extent$x, y = extent$y)
+        data.frame(x = extent$x, y = extent$y)
+      } else {
+        coordinates[cells, , drop = FALSE]
       }
       utils::modifyList(
         list(
