@@ -1,5 +1,34 @@
 # Changelog
 
+## CerebroNexus 8.5.10
+
+- **[`getMarkerGenes()`](https://www.mheming.com/CerebroNexus/reference/getMarkerGenes.md)
+  marks cell-surface genes again, without internet access.** With
+  `organism = "hg"` or `"mm"` it asked Ensembl BioMart for the genes of
+  the Gene Ontology term “cell surface” (<GO:0009986>) on every call.
+  Ensembl retired BioMart on its main site in 2026, and the address now
+  redirects to an archive that often does not answer, so each call (and
+  each Builder build of human or mouse data) waited through three
+  timeouts and the `on_cell_surface` column was left out of the marker
+  tables. The two lists (683 human, 668 mouse genes) now ship with the
+  package, taken once from Ensembl release 115 by
+  `data-raw/build_cell_surface_genes.R`. `biomaRt` is no longer a
+  suggested package.
+
+## CerebroNexus 8.5.9
+
+- **[`getEnrichedPathways()`](https://www.mheming.com/CerebroNexus/reference/getEnrichedPathways.md)
+  queries current Enrichr libraries by default.** The defaults were GO
+  2018, KEGG, WikiPathways, Reactome and Panther 2016; Enrichr no longer
+  lists the 2018 GO libraries or Reactome 2016. They are now
+  `GO_Biological_Process_2026`, `GO_Cellular_Component_2026`,
+  `GO_Molecular_Function_2026`, `KEGG_2026`, `Reactome_Pathways_2024`,
+  `WikiPathways_2024_Human` and `MSigDB_Hallmark_2020`, plus
+  `Human_Gene_Atlas` and `Mouse_Gene_Atlas` as before. Panther has no
+  newer library and is dropped. For mouse data, pass
+  `WikiPathways_2024_Mouse` in `databases`. The old libraries can still
+  be passed by name.
+
 ## CerebroNexus 8.5.8
 
 - **An exported App without CerebroNexus installed draws a Group with
