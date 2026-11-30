@@ -821,19 +821,35 @@ viewerPublishChanged <- function(state, value) {
 ## in `input` separates "not yet bound" from "none". A default that cannot be
 ## computed (data not read yet, a table that fails to read) is no value: the
 ## output that reads the data shows the error, not the session.
+##
+## The value is kept up to date only once something has read it. Until then
+## its observer stays suspended: a page that was never opened does not work
+## out its controls' defaults again on every switch of data set (34 controls
+## on Data info cost 50-70 ms a switch). The first read takes the value at
+## once, so it does not wait for the observer.
 viewerControlValue <- function(input, id, default) {
   value <- shiny::reactiveVal(NULL)
-  shiny::observe(
-    {
-      current <- input[[id]]
-      if (is.null(current) && !id %in% shiny::isolate(names(input))) {
-        current <- tryCatch(default(), error = function(error) NULL)
-      }
-      viewerPublishChanged(value, current)
-    },
-    priority = 1000
+  current_value <- function() {
+    current <- input[[id]]
+    if (is.null(current) && !id %in% shiny::isolate(names(input))) {
+      current <- tryCatch(default(), error = function(error) NULL)
+    }
+    current
+  }
+  observer <- shiny::observe(
+    viewerPublishChanged(value, current_value()),
+    priority = 1000,
+    suspended = TRUE
   )
-  value
+  started <- FALSE
+  function() {
+    if (!started) {
+      started <<- TRUE
+      viewerPublishChanged(value, shiny::isolate(current_value()))
+      observer$resume()
+    }
+    value()
+  }
 }
 
 ## An output whose package is loaded when the output first renders, not when
