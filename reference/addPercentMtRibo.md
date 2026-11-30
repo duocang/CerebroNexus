@@ -48,7 +48,7 @@ pbmc <- addPercentMtRibo(
   organism = 'hg',
   gene_nomenclature = 'name'
 )
-#> [18:06:08] No mitochondrial genes found in data set.
-#> [18:06:08] Calculate percentage of 1 ribosomal transcript(s) present in the data set...
+#> [23:22:25] No mitochondrial genes found in data set.
+#> [23:22:25] Calculate percentage of 1 ribosomal transcript(s) present in the data set...
 # }
 ```
