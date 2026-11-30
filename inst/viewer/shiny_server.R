@@ -2738,10 +2738,14 @@ server <- function(input, output, session) {
       }
       length(result) > 0
     })
+    last_shown <- NULL
     observe({
-      should_show <- show_reactive()
-      viewer_page_available[[tab_name]] <- isTRUE(should_show)
-      shinyjs::toggle(id = item_id, condition = should_show)
+      should_show <- isTRUE(show_reactive())
+      viewer_page_available[[tab_name]] <- should_show
+      if (!identical(last_shown, should_show)) {
+        last_shown <<- should_show
+        shinyjs::toggle(id = item_id, condition = should_show)
+      }
       if (
         !isTRUE(should_show) && identical(isolate(input[["sidebar"]]), tab_name)
       ) {
