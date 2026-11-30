@@ -70,12 +70,32 @@ viewerDatasetOverview <- function(
     distinct <- distinct[by_name]
     tally <- tally[by_name]
     by_size <- order(tally, decreasing = TRUE)
+    group_levels <- if (column %in% groups) {
+      lv <- safely(as.character(object$getGroupLevels(column)))
+      if (is.character(lv) && length(lv) > 0L) lv else NULL
+    } else {
+      NULL
+    }
+    stored_colors <- if (!is.null(group_levels)) {
+      stored <- safely(object$technical_info[["group_colors"]][[column]])
+      if (is.character(stored) && !is.null(names(stored))) {
+        stored <- stored[intersect(group_levels, names(stored))]
+        stored <- stored[grepl("^#[0-9A-Fa-f]{6}$", stored)]
+        if (length(stored)) stored else NULL
+      } else {
+        NULL
+      }
+    } else {
+      NULL
+    }
     list(
       column = column,
       levels = length(distinct),
       total = sum(tally),
       missing = missing,
-      counts = stats::setNames(as.numeric(tally[by_size]), distinct[by_size])
+      counts = stats::setNames(as.numeric(tally[by_size]), distinct[by_size]),
+      group_levels = group_levels,
+      stored_colors = stored_colors
     )
   }
   sample <- if (!is.null(sample_column)) summarize(sample_column) else NULL
