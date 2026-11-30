@@ -3,6 +3,11 @@
 viewer_local_access_fixture <- function(...) {
   app <- launchCerebro(...)
   env <- environment(app$serverFuncSource())
+  ## The page below stands in for the Viewer's: a kept page (also the one an
+  ## installed package brings, viewer-document/) would be sent instead of it.
+  ## Start as with nothing kept; tests that want a kept page set one.
+  env$viewer_document <- NULL
+  env$viewer_document_capture <- TRUE
   env$prepared_count <- 0L
   env$viewer_prepare_ui <- function() {
     env$ui <- shiny::fluidPage(
