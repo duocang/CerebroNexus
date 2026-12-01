@@ -341,7 +341,7 @@ hla_color_meta_cols <- reactive({
 HLA_MAX_COLOR_LEVELS <- 24L
 
 ## ---- Level count of each declared grouping, as the receptors see it ----- ##
-hla_color_col_levels <- reactive({
+hla_color_col_levels <- function() {
   cols <- hla_color_meta_cols()
   first <- hla_first_frame()
   if (!is.null(first)) {
@@ -362,7 +362,7 @@ hla_color_col_levels <- reactive({
     },
     integer(1)
   )
-})
+}
 
 ## ---- Colour columns that can actually be read -------------------------- ##
 ## A grouping with a level per donor (`sample` in the 100-donor bulk cohort)
@@ -397,17 +397,13 @@ hla_color_cols_dropped <- reactive({
 ## would fuse receptors the source counts as distinct and double-count a donor
 ## across them. The .crb declares this in `technical_info$receptor_key`;
 ## "v_gene+cdr3" makes split-by-V the default. The user can still override.
-hla_source_keys_on_v <- reactive({
-  ti <- tryCatch(data_set()$technical_info, error = function(e) NULL)
-  is.list(ti) && identical(ti$receptor_key, "v_gene+cdr3")
-})
-
 hla_by_v_default <- reactive({
   first <- hla_first_frame()
   if (!is.null(first)) {
     return(isTRUE(first$by_v))
   }
-  isTRUE(hla_source_keys_on_v())
+  ti <- tryCatch(data_set()$technical_info, error = function(e) NULL)
+  is.list(ti) && identical(ti$receptor_key, "v_gene+cdr3")
 })
 
 ## ---- Default minimum motif size --------------------------------------- ##
@@ -669,14 +665,14 @@ hla_celltype_col <- reactive({
 ## The Class I / Class II scope filters cells by the lineage read off this
 ## column, so an inferred one is a guess that changes what the page analyses. It
 ## must say so in the UI rather than read as a stated fact.
-hla_celltype_col_declared <- reactive({
+hla_celltype_col_declared <- function() {
   cols <- hla_available_cols()
   declared <- tryCatch(
     data_set()$technical_info$lineage_column,
     error = function(e) NULL
   )
   is.character(declared) && length(declared) >= 1 && declared[1] %in% cols
-})
+}
 
 ## ---- Parsed segments for the active chain (+ per-cell MHC context) ----- ##
 hla_segments_fallback <- reactive({

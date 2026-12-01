@@ -641,7 +641,7 @@ ir_chain_groupBy <- local({
 })
 
 ## ---- Resolve chain: for functions that don't accept "both" ------------ ##
-specific_chain <- reactive({
+specific_chain <- function() {
   ch <- ir_chain_groupBy()$chain
   if (is.null(ch) || ch == "both") {
     chains <- ir_encoded()$chains
@@ -654,7 +654,7 @@ specific_chain <- reactive({
     return("TRB")
   }
   ch
-})
+}
 
 
 ##----------------------------------------------------------------------------##

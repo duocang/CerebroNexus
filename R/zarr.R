@@ -797,14 +797,13 @@
     flat <- as.numeric(flat)
   }
   inner <- list(version = 3L, meta = list(codecs = config$codecs))
-  grid <- as.matrix(expand.grid(lapply(counts, function(c) seq_len(c) - 1L)))
-  ## the index lists the inner chunks in C order; expand.grid varies the first
-  ## dimension fastest, so reorder to C order
-  grid <- grid[
-    do.call(order, unname(as.list(as.data.frame(grid)))),
-    ,
-    drop = FALSE
-  ]
+  ## the index lists the inner chunks in C order; expand.grid varies its first
+  ## argument fastest, so expanding the dimensions in reverse and flipping the
+  ## columns back yields C order directly, without sorting
+  grid <- as.matrix(expand.grid(lapply(rev(counts), function(c) {
+    seq_len(c) - 1L
+  })))
+  grid <- unname(grid[, rev(seq_along(counts)), drop = FALSE])
   for (k in seq_len(n)) {
     if (sizes[[k]] == 0 || offsets[[k]] >= missing_marker) {
       next
