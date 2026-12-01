@@ -431,7 +431,7 @@
       }
     }
   }
-  table_index <- viewerExtraMaterialTableIndex(
+  table_index <- .viewerContentContract()$viewerExtraMaterialTableIndex(
     extra_material$table_index,
     as.character(names(export$getExtraMaterial()$tables))
   )

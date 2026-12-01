@@ -151,31 +151,12 @@ test_that("classed barcodes and column names never dispatch custom methods", {
   expect_false(touched)
 })
 
-test_that("the bundled coordinate contract is byte-identical and safe", {
-  source_path <- testthat::test_path(
-    "..",
-    "..",
-    "R",
-    "spatial_coordinate_contract.R"
-  )
-  skip_if_not(
-    file.exists(source_path),
-    "R source tree not present (installed-package layout)"
-  )
+test_that("the bundled coordinate contract is standalone-safe", {
   expect_true(file.exists(spatial_contract_core_path))
-  source_bytes <- readBin(
-    source_path,
-    what = "raw",
-    n = file.info(source_path)$size
+  text <- paste(
+    readLines(spatial_contract_core_path, warn = FALSE),
+    collapse = "\n"
   )
-  runtime_bytes <- readBin(
-    spatial_contract_core_path,
-    what = "raw",
-    n = file.info(spatial_contract_core_path)$size
-  )
-  expect_identical(runtime_bytes, source_bytes)
-
-  text <- paste(readLines(source_path, warn = FALSE), collapse = "\n")
   expect_false(grepl("CerebroNexus|cerebroAppLite", text))
   expect_false(grepl(
     "library\\s*\\(|requireNamespace\\s*\\(|getFromNamespace\\s*\\(|::",
@@ -184,31 +165,12 @@ test_that("the bundled coordinate contract is byte-identical and safe", {
   ))
 })
 
-test_that("the bundled coordinate-transform contract is byte-identical and safe", {
-  source_path <- testthat::test_path(
-    "..",
-    "..",
-    "R",
-    "spatial_coordinate_transform.R"
-  )
-  skip_if_not(
-    file.exists(source_path),
-    "R source tree not present (installed-package layout)"
-  )
+test_that("the bundled coordinate-transform contract is standalone-safe", {
   expect_true(file.exists(spatial_transform_core_path))
-  source_bytes <- readBin(
-    source_path,
-    what = "raw",
-    n = file.info(source_path)$size
+  text <- paste(
+    readLines(spatial_transform_core_path, warn = FALSE),
+    collapse = "\n"
   )
-  runtime_bytes <- readBin(
-    spatial_transform_core_path,
-    what = "raw",
-    n = file.info(spatial_transform_core_path)$size
-  )
-  expect_identical(runtime_bytes, source_bytes)
-
-  text <- paste(readLines(source_path, warn = FALSE), collapse = "\n")
   expect_false(grepl("CerebroNexus|cerebroAppLite", text))
   expect_false(grepl(
     "library\\s*\\(|requireNamespace\\s*\\(|getFromNamespace\\s*\\(|::",

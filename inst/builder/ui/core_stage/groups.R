@@ -331,18 +331,6 @@ builder_group_catalog_model <- function(model) {
   ))
   default <- model$default_group %||% NULL
 
-  scalar_number <- function(value, fallback = 0) {
-    if (
-      is.numeric(value) &&
-        length(value) == 1L &&
-        !is.na(value) &&
-        is.finite(value)
-    ) {
-      as.numeric(value)
-    } else {
-      fallback
-    }
-  }
   type_label <- function(value) {
     switch(
       value %||% "metadata",
@@ -363,13 +351,16 @@ builder_group_catalog_model <- function(model) {
       id
     )
     eligible <- isTRUE(column$group_eligible)
-    category_count <- scalar_number(
+    category_count <- .builder_viewer_scalar_number(
       column$level_counts$total,
-      scalar_number(column$distinct_count, 0)
+      .builder_viewer_scalar_number(column$distinct_count, 0)
     )
-    missing <- scalar_number(column$missing_percentage, 0)
-    count <- as.integer(scalar_number(column$count, 0))
-    missing_count <- as.integer(scalar_number(column$missing_count, 0))
+    missing <- .builder_viewer_scalar_number(column$missing_percentage, 0)
+    count <- as.integer(.builder_viewer_scalar_number(column$count, 0))
+    missing_count <- as.integer(.builder_viewer_scalar_number(
+      column$missing_count,
+      0
+    ))
     reason <- column$group_reason %||% ""
     classification <- column$classification %||% "metadata"
     selected <- eligible && id %in% included
@@ -400,7 +391,7 @@ builder_group_catalog_model <- function(model) {
       ),
       distribution = column$level_counts$items %||% list(),
       distribution_truncated = isTRUE(column$level_counts$truncated),
-      remaining_count = as.integer(scalar_number(
+      remaining_count = as.integer(.builder_viewer_scalar_number(
         column$level_counts$remaining_count,
         0
       )),

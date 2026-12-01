@@ -62,22 +62,4 @@
 
 ## R CMD INSTALL evaluates this file after copying inst/ into R_PACKAGE_DIR.
 ## Without the byte code the Viewer runs as before, so a failure only warns.
-local({
-  package_dir <- Sys.getenv("R_PACKAGE_DIR")
-  if (
-    nzchar(package_dir) &&
-      identical(Sys.getenv("R_PACKAGE_NAME"), "CerebroNexus") &&
-      dir.exists(file.path(package_dir, "viewer"))
-  ) {
-    tryCatch(
-      .writeViewerBytecode(package_dir),
-      error = function(error) {
-        warning(
-          "Viewer byte code was not written: ",
-          conditionMessage(error),
-          call. = FALSE
-        )
-      }
-    )
-  }
-})
+.writeInstallBytecode("viewer", .writeViewerBytecode, "Viewer")

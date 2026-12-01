@@ -361,8 +361,6 @@ viewerColourGroupChoices <- function(
       selected[[1L]]
     } else if (length(groups)) {
       groups[[1L]]
-    } else {
-      NULL
     }
   )
 }
@@ -529,8 +527,6 @@ spatialEmbeddedImagePreset <- function(preset, alignment) {
 spatialPlotRotation <- function(options, dataset, spatial_name) {
   configured <- if (is.list(options)) {
     options[["spatial_plot_rotation"]]
-  } else {
-    NULL
   }
   value <- if (
     !is.null(dataset) &&
@@ -540,8 +536,6 @@ spatialPlotRotation <- function(options, dataset, spatial_name) {
       spatial_name %in% names(configured[[dataset]])
   ) {
     configured[[dataset]][[spatial_name]]
-  } else {
-    NULL
   }
   value <- suppressWarnings(as.numeric(value))
   if (length(value) != 1L || is.na(value) || !is.finite(value)) {
@@ -560,8 +554,6 @@ spatialPointAppearance <- function(options, dataset, spatial_name) {
     options[["viewer_content"]][[dataset]][["spatial_point_appearance"]][[
       spatial_name
     ]]
-  } else {
-    NULL
   }
   viewerSpatialPointSetting(setting)
 }
@@ -575,8 +567,6 @@ spatialRoiSettings <- function(options, dataset, spatial_name) {
     options[["viewer_content"]][[dataset]][["spatial_roi_settings"]][[
       spatial_name
     ]]
-  } else {
-    NULL
   }
   if (is.list(settings) && !is.object(settings)) settings else list()
 }
@@ -1016,8 +1006,6 @@ viewerProjectionDefaults <- function(
     "cell_type"
   } else if (length(color_choices)) {
     color_choices[[1L]]
-  } else {
-    NULL
   }
   list(
     projection = if (length(projections)) projections[[1L]] else NULL,
@@ -2255,6 +2243,16 @@ cerebroCellViewRender <- function(
   invisible(message$render_token)
 }
 
+## The outline of the points of a cell view: `color` when their border is
+## drawn, else none.
+cerebroPointLine <- function(draw_border, color = "rgb(196,196,196)") {
+  if (draw_border) {
+    list(color = color, width = 1)
+  } else {
+    list()
+  }
+}
+
 cerebroCellViewScatterPayload <- function(
   coordinates,
   color,
@@ -2280,44 +2278,38 @@ cerebroCellViewScatterPayload <- function(
   picture_outline = TRUE
 ) {
   dimensions <- if (as.integer(n_dimensions) == 3L) 3L else 2L
-  resource_coordinates <- is.list(coordinate_resource) &&
-    is.character(coordinate_resource$url) &&
-    length(coordinate_resource$url) == 1L &&
-    nzchar(coordinate_resource$url)
-  resource_categories <- is.list(categorical_resource) &&
-    is.character(categorical_resource$url) &&
-    length(categorical_resource$url) == 1L &&
-    nzchar(categorical_resource$url) &&
+  ## A resource the browser downloads: a list with one non-empty URL.
+  is_url_resource <- function(resource) {
+    is.list(resource) &&
+      is.character(resource$url) &&
+      length(resource$url) == 1L &&
+      nzchar(resource$url)
+  }
+  resource_coordinates <- is_url_resource(coordinate_resource)
+  resource_categories <- is_url_resource(categorical_resource) &&
     length(categorical_resource$levels)
   if (!resource_coordinates && length(coordinates) < dimensions) {
     stop("coordinates do not contain the requested dimensions")
   }
-  cell_counts <- c()
-  if (!is.null(cell_count)) {
-    cell_counts <- c(cell_counts, cell_count = as.integer(cell_count))
-  }
-  if (resource_coordinates) {
-    cell_counts <- c(
-      cell_counts,
-      coordinates = as.integer(coordinate_resource$cells)
-    )
-  } else {
-    cell_counts <- c(
-      cell_counts,
+  ## A NULL part (no cell_count, no selection keys) drops out.
+  cell_counts <- c(
+    if (!is.null(cell_count)) {
+      c(cell_count = as.integer(cell_count))
+    },
+    if (resource_coordinates) {
+      c(coordinates = as.integer(coordinate_resource$cells))
+    } else {
       vapply(coordinates[seq_len(dimensions)], length, integer(1))
-    )
-  }
-  if (resource_categories) {
-    cell_counts <- c(
-      cell_counts,
-      color = as.integer(categorical_resource$cells)
-    )
-  } else {
-    cell_counts <- c(cell_counts, color = length(color))
-  }
-  if (length(selection_keys)) {
-    cell_counts <- c(cell_counts, selection_keys = length(selection_keys))
-  }
+    },
+    color = if (resource_categories) {
+      as.integer(categorical_resource$cells)
+    } else {
+      length(color)
+    },
+    if (length(selection_keys)) {
+      c(selection_keys = length(selection_keys))
+    }
+  )
   if (!length(cell_counts) || anyNA(cell_counts) || any(cell_counts < 0L)) {
     stop("cell_count or valid cell resources are required")
   }
@@ -2667,8 +2659,6 @@ cerebroSelectionSummary <- function(
   cell_type_index <- which(startsWith(normalized_groups, "celltype"))
   cell_type_group <- if (length(cell_type_index)) {
     groups[[cell_type_index[[1L]]]]
-  } else {
-    NULL
   }
 
   if (isTRUE(composition)) {
@@ -3014,32 +3004,23 @@ prettifyTable <- function(
   ## identify columns which contain integer despite not being stored as
   ## integer type
   classify_values <- number_formatting || color_highlighting
-  columns_integer <- if (classify_values) {
-    findColumnsInteger(table, columns_numeric)
-  } else {
-    integer()
-  }
+  if (classify_values) {
+    columns_integer <- findColumnsInteger(table, columns_numeric)
 
-  ## identify which columns might contain percentages, p-values, and logFC
-  columns_percent <- if (classify_values) {
-    findColumnsMatching(table, "pct|percent|%", 0, 100)
-  } else {
-    integer()
-  }
-  columns_p_value <- if (classify_values) {
-    findColumnsMatching(
+    ## identify which columns might contain percentages, p-values, and logFC
+    columns_percent <- findColumnsMatching(table, "pct|percent|%", 0, 100)
+    columns_p_value <- findColumnsMatching(
       table,
       "pval|p_val|p-val|p.val|padj|p_adj|p-adj|p.adj|adjp|adj_p|adj-p|adj.p|FDR|qval|q_val|q-val|q.val",
       0,
       1
     )
+    columns_logFC <- findColumnsMatching(table, "logFC|log-FC|log_FC|log.FC")
   } else {
-    integer()
-  }
-  columns_logFC <- if (classify_values) {
-    findColumnsMatching(table, "logFC|log-FC|log_FC|log.FC")
-  } else {
-    integer()
+    columns_integer <- integer()
+    columns_percent <- integer()
+    columns_p_value <- integer()
+    columns_logFC <- integer()
   }
 
   ## find columns with very long (character) content so that they can be
@@ -3049,13 +3030,13 @@ prettifyTable <- function(
     hide_long_columns == TRUE &&
       length(columns_character) >= 1
   ) {
-    for (i in columns_character) {
-      if (max(nchar(table[[i]], allowNA = TRUE), na.rm = TRUE) > 200) {
-        columns_with_long_content <- c(columns_with_long_content, i)
-      }
-    }
+    long_content <- vapply(
+      columns_character,
+      function(i) max(nchar(table[[i]], allowNA = TRUE), na.rm = TRUE) > 200,
+      logical(1)
+    )
     ## reduce column indices by 1 because DT works with 0-based indices
-    columns_with_long_content <- columns_with_long_content - 1
+    columns_with_long_content <- columns_character[long_content] - 1
   }
 
   ## add manually specified column types
@@ -3177,31 +3158,20 @@ prettifyTable <- function(
       )
     )
   )
-  if (length(columns_character)) {
-    table <- table %>%
-      DT::formatStyle(
-        columns = columns_character,
-        textAlign = 'left',
-        "white-space" = "nowrap"
-      )
-  }
-  center_columns <- c(columns_factor, columns_logical)
-  if (length(center_columns)) {
-    table <- table %>%
-      DT::formatStyle(
-        columns = center_columns,
-        textAlign = 'center',
-        "white-space" = "nowrap"
-      )
-  }
-  right_columns <- c(columns_numeric, columns_p_value)
-  if (length(right_columns)) {
-    table <- table %>%
-      DT::formatStyle(
-        columns = right_columns,
-        textAlign = 'right',
-        "white-space" = "nowrap"
-      )
+  alignments <- list(
+    left = columns_character,
+    center = c(columns_factor, columns_logical),
+    right = c(columns_numeric, columns_p_value)
+  )
+  for (align in names(alignments)) {
+    if (length(alignments[[align]])) {
+      table <- table %>%
+        DT::formatStyle(
+          columns = alignments[[align]],
+          textAlign = align,
+          "white-space" = "nowrap"
+        )
+    }
   }
 
   # show cellular barcodes in monospace font
@@ -3800,8 +3770,6 @@ getGroupLevels <- function(group) {
       exists("crb_schema", envir = object, inherits = FALSE)
   ) {
     object$crb_schema
-  } else {
-    NULL
   }
   if (
     is.list(schema) &&
@@ -4988,8 +4956,6 @@ extra_material_table_groups <- function(
         is.list(get("Cerebro.options", inherits = TRUE))
     ) {
       get("Cerebro.options", inherits = TRUE)$extra_tables
-    } else {
-      NULL
     }
   }
   if (missing(embedded)) {
@@ -5014,8 +4980,6 @@ extra_material_table_groups <- function(
     }
     embedded <- if (is_cerebro_dataset(data)) {
       data$getExtraMaterial()$tables
-    } else {
-      NULL
     }
   }
 
@@ -5047,8 +5011,6 @@ extra_material_table_groups <- function(
       }
       workbook <- if (valid_label(record$workbook_name)) {
         record$workbook_name
-      } else {
-        NULL
       }
       group_key <- if (is.null(workbook)) {
         "embedded"
@@ -6301,8 +6263,6 @@ cerebroSelectedCellsTable <- function(
     )
   identifier <- if (!stable_selection) {
     paste0(cells_df[[1L]], "-", cells_df[[2L]])
-  } else {
-    NULL
   }
   if (!stable_selection && identical(fallback_key, "identifier")) {
     selection_key <- identifier
@@ -7189,8 +7149,6 @@ viewerVisibleSelection <- function(
   metadata <- metadata_fn()
   metadata[["selection_key"]] <- if ("cell_barcode" %in% colnames(metadata)) {
     as.character(metadata[["cell_barcode"]])
-  } else {
-    NULL
   }
   stable_selection <- "selection_key" %in%
     colnames(metadata) &&

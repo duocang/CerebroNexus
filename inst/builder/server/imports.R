@@ -1407,20 +1407,9 @@ fail_spatial_preview <- function(payload) {
   invisible(TRUE)
 }
 
-builder_release_package_runtime <- function(builder_root) {
-  source_root <- normalizePath(
-    file.path(builder_root, "..", ".."),
-    winslash = "/",
-    mustWork = FALSE
-  )
-  source_checkout <- file.exists(file.path(source_root, "DESCRIPTION")) &&
-    dir.exists(file.path(source_root, "R"))
-  if (!source_checkout) {
-    source_root <- .builder_worker_package_source(builder_root)
-  }
-  if (is.null(source_root)) {
-    return(list(source_root = NULL, files = character()))
-  }
+## The package's R/ files in load order: the DESCRIPTION Collate field when it
+## names one, otherwise every R file in R/ sorted. Callers check they exist.
+builder_package_collate_files <- function(source_root) {
   description <- read.dcf(file.path(source_root, "DESCRIPTION"))
   collate <- if ("Collate" %in% colnames(description)) {
     description[1L, "Collate"]
@@ -1440,6 +1429,24 @@ builder_release_package_runtime <- function(builder_root) {
       scan(text = collate, what = character(), quiet = TRUE)
     )
   }
+  files
+}
+
+builder_release_package_runtime <- function(builder_root) {
+  source_root <- normalizePath(
+    file.path(builder_root, "..", ".."),
+    winslash = "/",
+    mustWork = FALSE
+  )
+  source_checkout <- file.exists(file.path(source_root, "DESCRIPTION")) &&
+    dir.exists(file.path(source_root, "R"))
+  if (!source_checkout) {
+    source_root <- .builder_worker_package_source(builder_root)
+  }
+  if (is.null(source_root)) {
+    return(list(source_root = NULL, files = character()))
+  }
+  files <- builder_package_collate_files(source_root)
   if (!length(files) || any(!file.exists(files))) {
     stop("The source-tree release runtime is incomplete.", call. = FALSE)
   }

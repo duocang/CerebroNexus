@@ -480,7 +480,12 @@ test_that("portable-view requests and responses use one captured context", {
       viewer_server_load(
         viewer_server_statements("coordinated_views", "server.R"),
         scope,
-        names = c("cv_config_send_result", "cv_config_log_failure"),
+        names = c(
+          "cv_config_send_result",
+          "cv_config_log_failure",
+          "cv_request_nonce",
+          "cv_config_send_failure"
+        ),
         events = c(
           "coordviews_config_request",
           "coordviews_config_upload_request"

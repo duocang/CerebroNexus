@@ -716,10 +716,7 @@
   if (
     !identical(names(plain), .builder_app_request_fields) ||
       !identical(plain$contract_version, 1L) ||
-      !is.character(plain$stage) ||
-      length(plain$stage) != 1L ||
-      is.na(plain$stage) ||
-      !nzchar(plain$stage) ||
+      !.builder_app_text(plain$stage) ||
       is.null(canonical_stage) ||
       !identical(canonical_stage, plain$stage) ||
       !dir.exists(canonical_stage) ||
@@ -1017,12 +1014,7 @@
     return(list(type = "embedded", mode = "embedded", location = NULL))
   }
   sidecars <- item$sidecars
-  if (
-    !is.character(sidecars) ||
-      length(sidecars) != 1L ||
-      is.na(sidecars) ||
-      !nzchar(sidecars)
-  ) {
+  if (!.builder_app_text(sidecars)) {
     stop("BuildPlan contains an invalid backend sidecar.", call. = FALSE)
   }
   list(type = mode, mode = "bundled", location = sidecars)

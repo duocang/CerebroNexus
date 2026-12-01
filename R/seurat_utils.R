@@ -345,10 +345,6 @@
   is.matrix(x) || inherits(x, "dgCMatrix")
 }
 
-.disk_backed_expression_matrix <- function(x) {
-  inherits(x, c("IterableMatrix", "DelayedMatrix", "DelayedArray"))
-}
-
 .format_layer_solutions <- function(solutions) {
   paste(
     vapply(
@@ -1471,12 +1467,7 @@
   if (is.null(expression_layer)) {
     expression_layer <- slot
   }
-  if (
-    !is.character(expression_layer) ||
-      length(expression_layer) != 1L ||
-      is.na(expression_layer) ||
-      !nzchar(expression_layer)
-  ) {
+  if (!.isString(expression_layer)) {
     stop("`expression_layer` must be one non-empty layer name.", call. = FALSE)
   }
   if (is.null(assay)) {
@@ -1485,23 +1476,8 @@
 
   msg <- function(...) .spx_msg(..., verbose = verbose)
 
-  get_gtc_fun <- function() {
-    for (pkg in c("Seurat", "SeuratObject")) {
-      if (
-        requireNamespace(pkg, quietly = TRUE) &&
-          exists(
-            "GetTissueCoordinates",
-            envir = asNamespace(pkg),
-            inherits = FALSE
-          )
-      ) {
-        return(get("GetTissueCoordinates", envir = asNamespace(pkg)))
-      }
-    }
-    NULL
-  }
   GetTC <- function(x, ...) {
-    fun <- get_gtc_fun()
+    fun <- .spx_get_tissue_coordinates_fun()
     if (is.null(fun)) {
       return(structure("GetTissueCoordinates not found", class = "try-error"))
     }

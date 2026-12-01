@@ -135,10 +135,7 @@
 
 .validateExportSidecarName <- function(location) {
   if (
-    !is.character(location) ||
-      length(location) != 1L ||
-      is.na(location) ||
-      !nzchar(location) ||
+    !.isString(location) ||
       location %in% c(".", "..") ||
       grepl("[/\\\\]", location)
   ) {
@@ -169,12 +166,7 @@
   final_file,
   object = .readPublishedObject(final_file)
 ) {
-  if (
-    is.null(object) ||
-      !exists("expression_backend", envir = object, inherits = FALSE) ||
-      bindingIsActive("expression_backend", object) ||
-      isTRUE(rlang::env_binding_are_lazy(object, "expression_backend"))
-  ) {
+  if (!.storedCerebroField(object, "expression_backend")) {
     return(NULL)
   }
 
@@ -208,21 +200,13 @@
   final_file,
   object = .readPublishedObject(final_file)
 ) {
-  if (
-    is.null(object) ||
-      !exists("spatial_molecule_backend", envir = object, inherits = FALSE) ||
-      bindingIsActive("spatial_molecule_backend", object) ||
-      isTRUE(rlang::env_binding_are_lazy(object, "spatial_molecule_backend"))
-  ) {
+  if (!.storedCerebroField(object, "spatial_molecule_backend")) {
     return(NULL)
   }
   backend <- object[["spatial_molecule_backend"]]
   valid <- is.list(backend) &&
     identical(backend$type, "directory") &&
-    is.character(backend$location) &&
-    length(backend$location) == 1L &&
-    !is.na(backend$location) &&
-    nzchar(backend$location) &&
+    .isString(backend$location) &&
     !backend$location %in% c(".", "..") &&
     !grepl("[/\\\\]", backend$location)
   if (!valid) NULL else backend[c("type", "location")]
@@ -232,12 +216,7 @@
   final_file,
   object = .readPublishedObject(final_file)
 ) {
-  if (
-    is.null(object) ||
-      !exists("immune_repertoire_backend", envir = object, inherits = FALSE) ||
-      bindingIsActive("immune_repertoire_backend", object) ||
-      isTRUE(rlang::env_binding_are_lazy(object, "immune_repertoire_backend"))
-  ) {
+  if (!.storedCerebroField(object, "immune_repertoire_backend")) {
     return(NULL)
   }
   backend <- object[["immune_repertoire_backend"]]

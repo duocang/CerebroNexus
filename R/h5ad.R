@@ -1145,10 +1145,6 @@ readH5adAsSCE <- function(
   sce
 }
 
-.readH5adMetadataOnly <- function(file, ...) {
-  readH5adAsSCE(file, ..., .metadata_only = TRUE)
-}
-
 #' What convertSCEToSeurat() would compute from the matrices of a metadata-only
 #' read, taken from the file without holding a matrix: whether `X` is a count
 #' matrix (the same first 100,000 stored values it samples) and, when obs has no

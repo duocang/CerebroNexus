@@ -3,8 +3,15 @@ skip_on_cran()
 
 builder_app_bundle_path <- builder_profile_inst_path("builder", "app_bundle.R")
 builder_app_bundle_test_env <- new.env(parent = asNamespace("CerebroNexus"))
+## The Builder sources the Viewer content contract beside app_bundle.R.
+builder_app_bundle_contract_path <- builder_profile_inst_path(
+  "viewer",
+  "core",
+  "viewer_content_contract.R"
+)
 builder_app_bundle_test_runtime <- function() {
   runtime <- new.env(parent = asNamespace("CerebroNexus"))
+  sys.source(builder_app_bundle_contract_path, envir = runtime)
   withr::with_dir(
     dirname(builder_app_bundle_path),
     sys.source(builder_app_bundle_path, envir = runtime)
@@ -12,6 +19,10 @@ builder_app_bundle_test_runtime <- function() {
   runtime
 }
 if (file.exists(builder_app_bundle_path)) {
+  sys.source(
+    builder_app_bundle_contract_path,
+    envir = builder_app_bundle_test_env
+  )
   withr::with_dir(
     dirname(builder_app_bundle_path),
     sys.source(builder_app_bundle_path, envir = builder_app_bundle_test_env)

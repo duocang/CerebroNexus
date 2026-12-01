@@ -233,8 +233,6 @@ cv_selected_dataset_name <- function() {
       available_crb_files$files,
       available_crb_files$selected
     )
-  } else {
-    NULL
   }
   if (is.null(nm) || !length(nm) || is.na(nm) || !nzchar(nm)) {
     NULL
@@ -387,8 +385,6 @@ cv_external_images <- function(
     path <- if (is.list(descriptor)) descriptor[["path"]] else descriptor
     bounds <- if (is.list(descriptor)) {
       cv_viewport_bounds(descriptor[["bounds"]])
-    } else {
-      NULL
     }
     img_path <- cv_authorized_external_image_path(path, root)
     if (is.null(img_path)) {
@@ -513,8 +509,6 @@ cv_color_patch <- function(bundle, color_map = NULL) {
           is.list(color_map) && group_name %in% names(color_map)
         ) {
           color_map[[group_name]]
-        } else {
-          NULL
         }
         if (!is.null(configured) && !is.null(names(configured))) {
           replacement <- unname(configured[match(
@@ -889,8 +883,6 @@ cv_build_projections <- function(
       if (!pn %in% canonical_projections) {
         cached <- if (is.environment(aligned_cache)) {
           aligned_cache[[pn]]
-        } else {
-          NULL
         }
         if (is.null(cached) && is.null(canonical_cells)) {
           canonical_cells <- crb$getMetaData()$cell_barcode
@@ -1195,8 +1187,6 @@ cv_spatial_one <- function(
     preset <- cv_image_preset(nm, entry_name)
     entry_alignment <- if (is.list(entry)) {
       entry$histology_alignment %||% entry$alignment
-    } else {
-      NULL
     }
     preset <- spatialEmbeddedImagePreset(preset, entry_alignment)
     ## A section-level alignment names the image it was saved for.
@@ -1561,8 +1551,6 @@ cv_build_trekker <- function(crb, cells, md) {
   }
   conf_v <- if (!is.null(tk$conf) && !is.null(tk$conf$prop_top)) {
     I(round(as.numeric(tk$conf$prop_top)[tk_idx], 3))
-  } else {
-    NULL
   }
   ## The rest of what Trekker recorded about a position, per cell. `conf` stays a
   ## bare vector because the dissolve slider indexes it directly; these travel
@@ -2072,8 +2060,6 @@ cv_build_bundle <- function(
         },
         n
       )
-    } else {
-      NULL
     }
     if (length(resource_projection)) {
       resource_projection
@@ -2188,8 +2174,6 @@ cv_build_bundle <- function(
     if (is.null(default_group) || !default_group %in% available_groups) {
       default_group <- if (length(available_groups)) {
         available_groups[[1L]]
-      } else {
-        NULL
       }
     }
   }
@@ -2397,8 +2381,6 @@ cv_build_compact_supplement <- function(
   }
   clone <- if (isTRUE(include_clone)) {
     cv_build_clone(crb, seq_len(primary$n), primary$n, sparse = TRUE)
-  } else {
-    NULL
   }
   if (!is.null(clone)) {
     spaces[[length(spaces) + 1L]] <- clone$space
@@ -2459,8 +2441,6 @@ cv_build_progressive_supplement <- function(
   }
   clone <- if (isTRUE(include_clone)) {
     cv_build_clone(crb, cells, nrow(md), sparse = TRUE)
-  } else {
-    NULL
   }
   if (!is.null(clone)) {
     spaces[[length(spaces) + 1L]] <- clone$space
@@ -2578,8 +2558,6 @@ cv_defer_assets <- function(value) {
           image$asset_mime %in% c("image/png", "image/jpeg", "image/svg+xml")
       ) {
         list(path = image$asset_path, mime = image$asset_mime)
-      } else {
-        NULL
       }
       image$asset_path <- NULL
       image$asset_mime <- NULL

@@ -17,14 +17,17 @@ builder_spatial_preview_cache_key <- function(id, section) {
   paste(id, section, sep = "::")
 }
 
+## Only a cache list and one dataset id can drop a dataset's previews.
+.builder_preview_cache_droppable <- function(cache, id) {
+  is.list(cache) &&
+    is.character(id) &&
+    length(id) == 1L &&
+    !is.na(id) &&
+    nzchar(id)
+}
+
 builder_preview_cache_drop_dataset <- function(cache, id) {
-  if (
-    !is.list(cache) ||
-      !is.character(id) ||
-      length(id) != 1L ||
-      is.na(id) ||
-      !nzchar(id)
-  ) {
+  if (!.builder_preview_cache_droppable(cache, id)) {
     return(cache)
   }
   cache[[id]] <- NULL
@@ -32,13 +35,7 @@ builder_preview_cache_drop_dataset <- function(cache, id) {
 }
 
 builder_spatial_preview_cache_drop_dataset <- function(cache, id) {
-  if (
-    !is.list(cache) ||
-      !is.character(id) ||
-      length(id) != 1L ||
-      is.na(id) ||
-      !nzchar(id)
-  ) {
+  if (!.builder_preview_cache_droppable(cache, id)) {
     return(cache)
   }
   prefix <- paste0(id, "::")
@@ -501,6 +498,21 @@ builder_spatial_alignment_server <- function(
       collapse = "|"
     )
   }
+  ## A browser view is stamped with one key and non-negative finite
+  ## generation and reset counters.
+  invalid_view_stamp <- function(view_key, generation, reset_token) {
+    length(view_key) != 1L ||
+      is.na(view_key) ||
+      !nzchar(view_key) ||
+      length(generation) != 1L ||
+      is.na(generation) ||
+      !is.finite(generation) ||
+      generation < 0 ||
+      length(reset_token) != 1L ||
+      is.na(reset_token) ||
+      !is.finite(reset_token) ||
+      reset_token < 0
+  }
   register_control_owner_view <- function(
     owner,
     view_key,
@@ -513,17 +525,7 @@ builder_spatial_alignment_server <- function(
     reset_token <- suppressWarnings(as.numeric(reset_token))
     if (
       is.null(owner_key) ||
-        length(view_key) != 1L ||
-        is.na(view_key) ||
-        !nzchar(view_key) ||
-        length(generation) != 1L ||
-        is.na(generation) ||
-        !is.finite(generation) ||
-        generation < 0 ||
-        length(reset_token) != 1L ||
-        is.na(reset_token) ||
-        !is.finite(reset_token) ||
-        reset_token < 0
+        invalid_view_stamp(view_key, generation, reset_token)
     ) {
       return(invisible(FALSE))
     }
@@ -1862,17 +1864,7 @@ builder_spatial_alignment_server <- function(
         is.na(sequence) ||
         !is.finite(sequence) ||
         sequence < 1 ||
-        length(view_key) != 1L ||
-        is.na(view_key) ||
-        !nzchar(view_key) ||
-        length(generation) != 1L ||
-        is.na(generation) ||
-        !is.finite(generation) ||
-        generation < 0 ||
-        length(reset_token) != 1L ||
-        is.na(reset_token) ||
-        !is.finite(reset_token) ||
-        reset_token < 0
+        invalid_view_stamp(view_key, generation, reset_token)
     ) {
       return(invisible(FALSE))
     }
@@ -2216,17 +2208,7 @@ builder_spatial_alignment_server <- function(
     record$roi_value <- current_draft$roi_value %||% NULL
     facts <- intersect(
       names(current_draft),
-      c(
-        "bytes",
-        "width",
-        "height",
-        "source_width",
-        "source_height",
-        "extent_width",
-        "extent_height",
-        "display_width",
-        "display_height"
-      )
+      .builder_image_fact_fields
     )
     record[facts] <- current_draft[facts]
     record$source_content_md5 <- current_draft$source_content_md5 %||% NULL
@@ -2526,17 +2508,7 @@ builder_spatial_alignment_server <- function(
     record$image_label <- proposed_label
     facts <- intersect(
       names(image),
-      c(
-        "bytes",
-        "width",
-        "height",
-        "source_width",
-        "source_height",
-        "extent_width",
-        "extent_height",
-        "display_width",
-        "display_height"
-      )
+      .builder_image_fact_fields
     )
     record[facts] <- image[facts]
     record$source_content_md5 <- image$source_content_md5
@@ -3464,20 +3436,23 @@ builder_spatial_alignment_server <- function(
       canvas_reset_token(canvas_reset_token() + 1L)
     }
   )
+  ## Centering and resetting need an image draft of the active section and a
+  ## preview of that section.
+  cannot_align <- function(current_draft, entry, section, label, preview) {
+    is.null(current_draft) ||
+      is.null(entry) ||
+      is.null(section) ||
+      is.null(label) ||
+      !isTRUE(preview$available) ||
+      !preview_matches_owner(preview, entry, section)
+  }
   shiny::observeEvent(input[["enhance-center_image"]], {
     entry <- shiny::isolate(entry_of(current()))
     section <- shiny::isolate(active_section())
     label <- shiny::isolate(active_image())
     current_draft <- shiny::isolate(draft())
     preview <- shiny::isolate(alignment_preview())
-    if (
-      is.null(current_draft) ||
-        is.null(entry) ||
-        is.null(section) ||
-        is.null(label) ||
-        !isTRUE(preview$available) ||
-        !preview_matches_owner(preview, entry, section)
-    ) {
+    if (cannot_align(current_draft, entry, section, label, preview)) {
       return()
     }
     bounds <- alignment_bounds_for(
@@ -3495,14 +3470,7 @@ builder_spatial_alignment_server <- function(
     label <- shiny::isolate(active_image())
     current_draft <- shiny::isolate(draft())
     preview <- shiny::isolate(alignment_preview())
-    if (
-      is.null(current_draft) ||
-        is.null(entry) ||
-        is.null(section) ||
-        is.null(label) ||
-        !isTRUE(preview$available) ||
-        !preview_matches_owner(preview, entry, section)
-    ) {
+    if (cannot_align(current_draft, entry, section, label, preview)) {
       return()
     }
     bounds <- alignment_bounds_for(preview)

@@ -712,25 +712,7 @@ builder_project_package_runtime_files <- function(builder_dir) {
   if (is.null(source_root)) {
     return(character())
   }
-  description <- read.dcf(file.path(source_root, "DESCRIPTION"))
-  collate <- if ("Collate" %in% colnames(description)) {
-    description[1L, "Collate"]
-  } else {
-    NA_character_
-  }
-  files <- if (is.na(collate) || !nzchar(collate)) {
-    sort(list.files(
-      file.path(source_root, "R"),
-      pattern = "[.][Rr]$",
-      full.names = TRUE
-    ))
-  } else {
-    file.path(
-      source_root,
-      "R",
-      scan(text = collate, what = character(), quiet = TRUE)
-    )
-  }
+  files <- builder_package_collate_files(source_root)
   if (any(!file.exists(files))) {
     stop("The Builder package runtime is incomplete.", call. = FALSE)
   }

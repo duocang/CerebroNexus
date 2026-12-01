@@ -1285,10 +1285,7 @@ render_review_workbench <- function() {
 }
 
 observeEvent(input$back_to_settings, {
-  if (
-    exists("builder_operation_allowed", mode = "function", inherits = TRUE) &&
-      !isTRUE(builder_operation_allowed("navigate_workflow"))
-  ) {
+  if (workflow_navigation_blocked()) {
     return()
   }
   ## Only Review has this button; a stale or forged click from elsewhere
@@ -1310,10 +1307,7 @@ observeEvent(input$back_to_settings, {
 })
 
 observeEvent(input$confirm_review, {
-  if (
-    exists("builder_operation_allowed", mode = "function", inherits = TRUE) &&
-      !isTRUE(builder_operation_allowed("navigate_workflow"))
-  ) {
+  if (workflow_navigation_blocked()) {
     return()
   }
   state <- isolate(workflow())

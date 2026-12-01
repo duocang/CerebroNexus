@@ -261,23 +261,22 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4f {
           }
         }]
       };
+      var positionLayout = {
+        arrayStride: 8,
+        stepMode: 'instance',
+        attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }]
+      };
+      var colorLayout = {
+        arrayStride: 4,
+        stepMode: 'instance',
+        attributes: [{ shaderLocation: 1, offset: 0, format: 'unorm8x4' }]
+      };
       var flatPipeline = await device.createRenderPipelineAsync({
         layout: 'auto',
         vertex: {
           module: module,
           entryPoint: 'vertex_flat',
-          buffers: [
-            {
-              arrayStride: 8,
-              stepMode: 'instance',
-              attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }]
-            },
-            {
-              arrayStride: 4,
-              stepMode: 'instance',
-              attributes: [{ shaderLocation: 1, offset: 0, format: 'unorm8x4' }]
-            }
-          ]
+          buffers: [positionLayout, colorLayout]
         },
         fragment: fragment,
         primitive: { topology: 'triangle-strip' }
@@ -288,16 +287,8 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4f {
           module: module,
           entryPoint: 'vertex_main',
           buffers: [
-            {
-              arrayStride: 8,
-              stepMode: 'instance',
-              attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }]
-            },
-            {
-              arrayStride: 4,
-              stepMode: 'instance',
-              attributes: [{ shaderLocation: 1, offset: 0, format: 'unorm8x4' }]
-            },
+            positionLayout,
+            colorLayout,
             {
               arrayStride: 4,
               stepMode: 'instance',
@@ -486,10 +477,7 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4f {
       width = Math.max(1, Number(cssWidth) || 1);
       height = Math.max(1, Number(cssHeight) || 1);
       pixelRatio = Math.max(1, Number(dpr) || 1);
-      canvas.width = Math.max(1, Math.round(width * pixelRatio));
-      canvas.height = Math.max(1, Math.round(height * pixelRatio));
-      canvas.style.width = width + 'px';
-      canvas.style.height = height + 'px';
+      sizeRendererCanvas(canvas, width, height, pixelRatio);
     }
 
     function makeUniformBuffer() {
@@ -692,15 +680,14 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4f {
       lastFrame = null;
       var hasPoints = !!(data.count && frame[7]);
       if (hasPoints) {
+        // Without a foreground every point is one pass (-1); with one, the
+        // points behind it (0) and then the foreground (1) each get a pass.
+        fillUniforms(frame, data.foreground ? 0 : -1, frame[18]);
+        device.queue.writeBuffer(uniformBuffers[0], 0, uniformData);
         if (data.foreground) {
-          fillUniforms(frame, 0, frame[18]);
-          device.queue.writeBuffer(uniformBuffers[0], 0, uniformData);
           uniformData[18] = 1;
           uniformData[19] = frame[19];
           device.queue.writeBuffer(uniformBuffers[1], 0, uniformData);
-        } else {
-          fillUniforms(frame, -1, frame[18]);
-          device.queue.writeBuffer(uniformBuffers[0], 0, uniformData);
         }
       }
       submitPass(hasPoints ? function (pass) {
@@ -720,13 +707,10 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4f {
           pass.setVertexBuffer(1, colorSlot.buffer);
           groups = flatBindGroups;
         }
+        pass.setBindGroup(0, groups[0]);
+        pass.draw(4, data.count);
         if (data.foreground) {
-          pass.setBindGroup(0, groups[0]);
-          pass.draw(4, data.count);
           pass.setBindGroup(0, groups[1]);
-          pass.draw(4, data.count);
-        } else {
-          pass.setBindGroup(0, groups[0]);
           pass.draw(4, data.count);
         }
       } : null);
@@ -957,6 +941,49 @@ void main() {
     }
   }
 
+  // Uploads what checkData found changed into `buffers` (position, color,
+  // layer, order), making or dropping the layer and order buffers as the
+  // record has them. The caller binds its program or vertex array first.
+  function uploadWebGlRecord(gl, buffers, uploadedBytes, checked, metrics) {
+    var record = checked.record;
+    if (checked.uploadPositions) {
+      uploadWebGlAttribute(gl, uploadedBytes, buffers.position, 0, checked.uploadPositions, false);
+      metrics.positionUploads++;
+    }
+    if (checked.uploadColors) {
+      uploadWebGlAttribute(gl, uploadedBytes, buffers.color, 1, checked.uploadColors, false);
+    }
+    if (checked.uploadLayers) {
+      if (!buffers.layer) buffers.layer = gl.createBuffer();
+      uploadWebGlAttribute(gl, uploadedBytes, buffers.layer, 2, checked.uploadLayers, true);
+    } else if (!record.hasLayers) {
+      if (gl.disableVertexAttribArray) gl.disableVertexAttribArray(2);
+      if (gl.vertexAttribI4ui) gl.vertexAttribI4ui(2, 0, 0, 0, 0);
+      if (buffers.layer) {
+        if (gl.deleteBuffer) gl.deleteBuffer(buffers.layer);
+        buffers.layer = null;
+        uploadedBytes[2] = -1;
+      }
+    }
+    if (checked.uploadDrawOrder) {
+      if (!buffers.order) buffers.order = gl.createBuffer();
+      uploadWebGlOrder(gl, uploadedBytes, buffers.order, checked.uploadDrawOrder);
+    } else if (!record.hasDrawOrder && buffers.order) {
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
+      if (gl.deleteBuffer) gl.deleteBuffer(buffers.order);
+      buffers.order = null;
+      uploadedBytes[3] = -1;
+    }
+  }
+
+  // Sizes a renderer's canvas to `width` x `height` CSS pixels at `pixelRatio`.
+  function sizeRendererCanvas(canvas, width, height, pixelRatio) {
+    canvas.width = Math.max(1, Math.round(width * pixelRatio));
+    canvas.height = Math.max(1, Math.round(height * pixelRatio));
+    canvas.style.width = width + 'px';
+    canvas.style.height = height + 'px';
+  }
+
   function createWebGl(canvas) {
     var initializationStarted = performance.now();
     // The fragment shader already smooths each point's edge by its coverage;
@@ -974,10 +1001,12 @@ void main() {
     var program = built.program;
     var locations = built.locations;
     var canIndex = !!(gl.ELEMENT_ARRAY_BUFFER && gl.drawElements && gl.UNSIGNED_INT);
-    var positionBuffer = gl.createBuffer();
-    var colorBuffer = gl.createBuffer();
-    var layerBuffer = null;
-    var orderBuffer = null;
+    var buffers = {
+      position: gl.createBuffer(),
+      color: gl.createBuffer(),
+      layer: null,
+      order: null
+    };
     var data = null;
     var width = 1;
     var height = 1;
@@ -1028,17 +1057,11 @@ void main() {
       width = Math.max(1, Number(cssWidth) || 1);
       height = Math.max(1, Number(cssHeight) || 1);
       pixelRatio = Math.max(1, Number(dpr) || 1);
-      canvas.width = Math.max(1, Math.round(width * pixelRatio));
-      canvas.height = Math.max(1, Math.round(height * pixelRatio));
-      canvas.style.width = width + 'px';
-      canvas.style.height = height + 'px';
+      sizeRendererCanvas(canvas, width, height, pixelRatio);
       gl.viewport(0, 0, canvas.width, canvas.height);
     }
 
     var uploadedBytes = [-1, -1, -1, -1];
-    function upload(buffer, location, array, integer) {
-      uploadWebGlAttribute(gl, uploadedBytes, buffer, location, array, integer);
-    }
 
     function setData(next) {
       if (!ready) throw new Error('WebGL2 renderer is not ready.');
@@ -1051,34 +1074,7 @@ void main() {
       lastFrame = null;
       var started = performance.now();
       gl.useProgram(program);
-      if (checked.uploadPositions) {
-        upload(positionBuffer, 0, checked.uploadPositions, false);
-        metrics.positionUploads++;
-      }
-      if (checked.uploadColors) {
-        upload(colorBuffer, 1, checked.uploadColors, false);
-      }
-      if (checked.uploadLayers) {
-        if (!layerBuffer) layerBuffer = gl.createBuffer();
-        upload(layerBuffer, 2, checked.uploadLayers, true);
-      } else if (!record.hasLayers) {
-        if (gl.disableVertexAttribArray) gl.disableVertexAttribArray(2);
-        if (gl.vertexAttribI4ui) gl.vertexAttribI4ui(2, 0, 0, 0, 0);
-        if (layerBuffer) {
-          if (gl.deleteBuffer) gl.deleteBuffer(layerBuffer);
-          layerBuffer = null;
-          uploadedBytes[2] = -1;
-        }
-      }
-      if (checked.uploadDrawOrder) {
-        if (!orderBuffer) orderBuffer = gl.createBuffer();
-        uploadWebGlOrder(gl, uploadedBytes, orderBuffer, checked.uploadDrawOrder);
-      } else if (!record.hasDrawOrder && orderBuffer) {
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
-        if (gl.deleteBuffer) gl.deleteBuffer(orderBuffer);
-        orderBuffer = null;
-        uploadedBytes[3] = -1;
-      }
+      uploadWebGlRecord(gl, buffers, uploadedBytes, checked, metrics);
       data = record;
       metrics.pointCount = record.count;
       metrics.orderedDraw = record.hasDrawOrder;
@@ -1197,10 +1193,12 @@ void main() {
     if (!target) throw new Error('A 2-D canvas is unavailable.');
     var canIndex = !!(gl.ELEMENT_ARRAY_BUFFER && gl.drawElements && gl.UNSIGNED_INT);
     var vertexArray = gl.createVertexArray();
-    var positionBuffer = gl.createBuffer();
-    var colorBuffer = gl.createBuffer();
-    var layerBuffer = null;
-    var orderBuffer = null;
+    var buffers = {
+      position: gl.createBuffer(),
+      color: gl.createBuffer(),
+      layer: null,
+      order: null
+    };
     var uploadedBytes = [-1, -1, -1, -1];
     var data = null;
     var width = 1;
@@ -1243,12 +1241,12 @@ void main() {
       var at = shared.renderers.indexOf(handle);
       if (at >= 0) shared.renderers.splice(at, 1);
       if (contextLost || gl.isContextLost()) return;
-      gl.deleteBuffer(positionBuffer);
-      gl.deleteBuffer(colorBuffer);
-      if (layerBuffer) gl.deleteBuffer(layerBuffer);
-      if (orderBuffer) gl.deleteBuffer(orderBuffer);
-      layerBuffer = null;
-      orderBuffer = null;
+      gl.deleteBuffer(buffers.position);
+      gl.deleteBuffer(buffers.color);
+      if (buffers.layer) gl.deleteBuffer(buffers.layer);
+      if (buffers.order) gl.deleteBuffer(buffers.order);
+      buffers.layer = null;
+      buffers.order = null;
       gl.deleteVertexArray(vertexArray);
     }
 
@@ -1257,10 +1255,7 @@ void main() {
       width = Math.max(1, Number(cssWidth) || 1);
       height = Math.max(1, Number(cssHeight) || 1);
       pixelRatio = Math.max(1, Number(dpr) || 1);
-      canvas.width = Math.max(1, Math.round(width * pixelRatio));
-      canvas.height = Math.max(1, Math.round(height * pixelRatio));
-      canvas.style.width = width + 'px';
-      canvas.style.height = height + 'px';
+      sizeRendererCanvas(canvas, width, height, pixelRatio);
     }
 
     function setData(next) {
@@ -1274,34 +1269,7 @@ void main() {
       lastFrame = null;
       var started = performance.now();
       gl.bindVertexArray(vertexArray);
-      if (checked.uploadPositions) {
-        uploadWebGlAttribute(gl, uploadedBytes, positionBuffer, 0, checked.uploadPositions, false);
-        metrics.positionUploads++;
-      }
-      if (checked.uploadColors) {
-        uploadWebGlAttribute(gl, uploadedBytes, colorBuffer, 1, checked.uploadColors, false);
-      }
-      if (checked.uploadLayers) {
-        if (!layerBuffer) layerBuffer = gl.createBuffer();
-        uploadWebGlAttribute(gl, uploadedBytes, layerBuffer, 2, checked.uploadLayers, true);
-      } else if (!record.hasLayers) {
-        if (gl.disableVertexAttribArray) gl.disableVertexAttribArray(2);
-        if (gl.vertexAttribI4ui) gl.vertexAttribI4ui(2, 0, 0, 0, 0);
-        if (layerBuffer) {
-          if (gl.deleteBuffer) gl.deleteBuffer(layerBuffer);
-          layerBuffer = null;
-          uploadedBytes[2] = -1;
-        }
-      }
-      if (checked.uploadDrawOrder) {
-        if (!orderBuffer) orderBuffer = gl.createBuffer();
-        uploadWebGlOrder(gl, uploadedBytes, orderBuffer, checked.uploadDrawOrder);
-      } else if (!record.hasDrawOrder && orderBuffer) {
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
-        if (gl.deleteBuffer) gl.deleteBuffer(orderBuffer);
-        orderBuffer = null;
-        uploadedBytes[3] = -1;
-      }
+      uploadWebGlRecord(gl, buffers, uploadedBytes, checked, metrics);
       gl.bindVertexArray(null);
       data = record;
       metrics.pointCount = record.count;

@@ -19,10 +19,7 @@ output$workflow_progress <- renderUI({
 })
 
 navigate_workflow_stage <- function(stage) {
-  if (
-    exists("builder_operation_allowed", mode = "function", inherits = TRUE) &&
-      !isTRUE(builder_operation_allowed("navigate_workflow"))
-  ) {
+  if (workflow_navigation_blocked()) {
     return(invisible(FALSE))
   }
   if (builder_build_controls_locked(isolate(build_flow()))) {
@@ -154,10 +151,7 @@ output$workbench <- renderUI({
 })
 
 observeEvent(input$continue_to_review, {
-  if (
-    exists("builder_operation_allowed", mode = "function", inherits = TRUE) &&
-      !isTRUE(builder_operation_allowed("navigate_workflow"))
-  ) {
+  if (workflow_navigation_blocked()) {
     return()
   }
   req(all_datasets_checked())
@@ -189,10 +183,7 @@ render_build_workbench <- function() {
 }
 
 observeEvent(input$back_to_review, {
-  if (
-    exists("builder_operation_allowed", mode = "function", inherits = TRUE) &&
-      !isTRUE(builder_operation_allowed("navigate_workflow"))
-  ) {
+  if (workflow_navigation_blocked()) {
     return()
   }
   if (builder_build_controls_locked(isolate(build_flow()))) {

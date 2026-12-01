@@ -287,8 +287,6 @@ output$ir_help_panel <- renderUI({
       class = "btn-xs",
       style = "white-space: nowrap; margin-top: 2px; background: #0f6cbd; color: #fff; border: none;"
     )
-  } else {
-    NULL
   }
   div(
     class = "ir-plot-help",

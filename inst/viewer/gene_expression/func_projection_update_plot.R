@@ -215,16 +215,12 @@ expression_projection_update_plot <- function(input) {
       length(cell_indices),
       dataset_context = input[["dataset_context"]]
     )
-  } else {
-    NULL
   }
   projection_asset <- if (
     is.null(shared_projection) &&
       exists("viewerProjectionAsset", mode = "function", inherits = TRUE)
   ) {
     viewerProjectionAsset(plot_parameters[["projection"]], cell_indices)
-  } else {
-    NULL
   }
   failed_asset <- input[["projection_resource_failed"]]
   if (
@@ -293,8 +289,8 @@ expression_projection_update_plot <- function(input) {
   if (plot_parameters[['is_trajectory']]) {
     ## convert trajectory edges to the shared renderer's shape format
     trajectory_edges <- trajectory[['edges']]
-    for (i in seq_len(nrow(trajectory_edges))) {
-      line <- list(
+    trajectory_lines <- lapply(seq_len(nrow(trajectory_edges)), function(i) {
+      list(
         type = "line",
         line = list(color = "black", width = 1),
         xref = "x",
@@ -304,14 +300,11 @@ expression_projection_update_plot <- function(input) {
         x1 = trajectory_edges$target_dim_1[i],
         y1 = trajectory_edges$target_dim_2[i]
       )
-      trajectory_lines <- c(trajectory_lines, list(line))
-    }
+    })
   }
   output_hover <- list(hoverinfo = "skip", text = list(), columns = list())
   data_snapshot <- if (exists("data_set", mode = "function")) {
     data_set()
-  } else {
-    NULL
   }
   core_aux <- function() {
     hover <- isTRUE(plot_parameters[["hover_info"]])

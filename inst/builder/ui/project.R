@@ -271,60 +271,52 @@ builder_legacy_qs_notice_dialog <- function(datasets, origin = "add") {
 }
 
 builder_project_opening_dialog <- function() {
-  modalDialog(
-    title = builder_dialog_title("Checking project"),
-    tags$div(
-      class = "builder-project-dialog builder-project-opening-dialog",
-      tags$div(
-        class = "builder-project-dialog-summary",
-        tags$span(
-          class = "builder-project-dialog-icon",
-          `aria-hidden` = "true",
-          shiny::icon("folder-open")
-        ),
-        tags$div(
-          tags$strong("Preparing saved datasets"),
-          tags$p(
-            paste(
-              "Checking the project and saved dataset cache…"
-            )
-          )
-        )
-      ),
-      tags$div(
-        class = "builder-project-opening-progress",
-        `aria-hidden` = "true",
-        tags$span(),
-        tags$span(),
-        tags$span()
-      )
-    ),
-    footer = actionButton(
-      "cancel_builder_project_open",
-      "Cancel",
-      class = "btn-default"
-    ),
-    easyClose = FALSE,
-    size = "s"
+  .builder_project_progress_dialog(
+    title = "Checking project",
+    icon = "folder-open",
+    heading = "Preparing saved datasets",
+    message = "Checking the project and saved dataset cache…",
+    cancel_id = "cancel_builder_project_open"
   )
 }
 
 builder_project_open_wait_dialog <- function(message) {
+  .builder_project_progress_dialog(
+    title = "Opening project",
+    icon = "hourglass-half",
+    heading = "Waiting for the background worker",
+    message = message,
+    cancel_id = "cancel_builder_project_open_wait",
+    live = TRUE
+  )
+}
+
+## A small, non-dismissable dialog with an animated progress row and a single
+## Cancel button. `live` announces the message to assistive technology; the
+## NULL attributes it leaves out are dropped, so they do not render at all.
+.builder_project_progress_dialog <- function(
+  title,
+  icon,
+  heading,
+  message,
+  cancel_id,
+  live = FALSE
+) {
   modalDialog(
-    title = builder_dialog_title("Opening project"),
+    title = builder_dialog_title(title),
     tags$div(
       class = "builder-project-dialog builder-project-opening-dialog",
-      role = "status",
-      `aria-live` = "polite",
+      role = if (live) "status",
+      `aria-live` = if (live) "polite",
       tags$div(
         class = "builder-project-dialog-summary",
         tags$span(
           class = "builder-project-dialog-icon",
           `aria-hidden` = "true",
-          shiny::icon("hourglass-half")
+          shiny::icon(icon)
         ),
         tags$div(
-          tags$strong("Waiting for the background worker"),
+          tags$strong(heading),
           tags$p(message)
         )
       ),
@@ -337,7 +329,7 @@ builder_project_open_wait_dialog <- function(message) {
       )
     ),
     footer = actionButton(
-      "cancel_builder_project_open_wait",
+      cancel_id,
       "Cancel",
       class = "btn-default"
     ),
@@ -395,20 +387,14 @@ builder_project_save_location_note <- function() {
 }
 
 builder_project_existing_folder_dialog <- function(path) {
-  modalDialog(
-    title = builder_dialog_title("Update existing project?", "Save project"),
-    builder_project_dialog_content(
-      "This folder already contains a Builder project.",
-      paste(
-        "Its Builder-managed project data will be replaced by the current",
-        "workspace. Other files in the folder will not be changed."
-      ),
-      "exclamation-triangle"
+  .builder_project_folder_dialog(
+    title = "Update existing project?",
+    primary = "This folder already contains a Builder project.",
+    secondary = paste(
+      "Its Builder-managed project data will be replaced by the current",
+      "workspace. Other files in the folder will not be changed."
     ),
-    tags$p(
-      class = "builder-project-dialog-path",
-      tags$code(path)
-    ),
+    path = path,
     footer = tagList(
       modalButton("Cancel"),
       actionButton(
@@ -421,30 +407,19 @@ builder_project_existing_folder_dialog <- function(path) {
         "Update project",
         class = "btn btn-primary"
       )
-    ),
-    easyClose = FALSE,
-    size = "m"
+    )
   )
 }
 
 builder_project_nonempty_folder_dialog <- function(path) {
-  modalDialog(
-    title = builder_dialog_title(
-      "Folder already contains files",
-      "Save project"
+  .builder_project_folder_dialog(
+    title = "Folder already contains files",
+    primary = "Create the Builder project in this folder?",
+    secondary = paste(
+      "Existing files will be kept. Builder will add its project manifest",
+      "and managed data."
     ),
-    builder_project_dialog_content(
-      "Create the Builder project in this folder?",
-      paste(
-        "Existing files will be kept. Builder will add its project manifest",
-        "and managed data."
-      ),
-      "exclamation-triangle"
-    ),
-    tags$p(
-      class = "builder-project-dialog-path",
-      tags$code(path)
-    ),
+    path = path,
     footer = tagList(
       actionButton(
         "cancel_builder_project_folder",
@@ -461,7 +436,27 @@ builder_project_nonempty_folder_dialog <- function(path) {
         "Create project here",
         class = "btn btn-primary"
       )
+    )
+  )
+}
+
+## A Save project warning about the chosen folder, which it shows under the
+## explanation, with the caller's buttons in the footer.
+.builder_project_folder_dialog <- function(
+  title,
+  primary,
+  secondary,
+  path,
+  footer
+) {
+  modalDialog(
+    title = builder_dialog_title(title, "Save project"),
+    builder_project_dialog_content(primary, secondary, "exclamation-triangle"),
+    tags$p(
+      class = "builder-project-dialog-path",
+      tags$code(path)
     ),
+    footer = footer,
     easyClose = FALSE,
     size = "m"
   )

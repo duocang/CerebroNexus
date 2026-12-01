@@ -266,6 +266,16 @@ builder_planned_viewer_packs <- function(items) {
     all(vapply(descriptor[scope], .builder_app_text, logical(1)))
 }
 
+## The fields a spatial image descriptor may carry; "path" must come first.
+.builder_app_spatial_descriptor_fields <- c(
+  "path",
+  "bounds",
+  "viewport_bounds",
+  "label",
+  "roi_field",
+  "roi_value"
+)
+
 .builder_app_config_spatial_manifest_valid <- function(images, selector_order) {
   if (is.null(images)) {
     return(TRUE)
@@ -332,14 +342,7 @@ builder_planned_viewer_packs <- function(items) {
                 !identical(descriptor_names[[1L]], "path") ||
                 any(
                   !descriptor_names %in%
-                    c(
-                      "path",
-                      "bounds",
-                      "viewport_bounds",
-                      "label",
-                      "roi_field",
-                      "roi_value"
-                    )
+                    .builder_app_spatial_descriptor_fields
                 ) ||
                 (!is.null(descriptor$label) &&
                   !.builder_app_text(descriptor$label)) ||
@@ -458,14 +461,7 @@ builder_planned_viewer_packs <- function(items) {
             !"bounds" %in% descriptor_names ||
             any(
               !descriptor_names %in%
-                c(
-                  "path",
-                  "bounds",
-                  "viewport_bounds",
-                  "label",
-                  "roi_field",
-                  "roi_value"
-                )
+                .builder_app_spatial_descriptor_fields
             ) ||
             (!is.null(descriptor$label) &&
               !.builder_app_text(descriptor$label)) ||
@@ -622,6 +618,8 @@ builder_planned_viewer_packs <- function(items) {
       identical(options$initial_dataset, dataset_order[[1L]]))
 }
 
+## The request carries the summary fields plus the passphrase variable name,
+## which is set exactly when authentication is enabled.
 .builder_app_auth_request_valid <- function(value) {
   expected <- c(
     "enabled",
@@ -632,24 +630,11 @@ builder_planned_viewer_packs <- function(items) {
   is.list(value) &&
     !is.object(value) &&
     identical(names(value), expected) &&
-    is.logical(value$enabled) &&
-    length(value$enabled) == 1L &&
-    !is.na(value$enabled) &&
-    is.integer(value$account_count) &&
-    length(value$account_count) == 1L &&
-    !is.na(value$account_count) &&
-    value$account_count >= 0L &&
-    value$account_count <= .builder_auth_max_accounts &&
-    identical(value$timeout_minutes, .builder_auth_timeout_minutes) &&
+    .builder_app_auth_summary_valid(value[1:3]) &&
     identical(
       value$passphrase_env,
       if (isTRUE(value$enabled)) .builder_auth_env_name else NULL
-    ) &&
-    if (isTRUE(value$enabled)) {
-      value$account_count >= 1L
-    } else {
-      identical(value$account_count, 0L)
-    }
+    )
 }
 
 .builder_app_auth_summary_valid <- function(value) {

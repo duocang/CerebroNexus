@@ -153,8 +153,6 @@ hla_overlap_table <- reactive({
     feature_cdr3 = members$cdr3,
     feature_v_gene = if (isTRUE(hla_param("hla_by_v", hla_by_v_default()))) {
       members$v_gene
-    } else {
-      NULL
     }
   )
 })

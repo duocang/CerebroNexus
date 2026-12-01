@@ -39,8 +39,6 @@ ir_with_preserved_seed <- function(seed, expr) {
   had_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
   old_seed <- if (had_seed) {
     get(".Random.seed", envir = globalenv(), inherits = FALSE)
-  } else {
-    NULL
   }
   on.exit(
     {

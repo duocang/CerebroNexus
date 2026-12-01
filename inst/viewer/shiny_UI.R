@@ -197,6 +197,44 @@ cerebroToolbarActions <- function(settings_button, share_button = NULL) {
   )
 }
 
+## Centred headers and vertically centred cells for the DT table `table_id`,
+## necessary to ensure alignment of table headers and content.
+cerebroTableHeaderCSS <- function(table_id) {
+  shinyjs::inlineCSS(
+    gsub(
+      "TABLE_ID",
+      table_id,
+      "
+    #TABLE_ID .table th {
+      text-align: center;
+    }
+    #TABLE_ID .dt-middle {
+      vertical-align: middle;
+    }
+    ",
+      fixed = TRUE
+    )
+  )
+}
+
+## The full-width toolbar column above a page's visualization: `primary` holds
+## the page's main controls, `...` its actions, drawer and selection status.
+cerebroVizToolbar <- function(primary, ...) {
+  column(
+    width = 12,
+    offset = 0,
+    class = "cerebro-viz-toolbar-col",
+    div(
+      class = "cerebro-viz-toolbar",
+      div(
+        class = "cerebro-viz-primary",
+        primary
+      ),
+      ...
+    )
+  )
+}
+
 cerebroSelectionStatus <- function(
   plot_id,
   count_output_id,

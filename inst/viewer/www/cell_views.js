@@ -1779,13 +1779,17 @@
     }
     step();
   }
-  // A panel that was off stage, now near: sized as the layout meanwhile
-  // asked, then drawn without re-reading layout (avoids forced reflow).
-  function drawOnStage(p) {
+  // Gives a panel the size the layout asked for while it was not drawn.
+  function applyPendingSize(p) {
     if (p._pendingSize) {
       var size = p._pendingSize;
       resizePanel(p, size[0], size[1]);
     }
+  }
+  // A panel that was off stage, now near: sized as the layout meanwhile
+  // asked, then drawn without re-reading layout (avoids forced reflow).
+  function drawOnStage(p) {
+    applyPendingSize(p);
     if (drawAllDeferred || !p || !p.spaceId ||
         (awaitingSupplement && awaitingSupplement === D)) return false;
     var state = shownState(p);
@@ -1805,12 +1809,7 @@
     if (!near.length) return;
     runDrawQueue(near, {
       slice: false,
-      prepare: function (p) {
-        if (p._pendingSize) {
-          var size = p._pendingSize;
-          resizePanel(p, size[0], size[1]);
-        }
-      },
+      prepare: applyPendingSize,
       onComplete: function (drewAny) {
         if (drewAny) updateResetButtons();
       }
@@ -3015,31 +3014,27 @@
   // redundant per-panel TypedArrays on the JS heap.
   var gpuBufferSeq = 0;
   var gpuScratch = { positions: null, colors: null, layers: null, order: null };
-  function gpuScratchPositions(len) {
-    if (!gpuScratch.positions || gpuScratch.positions.length < len) {
-      gpuScratch.positions = new Float32Array(len);
+  // The first `len` elements of the scratch buffer `key`, made anew as an
+  // `ArrayType` when the one there is missing or too short.
+  function gpuScratchView(key, ArrayType, len) {
+    if (!gpuScratch[key] || gpuScratch[key].length < len) {
+      gpuScratch[key] = new ArrayType(len);
     }
-    return gpuScratch.positions.subarray(0, len);
+    return gpuScratch[key].subarray(0, len);
+  }
+  function gpuScratchPositions(len) {
+    return gpuScratchView('positions', Float32Array, len);
   }
   function gpuScratchColors(len) {
-    if (!gpuScratch.colors || gpuScratch.colors.length < len) {
-      gpuScratch.colors = new Uint8Array(len);
-    }
-    return gpuScratch.colors.subarray(0, len);
+    return gpuScratchView('colors', Uint8Array, len);
   }
   function gpuScratchLayers(len) {
-    if (!gpuScratch.layers || gpuScratch.layers.length < len) {
-      gpuScratch.layers = new Uint8Array(len);
-    }
-    var view = gpuScratch.layers.subarray(0, len);
+    var view = gpuScratchView('layers', Uint8Array, len);
     view.fill(0);
     return view;
   }
   function gpuScratchOrder(len) {
-    if (!gpuScratch.order || gpuScratch.order.length < len) {
-      gpuScratch.order = new Uint32Array(len);
-    }
-    return gpuScratch.order.subarray(0, len);
+    return gpuScratchView('order', Uint32Array, len);
   }
   var GPU_COLOUR_KEYS = ['mode', 'gene', 'fieldValues', 'fieldColors', 'fieldPalette',
     'fieldConstantColor', 'groupValues', 'groupColors', 'clip', 'opacity', 'selection', 'niche'];
@@ -3829,12 +3824,7 @@
       onStage.push(p);
     });
     runDrawQueue(onStage, {
-      prepare: function (p) {
-        if (p._pendingSize) {
-          var size = p._pendingSize;
-          resizePanel(p, size[0], size[1]);
-        }
-      },
+      prepare: applyPendingSize,
       onFirstShown: function (state) {
         renderShownCount(state.count);
       },
@@ -8250,18 +8240,23 @@
       return '<option value="' + esc(nm) + '">' +
         esc(projOptionLabel(nm)) + '</option>';
     }).join('');
+    capPicker(selEl, 'proj', setSelectedProjections);
+    selEl.selectize.setValue(selectedProjections, true);
+  }
+  // Makes `selEl` a multi-picker of `kind` panels that keeps no more chosen
+  // than capRoom(kind) allows and hands what it keeps to `setSelected`.
+  function capPicker(selEl, kind, setSelected) {
     window.jQuery(selEl).selectize({
       plugins: ['remove_button'],
       persist: false,
       closeAfterSelect: false,
       onChange: function (values) {
         values = values == null ? [] : [].concat(values);
-        var kept = values.slice(0, capRoom('proj'));
+        var kept = values.slice(0, capRoom(kind));
         if (kept.length < values.length) this.setValue(kept, true);
-        setSelectedProjections(kept);
+        setSelected(kept);
       }
     });
-    selEl.selectize.setValue(selectedProjections, true);
   }
   // How many more panels a picker may take under the panel limit: the limit
   // less what the other picker shows.
@@ -8875,17 +8870,7 @@
       var label = (s.label || s.name).replace(/ \(spatial\)$/, '');
       return '<option value="' + esc(s.name) + '">' + esc(label) + '</option>';
     }).join('');
-    window.jQuery(selEl).selectize({
-      plugins: ['remove_button'],
-      persist: false,
-      closeAfterSelect: false,
-      onChange: function (values) {
-        values = values == null ? [] : [].concat(values);
-        var kept = values.slice(0, capRoom('spatial'));
-        if (kept.length < values.length) this.setValue(kept, true);
-        setSelectedSpatial(kept);
-      }
-    });
+    capPicker(selEl, 'spatial', setSelectedSpatial);
     selEl.selectize.setValue(selectedSpatial, true);
   }
   // The pictures behind the shown sections, one item per section ("Section:
@@ -12411,6 +12396,21 @@
     D.fields[fieldName] = field;
     return FIELD_PREFIX + fieldName;
   }
+  // The background picture's placement the server sent with a payload's
+  // meta: its opacity, offset, scale, flips and rotation.
+  function backgroundPresetOf(meta) {
+    var opacity = Number(meta.background_opacity);
+    return {
+      opacity: isFinite(opacity) ? opacity : 1,
+      offsetX: Number(meta.background_offset_x) || 0,
+      offsetY: Number(meta.background_offset_y) || 0,
+      scaleX: Number(meta.background_scale_x) || 1,
+      scaleY: Number(meta.background_scale_y) || 1,
+      flipX: !!meta.background_flip_x,
+      flipY: !!meta.background_flip_y,
+      rotation: Number(meta.background_rotation) || 0
+    };
+  }
   function buildSpecialistPanels(id, payload) {
     var meta = payload.meta || {}, data = payload.data || {},
       extra = payload.extra || {};
@@ -12591,7 +12591,6 @@
       space._backgroundIdentity = canonicalIdentity(panel.image_identity || meta.background_identity);
       var panelBounds = panel.image_bounds || meta.image_bounds;
       if (panelImage && panelBounds) {
-        var opacity = Number(meta.background_opacity);
         space.images = [{
           id: panel.image_id || (panel.image_identity
             ? JSON.stringify(panel.image_identity)
@@ -12600,16 +12599,7 @@
           label: panel.image_label || meta.image_label || 'Tissue background',
           uri: panelImage,
           bounds: panelBounds,
-          preset: panel.image_preset || {
-            opacity: isFinite(opacity) ? opacity : 1,
-            offsetX: Number(meta.background_offset_x) || 0,
-            offsetY: Number(meta.background_offset_y) || 0,
-            scaleX: Number(meta.background_scale_x) || 1,
-            scaleY: Number(meta.background_scale_y) || 1,
-            flipX: !!meta.background_flip_x,
-            flipY: !!meta.background_flip_y,
-            rotation: Number(meta.background_rotation) || 0
-          }
+          preset: panel.image_preset || backgroundPresetOf(meta)
         }];
         space._customImageId = space.images[0].id;
       }
@@ -12716,20 +12706,10 @@
         if (meta.background_image && bounds) {
           var imageId = meta.background_identity
             ? JSON.stringify(meta.background_identity) : 'single-background';
-          var opacity = Number(meta.background_opacity);
           space.images = [{
             id: imageId, label: meta.image_label || 'Tissue background',
             uri: meta.background_image, bounds: bounds,
-            preset: {
-              opacity: isFinite(opacity) ? opacity : 1,
-              offsetX: Number(meta.background_offset_x) || 0,
-              offsetY: Number(meta.background_offset_y) || 0,
-              scaleX: Number(meta.background_scale_x) || 1,
-              scaleY: Number(meta.background_scale_y) || 1,
-              flipX: !!meta.background_flip_x,
-              flipY: !!meta.background_flip_y,
-              rotation: Number(meta.background_rotation) || 0
-            }
+            preset: backgroundPresetOf(meta)
           }];
           space._customImageId = imageId;
         }

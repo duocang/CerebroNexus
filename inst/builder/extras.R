@@ -805,6 +805,20 @@ builder_alignment_source_registration <- function(record) {
   registration
 }
 
+## The size facts of a section picture that travel with its alignment record
+## (byte count, pixel, source, extent and display dimensions).
+.builder_image_fact_fields <- c(
+  "bytes",
+  "width",
+  "height",
+  "source_width",
+  "source_height",
+  "extent_width",
+  "extent_height",
+  "display_width",
+  "display_height"
+)
+
 #' Reset one image to its deterministic fit without changing point appearance.
 #' A picture registered by its source file returns to that registration.
 builder_alignment_reset <- function(record) {
@@ -845,15 +859,7 @@ builder_alignment_reset <- function(record) {
   )
   carried <- intersect(
     c(
-      "bytes",
-      "width",
-      "height",
-      "source_width",
-      "source_height",
-      "extent_width",
-      "extent_height",
-      "display_width",
-      "display_height",
+      .builder_image_fact_fields,
       "source_content_md5",
       "image_label",
       "source_registration",
@@ -1204,9 +1210,10 @@ builder_coordinate_drafts_drop <- function(drafts, dataset, section = NULL) {
   drafts
 }
 
-builder_coordinate_drafts_prune <- function(drafts, entries) {
-  drafts <- drafts %||% list()
-  identities <- stats::setNames(
+## The snapshot identity of each entry, named by dataset id; drafts made against
+## another snapshot of a dataset are stale.
+.builder_draft_identities <- function(entries) {
+  stats::setNames(
     vapply(
       entries,
       function(entry) as.character(entry$snapshot_identity %||% "")[[1L]],
@@ -1214,6 +1221,11 @@ builder_coordinate_drafts_prune <- function(drafts, entries) {
     ),
     vapply(entries, function(entry) entry$id, character(1))
   )
+}
+
+builder_coordinate_drafts_prune <- function(drafts, entries) {
+  drafts <- drafts %||% list()
+  identities <- .builder_draft_identities(entries)
   removed <- character()
   for (dataset in names(drafts) %||% character()) {
     for (section in names(drafts[[dataset]]) %||% character()) {
@@ -1276,29 +1288,13 @@ builder_coordinate_drafts_apply_entry <- function(
   )
 }
 
-builder_roi_drafts_drop <- function(drafts, dataset, section = NULL) {
-  drafts <- drafts %||% list()
-  if (is.null(section)) {
-    drafts[[dataset]] <- NULL
-    return(drafts)
-  }
-  drafts[[dataset]][[section]] <- NULL
-  if (!length(drafts[[dataset]] %||% list())) {
-    drafts[[dataset]] <- NULL
-  }
-  drafts
-}
+## ROI drafts are stored as coordinate drafts are (dataset, then section), so
+## they are dropped the same way.
+builder_roi_drafts_drop <- builder_coordinate_drafts_drop
 
 builder_roi_drafts_prune <- function(drafts, entries) {
   drafts <- drafts %||% list()
-  identities <- stats::setNames(
-    vapply(
-      entries,
-      function(entry) as.character(entry$snapshot_identity %||% "")[[1L]],
-      character(1)
-    ),
-    vapply(entries, function(entry) entry$id, character(1))
-  )
+  identities <- .builder_draft_identities(entries)
   for (dataset in names(drafts) %||% character()) {
     for (section in names(drafts[[dataset]]) %||% character()) {
       records <- drafts[[dataset]][[section]] %||% list()
@@ -1521,6 +1517,22 @@ BUILDER_IMAGE_FULL_DECODE_THRESHOLD <- 32 * 1024^2
   color_type <- NULL
   seen_palette <- FALSE
   zlib_header <- raw()
+  # The data of the chunk at the connection, or NULL when it is cut short or
+  # its CRC does not match.
+  read_checked_chunk <- function(chunk_type, chunk_length) {
+    chunk_data <- readBin(connection, what = "raw", n = chunk_length)
+    checksum <- readBin(connection, what = "raw", n = 4L)
+    if (
+      length(chunk_data) != chunk_length ||
+        !identical(
+          checksum,
+          .builder_png_crc32(c(chunk_type, chunk_data))
+        )
+    ) {
+      return(NULL)
+    }
+    chunk_data
+  }
   repeat {
     header <- readBin(connection, what = "raw", n = 8L)
     if (length(header) != 8L) {
@@ -1546,15 +1558,8 @@ BUILDER_IMAGE_FULL_DECODE_THRESHOLD <- 32 * 1024^2
       if (chunk_length != 13) {
         return(FALSE)
       }
-      chunk_data <- readBin(connection, what = "raw", n = chunk_length)
-      checksum <- readBin(connection, what = "raw", n = 4L)
-      if (
-        length(chunk_data) != chunk_length ||
-          !identical(
-            checksum,
-            .builder_png_crc32(c(chunk_type, chunk_data))
-          )
-      ) {
+      chunk_data <- read_checked_chunk(chunk_type, chunk_length)
+      if (is.null(chunk_data)) {
         return(FALSE)
       }
       bit_depth <- as.integer(chunk_data[[9L]])
@@ -1588,15 +1593,8 @@ BUILDER_IMAGE_FULL_DECODE_THRESHOLD <- 32 * 1024^2
       ) {
         return(FALSE)
       }
-      chunk_data <- readBin(connection, what = "raw", n = chunk_length)
-      checksum <- readBin(connection, what = "raw", n = 4L)
-      if (
-        length(chunk_data) != chunk_length ||
-          !identical(
-            checksum,
-            .builder_png_crc32(c(chunk_type, chunk_data))
-          )
-      ) {
+      chunk_data <- read_checked_chunk(chunk_type, chunk_length)
+      if (is.null(chunk_data)) {
         return(FALSE)
       }
       seen_palette <- TRUE
@@ -2425,17 +2423,7 @@ builder_source_image_settings <- function(payload, dir) {
       record$image_label <- label
       facts <- intersect(
         names(image),
-        c(
-          "bytes",
-          "width",
-          "height",
-          "source_width",
-          "source_height",
-          "extent_width",
-          "extent_height",
-          "display_width",
-          "display_height"
-        )
+        .builder_image_fact_fields
       )
       record[facts] <- image[facts]
       record$source_content_md5 <- image$source_content_md5

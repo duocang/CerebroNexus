@@ -864,11 +864,7 @@ observe(
               panels = grouped_view$panels,
               point_size = point_size,
               point_opacity = alpha,
-              point_line = if (point_border) {
-                list(color = "rgb(196,196,196)", width = 1)
-              } else {
-                list()
-              },
+              point_line = cerebroPointLine(point_border),
               reset_axes = TRUE
             )
           ),
@@ -949,11 +945,7 @@ observe(
             color = as.list(frame_resource$colors),
             point_size = point_size,
             point_opacity = alpha,
-            point_line = if (point_border) {
-              list(color = "rgb(196,196,196)", width = 1)
-            } else {
-              list()
-            },
+            point_line = cerebroPointLine(point_border),
             reset_axes = TRUE
           ),
           list(hoverinfo = "skip"),
@@ -1088,11 +1080,7 @@ observe(
       color = as.list(data_color),
       point_size = point_size,
       point_opacity = alpha,
-      point_line = if (point_border) {
-        list(color = "rgb(196,196,196)", width = 1)
-      } else {
-        list()
-      },
+      point_line = cerebroPointLine(point_border),
       reset_axes = TRUE
     )
     output_hover <- list(hoverinfo = "skip")

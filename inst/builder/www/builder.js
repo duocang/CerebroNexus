@@ -768,22 +768,32 @@
   function cancelBuilderProjectOpen() {
     if (builderActivityState.open_cancelable !== true) return;
     projectOpenCancelPending = true;
-    var actions = builderOperationElements().actions;
-    var button = actions && actions.querySelector("button");
-    if (button) {
-      button.disabled = true;
-      button.setAttribute("aria-busy", "true");
-      button.textContent = "Cancelling…";
-    }
+    var button = operationButton();
+    setOperationButtonBusy(button, "Cancelling…", true);
     var sent = send("cancel_builder_project_open", { nonce: Date.now() });
     if (!sent) {
       projectOpenCancelPending = false;
-      if (button) {
-        button.disabled = false;
-        button.removeAttribute("aria-busy");
-        button.textContent = "Cancel";
-      }
+      setOperationButtonBusy(button, "Cancel", false);
     }
+  }
+
+  // The first action button of the operation card, if it has one.
+  function operationButton() {
+    var actions = builderOperationElements().actions;
+    return actions && actions.querySelector("button");
+  }
+
+  // Shows the operation card's `button` as waiting on the server under
+  // `label` while `busy`, or as an action that can be pressed again.
+  function setOperationButtonBusy(button, label, busy) {
+    if (!button) return;
+    button.disabled = busy;
+    if (busy) {
+      button.setAttribute("aria-busy", "true");
+    } else {
+      button.removeAttribute("aria-busy");
+    }
+    button.textContent = label;
   }
 
   function useBuilderPickerPath() {
@@ -797,21 +807,12 @@
   function stopBuilderRelease() {
     if (builderActivityState.build_cancelable !== true) return;
     buildStopPending = true;
-    var actions = builderOperationElements().actions;
-    var button = actions && actions.querySelector("button");
-    if (button) {
-      button.disabled = true;
-      button.setAttribute("aria-busy", "true");
-      button.textContent = "Stopping…";
-    }
+    var button = operationButton();
+    setOperationButtonBusy(button, "Stopping…", true);
     var sent = send("stop_builder_release", { nonce: Date.now() });
     if (!sent) {
       buildStopPending = false;
-      if (button) {
-        button.disabled = false;
-        button.removeAttribute("aria-busy");
-        button.textContent = "Stop";
-      }
+      setOperationButtonBusy(button, "Stop", false);
     }
   }
 
@@ -1751,22 +1752,10 @@
       }
       setBuilderOperationActions(operationActions);
       if (nextProjectOpenOperationActive && projectOpenCancelPending) {
-        var pendingCancel = builderOperationElements().actions;
-        pendingCancel = pendingCancel && pendingCancel.querySelector("button");
-        if (pendingCancel) {
-          pendingCancel.disabled = true;
-          pendingCancel.setAttribute("aria-busy", "true");
-          pendingCancel.textContent = "Cancelling…";
-        }
+        setOperationButtonBusy(operationButton(), "Cancelling…", true);
       }
       if (nextBuildOperationActive && buildStopPending) {
-        var pendingStop = builderOperationElements().actions;
-        pendingStop = pendingStop && pendingStop.querySelector("button");
-        if (pendingStop) {
-          pendingStop.disabled = true;
-          pendingStop.setAttribute("aria-busy", "true");
-          pendingStop.textContent = "Stopping…";
-        }
+        setOperationButtonBusy(operationButton(), "Stopping…", true);
       }
     }
     if (nextProjectOpenOperationActive && !projectOpenOperationActive) {
@@ -2424,6 +2413,15 @@
       finish,
       window.__builderMotionDuration + 60
     );
+  }
+
+  // Fades a modal dialog out with its backdrop, then releases the page's
+  // dialog lock and returns focus to where it was before the dialog.
+  function dismissDialog(backdrop, dialog) {
+    removeTransientLayer(backdrop, dialog, "is-visible", function () {
+      updateDialogLock();
+      restoreFocus(dialog);
+    });
   }
 
   function pageShortcutBlocked() {
@@ -3215,10 +3213,7 @@
       if (commitRemoval) {
         send("drop_ds", { id: removeDataset.dataset.ds, confirmed: true });
       }
-      removeTransientLayer(backdrop, dialog, "is-visible", function () {
-        updateDialogLock();
-        restoreFocus(dialog);
-      });
+      dismissDialog(backdrop, dialog);
     }
     cancel.addEventListener("click", function () { close(false); });
     confirm.addEventListener("click", function () {
@@ -3439,10 +3434,7 @@
           nonce: Date.now(),
         });
       }
-      removeTransientLayer(backdrop, dialog, "is-visible", function () {
-        updateDialogLock();
-        restoreFocus(dialog);
-      });
+      dismissDialog(backdrop, dialog);
     }
     cancel.addEventListener("click", function () { close(false); });
     confirm.addEventListener("click", function () { close(true); });
@@ -3850,10 +3842,7 @@
     function close() {
       if (closed) return;
       closed = true;
-      removeTransientLayer(backdrop, dialog, "is-visible", function () {
-        updateDialogLock();
-        restoreFocus(dialog);
-      });
+      dismissDialog(backdrop, dialog);
     }
     closeButton.addEventListener("click", close);
     backdrop.addEventListener("click", function (event) {
@@ -4471,64 +4460,64 @@
     }
   }
 
-  function updateProjectionPointSize(input, emit) {
+  // Reads a numeric display control of a projection workspace, shows its
+  // value in the workspace's `outputSelector`, lets `apply(root, value)` draw
+  // it and, when `emit`, sends it. A control outside a workspace or holding
+  // no number does nothing.
+  function updateProjectionControl(input, emit, outputSelector, suffix, apply) {
     var root = input.closest(".viewer-projection-workspace");
     if (!root) return;
     var value = Number(input.value);
     if (!Number.isFinite(value)) return;
-    var radius = Math.max(0, Math.min(4.5, value * 0.34));
-    var output = root.querySelector(".viewer-point-size-value");
-    if (output) output.textContent = String(value);
-    root.querySelectorAll(".viewer-projection-preview").forEach(function (svg) {
-      svg.dataset.pointSize = String(value);
-      svg.querySelectorAll(".viewer-scatter-point").forEach(function (point) {
-        point.setAttribute("r", radius.toFixed(2));
+    var output = root.querySelector(outputSelector);
+    if (output) output.textContent = String(value) + suffix;
+    apply(root, value);
+    if (emit && input.dataset.inputId) send(input.dataset.inputId, value);
+  }
+
+  function updateProjectionPointSize(input, emit) {
+    updateProjectionControl(input, emit, ".viewer-point-size-value", "", function (root, value) {
+      var radius = Math.max(0, Math.min(4.5, value * 0.34));
+      root.querySelectorAll(".viewer-projection-preview").forEach(function (svg) {
+        svg.dataset.pointSize = String(value);
+        svg.querySelectorAll(".viewer-scatter-point").forEach(function (point) {
+          point.setAttribute("r", radius.toFixed(2));
+        });
       });
     });
-    if (emit && input.dataset.inputId) send(input.dataset.inputId, value);
   }
 
   function updateProjectionPointOpacity(input, emit) {
-    var root = input.closest(".viewer-projection-workspace");
-    if (!root) return;
-    var value = Number(input.value);
-    if (!Number.isFinite(value)) return;
-    var output = root.querySelector(".viewer-point-opacity-value");
-    if (output) output.textContent = String(value);
-    var svgs = root.querySelectorAll(".viewer-projection-preview");
-    if (svgs.length) {
-      svgs.forEach(function (svg) {
-        svg.style.setProperty("fill-opacity", String(value));
-      });
-    } else {
-      root.querySelectorAll(".viewer-scatter-point").forEach(function (point) {
-        point.setAttribute("fill-opacity", String(value));
-      });
-    }
-    if (emit && input.dataset.inputId) send(input.dataset.inputId, value);
+    updateProjectionControl(input, emit, ".viewer-point-opacity-value", "", function (root, value) {
+      var svgs = root.querySelectorAll(".viewer-projection-preview");
+      if (svgs.length) {
+        svgs.forEach(function (svg) {
+          svg.style.setProperty("fill-opacity", String(value));
+        });
+      } else {
+        root.querySelectorAll(".viewer-scatter-point").forEach(function (point) {
+          point.setAttribute("fill-opacity", String(value));
+        });
+      }
+    });
   }
 
   function updateProjectionCellPercentage(input, emit) {
-    var root = input.closest(".viewer-projection-workspace");
-    if (!root) return;
-    var value = Number(input.value);
-    if (!Number.isFinite(value)) return;
-    var output = root.querySelector(".viewer-cell-percentage-value");
-    if (output) output.textContent = String(value) + "%";
-    // Draw the share of points the Viewer will show first. The hash is the
-    // one of cellHash() in the Viewer's cell_views.js (and of
-    // builder_preview_hidden_points() in R), so the subset is stable: a lower
-    // value only removes points and a higher one brings the same back.
-    var threshold = value / 100;
-    root.querySelectorAll(".viewer-projection-preview").forEach(function (svg) {
-      svg.querySelectorAll(".viewer-scatter-point").forEach(function (point, i) {
-        var keep = value >= 100 ||
-          (Math.imul(i + 1, 2654435761) >>> 0) / 4294967296 < threshold;
-        if (keep) point.removeAttribute("display");
-        else point.setAttribute("display", "none");
+    updateProjectionControl(input, emit, ".viewer-cell-percentage-value", "%", function (root, value) {
+      // Draw the share of points the Viewer will show first. The hash is the
+      // one of cellHash() in the Viewer's cell_views.js (and of
+      // builder_preview_hidden_points() in R), so the subset is stable: a lower
+      // value only removes points and a higher one brings the same back.
+      var threshold = value / 100;
+      root.querySelectorAll(".viewer-projection-preview").forEach(function (svg) {
+        svg.querySelectorAll(".viewer-scatter-point").forEach(function (point, i) {
+          var keep = value >= 100 ||
+            (Math.imul(i + 1, 2654435761) >>> 0) / 4294967296 < threshold;
+          if (keep) point.removeAttribute("display");
+          else point.setAttribute("display", "none");
+        });
       });
     });
-    if (emit && input.dataset.inputId) send(input.dataset.inputId, value);
   }
 
   function trajectoryCards(root) {
@@ -5274,6 +5263,14 @@
     }
   }, true);
 
+  // The buttons of a browser import's queue row, in the order they are
+  // looked for, and what each does with the import's id.
+  var clientImportActions = [
+    [".builder-cancel-client-import", cancelClientImport],
+    [".builder-remove-client-failure", removeClientImportFailure],
+    [".builder-retry-client-import", retryClientImportFailure],
+  ];
+
   document.addEventListener("click", function (event) {
     var target = event.target;
     var undoNotice = target.closest("#undo_remove_notice");
@@ -5571,22 +5568,12 @@
       return;
     }
 
-    var cancelClientImportButton = target.closest(".builder-cancel-client-import");
-    if (cancelClientImportButton) {
-      cancelClientImport(cancelClientImportButton.dataset.clientImportId);
-      return;
-    }
-
-    var removeClientFailure = target.closest(".builder-remove-client-failure");
-    if (removeClientFailure) {
-      removeClientImportFailure(removeClientFailure.dataset.clientImportId);
-      return;
-    }
-
-    var retryClientFailure = target.closest(".builder-retry-client-import");
-    if (retryClientFailure) {
-      retryClientImportFailure(retryClientFailure.dataset.clientImportId);
-      return;
+    for (var index = 0; index < clientImportActions.length; index++) {
+      var clientImportButton = target.closest(clientImportActions[index][0]);
+      if (clientImportButton) {
+        clientImportActions[index][1](clientImportButton.dataset.clientImportId);
+        return;
+      }
     }
 
     var addDatasets = target.closest(".builder-add-datasets");
@@ -5728,6 +5715,32 @@
     send("reorder_ds", { id: pick.dataset.ds, direction: direction });
   });
 
+  // Calls `handler(target, flag)` of the first [selector, handler] pair in
+  // `handlers` whose selector `target` matches; true when one did.
+  function runFirstMatch(target, handlers, flag) {
+    for (var i = 0; i < handlers.length; i++) {
+      if (target.matches(handlers[i][0])) {
+        handlers[i][1](target, flag);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // The point display controls of a projection workspace; the flag sends
+  // the value (on change) or only redraws the preview (while typing).
+  var projectionDisplayInputs = [
+    [".viewer-point-size-input", updateProjectionPointSize],
+    [".viewer-point-opacity-input", updateProjectionPointOpacity],
+    [".viewer-cell-percentage-input", updateProjectionCellPercentage],
+  ];
+  // Fields acted on as they are typed in, after the display controls.
+  var typedFilterInputs = [
+    [".viewer-group-search", filterViewerGroups],
+    [".group-color-search", filterGroupColors],
+    ['input[type="color"]', enhanceColour],
+  ];
+
   document.addEventListener("input", function (event) {
     if (event.target.matches(
       "#builder-workspace input.shiny-bound-input[type=text], " +
@@ -5766,29 +5779,8 @@
         );
       }
     }
-    if (event.target.matches(".viewer-point-size-input")) {
-      updateProjectionPointSize(event.target, false);
-      return;
-    }
-    if (event.target.matches(".viewer-point-opacity-input")) {
-      updateProjectionPointOpacity(event.target, false);
-      return;
-    }
-    if (event.target.matches(".viewer-cell-percentage-input")) {
-      updateProjectionCellPercentage(event.target, false);
-      return;
-    }
-    if (event.target.matches(".viewer-group-search")) {
-      filterViewerGroups(event.target);
-      return;
-    }
-    if (event.target.matches(".group-color-search")) {
-      filterGroupColors(event.target);
-      return;
-    }
-    if (event.target.matches('input[type="color"]')) {
-      enhanceColour(event.target);
-    }
+    if (runFirstMatch(event.target, projectionDisplayInputs, false)) return;
+    runFirstMatch(event.target, typedFilterInputs);
   });
 
   document.addEventListener("change", function (event) {
@@ -5866,18 +5858,7 @@
       );
       return;
     }
-    if (event.target.matches(".viewer-point-size-input")) {
-      updateProjectionPointSize(event.target, true);
-      return;
-    }
-    if (event.target.matches(".viewer-point-opacity-input")) {
-      updateProjectionPointOpacity(event.target, true);
-      return;
-    }
-    if (event.target.matches(".viewer-cell-percentage-input")) {
-      updateProjectionCellPercentage(event.target, true);
-      return;
-    }
+    if (runFirstMatch(event.target, projectionDisplayInputs, true)) return;
     if (event.target.matches(".viewer-trajectory-include, .viewer-trajectory-default")) {
       updateTrajectorySelection(
         event.target.closest(".viewer-trajectory-workspace"),

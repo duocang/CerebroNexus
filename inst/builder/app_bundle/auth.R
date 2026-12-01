@@ -128,9 +128,7 @@ builder_auth_summary <- function(enabled, accounts) {
 }
 
 .builder_auth_path_is_link <- function(path) {
-  if (
-    !is.character(path) || length(path) != 1L || is.na(path) || !nzchar(path)
-  ) {
+  if (!.builder_app_text(path)) {
     return(FALSE)
   }
   link <- tryCatch(Sys.readlink(path), error = function(error) NA_character_)
@@ -139,10 +137,7 @@ builder_auth_summary <- function(enabled, accounts) {
 
 .builder_auth_stage <- function(stage) {
   if (
-    !is.character(stage) ||
-      length(stage) != 1L ||
-      is.na(stage) ||
-      !nzchar(stage) ||
+    !.builder_app_text(stage) ||
       !dir.exists(stage) ||
       .builder_auth_path_is_link(stage)
   ) {
@@ -207,10 +202,7 @@ builder_auth_summary <- function(enabled, accounts) {
     stop("The generated authentication key is invalid.", call. = FALSE)
   }
   if (
-    !is.character(path) ||
-      length(path) != 1L ||
-      is.na(path) ||
-      !nzchar(path) ||
+    !.builder_app_text(path) ||
       file.exists(path) ||
       dir.exists(path) ||
       .builder_auth_path_is_link(path)
@@ -298,10 +290,7 @@ builder_auth_summary <- function(enabled, accounts) {
 
 builder_auth_read_env_file <- function(path) {
   if (
-    !is.character(path) ||
-      length(path) != 1L ||
-      is.na(path) ||
-      !nzchar(path) ||
+    !.builder_app_text(path) ||
       !file.exists(path) ||
       dir.exists(path) ||
       .builder_auth_path_is_link(path)
@@ -613,10 +602,7 @@ builder_auth_verify_database_pair <- function(
   }
   database_is_regular <- function(path) {
     if (
-      !is.character(path) ||
-        length(path) != 1L ||
-        is.na(path) ||
-        !nzchar(path) ||
+      !.builder_app_text(path) ||
         !file.exists(path) ||
         dir.exists(path) ||
         .builder_auth_path_is_link(path)

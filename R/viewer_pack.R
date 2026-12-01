@@ -713,6 +713,38 @@
   list(indexes = indexes, frames = frame_table, assets = assets)
 }
 
+## Per-item digests of one section (e.g. "spatial", "groups") from a
+## manifest's or a fresh build's item_digests, or NULL when that section is
+## absent. `exact = FALSE` keeps the partial matching of the former `$` access.
+.viewerPackItemDigests <- function(digests, section) {
+  if (is.list(digests) && is.list(digests[[section, exact = FALSE]])) {
+    digests[[section, exact = FALSE]]
+  } else {
+    NULL
+  }
+}
+
+## TRUE when both digest sets exist and record the same digest for `key`, i.e.
+## the item is unchanged and its previously built asset can be reused.
+.viewerPackSameItem <- function(old_digests, new_digests, key) {
+  !is.null(old_digests) &&
+    !is.null(new_digests) &&
+    identical(
+      as.character(old_digests[[key]]),
+      as.character(new_digests[[key]])
+    )
+}
+
+## The manifest asset row(s) whose path equals `path` (a data frame that keeps
+## its columns even when no row matches).
+.viewerPackManifestAsset <- function(manifest, path) {
+  manifest$assets[
+    as.character(manifest$assets$path) == path,
+    ,
+    drop = FALSE
+  ]
+}
+
 .viewerPackSpatialAssets <- function(
   object,
   cells,
@@ -737,29 +769,17 @@
   } else {
     NULL
   }
-  old_spatial_digests <- if (
-    !is.null(existing_manifest) &&
-      is.list(existing_manifest$item_digests) &&
-      is.list(existing_manifest$item_digests$spatial)
-  ) {
-    existing_manifest$item_digests$spatial
-  } else {
-    NULL
-  }
-  new_spatial_digests <- if (
-    is.list(item_digests) && is.list(item_digests$spatial)
-  ) {
-    item_digests$spatial
-  } else {
-    NULL
-  }
+  old_spatial_digests <- .viewerPackItemDigests(
+    existing_manifest$item_digests,
+    "spatial"
+  )
+  new_spatial_digests <- .viewerPackItemDigests(item_digests, "spatial")
   old_indexes <- NULL
   if (!is.null(existing_pack) && !is.null(existing_manifest)) {
-    idx_row <- existing_manifest$assets[
-      as.character(existing_manifest$assets$path) == "spatial/cell_index.qs2",
-      ,
-      drop = FALSE
-    ]
+    idx_row <- .viewerPackManifestAsset(
+      existing_manifest,
+      "spatial/cell_index.qs2"
+    )
     if (nrow(idx_row) == 1L) {
       idx_file <- file.path(existing_pack, "spatial", "cell_index.qs2")
       if (
@@ -789,21 +809,12 @@
     old_frame_row <- NULL
     can_reuse_item <- !is.null(existing_pack) &&
       !is.null(old_frames) &&
-      !is.null(old_spatial_digests) &&
-      !is.null(new_spatial_digests) &&
-      identical(
-        as.character(old_spatial_digests[[name]]),
-        as.character(new_spatial_digests[[name]])
-      )
+      .viewerPackSameItem(old_spatial_digests, new_spatial_digests, name)
     if (isTRUE(can_reuse_item)) {
       match_row <- which(as.character(old_frames$name) == name)
       if (length(match_row) == 1L) {
         old_path <- as.character(old_frames$geometry_path[[match_row]])
-        old_asset_row <- existing_manifest$assets[
-          as.character(existing_manifest$assets$path) == old_path,
-          ,
-          drop = FALSE
-        ]
+        old_asset_row <- .viewerPackManifestAsset(existing_manifest, old_path)
         if (nrow(old_asset_row) == 1L) {
           reused_asset <- .viewerPackStageVerifiedAssets(
             existing_pack,
@@ -924,6 +935,11 @@
     ]
   }
 
+  ## Number of distinct non-empty values of a column across all segments.
+  count_levels <- function(column) {
+    values <- as.character(all_segments[[column]])
+    length(unique(values[!is.na(values) & nzchar(values)]))
+  }
   technical <- object$getTechnicalInfo()
   declared_lineage <- technical$lineage_column
   lineage_col <- if (
@@ -942,14 +958,7 @@
       )
       if (max(scores) >= HLA_LINEAGE_MIN_SHARE) {
         best <- candidates[scores == max(scores)]
-        level_counts <- vapply(
-          best,
-          function(column) {
-            values <- as.character(all_segments[[column]])
-            length(unique(values[!is.na(values) & nzchar(values)]))
-          },
-          integer(1)
-        )
+        level_counts <- vapply(best, count_levels, integer(1))
         best[[which.max(level_counts)]]
       } else {
         NULL
@@ -963,14 +972,7 @@
   }
   color_meta_cols <- intersect(declared, available)
   color_level_counts <- stats::setNames(
-    vapply(
-      color_meta_cols,
-      function(column) {
-        values <- as.character(all_segments[[column]])
-        length(unique(values[!is.na(values) & nzchar(values)]))
-      },
-      integer(1)
-    ),
+    vapply(color_meta_cols, count_levels, integer(1)),
     color_meta_cols
   )
   node_meta_cols <- unique(intersect(
@@ -1074,22 +1076,11 @@
   } else {
     NULL
   }
-  old_group_digests <- if (
-    !is.null(existing_manifest) &&
-      is.list(existing_manifest$item_digests) &&
-      is.list(existing_manifest$item_digests$groups)
-  ) {
-    existing_manifest$item_digests$groups
-  } else {
-    NULL
-  }
-  new_group_digests <- if (
-    is.list(item_digests) && is.list(item_digests$groups)
-  ) {
-    item_digests$groups
-  } else {
-    NULL
-  }
+  old_group_digests <- .viewerPackItemDigests(
+    existing_manifest$item_digests,
+    "groups"
+  )
+  new_group_digests <- .viewerPackItemDigests(item_digests, "groups")
   assets <- NULL
   frames <- list()
   if (length(groups) && length(metrics)) {
@@ -1104,12 +1095,7 @@
         if (
           !is.null(existing_pack) &&
             !is.null(old_frames) &&
-            !is.null(old_group_digests) &&
-            !is.null(new_group_digests) &&
-            identical(
-              as.character(old_group_digests[[pair_key]]),
-              as.character(new_group_digests[[pair_key]])
-            )
+            .viewerPackSameItem(old_group_digests, new_group_digests, pair_key)
         ) {
           match_row <- which(
             as.character(old_frames$group) == group &
@@ -1117,11 +1103,10 @@
           )
           if (length(match_row) == 1L) {
             old_path <- as.character(old_frames$path[[match_row]])
-            old_asset_row <- existing_manifest$assets[
-              as.character(existing_manifest$assets$path) == old_path,
-              ,
-              drop = FALSE
-            ]
+            old_asset_row <- .viewerPackManifestAsset(
+              existing_manifest,
+              old_path
+            )
             if (nrow(old_asset_row) == 1L) {
               reused_asset <- .viewerPackStageVerifiedAssets(
                 existing_pack,
@@ -1356,10 +1341,6 @@
   list(content_digests = content_digests, item_digests = item_digests)
 }
 
-.viewerPackContentDigests <- function(object, cells) {
-  .viewerPackDigests(object, cells)$content_digests
-}
-
 .viewerPackTryReuseFull <- function(
   existing_pack,
   existing_manifest,
@@ -1511,8 +1492,6 @@
       )
   ) {
     reuse_prefix("projections/")
-  } else {
-    NULL
   }
   if (!is.null(reused_projections)) {
     modules <- c(modules, "projections")
@@ -1525,43 +1504,22 @@
     } else {
       character()
     }
-    old_proj_digests <- if (
-      can_reuse &&
-        is.list(existing_manifest$item_digests) &&
-        is.list(existing_manifest$item_digests$projections)
-    ) {
-      existing_manifest$item_digests$projections
-    } else {
-      NULL
+    old_proj_digests <- if (can_reuse) {
+      .viewerPackItemDigests(existing_manifest$item_digests, "projections")
     }
-    new_proj_digests <- if (
-      is.list(item_digests) && is.list(item_digests$projections)
-    ) {
-      item_digests$projections
-    } else {
-      NULL
-    }
+    new_proj_digests <- .viewerPackItemDigests(item_digests, "projections")
     for (i in seq_along(projections)) {
       nm <- projections[[i]]
       new_path <- file.path("projections", sprintf("%03d.bin", i))
       reused_one <- NULL
       if (
         can_reuse &&
-          !is.null(old_proj_digests) &&
-          !is.null(new_proj_digests) &&
-          identical(
-            as.character(old_proj_digests[[nm]]),
-            as.character(new_proj_digests[[nm]])
-          )
+          .viewerPackSameItem(old_proj_digests, new_proj_digests, nm)
       ) {
         old_i <- match(nm, old_proj_names)
         if (!is.na(old_i)) {
           old_path <- file.path("projections", sprintf("%03d.bin", old_i))
-          old_row <- existing_manifest$assets[
-            as.character(existing_manifest$assets$path) == old_path,
-            ,
-            drop = FALSE
-          ]
+          old_row <- .viewerPackManifestAsset(existing_manifest, old_path)
           if (nrow(old_row) == 1L) {
             reused_one <- .viewerPackStageVerifiedAssets(
               existing_pack,
@@ -1603,10 +1561,10 @@
   ) {
     has_meta_files <- length(metadata_names) > 0L &&
       any(startsWith(as.character(existing_manifest$assets$path), "metadata/"))
-    reused_meta <- if (has_meta_files) reuse_prefix("metadata/") else NULL
+    reused_meta <- if (has_meta_files) reuse_prefix("metadata/")
     has_group_frames <- is.data.frame(existing_manifest$group_metric_frames) &&
       nrow(existing_manifest$group_metric_frames) > 0L
-    reused_groups <- if (has_group_frames) reuse_prefix("groups/") else NULL
+    reused_groups <- if (has_group_frames) reuse_prefix("groups/")
     if (
       (!has_meta_files || !is.null(reused_meta)) &&
         (!has_group_frames || !is.null(reused_groups))
@@ -1638,22 +1596,10 @@
       } else {
         character()
       }
-      old_meta_digests <- if (
-        can_reuse &&
-          is.list(existing_manifest$item_digests) &&
-          is.list(existing_manifest$item_digests$metadata)
-      ) {
-        existing_manifest$item_digests$metadata
-      } else {
-        NULL
+      old_meta_digests <- if (can_reuse) {
+        .viewerPackItemDigests(existing_manifest$item_digests, "metadata")
       }
-      new_meta_digests <- if (
-        is.list(item_digests) && is.list(item_digests$metadata)
-      ) {
-        item_digests$metadata
-      } else {
-        NULL
-      }
+      new_meta_digests <- .viewerPackItemDigests(item_digests, "metadata")
       for (i in seq_along(metadata_names)) {
         col_name <- metadata_names[[i]]
         value <- metadata[[col_name]]
@@ -1661,12 +1607,7 @@
         reused_col <- NULL
         if (
           can_reuse &&
-            !is.null(old_meta_digests) &&
-            !is.null(new_meta_digests) &&
-            identical(
-              as.character(old_meta_digests[[col_name]]),
-              as.character(new_meta_digests[[col_name]])
-            )
+            .viewerPackSameItem(old_meta_digests, new_meta_digests, col_name)
         ) {
           old_i <- match(col_name, old_meta_names)
           if (!is.na(old_i)) {
@@ -1762,8 +1703,6 @@
     section_unchanged("trajectories") && section_unchanged("projections")
   ) {
     reuse_prefix("trajectory/")
-  } else {
-    NULL
   }
   if (!is.null(reused_traj)) {
     modules <- c(modules, "trajectory")
@@ -1804,8 +1743,6 @@
   }
   reused_spatial <- if (section_unchanged("spatial")) {
     reuse_prefix("spatial/")
-  } else {
-    NULL
   }
   if (!is.null(reused_spatial)) {
     modules <- c(modules, "spatial")
@@ -1846,8 +1783,6 @@
   clonal_frames <- .viewerPackImmuneClonalFrames(NULL, 0L, stage)$frames
   reused_immune <- if (section_unchanged("immune")) {
     reuse_prefix("immune/")
-  } else {
-    NULL
   }
   if (!is.null(reused_immune)) {
     receptors <- as.character(existing_manifest$immune_receptors)
@@ -1928,8 +1863,6 @@
   ## them the pack has no HLA assets and the Viewer page asks to install them.
   reused_hla <- if (section_unchanged("hla_tcr")) {
     reuse_prefix("hla_tcr/")
-  } else {
-    NULL
   }
   if (!is.null(reused_hla)) {
     chains <- as.character(existing_manifest$hla_chains)
@@ -2396,56 +2329,9 @@ buildViewerPack <- function(
   ## sample-verified crb-md5 disk cache so the first Viewer open avoids a
   ## redundant cold MD5 pass.
   crb_md5 <- .viewerPackMd5(file, use_crb_cache = TRUE)
-  manifest <- list(
-    schema_version = .viewerPackSchemaVersion,
-    format_revision = .viewerPackFormatRevision,
-    package_version = .viewerPackPackageVersion(),
-    dataset_fingerprint = paste0("md5-crb-v1:", crb_md5),
-    cell_order_fingerprint = cell_order_fingerprint,
-    n_cells = length(cells),
-    modules = built$modules,
-    capabilities = built$capabilities,
-    projection_names = built$projection_names,
-    metadata_names = built$metadata_names,
-    group_metric_frames = built$group_metric_frames,
-    trajectory_frames = built$trajectory_frames,
-    spatial_frames = built$spatial_frames,
-    immune_receptors = built$immune_receptors,
-    immune_encoding = built$immune_encoding,
-    immune_clonal_frames = built$immune_clonal_frames,
-    hla_chains = built$hla_chains,
-    content_digests = built$content_digests,
-    item_digests = built$item_digests,
-    assets = built$assets
-  )
-  jsonlite::write_json(
-    manifest,
-    file.path(stage, "manifest.json"),
-    auto_unbox = TRUE,
-    pretty = TRUE,
-    dataframe = "rows"
-  )
-  check <- .validateViewerPack(
-    file,
-    stage,
-    full = TRUE,
-    payload = payload,
-    crb_md5 = crb_md5
-  )
-  if (!isTRUE(check$valid) && !is.null(existing_manifest)) {
-    ## An existing pack file may have been corrupted with identical byte size:
-    ## fall back to a clean full build before failing.
-    unlink(stage, recursive = TRUE, force = TRUE)
-    dir.create(stage, showWarnings = FALSE)
-    built <- .viewerPackBuildAssets(
-      object,
-      stage,
-      existing_pack = NULL,
-      existing_manifest = NULL,
-      cell_order_fingerprint = cell_order_fingerprint,
-      content_digests = content_digests,
-      item_digests = item_digests
-    )
+  ## Writes manifest.json for the assets built in the stage and validates the
+  ## staged pack; used for the first attempt and the clean-rebuild fallback.
+  write_manifest_and_validate <- function(built) {
     manifest <- list(
       schema_version = .viewerPackSchemaVersion,
       format_revision = .viewerPackFormatRevision,
@@ -2475,13 +2361,30 @@ buildViewerPack <- function(
       pretty = TRUE,
       dataframe = "rows"
     )
-    check <- .validateViewerPack(
+    .validateViewerPack(
       file,
       stage,
       full = TRUE,
       payload = payload,
       crb_md5 = crb_md5
     )
+  }
+  check <- write_manifest_and_validate(built)
+  if (!isTRUE(check$valid) && !is.null(existing_manifest)) {
+    ## An existing pack file may have been corrupted with identical byte size:
+    ## fall back to a clean full build before failing.
+    unlink(stage, recursive = TRUE, force = TRUE)
+    dir.create(stage, showWarnings = FALSE)
+    built <- .viewerPackBuildAssets(
+      object,
+      stage,
+      existing_pack = NULL,
+      existing_manifest = NULL,
+      cell_order_fingerprint = cell_order_fingerprint,
+      content_digests = content_digests,
+      item_digests = item_digests
+    )
+    check <- write_manifest_and_validate(built)
   }
   if (!isTRUE(check$valid)) {
     stop("Built Viewer Pack failed validation: ", check$reason, call. = FALSE)

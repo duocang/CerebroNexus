@@ -21,47 +21,38 @@ tab_trajectory <- tabItem(
   ),
   fluidRow(
     class = "cerebro-viz-row cerebro-viz-top-layout",
-    column(
-      width = 12,
-      offset = 0,
-      class = "cerebro-viz-toolbar-col",
-      div(
-        class = "cerebro-viz-toolbar",
-        div(
-          class = "cerebro-viz-primary",
-          uiOutput("trajectory_primary_controls_UI")
+    cerebroVizToolbar(
+      uiOutput("trajectory_primary_controls_UI"),
+      cerebroToolbarActions(
+        cerebroSettingsButton(
+          "trajectory_projection_more_button",
+          "trajectory_projection_more"
         ),
-        cerebroToolbarActions(
-          cerebroSettingsButton(
-            "trajectory_projection_more_button",
-            "trajectory_projection_more"
-          ),
-          cerebroShareButton("trajectory_projection")
-        ),
-        cerebroSettingsDrawer(
-          "trajectory_projection_more",
-          cerebroSettingsSection(
-            "Appearance",
-            uiOutput("trajectory_projection_appearance_UI"),
-            cerebroInfoButton(
-              "trajectory_projection_additional_parameters_info"
-            )
-          ),
-          cerebroSettingsSection(
-            "Data",
-            uiOutput("trajectory_projection_data_parameters_UI")
-          ),
-          cerebroSettingsSection(
-            "Group filters",
-            uiOutput("trajectory_projection_group_filters_UI"),
-            cerebroInfoButton("trajectory_projection_group_filters_info")
+        cerebroShareButton("trajectory_projection")
+      ),
+      cerebroSettingsDrawer(
+        "trajectory_projection_more",
+        cerebroSettingsSection(
+          "Appearance",
+          uiOutput("trajectory_projection_appearance_UI"),
+          cerebroInfoButton(
+            "trajectory_projection_additional_parameters_info"
           )
         ),
-        cerebroSelectionStatus(
-          "trajectory_projection",
-          "trajectory_number_of_selected_cells",
-          portable = FALSE
+        cerebroSettingsSection(
+          "Data",
+          uiOutput("trajectory_projection_data_parameters_UI")
+        ),
+        cerebroSettingsSection(
+          "Group filters",
+          uiOutput("trajectory_projection_group_filters_UI"),
+          cerebroInfoButton("trajectory_projection_group_filters_info")
         )
+      ),
+      cerebroSelectionStatus(
+        "trajectory_projection",
+        "trajectory_number_of_selected_cells",
+        portable = FALSE
       )
     ),
     column(

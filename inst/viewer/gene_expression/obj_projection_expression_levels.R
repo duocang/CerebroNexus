@@ -282,8 +282,6 @@ expressionProjectionGeneMeans <- function(data, genes) {
       expressionProjectionRowCacheGet(
         if (!is.null(dataset_key)) {
           paste(dataset_key, gene, sep = "::")
-        } else {
-          NULL
         }
       )
     }),
