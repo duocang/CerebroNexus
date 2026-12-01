@@ -503,14 +503,13 @@ spatial_projection_update_plot <- function(input) {
         panel_coordinates,
         cerebro_root
       )
-      result <- list(
+      list(
         background_image = rendered$background_image,
         image_bounds = rendered$image_bounds,
         image_identity = rendered$background_identity,
         image_label = configured$descriptor$label,
         image_preset = configured$preset
       )
-      result
     }
     payload$data$panels <- lapply(seq_along(panel_indices), function(index) {
       cells <- panel_indices[[index]]

@@ -60,22 +60,27 @@
     if (!is.data.frame(table) || !"barcode" %in% names(table)) {
       next
     }
+    ## Take each column out once instead of indexing the table on every row.
+    barcodes <- table$barcode
     for (slot in slots) {
       if (!all(c(slot$aa, slot$nt) %in% names(table))) {
         next
       }
+      aa_values <- table[[slot$aa]]
+      nt_values <- table[[slot$nt]]
       for (column in intersect(slot$genes, names(table))) {
-        for (i in which(!is.na(table[[column]]))) {
-          chains <- .airrSplitGenes(table[[column]][[i]])
-          aa <- split_values(table[[slot$aa]][[i]])
-          nt <- split_values(table[[slot$nt]][[i]])
+        gene_values <- table[[column]]
+        for (i in which(!is.na(gene_values))) {
+          chains <- .airrSplitGenes(gene_values[[i]])
+          aa <- split_values(aa_values[[i]])
+          nt <- split_values(nt_values[[i]])
           for (k in seq_along(chains)) {
             chain <- chains[[k]]
             if (is.na(chain$locus)) {
               next
             }
             pieces[[length(pieces) + 1L]] <- list(
-              cell = as.character(table$barcode[[i]]),
+              cell = as.character(barcodes[[i]]),
               locus = chain$locus,
               v_call = chain$v_call,
               d_call = chain$d_call,

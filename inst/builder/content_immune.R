@@ -1081,7 +1081,7 @@
       function(overlap) overlap$preview_truncated_count,
       integer(1)
     ))
-  out <- .builder_immune_record(
+  .builder_immune_record(
     detected = detected,
     valid = valid,
     normalized = normalized,
@@ -1102,7 +1102,6 @@
     preview_truncated_count = as.integer(preview_truncated_count),
     selected_source = NULL
   )
-  out
 }
 
 .builder_hla_shape <- function(value) {

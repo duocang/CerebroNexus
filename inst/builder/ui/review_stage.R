@@ -562,7 +562,7 @@ builder_review_model <- function(plan) {
       )
     }
   }
-  model <- list(
+  list(
     revision = revision,
     dataset_count = as.integer(length(items)),
     output_label = if (isTRUE(plan$make_app)) {
@@ -583,7 +583,6 @@ builder_review_model <- function(plan) {
     warnings = warning_values,
     can_build = builder_review_can_build(plan)
   )
-  model
 }
 
 ## The Review surface consumes only the user-facing configuration snapshot.

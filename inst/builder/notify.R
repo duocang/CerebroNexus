@@ -12,8 +12,6 @@
 ## info/success hide by themselves; warnings and errors stay until dismissed
 ## (or until builder_notify_clear() removes them by id).
 
-builder_notify_types <- c("info", "success", "warning", "error")
-
 builder_notify_html <- function(message) {
   if (inherits(message, c("shiny.tag", "shiny.tag.list", "html"))) {
     return(htmltools::renderTags(message)$html)

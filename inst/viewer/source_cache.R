@@ -89,7 +89,7 @@
 }
 
 ## The installed package's byte code for a Viewer file's helper functions
-## (written by R CMD INSTALL, see R/viewer_bytecode.R), or NULL when there is
+## (written by R CMD INSTALL, see R/install_bytecode.R), or NULL when there is
 ## none for this exact file and R version. Bundles have none.
 .viewerBytecode <- function(path) {
   root <- tryCatch(Cerebro.options[["cerebro_root"]], error = function(e) NULL)

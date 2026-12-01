@@ -484,7 +484,7 @@ describe_seurat <- function(object, metadata_groups = NULL) {
 describe_misc <- function(object) {
   misc <- object@misc
   present <- function(key) !is.null(misc[[key]]) && length(misc[[key]]) > 0
-  entries <- list(
+  list(
     list(
       key = "marker_genes",
       label = "Marker genes",
@@ -531,5 +531,4 @@ describe_misc <- function(object) {
       found = present("extra_material")
     )
   )
-  entries
 }

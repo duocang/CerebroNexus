@@ -48,11 +48,8 @@ register_loaded_entry_finalizer <- function(finalizer) {
   loaded_entry_lifecycle$finalize <- finalizer
   invisible(finalizer)
 }
-finalize_loaded_entry <- function(entry) {
-  loaded_entry_lifecycle$finalize(entry)
-}
 builder_prepare_loaded_entry_attachment <- function(entry) {
-  finalized <- finalize_loaded_entry(entry)
+  finalized <- loaded_entry_lifecycle$finalize(entry)
   current_state <- isolate(store())
   existing <- Filter(
     function(candidate) identical(candidate$id, finalized$id),

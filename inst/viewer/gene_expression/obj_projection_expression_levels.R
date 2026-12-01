@@ -270,8 +270,7 @@ expressionProjectionCachedEntries <- function(values, gene) {
 }
 
 expressionProjectionCachedRow <- function(data, cells, gene) {
-  value <- expressionProjectionCachedRows(data, cells, gene)[[gene]]
-  value
+  expressionProjectionCachedRows(data, cells, gene)[[gene]]
 }
 
 expressionProjectionGeneMeans <- function(data, genes) {

@@ -47,10 +47,9 @@
     ]])
 
     # Count unique levels (excluding NA)
-    unique_levels <- unique(meta[[group_name]][
+    n_levels <- length(unique(meta[[group_name]][
       !is.na(meta[[group_name]])
-    ])
-    n_levels <- length(unique_levels)
+    ]))
 
     # Check if exceeds maximum
     if (n_levels > max_group_levels) {

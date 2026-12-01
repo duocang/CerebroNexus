@@ -1416,7 +1416,7 @@ builder_package_collate_files <- function(source_root) {
   } else {
     NA_character_
   }
-  files <- if (is.na(collate) || !nzchar(collate)) {
+  if (is.na(collate) || !nzchar(collate)) {
     sort(list.files(
       file.path(source_root, "R"),
       pattern = "[.][Rr]$",
@@ -1429,7 +1429,6 @@ builder_package_collate_files <- function(source_root) {
       scan(text = collate, what = character(), quiet = TRUE)
     )
   }
-  files
 }
 
 builder_release_package_runtime <- function(builder_root) {

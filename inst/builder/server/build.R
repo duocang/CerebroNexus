@@ -1225,7 +1225,6 @@ remove_dataset <- function(
 # observeEvent(input$drop_ds, ...) is owned by builder_dataset_rail_server().
 builder_dataset_rail_server(
   input = input,
-  session = session,
   store = store,
   validate_remove = validate_rail_removal,
   select_dataset = function(id, commit, switch_token = NULL) {

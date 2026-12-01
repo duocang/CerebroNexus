@@ -3282,7 +3282,7 @@ server <- function(input, output, session) {
 }
 
 ## server() runs compiled from its first session. The installed package holds
-## its byte code (R/viewer_bytecode.R): compiling it here took 0.4-0.6 s of
+## its byte code (R/install_bytecode.R): compiling it here took 0.4-0.6 s of
 ## every process start. A bundled App or a source checkout has none and pays
 ## the compilation at process startup, before accepting a login. Either way
 ## this handles code only; it creates no session and reads no dataset.

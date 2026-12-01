@@ -324,9 +324,7 @@ hla_normalize_typing <- function(
     !is.na(long$allele_raw) &
     !toupper(trimws(long$allele_raw)) %in% c("NA", "NNNN", "", "NONE", "-")
   if (any(bad)) {
-    for (i in which(bad)) {
-      add_qc(long$sample[i], long$allele_raw[i], "unrecognisable allele")
-    }
+    add_qc(long$sample[bad], long$allele_raw[bad], "unrecognisable allele")
   }
   keep <- !is.na(canon)
   if (!any(keep)) {

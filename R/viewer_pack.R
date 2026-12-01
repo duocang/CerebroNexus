@@ -851,8 +851,7 @@
       )
       next
     }
-    data <- getter(name, hydrate_molecules = FALSE)
-    coordinates <- data[["coordinates"]]
+    coordinates <- getter(name, hydrate_molecules = FALSE)[["coordinates"]]
     spatial_cells <- rownames(coordinates)
     index <- match(spatial_cells, cells)
     if (

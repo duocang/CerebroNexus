@@ -3741,7 +3741,7 @@ randomlySubsetCells <- function(table, percentage) {
 ## Calculate X-Y ranges for projections.
 ##----------------------------------------------------------------------------##
 getXYranges <- function(table) {
-  ranges <- list(
+  list(
     x = list(
       min = table[, 1] %>%
         min(na.rm = TRUE) %>%
@@ -3763,7 +3763,6 @@ getXYranges <- function(table) {
         round()
     )
   )
-  return(ranges)
 }
 
 ##----------------------------------------------------------------------------##
