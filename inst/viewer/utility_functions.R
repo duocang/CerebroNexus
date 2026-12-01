@@ -596,10 +596,13 @@ spatialRoiPivots <- function(coordinates, roi_values, degrees = 0) {
   if (is.null(coordinates) || length(roi_values) != nrow(coordinates)) {
     return(list())
   }
-  rois <- unique(as.character(roi_values))
+  ## Convert once; every ROI below compares against the same strings.
+  roi_chr <- as.character(roi_values)
+  roi_ok <- !is.na(roi_values)
+  rois <- unique(roi_chr)
   rois <- rois[!is.na(rois) & nzchar(rois)]
   pivots <- lapply(rois, function(roi) {
-    selected <- !is.na(roi_values) & as.character(roi_values) == roi
+    selected <- roi_ok & roi_chr == roi
     ## Index columns explicitly: vapply over a matrix iterates its cells.
     block <- coordinates[selected, 1:2, drop = FALSE]
     pivot <- vapply(
@@ -636,14 +639,16 @@ rotateSpatialCoordinatesByRoi <- function(
   if (!is.list(pivots)) {
     pivots <- list()
   }
-  for (roi in intersect(unique(as.character(roi_values)), names(settings))) {
+  roi_chr <- as.character(roi_values)
+  roi_ok <- !is.na(roi_values)
+  for (roi in intersect(unique(roi_chr), names(settings))) {
     rotation <- suppressWarnings(as.numeric(
       settings[[roi]][["rotation_degrees"]]
     ))
     if (length(rotation) != 1L || is.na(rotation) || !is.finite(rotation)) {
       next
     }
-    selected <- !is.na(roi_values) & as.character(roi_values) == roi
+    selected <- roi_ok & roi_chr == roi
     roi_coordinates <- coordinates[selected, , drop = FALSE]
     pivot <- pivots[[roi]]
     if (
@@ -1057,15 +1062,42 @@ viewerTrajectoryCellIndex <- function(trajectory, method, name) {
 ## until the control is drawn again with this data set's levels. Such a value
 ## names a level this group does not have; it must not filter, or the first
 ## frame of the new data set can be empty.
-viewerGroupFilterStale <- function(value, group) {
+viewerGroupFilterStale <- function(
+  value,
+  group,
+  group_levels = getGroupLevels
+) {
   if (is.null(value)) {
     return(FALSE)
   }
   levels <- tryCatch(
-    as.character(getGroupLevels(group)),
+    as.character(group_levels(group)),
     error = function(error_condition) character()
   )
   length(levels) > 0L && !all(as.character(value) %in% levels)
+}
+
+## getGroupLevels() that reads each group once per call site evaluation. An
+## error is kept and raised again, so callers see what they saw before.
+viewerGroupLevelsMemo <- function() {
+  memo <- new.env(parent = emptyenv())
+  function(group) {
+    if (!exists(group, envir = memo, inherits = FALSE)) {
+      assign(
+        group,
+        tryCatch(
+          list(value = getGroupLevels(group)),
+          error = function(error_condition) list(error = error_condition)
+        ),
+        envir = memo
+      )
+    }
+    entry <- get(group, envir = memo, inherits = FALSE)
+    if ("error" %in% names(entry)) {
+      stop(entry$error)
+    }
+    entry$value
+  }
 }
 
 ## The group filters of `prefix` that leave cells out: group -> allowed levels.
@@ -1082,6 +1114,7 @@ viewerProjectionGroupFilters <- function(prefix, metadata = getMetaData()) {
   if (!length(groups) || !any(filter_ids %in% bound_inputs)) {
     return(list())
   }
+  group_levels <- viewerGroupLevelsMemo()
   filters <- stats::setNames(
     lapply(groups, function(group) {
       value <- filter_inputs[[group]]
@@ -1091,10 +1124,10 @@ viewerProjectionGroupFilters <- function(prefix, metadata = getMetaData()) {
         if (paste0(prefix, "_group_filter_", group) %in% bound_inputs) {
           character()
         } else {
-          getGroupLevels(group)
+          group_levels(group)
         }
-      } else if (viewerGroupFilterStale(value, group)) {
-        getGroupLevels(group)
+      } else if (viewerGroupFilterStale(value, group, group_levels)) {
+        group_levels(group)
       } else {
         value
       }
@@ -1111,7 +1144,7 @@ viewerProjectionGroupFilters <- function(prefix, metadata = getMetaData()) {
           return(FALSE)
         }
         levels <- tryCatch(
-          as.character(getGroupLevels(group)),
+          as.character(group_levels(group)),
           error = function(error_condition) character()
         )
         length(selected) == length(levels) &&
@@ -6169,7 +6202,14 @@ prepareSelectedCellDistribution <- function(
     cells_df[["group"]] <- rep("not selected", nrow(cells_df))
   } else {
     cells_df <- dplyr::rename(cells_df, X1 = 1, X2 = 2)
-    identifier <- function() paste0(cells_df[["X1"]], "-", cells_df[["X2"]])
+    ## Built at most once, and only when a caller needs it.
+    identifier_values <- NULL
+    identifier <- function() {
+      if (is.null(identifier_values)) {
+        identifier_values <<- paste0(cells_df[["X1"]], "-", cells_df[["X2"]])
+      }
+      identifier_values
+    }
     selection_key <- if ("cell_barcode" %in% names(cells_df)) {
       as.character(cells_df[["cell_barcode"]])
     } else if (coordinate_keys) {
@@ -6179,7 +6219,15 @@ prepareSelectedCellDistribution <- function(
     }
     cells_df[["group"]] <- factor(
       ifelse(
-        selectedCellMask(selection_key, cells_df[c("X1", "X2")], selection),
+        selectedCellMask(
+          selection_key,
+          if (is.null(identifier_values)) {
+            cells_df[c("X1", "X2")]
+          } else {
+            identifier_values
+          },
+          selection
+        ),
         "selected",
         "not selected"
       ),

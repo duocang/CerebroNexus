@@ -1288,11 +1288,28 @@
   )))
   gene <- character(length(keep))
   x <- y <- numeric(length(keep))
+  ## `keep` is strictly increasing, so the molecules of each feature are a
+  ## contiguous run of it. The runs of all features are located by one
+  ## findInterval() over every feature boundary, not one call per feature.
+  counts <- unlist(
+    lapply(layouts, function(layout) {
+      lapply(seq_along(layout$features), function(index) {
+        layout$counts[[index]]
+      })
+    }),
+    recursive = FALSE
+  )
+  bounds <- Reduce(`+`, counts, accumulate = TRUE, 0)
+  starts <- findInterval(unlist(bounds), keep)
+  run <- 0L
   offset <- 0
   for (layout in layouts) {
     for (index in seq_along(layout$features)) {
       count <- layout$counts[[index]]
-      selected <- which(keep > offset & keep <= offset + count)
+      run <- run + 1L
+      lo <- starts[[run]] + 1L
+      hi <- starts[[run + 1L]]
+      selected <- if (hi >= lo) seq.int(lo, hi) else integer(0L)
       if (length(selected)) {
         source <- keep[selected] - offset
         coordinates <- methods::slot(
@@ -1396,9 +1413,15 @@
   }
   gene <- character(length(keep))
   x <- y <- numeric(length(keep))
+  ## `keep` is strictly increasing: the run of every record is located by one
+  ## findInterval() over all record boundaries.
+  starts <- findInterval(c(0L, cumsum(counts)), keep)
   offset <- 0L
-  for (record in records) {
-    selected <- which(keep > offset & keep <= offset + length(record$gene))
+  for (run in seq_along(records)) {
+    record <- records[[run]]
+    lo <- starts[[run]] + 1L
+    hi <- starts[[run + 1L]]
+    selected <- if (hi >= lo) seq.int(lo, hi) else integer(0L)
     if (length(selected)) {
       source <- keep[selected] - offset
       gene[selected] <- record$gene[source]

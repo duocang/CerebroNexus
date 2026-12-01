@@ -1748,7 +1748,12 @@ ir_build_sharing_plot <- function(
   if (is.null(units)) {
     return(NULL)
   }
-  groups <- if (grouped) ir_row_values(encoded, group_by, metadata)
+  ## With group_by == unit_col, `joined` above is TRUE, so the values match.
+  groups <- if (grouped && identical(group_by, unit_col)) {
+    units
+  } else if (grouped) {
+    ir_row_values(encoded, group_by, metadata)
+  }
   grouped <- !is.null(groups)
   sharing <- ir_sharing_classes(
     clone[kept],

@@ -1098,15 +1098,18 @@ observe(
 )
 
 ## ---- Clonal UMAP selection summaries ----------------------------------- ##
+## Decoded once for the count and the composition, as the other projections'
+## selected cells are.
+ir_clonal_umap_selected_cells <- reactive({
+  selection <- input[["ir_clonalUMAP_projection_persistent_selection"]]
+  if (is.list(selection)) {
+    viewerPersistentSelection(selection, viewer_loaded_dataset_context())
+  }
+})
 viewerSelectionSummaryOutputs(
   "ir_clonalUMAP_projection",
   "ir_clonalUMAP_number_of_selected_cells",
-  function() {
-    selection <- input[["ir_clonalUMAP_projection_persistent_selection"]]
-    if (is.list(selection)) {
-      viewerPersistentSelection(selection, viewer_loaded_dataset_context())
-    }
-  },
+  function() ir_clonal_umap_selected_cells(),
   source = function() "Clonal projection"
 )
 
@@ -2224,6 +2227,12 @@ ir_define_with_tab("Diversity", function() {
     if (is.na(n_boots) || n_boots < 1) {
       n_boots <- 20
     }
+    groups <- ir_row_values(encoded, pars$groupBy)
+    x_values <- if (identical(x_axis, pars$groupBy)) {
+      groups
+    } else {
+      ir_row_values(encoded, x_axis)
+    }
     ir_render_ggplotly(
       ir_plot_clonal_diversity(
         encoded,
@@ -2236,8 +2245,8 @@ ir_define_with_tab("Diversity", function() {
         palette = IR_PALETTE,
         plotly = TRUE,
         order_by = ir_order_by(),
-        groups = ir_row_values(encoded, pars$groupBy),
-        x_values = ir_row_values(encoded, x_axis)
+        groups = groups,
+        x_values = x_values
       ),
       "clonalDiversity"
     )

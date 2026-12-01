@@ -155,10 +155,17 @@ output[[
 
       ## one density over pseudotime for every group level with 2+ cells
       series <- list()
+      ## Rows of every level in one pass (ascending, as which() gave them); a
+      ## missing value matches no level, as `==` did.
+      group_values <- as.character(cells_df[[color_variable]])
+      group_codes <- match(group_values, group_levels)
+      group_codes[is.na(group_values)] <- NA_integer_
+      level_rows <- split(
+        seq_along(group_codes),
+        factor(group_codes, levels = seq_along(group_levels))
+      )
       for (i in seq_along(group_levels)) {
-        pseudotime <- cells_df[["pseudotime"]][
-          which(cells_df[[color_variable]] == group_levels[i])
-        ]
+        pseudotime <- cells_df[["pseudotime"]][level_rows[[i]]]
         if (length(pseudotime) > 1) {
           density <- stats::density(pseudotime, kernel = "gaussian")
           series[[length(series) + 1L]] <- list(

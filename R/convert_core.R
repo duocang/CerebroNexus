@@ -532,12 +532,20 @@
         value <- statistic[, j]
         order(-value)
       })
+      rows <- unlist(ordered, use.names = FALSE)
+      ## one matrix-index lookup instead of a column subset per level; the
+      ## gene row names ride along as before (data.frame may use them)
+      values <- statistic[cbind(
+        rows,
+        rep(seq_along(ordered), lengths(ordered))
+      )]
+      if (!is.null(rownames(statistic))) {
+        names(values) <- rownames(statistic)[rows]
+      }
       data.frame(
         cluster = rep(group_values[present], each = length(genes)),
-        gene = unlist(lapply(ordered, function(o) genes[o])),
-        value = unlist(lapply(seq_along(present), function(j) {
-          statistic[ordered[[j]], j]
-        })),
+        gene = genes[rows],
+        value = values,
         stringsAsFactors = FALSE
       ) |>
         stats::setNames(c("cluster", "gene", column))

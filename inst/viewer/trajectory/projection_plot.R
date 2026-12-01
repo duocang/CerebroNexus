@@ -101,17 +101,20 @@ trajectory_active_group_filters <- function() {
     groups
   )
   filters <- filters[!vapply(filters, is.null, logical(1))]
+  group_levels <- viewerGroupLevelsMemo()
   filters <- filters[
     !vapply(
       names(filters),
-      function(group) viewerGroupFilterStale(filters[[group]], group),
+      function(group) {
+        viewerGroupFilterStale(filters[[group]], group, group_levels)
+      },
       logical(1)
     )
   ]
   everything <- vapply(
     names(filters),
     function(group) {
-      levels <- as.character(getGroupLevels(group))
+      levels <- as.character(group_levels(group))
       length(levels) > 0L &&
         setequal(as.character(filters[[group]]), levels)
     },

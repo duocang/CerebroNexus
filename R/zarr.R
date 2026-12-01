@@ -458,6 +458,7 @@
   )
   out <- raw(nbytes)
   written <- 0L
+  perm_main <- NULL
   for (block in seq_len(nblocks)) {
     size <- if (block == nblocks) {
       nbytes - blocksize * (nblocks - 1L)
@@ -504,8 +505,18 @@
     if (shuffled && size >= typesize) {
       count <- size %/% typesize
       main <- count * typesize
-      planes <- matrix(decoded[seq_len(main)], nrow = count)
-      decoded <- c(as.vector(t(planes)), decoded[-seq_len(main)])
+      if (length(decoded) >= main) {
+        ## unshuffle in place through a permutation shared by equal-sized
+        ## blocks, instead of a matrix, its transpose and a concatenation
+        if (!identical(perm_main, main)) {
+          perm <- as.vector(t(matrix(seq_len(main), nrow = count)))
+          perm_main <- main
+        }
+        decoded[seq_len(main)] <- decoded[perm]
+      } else {
+        planes <- matrix(decoded[seq_len(main)], nrow = count)
+        decoded <- c(as.vector(t(planes)), decoded[-seq_len(main)])
+      }
     }
     out[(written + 1L):(written + size)] <- decoded
     written <- written + size
@@ -750,14 +761,6 @@
   )
 }
 
-#' @keywords internal
-#' @noRd
-.zarrPlace <- function(flat, values, shape, start, chunk_shape) {
-  place <- .zarrPlacement(shape, start, chunk_shape)
-  flat[place$target] <- values[place$source]
-  flat
-}
-
 #' A shard (sharding_indexed): inner chunks followed (or preceded) by an index of
 #' (offset, size) pairs, 16 bytes each, plus a 4-byte checksum when the index
 #' codecs include crc32c. Returns the shard as a flat C-order vector.
@@ -808,13 +811,10 @@
     }
     chunk <- bytes[(offsets[[k]] + 1):(offsets[[k]] + sizes[[k]])]
     values <- .zarrDecodeChunk(chunk, inner, dtype, inner_shape)
-    flat <- .zarrPlace(
-      flat,
-      values,
-      shard_shape,
-      grid[k, ] * inner_shape,
-      inner_shape
-    )
+    ## assign in place: passing `flat` through a helper copied the whole shard
+    ## for every inner chunk
+    place <- .zarrPlacement(shard_shape, grid[k, ] * inner_shape, inner_shape)
+    flat[place$target] <- values[place$source]
   }
   flat
 }
