@@ -582,8 +582,10 @@
   if (anyDuplicated(all_barcodes)) {
     diagnostics <- c(diagnostics, "duplicate_barcodes")
   }
-  outside <- setdiff(unique(all_barcodes), unique(cells))
-  overlap <- intersect(unique(all_barcodes), unique(cells))
+  unique_barcodes <- unique(all_barcodes)
+  unique_cells <- unique(cells)
+  outside <- setdiff(unique_barcodes, unique_cells)
+  overlap <- intersect(unique_barcodes, unique_cells)
   if (length(outside)) {
     diagnostics <- c(diagnostics, "barcodes_outside_dataset")
   }
@@ -653,7 +655,7 @@
   ))
   hla_tcr_ready <- length(parseable_tcr_chains) > 0L &&
     !length(intersect(unique(diagnostics), shared_invalid_reasons))
-  denominator <- length(unique(all_barcodes))
+  denominator <- length(unique_barcodes)
   overlap_fraction <- if (denominator) length(overlap) / denominator else 0
   full_records <- full_records[!duplicated(names(full_records))]
   motif_records <- motif_records[!duplicated(names(motif_records))]
@@ -677,7 +679,7 @@
     normalized = list(
       n_samples = as.integer(length(kept_samples)),
       n_rows = as.integer(n_rows),
-      barcode_count = as.integer(length(unique(all_barcodes))),
+      barcode_count = as.integer(length(unique_barcodes)),
       dataset_overlap_count = as.integer(length(overlap)),
       dataset_overlap_fraction = overlap_fraction,
       sample_names = sample_preview$value,

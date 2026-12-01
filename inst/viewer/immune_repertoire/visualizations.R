@@ -2245,6 +2245,12 @@ ir_define_with_tab("Diversity", function() {
     if (is.na(n_boots) || n_boots < 1) {
       n_boots <- 20
     }
+    groups <- ir_row_values(encoded, pars$groupBy)
+    x_values <- if (identical(x_axis, pars$groupBy)) {
+      groups
+    } else {
+      ir_row_values(encoded, x_axis)
+    }
     ir_render_ggplotly(
       ir_plot_clonal_diversity(
         encoded,
@@ -2257,8 +2263,8 @@ ir_define_with_tab("Diversity", function() {
         palette = IR_PALETTE,
         plotly = TRUE,
         order_by = ir_order_by(),
-        groups = ir_row_values(encoded, pars$groupBy),
-        x_values = ir_row_values(encoded, x_axis)
+        groups = groups,
+        x_values = x_values
       ),
       "clonalDiversity"
     )
