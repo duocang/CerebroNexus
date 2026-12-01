@@ -246,13 +246,11 @@ hla_selected_column <- function(column = "barcode") {
   )
 }
 
-hla_selected_cells <- reactive(hla_selected_column())
-
 ## The selected cells by canonical row, so their summaries read the first-frame
 ## metadata: the Viewer Pack's segments carry the rows (checked against the
 ## data set's cell order); older packs match the cell names once.
 hla_selected_rows <- reactive({
-  cells <- hla_selected_cells()
+  cells <- hla_selected_column()
   if (!length(cells)) {
     return(cells)
   }
