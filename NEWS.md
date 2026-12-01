@@ -4,6 +4,8 @@
   the Builder.** Duplicated helpers, unused parameters, one-line wrappers
   and reactive steps with a single reader were deleted. Behaviour does not
   change.
+- **Code that only the tests used was removed, and duplicated tests were
+  merged.** Behaviour does not change.
 
 # CerebroNexus 8.5.16
 

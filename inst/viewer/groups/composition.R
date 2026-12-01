@@ -48,35 +48,16 @@ output[["groups_by_other_group_plot"]] <- renderCerebroChart({
   first <- groups_selected_group()
   second <- groups_by_other_group_second_group()
   colors_second <- reactive_group_colors(second)
-  bar <- function(percent) {
-    cerebroBarChartData(
-      table = groupsCompositionTable(mode = "long", percent = percent),
-      first = first,
-      second = second,
-      colors = colors_second,
-      percent = percent
-    )
-  }
-  sankey <- cerebroSankeyData(
-    table = groupsCompositionTable(mode = "long", percent = FALSE),
-    first = first,
-    second = second,
+  compositionSwitchChart(
+    groups_composition_counts(),
+    first,
+    second,
     colors_first = reactive_group_colors(first),
-    colors_second = colors_second
-  )
-  list(
-    type = "switch",
-    inputs = I(c(
+    colors_second = colors_second,
+    inputs = c(
       "groups_by_other_group_plot_type",
       "groups_by_other_group_show_as_percent"
-    )),
-    views = list(
-      "Bar chart|FALSE" = bar(FALSE),
-      "Bar chart|TRUE" = bar(TRUE),
-      "Sankey plot|FALSE" = sankey,
-      "Sankey plot|TRUE" = sankey
-    ),
-    fallback = "Bar chart|FALSE"
+    )
   )
 }) %>%
   cachePlot(
@@ -104,27 +85,11 @@ output[["groups_by_other_group_table"]] <- viewerLazyRender(function() {
       groups_selected_group() != groups_by_other_group_second_group()
     )
     ## generate table
-    composition_df <- groupsCompositionTable(
-      mode = "wide",
-      percent = isTRUE(as.logical(groups_by_other_group_show_as_percent()))
+    percent <- isTRUE(as.logical(groups_by_other_group_show_as_percent()))
+    compositionDataTable(
+      groupsCompositionTable(mode = "wide", percent = percent),
+      percent
     )
-    ## get indices of columns that should be formatted as percent
-    if (isTRUE(as.logical(groups_by_other_group_show_as_percent()))) {
-      columns_percentage <- c(3:ncol(composition_df))
-    } else {
-      columns_percentage <- NULL
-    }
-    composition_df %>%
-      dplyr::rename("# of cells" = total_cell_count) %>%
-      prettifyTable(
-        filter = "none",
-        dom = "Brtlip",
-        show_buttons = FALSE,
-        number_formatting = TRUE,
-        color_highlighting = FALSE,
-        hide_long_columns = TRUE,
-        columns_percentage = columns_percentage
-      )
   })
 })
 

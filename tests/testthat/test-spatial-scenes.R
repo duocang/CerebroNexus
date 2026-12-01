@@ -396,9 +396,9 @@ test_that("spatial split choices reuse safe categorical metadata", {
   )
 
   expect_identical(
-    spatial_split_columns(
+    spatial_split_columns_at(
       metadata,
-      metadata$cell_barcode,
+      spatial_metadata_rows(metadata, metadata$cell_barcode),
       groups = "numeric_group"
     ),
     c("numeric_group", "cell_type", "condition", "passed_qc")
@@ -414,9 +414,9 @@ test_that("spatial categorical columns have no arbitrary level cap", {
   )
 
   expect_identical(
-    spatial_split_columns(
+    spatial_split_columns_at(
       metadata,
-      metadata$cell_barcode,
+      spatial_metadata_rows(metadata, metadata$cell_barcode),
       groups = "cluster"
     ),
     c("cluster", "unregistered")

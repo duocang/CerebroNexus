@@ -3,24 +3,10 @@
 ## exported Apps. The runtime copies in inst/viewer/core/ are the single source;
 ## load both into one environment (the transform uses the contract's aliases)
 ## once per R process.
-.spatialCoordinateContract <- local({
-  contract <- NULL
-  function() {
-    if (is.null(contract)) {
-      ## Cache only after both files have been sourced: a failed load must not
-      ## leave a partial environment behind for later calls.
-      loaded <- new.env(parent = baseenv())
-      for (file in c(
-        "spatial_coordinate_contract.R",
-        "spatial_coordinate_transform.R"
-      )) {
-        sys.source(.cerebroPackageResource("viewer", "core", file), loaded)
-      }
-      contract <<- loaded
-    }
-    contract
-  }
-})
+.spatialCoordinateContract <- .lazySourcedResource(c(
+  "spatial_coordinate_contract.R",
+  "spatial_coordinate_transform.R"
+))
 
 .spx_find_coordinate_columns <- function(...) {
   .spatialCoordinateContract()$.spx_find_coordinate_columns(...)

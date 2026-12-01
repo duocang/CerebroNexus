@@ -22,26 +22,9 @@
 color_picker_dependencies <- function() {
   htmltools::findDependencies(colourpicker::colourInput("x", "x", "#000000"))
 }
-color_picker <- function(input_id, label, value) {
-  value <- shiny::restoreInput(id = input_id, default = value)
-  shiny::div(
-    class = "form-group shiny-input-container",
-    `data-shiny-input-type` = "colour",
-    shiny::tags$label(label, class = "control-label", `for` = input_id),
-    shiny::tags$input(
-      id = input_id,
-      type = "button",
-      class = "form-control cerebro-colour-pending",
-      value = value,
-      `data-init-value` = value,
-      `data-show-colour` = "both",
-      `data-palette` = "square"
-    )
-  )
-}
-
-## The pickers of a group's levels as one piece of HTML: color_picker()'s
-## markup for each (test-viewer-color-config.R compares them), written at once
+## The pickers of a group's levels as one piece of HTML: the pending
+## picker's markup for each (test-viewer-color-config.R compares it with
+## colourInput()'s), written at once
 ## instead of as a tag per level. Building and rendering the tags of the 1,640
 ## levels of the Allen atlas took 1.4 s.
 color_pickers_html <- function(input_ids, labels, values) {

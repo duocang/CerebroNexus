@@ -87,7 +87,7 @@ test_that("the H5 helpers read the cell and gene names of a cells x genes file",
   fixture <- make_h5_cerebro(withr::local_tempdir())
 
   expect_identical(.h5CellNames(fixture$h5), fixture$cells)
-  expect_identical(.h5GeneNames(fixture$h5), fixture$genes)
+  expect_identical(.readH5Names(fixture$h5, "barcodes"), fixture$genes)
   expect_identical(.h5Dim(fixture$h5), c(4L, 3L))
   expect_identical(
     .cerebroCellNamesHash(fixture$cells),
@@ -1278,7 +1278,7 @@ test_that("the CRB schema reader checks v5; both sides read the same H5 names", 
     runtime$.runtimeH5Names(fixture$h5, "genes")
   )
   expect_identical(
-    .h5GeneNames(fixture$h5),
+    .readH5Names(fixture$h5, "barcodes"),
     runtime$.runtimeH5Names(fixture$h5, "barcodes")
   )
 

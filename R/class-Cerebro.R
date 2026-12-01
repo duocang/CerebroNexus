@@ -8,6 +8,8 @@ setOldClass(Classes = 'package_version')
 ## of them whose environment holds only base R and the helpers they call.
 .cerebroStandaloneSpatialImages <- function() {
   helpers <- list(
+    .isString = .isString,
+    .spatialNamedBounds = .spatialNamedBounds,
     .spatialImageBounds = .spatialImageBounds,
     .spatialImageLabels = .spatialImageLabels,
     .spatialImageRoiScope = .spatialImageRoiScope,

@@ -2772,14 +2772,3 @@ builder_example_directory <- local({
   names(directory) <- vapply(directory, `[[`, character(1), "id")
   function() directory
 })
-
-#' Gallery projection of the stable example catalog.
-builder_examples <- function() {
-  lapply(
-    Filter(
-      function(record) isTRUE(record$gallery_visible),
-      builder_example_catalog()
-    ),
-    function(record) record[c("id", "label", "detail", "make")]
-  )
-}

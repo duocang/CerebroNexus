@@ -108,36 +108,6 @@ test_that("Homeostasis exact bins match scRepertoire, including blanks and thres
   expect_equal(sum(homeostasis$abundance * homeostasis$n_clones), 15)
 })
 
-test_that("Homeostasis plot preserves stacked cell proportions", {
-  skip_if_not_installed("scRepertoire")
-  data <- list(
-    B = data.frame(CTgene = c("a", "a", "b", "c")),
-    A = data.frame(CTgene = c("x", "y"))
-  )
-  breaks <- c(Small = .25, Large = 1)
-  p <- ir_home_env$ir_homeostasis_plot(
-    ir_home_env$ir_homeostasis_counts(
-      ir_home_env$ir_encode_repertoire(data),
-      "CTgene"
-    ),
-    breaks,
-    "Harmonic"
-  )
-  reference <- scRepertoire::clonalHomeostasis(
-    data,
-    cloneCall = "gene",
-    cloneSize = breaks,
-    palette = "Harmonic"
-  )
-  actual <- ggplot2::ggplot_build(p)$data[[1]]
-  expected <- ggplot2::ggplot_build(reference)$data[[1]]
-  expect_equal(
-    actual[c("x", "y", "ymin", "ymax", "fill")],
-    expected[c("x", "y", "ymin", "ymax", "fill")],
-    ignore_attr = TRUE
-  )
-})
-
 test_that("grouped Homeostasis pools exact clone identities and preserves empty levels", {
   skip_if_not_installed("scRepertoire")
   make <- function(clones, groups) {
@@ -211,11 +181,6 @@ test_that("grouped Homeostasis pools exact clone identities and preserves empty 
     expect_equal(mild$abundance, c(1L, 3L))
     expect_equal(mild$n_clones, c(1L, 1L))
   }
-  data <- list(
-    B = make(c("x", "x", "y"), c("severe", "mild", "mild")),
-    A = make(c("x", "z"), c("mild", "severe"))
-  )
-  breaks <- c(Small = .5, Large = 1)
   grouped <- function(data) {
     encoded <- ir_home_env$ir_encode_repertoire(data)
     ir_home_env$ir_homeostasis_counts(
@@ -225,24 +190,6 @@ test_that("grouped Homeostasis pools exact clone identities and preserves empty 
       ir_home_env$ir_row_values(encoded, "severity", NULL)
     )
   }
-  actual <- ir_home_env$ir_homeostasis_plot(
-    grouped(data),
-    breaks,
-    "inferno"
-  )
-  expected <- scRepertoire::clonalHomeostasis(
-    data,
-    cloneCall = "gene",
-    group.by = "severity",
-    cloneSize = breaks,
-    palette = "inferno"
-  )
-  cols <- c("x", "y", "ymin", "ymax", "fill")
-  expect_equal(
-    ggplot2::ggplot_build(actual)$data[[1]][cols],
-    ggplot2::ggplot_build(expected)$data[[1]][cols],
-    ignore_attr = TRUE
-  )
   # A new dataset must produce its own labels, not reuse a grouped result.
   other <- list(C = make(c("q", "q"), c("new", "new")))
   expect_identical(grouped(other)$sample, "new")

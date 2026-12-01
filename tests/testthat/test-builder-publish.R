@@ -138,39 +138,6 @@ test_that("release identity ignores Finder metadata but not other dotfiles", {
   })
 })
 
-test_that("output preflight reports only foreign top-level members", {
-  local({
-    builder_publish_source()
-    release <- withr::local_tempdir()
-    writeLines("crb", file.path(release, "dataset.crb"))
-    writeLines("finder", file.path(release, ".DS_Store"))
-    writeLines("foreign", file.path(release, "notes.txt"))
-
-    checked <- builder_release_output_preflight(
-      release,
-      expected_roots = "dataset.crb"
-    )
-
-    expect_false(checked$ok)
-    expect_identical(checked$foreign, "notes.txt")
-    expect_identical(
-      checked$prior_state$identity,
-      builder_release_state(
-        release,
-        exact_record = FALSE,
-        allow_abandoned = TRUE
-      )$identity
-    )
-    unlink(file.path(release, "notes.txt"))
-    expect_true(
-      builder_release_output_preflight(
-        release,
-        expected_roots = "dataset.crb"
-      )$ok
-    )
-  })
-})
-
 test_that("ownership records round-trip sorted UTF-8 paths", {
   local({
     builder_publish_source()

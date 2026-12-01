@@ -258,7 +258,9 @@
     if (is.na(region) || !region %in% regions) {
       next
     }
-    labels <- vapply(
+    ## The channel labels are not used, but a channel without one still stops
+    ## the read here, as it always has.
+    vapply(
       ome$omero$channels %||% list(),
       function(c) as.character(c$label),
       character(1)

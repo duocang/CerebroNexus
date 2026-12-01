@@ -454,39 +454,6 @@ builder_build_app_settings_ui <- function(
   )
 }
 
-builder_result_success <- function(
-  published = FALSE,
-  built = character(),
-  warnings = character(),
-  app_dir = NULL,
-  app_verified = FALSE,
-  report_path = NULL,
-  auth_enabled = FALSE,
-  auth_env_file = NULL,
-  ...
-) {
-  .builder_result(
-    "success",
-    fields = c(
-      list(
-        published = isTRUE(published),
-        built = built,
-        warnings = as.character(warnings),
-        app_dir = app_dir,
-        app_verified = isTRUE(app_verified),
-        report_path = report_path,
-        auth_enabled = auth_enabled,
-        auth_env_file = auth_env_file
-      ),
-      list(...)
-    )
-  )
-}
-
-builder_result_needs_decision <- function(message, ...) {
-  .builder_result("needs_decision", message, list(...))
-}
-
 builder_result_failure <- function(message, ...) {
   .builder_result("failure", message, c(list(error = message), list(...)))
 }

@@ -32,8 +32,6 @@ overview_projection_update_plot <- function(input) {
     cell_count = input[["cell_count"]],
     coordinate_resource = if (resource_coordinates) {
       input[["projection_resource"]]
-    } else {
-      NULL
     },
     categorical_resource = if (resource_coordinates) {
       input[["categorical_resource"]]
@@ -48,46 +46,13 @@ overview_projection_update_plot <- function(input) {
     data_set()
   }
   core_aux <- function() {
-    hover <- isTRUE(plot_parameters[["hover_info"]])
-    names_resource <- viewerCellNamesResourceFor(cell_indices)
-    ## Every cell in canonical order: the rows would be 0..n-1, so the browser
-    ## takes the names as they are.
-    if (
-      is.list(names_resource) &&
-        !is.list(selection_rows) &&
-        length(cell_indices) == names_resource$cells &&
-        identical(as.integer(selection_rows), seq_along(cell_indices)) &&
-        identical(as.integer(cell_indices), seq_along(cell_indices))
-    ) {
-      return(list(
-        selection_index_all = TRUE,
-        cell_names_resource = names_resource,
-        hover = list(
-          hoverinfo = if (hover) "text" else "skip",
-          columns = list(),
-          pending = hover
-        )
-      ))
-    }
-    ## With the cell-name resource the canonical rows of the points are sent
-    ## and the browser takes their names from it: the metadata is not read.
-    cell_barcodes <- if (!is.list(names_resource)) {
-      metadata <- if (is.null(data_snapshot)) {
-        getMetaData()
-      } else {
-        data_snapshot$getMetaData()
-      }
-      metadata[["cell_barcode"]][cell_indices]
-    }
-    core <- cerebroCellViewDeferredAux(
-      selection_rows = selection_rows,
-      cell_barcodes = cell_barcodes,
-      hover = hover,
-      names_resource = names_resource,
-      cell_rows = cell_indices
+    viewerProjectionCoreAux(
+      cell_indices,
+      selection_rows,
+      hover = isTRUE(plot_parameters[["hover_info"]]),
+      data_snapshot = data_snapshot,
+      check_rows = TRUE
     )
-    core$hover$pending <- hover
-    core
   }
   ## `keys = FALSE` after core_aux() named the cells: only the hover columns
   ## are built. They come from the first-frame metadata, so a thin CRB is not

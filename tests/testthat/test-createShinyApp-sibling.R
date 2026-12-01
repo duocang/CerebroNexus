@@ -1945,7 +1945,7 @@ test_that("native resolver canonicalizes reparse prefixes without readlink", {
     path
   }
 
-  resolved <- .resolveNativeSymbolicLinks(
+  resolved <- .bundlePathContract()$.resolveNativeSymbolicLinks(
     "C:/work/host-link/app/data/../matrix.h5",
     style = "drive",
     os_type = "windows",
@@ -1963,7 +1963,7 @@ test_that("native resolver rejects opaque broken filesystem entries", {
   entry_exists <- function(path) identical(path, "C:/work/host-link")
 
   expect_error(
-    .resolveNativeSymbolicLinks(
+    .bundlePathContract()$.resolveNativeSymbolicLinks(
       "C:/work/host-link/app/data/matrix.h5",
       style = "drive",
       os_type = "windows",

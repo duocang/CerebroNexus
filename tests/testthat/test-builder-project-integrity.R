@@ -261,7 +261,7 @@ test_that("interruption after manifest rename rolls back without a dangling reco
   )
   expect_identical(builder_project_integrity_bytes(first$path), target_before)
   expect_false(file.exists(paste0(first$path, ".bak")))
-  expect_true(runtime$builder_project_diagnose(first$path)$manifest$valid)
+  expect_true(builder_project_integrity_valid(runtime, first$path))
 })
 
 test_that("verified Project backups require explicit atomic recovery", {
@@ -311,7 +311,7 @@ test_that("verified Project backups require explicit atomic recovery", {
     builder_project_integrity_bytes(recovered$displaced_path),
     damaged_before
   )
-  expect_true(runtime$builder_project_diagnose(second$path)$manifest$valid)
+  expect_true(builder_project_integrity_valid(runtime, second$path))
 })
 
 test_that("v2 configuration identity survives JSON normalization", {
@@ -351,7 +351,7 @@ test_that("a missing configuration file is rejected on the next save", {
     saved_configuration$contract_version,
     runtime$.builder_project_configuration_contract_version
   )
-  expect_true(runtime$builder_project_diagnose(saved$path)$manifest$valid)
+  expect_true(builder_project_integrity_valid(runtime, saved$path))
 
   sidecar <- runtime$builder_project_resolve_path(
     saved_configuration$path,
@@ -407,8 +407,11 @@ test_that("checkpoint cleanup cannot remove manifest or backup configurations", 
   expect_true(runtime$builder_project_cleanup_checkpoint(checkpoint, root))
   expect_true(file.exists(current_config))
   expect_true(file.exists(backup_config))
-  expect_true(runtime$builder_project_diagnose(second$path)$manifest$valid)
-  expect_true(runtime$builder_project_diagnose(second$path)$backup$valid)
+  expect_true(builder_project_integrity_valid(runtime, second$path))
+  expect_true(builder_project_integrity_valid(
+    runtime,
+    paste0(second$path, ".bak")
+  ))
 })
 
 test_that("a negative zero setting saves and reads back with its identity", {
@@ -767,7 +770,7 @@ test_that("a skipped dataset whose source is gone no longer blocks Save", {
     list(first_entry, second_entry),
     context
   )
-  expect_true(runtime$builder_project_diagnose(saved$path)$manifest$valid)
+  expect_true(builder_project_integrity_valid(runtime, saved$path))
 
   ## ds2's source is deleted; the Project is reopened and ds2 skipped.
   unlink(file.path(root, "sources", "ds2"), recursive = TRUE)
@@ -952,7 +955,7 @@ test_that("Open can remove a dataset whose source is gone", {
     expected_revision = manifest$project$revision
   )
   expect_length(written$manifest$datasets, 1L)
-  expect_true(runtime$builder_project_diagnose(written$path)$manifest$valid)
+  expect_true(builder_project_integrity_valid(runtime, written$path))
 })
 
 test_that("Open can relink a dataset whose source is gone to a chosen file", {
@@ -1055,7 +1058,7 @@ test_that("Open can relink a dataset whose source is gone to a chosen file", {
     final$manifest$datasets[[2L]]$source$fingerprint$md5,
     unname(tools::md5sum(changed))
   )
-  expect_true(runtime$builder_project_diagnose(final$path)$manifest$valid)
+  expect_true(builder_project_integrity_valid(runtime, final$path))
 })
 
 test_that("a relinked different file keeps the saved choices it still has", {
@@ -1265,7 +1268,7 @@ test_that("a Save prunes Project files that nothing refers to any more", {
   expect_true(file.exists(ds1_blob))
   expect_true(file.exists(ds2_source))
   expect_true(file.exists(ds2_config))
-  expect_true(runtime$builder_project_diagnose(second$path)$manifest$valid)
+  expect_true(builder_project_integrity_valid(runtime, second$path))
   expect_no_error(runtime$builder_project_assert_manifest_integrity(
     runtime$builder_project_read(paste0(second$path, ".bak")),
     root
@@ -1289,7 +1292,7 @@ test_that("a Save prunes Project files that nothing refers to any more", {
   expect_false(file.exists(ds2_config))
   runtime$builder_project_prune_unreferenced(root, third$manifest, now = later)
   expect_false(file.exists(ds2_source))
-  expect_true(runtime$builder_project_diagnose(third$path)$manifest$valid)
+  expect_true(builder_project_integrity_valid(runtime, third$path))
 })
 
 test_that("Open offers no resume for an unreadable or changed Project source", {

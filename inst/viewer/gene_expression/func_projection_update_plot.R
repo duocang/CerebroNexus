@@ -306,43 +306,15 @@ expression_projection_update_plot <- function(input) {
   data_snapshot <- if (exists("data_set", mode = "function")) {
     data_set()
   }
+  ## With the cell-name file the points are named by canonical row: no
+  ## million names in the message, and a selection is reported by row.
   core_aux <- function() {
-    hover <- isTRUE(plot_parameters[["hover_info"]])
-    ## With the cell-name file the points are named by canonical row: no
-    ## million names in the message, and a selection is reported by row.
-    names_resource <- viewerCellNamesResourceFor(cell_indices)
-    if (
-      is.list(names_resource) &&
-        length(cell_indices) == names_resource$cells &&
-        identical(as.integer(cell_indices), seq_along(cell_indices))
-    ) {
-      return(list(
-        selection_index_all = TRUE,
-        cell_names_resource = names_resource,
-        hover = list(
-          hoverinfo = if (hover) "text" else "skip",
-          columns = list(),
-          pending = hover
-        )
-      ))
-    }
-    cell_barcodes <- if (!is.list(names_resource)) {
-      metadata <- if (is.null(data_snapshot)) {
-        getMetaData()
-      } else {
-        data_snapshot$getMetaData()
-      }
-      metadata[["cell_barcode"]][cell_indices]
-    }
-    core <- cerebroCellViewDeferredAux(
-      selection_rows = seq_len(n_cells),
-      cell_barcodes = cell_barcodes,
-      hover = hover,
-      names_resource = names_resource,
-      cell_rows = cell_indices
+    viewerProjectionCoreAux(
+      cell_indices,
+      seq_len(n_cells),
+      hover = isTRUE(plot_parameters[["hover_info"]]),
+      data_snapshot = data_snapshot
     )
-    core$hover$pending <- hover
-    core
   }
   ## `keys = FALSE` after core_aux() named the cells: the hover columns come
   ## from the first-frame metadata, so a thin CRB is not hydrated for them.
@@ -411,8 +383,6 @@ expression_projection_update_plot <- function(input) {
     separate = isTRUE(separate_panels),
     rgb_layout = if (identical(display_mode, "rgb")) {
       input[["rgb_layout"]]
-    } else {
-      NULL
     },
     request = input[["render_request"]]
   )

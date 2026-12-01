@@ -229,12 +229,6 @@ viewerEarlyServerStaticPath <- function(path) {
   do.call(httpuv::staticPath, c(list(path$path), arguments))
 }
 
-## TRUE for an early server that still runs.
-viewerEarlyServerRunning <- function(early) {
-  inherits(early, "cerebro_early_server") &&
-    isTRUE(tryCatch(early$server$isRunning(), error = function(error) FALSE))
-}
-
 ## Makes the early server and Shiny's `server` one for the Viewer: requests go
 ## to Shiny's App, the static paths Shiny has are served by the early server
 ## too, and so is every one set from now on. Returns the object that stands

@@ -5,24 +5,30 @@
   is.character(x) && length(x) == 1L && !is.na(x) && nzchar(x)
 }
 
-## The CRB reading contract shared with the Viewer runtime; load it once per
-## R process.
-.crbContract <- local({
+## A loader for runtime files of inst/viewer/core/: its first call sources
+## `files`, in order, into one new environment and returns it; later calls
+## return the same environment. Defined here, not in globals.R: the Builder's
+## source mode sources this file alone (inst/builder/app_bundle/backend.R).
+.lazySourcedResource <- function(files) {
+  force(files)
   contract <- NULL
   function() {
     if (is.null(contract)) {
-      ## Cache only after the file has been sourced: a failed load must not
-      ## leave an empty environment behind for later calls.
+      ## Cache only after every file has been sourced: a failed load must not
+      ## leave an empty or partial environment behind for later calls.
       loaded <- new.env(parent = baseenv())
-      sys.source(
-        .cerebroPackageResource("viewer", "core", "crb_contract.R"),
-        loaded
-      )
+      for (file in files) {
+        sys.source(.cerebroPackageResource("viewer", "core", file), loaded)
+      }
       contract <<- loaded
     }
     contract
   }
-})
+}
+
+## The CRB reading contract shared with the Viewer runtime; load it once per
+## R process.
+.crbContract <- .lazySourcedResource("crb_contract.R")
 
 .storedCerebroField <- function(object, field) {
   is.environment(object) &&
@@ -235,8 +241,6 @@
 }
 
 .h5CellNames <- function(sidecar) .readH5Names(sidecar, "genes")
-
-.h5GeneNames <- function(sidecar) .readH5Names(sidecar, "barcodes")
 
 ## c(n_cells, n_genes), as the matrix is stored (cells x genes).
 .h5Dim <- function(sidecar) {

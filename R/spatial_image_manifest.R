@@ -1,3 +1,27 @@
+#' Check that `x` holds exactly the four named numbers xmin, xmax, ymin and ymax
+#' and return them in that order. `what` names the field in the error.
+#'
+#' @keywords internal
+#' @noRd
+.spatialNamedBounds <- function(x, context, what) {
+  required <- c("xmin", "xmax", "ymin", "ymax")
+  valid <- is.numeric(x) &&
+    length(x) == 4L &&
+    !is.null(names(x)) &&
+    setequal(names(x), required) &&
+    !anyDuplicated(names(x))
+  if (!valid) {
+    stop(
+      context,
+      " ",
+      what,
+      " must contain exactly xmin, xmax, ymin, and ymax.",
+      call. = FALSE
+    )
+  }
+  x[required]
+}
+
 #' Normalize spatial image coordinate bounds
 #'
 #' @keywords internal
@@ -31,7 +55,6 @@
     stop(context, " coordinates must be finite.", call. = FALSE)
   }
 
-  required <- c("xmin", "xmax", "ymin", "ymax")
   if (is.null(bounds)) {
     bounds <- c(
       xmin = min(coordinates[["x"]]),
@@ -40,19 +63,7 @@
       ymax = max(coordinates[["y"]])
     )
   } else {
-    valid_bounds <- is.numeric(bounds) &&
-      length(bounds) == 4L &&
-      !is.null(names(bounds)) &&
-      setequal(names(bounds), required) &&
-      !anyDuplicated(names(bounds))
-    if (!valid_bounds) {
-      stop(
-        context,
-        " bounds must contain exactly xmin, xmax, ymin, and ymax.",
-        call. = FALSE
-      )
-    }
-    bounds <- bounds[required]
+    bounds <- .spatialNamedBounds(bounds, context, "bounds")
   }
 
   if (any(!is.finite(bounds))) {
@@ -184,10 +195,7 @@
     display_label <- payload[["image_label"]]
     if (
       !is.null(display_label) &&
-        (!is.character(display_label) ||
-          length(display_label) != 1L ||
-          is.na(display_label) ||
-          !nzchar(display_label))
+        !.isString(display_label)
     ) {
       stop(payload_context, " display label must be non-empty.", call. = FALSE)
     }
@@ -228,13 +236,7 @@
       call. = FALSE
     )
   }
-  valid <- vapply(
-    value[fields],
-    function(item) {
-      is.character(item) && length(item) == 1L && !is.na(item) && nzchar(item)
-    },
-    logical(1)
-  )
+  valid <- vapply(value[fields], .isString, logical(1))
   if (!all(valid)) {
     stop(context, " ROI scope must contain non-empty strings.", call. = FALSE)
   }
@@ -351,12 +353,7 @@
         )
       }
       path <- descriptor[["path"]]
-      if (
-        !is.character(path) ||
-          length(path) != 1L ||
-          is.na(path) ||
-          !nzchar(path)
-      ) {
+      if (!.isString(path)) {
         stop(
           descriptor_context,
           " path must be one non-empty string.",
@@ -388,20 +385,11 @@
       }
       viewport_bounds <- descriptor[["viewport_bounds"]]
       if (!is.null(viewport_bounds)) {
-        required <- c("xmin", "xmax", "ymin", "ymax")
-        valid_viewport <- is.numeric(viewport_bounds) &&
-          length(viewport_bounds) == 4L &&
-          !is.null(names(viewport_bounds)) &&
-          setequal(names(viewport_bounds), required) &&
-          !anyDuplicated(names(viewport_bounds))
-        if (!valid_viewport) {
-          stop(
-            descriptor_context,
-            " viewport_bounds must contain exactly xmin, xmax, ymin, and ymax.",
-            call. = FALSE
-          )
-        }
-        viewport_bounds <- viewport_bounds[required]
+        viewport_bounds <- .spatialNamedBounds(
+          viewport_bounds,
+          descriptor_context,
+          "viewport_bounds"
+        )
         if (
           any(!is.finite(viewport_bounds)) ||
             viewport_bounds[["xmin"]] >= viewport_bounds[["xmax"]] ||
@@ -423,12 +411,7 @@
       }
       if (!is.null(descriptor[["label"]])) {
         display_label <- descriptor[["label"]]
-        if (
-          !is.character(display_label) ||
-            length(display_label) != 1L ||
-            is.na(display_label) ||
-            !nzchar(display_label)
-        ) {
+        if (!.isString(display_label)) {
           stop(
             descriptor_context,
             " display label must be non-empty.",

@@ -131,6 +131,16 @@ cv_config_fields <- function(record, path) {
     lgl = lgl,
     opt_lgl = function(field, default) {
       if (is.null(record[[field]])) default else lgl(field)
+    },
+    str = function(field) cv_config_string(record[[field]], at(field)),
+    nullable_str = function(field) {
+      cv_config_nullable_string(record[[field]], at(field))
+    },
+    str_array = function(field, max_items = Inf) {
+      cv_config_string_array(record[[field]], at(field), max_items = max_items)
+    },
+    choice = function(field, choices) {
+      cv_config_choice(record[[field]], at(field), choices)
     }
   )
 }
@@ -695,6 +705,8 @@ cv_config_normalize <- function(config, cells, fingerprint = NULL) {
     c("dissolve_percentage", "evidence", "niche_radius"),
     path = "$.view.trekker"
   )
+  v <- cv_config_fields(view, "$.view")
+  co <- cv_config_fields(colour, "$.view.colour")
   d <- cv_config_fields(display, "$.view.display")
   tk <- cv_config_fields(trekker, "$.view.trekker")
 
@@ -731,34 +743,15 @@ cv_config_normalize <- function(config, cells, fingerprint = NULL) {
     ),
     view = list(
       colour = list(
-        mode = cv_config_string(colour$mode, "$.view.colour.mode"),
-        genes = cv_config_string_array(
-          colour$genes,
-          "$.view.colour.genes",
-          max_items = 64L
-        ),
-        gene = cv_config_nullable_string(colour$gene, "$.view.colour.gene"),
-        rgb_genes = cv_config_string_array(
-          colour$rgb_genes,
-          "$.view.colour.rgb_genes",
-          max_items = 3L
-        ),
-        clip = cv_config_number(colour$clip, "$.view.colour.clip", 0, 0.5)
+        mode = co$str("mode"),
+        genes = co$str_array("genes", max_items = 64L),
+        gene = co$nullable_str("gene"),
+        rgb_genes = co$str_array("rgb_genes", max_items = 3L),
+        clip = co$num("clip", 0, 0.5)
       ),
-      projections = cv_config_string_array(
-        view$projections,
-        "$.view.projections",
-        max_items = 64L
-      ),
-      spatial_sections = cv_config_string_array(
-        view$spatial_sections,
-        "$.view.spatial_sections",
-        max_items = 256L
-      ),
-      active_spatial = cv_config_nullable_string(
-        view$active_spatial,
-        "$.view.active_spatial"
-      ),
+      projections = v$str_array("projections", max_items = 64L),
+      spatial_sections = v$str_array("spatial_sections", max_items = 256L),
+      active_spatial = v$nullable_str("active_spatial"),
       filters = cv_config_normalize_filters(view$filters, "$.view.filters"),
       hidden_levels = cv_config_normalize_hidden_levels(
         view$hidden_levels,
@@ -771,22 +764,11 @@ cv_config_normalize <- function(config, cells, fingerprint = NULL) {
         group_labels = d$lgl("group_labels"),
         cell_borders = d$opt_lgl("cell_borders", FALSE),
         background_images = d$opt_lgl("background_images", TRUE),
-        selection_mode = cv_config_choice(
-          display$selection_mode,
-          "$.view.display.selection_mode",
-          c("lasso", "box")
-        ),
-        clone_layout = cv_config_choice(
-          display$clone_layout,
-          "$.view.display.clone_layout",
-          c("stack", "bands")
-        ),
+        selection_mode = d$choice("selection_mode", c("lasso", "box")),
+        clone_layout = d$choice("clone_layout", c("stack", "bands")),
         keep_square = d$opt_lgl("keep_square", FALSE)
       ),
-      focus_space = cv_config_nullable_string(
-        view$focus_space,
-        "$.view.focus_space"
-      ),
+      focus_space = v$nullable_str("focus_space"),
       lenses = cv_config_normalize_lenses(view$lenses, "$.view.lenses"),
       spatial_backgrounds = cv_config_normalize_backgrounds(
         view$spatial_backgrounds,

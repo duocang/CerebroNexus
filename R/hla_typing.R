@@ -484,19 +484,6 @@ hla_validate_typing <- function(typing) {
   out
 }
 
-#' Carrier index: which samples carry each allele
-#'
-#' @param typing A canonical long table.
-#' @return Named list `allele -> character vector of samples`, or empty list.
-#' @keywords internal
-hla_carrier_index <- function(typing) {
-  if (!hla_is_typing_table(typing) || nrow(typing) == 0) {
-    return(list())
-  }
-  by_allele <- split(typing$sample, typing$allele)
-  lapply(by_allele, function(s) sort(unique(s)))
-}
-
 #' Compare a donor's typed allele against a queried allele, field by field
 #'
 #' Typing arrives at whatever resolution the lab reported and is never
@@ -549,7 +536,7 @@ hla_allele_compare <- function(donor_allele, query_allele) {
 
 #' Samples that definitely carry an allele, resolution-aware
 #'
-#' Unlike [hla_carrier_index()], which keys on the exact allele string, this
+#' Unlike a lookup keyed on the exact allele string, this
 #' resolves typing recorded at a finer resolution than the query (a donor typed
 #' `A*02:01` does carry `A*02`). Donors whose typing is too coarse to decide are
 #' NOT returned: they are unknown, not carriers.

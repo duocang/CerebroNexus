@@ -172,7 +172,7 @@ test_that("Windows rooted paths are parsed without the working directory", {
     list(root = "/", parts = c("alias", "app"))
   )
 
-  resolved <- .resolveNativeSymbolicLinks(
+  resolved <- .bundlePathContract()$.resolveNativeSymbolicLinks(
     rooted,
     style = "windows-root",
     os_type = "windows",
@@ -187,7 +187,7 @@ test_that("Windows rooted paths are parsed without the working directory", {
 test_that("Windows native aliases and device namespaces fail closed", {
   for (path in c("C:/app./data", "C:/app /data")) {
     expect_error(
-      .resolveNativeSymbolicLinks(
+      .bundlePathContract()$.resolveNativeSymbolicLinks(
         path,
         style = "drive",
         os_type = "windows",
@@ -630,14 +630,32 @@ test_that("the bundle lock excludes a second R process", {
   )
   contract_source <- test_path("..", "..", "inst", "viewer", "core")
   contract_source <- file.path(contract_source, "crb_contract.R")
+  path_contract_source <- test_path(
+    "..",
+    "..",
+    "inst",
+    "builder",
+    "core",
+    "bundle_path_contract.R"
+  )
   worker <- callr::r_bg(
-    function(implementation_source, contract_source, result, ready, release) {
+    function(
+      implementation_source,
+      contract_source,
+      path_contract_source,
+      result,
+      ready,
+      release
+    ) {
       implementation <- if (file.exists(implementation_source)) {
         environment <- new.env(parent = globalenv())
         sys.source(implementation_source, envir = environment)
         contract <- new.env(parent = baseenv())
         sys.source(contract_source, envir = contract)
         environment$.crbContract <- function() contract
+        path_contract <- new.env(parent = baseenv())
+        sys.source(path_contract_source, envir = path_contract)
+        environment$.bundlePathContract <- function() path_contract
         environment
       } else {
         loadNamespace("CerebroNexus")
@@ -656,7 +674,14 @@ test_that("the bundle lock excludes a second R process", {
       }
       invisible(TRUE)
     },
-    args = list(implementation_source, contract_source, result, ready, release),
+    args = list(
+      implementation_source,
+      contract_source,
+      path_contract_source,
+      result,
+      ready,
+      release
+    ),
     libpath = .libPaths(),
     supervise = TRUE
   )

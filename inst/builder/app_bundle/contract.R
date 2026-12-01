@@ -1307,30 +1307,14 @@ builder_planned_viewer_packs <- function(items) {
     backend <- if (identical(closure$type, "embedded")) {
       list(type = "embedded", root = NULL, entries = list())
     } else {
-      entries <- lapply(closure$entries, function(entry) {
-        path <- paste0("private-data/", entry$path)
-        if (identical(entry$type, "directory")) {
-          return(list(path = path, type = "directory"))
-        }
-        .builder_app_portable_file(
-          path,
-          entry$identity$size,
-          entry$identity$md5
-        )
-      })
-      names(entries) <- if (length(entries)) {
-        paste0("private-data/", names(closure$entries))
-      } else {
-        character()
-      }
-      list(
-        type = closure$type,
-        root = paste0(
-          "private-data/",
-          backend_plan$entries[[relative_crb]]$location
-        ),
-        entries = entries
+      ## Both callers pass a captured or validated closure for every
+      ## non-embedded entry, never NULL. Its root is the planned location.
+      backend <- .builder_app_companion_content(closure, closure$type)
+      backend$root <- paste0(
+        "private-data/",
+        backend_plan$entries[[relative_crb]]$location
       )
+      backend
     }
     list(
       crb = .builder_app_portable_file(

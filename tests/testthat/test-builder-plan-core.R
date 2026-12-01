@@ -487,7 +487,7 @@ test_that("build plans use collision-proof filenames and resolved colours", {
     })
 
     out_dir <- withr::local_tempdir()
-    plan <- builder_make_plan(
+    plan <- builder_freeze_plan(
       entries,
       out_dir,
       make_app = TRUE
@@ -567,7 +567,7 @@ test_that("plan validation rejects blank labels", {
       )
     }
 
-    blank <- builder_make_plan(list(entry("ds1", "  ")), tempdir())
+    blank <- builder_freeze_plan(list(entry("ds1", "  ")), tempdir())
 
     expect_match(blank$error, "name", ignore.case = TRUE)
   })
@@ -597,7 +597,7 @@ test_that("plan validation requires explicit QC fields", {
       )
     )
 
-    plan <- builder_make_plan(list(entry), tempdir())
+    plan <- builder_freeze_plan(list(entry), tempdir())
 
     expect_match(plan$error, "UMI|count", ignore.case = TRUE)
 
@@ -609,7 +609,7 @@ test_that("plan validation requires explicit QC fields", {
         nGene_choices = character()
       )
     )
-    plan <- builder_make_plan(list(entry), tempdir())
+    plan <- builder_freeze_plan(list(entry), tempdir())
     expect_false(grepl("UMI|count", plan$error %||% "", ignore.case = TRUE))
     expect_null(builder_qc_field(entry$settings, entry$profile, "nUMI"))
   })

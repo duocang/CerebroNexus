@@ -569,7 +569,7 @@ test_that("persistent dispatch rebinds the latest dataset identity in FIFO order
   expect_identical(second$request$snapshot_identity, "snapshot-1")
 })
 
-test_that("Build is single-flight while queued running or cancelling", {
+test_that("Build is single-flight while queued or running", {
   queued <- builder_enqueue(
     builder_request_protocol(epoch = "worker-1"),
     builder_command("build", "session")
@@ -582,13 +582,6 @@ test_that("Build is single-flight while queued running or cancelling", {
   running <- builder_protocol_dispatch(queued)$protocol
   expect_error(
     builder_enqueue(running, builder_command("build", "session")),
-    "already"
-  )
-
-  cancelling <- builder_protocol_cancel(running)
-  expect_identical(cancelling$build_status, "cancelling")
-  expect_error(
-    builder_enqueue(cancelling, builder_command("build", "session")),
     "already"
   )
 })
@@ -628,53 +621,6 @@ test_that("protocol recovery retries FIFO commands but never a Build", {
     "worker_restarted"
   )
   expect_identical(recovered$protocol$build_status, "idle")
-})
-
-test_that("a deterministic command failure advances without clearing FIFO", {
-  protocol <- builder_request_protocol(epoch = "worker-1")
-  protocol <- builder_enqueue(protocol, builder_command("settings", "a"))
-  protocol <- builder_enqueue(protocol, builder_command("review", "session"))
-  dispatched <- builder_protocol_dispatch(protocol)
-  completed <- builder_protocol_complete(
-    dispatched$protocol,
-    builder_worker_response(dispatched$request, error = "invalid settings")
-  )
-
-  terminal <- builder_protocol_fail_pending(
-    completed$protocol,
-    reason = "command_error"
-  )
-
-  expect_identical(terminal$failed$kind, "settings")
-  expect_identical(terminal$failed$terminal_reason, "command_error")
-  expect_identical(terminal$failed$terminal_status, "failed")
-  expect_length(terminal$protocol$awaiting_ack, 0L)
-  expect_identical(
-    builder_protocol_dispatch(terminal$protocol)$request$kind,
-    "review"
-  )
-})
-
-test_that("failing a pending Build opens a new single-flight", {
-  protocol <- builder_enqueue(
-    builder_request_protocol(epoch = "worker-1"),
-    builder_command("build", "session", payload = list(id = "build-1"))
-  )
-  dispatched <- builder_protocol_dispatch(protocol)
-
-  terminal <- builder_protocol_fail_pending(
-    dispatched$protocol,
-    reason = "build_error"
-  )
-
-  expect_identical(terminal$failed$build_id, "build-1")
-  expect_identical(terminal$protocol$build_status, "idle")
-  expect_no_error(
-    builder_enqueue(
-      terminal$protocol,
-      builder_command("build", "session", payload = list(id = "build-2"))
-    )
-  )
 })
 
 test_that("forgetting a dataset drops only its work and rebases barriers", {

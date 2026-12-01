@@ -84,6 +84,22 @@ output[["states_by_group_table_UI"]] <- renderUI({
 outputOptions(output, "states_by_group_table_UI", priority = 10)
 
 ##----------------------------------------------------------------------------##
+## Counts.
+##----------------------------------------------------------------------------##
+
+## The cells of the trajectory counted by state and the group to compare to,
+## once for the plot and the table: list(counts, levels_group_b) of
+## countTableAB().
+states_by_group_counts <- reactive({
+  grouping_variable <- input[["states_by_group_select_other_group"]]
+  countTableAB(
+    trajectory_cells_reactive(grouping_variable),
+    "state",
+    grouping_variable
+  )
+})
+
+##----------------------------------------------------------------------------##
 ## Plot.
 ##----------------------------------------------------------------------------##
 
@@ -97,44 +113,18 @@ output[["states_by_group_plot"]] <- renderCerebroChart({
     input[["states_by_group_select_other_group"]]
   )
   grouping_variable <- input[["states_by_group_select_other_group"]]
-  counts <- calculateTableAB(
-    trajectory_cells_reactive(grouping_variable),
-    "state",
-    grouping_variable,
-    mode = "long",
-    percent = FALSE
-  )
+  counts <- states_by_group_counts()$counts
   colors_for_groups <- assignColorsToGroups(counts, grouping_variable)
-  bar <- function(percent) {
-    cerebroBarChartData(
-      formatTableAB(counts, "state", grouping_variable, "long", percent),
-      "state",
-      grouping_variable,
-      colors_for_groups,
-      percent
-    )
-  }
-  ## coloured by the levels of both groups
-  sankey <- cerebroSankeyData(
+  compositionSwitchChart(
     counts,
     "state",
     grouping_variable,
-    assignColorsToGroups(counts, "state"),
-    colors_for_groups
-  )
-  list(
-    type = "switch",
-    inputs = I(c(
+    colors_first = assignColorsToGroups(counts, "state"),
+    colors_second = colors_for_groups,
+    inputs = c(
       "states_by_group_plot_type",
       "states_by_group_show_as_percent"
-    )),
-    views = list(
-      "Bar chart|FALSE" = bar(FALSE),
-      "Bar chart|TRUE" = bar(TRUE),
-      "Sankey plot|FALSE" = sankey,
-      "Sankey plot|TRUE" = sankey
-    ),
-    fallback = "Bar chart|FALSE"
+    )
   )
 })
 
@@ -152,35 +142,21 @@ output[["states_by_group_table"]] <- viewerLazyRender(function() {
 
     ##
     grouping_variable <- input[["states_by_group_select_other_group"]]
-    cells_df <- trajectory_cells_reactive(grouping_variable)
+    counted <- states_by_group_counts()
 
     ## generate table
-    composition_df <- cells_df %>%
-      calculateTableAB(
+    percent <- isTRUE(as.logical(input[["states_by_group_show_as_percent"]]))
+    compositionDataTable(
+      formatTableAB(
+        counted$counts,
         "state",
         grouping_variable,
-        mode = "wide",
-        percent = isTRUE(as.logical(input[["states_by_group_show_as_percent"]]))
-      )
-
-    ## get indices of columns that should be formatted as percent
-    if (isTRUE(as.logical(input[["states_by_group_show_as_percent"]]))) {
-      columns_percentage <- c(3:ncol(composition_df))
-    } else {
-      columns_percentage <- NULL
-    }
-
-    composition_df %>%
-      dplyr::rename("# of cells" = total_cell_count) %>%
-      prettifyTable(
-        filter = "none",
-        dom = "Brtlip",
-        show_buttons = FALSE,
-        number_formatting = TRUE,
-        color_highlighting = FALSE,
-        hide_long_columns = TRUE,
-        columns_percentage = columns_percentage
-      )
+        "wide",
+        percent,
+        counted$levels_group_b
+      ),
+      percent
+    )
   })
 })
 

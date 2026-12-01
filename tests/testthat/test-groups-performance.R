@@ -80,6 +80,9 @@ groups_test_function <- function(name) {
     name
   )
   scope <- new.env(parent = globalenv())
+  if (identical(name, "calculateTableAB")) {
+    scope$countTableAB <- groups_test_function("countTableAB")
+  }
   if (!identical(name, "formatTableAB")) {
     scope$formatTableAB <- groups_test_function("formatTableAB")
   }

@@ -1,27 +1,22 @@
-builder_path_contract_files <- function() {
-  source_path <- testthat::test_path(
-    "..",
-    "..",
-    "R",
-    "createShinyApp.R"
-  )
-  runtime_path <- builder_test_inst_path(
-    "builder",
-    "core",
-    "bundle_path_contract.R"
-  )
-  if (!file.exists(runtime_path)) {
-    runtime_path <- system.file(
+## inst/builder/core/bundle_path_contract.R is the only copy of the native path
+## functions: the Builder's standalone runtime sources it without the package,
+## and R/createShinyApp.R loads the same file (.bundlePathContract()) and
+## forwards to it.
+
+bundle_path_contract_file <- function() {
+  path <- builder_test_inst_path("builder", "core", "bundle_path_contract.R")
+  if (!file.exists(path)) {
+    path <- system.file(
       "builder",
       "core",
       "bundle_path_contract.R",
       package = "CerebroNexus"
     )
   }
-  list(source = source_path, runtime = runtime_path)
+  path
 }
 
-builder_path_contract_definitions <- function(path) {
+bundle_path_contract_definitions <- function(path) {
   expressions <- parse(file = path, keep.source = FALSE)
   definitions <- list()
   for (expression in expressions) {
@@ -41,51 +36,100 @@ builder_path_contract_definitions <- function(path) {
   definitions
 }
 
-test_that("Builder path safety functions match the generated-App contract", {
-  paths <- builder_path_contract_files()
+test_that("the package's native path functions are the Builder's copy", {
+  path <- bundle_path_contract_file()
+  expect_true(file.exists(path))
+  runtime <- new.env(parent = baseenv())
+  sys.source(path, runtime)
+  names <- ls(runtime, all.names = TRUE)
+  expect_gt(length(names), 0L)
 
+  ## The package loads that file, and nothing else, into its contract.
+  loaded <- .bundlePathContract()
+  expect_identical(parent.env(loaded), baseenv())
+  expect_setequal(ls(loaded, all.names = TRUE), names)
+  for (name in names) {
+    expect_identical(
+      deparse(loaded[[name]]),
+      deparse(runtime[[name]]),
+      info = name
+    )
+  }
+
+  ## A package function of the same name only forwards to the loaded copy.
+  ## .portableBundlePath is the exception: the package checks portable paths
+  ## with the CRB contract, which the test below holds to the Builder's check.
+  package <- asNamespace("CerebroNexus")
+  forwarded <- setdiff(
+    intersect(names, ls(package, all.names = TRUE)),
+    c(".portableBundlePath", "%||%")
+  )
+  expect_true(all(
+    c(".canonicalTargetPath", ".builderRandomBytes") %in% forwarded
+  ))
+  for (name in forwarded) {
+    forwarder <- eval(substitute(
+      function(...) {
+        .bundlePathContract()$name(...)
+      },
+      list(name = as.name(name))
+    ))
+    expect_identical(
+      deparse(body(package[[name]])),
+      deparse(body(forwarder)),
+      info = name
+    )
+  }
+  expect_identical(
+    .canonicalTargetPath(tempdir()),
+    runtime$.canonicalTargetPath(tempdir())
+  )
+  expect_length(.builderRandomBytes(16L), 16L)
+  expect_error(.builderRandomBytes(0L), "byte count")
+
+  ## R/ keeps no second definition of a shared function.
+  source_path <- testthat::test_path("..", "..", "R", "createShinyApp.R")
   testthat::skip_if_not(
-    file.exists(paths$source),
+    file.exists(source_path),
     "R/ source tree not present (installed-package layout)"
   )
-  expect_true(file.exists(paths$runtime))
-  source <- builder_path_contract_definitions(paths$source)
-  runtime <- builder_path_contract_definitions(paths$runtime)
-  expect_gt(length(runtime), 0L)
-  builder_only <- c(
-    ".windowsPathSegmentInvalid",
-    ".nativeFileConditionFields",
-    ".nativeFileOperationAttempt",
-    ".nativeFileOperationMessage",
-    ".normalizeOverridePath",
-    ".pathWithin"
+  source <- bundle_path_contract_definitions(source_path)
+  expect_setequal(
+    intersect(names(source), names),
+    c(forwarded, ".portableBundlePath")
   )
-  ## The package reaches the CRB contract through .crbContract(); the
-  ## standalone Builder runtime carries its own copies of those helpers.
-  standalone <- ".portableBundlePath"
-  source <- lapply(source, function(definition) {
-    gsub(
-      ".crbContract()$.runtimeWindowsPathSegmentInvalid",
-      ".windowsPathSegmentInvalid",
-      definition,
-      fixed = TRUE
-    )
-  })
-  shared <- setdiff(names(runtime), c(builder_only, standalone))
-  expect_setequal(setdiff(names(runtime), names(source)), builder_only)
-  expect_true(all(shared %in% names(source)))
-  expect_identical(source[shared], runtime[shared])
+})
 
+test_that("the Builder's path contract runs standalone and matches the CRB contract", {
+  path <- bundle_path_contract_file()
+  expect_true(file.exists(path))
+  runtime_env <- new.env(parent = baseenv())
+  sys.source(path, runtime_env)
+  ## Every function it calls is its own or base R's.
+  for (name in ls(runtime_env, all.names = TRUE)) {
+    called <- codetools::findGlobals(
+      runtime_env[[name]],
+      merge = FALSE
+    )$functions
+    resolved <- vapply(
+      called,
+      exists,
+      logical(1),
+      envir = runtime_env,
+      inherits = TRUE
+    )
+    expect_identical(called[!resolved], character(), info = name)
+  }
+
+  runtime <- bundle_path_contract_definitions(path)
   crb_path <- builder_test_inst_path("viewer", "core", "crb_contract.R")
-  crb <- builder_path_contract_definitions(crb_path)
+  crb <- bundle_path_contract_definitions(crb_path)
   expect_identical(
     runtime[[".windowsPathSegmentInvalid"]],
     crb[[".runtimeWindowsPathSegmentInvalid"]]
   )
   crb_env <- new.env(parent = baseenv())
   sys.source(crb_path, crb_env)
-  runtime_env <- new.env(parent = baseenv())
-  sys.source(paths$runtime, runtime_env)
   outcome <- function(expression) {
     tryCatch(expression, error = conditionMessage)
   }
@@ -107,14 +151,18 @@ test_that("Builder path safety functions match the generated-App contract", {
     "",
     NA_character_
   )
-  for (path in candidates) {
+  for (candidate in candidates) {
     expect_identical(
-      outcome(runtime_env$.portableBundlePath(path, "Backend path")),
+      outcome(runtime_env$.portableBundlePath(candidate, "Backend path")),
       outcome(crb_env$.runtimePortableBackendPath(
-        path,
+        candidate,
         "Backend path",
         requirement
       ))
+    )
+    expect_identical(
+      outcome(.portableBundlePath(candidate, "Backend path")),
+      outcome(runtime_env$.portableBundlePath(candidate, "Backend path"))
     )
   }
 })

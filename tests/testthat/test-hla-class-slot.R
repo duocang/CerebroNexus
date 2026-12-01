@@ -66,13 +66,3 @@ test_that("getHLATyping returns an empty canonical table when none is set", {
   # absent. Pin it to the canonical empty table so the two cannot drift apart.
   expect_equal(t, hla_normalize_typing(list(), source_type = "unknown"))
 })
-
-test_that("stored typing is queryable by carrier index", {
-  crb <- Cerebro$new()
-  crb$addHLATyping(
-    list(s1 = "HLA-A*02:01", s2 = "HLA-A*02:01", s3 = "HLA-A*01:01"),
-    source_type = "genotyped"
-  )
-  ci <- hla_carrier_index(crb$getHLATyping())
-  expect_setequal(ci[["HLA-A*02:01"]], c("s1", "s2"))
-})
