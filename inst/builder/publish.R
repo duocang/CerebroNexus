@@ -334,13 +334,16 @@ builder_release_control_path <- function(target) {
   .list_directory = .builder_release_list_directory
 ) {
   root_path <- unname(.builder_release_normalized_paths(target))
+  ## Walk the queue with a cursor and collect per-directory pieces in lists,
+  ## joined once after the walk (same order as growing with c()).
   queue <- target
-  entries <- character()
-  entry_fingerprints <- list()
+  cursor <- 0L
+  entry_pieces <- list()
+  fingerprint_pieces <- list()
   snapshots <- list()
-  while (length(queue)) {
-    directory <- queue[[1L]]
-    queue <- queue[-1L]
+  while (cursor < length(queue)) {
+    cursor <- cursor + 1L
+    directory <- queue[[cursor]]
     before <- tryCatch(
       fs::file_info(directory, fail = TRUE, follow = FALSE),
       error = function(error) NULL
@@ -385,11 +388,14 @@ builder_release_control_path <- function(target) {
       listed_fingerprints <- .builder_release_file_fingerprints(listed_info)
       directories <- as.character(listed_info$type) %in% "directory"
       queue <- c(queue, listed[directories])
-      entries <- c(entries, listed)
-      entry_fingerprints <- c(entry_fingerprints, listed_fingerprints)
+      entry_pieces[[length(entry_pieces) + 1L]] <- listed
+      fingerprint_pieces[[length(fingerprint_pieces) + 1L]] <-
+        listed_fingerprints
     }
     snapshots[[directory]] <- listed
   }
+  entries <- do.call(c, c(list(character()), entry_pieces))
+  entry_fingerprints <- do.call(c, c(list(list()), fingerprint_pieces))
   for (directory in names(snapshots)) {
     confirmed <- tryCatch(
       sort(.list_directory(directory), method = "radix"),

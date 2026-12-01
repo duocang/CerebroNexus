@@ -120,40 +120,45 @@ cv_clone_per_cell <- function(ir, cells, receptor = NULL) {
     receptor <- if (length(present)) present[1] else "TCR"
   }
   clone_col <- cerebro_clonecall_col()
-  rows <- do.call(
-    rbind,
-    lapply(ir, function(df) {
-      if (
-        is.null(df) ||
-          !("barcode" %in% names(df)) ||
-          !(clone_col %in% names(df))
-      ) {
-        return(NULL)
+  parts <- lapply(ir, function(df) {
+    if (
+      is.null(df) ||
+        !("barcode" %in% names(df)) ||
+        !(clone_col %in% names(df))
+    ) {
+      return(NULL)
+    }
+    keep <- cerebro_rows_in_receptor(df, receptor, clone_col)
+    df <- df[keep, , drop = FALSE]
+    if (!nrow(df)) {
+      return(NULL)
+    }
+    list(
+      barcode = as.character(df$barcode),
+      clone = as.character(df[[clone_col]]),
+      CTaa = if ("CTaa" %in% names(df)) {
+        as.character(df$CTaa)
+      } else {
+        as.character(df[[clone_col]])
       }
-      keep <- cerebro_rows_in_receptor(df, receptor, clone_col)
-      df <- df[keep, , drop = FALSE]
-      if (!nrow(df)) {
-        return(NULL)
-      }
-      data.frame(
-        barcode = as.character(df$barcode),
-        clone = as.character(df[[clone_col]]),
-        CTaa = if ("CTaa" %in% names(df)) {
-          as.character(df$CTaa)
-        } else {
-          as.character(df[[clone_col]])
-        },
-        stringsAsFactors = FALSE
-      )
-    })
-  )
-  if (is.null(rows) || !nrow(rows)) {
+    )
+  })
+  ## Plain vectors joined once instead of rbind() of per-sample data frames.
+  parts <- parts[!vapply(parts, is.null, logical(1))]
+  if (!length(parts)) {
     return(NULL)
   }
-  rows <- rows[!is.na(rows$clone) & nzchar(rows$clone), , drop = FALSE]
-  rows <- rows[!duplicated(rows$barcode), , drop = FALSE]
-  idx <- match(cells, rows$barcode)
-  list(clone = rows$clone[idx], ctaa = rows$CTaa[idx], receptor = receptor)
+  barcode <- unlist(lapply(parts, `[[`, "barcode"), use.names = FALSE)
+  clone <- unlist(lapply(parts, `[[`, "clone"), use.names = FALSE)
+  ctaa <- unlist(lapply(parts, `[[`, "CTaa"), use.names = FALSE)
+  keep <- !is.na(clone) & nzchar(clone)
+  barcode <- barcode[keep]
+  clone <- clone[keep]
+  ctaa <- ctaa[keep]
+  first <- !duplicated(barcode)
+  barcode <- barcode[first]
+  idx <- match(cells, barcode)
+  list(clone = clone[first][idx], ctaa = ctaa[first][idx], receptor = receptor)
 }
 
 ## Resolve a configured image only inside the app's public image roots. The
@@ -806,12 +811,24 @@ cv_build_groups <- function(crb, md, colors_fn, only = NULL) {
     if (is.null(v)) {
       next
     }
-    lev <- cv_group_levels(v)
+    ## Factors are recoded through their levels; other columns are converted
+    ## to character once for both the levels and the codes.
+    if (is.factor(v)) {
+      lev <- cv_group_levels(v)
+    } else {
+      v <- as.character(v)
+      lev <- cv_group_levels(v)
+    }
     if (!length(lev)) {
       next
     }
+    codes <- if (is.factor(v)) {
+      match(levels(v), lev)[as.integer(v)]
+    } else {
+      match(v, lev)
+    }
     groups[[g]] <- cv_group(
-      match(as.character(v), lev) - 1L,
+      codes - 1L,
       lev,
       colors_fn(g, lev)
     )
@@ -1063,6 +1080,15 @@ cv_spatial_one <- function(
   if (nzchar(roi_value)) {
     keep <- !is.na(context$roi_by_cell) & context$roi_by_cell == roi_value
     kept <- if (by_rows) keep
+    ## The ROI names are the section's unique, non-empty row names: the kept
+    ## rows' ROIs are then the kept positions, without a lookup by name.
+    roi_names <- names(context$roi_by_cell)
+    roi_by_position <- by_rows ||
+      (!is.null(roi_names) &&
+        identical(roi_names, rownames(co)) &&
+        !anyNA(roi_names) &&
+        all(nzchar(roi_names)) &&
+        !anyDuplicated(roi_names))
     co <- co[keep, , drop = FALSE]
     if (!nrow(co)) {
       return(NULL)
@@ -1070,7 +1096,7 @@ cv_spatial_one <- function(
     co <- rotateSpatialCoordinatesByRoi(
       co,
       as.character(
-        if (by_rows) {
+        if (roi_by_position) {
           context$roi_by_cell[keep]
         } else {
           context$roi_by_cell[rownames(co)]
@@ -1594,12 +1620,20 @@ cv_build_trekker <- function(crb, cells, md) {
     ## actual explanation to the detail card without duplicating barcodes or
     ## forcing a server round-trip for every click.
     ev_img <- vector("list", length(cells))
-    for (e in tk$evidence) {
-      at <- match(as.character(e$bc %||% ""), cells)
-      img <- e$img %||% NULL
-      if (!is.na(at) && !is.null(img) && nzchar(img)) {
-        ev_img[at] <- list(as.character(img))
-      }
+    ## One match() for all evidence rows instead of one per row; duplicate
+    ## targets keep the last valid image, as the sequential loop did.
+    ev_at <- match(ev_bc, cells)
+    ev_src <- lapply(tk$evidence, function(e) e$img %||% NULL)
+    ## The image is only checked for rows whose barcode is a cell, as the
+    ## loop's short-circuit did.
+    ev_ok <- !is.na(ev_at)
+    ev_ok[ev_ok] <- vapply(
+      ev_src[ev_ok],
+      function(img) !is.null(img) && nzchar(img),
+      logical(1)
+    )
+    if (any(ev_ok)) {
+      ev_img[ev_at[ev_ok]] <- lapply(ev_src[ev_ok], as.character)
     }
     ev_img <- I(ev_img)
   }

@@ -606,10 +606,13 @@ spatialRoiPivots <- function(coordinates, roi_values, degrees = 0) {
   if (is.null(coordinates) || length(roi_values) != nrow(coordinates)) {
     return(list())
   }
-  rois <- unique(as.character(roi_values))
+  ## Convert once; every ROI below compares against the same strings.
+  roi_chr <- as.character(roi_values)
+  roi_ok <- !is.na(roi_values)
+  rois <- unique(roi_chr)
   rois <- rois[!is.na(rois) & nzchar(rois)]
   pivots <- lapply(rois, function(roi) {
-    selected <- !is.na(roi_values) & as.character(roi_values) == roi
+    selected <- roi_ok & roi_chr == roi
     ## Index columns explicitly: vapply over a matrix iterates its cells.
     block <- coordinates[selected, 1:2, drop = FALSE]
     pivot <- vapply(
@@ -646,14 +649,16 @@ rotateSpatialCoordinatesByRoi <- function(
   if (!is.list(pivots)) {
     pivots <- list()
   }
-  for (roi in intersect(unique(as.character(roi_values)), names(settings))) {
+  roi_chr <- as.character(roi_values)
+  roi_ok <- !is.na(roi_values)
+  for (roi in intersect(unique(roi_chr), names(settings))) {
     rotation <- suppressWarnings(as.numeric(
       settings[[roi]][["rotation_degrees"]]
     ))
     if (length(rotation) != 1L || is.na(rotation) || !is.finite(rotation)) {
       next
     }
-    selected <- !is.na(roi_values) & as.character(roi_values) == roi
+    selected <- roi_ok & roi_chr == roi
     roi_coordinates <- coordinates[selected, , drop = FALSE]
     pivot <- pivots[[roi]]
     if (

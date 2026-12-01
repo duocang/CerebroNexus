@@ -147,13 +147,17 @@
   root,
   .list_directory = .builder_app_list_directory
 ) {
+  ## Walk the queue with a cursor and collect per-directory pieces in lists,
+  ## joined once after the walk (same order as growing with c()).
   queue <- list(list(path = root, depth = 0L))
-  entries <- character()
-  fingerprints <- list()
+  cursor <- 0L
+  entry_pieces <- list()
+  fingerprint_pieces <- list()
+  entry_count <- 0L
   snapshots <- list()
-  while (length(queue)) {
-    current <- queue[[1L]]
-    queue <- queue[-1L]
+  while (cursor < length(queue)) {
+    cursor <- cursor + 1L
+    current <- queue[[cursor]]
     directory <- current$path
     if (current$depth > 64L) {
       stop(
@@ -209,7 +213,7 @@
       if (
         anyDuplicated(listed) ||
           !all(dirname(listed) == directory) ||
-          length(entries) + length(listed) > 100000L
+          entry_count + length(listed) > 100000L
       ) {
         stop("The staged App directory returned unsafe entries.", call. = FALSE)
       }
@@ -246,14 +250,18 @@
           list(path = path, depth = current$depth + 1L)
         })
       )
-      entries <- c(entries, listed)
-      fingerprints <- c(fingerprints, listed_fingerprints)
+      entry_pieces[[length(entry_pieces) + 1L]] <- listed
+      fingerprint_pieces[[length(fingerprint_pieces) + 1L]] <-
+        listed_fingerprints
+      entry_count <- entry_count + length(listed)
     }
     snapshots[[directory]] <- list(
       entries = listed,
       fingerprint = .builder_app_file_fingerprint(after)
     )
   }
+  entries <- do.call(c, c(list(character()), entry_pieces))
+  fingerprints <- do.call(c, c(list(list()), fingerprint_pieces))
   for (directory in names(snapshots)) {
     confirmed_directory <- tryCatch(
       fs::file_info(directory, fail = TRUE, follow = FALSE),

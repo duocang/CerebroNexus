@@ -1296,7 +1296,11 @@
   for (layout in layouts) {
     for (index in seq_along(layout$features)) {
       count <- layout$counts[[index]]
-      selected <- which(keep > offset & keep <= offset + count)
+      ## `keep` is strictly increasing, so the molecules of this feature are a
+      ## contiguous run; locate it by binary search instead of a full scan.
+      lo <- findInterval(offset, keep) + 1L
+      hi <- findInterval(offset + count, keep)
+      selected <- if (hi >= lo) seq.int(lo, hi) else integer(0L)
       if (length(selected)) {
         source <- keep[selected] - offset
         coordinates <- methods::slot(
@@ -1402,7 +1406,10 @@
   x <- y <- numeric(length(keep))
   offset <- 0L
   for (record in records) {
-    selected <- which(keep > offset & keep <= offset + length(record$gene))
+    ## `keep` is strictly increasing: binary-search the contiguous run.
+    lo <- findInterval(offset, keep) + 1L
+    hi <- findInterval(offset + length(record$gene), keep)
+    selected <- if (hi >= lo) seq.int(lo, hi) else integer(0L)
     if (length(selected)) {
       source <- keep[selected] - offset
       gene[selected] <- record$gene[source]
