@@ -252,6 +252,75 @@
   file.path(dirname(final_file), previous$file)
 }
 
+#' Install one staged sidecar of an export at `final`. An existing sidecar there
+#' is replaced only when the published CRB owns it (`owns` is evaluated only
+#' then): it is first moved to a backup, whose path `record_backup` receives
+#' before the move so that the export's rollback can restore it.
+#' @keywords internal
+#' @noRd
+.installExportSidecar <- function(
+  stage,
+  final,
+  final_dir,
+  owns,
+  exists,
+  label,
+  backup_pattern,
+  mode,
+  mode_label,
+  record_backup
+) {
+  if (exists(final)) {
+    if (!owns) {
+      stop(
+        "Refusing to replace an existing ",
+        label,
+        " that is not owned by the published CRB: ",
+        final,
+        call. = FALSE
+      )
+    }
+    backup <- tempfile(pattern = backup_pattern, tmpdir = final_dir)
+    record_backup(backup)
+    if (!file.rename(final, backup)) {
+      stop("Failed to preserve the previous ", label, ".", call. = FALSE)
+    }
+  }
+  .setExportArtifactMode(stage, mode, mode_label)
+  if (!file.rename(stage, final)) {
+    stop("Failed to install the staged ", label, ".", call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
+#' Roll back one sidecar of an export that did not commit: remove the sidecar
+#' it installed, then move the previous one back from its backup.
+#' @keywords internal
+#' @noRd
+.restoreExportSidecar <- function(
+  installed,
+  final,
+  backup,
+  exists,
+  label,
+  recursive = TRUE
+) {
+  if (installed && exists(final)) {
+    unlink(final, recursive = recursive, force = TRUE)
+  }
+  if (!is.null(backup) && exists(backup)) {
+    if (!file.rename(backup, final)) {
+      warning(
+        "Export rollback could not restore the previous ",
+        label,
+        " from: ",
+        backup,
+        call. = FALSE
+      )
+    }
+  }
+}
+
 .publishCerebroExport <- function(
   export,
   final_file,
@@ -352,6 +421,8 @@
   installed_spatial <- FALSE
   installed_immune <- FALSE
   committed <- FALSE
+  ## The expression sidecar is a file (h5) or a directory (zarr).
+  sidecar_exists <- function(path) file.exists(path) || dir.exists(path)
   on.exit(
     {
       if (!committed) {
@@ -367,52 +438,28 @@
             )
           }
         }
-        if (
-          installed_sidecar &&
-            (file.exists(final_sidecar) || dir.exists(final_sidecar))
-        ) {
-          unlink(final_sidecar, recursive = TRUE, force = TRUE)
-        }
-        if (
-          !is.null(old_sidecar_backup) &&
-            (file.exists(old_sidecar_backup) ||
-              dir.exists(old_sidecar_backup))
-        ) {
-          if (!file.rename(old_sidecar_backup, final_sidecar)) {
-            warning(
-              "Export rollback could not restore the previous expression ",
-              "sidecar from: ",
-              old_sidecar_backup,
-              call. = FALSE
-            )
-          }
-        }
-        if (installed_spatial && dir.exists(final_spatial)) {
-          unlink(final_spatial, recursive = TRUE, force = TRUE)
-        }
-        if (!is.null(old_spatial_backup) && dir.exists(old_spatial_backup)) {
-          if (!file.rename(old_spatial_backup, final_spatial)) {
-            warning(
-              "Export rollback could not restore the previous spatial ",
-              "molecule sidecar from: ",
-              old_spatial_backup,
-              call. = FALSE
-            )
-          }
-        }
-        if (installed_immune && file.exists(final_immune)) {
-          unlink(final_immune, force = TRUE)
-        }
-        if (!is.null(old_immune_backup) && file.exists(old_immune_backup)) {
-          if (!file.rename(old_immune_backup, final_immune)) {
-            warning(
-              "Export rollback could not restore the previous immune ",
-              "repertoire sidecar from: ",
-              old_immune_backup,
-              call. = FALSE
-            )
-          }
-        }
+        .restoreExportSidecar(
+          installed_sidecar,
+          final_sidecar,
+          old_sidecar_backup,
+          exists = sidecar_exists,
+          label = "expression sidecar"
+        )
+        .restoreExportSidecar(
+          installed_spatial,
+          final_spatial,
+          old_spatial_backup,
+          exists = dir.exists,
+          label = "spatial molecule sidecar"
+        )
+        .restoreExportSidecar(
+          installed_immune,
+          final_immune,
+          old_immune_backup,
+          exists = file.exists,
+          label = "immune repertoire sidecar",
+          recursive = FALSE
+        )
       }
     },
     add = TRUE
@@ -444,38 +491,20 @@
         call. = FALSE
       )
     }
-    if (file.exists(final_sidecar) || dir.exists(final_sidecar)) {
-      owns_target <-
-        !is.null(previous_backend) &&
-        identical(previous_backend$type, backend$type) &&
-        identical(previous_backend$location, backend$location)
-      if (!owns_target) {
-        stop(
-          "Refusing to replace an existing expression sidecar that is not ",
-          "owned by the published CRB: ",
-          final_sidecar,
-          call. = FALSE
-        )
-      }
-      old_sidecar_backup <- tempfile(
-        pattern = ".side-b-",
-        tmpdir = final_dir
-      )
-      if (!file.rename(final_sidecar, old_sidecar_backup)) {
-        stop(
-          "Failed to preserve the previous expression sidecar.",
-          call. = FALSE
-        )
-      }
-    }
-    .setExportArtifactMode(
+    .installExportSidecar(
       stage_sidecar,
-      "0600",
-      "the staged expression sidecar"
+      final_sidecar,
+      final_dir,
+      owns = !is.null(previous_backend) &&
+        identical(previous_backend$type, backend$type) &&
+        identical(previous_backend$location, backend$location),
+      exists = sidecar_exists,
+      label = "expression sidecar",
+      backup_pattern = ".side-b-",
+      mode = "0600",
+      mode_label = "the staged expression sidecar",
+      record_backup = function(path) old_sidecar_backup <<- path
     )
-    if (!file.rename(stage_sidecar, final_sidecar)) {
-      stop("Failed to install the staged expression sidecar.", call. = FALSE)
-    }
     installed_sidecar <- TRUE
     .rememberExpressionSidecar(final_sidecar, backend$md5)
   }
@@ -509,39 +538,19 @@
         call. = FALSE
       )
     }
-    if (file.exists(final_immune)) {
-      owns_target <- !is.null(previous_immune_backend) &&
-        identical(previous_immune_backend$file, immune$location)
-      if (!owns_target) {
-        stop(
-          "Refusing to replace an existing immune repertoire sidecar that is ",
-          "not owned by the published CRB: ",
-          final_immune,
-          call. = FALSE
-        )
-      }
-      old_immune_backup <- tempfile(
-        pattern = ".immune-b-",
-        tmpdir = final_dir
-      )
-      if (!file.rename(final_immune, old_immune_backup)) {
-        stop(
-          "Failed to preserve the previous immune repertoire sidecar.",
-          call. = FALSE
-        )
-      }
-    }
-    .setExportArtifactMode(
+    .installExportSidecar(
       stage_immune,
-      "0600",
-      "the immune repertoire sidecar"
+      final_immune,
+      final_dir,
+      owns = !is.null(previous_immune_backend) &&
+        identical(previous_immune_backend$file, immune$location),
+      exists = file.exists,
+      label = "immune repertoire sidecar",
+      backup_pattern = ".immune-b-",
+      mode = "0600",
+      mode_label = "the immune repertoire sidecar",
+      record_backup = function(path) old_immune_backup <<- path
     )
-    if (!file.rename(stage_immune, final_immune)) {
-      stop(
-        "Failed to install the staged immune repertoire sidecar.",
-        call. = FALSE
-      )
-    }
     installed_immune <- TRUE
   }
   spatial <- .stageSpatialMolecules(payload, stage_crb, codec)
@@ -555,29 +564,19 @@
         call. = FALSE
       )
     }
-    if (dir.exists(final_spatial)) {
-      owns_target <- !is.null(previous_spatial_backend) &&
-        identical(previous_spatial_backend$location, spatial$location)
-      if (!owns_target) {
-        stop(
-          "Refusing to replace an existing spatial sidecar that is not owned ",
-          "by the published CRB: ",
-          final_spatial,
-          call. = FALSE
-        )
-      }
-      old_spatial_backup <- tempfile(
-        pattern = ".spatial-b-",
-        tmpdir = final_dir
-      )
-      if (!file.rename(final_spatial, old_spatial_backup)) {
-        stop("Failed to preserve the previous spatial sidecar.", call. = FALSE)
-      }
-    }
-    .setExportArtifactMode(stage_spatial, "0700", "the spatial sidecar")
-    if (!file.rename(stage_spatial, final_spatial)) {
-      stop("Failed to install the staged spatial sidecar.", call. = FALSE)
-    }
+    .installExportSidecar(
+      stage_spatial,
+      final_spatial,
+      final_dir,
+      owns = !is.null(previous_spatial_backend) &&
+        identical(previous_spatial_backend$location, spatial$location),
+      exists = dir.exists,
+      label = "spatial sidecar",
+      backup_pattern = ".spatial-b-",
+      mode = "0700",
+      mode_label = "the spatial sidecar",
+      record_backup = function(path) old_spatial_backup <<- path
+    )
     installed_spatial <- TRUE
   }
   if (identical(codec, "rds")) {

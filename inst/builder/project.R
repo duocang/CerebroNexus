@@ -3078,22 +3078,6 @@ builder_project_apply_table_asset_results <- function(entries, results, root) {
   })
 }
 
-builder_project_table_asset_results_match <- function(jobs, results) {
-  key <- function(value) {
-    paste(value$entry_id %||% "", value$source %||% "", sep = "\r")
-  }
-  expected <- vapply(jobs %||% list(), key, character(1))
-  actual <- vapply(results %||% list(), key, character(1))
-  length(expected) == length(actual) &&
-    !anyDuplicated(actual) &&
-    setequal(expected, actual) &&
-    all(vapply(
-      results %||% list(),
-      function(result) is.list(result$asset),
-      logical(1)
-    ))
-}
-
 builder_project_table_save_signature <- function(project, entries) {
   if (!is.list(project) || !is.list(project$manifest$project)) {
     stop("A Builder project is required.", call. = FALSE)
@@ -7456,48 +7440,6 @@ builder_project_read_stable_manifest <- function(
     serialize = FALSE
   )))
   list(manifest = manifest, fingerprint = after)
-}
-
-builder_project_diagnose <- function(path) {
-  diagnose_one <- function(candidate) {
-    if (!file.exists(candidate) || dir.exists(candidate)) {
-      return(list(
-        path = candidate,
-        exists = FALSE,
-        valid = FALSE,
-        error = NULL
-      ))
-    }
-    manifest <- tryCatch(
-      builder_project_read_manifest_payload(candidate),
-      error = identity
-    )
-    if (inherits(manifest, "condition")) {
-      return(list(
-        path = candidate,
-        exists = TRUE,
-        valid = FALSE,
-        error = conditionMessage(manifest)
-      ))
-    }
-    integrity <- builder_project_manifest_integrity(
-      manifest,
-      dirname(candidate),
-      scan_previous = TRUE
-    )
-    list(
-      path = candidate,
-      exists = TRUE,
-      valid = isTRUE(integrity$valid),
-      project_revision = manifest$project$revision,
-      datasets = integrity$datasets,
-      error = NULL
-    )
-  }
-  list(
-    manifest = diagnose_one(path),
-    backup = diagnose_one(paste0(path, ".bak"))
-  )
 }
 
 builder_project_backup_recovery_offer <- function(path) {

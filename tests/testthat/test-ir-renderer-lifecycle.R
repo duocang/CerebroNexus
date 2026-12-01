@@ -343,7 +343,6 @@ clonal_projection_server <- function(names_resource = NULL) {
       scope,
       names = c(
         "IR_EXPANSION_COLORS",
-        "ir_projection_axis_names",
         "ir_projection_display_name",
         "ir_clonal_umap_last_request",
         "ir_clonal_umap_drawn_appearance",

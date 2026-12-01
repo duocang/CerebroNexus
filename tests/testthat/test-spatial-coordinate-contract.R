@@ -267,7 +267,10 @@ test_that("coordinate fingerprints survive a non-orthogonal transform round trip
   spec <- list(rotation_degrees = 12, scale = 1.05)
   provenance <- .spx_coordinate_transform_normalize(spec, coordinates)
   transformed <- .spx_apply_coordinate_transform(coordinates, spec)
-  restored <- .spx_invert_coordinate_transform(transformed, provenance)
+  restored <- spatial_test_invert_coordinate_transform(
+    transformed,
+    provenance
+  )
 
   expect_equal(restored, coordinates)
   expect_identical(
@@ -338,48 +341,6 @@ test_that("coordinate transforms rotate and scale about the full bounds center",
   )
 })
 
-test_that("per-FOV transforms validate ordinary named maps", {
-  transforms <- .spx_coordinate_transforms_normalize(
-    list(
-      section_a = list(rotation_degrees = 90, scale = 2),
-      section_b = list(rotation_degrees = -45, scale = 0.5)
-    ),
-    spatial_names = c("section_a", "section_b"),
-    coordinates_by_spatial = list(
-      section_a = data.frame(x = c(0, 2), y = c(0, 2)),
-      section_b = data.frame(x = c(0, 4), y = c(0, 4))
-    )
-  )
-
-  expect_identical(names(transforms), c("section_a", "section_b"))
-  expect_identical(transforms$section_a$rotation_degrees, 90)
-  expect_identical(transforms$section_b$rotation_degrees, -45)
-  expect_error(
-    .spx_coordinate_transforms_normalize(
-      list(missing = list(rotation_degrees = 0, scale = 1)),
-      spatial_names = "section_a",
-      coordinates_by_spatial = list(section_a = data.frame(x = 0, y = 0))
-    ),
-    "unknown FOV"
-  )
-  expect_error(
-    .spx_coordinate_transforms_normalize(
-      list(section_a = list(rotation_degrees = 0, scale = 1)),
-      spatial_names = c("section_a", "section_a"),
-      coordinates_by_spatial = list(section_a = data.frame(x = 0, y = 0))
-    ),
-    "unique"
-  )
-  expect_error(
-    .spx_coordinate_transforms_normalize(
-      list(section_a = list(rotation_degrees = 0, scale = 1, extra = TRUE)),
-      spatial_names = "section_a",
-      coordinates_by_spatial = list(section_a = data.frame(x = 0, y = 0))
-    ),
-    "unknown"
-  )
-})
-
 test_that("coordinate transforms reject invalid scalar records", {
   expect_error(
     .spx_coordinate_transform_normalize(
@@ -396,14 +357,6 @@ test_that("coordinate transforms reject invalid scalar records", {
     ),
     "Spatial coordinate transform scale must be strictly positive",
     fixed = TRUE
-  )
-  expect_error(
-    .spx_coordinate_transforms_normalize(
-      "section_a",
-      spatial_names = "section_a",
-      coordinates_by_spatial = list(section_a = data.frame(x = 0, y = 0))
-    ),
-    "named list"
   )
 })
 

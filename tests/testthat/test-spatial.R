@@ -1439,26 +1439,6 @@ test_that(".getSpatialData tolerates an NA-named coordinate source column", {
   expect_false(any(is.na(colnames(result$coordinates))))
 })
 
-test_that("cell boundary payloads are validated and capped by complete cells", {
-  boundaries <- data.frame(
-    cell_barcode = rep(c("cell-1", "cell-2"), each = 4L),
-    x = c(0, 1, 1, 0, 2, 3, 3, 2),
-    y = c(0, 0, 1, 1, 2, 2, 3, 3),
-    part = "1",
-    stringsAsFactors = FALSE
-  )
-
-  payload <- spatial_cell_boundaries(boundaries, c("cell-1", "cell-2"), 4L)
-  expect_named(payload, c("cell_barcode", "part", "x", "y"))
-  expect_identical(unique(payload$cell_barcode), "cell-1")
-  expect_length(payload$x, 4L)
-  expect_identical(spatial_cell_boundaries(list(), "cell-1"), list())
-  expect_identical(
-    spatial_cell_boundaries(boundaries, "cell-1", Inf),
-    list()
-  )
-})
-
 test_that("spatial hierarchy resolves sample and ROI values by barcode", {
   metadata <- data.frame(
     cell_barcode = c("c1", "c2", "c3"),
@@ -1812,35 +1792,6 @@ test_that("spatial sampling is scoped to the selected FOV, sample, and ROI", {
     )
     expect_setequal(spatial_projection_cells_to_show(), 4:5)
   })
-})
-
-test_that("molecule overlays accept one gene and cap browser points", {
-  molecules <- list(
-    data = data.frame(
-      gene = c("Gene1", "Gene2", "Gene1", "Gene1"),
-      x = c(1, 2, 3, 4),
-      y = c(5, 6, 7, 8),
-      stringsAsFactors = FALSE
-    ),
-    genes = c("Gene1", "Gene2"),
-    total_count = 4L,
-    exported_count = 4L,
-    truncated = FALSE
-  )
-
-  overlay <- spatial_molecule_overlay(molecules, "Gene1", 2L)
-  expect_named(overlay, c("x", "y"))
-  expect_length(overlay$x, 2L)
-  expect_identical(spatial_molecule_overlay(molecules, "missing"), list())
-  expect_identical(
-    spatial_molecule_overlay(molecules, "Gene1", scoped = TRUE),
-    list()
-  )
-
-  ## Molecules without a gene label are dropped, not returned as NA rows.
-  molecules$data$gene[[2L]] <- NA_character_
-  overlay <- spatial_molecule_overlay(molecules, "Gene1")
-  expect_identical(overlay$x, c(1, 3, 4))
 })
 
 test_that("ROI pivots use column centres for matrix and data frame input", {

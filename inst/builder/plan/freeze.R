@@ -254,7 +254,7 @@ builder_freeze_plan <- function(
       "invalid_overwrite"
     ))
   }
-  if (.builder_plan_has_reference(app_options)) {
+  if (.builder_state_has_reference(app_options)) {
     return(builder_plan_error(
       "BuildPlan values cannot contain mutable reference objects.",
       "unsafe_reference"
@@ -308,7 +308,7 @@ builder_freeze_plan <- function(
       "invalid_review_identity"
     ))
   }
-  if (.builder_plan_has_reference(expected_prior_identity)) {
+  if (.builder_state_has_reference(expected_prior_identity)) {
     return(builder_plan_error(
       "BuildPlan values cannot contain mutable reference objects.",
       "unsafe_reference"
@@ -1159,7 +1159,7 @@ builder_freeze_plan <- function(
     expected_prior_identity = expected_prior_identity
   )
   safe <- tryCatch(
-    !.builder_plan_has_reference(plan),
+    !.builder_state_has_reference(plan),
     error = function(error) FALSE
   )
   if (!isTRUE(safe)) {
@@ -1169,28 +1169,6 @@ builder_freeze_plan <- function(
     ))
   }
   structure(plan, class = c("builder_build_plan", "list"))
-}
-
-builder_make_plan <- function(
-  entries,
-  out_dir,
-  make_app = FALSE,
-  overwrite = FALSE,
-  app_options = list(),
-  app_auth = list(
-    enabled = FALSE,
-    account_count = 0L,
-    timeout_minutes = 15L
-  )
-) {
-  builder_freeze_plan(
-    entries = entries,
-    out_dir = out_dir,
-    make_app = make_app,
-    overwrite = overwrite,
-    app_options = app_options,
-    app_auth = app_auth
-  )
 }
 
 ## Session reuse of verified CRBs --------------------------------------------
@@ -1330,7 +1308,7 @@ builder_plan_reuse_store <- function(cache, key, record) {
   if (
     is.null(stats) ||
       !builder_has_text(record$fingerprint$md5 %||% "") ||
-      .builder_plan_has_reference(record)
+      .builder_state_has_reference(record)
   ) {
     return(invisible(FALSE))
   }
@@ -1424,7 +1402,7 @@ builder_plan_verification_store <- function(cache, md5, item, verification) {
       is.null(key) ||
       !is.list(verification) ||
       !isTRUE(verification$valid) ||
-      .builder_plan_has_reference(verification)
+      .builder_state_has_reference(verification)
   ) {
     return(invisible(FALSE))
   }

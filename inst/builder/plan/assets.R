@@ -15,7 +15,7 @@
     !inherits(claim, "builder_asset_claim") ||
       !is.list(claim) ||
       length(claim) != length(fields) ||
-      .builder_plan_has_reference(claim)
+      .builder_state_has_reference(claim)
   ) {
     return(NULL)
   }
@@ -38,7 +38,7 @@
       !is.character(value) ||
         length(value) != 1L ||
         is.na(value) ||
-        .builder_plan_has_reference(value)
+        .builder_state_has_reference(value)
     ) {
       return(NULL)
     }
@@ -192,7 +192,7 @@
         valid_time &&
         valid_md5 &&
         valid_bytes &&
-        !.builder_plan_has_reference(snapshot)
+        !.builder_state_has_reference(snapshot)
       owned <- valid_shape &&
         isTRUE(tryCatch(
           .builder_snapshot_owned(snapshot, verify_content = FALSE),
@@ -408,7 +408,7 @@
     statuses <- vapply(entries, `[[`, "", "status")
     exemplar <- candidates[[which.max(unname(rank[statuses[candidates]]))]]
     record <- entries[[exemplar]]
-    if (.builder_plan_has_reference(record)) {
+    if (.builder_state_has_reference(record)) {
       stop("unsafe_reference", call. = FALSE)
     }
     record$page_visible <- any(visible)

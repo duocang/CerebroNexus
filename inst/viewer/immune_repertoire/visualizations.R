@@ -542,15 +542,6 @@ ir_projection_display_name <- function(projection) {
   )
 }
 
-ir_projection_axis_names <- function(projection) {
-  label <- toupper(gsub(
-    "[^[:alnum:]]+",
-    "",
-    ir_projection_display_name(projection)
-  ))
-  paste0(label, "_", 1:2)
-}
-
 output[["ir_selection_status_UI"]] <- renderUI({
   if (!has_scRepertoire() || !ir_repertoire_available()) {
     return(NULL)
@@ -2263,7 +2254,7 @@ ir_define_with_tab("Diversity", function() {
   invisible(NULL)
 })
 
-## The clone-size shares of every unit as ir_homeostasis_plot() stacks them:
+## The clone-size shares of every unit as clonalHomeostasis() stacks them:
 ## units sorted (or by order.by), the smallest clone group at the bottom, each
 ## group in its hcl.colors() colour, outlined in black.
 ir_homeostasis_chart <- function(counts, clone_size, palette, order_by = NULL) {

@@ -409,8 +409,6 @@ cv_external_images <- function(
       bounds = bounds,
       viewport = if (is.list(descriptor)) {
         cv_viewport_bounds(descriptor$viewport_bounds)
-      } else {
-        NULL
       },
       preset = cv_image_preset(spatial_name, key)
     )

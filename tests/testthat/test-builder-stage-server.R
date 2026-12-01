@@ -398,7 +398,8 @@ test_that("Build result survives unsafe folder selection and clears on acceptanc
     )
     selected_output("/old/output")
     protocol(app_env$builder_request_protocol("worker-folder"))
-    success <- app_env$builder_result_success(
+    success <- builder_result_success(
+      .runtime = app_env,
       published = TRUE,
       built = "/old/output/dataset.crb"
     )
@@ -702,7 +703,8 @@ test_that("external spatial images carry required App output through Review", {
       configured,
       list(type = "open_review", snapshot = snapshot)
     ))
-    result(app_env$builder_result_success(
+    result(builder_result_success(
+      .runtime = app_env,
       published = TRUE,
       built = "/old/output/dataset.crb"
     ))
@@ -1602,7 +1604,8 @@ test_that("active Build states reject forged stage actions", {
       basename(release_directory),
       "^CerebroNexus_(viewer|crb)_[0-9a-f]{6}$"
     )
-    navigation_result <- app_env$builder_result_success(
+    navigation_result <- builder_result_success(
+      .runtime = app_env,
       published = TRUE,
       built = file.path(release_directory, "dataset.crb")
     )
@@ -1888,7 +1891,8 @@ test_that("Build recovery actions preserve confirmation only when safe", {
       fixed = TRUE
     )
 
-    decision <- app_env$builder_result_needs_decision(
+    decision <- builder_result_needs_decision(
+      .runtime = app_env,
       "Choose one.",
       retry_closure = "marker_genes",
       failed_dataset_id = "dataset-a"

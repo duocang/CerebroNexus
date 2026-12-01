@@ -159,19 +159,7 @@ test_that("unrecognisable alleles are reported in QC, not silently dropped", {
   expect_true(any(grepl("unrecognisable", qc$issue)))
 })
 
-## ---- carrier index + coverage ----------------------------------------- ##
-
-test_that("carrier index maps allele -> samples", {
-  x <- list(
-    s1 = c("HLA-A*02:01", "HLA-B*08:01"),
-    s2 = c("HLA-A*02:01"),
-    s3 = c("HLA-A*01:01")
-  )
-  t <- hla_normalize_typing(x, source_type = "genotyped")
-  ci <- hla_carrier_index(t)
-  expect_setequal(ci[["HLA-A*02:01"]], c("s1", "s2"))
-  expect_setequal(ci[["HLA-A*01:01"]], "s3")
-})
+## ---- coverage --------------------------------------------------------- ##
 
 test_that("coverage-by-sample summarises loci and allele counts", {
   x <- list(s1 = c("HLA-A*02:01", "HLA-A*01:01", "HLA-B*08:01"))

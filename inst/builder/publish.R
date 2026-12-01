@@ -1134,54 +1134,6 @@ builder_release_state <- function(
   )
 }
 
-builder_release_output_preflight <- function(target, expected_roots) {
-  expected_roots <- unique(sub("/.*$", "", as.character(expected_roots)))
-  prior_state <- tryCatch(
-    builder_release_state(
-      target,
-      exact_record = FALSE,
-      allow_abandoned = TRUE
-    ),
-    error = function(error) error
-  )
-  if (inherits(prior_state, "condition")) {
-    return(list(
-      ok = FALSE,
-      error = conditionMessage(prior_state),
-      foreign = character()
-    ))
-  }
-  prior_members <- prior_state$record$members %||% list()
-  prior_roots <- if (length(prior_members)) {
-    unique(sub(
-      "/.*$",
-      "",
-      vapply(prior_members, `[[`, character(1), "path")
-    ))
-  } else {
-    character()
-  }
-  actual_roots <- list.files(target, all.files = TRUE, no.. = TRUE)
-  metadata <- .builder_release_ignorable_metadata(actual_roots)
-  if (any(metadata)) {
-    metadata_paths <- file.path(target, actual_roots[metadata])
-    metadata[metadata] <- file.exists(metadata_paths) &
-      !dir.exists(metadata_paths) &
-      !vapply(metadata_paths, .builder_release_link, logical(1))
-    actual_roots <- actual_roots[!metadata]
-  }
-  foreign <- setdiff(
-    actual_roots,
-    c(expected_roots, prior_roots, .builder_release_record_name)
-  )
-  list(
-    ok = !length(foreign),
-    error = NULL,
-    foreign = foreign,
-    prior_state = prior_state
-  )
-}
-
 .builder_release_identity_valid <- function(identity) {
   is.list(identity) &&
     identical(identity$schema_version, 1L) &&

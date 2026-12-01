@@ -491,7 +491,6 @@
 #' @param input Path to a \code{.crb} file, or a \code{Cerebro} object.
 #' @param file Output \code{.h5ad} path.
 #' @param overwrite Replace an existing \code{file}; default \code{FALSE}.
-#' @param verbose Report what was skipped.
 #'
 #' @return \code{file}, invisibly.
 #'
@@ -507,7 +506,7 @@
 #'   \code{\link{readCerebro}}
 #'
 #' @export
-exportToH5ad <- function(input, file, overwrite = FALSE, verbose = FALSE) {
+exportToH5ad <- function(input, file, overwrite = FALSE) {
   .h5adRequire()
   if (!.isString(file)) {
     stop("`file` must be one non-empty output path.", call. = FALSE)

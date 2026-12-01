@@ -3357,6 +3357,22 @@ prepareEmptyTable <- function(table) {
 ## their values. Rows are ordered by A, then B, with NA last.
 ##----------------------------------------------------------------------------##
 calculateTableAB <- function(table, groupA, groupB, mode, percent) {
+  counted <- countTableAB(table, groupA, groupB)
+  formatTableAB(
+    counted$counts,
+    groupA,
+    groupB,
+    mode,
+    percent,
+    counted$levels_group_b
+  )
+}
+
+## The long table of calculateTableAB() before it is formatted, with the levels
+## of groupB in the order of the wide table's columns (a numeric groupB has no
+## levels of its own): list(counts, levels_group_b). A page that shows the
+## counts in several forms counts its cells once.
+countTableAB <- function(table, groupA, groupB) {
   for (group in c(groupA, groupB)) {
     if (!group %in% colnames(table)) {
       stop(
@@ -3409,7 +3425,7 @@ calculateTableAB <- function(table, groupA, groupB, mode, percent) {
   )
   names(counts)[1:2] <- c(groupA, groupB)
 
-  formatTableAB(counts, groupA, groupB, mode, percent, encoded_b$labels)
+  list(counts = counts, levels_group_b = encoded_b$labels)
 }
 
 ## Percentages and/or wide format of a long calculateTableAB() table.
@@ -3453,6 +3469,70 @@ formatTableAB <- function(
   }
 
   counts
+}
+
+## A composition chart of the long `counts` (calculateTableAB()) of `first` by
+## `second`: the counts, the percentages and the Sankey plot of the two groups
+## in one value. The browser shows the one the plot type and percent controls
+## (`inputs`) ask for, so changing those controls does not come back to R.
+compositionSwitchChart <- function(
+  counts,
+  first,
+  second,
+  colors_first,
+  colors_second,
+  inputs
+) {
+  bar <- function(percent) {
+    cerebroBarChartData(
+      formatTableAB(counts, first, second, "long", percent),
+      first,
+      second,
+      colors_second,
+      percent
+    )
+  }
+  ## coloured by the levels of both groups
+  sankey <- cerebroSankeyData(
+    counts,
+    first,
+    second,
+    colors_first,
+    colors_second
+  )
+  list(
+    type = "switch",
+    inputs = I(inputs),
+    views = list(
+      "Bar chart|FALSE" = bar(FALSE),
+      "Bar chart|TRUE" = bar(TRUE),
+      "Sankey plot|FALSE" = sankey,
+      "Sankey plot|TRUE" = sankey
+    ),
+    fallback = "Bar chart|FALSE"
+  )
+}
+
+## The table of a wide composition table (calculateTableAB()), its count
+## columns formatted as percent when the table holds `percent`.
+compositionDataTable <- function(composition_df, percent) {
+  ## get indices of columns that should be formatted as percent
+  if (percent) {
+    columns_percentage <- c(3:ncol(composition_df))
+  } else {
+    columns_percentage <- NULL
+  }
+  composition_df %>%
+    dplyr::rename("# of cells" = total_cell_count) %>%
+    prettifyTable(
+      filter = "none",
+      dom = "Brtlip",
+      show_buttons = FALSE,
+      number_formatting = TRUE,
+      color_highlighting = FALSE,
+      hide_long_columns = TRUE,
+      columns_percentage = columns_percentage
+    )
 }
 
 ##----------------------------------------------------------------------------##
@@ -5890,6 +5970,61 @@ viewerCellNamesResourceFor <- function(rows) {
   }
 }
 
+## The core auxiliary data of a projection frame (cerebroCellViewRender()'s
+## `core_aux`): what names the cells at canonical `cell_indices`, which the
+## points report by `selection_rows`. With the cell-name resource the
+## canonical rows of the points are sent and the browser takes their names from
+## it: the metadata (of `data_snapshot`, the data set of the frame, else of the
+## session) is not read. `check_rows`: the rows the points report by are not
+## always every cell in order (Overview), so they are checked too before the
+## browser is told to take every name as it is.
+viewerProjectionCoreAux <- function(
+  cell_indices,
+  selection_rows,
+  hover,
+  data_snapshot,
+  check_rows = FALSE
+) {
+  names_resource <- viewerCellNamesResourceFor(cell_indices)
+  ## Every cell in canonical order: the rows would be 0..n-1, so the browser
+  ## takes the names as they are.
+  if (
+    is.list(names_resource) &&
+      (!check_rows || !is.list(selection_rows)) &&
+      length(cell_indices) == names_resource$cells &&
+      (!check_rows ||
+        identical(as.integer(selection_rows), seq_along(cell_indices))) &&
+      identical(as.integer(cell_indices), seq_along(cell_indices))
+  ) {
+    return(list(
+      selection_index_all = TRUE,
+      cell_names_resource = names_resource,
+      hover = list(
+        hoverinfo = if (hover) "text" else "skip",
+        columns = list(),
+        pending = hover
+      )
+    ))
+  }
+  cell_barcodes <- if (!is.list(names_resource)) {
+    metadata <- if (is.null(data_snapshot)) {
+      getMetaData()
+    } else {
+      data_snapshot$getMetaData()
+    }
+    metadata[["cell_barcode"]][cell_indices]
+  }
+  core <- cerebroCellViewDeferredAux(
+    selection_rows = selection_rows,
+    cell_barcodes = cell_barcodes,
+    hover = hover,
+    names_resource = names_resource,
+    cell_rows = cell_indices
+  )
+  core$hover$pending <- hover
+  core
+}
+
 ## The cell names of canonical rows. They come from the Viewer Pack when there
 ## is one, so a thin CRB is not hydrated for them; the names read from it are
 ## kept for that pack, not read again for every table.
@@ -6850,8 +6985,6 @@ viewerTrekkerExternalImage <- function() {
     bounds = if (is.list(descriptor)) descriptor$bounds else NULL,
     viewport_bounds = if (is.list(descriptor)) {
       descriptor$viewport_bounds
-    } else {
-      NULL
     },
     preset = spatialImagePreset(options, dataset, "trekker", label),
     label = if (is.list(descriptor)) descriptor$label %||% label else label

@@ -2,7 +2,7 @@ builder_profile_source_runtime(globalenv())
 
 builder_state_path <- builder_profile_inst_path("builder", "state.R")
 if (nzchar(builder_state_path) && file.exists(builder_state_path)) {
-  sys.source(builder_state_path, envir = globalenv())
+  builder_repo_source("state.R", local = globalenv())
 }
 
 builder_state_manifest_entry <- function(

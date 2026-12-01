@@ -26,7 +26,7 @@ test_that("rail Review and BuildPlan share manifest readiness", {
 
     blocking <- builder_task6_entry(status = "blocking")
     state <- builder_dataset_state(blocking)
-    failed <- builder_make_plan(list(blocking), tempdir(), make_app = FALSE)
+    failed <- builder_freeze_plan(list(blocking), tempdir(), make_app = FALSE)
 
     expect_identical(state$readiness, "blocked")
     expect_identical(state$blocking_ids, "expression")
@@ -710,7 +710,7 @@ test_that("final included sets own their default values", {
     entry$settings$groups <- c("cluster", "batch")
     entry$settings$default_group <- "batch"
     entry$settings$recommendations$groups$included <- c("cluster", "batch")
-    plan <- builder_make_plan(list(entry), tempdir(), FALSE)
+    plan <- builder_freeze_plan(list(entry), tempdir(), FALSE)
 
     expect_null(plan$error)
     expect_true(plan$items[[1L]]$default_group %in% plan$items[[1L]]$groups)
@@ -722,21 +722,25 @@ test_that("final included sets own their default values", {
     invalid_group <- entry
     invalid_group$settings$default_group <- "removed_group"
     expect_identical(
-      builder_make_plan(list(invalid_group), tempdir(), FALSE)$error_code,
+      builder_freeze_plan(list(invalid_group), tempdir(), FALSE)$error_code,
       "invalid_default_group"
     )
 
     invalid_projection <- entry
     invalid_projection$settings$default_projection <- "removed_projection"
     expect_identical(
-      builder_make_plan(list(invalid_projection), tempdir(), FALSE)$error_code,
+      builder_freeze_plan(
+        list(invalid_projection),
+        tempdir(),
+        FALSE
+      )$error_code,
       "invalid_default_projection"
     )
 
     invalid_selection <- entry
     invalid_selection$settings$groups <- c("cluster", "batch", "removed")
     expect_identical(
-      builder_make_plan(list(invalid_selection), tempdir(), FALSE)$error_code,
+      builder_freeze_plan(list(invalid_selection), tempdir(), FALSE)$error_code,
       "invalid_group_selection"
     )
   })
@@ -751,21 +755,21 @@ test_that("modern drafts fail closed before planning", {
     missing_manifest <- builder_task6_entry()
     missing_manifest$dataset_profile$manifest <- NULL
     expect_identical(
-      builder_make_plan(list(missing_manifest), tempdir(), FALSE)$error_code,
+      builder_freeze_plan(list(missing_manifest), tempdir(), FALSE)$error_code,
       "missing_manifest"
     )
 
     loading <- builder_task6_entry()
     loading$load_state <- "loading"
     expect_identical(
-      builder_make_plan(list(loading), tempdir(), FALSE)$error_code,
+      builder_freeze_plan(list(loading), tempdir(), FALSE)$error_code,
       "dataset_loading"
     )
 
     reload <- builder_task6_entry()
     reload$load_state <- "reload_required"
     expect_identical(
-      builder_make_plan(list(reload), tempdir(), FALSE)$error_code,
+      builder_freeze_plan(list(reload), tempdir(), FALSE)$error_code,
       "dataset_reload_required"
     )
   })
@@ -941,7 +945,7 @@ test_that("Review App options are typed, range checked, and frozen", {
       plan$app_options$point_size$overview_projection_point_size,
       6
     )
-    wrapped <- builder_make_plan(
+    wrapped <- builder_freeze_plan(
       list(builder_task6_entry()),
       tempdir(),
       make_app = TRUE,

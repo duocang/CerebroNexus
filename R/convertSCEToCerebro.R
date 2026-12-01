@@ -478,17 +478,8 @@ convertSCEToCerebro <- function(
       call. = FALSE
     )
   }
-  as_sparse <- function(x) {
-    if (!methods::is(x, "dgCMatrix")) {
-      x <- methods::as(
-        methods::as(methods::as(x, "dMatrix"), "generalMatrix"),
-        "CsparseMatrix"
-      )
-    }
-    x
-  }
   combined <- rbind(
-    as_sparse(SummarizedExperiment::assay(sce, assay)),
+    .convertAsDgCMatrix(SummarizedExperiment::assay(sce, assay)),
     .sceAltExpRows(sce, assay, which, verbose)
   )
   result <- SingleCellExperiment::SingleCellExperiment(
@@ -507,22 +498,13 @@ convertSCEToCerebro <- function(
 #' @keywords internal
 #' @noRd
 .sceAltExpRows <- function(sce, assay, which, verbose = FALSE) {
-  as_sparse <- function(x) {
-    if (!methods::is(x, "dgCMatrix")) {
-      x <- methods::as(
-        methods::as(methods::as(x, "dMatrix"), "generalMatrix"),
-        "CsparseMatrix"
-      )
-    }
-    x
-  }
   pieces <- list()
   for (name in which) {
     alt <- SingleCellExperiment::altExp(sce, name)
     names_in_alt <- SummarizedExperiment::assayNames(alt)
     source <- intersect(c(assay, "X", "counts"), names_in_alt)
     source <- if (length(source)) source[[1L]] else names_in_alt[[1L]]
-    values <- as_sparse(SummarizedExperiment::assay(alt, source))
+    values <- .convertAsDgCMatrix(SummarizedExperiment::assay(alt, source))
     dimnames(values) <- list(paste0(name, ":", rownames(alt)), colnames(sce))
     pieces[[length(pieces) + 1L]] <- values
     if (verbose) {
