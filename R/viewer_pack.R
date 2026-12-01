@@ -1257,7 +1257,7 @@
   paste0("xxh128-v1:", rlang::hash(value))
 }
 
-.viewerPackDigests <- function(object, cells) {
+.viewerPackDigests <- function(object) {
   projections <- object$availableProjections()
   proj_digests <- stats::setNames(
     lapply(projections, function(nm) {
@@ -2296,7 +2296,7 @@ buildViewerPack <- function(
     add = TRUE
   )
   cell_order_fingerprint <- .viewerPackCellOrderFingerprint(cells)
-  digests <- .viewerPackDigests(object, cells)
+  digests <- .viewerPackDigests(object)
   content_digests <- digests$content_digests
   item_digests <- digests$item_digests
   existing_manifest <- if (dir.exists(pack) && isTRUE(overwrite)) {

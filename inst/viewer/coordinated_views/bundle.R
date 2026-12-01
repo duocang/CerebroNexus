@@ -952,7 +952,7 @@ cv_build_projections <- function(
 ## `cv_spatial_data()` names the cells. A ROI of a cell is read from the
 ## metadata at its row.
 
-cv_spatial_data_by_rows <- function(crb, nm, metadata) {
+cv_spatial_data_by_rows <- function(crb, nm) {
   viewerSpatialDataByRows(crb, nm)
 }
 
@@ -1324,7 +1324,7 @@ cv_build_spatial <- function(crb, cells, metadata = NULL, compact = FALSE) {
   built <- list()
   for (nm in sp_names) {
     sd <- if (isTRUE(compact)) {
-      cv_spatial_data_by_rows(crb, nm, metadata)
+      cv_spatial_data_by_rows(crb, nm)
     }
     by_rows <- !is.null(sd)
     sd <- sd %||%
@@ -1435,7 +1435,7 @@ cv_build_spatial <- function(crb, cells, metadata = NULL, compact = FALSE) {
 ## data set carrying BOTH keeps both — the right panel switches between them
 ## rather than one silently swallowing the other. Aligned to `cells` via barcodes
 ## (NA where a cell was not positioned). Returns list(space, bundle) or NULL.
-cv_build_trekker <- function(crb, cells, md) {
+cv_build_trekker <- function(crb, cells) {
   tk <- crb$getTrekker()
   if (
     is.null(tk) ||
@@ -2137,7 +2137,7 @@ cv_build_bundle <- function(
     if (!is.null(sp)) {
       spaces[[length(spaces) + 1]] <- sp
     }
-    tk <- cv_build_trekker(crb, cells, md)
+    tk <- cv_build_trekker(crb, cells)
     if (!is.null(tk)) {
       spaces[[length(spaces) + 1]] <- tk$space
       trekker_bundle <- tk$bundle
@@ -2434,7 +2434,7 @@ cv_build_progressive_supplement <- function(
   if (!is.null(spatial)) {
     spaces[[length(spaces) + 1L]] <- spatial
   }
-  trekker <- cv_build_trekker(crb, cells, md)
+  trekker <- cv_build_trekker(crb, cells)
   if (!is.null(trekker)) {
     spaces[[length(spaces) + 1L]] <- trekker$space
     metadata$fields <- c(metadata$fields, trekker$fields)

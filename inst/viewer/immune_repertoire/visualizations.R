@@ -602,7 +602,7 @@ output[["ir_selection_status_UI"]] <- renderUI({
 ## Within a panel, cells without the receptor come first and the most expanded
 ## clones last, so they are painted on top. Panels share axis ranges and are
 ## titled with their group and the number of cells that carry the receptor.
-ir_clonal_umap_panels <- function(df, projection) {
+ir_clonal_umap_panels <- function(df) {
   groups <- df$.umap_group
   order_rows <- order(
     as.integer(groups),
@@ -822,7 +822,7 @@ observe(
     }
     if (grouped) {
       df <- grouping$df
-      grouped_view <- ir_clonal_umap_panels(df, projection)
+      grouped_view <- ir_clonal_umap_panels(df)
       ## Name cells by canonical row when the browser can resolve the rows from
       ## the cell-name resource; otherwise the frame carries the barcodes.
       names_resource <- viewerCellNamesResourceFor(grouped_view$rows)

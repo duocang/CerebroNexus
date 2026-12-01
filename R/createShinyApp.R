@@ -1933,7 +1933,7 @@
   if (!isTRUE(moved_inspection$valid)) {
     restored <- FALSE
     if (!.bundlePathExists(lock$path)) {
-      restore_attempt <- .attemptBundleOperation(function() {
+      .attemptBundleOperation(function() {
         file.rename(release_path, lock$path)
       })
       restored <- dir.exists(lock$path) &&

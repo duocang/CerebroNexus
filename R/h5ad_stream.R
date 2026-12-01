@@ -295,8 +295,7 @@
   edges,
   gene_ptr,
   codec,
-  dir,
-  helpers
+  dir
 ) {
   g0 <- range$g0
   g1 <- range$g1
@@ -574,7 +573,7 @@
   out
 ) {
   function(range) {
-    shipped$range(range, blocks, edges, gene_ptr, codec, out, shipped)
+    shipped$range(range, blocks, edges, gene_ptr, codec, out)
   }
 }
 

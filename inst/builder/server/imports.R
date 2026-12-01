@@ -3783,8 +3783,7 @@ update_enhance_histology_choices <- function(entry) {
   collection <- builder_image_collection_normalize(
     entry$settings$images %||% list()
   )
-  choices <- lapply(collection, names)
-  invisible(choices)
+  invisible(lapply(collection, names))
 }
 
 commit_enhance_images <- function(entry, images, internal = FALSE) {

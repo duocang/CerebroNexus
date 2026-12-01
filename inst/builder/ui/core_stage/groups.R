@@ -597,7 +597,7 @@ builder_group_detail_model <- function(catalog, group = NULL) {
   )
 }
 
-builder_metadata_preview_ui <- function(preview, disclosure_key = NULL) {
+builder_metadata_preview_ui <- function(preview) {
   columns <- preview$columns %||% character()
   column_ids <- preview$column_ids %||% columns
   default_column <- preview$default_column %||% ""

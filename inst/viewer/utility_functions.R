@@ -1478,8 +1478,7 @@ cerebroCellViewMessage <- function(
   meta,
   data,
   hover = list(),
-  extra = list(),
-  dataset_context = NULL
+  extra = list()
 ) {
   ## I() on a vector the caller still holds copies it (1.3 M cells: x, y,
   ## colour, keys and hover columns, about 50 MB per frame); a value that is

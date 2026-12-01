@@ -837,14 +837,13 @@ builder_project_restore_dialog <- function(manifest) {
   )
 }
 
-builder_project_artifact_workbench_ui <- function(entry, root = NULL) {
+builder_project_artifact_workbench_ui <- function(entry) {
   artifact <- entry$project_artifact %||% list()
   path <- artifact$path %||% "Dataset cache"
   tags$div(
     class = "builder-stage builder-stage-shell builder-project-artifact-stage",
     `data-workflow-stage` = "configure",
     builder_stage_header_ui(
-      "Configure",
       entry$settings$name %||% entry$id,
       "Cached copy ready to build."
     ),

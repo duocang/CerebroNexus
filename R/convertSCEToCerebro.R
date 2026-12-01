@@ -43,7 +43,7 @@
 #' \code{counts}) rather than failing the whole conversion.
 #' @keywords internal
 #' @noRd
-.sceEnsureQcColumns <- function(object, nUMI, nGene, assay, verbose = FALSE) {
+.sceEnsureQcColumns <- function(object, nUMI, nGene, assay) {
   meta <- SummarizedExperiment::colData(object)
   need_umi <- !nUMI %in% names(meta)
   need_gene <- !nGene %in% names(meta)
@@ -292,7 +292,7 @@ convertSCEToCerebro <- function(
       add = TRUE
     )
   }
-  sce <- .sceEnsureQcColumns(sce, nUMI, nGene, assay, verbose)
+  sce <- .sceEnsureQcColumns(sce, nUMI, nGene, assay)
   if (!is.null(extra_features) && !isFALSE(extra_features)) {
     sce <- .sceAppendAltExps(sce, assay, extra_features, verbose)
   }

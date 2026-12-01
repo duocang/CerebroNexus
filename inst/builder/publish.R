@@ -1210,7 +1210,7 @@ builder_release_output_preflight <- function(target, expected_roots) {
   directory
 }
 
-.builder_release_atomic_rds <- function(value, path, token, control) {
+.builder_release_atomic_rds <- function(value, path, control) {
   if (!.pathWithin(path, control)) {
     stop("The release journal path escaped its control root.", call. = FALSE)
   }
@@ -1340,7 +1340,7 @@ builder_release_output_preflight <- function(target, expected_roots) {
   owner_path <- file.path(lock, "owner.rds")
   owner <- .builder_release_owner(token)
   tryCatch(
-    .builder_release_atomic_rds(owner, owner_path, token, control),
+    .builder_release_atomic_rds(owner, owner_path, control),
     error = function(error) {
       entries <- list.files(lock, all.files = TRUE, no.. = TRUE)
       if (!length(entries)) {
@@ -1410,7 +1410,6 @@ builder_release_output_preflight <- function(target, expected_roots) {
   .builder_release_atomic_rds(
     owner,
     file.path(lock, "owner.rds"),
-    token,
     dirname(lock)
   )
   confirmed <- .builder_release_assert_lock(lock, token)
@@ -1456,7 +1455,6 @@ builder_release_output_preflight <- function(target, expected_roots) {
   .builder_release_atomic_rds(
     journal,
     handle$journal,
-    handle$token,
     handle$control
   )
   handle$record <- journal
@@ -2132,7 +2130,7 @@ builder_prepare_release <- function(
     updated_at = format(Sys.time(), tz = "UTC", usetz = TRUE),
     detail = NULL
   )
-  .builder_release_atomic_rds(record, journal, token, control)
+  .builder_release_atomic_rds(record, journal, control)
   prepared <- TRUE
   structure(
     c(record, list(record = record)),
@@ -2852,7 +2850,6 @@ builder_recover_release <- function(target, action = c("restore", "abort")) {
   .builder_release_atomic_rds(
     journal,
     .builder_release_journal_path(control),
-    token,
     control
   )
   target <- recovery$target
@@ -2949,7 +2946,6 @@ builder_recover_release <- function(target, action = c("restore", "abort")) {
   .builder_release_atomic_rds(
     journal,
     .builder_release_journal_path(control),
-    token,
     control
   )
   terminal_cleanup <- .builder_release_retire_terminal_control(
