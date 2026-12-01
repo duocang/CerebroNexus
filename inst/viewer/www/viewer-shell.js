@@ -1254,7 +1254,7 @@
 
   // Colour management makes a colour picker for every level of every group:
   // hundreds of them, which the browser took more than a second to make at
-  // once. The page sends them pending (color_picker() in
+  // once. The page sends them pending (color_pickers_html() in
   // color_management/server.R); each is made a picker when it comes within
   // 300 px of the screen. A level without one keeps its default colour.
   ready(function () {

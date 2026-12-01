@@ -95,19 +95,15 @@ test_that("BuildPlan owns the identity of the checked Review snapshot", {
   )
 })
 
-test_that("final build identity adds output-only settings", {
+test_that("review identity ignores output-only settings", {
   plan <- builder_workflow_test_plan()
   changed <- plan
   changed$app_options$welcome_message <- "Changed at Build"
 
   expect_identical(
-    builder_final_build_identity(plan)$review,
-    builder_final_build_identity(changed)$review
+    builder_review_plan_identity(plan),
+    builder_review_plan_identity(changed)
   )
-  expect_false(identical(
-    builder_final_build_identity(plan),
-    builder_final_build_identity(changed)
-  ))
 })
 
 test_that("workflow advances through snapshot review and confirmation", {

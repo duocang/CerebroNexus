@@ -50,8 +50,6 @@ overview_projection_data_to_plot_raw <- reactive({
     resource_coordinates && !is.numeric(color_input) && length(cell_indices)
   ) {
     viewerMetadataCodesAsset(color_variable, names(color_assignments))
-  } else {
-    NULL
   }
   cells_df <- overview_projection_data()
   coordinates <- if (resource_coordinates) {

@@ -80,22 +80,6 @@ builder_review_plan_identity <- function(plan) {
   plan$review_identity
 }
 
-builder_final_build_identity <- function(plan) {
-  review_identity <- builder_review_plan_identity(plan)
-  list(
-    review = review_identity,
-    output = plan[c(
-      "out_dir",
-      "overwrite",
-      "targets",
-      "make_app",
-      "app_contract_version",
-      "app_options",
-      "app_auth"
-    )]
-  )
-}
-
 builder_workflow_state <- function() {
   structure(
     list(

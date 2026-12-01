@@ -53,11 +53,7 @@ trajectory_projection_full_feedback <- function(feedback) {
 }
 
 trajectory_projection_point_line <- function(draw_border) {
-  if (draw_border) {
-    list(color = cerebro_plotly_theme()$axis, width = 1)
-  } else {
-    list()
-  }
+  cerebroPointLine(draw_border, cerebro_plotly_theme()$axis)
 }
 
 ## Hover columns shared by the static and the R-built frame: the projection's
@@ -447,6 +443,37 @@ observe({
     )
   )
   current_context <- viewer_loaded_dataset_context()
+  ## TRUE when the frame drawn last has `key`: control values applied by the
+  ## browser ("% of cells") are acknowledged on it instead of a new frame.
+  acknowledged_on_drawn_frame <- function(key, feedback) {
+    if (!identical(key, trajectory_projection_last$key)) {
+      return(FALSE)
+    }
+    if (
+      !is.null(trajectory_projection_last$token) &&
+        !identical(feedback, trajectory_projection_last$feedback)
+    ) {
+      cerebroSendViewFeedback(
+        "trajectory_projection",
+        trajectory_projection_last$token,
+        current_context,
+        feedback
+      )
+      trajectory_projection_last$feedback <- feedback
+    }
+    TRUE
+  }
+  ## Records the frame just sent; the page counts as drawn once it is flushed.
+  remember_drawn_frame <- function(key, feedback) {
+    trajectory_projection_last$key <- key
+    trajectory_projection_last$feedback <- feedback
+    if (!isolate(trajectory_projection_sent())) {
+      session$onFlushed(
+        function() trajectory_projection_sent(TRUE),
+        once = TRUE
+      )
+    }
+  }
 
   ## resolve current reset_axes, then clear it so only a trajectory switch (not
   ## a colour / point-size tweak) triggers the next autorange.
@@ -462,20 +489,7 @@ observe({
   if (!is.null(static_frame)) {
     feedback <- trajectory_projection_feedback()
     key <- trajectory_projection_frame_key(render_request, static_frame)
-    if (identical(key, trajectory_projection_last$key)) {
-      ## "% of cells" applied by the browser: acknowledge it on the drawn frame.
-      if (
-        !is.null(trajectory_projection_last$token) &&
-          !identical(feedback, trajectory_projection_last$feedback)
-      ) {
-        cerebroSendViewFeedback(
-          "trajectory_projection",
-          trajectory_projection_last$token,
-          current_context,
-          feedback
-        )
-        trajectory_projection_last$feedback <- feedback
-      }
+    if (acknowledged_on_drawn_frame(key, feedback)) {
       return()
     }
     resource <- static_frame$resource
@@ -556,14 +570,7 @@ observe({
         hover_groups = if (static_frame$hover) getGroups()
       )
     )
-    trajectory_projection_last$key <- key
-    trajectory_projection_last$feedback <- feedback
-    if (!isolate(trajectory_projection_sent())) {
-      session$onFlushed(
-        function() trajectory_projection_sent(TRUE),
-        once = TRUE
-      )
-    }
+    remember_drawn_frame(key, feedback)
     return()
   }
 
@@ -585,19 +592,7 @@ observe({
     render_request,
     prepared[setdiff(names(prepared), "feedback")]
   )
-  if (identical(key, trajectory_projection_last$key)) {
-    if (
-      !is.null(trajectory_projection_last$token) &&
-        !identical(feedback, trajectory_projection_last$feedback)
-    ) {
-      cerebroSendViewFeedback(
-        "trajectory_projection",
-        trajectory_projection_last$token,
-        current_context,
-        feedback
-      )
-      trajectory_projection_last$feedback <- feedback
-    }
+  if (acknowledged_on_drawn_frame(key, feedback)) {
     return()
   }
 
@@ -615,8 +610,6 @@ observe({
 
   color_assignments <- if (nrow(cells_df) == 0L) {
     character(0)
-  } else {
-    NULL
   }
   if (nrow(cells_df) > 0L && !is.numeric(color_input)) {
     color_assignments <- assignColorsToGroups(cells_df, color_variable)
@@ -687,14 +680,7 @@ observe({
     dataset_context = prepared[["dataset_context"]],
     feedback = feedback
   )
-  trajectory_projection_last$key <- key
-  trajectory_projection_last$feedback <- feedback
-  if (!isolate(trajectory_projection_sent())) {
-    session$onFlushed(
-      function() trajectory_projection_sent(TRUE),
-      once = TRUE
-    )
-  }
+  remember_drawn_frame(key, feedback)
 })
 
 ##----------------------------------------------------------------------------##

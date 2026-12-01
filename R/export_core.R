@@ -46,12 +46,7 @@
   } else {
     ""
   }
-  if (
-    !is.character(file) ||
-      length(file) != 1L ||
-      is.na(file) ||
-      !nzchar(file)
-  ) {
+  if (!.isString(file)) {
     stop("`file` must be one non-empty output path.", call. = FALSE)
   }
   if (dir.exists(file)) {
@@ -717,10 +712,8 @@
     }
     export$addSpatialData(entry_name, spatial_data)
     if (verbose) {
-      message(
-        '[',
-        format(Sys.time(), '%H:%M:%S'),
-        '] Added spatial data: ',
+      .logStep(
+        'Added spatial data: ',
         entry_name,
         ' (',
         nrow(spatial_data$coordinates),

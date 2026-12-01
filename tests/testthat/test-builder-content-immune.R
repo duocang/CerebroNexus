@@ -716,7 +716,7 @@ test_that("repertoire counts only rows and samples the build keeps", {
   expect_identical(candidate$normalized$sample_count, 1L)
   expect_identical(candidate$normalized$n_rows, 5L)
   ## So the Builder does not offer Compare, which needs two samples.
-  tabs <- CerebroNexus:::viewerImmuneRepertoireTabs()
+  tabs <- CerebroNexus:::.viewerContentContract()$viewerImmuneRepertoireTabs()
   expect_lt(
     candidate$normalized$n_samples,
     tabs$min_samples[tabs$id == "Compare"]

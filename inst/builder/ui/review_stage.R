@@ -375,7 +375,7 @@ builder_review_metadata_model <- function(
   )
 }
 
-builder_review_model <- function(plan, verification = NULL) {
+builder_review_model <- function(plan) {
   if (!builder_review_can_build(plan)) {
     stop("Review requires a checked configuration snapshot.", call. = FALSE)
   }
@@ -616,7 +616,6 @@ builder_review_stage_ui <- function(id, model, footer = NULL) {
     id = ns("stage"),
     class = "builder-stage builder-stage-shell builder-stage-review",
     builder_stage_header_ui(
-      "Review",
       "Review before building",
       "Resolve blocking issues, then confirm the output summary."
     ),

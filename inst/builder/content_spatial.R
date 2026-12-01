@@ -47,31 +47,6 @@
     all(value == floor(value))
 }
 
-.builder_content_spatial_plain <- function(value, depth = 0L) {
-  if (depth > 20L) {
-    return(FALSE)
-  }
-  if (
-    is.object(value) ||
-      is.function(value) ||
-      is.environment(value) ||
-      is.language(value) ||
-      is.symbol(value) ||
-      typeof(value) == "externalptr"
-  ) {
-    return(FALSE)
-  }
-  if (is.list(value)) {
-    return(all(vapply(
-      value,
-      .builder_content_spatial_plain,
-      logical(1),
-      depth = depth + 1L
-    )))
-  }
-  is.null(value) || is.atomic(value)
-}
-
 .builder_content_spatial_names_valid <- function(value, allow_empty = TRUE) {
   if (!is.list(value)) {
     return(FALSE)
@@ -1273,7 +1248,7 @@ builder_profile_trekker_payload <- function(payload, context) {
   if (
     !is.list(payload) ||
       is.object(payload) ||
-      !.builder_content_spatial_plain(payload)
+      !.builder_profile_plain_data(payload)
   ) {
     return(.builder_content_spatial_record(
       detected = TRUE,

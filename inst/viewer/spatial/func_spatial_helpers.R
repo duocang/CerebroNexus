@@ -239,8 +239,6 @@ spatial_roi_background_selections <- function(groups, selected_tokens) {
     selected <- intersect(unname(group$tokens), selected_tokens)
     selected_choice <- if (length(selected)) {
       names(group$tokens)[match(selected[[1L]], group$tokens)]
-    } else {
-      NULL
     }
     if (is.null(selected_choice)) {
       "none"
@@ -356,22 +354,6 @@ spatial_background_identity <- function(dataset, spatial_name, descriptor) {
   values
 }
 
-spatial_background_identity_equal <- function(left, right) {
-  if (!is.list(left) || !is.list(right)) {
-    return(FALSE)
-  }
-  left_names <- sort(names(left) %||% character())
-  right_names <- sort(names(right) %||% character())
-  if (!identical(left_names, right_names) || !length(left_names)) {
-    return(FALSE)
-  }
-  all(vapply(
-    left_names,
-    function(name) identical(left[[name]], right[[name]]),
-    logical(1)
-  ))
-}
-
 format_spatial_preset_code <- function(
   dataset,
   spatial_name,
@@ -449,8 +431,18 @@ compute_group_hulls <- function(x, y, group) {
   x <- x[ok]
   y <- y[ok]
   group <- group[ok]
-  for (g in unique(group)) {
-    in_g <- group == g
+  groups <- unique(group)
+  ## The rows of every group in one pass over the groups, in input order (as
+  ## `group == g` gives them), instead of one scan of every row per group. With
+  ## a missing group `group == g` is NA for the missing rows, which then come
+  ## into every group as NA coordinates; that is kept by comparing as before.
+  members <- if (!anyNA(groups)) {
+    split(seq_along(group), match(group, groups))
+  }
+  i <- 0L
+  for (g in groups) {
+    i <- i + 1L
+    in_g <- if (is.null(members)) group == g else members[[i]]
     gx <- x[in_g]
     gy <- y[in_g]
     if (length(gx) < 3) {
@@ -467,124 +459,6 @@ compute_group_hulls <- function(x, y, group) {
     result[[g]] <- list(x = gx[idx], y = gy[idx])
   }
   result
-}
-
-spatial_cell_boundaries <- function(
-  boundaries,
-  cells,
-  max_vertices = 200000L
-) {
-  required <- c("cell_barcode", "x", "y", "part")
-  if (
-    !identical(class(boundaries), "data.frame") ||
-      !identical(sort(names(boundaries)), sort(required)) ||
-      !is.character(boundaries$cell_barcode) ||
-      !is.character(boundaries$part) ||
-      !is.numeric(boundaries$x) ||
-      !is.numeric(boundaries$y) ||
-      any(vapply(boundaries, is.object, logical(1))) ||
-      !is.character(cells) ||
-      is.object(cells) ||
-      !is.numeric(max_vertices) ||
-      length(max_vertices) != 1L ||
-      is.na(max_vertices) ||
-      !is.finite(max_vertices) ||
-      max_vertices < 3L
-  ) {
-    return(list())
-  }
-  keep <- boundaries$cell_barcode %in%
-    cells &
-    !is.na(boundaries$cell_barcode) &
-    nzchar(boundaries$cell_barcode) &
-    !is.na(boundaries$part) &
-    nzchar(boundaries$part) &
-    is.finite(boundaries$x) &
-    is.finite(boundaries$y)
-  boundaries <- boundaries[keep, required, drop = FALSE]
-  if (!nrow(boundaries)) {
-    return(list())
-  }
-  cell_order <- unique(boundaries$cell_barcode)
-  counts <- tabulate(match(boundaries$cell_barcode, cell_order))
-  allowed <- cell_order[cumsum(counts) <= floor(max_vertices)]
-  boundaries <- boundaries[boundaries$cell_barcode %in% allowed, , drop = FALSE]
-  if (!nrow(boundaries)) {
-    return(list())
-  }
-  list(
-    cell_barcode = unname(boundaries$cell_barcode),
-    part = unname(boundaries$part),
-    x = unname(as.numeric(boundaries$x)),
-    y = unname(as.numeric(boundaries$y))
-  )
-}
-
-spatial_molecule_overlay <- function(
-  molecules,
-  gene,
-  max_points = 50000L,
-  scoped = FALSE
-) {
-  if (isTRUE(scoped) || !is.list(molecules) || is.object(molecules)) {
-    return(list())
-  }
-  data <- molecules[["data"]]
-  if (
-    !identical(class(data), "data.frame") ||
-      !identical(names(data), c("gene", "x", "y")) ||
-      !is.character(data$gene) ||
-      !is.numeric(data$x) ||
-      !is.numeric(data$y) ||
-      any(vapply(data, is.object, logical(1))) ||
-      !is.character(gene) ||
-      length(gene) != 1L ||
-      is.na(gene) ||
-      !is.numeric(max_points) ||
-      length(max_points) != 1L ||
-      is.na(max_points) ||
-      !is.finite(max_points) ||
-      max_points < 1L
-  ) {
-    return(list())
-  }
-  keep <- !is.na(data$gene) &
-    data$gene == gene &
-    is.finite(data$x) &
-    is.finite(data$y)
-  data <- data[keep, , drop = FALSE]
-  if (!nrow(data)) {
-    return(list())
-  }
-  if (nrow(data) > max_points) {
-    keep <- unique(round(seq.int(
-      1L,
-      nrow(data),
-      length.out = floor(max_points)
-    )))
-    data <- data[keep, , drop = FALSE]
-  }
-  list(x = unname(as.numeric(data$x)), y = unname(as.numeric(data$y)))
-}
-
-blend_genes_to_rgb <- function(r = NULL, g = NULL, b = NULL) {
-  ## Determine the cell count from whichever channel is supplied.
-  n <- max(length(r), length(g), length(b))
-  channel <- function(values) {
-    if (is.null(values)) {
-      return(rep(0L, n))
-    }
-    values[is.na(values)] <- 0
-    mx <- max(values)
-    if (mx <= 0) {
-      return(rep(0L, n))
-    }
-    as.integer(round(values / mx * 255))
-  }
-  rc <- channel(r)
-  gc <- channel(g)
-  bc <- channel(b)
-  paste0("rgb(", rc, ",", gc, ",", bc, ")")
 }
 
 morans_i <- function(x, y, values, k = 6) {
@@ -673,17 +547,12 @@ morans_i <- function(x, y, values, k = 6) {
             }
           }
         }
-        if (length(ids)) {
-          added <- unlist(buckets[ids], use.names = FALSE)
-          if (length(added)) {
-            if (r == 0L) {
-              added <- added[added != i]
-            }
-            if (length(added)) {
-              cand <- c(cand, added)
-            }
-          }
+        ## No ids or no cells in them add nothing.
+        added <- unlist(buckets[ids], use.names = FALSE)
+        if (r == 0L) {
+          added <- added[added != i]
         }
+        cand <- c(cand, added)
         if (length(cand) >= k) {
           d2 <- (x[cand] - xi)^2 + (y[cand] - yi)^2
           ord <- order(d2)
@@ -1331,27 +1200,10 @@ spatial_roi_extents <- function(coordinates, roi_values) {
   )
 }
 
-spatial_split_columns <- function(
-  metadata,
-  cells,
-  groups = character()
-) {
-  if (
-    !is.data.frame(metadata) ||
-      !is.character(cells) ||
-      !length(cells) ||
-      !is.character(groups)
-  ) {
-    return(character())
-  }
-  spatial_split_columns_at(
-    metadata,
-    spatial_metadata_rows(metadata, cells),
-    groups
-  )
-}
-
-## spatial_split_columns() for the cells at metadata `rows`.
+## The metadata columns that can split the cells at metadata `rows`: every
+## column but cell_barcode that is one of `groups` or categorical (character,
+## factor or logical) and has at least two non-blank values, but fewer distinct
+## values than there are cells.
 spatial_split_columns_at <- function(metadata, rows, groups = character()) {
   if (
     !is.data.frame(metadata) ||

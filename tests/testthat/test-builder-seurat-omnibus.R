@@ -190,7 +190,8 @@ test_that("omnibus Trekker payload satisfies the Builder content contract", {
   for (relative in c(
     "viewer/core/spatial_coordinate_contract.R",
     "builder/spatial.R",
-    "builder/content_spatial.R"
+    "builder/content_spatial.R",
+    "builder/profile.R"
   )) {
     builder_omnibus_env$builder_source_utf8(
       builder_profile_inst_path(relative),

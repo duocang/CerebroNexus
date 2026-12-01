@@ -374,9 +374,9 @@ test_that("CRB-only plans remain available by default", {
     builder_repo_source("preview.R")
     builder_repo_source("plan.R")
 
-    expect_identical(formals(builder_make_plan)$make_app, FALSE)
-    expect_false("app_capability" %in% names(formals(builder_make_plan)))
-    plan <- builder_make_plan(
+    expect_identical(formals(builder_freeze_plan)$make_app, FALSE)
+    expect_false("app_capability" %in% names(formals(builder_freeze_plan)))
+    plan <- builder_freeze_plan(
       list(builder_task6_entry()),
       tempdir()
     )
@@ -397,7 +397,7 @@ test_that("app plans fail closed without privacy contract v1", {
     builder_repo_source("plan.R")
     capability <- builder_app_capability(0L)
 
-    plan <- builder_make_plan(
+    plan <- builder_freeze_plan(
       list(builder_task6_entry()),
       tempdir(),
       make_app = TRUE
@@ -414,7 +414,7 @@ test_that("app plans freeze the accepted privacy contract version", {
     builder_repo_source("preview.R")
     builder_repo_source("plan.R")
 
-    plan <- builder_make_plan(
+    plan <- builder_freeze_plan(
       list(builder_task6_entry()),
       tempdir(),
       make_app = TRUE

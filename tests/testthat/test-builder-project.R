@@ -1132,7 +1132,7 @@ test_that("project table asset jobs deduplicate sheets from one workbook", {
   expect_identical(jobs[[1L]]$filename, "supplement.xlsx")
 
   results <- runtime$builder_project_stage_table_asset_jobs(jobs, root)
-  expect_true(runtime$builder_project_table_asset_results_match(jobs, results))
+  expect_true(builder_project_table_asset_results_match(jobs, results))
   applied <- runtime$builder_project_apply_table_asset_results(
     entries,
     results,

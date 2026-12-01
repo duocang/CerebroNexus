@@ -17,6 +17,12 @@ builder_content_spatial_source_runtime <- function(local = parent.frame()) {
     builder_content_spatial_inst_path(
       "builder",
       "content_spatial.R"
+    ),
+    ## content_spatial.R checks payloads with profile.R's plain-data walk;
+    ## every Builder runtime that loads it has profile.R.
+    builder_content_spatial_inst_path(
+      "builder",
+      "profile.R"
     )
   )
   for (file in files[nzchar(files) & file.exists(files)]) {

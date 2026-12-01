@@ -312,7 +312,7 @@ test_that("exportFromSeurat: h5 mode writes a thin v3 CRB whose cell names live 
   cells <- colnames(obj_raw)
   h5_path <- file.path(out_dir, "thin.h5")
   expect_setequal(.h5CellNames(h5_path), cells)
-  expect_setequal(.h5GeneNames(h5_path), rownames(obj_raw))
+  expect_setequal(.readH5Names(h5_path, "barcodes"), rownames(obj_raw))
   expect_identical(.h5Dim(h5_path), as.integer(c(length(cells), nrow(obj_raw))))
 
   payload <- readRDS(outf)

@@ -40,24 +40,30 @@
   invisible(out)
 }
 
-## R CMD INSTALL evaluates this file after copying inst/ into R_PACKAGE_DIR.
-## Without the byte code the Builder runs as before, so a failure only warns.
-local({
+## R CMD INSTALL evaluates the package files after copying inst/ into
+## R_PACKAGE_DIR: write the byte code of the installed `app_dir` (builder/ or
+## viewer/) with `write_bytecode`. Without the byte code the app runs as
+## before, so a failure only warns. Also used by R/viewer_bytecode.R, which is
+## collated after this file.
+.writeInstallBytecode <- function(app_dir, write_bytecode, app_label) {
   package_dir <- Sys.getenv("R_PACKAGE_DIR")
   if (
     nzchar(package_dir) &&
       identical(Sys.getenv("R_PACKAGE_NAME"), "CerebroNexus") &&
-      dir.exists(file.path(package_dir, "builder"))
+      dir.exists(file.path(package_dir, app_dir))
   ) {
     tryCatch(
-      .writeBuilderBytecode(package_dir),
+      write_bytecode(package_dir),
       error = function(error) {
         warning(
-          "Builder byte code was not written: ",
+          app_label,
+          " byte code was not written: ",
           conditionMessage(error),
           call. = FALSE
         )
       }
     )
   }
-})
+}
+
+.writeInstallBytecode("builder", .writeBuilderBytecode, "Builder")

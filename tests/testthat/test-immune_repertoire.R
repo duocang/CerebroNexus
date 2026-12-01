@@ -154,7 +154,6 @@ test_that("grouped Clonal UMAP panels partition the cells and label their counts
   env <- new.env(parent = baseenv())
   env$IR_CLONE_LABELS <- c("Single", "Small", "Medium")
   env$IR_EXPANSION_COLORS <- c(Single = "#1", Small = "#2", Medium = "#3")
-  env$ir_projection_axis_names <- function(projection) c("UMAP_1", "UMAP_2")
   eval(viewer_r_assignment(viz, "ir_clonal_umap_panels"), env)
 
   df <- data.frame(
@@ -172,7 +171,7 @@ test_that("grouped Clonal UMAP panels partition the cells and label their counts
     .cell_row = c(11L, 12L, 13L, 14L, 15L, 16L),
     stringsAsFactors = FALSE
   )
-  out <- env$ir_clonal_umap_panels(df, "umap")
+  out <- env$ir_clonal_umap_panels(df)
 
   ## cells of every group land in exactly one panel, a slice of the frame's
   ## rows; the empty group has none, and no panel carries its own arrays
@@ -206,7 +205,7 @@ test_that("grouped Clonal UMAP panels partition the cells and label their counts
   expect_length(group, length(out$keys))
   ## Cells named by canonical row only carry no barcodes.
   df$barcode <- NULL
-  by_row <- env$ir_clonal_umap_panels(df, "umap")
+  by_row <- env$ir_clonal_umap_panels(df)
   expect_null(by_row$keys)
   expect_identical(by_row$rows, out$rows)
   expect_identical(by_row$x, out$x)

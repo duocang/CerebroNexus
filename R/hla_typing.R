@@ -345,8 +345,11 @@ hla_normalize_typing <- function(
 
   # Assign copy 1/2 within (sample, locus) in input order; flag >2 as conflict.
   df$copy <- NA_integer_
-  for (key in unique(paste(df$sample, df$locus))) {
-    idx <- which(paste(df$sample, df$locus) == key)
+  # Group the rows once (groups in order of first appearance, rows in input
+  # order within a group) instead of rescanning every row for every group.
+  keys <- paste(df$sample, df$locus)
+  copies <- df$copy
+  for (idx in split(seq_along(keys), factor(keys, levels = unique(keys)))) {
     # de-duplicate identical alleles first (keep, but they occupy one copy slot)
     uniq_alleles <- df$allele[idx]
     copy_ids <- seq_along(idx)
@@ -357,8 +360,9 @@ hla_normalize_typing <- function(
         sprintf("> 2 alleles at %s; extra copies flagged", df$locus[idx[1]])
       )
     }
-    df$copy[idx] <- copy_ids
+    copies[idx] <- copy_ids
   }
+  df$copy <- copies
   df$copy[df$copy > 2L] <- NA_integer_ # keep row but mark copy unknown
 
   out <- data.frame(
@@ -482,19 +486,6 @@ hla_validate_typing <- function(typing) {
   out
 }
 
-#' Carrier index: which samples carry each allele
-#'
-#' @param typing A canonical long table.
-#' @return Named list `allele -> character vector of samples`, or empty list.
-#' @keywords internal
-hla_carrier_index <- function(typing) {
-  if (!hla_is_typing_table(typing) || nrow(typing) == 0) {
-    return(list())
-  }
-  by_allele <- split(typing$sample, typing$allele)
-  lapply(by_allele, function(s) sort(unique(s)))
-}
-
 #' Compare a donor's typed allele against a queried allele, field by field
 #'
 #' Typing arrives at whatever resolution the lab reported and is never
@@ -547,7 +538,7 @@ hla_allele_compare <- function(donor_allele, query_allele) {
 
 #' Samples that definitely carry an allele, resolution-aware
 #'
-#' Unlike [hla_carrier_index()], which keys on the exact allele string, this
+#' Unlike a lookup keyed on the exact allele string, this
 #' resolves typing recorded at a finer resolution than the query (a donor typed
 #' `A*02:01` does carry `A*02`). Donors whose typing is too coarse to decide are
 #' NOT returned: they are unknown, not carriers.

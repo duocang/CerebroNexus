@@ -342,8 +342,6 @@ spatial_projection_data_to_plot_raw <- reactive({
   color_variable <- plot_parameters[["color_variable"]]
   full_color <- if (color_variable %in% colnames(full_metadata)) {
     full_metadata[[color_variable]]
-  } else {
-    NULL
   }
   full_canonical_frame <- identical(
     as.integer(cells_to_extract),
@@ -352,8 +350,6 @@ spatial_projection_data_to_plot_raw <- reactive({
   background_descriptor <- plot_parameters[["background_descriptor"]]
   background_bounds <- if (is.list(background_descriptor)) {
     background_descriptor[["bounds"]]
-  } else {
-    NULL
   }
   background_geometry_ready <- is.null(background_descriptor) ||
     ((is.atomic(background_bounds) || is.list(background_bounds)) &&
@@ -407,8 +403,6 @@ spatial_projection_data_to_plot_raw <- reactive({
   }
   categorical_resource <- if (resource_first_candidate) {
     viewerMetadataCodesAsset(color_variable, names(color_assignments))
-  } else {
-    NULL
   }
   codes_cells <- geometry_resource$cells
   if (isTRUE(section_frame) && is.list(categorical_resource)) {

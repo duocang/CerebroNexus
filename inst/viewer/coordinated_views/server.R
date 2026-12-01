@@ -204,8 +204,6 @@ cv_build_bundle_safe <- function(primary_only = FALSE) {
       started <- proc.time()[["elapsed"]]
       first_frame <- if (isTRUE(primary_only)) {
         viewerProjectionFirstFrameCache()
-      } else {
-        NULL
       }
       resource_started <- proc.time()[["elapsed"]]
       projection_resource <- NULL
@@ -347,8 +345,6 @@ cv_prepare_progressive_supplement <- function(primary, primary_n, modalities) {
   wants_clone <- "all" %in% modalities || "clone" %in% modalities
   clone_spec <- if (wants_clone) {
     cv_async_clone_spec(data_set(), primary)
-  } else {
-    NULL
   }
   projection_names <- tryCatch(
     availableProjections() %||% character(),
@@ -621,6 +617,38 @@ cv_config_log_failure <- function(error) {
   )
 }
 
+## The nonce a request carries, or "" when it is not a short single string: the
+## value a failure is reported under before the request has been validated.
+cv_request_nonce <- function(raw_nonce) {
+  if (
+    is.character(raw_nonce) &&
+      length(raw_nonce) == 1L &&
+      !is.na(raw_nonce) &&
+      nchar(enc2utf8(raw_nonce), type = "bytes") <= 128L
+  ) {
+    raw_nonce
+  } else {
+    ""
+  }
+}
+
+## Log a failed configuration request and report it to the browser.
+cv_config_send_failure <- function(nonce, action, dataset_context, error) {
+  cv_config_log_failure(error)
+  cv_config_send_result(
+    nonce,
+    action,
+    FALSE,
+    dataset_context,
+    code = if (inherits(error, "cv_config_error")) {
+      error$code
+    } else {
+      "internal"
+    },
+    message = cv_config_safe_message(error)
+  )
+}
+
 cv_config_validate_genes <- function(config, cells) {
   if (!identical(config$schema, CV_CONFIG_SCHEMA)) {
     return(NULL)
@@ -699,8 +727,6 @@ observeEvent(
     request <- input[["coordviews_config_request"]]
     request_context <- if (is.list(request)) {
       request$dataset_context
-    } else {
-      NULL
     }
     current_context <- viewer_loaded_dataset_context()
     if (!viewerDatasetContextEqual(request_context, current_context)) {
@@ -709,26 +735,8 @@ observeEvent(
     dataset_context <- current_context
     raw_nonce <- if (is.list(request)) request$nonce else NULL
     raw_action <- if (is.list(request)) request$action else NULL
-    nonce <- if (
-      is.character(raw_nonce) &&
-        length(raw_nonce) == 1L &&
-        !is.na(raw_nonce) &&
-        nchar(enc2utf8(raw_nonce), type = "bytes") <= 128L
-    ) {
-      raw_nonce
-    } else {
-      ""
-    }
-    action <- if (
-      is.character(raw_action) &&
-        length(raw_action) == 1L &&
-        !is.na(raw_action) &&
-        identical(raw_action, "prepare")
-    ) {
-      raw_action
-    } else {
-      "invalid"
-    }
+    nonce <- cv_request_nonce(raw_nonce)
+    action <- if (identical(raw_action, "prepare")) "prepare" else "invalid"
     tryCatch(
       {
         cv_config_check_node_limit(request)
@@ -777,19 +785,7 @@ observeEvent(
         )
       },
       error = function(error) {
-        cv_config_log_failure(error)
-        cv_config_send_result(
-          nonce,
-          action,
-          FALSE,
-          dataset_context,
-          code = if (inherits(error, "cv_config_error")) {
-            error$code
-          } else {
-            "internal"
-          },
-          message = cv_config_safe_message(error)
-        )
+        cv_config_send_failure(nonce, action, dataset_context, error)
       }
     )
   }
@@ -801,8 +797,6 @@ observeEvent(
     upload <- input[["coordviews_config_upload_request"]]
     request_context <- if (is.list(upload)) {
       upload$dataset_context
-    } else {
-      NULL
     }
     current_context <- viewer_loaded_dataset_context()
     if (!viewerDatasetContextEqual(request_context, current_context)) {
@@ -810,16 +804,7 @@ observeEvent(
     }
     dataset_context <- current_context
     raw_nonce <- if (is.list(upload)) upload$nonce else NULL
-    nonce <- if (
-      is.character(raw_nonce) &&
-        length(raw_nonce) == 1L &&
-        !is.na(raw_nonce) &&
-        nchar(enc2utf8(raw_nonce), type = "bytes") <= 128L
-    ) {
-      raw_nonce
-    } else {
-      ""
-    }
+    nonce <- cv_request_nonce(raw_nonce)
     tryCatch(
       {
         cv_config_check_node_limit(upload)
@@ -867,19 +852,7 @@ observeEvent(
         )
       },
       error = function(error) {
-        cv_config_log_failure(error)
-        cv_config_send_result(
-          nonce,
-          "apply",
-          FALSE,
-          dataset_context,
-          code = if (inherits(error, "cv_config_error")) {
-            error$code
-          } else {
-            "internal"
-          },
-          message = cv_config_safe_message(error)
-        )
+        cv_config_send_failure(nonce, "apply", dataset_context, error)
       }
     )
   }

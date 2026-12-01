@@ -453,7 +453,6 @@ hla_hamming1_pairs <- function(seqs) {
 hla_process_length_group <- function(df) {
   seqs <- df$cdr3
   node_ids <- if ("node_id" %in% colnames(df)) df$node_id else seqs
-  n <- length(seqs)
 
   # Single distance measure (Hamming); edge and adjacency use the SAME
   # threshold (== 1) so component membership and drawn edges never diverge.

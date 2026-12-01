@@ -192,8 +192,6 @@ getMsigdbGenes <- function(species, gene_set) {
       as.numeric(object.size(compact)) <= 8 * 1024^2
     ) {
       compact
-    } else {
-      NULL
     }
   }
   rm(table)

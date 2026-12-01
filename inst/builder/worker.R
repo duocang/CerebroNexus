@@ -367,12 +367,6 @@ builder_enqueue <- function(protocol, request) {
     !identical(queued$dataset, request$dataset)
 }
 
-#' List queued request ids in dispatch order.
-builder_pending_ids <- function(protocol) {
-  .builder_protocol_assert(protocol)
-  vapply(protocol$queue, `[[`, character(1), "id")
-}
-
 #' Dispatch the next request if the acknowledgement barrier is open.
 builder_protocol_dispatch <- function(protocol) {
   .builder_protocol_assert(protocol)
@@ -600,22 +594,6 @@ builder_protocol_acknowledge <- function(protocol, token) {
   protocol
 }
 
-#' Mark the running Build request as cancelling without opening a new flight.
-builder_protocol_cancel <- function(protocol) {
-  .builder_protocol_assert(protocol)
-  protocol <- builder_protocol_redact_auth(protocol)
-  if (
-    !identical(protocol$build_status, "running") ||
-      is.null(protocol$pending) ||
-      !identical(protocol$pending$kind, "build")
-  ) {
-    stop("No running Builder build can be cancelled.", call. = FALSE)
-  }
-  protocol$build_status <- "cancelling"
-  protocol$pending$cancel_requested <- TRUE
-  protocol
-}
-
 .builder_protocol_terminal_request <- function(request, reason) {
   request <- builder_request_redact_auth(request)
   request$terminal_reason <- reason
@@ -674,41 +652,6 @@ builder_protocol_cancel <- function(protocol) {
   }
   protocol$persistent_sequence <- as.integer(sequence)
   protocol
-}
-
-#' Fail the current request without discarding later FIFO work.
-builder_protocol_fail_pending <- function(protocol, reason) {
-  .builder_protocol_assert(protocol)
-  protocol <- builder_protocol_redact_auth(protocol)
-  if (!.builder_worker_scalar_text(reason)) {
-    stop("A pending request failure reason is required.", call. = FALSE)
-  }
-  request <- protocol$pending
-  if (!is.null(request)) {
-    protocol$pending <- NULL
-  } else {
-    if (length(protocol$awaiting_ack) != 1L) {
-      stop("No single Builder request can be failed.", call. = FALSE)
-    }
-    request <- protocol$awaiting_ack[[1L]]
-    protocol$awaiting_ack[[request$request_id]] <- NULL
-  }
-  protocol$invalidated <- setdiff(protocol$invalidated, request$request_id)
-  if (isTRUE(request$persistent)) {
-    protocol$acknowledged_sequence <- max(
-      protocol$acknowledged_sequence,
-      request$persistent_sequence
-    )
-  }
-  if (identical(request$kind, "build")) {
-    protocol$build_status <- "idle"
-  }
-  protocol <- .builder_protocol_rebase_queue(protocol)
-  list(
-    protocol = protocol,
-    failed = .builder_protocol_terminal_request(request, reason),
-    reason = reason
-  )
 }
 
 .builder_protocol_session_request <- function(request) {
@@ -2037,6 +1980,22 @@ builder_worker_stop <- function(worker, grace_ms = 5000L, verify_tree = TRUE) {
   }
   handles <- tree$handles
   tree_verified <- TRUE
+  # Re-read the worker's process tree into `handles`; a failed read only
+  # counts against the tree while the parent is still alive.
+  refresh_handles <- function() {
+    refreshed <- .builder_worker_refresh_tree(worker$process, handles)
+    handles <<- refreshed$handles
+    if (!is.null(refreshed$error)) {
+      parent_alive <- try(
+        worker$process$is_alive(),
+        silent = TRUE
+      )
+      if (isTRUE(parent_alive)) {
+        tree_verified <<- FALSE
+      }
+    }
+    invisible(NULL)
+  }
 
   state <- .builder_worker_session_state(worker$process)
   if (!isTRUE(verify_tree)) {
@@ -2057,17 +2016,7 @@ builder_worker_stop <- function(worker, grace_ms = 5000L, verify_tree = TRUE) {
       if (!isTRUE(alive_now)) {
         break
       }
-      refreshed <- .builder_worker_refresh_tree(worker$process, handles)
-      handles <- refreshed$handles
-      if (!is.null(refreshed$error)) {
-        parent_alive <- try(
-          worker$process$is_alive(),
-          silent = TRUE
-        )
-        if (isTRUE(parent_alive)) {
-          tree_verified <- FALSE
-        }
-      }
+      refresh_handles()
       remaining_ms <- .builder_worker_remaining_ms(graceful_deadline)
       if (remaining_ms <= 0L) {
         break
@@ -2079,17 +2028,7 @@ builder_worker_stop <- function(worker, grace_ms = 5000L, verify_tree = TRUE) {
       if (identical(process_state, "ready")) {
         result <- .builder_worker_read_ready(worker$process)
         if (isTRUE(result$done)) {
-          refreshed <- .builder_worker_refresh_tree(worker$process, handles)
-          handles <- refreshed$handles
-          if (!is.null(refreshed$error)) {
-            parent_alive <- try(
-              worker$process$is_alive(),
-              silent = TRUE
-            )
-            if (isTRUE(parent_alive)) {
-              tree_verified <- FALSE
-            }
-          }
+          refresh_handles()
           try(worker$process$close(), silent = TRUE)
           break
         }
@@ -2107,17 +2046,7 @@ builder_worker_stop <- function(worker, grace_ms = 5000L, verify_tree = TRUE) {
   ))
   if (isTRUE(alive) || known_alive) {
     if (isTRUE(alive) && isTRUE(verify_tree)) {
-      refreshed <- .builder_worker_refresh_tree(worker$process, handles)
-      handles <- refreshed$handles
-      if (!is.null(refreshed$error)) {
-        parent_alive <- try(
-          worker$process$is_alive(),
-          silent = TRUE
-        )
-        if (isTRUE(parent_alive)) {
-          tree_verified <- FALSE
-        }
-      }
+      refresh_handles()
     }
     if (isTRUE(alive)) {
       try(worker$process$kill_tree(), silent = TRUE)
@@ -2228,18 +2157,6 @@ builder_worker_restart <- function(
   restarted$quarantine_reason <- stopped$worker$quarantine_reason
   restarted["cleanup"] <- list(stopped$cleanup)
   restarted
-}
-
-#' Count cells in one restored object without returning the object itself.
-builder_worker_cell_count <- function(worker, id) {
-  .builder_worker_assert(worker)
-  worker$process$run(
-    function(id) {
-      object <- .builder_worker_object(id)
-      as.integer(ncol(object))
-    },
-    args = list(id = id)
-  )
 }
 
 #' Add a worker-created snapshot descriptor to main-process ownership.

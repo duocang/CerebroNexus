@@ -36,8 +36,6 @@
       utils::packageVersion("shinymanager"),
       error = function(condition) NULL
     )
-  } else {
-    NULL
   }
   if (is.null(version) || version < "1.1.0") {
     .viewer_auth_error(

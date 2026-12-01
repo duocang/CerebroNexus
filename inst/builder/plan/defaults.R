@@ -367,44 +367,6 @@ builder_has_text <- function(value) {
     nzchar(trimws(value))
 }
 
-.builder_plan_has_reference <- function(value, depth = 0L) {
-  if (depth > 50L) {
-    return(TRUE)
-  }
-  if (
-    is.environment(value) ||
-      is.function(value) ||
-      isS4(value) ||
-      is.language(value) ||
-      is.symbol(value) ||
-      typeof(value) %in% c("externalptr", "weakref") ||
-      inherits(value, "connection")
-  ) {
-    return(TRUE)
-  }
-  value_attributes <- attributes(value)
-  if (
-    !is.null(value_attributes) &&
-      any(vapply(
-        value_attributes,
-        .builder_plan_has_reference,
-        logical(1),
-        depth = depth + 1L
-      ))
-  ) {
-    return(TRUE)
-  }
-  if (is.list(value) || is.pairlist(value)) {
-    return(any(vapply(
-      value,
-      .builder_plan_has_reference,
-      logical(1),
-      depth = depth + 1L
-    )))
-  }
-  FALSE
-}
-
 .builder_plan_revision <- function(revision, entries) {
   if (is.null(revision)) {
     entry_revisions <- vapply(

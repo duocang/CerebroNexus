@@ -17,12 +17,7 @@
     vapply(
       extra_tables,
       function(path) {
-        if (
-          !is.character(path) ||
-            length(path) != 1L ||
-            is.na(path) ||
-            !nzchar(path)
-        ) {
+        if (!.isString(path)) {
           stop(
             "Every `extra_tables` entry must be one non-empty file path.",
             call. = FALSE
@@ -127,12 +122,7 @@
     sources <- vapply(
       mapping,
       function(source) {
-        if (
-          !is.character(source) ||
-            length(source) != 1L ||
-            is.na(source) ||
-            !nzchar(source)
-        ) {
+        if (!.isString(source)) {
           stop(
             "Each mapped source sheet must be one non-empty name.",
             call. = FALSE

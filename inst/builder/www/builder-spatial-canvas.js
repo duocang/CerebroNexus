@@ -174,12 +174,7 @@
     if (viewChanged) {
       // A drag on the previous view must not publish its viewports later.
       state.pendingViewportPayload = null;
-      state.controlsHeld = false;
-      state.dragging = false;
-      state.interacting = false;
-      state.activeControlId = null;
-      state.releaseGuardId = null;
-      state.activeTransform = "points";
+      resetInteractionState();
       state.viewportGeometry = null;
     }
     if (controlsAdopted) syncAuthoritativeScaleControl();
@@ -189,12 +184,24 @@
     if (message.layout === "separate") loadImages(message.roiImages || {});
     schedule();
   }
-  function clear() {
-    flushControlCommit();
+  // Forgets any drag or control interaction in progress.
+  function resetInteractionState() {
+    state.controlsHeld = false;
+    state.dragging = false;
+    state.interacting = false;
+    state.activeControlId = null;
+    state.releaseGuardId = null;
+    state.activeTransform = "points";
+  }
+  function clearSyntheticFinish() {
     if (state.syntheticFinishTimer) {
       window.clearTimeout(state.syntheticFinishTimer);
       state.syntheticFinishTimer = 0;
     }
+  }
+  function clear() {
+    flushControlCommit();
+    clearSyntheticFinish();
     var node = canvas();
     var tip = node && document.getElementById(node.id + "-tooltip");
     if (tip) tip.hidden = true;
@@ -218,14 +225,9 @@
     state.hoverFrame = 0;
     state.viewKey = null;
     state.controls = null;
-    state.controlsHeld = false;
-    state.dragging = false;
-    state.interacting = false;
-    state.activeControlId = null;
-    state.releaseGuardId = null;
+    resetInteractionState();
     state.pendingAuthoritativeControls = null;
     state.pendingControlDirty = false;
-    state.activeTransform = "points";
     if (node) node.getContext("2d").clearRect(0, 0, node.width, node.height);
   }
   function imageKey(image) {
@@ -1106,10 +1108,8 @@
       }
     }, 0);
   }
-  function controlPayload() {
-    var scene = state.scene;
-    if (!scene || !scene.dataset || !scene.snapshotIdentity || !scene.section) return null;
-    state.controlSequence += 1;
+  // The scene a message to the server is about, as the server checks it.
+  function sceneIdentity(scene) {
     return {
       dataset: scene.dataset,
       snapshotIdentity: scene.snapshotIdentity,
@@ -1118,10 +1118,17 @@
       image: scene.activeImage || "",
       viewKey: scene.viewKey,
       generation: scene.generation,
+    };
+  }
+  function controlPayload() {
+    var scene = state.scene;
+    if (!scene || !scene.dataset || !scene.snapshotIdentity || !scene.section) return null;
+    state.controlSequence += 1;
+    return Object.assign(sceneIdentity(scene), {
       resetToken: state.resetToken,
       sequence: state.controlSequence,
       controls: Object.assign({}, state.controls || {}),
-    };
+    });
   }
   function flushControlCommit() {
     if (state.pendingControlTimer) {
@@ -1149,17 +1156,9 @@
     if (!window.Shiny || typeof Shiny.setInputValue !== "function") return;
     var scene = state.scene;
     if (!scene || !scene.dataset || !scene.section) return;
-    Shiny.setInputValue("builder_spatial_interaction_state", {
-      active: active,
-      dataset: scene.dataset,
-      snapshotIdentity: scene.snapshotIdentity,
-      section: scene.section,
-      roi: scene.activeRoi || "",
-      image: scene.activeImage || "",
-      viewKey: scene.viewKey,
-      generation: scene.generation,
-      nonce: Date.now(),
-    }, {priority: "event"});
+    Shiny.setInputValue("builder_spatial_interaction_state", Object.assign(
+      {active: active}, sceneIdentity(scene), {nonce: Date.now()}
+    ), {priority: "event"});
   }
   function beginInteraction() {
     if (state.interacting) return;
@@ -1232,10 +1231,7 @@
     if (!state.dragging && !state.interacting) return;
     state.dragging = false;
     state.interacting = false;
-    if (state.syntheticFinishTimer) {
-      window.clearTimeout(state.syntheticFinishTimer);
-      state.syntheticFinishTimer = 0;
-    }
+    clearSyntheticFinish();
     var id = state.activeControlId;
     state.activeControlId = null;
     flushControlCommit();
@@ -1268,11 +1264,7 @@
   document.addEventListener("input", function (event) {
     var target = pairedSlider(event.target);
     if (!target) return;
-    if (target.id === state.releaseGuardId) {
-      event.stopImmediatePropagation();
-      return;
-    }
-    if (state.controlsHeld) {
+    if (target.id === state.releaseGuardId || state.controlsHeld) {
       event.stopImmediatePropagation();
       return;
     }
@@ -1345,11 +1337,7 @@
     }
     var target = pairedSlider(event.target);
     if (!target) return;
-    if (target.id === state.releaseGuardId) {
-      event.stopImmediatePropagation();
-      return;
-    }
-    if (state.controlsHeld) {
+    if (target.id === state.releaseGuardId || state.controlsHeld) {
       event.stopImmediatePropagation();
       return;
     }
@@ -1493,10 +1481,7 @@
         if (!consumeControl(target)) return;
         event.stopImmediatePropagation();
         if (state.dragging) return;
-        if (state.syntheticFinishTimer) {
-          window.clearTimeout(state.syntheticFinishTimer);
-          state.syntheticFinishTimer = 0;
-        }
+        clearSyntheticFinish();
         if (event.type === "change") {
           state.syntheticFinishTimer = window.setTimeout(function () {
             state.syntheticFinishTimer = 0;

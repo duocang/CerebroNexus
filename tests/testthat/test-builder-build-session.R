@@ -58,7 +58,8 @@ test_that("a published Build records its CRBs for the next Build", {
     )
   }
   plan <- builder_build_session_plan()
-  value <- app_env$builder_result_success(
+  value <- builder_result_success(
+    .runtime = app_env,
     published = TRUE,
     built = c(
       a = file.path(private, "a.crb"),
@@ -445,7 +446,8 @@ builder_build_session_source <- function(...) {
 
 test_that("a successful App build offers Open App and the same folder", {
   app_env <- builder_build_session_app()
-  value <- app_env$builder_result_success(
+  value <- builder_result_success(
+    .runtime = app_env,
     published = TRUE,
     built = c(
       a = "C:/out/CerebroNexus_viewer_abc123/cerebro_app/private-data/a.crb"
@@ -479,7 +481,8 @@ test_that("a successful App build offers Open App and the same folder", {
   )
   retry <- as.character(app_env$builder_build_stage_primary_action_ui(failed))
   expect_false(grepl("build_same_folder", retry, fixed = TRUE))
-  crb_only <- app_env$builder_result_success(
+  crb_only <- builder_result_success(
+    .runtime = app_env,
     published = TRUE,
     built = c(a = "C:/out/CerebroNexus_crb_abc123/a.crb"),
     release = list(target = "C:/out/CerebroNexus_crb_abc123")

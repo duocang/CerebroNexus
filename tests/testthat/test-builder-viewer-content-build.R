@@ -129,7 +129,7 @@ test_that("BuildPlan freezes the complete Viewer-content selection", {
   entry$settings$spatial_point_appearance <- list(
     fov = list(point_opacity = 0.42, point_size = 8)
   )
-  plan <- builder_make_plan(
+  plan <- builder_freeze_plan(
     list(entry),
     withr::local_tempdir(),
     make_app = TRUE
@@ -192,7 +192,7 @@ test_that("Viewer-only edits reuse CRBs and refresh the frozen App item", {
   entry$settings$overview_point_opacity <- 1
   entry$settings$spatial_point_appearance <- list()
   entry$settings$spatial_roi_settings <- list()
-  original <- builder_make_plan(list(entry), root, make_app = TRUE)
+  original <- builder_freeze_plan(list(entry), root, make_app = TRUE)
   expect_null(original$error)
 
   digest_entry <- entry
@@ -265,7 +265,7 @@ test_that("Viewer-only edits reuse CRBs and refresh the frozen App item", {
       root
     )[[1L]]
     expect_identical(build_entry$load_state, "artifact_ready", info = field)
-    frozen <- builder_make_plan(list(build_entry), root, make_app = TRUE)
+    frozen <- builder_freeze_plan(list(build_entry), root, make_app = TRUE)
     expect_null(frozen$error, info = field)
     expect_identical(
       frozen$items[[1L]][[field]],
@@ -324,7 +324,7 @@ test_that("artifact metadata counts a group used for cell cycle only once", {
   entry$settings$groups <- c("sample", "Phase")
   entry$settings$included_groups <- c("sample", "Phase")
 
-  plan <- builder_make_plan(
+  plan <- builder_freeze_plan(
     list(entry),
     withr::local_tempdir(),
     make_app = FALSE
@@ -337,7 +337,7 @@ test_that("artifact metadata counts a group used for cell cycle only once", {
 })
 
 test_that("generated-App content freezes defaults for every dataset", {
-  item <- builder_make_plan(
+  item <- builder_freeze_plan(
     list(builder_viewer_content_plan_entry()),
     withr::local_tempdir(),
     make_app = TRUE
@@ -386,7 +386,7 @@ test_that("generated-App content freezes defaults for every dataset", {
 test_that("chosen Immune repertoire tabs reach the generated-App content", {
   entry <- builder_viewer_content_plan_entry()
   entry$settings$immune_repertoire_tabs <- c("Abundance", "Compare")
-  plan <- builder_make_plan(
+  plan <- builder_freeze_plan(
     list(entry),
     withr::local_tempdir(),
     make_app = TRUE
@@ -406,7 +406,7 @@ test_that("chosen Immune repertoire tabs reach the generated-App content", {
 
   ## No choice (an older Project) freezes every tab.
   entry$settings$immune_repertoire_tabs <- NULL
-  item <- builder_make_plan(
+  item <- builder_freeze_plan(
     list(entry),
     withr::local_tempdir(),
     make_app = TRUE
@@ -425,7 +425,7 @@ test_that("chosen Immune repertoire tabs reach the generated-App content", {
 })
 
 test_that("an explicit legacy App point-size option still wins", {
-  plan <- builder_make_plan(
+  plan <- builder_freeze_plan(
     list(builder_viewer_content_plan_entry()),
     withr::local_tempdir(),
     make_app = TRUE,
@@ -458,7 +458,7 @@ test_that("normal Review options keep the dataset point-size default", {
     builder_review_options(point_size = 3)
   )
 
-  plan <- builder_make_plan(
+  plan <- builder_freeze_plan(
     list(builder_viewer_content_plan_entry()),
     withr::local_tempdir(),
     make_app = TRUE,
@@ -480,7 +480,7 @@ test_that("legacy plan callers without trajectory settings preserve payloads", {
   entry$settings$included_trajectories <- NULL
   entry$settings$default_trajectory <- NULL
 
-  plan <- builder_make_plan(
+  plan <- builder_freeze_plan(
     list(entry),
     withr::local_tempdir(),
     make_app = FALSE

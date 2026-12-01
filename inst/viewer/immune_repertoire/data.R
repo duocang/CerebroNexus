@@ -1120,55 +1120,6 @@ ir_homeostasis_matrix <- function(counts, clone_size) {
   result
 }
 
-ir_homeostasis_plot <- function(
-  counts,
-  clone_size,
-  palette,
-  order_by = NULL
-) {
-  mat <- ir_homeostasis_matrix(counts, clone_size)
-  if (!nrow(mat)) {
-    return(ggplot2::ggplot() + ggplot2::theme_void())
-  }
-  ## Bars in sorted order, or with order.by = "alphanumeric" by their letters,
-  ## then their number, as clonalHomeostasis() orders them.
-  units <- sort(unique(rownames(mat)))
-  if (identical(order_by, "alphanumeric")) {
-    units <- units[order(
-      gsub("[0-9]", "", units),
-      suppressWarnings(as.numeric(gsub("[^0-9]", "", units)))
-    )]
-  }
-  frame <- data.frame(
-    sample = factor(rep(rownames(mat), ncol(mat)), levels = units),
-    category = factor(
-      rep(colnames(mat), each = nrow(mat)),
-      levels = rev(colnames(mat))
-    ),
-    value = as.vector(mat)
-  )
-  ggplot2::ggplot(
-    frame,
-    ggplot2::aes(x = as.factor(sample), y = value, fill = category)
-  ) +
-    ggplot2::geom_bar(
-      stat = "identity",
-      position = "fill",
-      colour = "black",
-      linewidth = .25
-    ) +
-    ggplot2::scale_fill_manual(
-      values = rev(grDevices::hcl.colors(ncol(mat), palette))
-    ) +
-    ggplot2::labs(
-      x = "Samples",
-      y = "Relative Abundance",
-      fill = "Clonal Group"
-    ) +
-    ggplot2::theme_classic() +
-    ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 90, hjust = 1))
-}
-
 ## The exact clone-size profile of every unit: the strict clones of `chain`
 ## (blank clones left out) counted per sample, or per level of `groups` (the
 ## grouping value of every row), in log2 bins.

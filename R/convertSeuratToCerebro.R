@@ -172,12 +172,7 @@
   # Determine sample column for splitting
   actual_sample_col <- NULL
   if (!is.null(sample_col)) {
-    if (
-      !is.character(sample_col) ||
-        length(sample_col) != 1L ||
-        is.na(sample_col) ||
-        !nzchar(sample_col)
-    ) {
+    if (!.isString(sample_col)) {
       stop(
         "`sample_col` must be NULL or one non-empty column name.",
         call. = FALSE

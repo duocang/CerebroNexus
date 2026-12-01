@@ -215,16 +215,12 @@ expression_projection_update_plot <- function(input) {
       length(cell_indices),
       dataset_context = input[["dataset_context"]]
     )
-  } else {
-    NULL
   }
   projection_asset <- if (
     is.null(shared_projection) &&
       exists("viewerProjectionAsset", mode = "function", inherits = TRUE)
   ) {
     viewerProjectionAsset(plot_parameters[["projection"]], cell_indices)
-  } else {
-    NULL
   }
   failed_asset <- input[["projection_resource_failed"]]
   if (
@@ -293,8 +289,8 @@ expression_projection_update_plot <- function(input) {
   if (plot_parameters[['is_trajectory']]) {
     ## convert trajectory edges to the shared renderer's shape format
     trajectory_edges <- trajectory[['edges']]
-    for (i in seq_len(nrow(trajectory_edges))) {
-      line <- list(
+    trajectory_lines <- lapply(seq_len(nrow(trajectory_edges)), function(i) {
+      list(
         type = "line",
         line = list(color = "black", width = 1),
         xref = "x",
@@ -304,52 +300,21 @@ expression_projection_update_plot <- function(input) {
         x1 = trajectory_edges$target_dim_1[i],
         y1 = trajectory_edges$target_dim_2[i]
       )
-      trajectory_lines <- c(trajectory_lines, list(line))
-    }
+    })
   }
   output_hover <- list(hoverinfo = "skip", text = list(), columns = list())
   data_snapshot <- if (exists("data_set", mode = "function")) {
     data_set()
-  } else {
-    NULL
   }
+  ## With the cell-name file the points are named by canonical row: no
+  ## million names in the message, and a selection is reported by row.
   core_aux <- function() {
-    hover <- isTRUE(plot_parameters[["hover_info"]])
-    ## With the cell-name file the points are named by canonical row: no
-    ## million names in the message, and a selection is reported by row.
-    names_resource <- viewerCellNamesResourceFor(cell_indices)
-    if (
-      is.list(names_resource) &&
-        length(cell_indices) == names_resource$cells &&
-        identical(as.integer(cell_indices), seq_along(cell_indices))
-    ) {
-      return(list(
-        selection_index_all = TRUE,
-        cell_names_resource = names_resource,
-        hover = list(
-          hoverinfo = if (hover) "text" else "skip",
-          columns = list(),
-          pending = hover
-        )
-      ))
-    }
-    cell_barcodes <- if (!is.list(names_resource)) {
-      metadata <- if (is.null(data_snapshot)) {
-        getMetaData()
-      } else {
-        data_snapshot$getMetaData()
-      }
-      metadata[["cell_barcode"]][cell_indices]
-    }
-    core <- cerebroCellViewDeferredAux(
-      selection_rows = seq_len(n_cells),
-      cell_barcodes = cell_barcodes,
-      hover = hover,
-      names_resource = names_resource,
-      cell_rows = cell_indices
+    viewerProjectionCoreAux(
+      cell_indices,
+      seq_len(n_cells),
+      hover = isTRUE(plot_parameters[["hover_info"]]),
+      data_snapshot = data_snapshot
     )
-    core$hover$pending <- hover
-    core
   }
   ## `keys = FALSE` after core_aux() named the cells: the hover columns come
   ## from the first-frame metadata, so a thin CRB is not hydrated for them.
@@ -418,8 +383,6 @@ expression_projection_update_plot <- function(input) {
     separate = isTRUE(separate_panels),
     rgb_layout = if (identical(display_mode, "rgb")) {
       input[["rgb_layout"]]
-    } else {
-      NULL
     },
     request = input[["render_request"]]
   )

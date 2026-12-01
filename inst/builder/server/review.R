@@ -709,8 +709,7 @@ output[["inspect_stage"]] <- renderUI({
         state
       },
       format = entry$format,
-      dataset_id = entry$id,
-      settings = entry$settings
+      dataset_id = entry$id
     )
   )
 })
@@ -1029,10 +1028,8 @@ render_configure_workbench <- function() {
     return(builder_empty_workbench_ui(examples_only = builder_examples_only()))
   }
   if (identical(entry$load_state %||% "loaded", "artifact_ready")) {
-    project <- isolate(builder_project())
     return(builder_project_artifact_workbench_ui(
-      entry,
-      root = if (is.null(project)) NULL else project$root
+      entry
     ))
   }
   state <- try(
@@ -1232,7 +1229,6 @@ render_configure_workbench <- function() {
     class = "builder-stage builder-stage-shell builder-stage-configure",
     `data-workflow-stage` = "configure",
     builder_stage_header_ui(
-      "Configure",
       tagList(
         "Configure ",
         # The workbench is not rebuilt for a rename; this span follows the
@@ -1285,10 +1281,7 @@ render_review_workbench <- function() {
 }
 
 observeEvent(input$back_to_settings, {
-  if (
-    exists("builder_operation_allowed", mode = "function", inherits = TRUE) &&
-      !isTRUE(builder_operation_allowed("navigate_workflow"))
-  ) {
+  if (workflow_navigation_blocked()) {
     return()
   }
   ## Only Review has this button; a stale or forged click from elsewhere
@@ -1310,10 +1303,7 @@ observeEvent(input$back_to_settings, {
 })
 
 observeEvent(input$confirm_review, {
-  if (
-    exists("builder_operation_allowed", mode = "function", inherits = TRUE) &&
-      !isTRUE(builder_operation_allowed("navigate_workflow"))
-  ) {
+  if (workflow_navigation_blocked()) {
     return()
   }
   state <- isolate(workflow())

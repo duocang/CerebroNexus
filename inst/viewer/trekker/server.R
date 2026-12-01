@@ -73,8 +73,6 @@ output[["trekker_main_parameters_ui"]] <- renderUI({
     "Myelination"
   } else if (length(meta_cols)) {
     meta_cols[1]
-  } else {
-    NULL
   }
   meta_choice <- if (length(meta_cols)) {
     c("Meta / analysis field" = "meta")

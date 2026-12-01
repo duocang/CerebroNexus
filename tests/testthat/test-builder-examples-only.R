@@ -250,7 +250,8 @@ test_that("examples-only result, marker and Project controls stay off the server
   release <- withr::local_tempdir()
   app_dir <- file.path(release, "cerebro_app")
   dir.create(app_dir)
-  value <- app_env$builder_result_success(
+  value <- builder_result_success(
+    .runtime = app_env,
     published = TRUE,
     app_dir = app_dir,
     app_verified = TRUE,
@@ -344,7 +345,8 @@ test_that("the examples-only server refuses files, folders, Projects and Apps", 
     }
 
     ## No App starts and no folder opens on the server.
-    result(app_env$builder_result_success(
+    result(builder_result_success(
+      .runtime = app_env,
       published = TRUE,
       app_dir = tempdir(),
       app_verified = TRUE,
@@ -383,7 +385,8 @@ test_that("an examples-only build goes to a private folder that is downloaded an
     release <- file.path(parent, "CerebroNexus_crb_0a1b2c")
     dir.create(release)
     writeLines("crb", file.path(release, "PBMC.crb"))
-    result(app_env$builder_result_success(
+    result(builder_result_success(
+      .runtime = app_env,
       published = TRUE,
       built = file.path(release, "PBMC.crb"),
       release = list(target = release)
@@ -403,7 +406,8 @@ test_that("an examples-only build goes to a private folder that is downloaded an
 
     ## A release outside this session's folder is never offered.
     outside <- withr::local_tempdir()
-    result(app_env$builder_result_success(
+    result(builder_result_success(
+      .runtime = app_env,
       published = TRUE,
       built = file.path(outside, "x.crb"),
       release = list(target = outside)

@@ -75,7 +75,8 @@ test_that("a Build that needs a decision names the failed analysis and why", {
       "could not be found in `RNA` assay.\nAvailable layers: data"
     )
   )
-  result <- app_env$builder_result_needs_decision(
+  result <- builder_result_needs_decision(
+    .runtime = app_env,
     NULL,
     failures = "pbmc3k: analysis `percent_mt_ribo` failed.",
     analysis_log = log,
@@ -233,7 +234,10 @@ test_that("Reveal Folder passes the release path as one quoted argument", {
   withr::local_path(bin, action = "prefix")
   withr::local_dir(root)
   release <- file.path(root, "my release `touch marker`")
-  result <- app_env$builder_result_success(release = list(target = release))
+  result <- builder_result_success(
+    .runtime = app_env,
+    release = list(target = release)
+  )
   expect_true(app_env$builder_reveal_release(result))
   expect_identical(readLines(args_file), release)
   expect_false(file.exists(file.path(root, "marker")))

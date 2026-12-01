@@ -2,7 +2,7 @@ groups_charts_env <- function() {
   scope <- new.env(parent = asNamespace("shiny"))
   sys.source(viewer_test_path("plotting_functions.R"), scope)
   utilities <- viewer_test_path("utility_functions.R")
-  for (name in c("formatTableAB", "calculateTableAB")) {
+  for (name in c("formatTableAB", "countTableAB", "calculateTableAB")) {
     eval(viewer_r_assignment(utilities, name), scope)
   }
   scope

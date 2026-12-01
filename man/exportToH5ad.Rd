@@ -4,7 +4,7 @@
 \alias{exportToH5ad}
 \title{Export a Cerebro file to AnnData (h5ad)}
 \usage{
-exportToH5ad(input, file, overwrite = FALSE, verbose = FALSE)
+exportToH5ad(input, file, overwrite = FALSE)
 }
 \arguments{
 \item{input}{Path to a \code{.crb} file, or a \code{Cerebro} object.}
@@ -12,8 +12,6 @@ exportToH5ad(input, file, overwrite = FALSE, verbose = FALSE)
 \item{file}{Output \code{.h5ad} path.}
 
 \item{overwrite}{Replace an existing \code{file}; default \code{FALSE}.}
-
-\item{verbose}{Report what was skipped.}
 }
 \value{
 \code{file}, invisibly.

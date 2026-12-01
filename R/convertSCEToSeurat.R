@@ -68,15 +68,6 @@ convertSCEToSeurat <- function(
     stop("The SingleCellExperiment has no assays.", call. = FALSE)
   }
 
-  as_sparse <- function(x) {
-    if (!methods::is(x, "dgCMatrix")) {
-      x <- methods::as(
-        methods::as(methods::as(x, "dMatrix"), "generalMatrix"),
-        "CsparseMatrix"
-      )
-    }
-    x
-  }
   n_genes <- nrow(object)
   extra_names <- if (isTRUE(extra_features)) {
     SingleCellExperiment::altExpNames(object)
@@ -87,7 +78,7 @@ convertSCEToSeurat <- function(
     )
   }
   fetch <- function(name) {
-    m <- as_sparse(SummarizedExperiment::assay(object, name))
+    m <- .convertAsDgCMatrix(SummarizedExperiment::assay(object, name))
     dimnames(m) <- list(rownames(object), colnames(object))
     if (length(extra_names)) {
       m <- rbind(m, .sceAltExpRows(object, name, extra_names))

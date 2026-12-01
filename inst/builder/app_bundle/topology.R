@@ -22,45 +22,7 @@
   if (is.null(info) || nrow(info) != 1L) {
     stop("A staged App entry could not be fingerprinted safely.", call. = FALSE)
   }
-  fingerprint <- list(
-    type = as.character(info$type),
-    size = as.double(info$size),
-    permissions = as.character(info$permissions),
-    device_id = as.double(info$device_id),
-    inode = as.double(info$inode),
-    hard_links = as.double(info$hard_links),
-    modification_time = as.double(info$modification_time),
-    change_time = as.double(info$change_time)
-  )
-  scalar <- vapply(fingerprint, length, integer(1)) == 1L
-  missing <- vapply(fingerprint, function(value) anyNA(value), logical(1))
-  numeric_fields <- c(
-    "size",
-    "device_id",
-    "inode",
-    "hard_links",
-    "modification_time",
-    "change_time"
-  )
-  finite <- vapply(
-    fingerprint[numeric_fields],
-    function(value) is.finite(value),
-    logical(1)
-  )
-  if (
-    !all(scalar) ||
-      any(missing) ||
-      !all(finite) ||
-      !nzchar(fingerprint$type) ||
-      !nzchar(fingerprint$permissions) ||
-      fingerprint$size < 0 ||
-      fingerprint$device_id < 0 ||
-      fingerprint$inode < 0 ||
-      fingerprint$hard_links < 1
-  ) {
-    stop("A staged App entry could not be fingerprinted safely.", call. = FALSE)
-  }
-  fingerprint
+  .builder_app_file_fingerprints(info)[[1L]]
 }
 
 ## The fingerprints of every row of `info`, checked as .builder_app_file_fingerprint()
@@ -662,33 +624,11 @@
       list(type = "embedded", root = NULL, entries = list())
     } else {
       root <- paste0("private-data/", plan_entry$location)
-      if (identical(plan_entry$type, "h5")) {
-        entry <- identity$entries[[root]]
-        entries <- if (is.list(entry) && identical(entry$type, "file")) {
-          stats::setNames(
-            list(.builder_app_portable_file(
-              root,
-              entry$size,
-              entry$md5
-            )),
-            root
-          )
-        } else {
-          list()
-        }
-      } else {
-        prefix <- paste0(root, "/")
-        paths <- names(identity$entries)
-        paths <- paths[startsWith(paths, prefix)]
-        entries <- lapply(paths, function(path) {
-          entry <- identity$entries[[path]]
-          if (identical(entry$type, "directory")) {
-            return(list(path = path, type = "directory"))
-          }
-          .builder_app_portable_file(path, entry$size, entry$md5)
-        })
-        names(entries) <- paths
-      }
+      entries <- .builder_app_output_entries(
+        identity,
+        root,
+        file_like = identical(plan_entry$type, "h5")
+      )
       list(type = plan_entry$type, root = root, entries = entries)
     }
     list(
@@ -722,17 +662,26 @@
     return(list(type = "none", root = NULL, entries = list()))
   }
   root <- paste0("private-data/", basename(closure$root))
-  if (identical(type, "file")) {
+  entries <- .builder_app_output_entries(
+    identity,
+    root,
+    file_like = identical(type, "file")
+  )
+  list(type = type, root = root, entries = entries)
+}
+
+## The staged entries under one private-data root: the single file at `root`
+## when it is file-like, otherwise every entry inside the `root` directory.
+.builder_app_output_entries <- function(identity, root, file_like) {
+  if (file_like) {
     entry <- identity$entries[[root]]
-    entries <- if (is.list(entry) && identical(entry$type, "file")) {
-      stats::setNames(
+    if (is.list(entry) && identical(entry$type, "file")) {
+      return(stats::setNames(
         list(.builder_app_portable_file(root, entry$size, entry$md5)),
         root
-      )
-    } else {
-      list()
+      ))
     }
-    return(list(type = type, root = root, entries = entries))
+    return(list())
   }
   prefix <- paste0(root, "/")
   paths <- names(identity$entries)
@@ -745,7 +694,7 @@
     .builder_app_portable_file(path, entry$size, entry$md5)
   })
   names(entries) <- paths
-  list(type = type, root = root, entries = entries)
+  entries
 }
 
 .builder_app_assert_private_topology <- function(identity, request) {
@@ -875,10 +824,7 @@
 
 .builder_app_safe_relative <- function(path) {
   if (
-    !is.character(path) ||
-      length(path) != 1L ||
-      is.na(path) ||
-      !nzchar(path) ||
+    !.builder_app_text(path) ||
       grepl("\\", path, fixed = TRUE) ||
       startsWith(path, "/") ||
       grepl("^[A-Za-z]:", path)

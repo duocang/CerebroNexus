@@ -189,424 +189,61 @@
 
 # Native path resolution ---------------------------------------------------
 
-.absolutePathStyle <- function(path, os_type = .Platform$OS.type) {
-  slash_path <- gsub("\\", "/", path, fixed = TRUE)
-  if (grepl("^//[?.]/", slash_path)) {
-    return("windows-device")
-  }
-  if (grepl("^[A-Za-z]:/", slash_path)) {
-    return("drive")
-  }
-  if (startsWith(slash_path, "//")) {
-    if (grepl("^//[^/]+/[^/]+($|/)", slash_path)) {
-      return("unc")
-    }
-    if (identical(os_type, "windows")) {
-      return("windows-malformed")
-    }
-    return(NA_character_)
-  }
-  if (identical(os_type, "windows") && startsWith(slash_path, "/")) {
-    return("windows-root")
-  }
-  if (startsWith(path, "/")) {
-    return("posix")
-  }
-  NA_character_
-}
-
-.nativeAbsolutePath <- function(
-  path,
-  style = .absolutePathStyle(path),
-  os_type = .Platform$OS.type
-) {
-  if (is.na(style)) {
-    return(FALSE)
-  }
-  if (identical(os_type, "windows")) {
-    return(TRUE)
-  }
-  identical(style, "posix")
-}
-
-.nativeFilesystemStyle <- function(
-  path,
-  style = .absolutePathStyle(path),
-  os_type = .Platform$OS.type
-) {
-  if (
-    !identical(os_type, "windows") &&
-      startsWith(path, "/")
-  ) {
-    return("posix")
-  }
-  style
-}
-
-## Windows device, extended-length and malformed paths fail closed.
-.rejectWindowsNamespacePath <- function(style) {
-  if (style %in% c("windows-device", "windows-malformed")) {
-    stop(
-      "Windows ",
-      if (identical(style, "windows-device")) {
-        "device or extended-length"
-      } else {
-        "malformed Windows"
-      },
-      " path namespaces are not supported.",
-      call. = FALSE
-    )
-  }
-}
-
-.lexicalAbsolutePath <- function(
-  path,
-  style = .absolutePathStyle(path),
-  os_type = .Platform$OS.type
-) {
-  parsed <- .absolutePathComponents(path, style, os_type = os_type)
-  normalized <- character()
-  for (part in parsed$parts) {
-    if (!nzchar(part) || identical(part, ".")) {
-      next
-    }
-    if (identical(part, "..")) {
-      if (length(normalized) > 0L) {
-        normalized <- normalized[-length(normalized)]
-      }
-      next
-    }
-    normalized <- c(normalized, part)
-  }
-  .composeAbsolutePath(parsed$root, normalized)
-}
-
-.absolutePathComponents <- function(
-  path,
-  style = .absolutePathStyle(path),
-  os_type = .Platform$OS.type
-) {
-  slash_path <- if (
-    identical(style, "posix") &&
-      !identical(os_type, "windows")
-  ) {
-    path
-  } else {
-    gsub("\\", "/", path, fixed = TRUE)
-  }
-  if (identical(style, "drive")) {
-    root <- paste0(substr(slash_path, 1L, 2L), "/")
-    remainder <- sub("^[A-Za-z]:/+", "", slash_path)
-  } else if (identical(style, "unc")) {
-    unc_parts <- strsplit(
-      sub("^/+", "", slash_path),
-      "/",
-      fixed = TRUE
-    )[[1L]]
-    root <- paste0("//", unc_parts[[1L]], "/", unc_parts[[2L]])
-    remainder <- paste(unc_parts[-seq_len(2L)], collapse = "/")
-  } else {
-    root <- "/"
-    remainder <- sub("^/+", "", slash_path)
-  }
-  parts <- if (nzchar(remainder)) {
-    strsplit(remainder, "/", fixed = TRUE)[[1L]]
-  } else {
-    character()
-  }
-  list(root = root, parts = parts)
-}
-
-.composeAbsolutePath <- function(root, parts) {
-  if (length(parts) == 0L) {
-    return(root)
-  }
-  paste0(
-    root,
-    if (endsWith(root, "/")) "" else "/",
-    paste(parts, collapse = "/")
-  )
-}
-
-.relativeLinkComponents <- function(path, os_type = .Platform$OS.type) {
-  if (identical(os_type, "windows")) {
-    path <- gsub("\\", "/", path, fixed = TRUE)
-  }
-  strsplit(path, "/", fixed = TRUE)[[1L]]
-}
-
-.nativePathExists <- function(path) {
-  file.exists(path) || dir.exists(path)
-}
-
-.readNativeLink <- function(
-  path,
-  os_type = .Platform$OS.type,
-  is_link = function(candidate) fs::is_link(candidate),
-  link_path = function(candidate) fs::link_path(candidate)
-) {
-  if (identical(os_type, "windows")) {
-    linked <- is_link(path)
-    if (length(linked) != 1L || is.na(linked) || !isTRUE(unname(linked))) {
-      return("")
-    }
-    return(as.character(link_path(path))[[1L]])
-  }
-  Sys.readlink(path)
-}
-
-.normalizeExistingPath <- function(
-  path,
-  os_type = .Platform$OS.type,
-  path_real = function(candidate) fs::path_real(candidate)
-) {
-  if (identical(os_type, "windows")) {
-    return(as.character(path_real(path))[[1L]])
-  }
-  normalizePath(path, winslash = "/", mustWork = TRUE)
-}
-
-.pathDirectoryEntryExists <- function(
-  path,
-  os_type = .Platform$OS.type,
-  dir_exists = dir.exists,
-  access_parent = function(parent) file.access(parent, mode = 5L),
-  list_entries = function(parent) {
-    list.files(parent, all.files = TRUE, no.. = TRUE)
-  }
-) {
-  parent <- dirname(path)
-  if (!isTRUE(dir_exists(parent))) {
-    return(FALSE)
-  }
-
-  inspection_error <- NULL
-  access_status <- tryCatch(
-    access_parent(parent),
-    error = function(error_condition) {
-      inspection_error <<- conditionMessage(error_condition)
-      NULL
-    }
-  )
-  if (
-    !is.null(inspection_error) ||
-      length(access_status) != 1L ||
-      is.na(access_status) ||
-      access_status != 0L
-  ) {
-    stop(
-      "The path cannot be resolved safely because the parent directory ",
-      "could not be inspected.",
-      call. = FALSE
-    )
-  }
-
-  entries <- tryCatch(
-    withCallingHandlers(
-      list_entries(parent),
-      warning = function(warning_condition) {
-        inspection_error <<- conditionMessage(warning_condition)
-        invokeRestart("muffleWarning")
-      }
-    ),
-    error = function(error_condition) {
-      inspection_error <<- conditionMessage(error_condition)
-      NULL
-    }
-  )
-  if (!is.null(inspection_error) || !is.character(entries)) {
-    stop(
-      "The path cannot be resolved safely because the parent directory ",
-      "could not be inspected.",
-      call. = FALSE
-    )
-  }
-
-  needle <- basename(path)
-  if (identical(os_type, "windows")) {
-    needle <- tolower(needle)
-    entries <- tolower(entries)
-  }
-  any(entries == needle)
-}
-
-## Resolve each component so intermediate symbolic links are reflected in the
-## canonical path and callers can detect escape from an allowed root.
-## Uninspectable filesystem entries fail closed.
-.resolveNativeSymbolicLinks <- function(
-  path,
-  style = .absolutePathStyle(path),
-  max_links = 64L,
-  os_type = .Platform$OS.type,
-  read_link = function(candidate) {
-    .readNativeLink(candidate, os_type = os_type)
-  },
-  path_exists = .nativePathExists,
-  normalize_existing = function(candidate) {
-    .normalizeExistingPath(candidate, os_type = os_type)
-  },
-  entry_exists = function(candidate) {
-    .pathDirectoryEntryExists(candidate, os_type = os_type)
-  }
-) {
-  .rejectWindowsNamespacePath(style)
-  parsed <- .absolutePathComponents(path, style, os_type = os_type)
-  if (identical(os_type, "windows") && identical(style, "unc")) {
-    unc_root_parts <- strsplit(
-      sub("^/+", "", parsed$root),
-      "/",
-      fixed = TRUE
-    )[[1L]]
-    if (any(.crbContract()$.runtimeWindowsPathSegmentInvalid(unc_root_parts))) {
-      stop(
-        "Native Windows paths cannot contain Windows-incompatible segments.",
-        call. = FALSE
+## The native path functions are shared with the Builder, whose standalone
+## runtime sources inst/builder/core/bundle_path_contract.R without the
+## package. That file is their single copy: load it once per R process, and
+## forward each name the package calls to it.
+.bundlePathContract <- local({
+  contract <- NULL
+  function() {
+    if (is.null(contract)) {
+      ## Cache only after the file has been sourced: a failed load must not
+      ## leave an empty environment behind for later calls.
+      loaded <- new.env(parent = baseenv())
+      sys.source(
+        .cerebroPackageResource("builder", "core", "bundle_path_contract.R"),
+        loaded
       )
+      contract <<- loaded
     }
+    contract
   }
-  root <- parsed$root
-  resolved <- character()
-  pending <- parsed$parts
-  links_followed <- 0L
+})
 
-  if (isTRUE(path_exists(root))) {
-    physical_root <- normalize_existing(root)
-    physical_style <- .absolutePathStyle(physical_root, os_type = os_type)
-    physical_style <- .nativeFilesystemStyle(
-      physical_root,
-      physical_style,
-      os_type = os_type
-    )
-    physical_root <- .absolutePathComponents(
-      physical_root,
-      physical_style,
-      os_type = os_type
-    )
-    root <- physical_root$root
-    resolved <- physical_root$parts
-  }
-
-  while (length(pending) > 0L) {
-    part <- pending[[1L]]
-    pending <- pending[-1L]
-    if (!nzchar(part) || identical(part, ".")) {
-      next
-    }
-    if (identical(part, "..")) {
-      if (length(resolved) > 0L) {
-        resolved <- resolved[-length(resolved)]
-      }
-      next
-    }
-    if (
-      identical(os_type, "windows") &&
-        .crbContract()$.runtimeWindowsPathSegmentInvalid(part)
-    ) {
-      stop(
-        "Native Windows paths cannot contain Windows-incompatible segments.",
-        call. = FALSE
-      )
-    }
-
-    candidate <- .composeAbsolutePath(root, c(resolved, part))
-    link <- read_link(candidate)
-    if (!is.na(link) && nzchar(link)) {
-      links_followed <- links_followed + 1L
-      if (links_followed > max_links) {
-        stop(
-          "Could not resolve the path because it contains too many ",
-          "symbolic links.",
-          call. = FALSE
-        )
-      }
-      link_style <- .absolutePathStyle(link, os_type = os_type)
-      native_absolute <- if (identical(os_type, "windows")) {
-        !is.na(link_style)
-      } else {
-        startsWith(link, "/")
-      }
-      if (native_absolute) {
-        if (!identical(os_type, "windows")) {
-          link_style <- "posix"
-        }
-        link_parts <- .absolutePathComponents(
-          link,
-          link_style,
-          os_type = os_type
-        )
-        root <- link_parts$root
-        resolved <- character()
-        pending <- c(link_parts$parts, pending)
-      } else {
-        pending <- c(
-          .relativeLinkComponents(link, os_type = os_type),
-          pending
-        )
-      }
-      next
-    }
-
-    if (isTRUE(path_exists(candidate))) {
-      physical <- normalize_existing(candidate)
-      physical_style <- .absolutePathStyle(physical, os_type = os_type)
-      physical_style <- .nativeFilesystemStyle(
-        physical,
-        physical_style,
-        os_type = os_type
-      )
-      if (is.na(physical_style)) {
-        stop(
-          "The path cannot be resolved safely to an absolute native path.",
-          call. = FALSE
-        )
-      }
-      physical <- .absolutePathComponents(
-        physical,
-        physical_style,
-        os_type = os_type
-      )
-      root <- physical$root
-      resolved <- physical$parts
-      next
-    }
-    if (isTRUE(entry_exists(candidate))) {
-      stop(
-        "The path cannot be resolved safely because it contains an ",
-        "unresolved filesystem entry.",
-        call. = FALSE
-      )
-    }
-    resolved <- c(resolved, part)
-  }
-
-  .composeAbsolutePath(root, resolved)
+.absolutePathStyle <- function(...) {
+  .bundlePathContract()$.absolutePathStyle(...)
 }
 
-.canonicalTargetPath <- function(path, os_type = .Platform$OS.type) {
-  style <- .absolutePathStyle(path, os_type = os_type)
-  .rejectWindowsNamespacePath(style)
-  style <- .nativeFilesystemStyle(path, style, os_type = os_type)
-  if (is.na(style)) {
-    path <- file.path(getwd(), path)
-    style <- .absolutePathStyle(path, os_type = os_type)
-    style <- .nativeFilesystemStyle(path, style, os_type = os_type)
-  }
-  if (!.nativeAbsolutePath(path, style, os_type = os_type)) {
-    return(.lexicalAbsolutePath(path, style, os_type = os_type))
-  }
-  path <- .resolveNativeSymbolicLinks(
-    path,
-    style,
-    os_type = os_type
-  )
-  if (.nativePathExists(path)) {
-    return(.normalizeExistingPath(path, os_type = os_type))
-  }
-  .lexicalAbsolutePath(
-    path,
-    .absolutePathStyle(path, os_type = os_type),
-    os_type = os_type
-  )
+.rejectWindowsNamespacePath <- function(...) {
+  .bundlePathContract()$.rejectWindowsNamespacePath(...)
+}
+
+.absolutePathComponents <- function(...) {
+  .bundlePathContract()$.absolutePathComponents(...)
+}
+
+.composeAbsolutePath <- function(...) {
+  .bundlePathContract()$.composeAbsolutePath(...)
+}
+
+.nativePathExists <- function(...) {
+  .bundlePathContract()$.nativePathExists(...)
+}
+
+.readNativeLink <- function(...) {
+  .bundlePathContract()$.readNativeLink(...)
+}
+
+.normalizeExistingPath <- function(...) {
+  .bundlePathContract()$.normalizeExistingPath(...)
+}
+
+.pathDirectoryEntryExists <- function(...) {
+  .bundlePathContract()$.pathDirectoryEntryExists(...)
+}
+
+.canonicalTargetPath <- function(...) {
+  .bundlePathContract()$.canonicalTargetPath(...)
 }
 
 # Backend descriptors and frozen plans ------------------------------------
@@ -1933,7 +1570,7 @@
   if (!isTRUE(moved_inspection$valid)) {
     restored <- FALSE
     if (!.bundlePathExists(lock$path)) {
-      restore_attempt <- .attemptBundleOperation(function() {
+      .attemptBundleOperation(function() {
         file.rename(release_path, lock$path)
       })
       restored <- dir.exists(lock$path) &&
@@ -3441,17 +3078,18 @@ createShinyApp <- function(
       "timeout_minutes"
     )]
   }
-  if (!is.null(crb_pick_smallest_file)) {
-    cerebro_options[["crb_pick_smallest_file"]] <- crb_pick_smallest_file
-  }
-  if (!is.null(show_upload_ui)) {
-    cerebro_options[["show_upload_ui"]] <- show_upload_ui
-  }
-  if (!is.null(initial_dataset)) {
-    cerebro_options[["initial_dataset"]] <- initial_dataset
-  }
-  if (!is.null(initial_page)) {
-    cerebro_options[["initial_page"]] <- initial_page
+  ## Optional settings are stored under their argument names only when given;
+  ## the loops keep the order in which the keys enter cerebro_config.rds.
+  for (field in c(
+    "crb_pick_smallest_file",
+    "show_upload_ui",
+    "initial_dataset",
+    "initial_page"
+  )) {
+    option_value <- get(field, inherits = FALSE)
+    if (!is.null(option_value)) {
+      cerebro_options[[field]] <- option_value
+    }
   }
   for (field in c("spatial_point_appearance", "spatial_roi_settings")) {
     values <- get(field)
@@ -3465,23 +3103,18 @@ createShinyApp <- function(
   cerebro_options[["point_size"]] <- point_size
   cerebro_options[["point_opacity"]] <- point_opacity
   cerebro_options[["percentage_cells_to_show"]] <- percentage_cells_to_show
-  if (!is.null(colors)) {
-    cerebro_options[["colors"]] <- colors
-  }
-  if (!is.null(welcome_message)) {
-    cerebro_options[["welcome_message"]] <- welcome_message
-  }
-  if (!is.null(variable_to_compare)) {
-    cerebro_options[["variable_to_compare"]] <- variable_to_compare
-  }
-  if (!is.null(spatial_images)) {
-    cerebro_options[["spatial_images"]] <- spatial_images
-  }
-  if (!is.null(spatial_image_settings)) {
-    cerebro_options[["spatial_image_settings"]] <- spatial_image_settings
-  }
-  if (!is.null(spatial_plot_rotation)) {
-    cerebro_options[["spatial_plot_rotation"]] <- spatial_plot_rotation
+  for (field in c(
+    "colors",
+    "welcome_message",
+    "variable_to_compare",
+    "spatial_images",
+    "spatial_image_settings",
+    "spatial_plot_rotation"
+  )) {
+    option_value <- get(field, inherits = FALSE)
+    if (!is.null(option_value)) {
+      cerebro_options[[field]] <- option_value
+    }
   }
   if (!is.null(extra_table_bundle)) {
     cerebro_options[["extra_tables"]] <- extra_table_bundle
@@ -3739,60 +3372,9 @@ createShinyApp <- function(
   )
 }
 
-# OS-backed entropy for generated application credentials. Never fall back to
-# R's seeded statistical PRNG: these bytes can become authentication secrets.
-.builderRandomBytes <- function(n) {
-  if (
-    length(n) != 1L ||
-      !is.numeric(n) ||
-      is.na(n) ||
-      n < 1 ||
-      n > 65536 ||
-      n != as.integer(n)
-  ) {
-    stop("The requested random byte count is invalid.", call. = FALSE)
-  }
-  n <- as.integer(n)
-  if (.Platform$OS.type == "windows") {
-    command <- sprintf(
-      paste0(
-        "$ErrorActionPreference='Stop'; $bytes=New-Object byte[] %d; ",
-        "$rng=[System.Security.Cryptography.RandomNumberGenerator]::Create(); ",
-        "try {$rng.GetBytes($bytes); [BitConverter]::ToString($bytes).Replace('-', '')} ",
-        "finally {$rng.Dispose()}"
-      ),
-      n
-    )
-    output <- system2(
-      "powershell.exe",
-      c(
-        "-NoLogo",
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        shQuote(command)
-      ),
-      stdout = TRUE,
-      stderr = FALSE
-    )
-    if (!is.null(attr(output, "status")) || length(output) != 1L) {
-      stop("Operating-system secure randomness is unavailable.", call. = FALSE)
-    }
-    if (
-      nchar(output, type = "bytes") != 2L * n ||
-        !grepl("^[0-9A-Fa-f]+$", output)
-    ) {
-      stop("Operating-system secure randomness is invalid.", call. = FALSE)
-    }
-    starts <- seq.int(1L, 2L * n, by = 2L)
-    bytes <- as.raw(strtoi(substring(output, starts, starts + 1L), base = 16L))
-  } else {
-    connection <- file("/dev/urandom", open = "rb", raw = TRUE)
-    on.exit(close(connection), add = TRUE)
-    bytes <- readBin(connection, what = "raw", n = n)
-  }
-  if (!is.raw(bytes) || length(bytes) != n) {
-    stop("Operating-system secure randomness is incomplete.", call. = FALSE)
-  }
-  bytes
+# OS-backed entropy for generated application credentials (never R's seeded
+# statistical PRNG: these bytes can become authentication secrets); the single
+# copy is in inst/builder/core/bundle_path_contract.R.
+.builderRandomBytes <- function(...) {
+  .bundlePathContract()$.builderRandomBytes(...)
 }

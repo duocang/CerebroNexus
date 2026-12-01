@@ -88,8 +88,9 @@ test_that("the Builder example catalog is a stable product contract", {
     },
     logical(1)
   )))
+  gallery <- Filter(function(record) isTRUE(record$gallery_visible), catalog)
   expect_identical(
-    unname(vapply(builder_examples(), `[[`, character(1), "id")),
+    unname(vapply(gallery, `[[`, character(1), "id")),
     gallery_ids
   )
   labels <- c(

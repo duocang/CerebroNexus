@@ -1,13 +1,4 @@
-viewer_contract_path <- function(root = c("R", "core")) {
-  root <- match.arg(root)
-  if (identical(root, "R")) {
-    return(testthat::test_path(
-      "..",
-      "..",
-      "R",
-      "viewer_content_contract.R"
-    ))
-  }
+viewer_contract_path <- function() {
   relative <- file.path(
     "viewer",
     "core",
@@ -21,7 +12,7 @@ viewer_contract_path <- function(root = c("R", "core")) {
 }
 
 viewer_contract_source_if_present <- function(local = parent.frame()) {
-  path <- viewer_contract_path("core")
+  path <- viewer_contract_path()
   if (nzchar(path) && file.exists(path)) {
     source(path, local = local)
   }
@@ -399,28 +390,10 @@ test_that("spatial annotation previews stay bounded", {
   expect_lte(max(nchar(annotation$values, type = "bytes")), 80L)
 })
 
-test_that("Viewer contract core is byte-identical and bundle safe", {
-  source_path <- viewer_contract_path("R")
-  runtime_path <- viewer_contract_path("core")
-  testthat::skip_if_not(
-    file.exists(source_path),
-    "R source tree not present (installed-package layout)"
-  )
-
+test_that("Viewer contract core is bundle safe", {
+  runtime_path <- viewer_contract_path()
   expect_true(nzchar(runtime_path) && file.exists(runtime_path))
-  source_bytes <- readBin(
-    source_path,
-    what = "raw",
-    n = file.info(source_path)$size
-  )
-  runtime_bytes <- readBin(
-    runtime_path,
-    what = "raw",
-    n = file.info(runtime_path)$size
-  )
-  expect_identical(runtime_bytes, source_bytes)
-
-  text <- paste(readLines(source_path, warn = FALSE), collapse = "\n")
+  text <- paste(readLines(runtime_path, warn = FALSE), collapse = "\n")
   expect_false(grepl("CerebroNexus|cerebroAppLite", text))
   expect_false(grepl(
     "library\\s*\\(|requireNamespace\\s*\\(|getFromNamespace\\s*\\(|::",

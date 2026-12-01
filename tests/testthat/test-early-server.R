@@ -66,7 +66,6 @@ test_that("without a kept document there is no early server", {
     httpuv::randomPort(),
     early_server_options()
   ))
-  expect_false(env$viewerEarlyServerRunning(NULL))
 })
 
 test_that("the early server sends the kept page and its files by itself", {
@@ -83,7 +82,7 @@ test_that("the early server sends the kept page and its files by itself", {
   )
   withr::defer(try(early$server$stop(), silent = TRUE))
   expect_s3_class(early, "cerebro_early_server")
-  expect_true(env$viewerEarlyServerRunning(early))
+  expect_true(early$server$isRunning())
   expect_identical(early$port, port)
   expect_match(early$key, "^[0-9a-f]{32}$")
   ## The App it was given can be read back: Shiny's will be read the same way.
@@ -98,7 +97,7 @@ test_that("the early server sends the kept page and its files by itself", {
     readBin(file.path(files, "DESCRIPTION"), "raw", n = 1e6)
   )
   early$server$stop()
-  expect_false(env$viewerEarlyServerRunning(early))
+  expect_false(early$server$isRunning())
 })
 
 test_that("an early protected shell is public but does not publish data previews", {

@@ -1134,54 +1134,6 @@ builder_release_state <- function(
   )
 }
 
-builder_release_output_preflight <- function(target, expected_roots) {
-  expected_roots <- unique(sub("/.*$", "", as.character(expected_roots)))
-  prior_state <- tryCatch(
-    builder_release_state(
-      target,
-      exact_record = FALSE,
-      allow_abandoned = TRUE
-    ),
-    error = function(error) error
-  )
-  if (inherits(prior_state, "condition")) {
-    return(list(
-      ok = FALSE,
-      error = conditionMessage(prior_state),
-      foreign = character()
-    ))
-  }
-  prior_members <- prior_state$record$members %||% list()
-  prior_roots <- if (length(prior_members)) {
-    unique(sub(
-      "/.*$",
-      "",
-      vapply(prior_members, `[[`, character(1), "path")
-    ))
-  } else {
-    character()
-  }
-  actual_roots <- list.files(target, all.files = TRUE, no.. = TRUE)
-  metadata <- .builder_release_ignorable_metadata(actual_roots)
-  if (any(metadata)) {
-    metadata_paths <- file.path(target, actual_roots[metadata])
-    metadata[metadata] <- file.exists(metadata_paths) &
-      !dir.exists(metadata_paths) &
-      !vapply(metadata_paths, .builder_release_link, logical(1))
-    actual_roots <- actual_roots[!metadata]
-  }
-  foreign <- setdiff(
-    actual_roots,
-    c(expected_roots, prior_roots, .builder_release_record_name)
-  )
-  list(
-    ok = !length(foreign),
-    error = NULL,
-    foreign = foreign,
-    prior_state = prior_state
-  )
-}
-
 .builder_release_identity_valid <- function(identity) {
   is.list(identity) &&
     identical(identity$schema_version, 1L) &&
@@ -1210,7 +1162,7 @@ builder_release_output_preflight <- function(target, expected_roots) {
   directory
 }
 
-.builder_release_atomic_rds <- function(value, path, token, control) {
+.builder_release_atomic_rds <- function(value, path, control) {
   if (!.pathWithin(path, control)) {
     stop("The release journal path escaped its control root.", call. = FALSE)
   }
@@ -1340,7 +1292,7 @@ builder_release_output_preflight <- function(target, expected_roots) {
   owner_path <- file.path(lock, "owner.rds")
   owner <- .builder_release_owner(token)
   tryCatch(
-    .builder_release_atomic_rds(owner, owner_path, token, control),
+    .builder_release_atomic_rds(owner, owner_path, control),
     error = function(error) {
       entries <- list.files(lock, all.files = TRUE, no.. = TRUE)
       if (!length(entries)) {
@@ -1410,7 +1362,6 @@ builder_release_output_preflight <- function(target, expected_roots) {
   .builder_release_atomic_rds(
     owner,
     file.path(lock, "owner.rds"),
-    token,
     dirname(lock)
   )
   confirmed <- .builder_release_assert_lock(lock, token)
@@ -1456,7 +1407,6 @@ builder_release_output_preflight <- function(target, expected_roots) {
   .builder_release_atomic_rds(
     journal,
     handle$journal,
-    handle$token,
     handle$control
   )
   handle$record <- journal
@@ -2132,7 +2082,7 @@ builder_prepare_release <- function(
     updated_at = format(Sys.time(), tz = "UTC", usetz = TRUE),
     detail = NULL
   )
-  .builder_release_atomic_rds(record, journal, token, control)
+  .builder_release_atomic_rds(record, journal, control)
   prepared <- TRUE
   structure(
     c(record, list(record = record)),
@@ -2852,7 +2802,6 @@ builder_recover_release <- function(target, action = c("restore", "abort")) {
   .builder_release_atomic_rds(
     journal,
     .builder_release_journal_path(control),
-    token,
     control
   )
   target <- recovery$target
@@ -2949,7 +2898,6 @@ builder_recover_release <- function(target, action = c("restore", "abort")) {
   .builder_release_atomic_rds(
     journal,
     .builder_release_journal_path(control),
-    token,
     control
   )
   terminal_cleanup <- .builder_release_retire_terminal_control(

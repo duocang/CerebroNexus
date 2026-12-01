@@ -154,16 +154,7 @@
     }
 
     effective_mappings <- groups_naming[valid_names]
-    valid_targets <- vapply(
-      effective_mappings,
-      function(target) {
-        is.character(target) &&
-          length(target) == 1L &&
-          !is.na(target) &&
-          nzchar(target)
-      },
-      logical(1)
-    )
+    valid_targets <- vapply(effective_mappings, .isString, logical(1))
     if (!all(valid_targets)) {
       stop(
         "groups_naming targets must each be a non-empty scalar character name.",
@@ -496,11 +487,7 @@
   streamed <- NULL
   if (!is.null(stream)) {
     if (verbose) {
-      message(paste0(
-        "[",
-        format(Sys.time(), "%H:%M:%S"),
-        "] Streaming the matrix for the group summaries..."
-      ))
+      .logStep("Streaming the matrix for the group summaries...")
     }
     all_members <- do.call(cbind, lapply(plan, `[[`, "members"))
     sums <- .h5adStreamGroupSums(stream, all_members)
@@ -519,12 +506,7 @@
 
   for (group_name in groups) {
     if (verbose) {
-      message(paste0(
-        "[",
-        format(Sys.time(), "%H:%M:%S"),
-        "] Processing group: ",
-        group_name
-      ))
+      .logStep("Processing group: ", group_name)
     }
 
     group_values <- plan[[group_name]]$group_values
@@ -572,11 +554,7 @@
   }
 
   if (verbose) {
-    message(paste0(
-      "[",
-      format(Sys.time(), "%H:%M:%S"),
-      "] Most expressed genes and mean expression calculation completed."
-    ))
+    .logStep("Most expressed genes and mean expression calculation completed.")
   }
 
   misc

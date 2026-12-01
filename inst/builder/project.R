@@ -49,6 +49,12 @@ builder_project_legacy_qs_datasets <- function(entries) {
   "conflict"
 )
 
+## Every phase but "none" and "clean" holds work the page must not drop.
+.builder_project_unsettled_phases <- setdiff(
+  .builder_project_phases,
+  c("none", "clean")
+)
+
 builder_activity_state <- function(
   connection = "connected",
   client_imports = 0L,
@@ -179,18 +185,7 @@ builder_activity_capabilities <- function(activity) {
       isTRUE(activity$crb_generating) ||
       isTRUE(activity$spatial_dirty) ||
       (isTRUE(activity$has_datasets) && !isTRUE(activity$has_project)) ||
-      activity$project_phase %in%
-        c(
-          "dirty",
-          "choosing",
-          "saving",
-          "autosaving",
-          "opening",
-          "restoring",
-          "registering",
-          "save_failed",
-          "conflict"
-        )
+      activity$project_phase %in% .builder_project_unsettled_phases
   )
 }
 
@@ -3007,17 +3002,21 @@ builder_project_stage_table_asset_jobs <- function(jobs, root) {
     ) {
       stop("A table attachment job is invalid.", call. = FALSE)
     }
-    if (
-      !builder_project_fingerprint_metadata_matches(
-        job$source_fingerprint,
-        builder_project_file_fingerprint(job$source, content = FALSE)
-      )
-    ) {
-      stop(
-        "A table attachment changed while it was being saved.",
-        call. = FALSE
-      )
+    # The source must keep its fingerprint from before staging until after it.
+    assert_unchanged <- function() {
+      if (
+        !builder_project_fingerprint_metadata_matches(
+          job$source_fingerprint,
+          builder_project_file_fingerprint(job$source, content = FALSE)
+        )
+      ) {
+        stop(
+          "A table attachment changed while it was being saved.",
+          call. = FALSE
+        )
+      }
     }
+    assert_unchanged()
     staged <- builder_project_stage_table_assets(
       list(
         id = job$entry_id,
@@ -3033,17 +3032,7 @@ builder_project_stage_table_asset_jobs <- function(jobs, root) {
       root
     )
     asset <- staged$settings$tables[[1L]]$project_asset
-    if (
-      !builder_project_fingerprint_metadata_matches(
-        job$source_fingerprint,
-        builder_project_file_fingerprint(job$source, content = FALSE)
-      )
-    ) {
-      stop(
-        "A table attachment changed while it was being saved.",
-        call. = FALSE
-      )
-    }
+    assert_unchanged()
     list(
       entry_id = job$entry_id,
       source = normalizePath(job$source, winslash = "/", mustWork = TRUE),
@@ -3087,22 +3076,6 @@ builder_project_apply_table_asset_results <- function(entries, results, root) {
     entry$settings$tables <- tables
     entry
   })
-}
-
-builder_project_table_asset_results_match <- function(jobs, results) {
-  key <- function(value) {
-    paste(value$entry_id %||% "", value$source %||% "", sep = "\r")
-  }
-  expected <- vapply(jobs %||% list(), key, character(1))
-  actual <- vapply(results %||% list(), key, character(1))
-  length(expected) == length(actual) &&
-    !anyDuplicated(actual) &&
-    setequal(expected, actual) &&
-    all(vapply(
-      results %||% list(),
-      function(result) is.list(result$asset),
-      logical(1)
-    ))
 }
 
 builder_project_table_save_signature <- function(project, entries) {
@@ -4332,6 +4305,27 @@ builder_project_assert_configuration_records <- function(
   entry
 }
 
+## Stops with why the Spatial image asset of one dataset, FOV and image could
+## not be kept, e.g. fail("is missing").
+.builder_project_spatial_asset_failure <- function(dataset_id, section, label) {
+  function(reason) {
+    stop(
+      paste0(
+        "Spatial image asset for dataset “",
+        dataset_id,
+        "”, FOV “",
+        section,
+        "”, image “",
+        label,
+        "” ",
+        reason,
+        "."
+      ),
+      call. = FALSE
+    )
+  }
+}
+
 builder_project_stage_spatial_assets <- function(entry, root) {
   if (!is.list(entry) || !.builder_project_identifier(entry$id)) {
     stop("A dataset entry is required.", call. = FALSE)
@@ -4345,22 +4339,7 @@ builder_project_stage_spatial_assets <- function(entry, root) {
     field_order <- names(record)
     source_path <- record[["source_path", exact = TRUE]]
     asset <- record[["project_asset", exact = TRUE]]
-    fail <- function(reason) {
-      stop(
-        paste0(
-          "Spatial image asset for dataset “",
-          entry$id,
-          "”, FOV “",
-          section,
-          "”, image “",
-          label,
-          "” ",
-          reason,
-          "."
-        ),
-        call. = FALSE
-      )
-    }
+    fail <- .builder_project_spatial_asset_failure(entry$id, section, label)
     asset_path <- if (is.list(asset)) {
       tryCatch(
         builder_project_resolve_path(asset$path %||% "", root, "managed"),
@@ -4541,22 +4520,7 @@ builder_project_restore_spatial_assets <- function(
     if (is.null(asset)) {
       return(record)
     }
-    fail <- function(reason) {
-      stop(
-        paste0(
-          "Spatial image asset for dataset “",
-          dataset_id,
-          "”, FOV “",
-          section,
-          "”, image “",
-          label,
-          "” ",
-          reason,
-          "."
-        ),
-        call. = FALSE
-      )
-    }
+    fail <- .builder_project_spatial_asset_failure(dataset_id, section, label)
     reference <- asset$path %||% ""
     fingerprint <- observed[[reference]]
     path <- fingerprint$path %||%
@@ -7476,48 +7440,6 @@ builder_project_read_stable_manifest <- function(
     serialize = FALSE
   )))
   list(manifest = manifest, fingerprint = after)
-}
-
-builder_project_diagnose <- function(path) {
-  diagnose_one <- function(candidate) {
-    if (!file.exists(candidate) || dir.exists(candidate)) {
-      return(list(
-        path = candidate,
-        exists = FALSE,
-        valid = FALSE,
-        error = NULL
-      ))
-    }
-    manifest <- tryCatch(
-      builder_project_read_manifest_payload(candidate),
-      error = identity
-    )
-    if (inherits(manifest, "condition")) {
-      return(list(
-        path = candidate,
-        exists = TRUE,
-        valid = FALSE,
-        error = conditionMessage(manifest)
-      ))
-    }
-    integrity <- builder_project_manifest_integrity(
-      manifest,
-      dirname(candidate),
-      scan_previous = TRUE
-    )
-    list(
-      path = candidate,
-      exists = TRUE,
-      valid = isTRUE(integrity$valid),
-      project_revision = manifest$project$revision,
-      datasets = integrity$datasets,
-      error = NULL
-    )
-  }
-  list(
-    manifest = diagnose_one(path),
-    backup = diagnose_one(paste0(path, ".bak"))
-  )
 }
 
 builder_project_backup_recovery_offer <- function(path) {

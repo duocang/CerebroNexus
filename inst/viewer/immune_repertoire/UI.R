@@ -16,42 +16,33 @@ tab_immune_repertoire <- tabItem(
   ),
   fluidRow(
     class = "cerebro-viz-row cerebro-viz-top-layout",
-    column(
-      width = 12,
-      offset = 0,
-      class = "cerebro-viz-toolbar-col",
-      div(
-        class = "cerebro-viz-toolbar",
-        div(
-          class = "cerebro-viz-primary",
-          uiOutput("ir_main_params_UI")
-        ),
-        cerebroToolbarActions(
-          cerebroSettingsButton("ir_more_button", "ir_more"),
-          conditionalPanel(
-            condition = "input.ir_tabs == 'Clonal UMAP'",
-            cerebroShareButton("ir_clonalUMAP_projection")
+    cerebroVizToolbar(
+      uiOutput("ir_main_params_UI"),
+      cerebroToolbarActions(
+        cerebroSettingsButton("ir_more_button", "ir_more"),
+        conditionalPanel(
+          condition = "input.ir_tabs == 'Clonal UMAP'",
+          cerebroShareButton("ir_clonalUMAP_projection")
+        )
+      ),
+      tagAppendAttributes(
+        cerebroSettingsDrawer(
+          "ir_more",
+          uiOutput("ir_appearance_section_UI"),
+          cerebroSettingsSection(
+            "Analysis",
+            uiOutput("ir_more_analysis_UI"),
+            cerebroInfoButton("ir_more_analysis_info")
+          ),
+          cerebroSettingsSection(
+            "Group filters",
+            uiOutput("ir_group_filters_UI"),
+            cerebroInfoButton("ir_group_filters_info")
           )
         ),
-        tagAppendAttributes(
-          cerebroSettingsDrawer(
-            "ir_more",
-            uiOutput("ir_appearance_section_UI"),
-            cerebroSettingsSection(
-              "Analysis",
-              uiOutput("ir_more_analysis_UI"),
-              cerebroInfoButton("ir_more_analysis_info")
-            ),
-            cerebroSettingsSection(
-              "Group filters",
-              uiOutput("ir_group_filters_UI"),
-              cerebroInfoButton("ir_group_filters_info")
-            )
-          ),
-          `data-cerebro-drawer-sticky-in-page` = ""
-        ),
-        uiOutput("ir_selection_status_UI")
-      )
+        `data-cerebro-drawer-sticky-in-page` = ""
+      ),
+      uiOutput("ir_selection_status_UI")
     ),
     column(
       width = 12,

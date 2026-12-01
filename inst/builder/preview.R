@@ -919,7 +919,10 @@ builder_trajectory_preview_catalog <- function(
           yend = suppressWarnings(as.numeric(edges$target_dim_2))
         )
         edge_frame <- edge_frame[
-          apply(is.finite(as.matrix(edge_frame)), 1L, all),
+          is.finite(edge_frame$x) &
+            is.finite(edge_frame$y) &
+            is.finite(edge_frame$xend) &
+            is.finite(edge_frame$yend),
           ,
           drop = FALSE
         ]

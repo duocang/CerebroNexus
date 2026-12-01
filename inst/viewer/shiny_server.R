@@ -280,7 +280,7 @@ viewerCellNamesRead <- function(pack, index) {
   ) {
     return(NULL)
   }
-  ## Every name, once read (viewerCellNamesWarm(), or below).
+  ## Every name, once read (below).
   all <- get0("cell names", envir = pack$cache, inherits = FALSE)
   if (!is.null(all)) {
     return(all[index])
@@ -369,71 +369,6 @@ viewerCellNamesSpan <- function(layout, first, last) {
   }
   names
 }
-## Reads every cell name of `pack` while the session is idle, `step` names at
-## a time, so that Linked views and the Spatial grid find them read. Making
-## the 3.9 million names of the Allen atlas takes R about 10 s however they
-## are read; in steps, no request waits for more than one step. Waits for the
-## names file while it is being written.
-viewerCellNamesWarm <- function(
-  pack,
-  step = 100000L,
-  delay = 0.05,
-  tries = 60L
-) {
-  if (!is.list(pack) || !is.environment(pack$cache)) {
-    return(invisible(FALSE))
-  }
-  if (
-    exists("cell names", envir = pack$cache, inherits = FALSE) ||
-      isTRUE(get0("cell names warming", envir = pack$cache, inherits = FALSE))
-  ) {
-    return(invisible(FALSE))
-  }
-  entry <- viewerCellNamesEntry(pack)
-  if (is.null(entry)) {
-    if (tries > 0L && isTRUE(viewerCellNamesPending(pack))) {
-      later::later(
-        function() viewerCellNamesWarm(pack, step, delay, tries - 1L),
-        2
-      )
-    }
-    return(invisible(FALSE))
-  }
-  assign("cell names warming", TRUE, envir = pack$cache)
-  cells <- entry$result$cells
-  parts <- vector("list", ceiling(cells / step))
-  part <- 0L
-  finish <- function(all = NULL) {
-    if (!is.null(all) && length(all) == cells) {
-      assign("cell names", all, envir = pack$cache)
-    }
-    assign("cell names warming", FALSE, envir = pack$cache)
-  }
-  next_part <- function() {
-    ## Read meanwhile by a request.
-    if (exists("cell names", envir = pack$cache, inherits = FALSE)) {
-      return(finish())
-    }
-    layout <- tryCatch(
-      viewerCellNamesLayout(pack, entry),
-      error = function(error) NULL
-    )
-    if (is.null(layout)) {
-      return(finish())
-    }
-    part <<- part + 1L
-    first <- (part - 1L) * step + 1L
-    last <- min(part * step, cells)
-    parts[[part]] <<- viewerCellNamesSpan(layout, first, last)
-    if (last < cells) {
-      later::later(next_part, delay)
-    } else {
-      finish(unlist(parts, use.names = FALSE))
-    }
-  }
-  later::later(next_part, delay)
-  invisible(TRUE)
-}
 ## TRUE while the background process still writes the cell names of `pack`.
 ## Only looks: viewerCellNamesFile() starts the process.
 viewerCellNamesPending <- function(pack) {
@@ -457,8 +392,6 @@ viewerCellNamesPending <- function(pack) {
 .viewerCellFingerprintCached <- function(path, compute) {
   info <- if (is.character(path) && length(path) == 1L && !is.na(path)) {
     suppressWarnings(file.info(path, extra_cols = FALSE))
-  } else {
-    NULL
   }
   if (is.null(info) || is.na(info$size) || isTRUE(info$isdir)) {
     return(compute())
@@ -683,8 +616,6 @@ server <- function(input, output, session) {
       initial_page %in% names(viewer_initial_page_tabs)
   ) {
     unname(viewer_initial_page_tabs[[initial_page]])
-  } else {
-    NULL
   }
   conditional_tabs <- unname(viewer_initial_page_tabs[setdiff(
     names(viewer_initial_page_tabs),
@@ -1464,8 +1395,6 @@ server <- function(input, output, session) {
             file.exists(dataset_to_load)
         ) {
           viewerPackOpenCached(dataset_to_load, .viewer_pack_process_cache)
-        } else {
-          NULL
         }
         if (!is.null(viewer_pack)) {
           ## In the process prototype too: it would keep them for every session.
@@ -2599,8 +2528,6 @@ server <- function(input, output, session) {
             )
       ) {
         spatial_names[[1L]]
-      } else {
-        NULL
       }
       session$sendCustomMessage(
         "cell_view_resource_catalog",
