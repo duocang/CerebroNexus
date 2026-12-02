@@ -54,3 +54,38 @@ test_that("enriched_pathways seurat_enrichr returns real data", {
   expect_true(is.data.frame(result))
   expect_true(nrow(result) > 0)
 })
+
+test_that("a skipped group stores nothing instead of the previous group's result", {
+  skip_if_not_installed("SeuratObject")
+  skip_if_not_installed("httr")
+  skip_if_not_installed("future.apply")
+  counts <- Matrix::Matrix(
+    matrix(
+      1,
+      nrow = 4L,
+      ncol = 6L,
+      dimnames = list(paste0("gene", 1:4), paste0("cell", 1:6))
+    ),
+    sparse = TRUE
+  )
+  object <- SeuratObject::CreateSeuratObject(counts)
+  ## Every group is settled before the Enrichr query, so nothing goes online.
+  object@misc$marker_genes <- list(
+    cerebro_seurat = list(
+      not_a_table = list("unexpected"),
+      no_markers = "no_markers_found",
+      no_gene_column = data.frame(
+        no_gene_column = "A",
+        stringsAsFactors = FALSE
+      )
+    )
+  )
+
+  ## Named in full: Viewer code sourced by other tests leaves a getter of the
+  ## same name in the global environment.
+  result <- suppressMessages(CerebroNexus::getEnrichedPathways(object))
+  stored <- result@misc$enriched_pathways$cerebro_seurat_enrichr
+
+  expect_identical(names(stored), "no_markers")
+  expect_identical(stored$no_markers, "no_markers_found")
+})
