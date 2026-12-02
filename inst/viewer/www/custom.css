@@ -2131,7 +2131,9 @@ body .shiny-spinner-output-container > .load-container {
 .cerebro-local-feedback[hidden] { display: none; }
 /* The gene status also lives over the plot: in the flow, showing and hiding it
    resized the projection after each gene change and drew it twice. */
-.cerebro-viz-col:has(> #expression_feedback) { position: relative; }
+/* Inside .cn-ge-main, the plot's own column beside the expression inspector,
+   so the status stays on the plot when the inspector is open. */
+.cn-ge-main:has(> #expression_feedback) { position: relative; }
 #expression_feedback {
   position: absolute;
   z-index: 25;
@@ -5687,4 +5689,503 @@ body #marker_genes_table thead.cn-colgroup-head .cn-colgroup-label {
   font-weight: 600;
   letter-spacing: 0.06em;
   text-align: left;
+}
+
+/* -------------------------------------------------------------------------
+   Gene expression: the expression inspector beside the plot
+   (gene_expression/UI.R, out_inspector.R, expression-inspector.js).
+   Collapsed it is only its round toggle on the plot's right edge; open it is
+   a 340px column of small cards that scrolls within the plot's height. The
+   column slides on the sidebar's curve; the plot follows it
+   ('cerebro:sidebar-move').
+   ------------------------------------------------------------------------- */
+.cn-ge-split {
+  --c-inspector-width: 340px;
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  min-width: 0;
+}
+.cn-ge-main {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.cn-ge-inspector {
+  position: relative;
+  flex: 0 0 auto;
+  width: 0;
+  transition: width var(--motion-slow) var(--ease-standard);
+}
+.cn-ge-split.is-open .cn-ge-inspector {
+  width: var(--c-inspector-width);
+}
+/* The body never adds to the row's height: it takes the plot's height and
+   scrolls inside it. Its content keeps its width while the column slides. */
+.cn-ge-inspector-body {
+  position: absolute;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  visibility: hidden;
+  transition: visibility 0s linear var(--motion-slow);
+}
+.cn-ge-split.is-open .cn-ge-inspector-body {
+  visibility: visible;
+  transition-delay: 0s;
+}
+.cn-ge-inspector-inner {
+  width: var(--c-inspector-width);
+  padding: 0 2px 12px 16px;
+  box-sizing: border-box;
+}
+.cn-ge-inspector-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 10px;
+  color: var(--c-text);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.cn-ge-inspector-title .fa,
+.cn-ge-inspector-title .fas,
+.cn-ge-inspector-title svg {
+  color: var(--c-amber);
+}
+
+/* The toggle: the sidebar's round button, mirrored, on the plot's right
+   edge. The chevron points the way the column will move. */
+.cn-ge-inspector-toggle {
+  position: absolute;
+  top: 50%;
+  left: -12px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0;
+  padding: 0;
+  border: 1px solid var(--c-border-2);
+  border-radius: var(--r-pill);
+  background: var(--c-surface);
+  color: var(--c-text-2);
+  box-shadow: var(--shadow-1);
+  opacity: 0.85;
+  cursor: pointer;
+  transition: opacity var(--dur) var(--ease), color var(--dur) var(--ease),
+    background var(--dur) var(--ease), border-color var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.cn-ge-inspector-toggle:hover {
+  opacity: 1;
+  background: var(--c-amber-100);
+  border-color: var(--c-amber-300);
+  color: var(--c-amber-700);
+  box-shadow: var(--shadow-2);
+  transform: scale(1.08);
+}
+.cn-ge-inspector-toggle:focus-visible {
+  outline: 2px solid var(--c-amber);
+  outline-offset: 2px;
+}
+.cn-ge-inspector-toggle-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.cn-ge-inspector-chevron {
+  width: 6px;
+  height: 6px;
+  margin-left: 3px;
+  border-left: 1.6px solid currentColor;
+  border-bottom: 1.6px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform var(--motion-base) var(--ease-out);
+}
+.cn-ge-split.is-open .cn-ge-inspector-chevron {
+  margin-left: -3px;
+  transform: rotate(225deg);
+}
+
+/* Cards: white, a hairline, small uppercase heads, mono numbers. */
+.cn-insp-genes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+.cn-insp-gene {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--c-border-2);
+  border-radius: var(--r-pill);
+  background: var(--c-surface);
+  color: var(--c-text-2);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: color var(--dur) var(--ease), background var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
+}
+.cn-insp-gene:hover {
+  border-color: var(--c-amber-300);
+  color: var(--c-text);
+}
+.cn-insp-gene.is-active {
+  border-color: var(--c-amber-300);
+  background: var(--c-amber-100);
+  color: var(--c-amber-700);
+  font-weight: 600;
+}
+.cn-insp-gene:focus-visible,
+.cn-insp-card-head:focus-visible,
+.cn-insp-link:focus-visible {
+  outline: 2px solid var(--c-amber);
+  outline-offset: 2px;
+}
+.cn-insp-gene.is-missing {
+  cursor: default;
+  color: var(--c-text-3);
+  text-decoration: line-through;
+  background: var(--c-surface-2);
+}
+.cn-insp-gene.is-missing:hover {
+  border-color: var(--c-border-2);
+}
+.cn-insp-gene-note {
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  text-decoration: none;
+}
+.cn-insp-card {
+  margin: 0 0 10px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-1);
+}
+.cn-insp-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text);
+  text-align: left;
+  cursor: pointer;
+}
+.cn-insp-card-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.cn-insp-chevron {
+  width: 6px;
+  height: 6px;
+  margin: -3px 2px 0 0;
+  border-right: 1.5px solid var(--c-text-3);
+  border-bottom: 1.5px solid var(--c-text-3);
+  transform: rotate(45deg);
+  transition: transform var(--motion-base) var(--ease-out);
+}
+.cn-insp-card.is-collapsed .cn-insp-chevron {
+  margin-top: 2px;
+  transform: rotate(-135deg);
+}
+.cn-insp-card-body {
+  padding: 0 12px 12px;
+  color: var(--c-text);
+  font-size: 12px;
+}
+.cn-insp-card.is-collapsed .cn-insp-card-body {
+  display: none;
+}
+.cn-insp-card-foot {
+  margin: 10px -12px -12px;
+  padding: 7px 12px;
+  border-top: 1px solid var(--c-border);
+  color: var(--c-text-3);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+.cn-insp-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.cn-insp-label {
+  display: block;
+  color: var(--c-text-3);
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.cn-insp-line {
+  margin: 8px 0 0;
+}
+.cn-insp-muted {
+  margin: 6px 0 0;
+  color: var(--c-text-3);
+}
+.cn-insp-muted-inline {
+  color: var(--c-text-3);
+}
+
+/* Expression intensity */
+.cn-insp-gradient {
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: linear-gradient(90deg, var(--c-surface-3), var(--c-amber));
+}
+.cn-insp-stats {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+.cn-insp-stats > div:nth-child(2) { text-align: center; }
+.cn-insp-stats > div:last-child { text-align: right; }
+.cn-insp-stats .cn-insp-num { font-size: 12.5px; }
+.cn-insp-card[data-card="intensity"] .cn-insp-line {
+  padding-top: 8px;
+  border-top: 1px solid var(--c-border);
+}
+.cn-insp-card[data-card="intensity"] .cn-insp-line .cn-insp-num {
+  font-weight: 600;
+}
+
+/* Target gene */
+.cn-insp-identity {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+}
+.cn-insp-symbol {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 600;
+}
+.cn-insp-biotype {
+  color: var(--c-text-3);
+  font-size: 11px;
+}
+.cn-insp-kvs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 8px;
+}
+.cn-insp-kv {
+  padding: 6px 8px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-xs);
+  background: var(--c-surface-2);
+}
+.cn-insp-kv .cn-insp-num {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.cn-insp-kv:first-child .cn-insp-num,
+.cn-insp-kv:nth-child(3) .cn-insp-num {
+  color: var(--c-amber-700);
+}
+.cn-insp-link {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--c-border-2);
+  border-radius: var(--r-xs);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+  cursor: pointer;
+}
+.cn-insp-link::after { content: " \2192"; }
+.cn-insp-link:hover {
+  border-color: var(--c-amber-300);
+  background: var(--c-amber-100);
+  color: var(--c-amber-700);
+}
+
+/* Rows: by cluster, by sample group, co-expression */
+.cn-insp-select {
+  margin: 0 0 8px;
+}
+.cn-insp-select .form-group { margin: 0; }
+.cn-insp-select select.form-control {
+  height: 28px;
+  padding: 2px 8px;
+  border-radius: var(--r-xs);
+  font-size: 12px;
+}
+.cn-insp-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cn-insp-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  column-gap: 8px;
+  row-gap: 3px;
+  align-items: baseline;
+}
+.cn-insp-card[data-card="coexpression"] .cn-insp-row {
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+}
+.cn-insp-row-label {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cn-insp-row > .cn-insp-num {
+  font-size: 11.5px;
+  text-align: right;
+}
+.cn-insp-row > .cn-insp-num:last-child,
+.cn-insp-iqr {
+  color: var(--c-text-3);
+  font-size: 10.5px;
+}
+.cn-insp-row.is-top .cn-insp-row-label,
+.cn-insp-row.is-top > .cn-insp-num:nth-child(3) {
+  color: var(--c-amber-700);
+  font-weight: 600;
+}
+.cn-insp-bar,
+.cn-insp-box {
+  position: relative;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--c-surface-2);
+}
+.cn-insp-bar > span {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: inherit;
+  background: var(--c-text-3);
+  opacity: 0.45;
+}
+.cn-insp-row.is-top .cn-insp-bar > span {
+  background: var(--c-amber);
+  opacity: 1;
+}
+.cn-insp-box {
+  height: 8px;
+}
+.cn-insp-box-iqr {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 2px;
+  border-radius: 2px;
+  background: var(--c-amber-200);
+}
+.cn-insp-box-median {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--c-amber-700);
+}
+.cn-insp-r.is-positive { color: var(--c-amber-700); font-weight: 600; }
+.cn-insp-r.is-negative { color: #5b7088; font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cn-ge-inspector,
+  .cn-ge-inspector-body,
+  .cn-ge-inspector-chevron,
+  .cn-insp-chevron {
+    transition: none;
+  }
+}
+
+/* Narrow windows: the inspector goes under the plot, full width, behind a
+   header button. */
+@media (max-width: 991px) {
+  .cn-ge-split {
+    flex-direction: column;
+  }
+  .cn-ge-inspector,
+  .cn-ge-split.is-open .cn-ge-inspector {
+    width: auto;
+    margin-top: 12px;
+    transition: none;
+  }
+  .cn-ge-inspector-toggle {
+    position: static;
+    justify-content: space-between;
+    width: 100%;
+    height: 36px;
+    margin: 0;
+    padding: 0 14px;
+    border-radius: var(--r-sm);
+    opacity: 1;
+    color: var(--c-text);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .cn-ge-inspector-toggle:hover {
+    transform: none;
+  }
+  .cn-ge-inspector-toggle-label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+  }
+  .cn-ge-inspector-chevron,
+  .cn-ge-split.is-open .cn-ge-inspector-chevron {
+    margin: -3px 2px 0 0;
+    transform: rotate(-45deg);
+  }
+  .cn-ge-split.is-open .cn-ge-inspector-chevron {
+    margin-top: 2px;
+    transform: rotate(135deg);
+  }
+  .cn-ge-inspector-body {
+    position: static;
+    display: none;
+    overflow: visible;
+    visibility: visible;
+    transition: none;
+  }
+  .cn-ge-split.is-open .cn-ge-inspector-body {
+    display: block;
+    margin-top: 10px;
+  }
+  .cn-ge-inspector-inner {
+    width: auto;
+    padding: 0;
+  }
+  .cn-ge-inspector-title {
+    display: none;
+  }
 }

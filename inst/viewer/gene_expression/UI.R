@@ -104,15 +104,55 @@ tab_gene_expression <- tabItem(
         width = 12,
         offset = 0,
         class = "cerebro-viz-col",
+        ## The plot, and beside it the expression inspector: collapsed to its
+        ## toggle by default, opened to a column of cards
+        ## (out_inspector.R, expression_inspector.js).
         div(
-          id = "expression_feedback",
-          class = "cerebro-view-feedback",
-          role = "status",
-          `aria-live` = "polite",
-          `aria-atomic` = "true",
-          hidden = NA
-        ),
-        cerebroCellViewOutput("expression_projection")
+          class = "cn-ge-split",
+          div(
+            class = "cn-ge-main",
+            div(
+              id = "expression_feedback",
+              class = "cerebro-view-feedback",
+              role = "status",
+              `aria-live` = "polite",
+              `aria-atomic` = "true",
+              hidden = NA
+            ),
+            cerebroCellViewOutput("expression_projection")
+          ),
+          tags$aside(
+            id = "expression_inspector",
+            class = "cn-ge-inspector",
+            `aria-label` = "Expression inspector",
+            tags$button(
+              type = "button",
+              class = "cn-ge-inspector-toggle",
+              `aria-expanded` = "false",
+              `aria-controls` = "expression_inspector_body",
+              title = "Show expression inspector",
+              span(
+                class = "cn-ge-inspector-toggle-label",
+                "Expression inspector"
+              ),
+              span(class = "cn-ge-inspector-chevron", `aria-hidden` = "true")
+            ),
+            div(
+              id = "expression_inspector_body",
+              class = "cn-ge-inspector-body",
+              inert = NA,
+              div(
+                class = "cn-ge-inspector-inner",
+                div(
+                  class = "cn-ge-inspector-title",
+                  cerebroIcon("bar-chart"),
+                  span("Expression inspector")
+                ),
+                uiOutput("expression_inspector_UI")
+              )
+            )
+          )
+        )
       )
     )
   ),
