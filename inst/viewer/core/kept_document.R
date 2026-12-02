@@ -460,14 +460,56 @@ viewerDocumentRestore <- function(
   key,
   directory = viewerUiCacheDirectory(),
   target = viewerDocumentDirectory(),
-  start_tab = NULL
+  start_tab = NULL,
+  installed_root = NULL,
+  version = NULL
 ) {
   file <- viewerDocumentFile(key, directory)
+  from_installed <- FALSE
   if (!file.exists(file)) {
-    return(NULL)
+    if (
+      is.character(installed_root) &&
+        length(installed_root) == 1L &&
+        nzchar(installed_root)
+    ) {
+      installed_file <- file.path(
+        installed_root,
+        "viewer-document",
+        "default.document.rds"
+      )
+      if (file.exists(installed_file)) {
+        file <- installed_file
+        from_installed <- TRUE
+      } else {
+        return(NULL)
+      }
+    } else {
+      return(NULL)
+    }
   }
   kept <- tryCatch(readRDS(file), error = function(error) NULL)
   resource_paths <- kept$resource_paths
+  if (from_installed && is.list(kept)) {
+    if (
+      !identical(kept$r_version, R.version.string) ||
+        (!is.null(version) &&
+          !identical(kept$version, as.character(version))) ||
+        !identical(kept$transport, viewerDocumentTransport(FALSE))
+    ) {
+      return(NULL)
+    }
+    if (is.character(resource_paths) && length(resource_paths)) {
+      root_norm <- normalizePath(
+        installed_root,
+        winslash = "/",
+        mustWork = FALSE
+      )
+      resource_paths <- stats::setNames(
+        sub("^__CEREBRO_PACKAGE_DIR__", root_norm, unname(resource_paths)),
+        names(resource_paths)
+      )
+    }
+  }
   valid <- is.list(kept) &&
     is.raw(kept$html) &&
     length(kept$html) > 0L &&
@@ -477,7 +519,9 @@ viewerDocumentRestore <- function(
     !is.null(names(resource_paths)) &&
     all(dir.exists(resource_paths))
   if (!isTRUE(valid)) {
-    unlink(file)
+    if (!from_installed) {
+      unlink(file)
+    }
     return(NULL)
   }
   registered <- shiny::resourcePaths()
@@ -507,7 +551,9 @@ viewerDocumentRestore <- function(
   writeBin(page$html, file.path(target, "index.html"))
   viewerDocumentWriteFiles(page$files)
   ## Renewed by use, as the kept page is.
-  Sys.setFileTime(file, Sys.time())
+  if (!from_installed) {
+    Sys.setFileTime(file, Sys.time())
+  }
   target
 }
 

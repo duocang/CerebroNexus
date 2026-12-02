@@ -151,7 +151,19 @@ viewerCellNamesKept <- function(fingerprint, n, target) {
 ## order.
 .viewer_cell_names_job <- quote({
   if (is.null(cells)) {
-    cells <- qs2::qs_read(asset_file)
+    threads <- suppressWarnings(as.integer(qs2::qopt("nthreads")))
+    if (length(threads) != 1L || is.na(threads) || threads <= 1L) {
+      threads <- 8L
+    }
+    cores <- suppressWarnings(as.integer(parallel::detectCores()))
+    if (length(cores) == 1L && !is.na(cores) && cores >= 1L) {
+      threads <- min(threads, cores)
+    }
+    limit <- Sys.getenv("_R_CHECK_LIMIT_CORES_", "")
+    if (nzchar(limit) && !identical(toupper(limit), "FALSE")) {
+      threads <- min(threads, 2L)
+    }
+    cells <- qs2::qs_read(asset_file, nthreads = threads)
   }
   if (
     !is.character(cells) ||
@@ -282,6 +294,10 @@ viewerCellNamesRead <- function(pack, index) {
   }
   ## Every name, once read (below).
   all <- get0("cell names", envir = pack$cache, inherits = FALSE)
+  if (is.null(all) && !is.null(entry$all_cells)) {
+    all <- entry$all_cells
+    assign("cell names", all, envir = pack$cache)
+  }
   if (!is.null(all)) {
     return(all[index])
   }
@@ -297,6 +313,7 @@ viewerCellNamesRead <- function(pack, index) {
   if (layout$asked * 4 >= entry$result$cells) {
     all <- viewerCellNamesSpan(layout, 1L, entry$result$cells)
     if (length(all) == entry$result$cells) {
+      entry$all_cells <- all
       assign("cell names", all, envir = pack$cache)
       return(all[index])
     }
@@ -337,6 +354,12 @@ viewerCellNamesLayout <- function(pack, entry) {
   if (!is.null(layout)) {
     return(layout)
   }
+  if (is.list(entry$shared_layout)) {
+    layout <- entry$shared_layout
+    layout$asked <- 0
+    assign("cell names file", layout, envir = pack$cache)
+    return(layout)
+  }
   connection <- gzfile(entry$file, "rb")
   on.exit(close(connection), add = TRUE)
   bytes <- readBin(connection, "raw", n = entry$result$bytes)
@@ -357,6 +380,7 @@ viewerCellNamesLayout <- function(pack, entry) {
     ## Marking ASCII names as UTF-8 changes nothing and took seconds.
     ascii = !any(bytes > as.raw(127L))
   )
+  entry$shared_layout <- layout
   assign("cell names file", layout, envir = pack$cache)
   layout
 }
@@ -1382,12 +1406,17 @@ server <- function(input, output, session) {
             "[{Sys.time()}] Data loaded; expression backend will attach on first use."
           ))
         } else {
-          data$print()
-          if (!is.null(data$expression)) {
-            message(glue::glue(
-              "[{Sys.time()}] Format of expression data: {class(data$expression)}"
-            ))
+          n_loaded_cells <- tryCatch(nrow(data$meta_data), error = function(e) {
+            NA_integer_
+          })
+          expr_cls <- if (!is.null(data$expression)) {
+            paste(class(data$expression), collapse = "/")
+          } else {
+            "external"
           }
+          message(glue::glue(
+            "[{Sys.time()}] Data loaded ({n_loaded_cells} cells; expression: {expr_cls})."
+          ))
         }
         viewer_pack <- if (
           is.character(dataset_to_load) &&
@@ -2665,10 +2694,14 @@ server <- function(input, output, session) {
       }
       length(result) > 0
     })
+    last_shown <- NULL
     observe({
-      should_show <- show_reactive()
-      viewer_page_available[[tab_name]] <- isTRUE(should_show)
-      shinyjs::toggle(id = item_id, condition = should_show)
+      should_show <- isTRUE(show_reactive())
+      viewer_page_available[[tab_name]] <- should_show
+      if (!identical(last_shown, should_show)) {
+        last_shown <<- should_show
+        shinyjs::toggle(id = item_id, condition = should_show)
+      }
       if (
         !isTRUE(should_show) && identical(isolate(input[["sidebar"]]), tab_name)
       ) {

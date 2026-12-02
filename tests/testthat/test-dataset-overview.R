@@ -251,3 +251,23 @@ test_that("only hex, named and numeric rgb or hsl colours become a bar fill", {
     )
   )
 })
+
+test_that("viewerOverviewUI renders initial coloured bars when palettes are provided", {
+  fixture <- overview_fixture()
+  fixture$getGroupLevels <- function(col) {
+    vals <- as.character(fixture$getMetaData()[[col]])
+    unique(vals[!is.na(vals)])
+  }
+  fixture$technical_info <- list(
+    group_colors = list(sample = c(a = "#112233", b = "#445566"))
+  )
+  result <- overview_helpers$viewerDatasetOverview(fixture)
+  expect_identical(result$sample$group_levels, c("a", "b"))
+  expect_identical(result$sample$stored_colors, c(a = "#112233", b = "#445566"))
+  html <- as.character(overview_helpers$viewerOverviewUI(
+    list(label = "dataset", cells = 4, overview = result),
+    sample_colors = c(a = "#112233", b = "#445566")
+  ))
+  expect_match(html, "background:#112233", fixed = TRUE)
+  expect_match(html, "background:#445566", fixed = TRUE)
+})

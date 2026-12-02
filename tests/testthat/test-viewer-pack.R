@@ -333,6 +333,17 @@ test_that("validated Viewer Pack descriptors are reused with session-local cache
   expect_identical(second$manifest, first$manifest)
   expect_false(identical(second$cache, first$cache))
   expect_false(exists("session-value", envir = second$cache, inherits = FALSE))
+  ## Immutable Pack assets read through viewerPackReadAsset() are shared across
+  ## sessions via descriptor$shared_cache without leaking session-local values.
+  cells_first <- runtime$viewerPackReadAsset(first, "common/cell_order.qs2")
+  expect_true(exists(
+    "common/cell_order.qs2",
+    envir = first$shared_cache,
+    inherits = FALSE
+  ))
+  expect_identical(first$shared_cache, second$shared_cache)
+  cells_second <- runtime$viewerPackReadAsset(second, "common/cell_order.qs2")
+  expect_identical(cells_second, cells_first)
 
   manifest <- file.path(pack_path, "manifest.json")
   writeLines("{invalid", manifest, useBytes = TRUE)

@@ -815,7 +815,11 @@ cv_build_groups <- function(crb, md, colors_fn, only = NULL) {
       next
     }
     codes <- if (is.factor(v)) {
-      match(levels(v), lev)[as.integer(v)]
+      if (identical(levels(v), lev)) {
+        as.integer(v)
+      } else {
+        match(levels(v), lev)[as.integer(v)]
+      }
     } else {
       match(v, lev)
     }

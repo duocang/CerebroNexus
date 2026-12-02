@@ -113,6 +113,37 @@ test_that("control values stand in for a renderUI control until it binds", {
   )
 })
 
+test_that("a control value nobody has read does not follow its default", {
+  control_value <- utils_env$viewerControlValue
+  shiny::testServer(
+    function(input, output, session) {
+      data_key <- shiny::reactiveVal("first")
+      defaults <- new.env()
+      defaults$n <- 0L
+      group <- control_value(input, "group", function() {
+        defaults$n <- defaults$n + 1L
+        paste0(data_key(), "-group")
+      })
+    },
+    {
+      session$flushReact()
+      ## A page that was never opened: switching data sets computes nothing.
+      data_key("second")
+      session$flushReact()
+      data_key("third")
+      session$flushReact()
+      expect_identical(defaults$n, 0L)
+      ## The first read has the current value at once ...
+      expect_identical(group(), "third-group")
+      ## ... and from then on the value follows the data set.
+      session$flushReact()
+      data_key("fourth")
+      session$flushReact()
+      expect_identical(shiny::isolate(group()), "fourth-group")
+    }
+  )
+})
+
 test_that("an empty selection summary counts cells without the full metadata", {
   scope <- viewer_runtime_env(new.env())
   scope$getMetaData <- function() stop("full metadata was read")

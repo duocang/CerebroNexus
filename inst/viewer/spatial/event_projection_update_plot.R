@@ -139,17 +139,7 @@ observe({
         tryCatch(
           {
             shiny::withReactiveDomain(session, {
-              if (fresh_load) {
-                withProgress(
-                  message = 'Updating spatial plot...',
-                  value = 0.5,
-                  {
-                    isolate(spatial_projection_update_plot(data))
-                  }
-                )
-              } else {
-                isolate(spatial_projection_update_plot(data))
-              }
+              isolate(spatial_projection_update_plot(data))
             })
             TRUE
           },

@@ -181,11 +181,22 @@ viewerStagedStart <- function(packages, load_server) {
 ## (the key of the page, and how it is sent). Returns a list: `directory`, of
 ## the kept document or NULL, and `on_start()` for `onStart` of
 ## shiny::shinyApp().
-viewerStagedDocument <- function(start, key) {
+viewerStagedDocument <- function(
+  start,
+  key,
+  start_tab = NULL,
+  installed_root = NULL,
+  version = NULL
+) {
   directory <- NULL
   if (isTRUE(getOption("CerebroNexus.ui_cache", TRUE))) {
     directory <- tryCatch(
-      viewerDocumentRestore(key),
+      viewerDocumentRestore(
+        key,
+        start_tab = start_tab,
+        installed_root = installed_root,
+        version = version
+      ),
       error = function(error) NULL
     )
   } else {

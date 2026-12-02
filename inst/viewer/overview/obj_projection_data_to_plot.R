@@ -51,7 +51,16 @@ overview_projection_data_to_plot_raw <- reactive({
   ) {
     viewerMetadataCodesAsset(color_variable, names(color_assignments))
   }
-  cells_df <- overview_projection_data()
+  resource_categories <- is.list(categorical_resource) &&
+    is.character(categorical_resource$url) &&
+    length(categorical_resource$url) == 1L &&
+    nzchar(categorical_resource$url) &&
+    length(categorical_resource$levels) > 0L
+  cells_df <- if (resource_coordinates && resource_categories) {
+    NULL
+  } else {
+    overview_projection_data()
+  }
   coordinates <- if (resource_coordinates) {
     list()
   } else {

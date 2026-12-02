@@ -150,6 +150,8 @@ viewerPackOpenCached <- function(file, cache) {
     }
     return(NULL)
   }
+  shared_cache <- new.env(parent = emptyenv())
+  pack$shared_cache <- shared_cache
   descriptor <- pack
   descriptor$cache <- NULL
   cache[[signature$key]] <- list(
@@ -169,6 +171,31 @@ viewerPackOpenCached <- function(file, cache) {
     sep = "\r"
   )
 }
+.viewerFileOutsideTemp <- function(path) {
+  norm <- normalizePath(path, winslash = "/", mustWork = FALSE)
+  temp_prefix <- paste0(
+    normalizePath(tempdir(), winslash = "/", mustWork = FALSE),
+    "/"
+  )
+  !startsWith(norm, temp_prefix)
+}
+.viewerCrbSample <- function(file, size, bytes = 2^20) {
+  connection <- file(file, open = "rb")
+  on.exit(close(connection), add = TRUE)
+  head <- readBin(connection, "raw", n = min(size, bytes))
+  tail <- if (size > bytes) {
+    seek(connection, max(bytes, size - bytes))
+    readBin(connection, "raw", n = bytes)
+  }
+  if ("bytes" %in% names(formals(tools::md5sum))) {
+    unname(tools::md5sum(bytes = c(head, tail)))
+  } else {
+    tmp <- tempfile("vp-crb-sample-")
+    on.exit(unlink(tmp), add = TRUE)
+    writeBin(c(head, tail), tmp)
+    unname(tools::md5sum(tmp))
+  }
+}
 ## The md5 of a CRB, which names the data set its Viewer Pack was built from.
 ## Hashing a large CRB takes about 0.7 s per 380 MB, and every start of the
 ## Viewer did it before reading the data set: kept in the user cache by file
@@ -183,7 +210,8 @@ viewerPackOpenCached <- function(file, cache) {
   if (is.na(info$size) || isTRUE(info$isdir)) {
     return(unname(tools::md5sum(file)))
   }
-  key <- .viewerFileVersionKey(normalizePath(file, winslash = "/"), info)
+  norm <- normalizePath(file, winslash = "/", mustWork = FALSE)
+  key <- .viewerFileVersionKey(norm, info)
   cached <- .viewer_file_md5_cache[[key]]
   if (!is.null(cached)) {
     return(cached)
@@ -191,7 +219,65 @@ viewerPackOpenCached <- function(file, cache) {
   value <- if (requireNamespace("CerebroNexus", quietly = TRUE)) {
     CerebroNexus:::.viewerPackCrbMd5(file)
   } else {
-    unname(tools::md5sum(file))
+    store <- if (.viewerFileOutsideTemp(file)) {
+      raw_key <- charToRaw(enc2utf8(key))
+      key_hash <- if ("bytes" %in% names(formals(tools::md5sum))) {
+        unname(tools::md5sum(bytes = raw_key))
+      } else {
+        tmp <- tempfile("vp-md5-key-")
+        on.exit(unlink(tmp), add = TRUE)
+        writeBin(raw_key, tmp)
+        unname(tools::md5sum(tmp))
+      }
+      tryCatch(
+        file.path(
+          tools::R_user_dir("CerebroNexus", "cache"),
+          "crb-md5-standalone",
+          paste0(key_hash, ".txt")
+        ),
+        error = function(error) NULL
+      )
+    }
+    version_line <- paste(
+      norm,
+      info$size,
+      format(as.numeric(info$mtime), digits = 17),
+      format(as.numeric(info$ctime), digits = 17),
+      sep = "\t"
+    )
+    sample <- NULL
+    hit <- if (!is.null(store) && file.exists(store)) {
+      stored <- tryCatch(
+        readLines(store, n = 3L, warn = FALSE),
+        error = function(error) character()
+      )
+      if (
+        length(stored) == 3L &&
+          identical(stored[[1L]], version_line) &&
+          grepl("^[0-9a-f]{32}$", stored[[3L]])
+      ) {
+        sample <- .viewerCrbSample(file, info$size)
+        if (identical(stored[[2L]], sample)) stored[[3L]]
+      }
+    }
+    if (is.null(hit)) {
+      hit <- unname(tools::md5sum(file))
+      if (!is.na(hit) && !is.null(store)) {
+        tryCatch(
+          {
+            dir.create(dirname(store), recursive = TRUE, showWarnings = FALSE)
+            temporary <- paste0(store, ".", Sys.getpid(), ".tmp")
+            if (is.null(sample)) {
+              sample <- .viewerCrbSample(file, info$size)
+            }
+            writeLines(c(version_line, sample, hit), temporary, useBytes = TRUE)
+            file.rename(temporary, store)
+          },
+          error = function(error) NULL
+        )
+      }
+    }
+    hit
   }
   if (!is.na(value)) {
     assign(key, value, envir = .viewer_file_md5_cache)
@@ -199,9 +285,31 @@ viewerPackOpenCached <- function(file, cache) {
   value
 }
 ## Viewer Pack assets are verified against their manifest checksum before a
-## session exposes them. Hash each file version once per process, not once per
-## session and asset.
+## session exposes them. Hash each file version once per process, and persist
+## verified hashes outside tempdir() in the user cache across R sessions.
 .viewer_file_md5_cache <- new.env(parent = emptyenv())
+.viewerFileMd5DiskPath <- function(norm, info) {
+  raw_key <- charToRaw(enc2utf8(paste(
+    norm,
+    info$size,
+    format(as.numeric(info$mtime), digits = 17),
+    format(as.numeric(info$ctime), digits = 17),
+    sep = "\r"
+  )))
+  key_hash <- if ("bytes" %in% names(formals(tools::md5sum))) {
+    unname(tools::md5sum(bytes = raw_key))
+  } else {
+    return(NULL)
+  }
+  tryCatch(
+    file.path(
+      tools::R_user_dir("CerebroNexus", "cache"),
+      "pack-file-md5",
+      paste0(key_hash, ".txt")
+    ),
+    error = function(error) NULL
+  )
+}
 .viewerFileMd5 <- function(paths) {
   vapply(
     as.character(paths),
@@ -215,9 +323,45 @@ viewerPackOpenCached <- function(file, cache) {
       if (!is.null(cached)) {
         return(cached)
       }
+      norm <- normalizePath(path, winslash = "/", mustWork = FALSE)
+      store <- if (.viewerFileOutsideTemp(path)) {
+        .viewerFileMd5DiskPath(norm, info)
+      }
+      version_line <- paste(
+        norm,
+        info$size,
+        format(as.numeric(info$mtime), digits = 17),
+        format(as.numeric(info$ctime), digits = 17),
+        sep = "\t"
+      )
+      if (!is.null(store) && file.exists(store)) {
+        stored <- tryCatch(
+          readLines(store, n = 2L, warn = FALSE),
+          error = function(error) character()
+        )
+        if (
+          length(stored) == 2L &&
+            identical(stored[[1L]], version_line) &&
+            grepl("^[0-9a-f]{32}$", stored[[2L]])
+        ) {
+          assign(key, stored[[2L]], envir = .viewer_file_md5_cache)
+          return(stored[[2L]])
+        }
+      }
       value <- unname(tools::md5sum(path))
       if (!is.na(value)) {
         assign(key, value, envir = .viewer_file_md5_cache)
+        if (!is.null(store)) {
+          tryCatch(
+            {
+              dir.create(dirname(store), recursive = TRUE, showWarnings = FALSE)
+              temporary <- paste0(store, ".", Sys.getpid(), ".tmp")
+              writeLines(c(version_line, value), temporary, useBytes = TRUE)
+              file.rename(temporary, store)
+            },
+            error = function(error) NULL
+          )
+        }
       }
       value
     },
@@ -274,6 +418,14 @@ viewerPackReadAsset <- function(pack, path) {
   if (exists(path, envir = pack$cache, inherits = FALSE)) {
     return(get(path, envir = pack$cache, inherits = FALSE))
   }
+  shared <- pack$shared_cache
+  if (
+    is.environment(shared) && exists(path, envir = shared, inherits = FALSE)
+  ) {
+    value <- get(path, envir = shared, inherits = FALSE)
+    assign(path, value, envir = pack$cache)
+    return(value)
+  }
   asset <- viewerPackVerifiedAsset(pack, path)
   if (is.null(asset)) {
     return(NULL)
@@ -286,6 +438,9 @@ viewerPackReadAsset <- function(pack, path) {
   )
   if (!is.null(value)) {
     assign(path, value, envir = pack$cache)
+    if (is.environment(shared)) {
+      assign(path, value, envir = shared)
+    }
   }
   value
 }

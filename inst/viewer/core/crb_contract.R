@@ -493,19 +493,111 @@
 
 ## The object in `path` after checking that it exists and has the MD5 `md5`:
 ## a qs2 file by its magic number, an RDS file otherwise. `missing` and
-## `mismatch` are the error messages.
+## `mismatch` are the error messages. Self-contained so .readRepertoireSidecarFunction()
+## can copy only this function into an isolated baseenv() child environment.
 .readSidecarFile <- function(path, md5, missing, mismatch) {
   if (!file.exists(path) || dir.exists(path)) {
     stop(missing, call. = FALSE)
   }
-  if (!identical(unname(tools::md5sum(path)), md5)) {
+  info <- suppressWarnings(file.info(path, extra_cols = FALSE))
+  if (is.na(info$size) || isTRUE(info$isdir)) {
+    stop(mismatch, call. = FALSE)
+  }
+  norm <- normalizePath(path, winslash = "/", mustWork = FALSE)
+  version_line <- paste(
+    norm,
+    info$size,
+    format(as.numeric(info$mtime), digits = 17),
+    format(as.numeric(info$ctime), digits = 17),
+    md5,
+    sep = "\t"
+  )
+  home <- environment(sys.function())
+  verified_cache <- if (
+    is.environment(home) &&
+      exists(".sidecar_verified_cache", envir = home, inherits = FALSE)
+  ) {
+    get(".sidecar_verified_cache", envir = home, inherits = FALSE)
+  } else if (is.environment(home) && !environmentIsLocked(home)) {
+    env <- new.env(parent = emptyenv())
+    assign(".sidecar_verified_cache", env, envir = home)
+    env
+  }
+  ok <- !is.null(verified_cache) &&
+    isTRUE(get0(version_line, envir = verified_cache, inherits = FALSE))
+  if (!ok) {
+    temp_prefix <- paste0(
+      normalizePath(tempdir(), winslash = "/", mustWork = FALSE),
+      "/"
+    )
+    store <- if (
+      !startsWith(norm, temp_prefix) &&
+        "bytes" %in% names(formals(tools::md5sum))
+    ) {
+      key_hash <- unname(tools::md5sum(
+        bytes = charToRaw(enc2utf8(version_line))
+      ))
+      tryCatch(
+        file.path(
+          tools::R_user_dir("CerebroNexus", "cache"),
+          "sidecar-verified",
+          paste0(key_hash, ".txt")
+        ),
+        error = function(error) NULL
+      )
+    }
+    if (!is.null(store) && file.exists(store)) {
+      stored <- tryCatch(
+        readLines(store, n = 1L, warn = FALSE),
+        error = function(e) character()
+      )
+      if (identical(stored, version_line)) {
+        ok <- TRUE
+        if (!is.null(verified_cache)) {
+          assign(version_line, TRUE, envir = verified_cache)
+        }
+      }
+    }
+    if (!ok) {
+      ok <- identical(unname(tools::md5sum(path)), md5)
+      if (ok) {
+        if (!is.null(verified_cache)) {
+          assign(version_line, TRUE, envir = verified_cache)
+        }
+        if (!is.null(store)) {
+          tryCatch(
+            {
+              dir.create(dirname(store), recursive = TRUE, showWarnings = FALSE)
+              temporary <- paste0(store, ".", Sys.getpid(), ".tmp")
+              writeLines(version_line, temporary, useBytes = TRUE)
+              file.rename(temporary, store)
+            },
+            error = function(error) NULL
+          )
+        }
+      }
+    }
+  }
+  if (!ok) {
     stop(mismatch, call. = FALSE)
   }
   connection <- file(path, open = "rb")
   magic <- readBin(connection, "raw", n = 4L)
   close(connection)
   if (identical(magic, as.raw(c(0x0b, 0x0e, 0x0a, 0xc1)))) {
-    qs2::qs_read(path)
+    threads <- suppressWarnings(as.integer(qs2::qopt("nthreads")))
+    if (length(threads) != 1L || is.na(threads) || threads <= 1L) {
+      threads <- 8L
+    }
+    cores <- suppressWarnings(as.integer(parallel::detectCores()))
+    if (length(cores) == 1L && !is.na(cores) && cores >= 1L) {
+      threads <- min(threads, cores)
+    }
+    limit <- Sys.getenv("_R_CHECK_LIMIT_CORES_", "")
+    if (nzchar(limit) && !identical(toupper(limit), "FALSE")) {
+      threads <- min(threads, 2L)
+    }
+    qs2::qs_read(path, nthreads = threads)
   } else {
     readRDS(path)
   }

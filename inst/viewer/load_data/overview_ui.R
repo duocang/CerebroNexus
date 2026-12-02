@@ -68,7 +68,11 @@ viewerOverviewBars <- function(summary, colors = NULL) {
   )
 }
 
-viewerOverviewUI <- function(info) {
+viewerOverviewUI <- function(
+  info,
+  sample_colors = NULL,
+  annotation_colors = NULL
+) {
   tags <- shiny::tags
   overview <- info$overview
   number <- function(value, label) {
@@ -189,7 +193,7 @@ viewerOverviewUI <- function(info) {
               tags$p(class = "dataset-note", "Cells per sample"),
               htmltools::tagAppendChild(
                 shiny::uiOutput("load_data_sample_plot"),
-                viewerOverviewBars(overview$sample)
+                viewerOverviewBars(overview$sample, sample_colors)
               )
             )
           },
@@ -201,11 +205,12 @@ viewerOverviewUI <- function(info) {
                 "load_data_annotation",
                 "Group by",
                 choices = names(annotations),
-                width = "100%"
+                width = "100%",
+                selectize = FALSE
               ),
               htmltools::tagAppendChild(
                 shiny::uiOutput("load_data_annotation_plot"),
-                viewerOverviewBars(annotations[[1L]])
+                viewerOverviewBars(annotations[[1L]], annotation_colors)
               )
             )
           }

@@ -1697,7 +1697,7 @@
     }
     drawQueueFrame = 0;
   }
-  var TIME_SLICE_POINTS_THRESHOLD = 500000;
+  var TIME_SLICE_POINTS_THRESHOLD = 1500000;
   function totalQueuePoints(list) {
     var total = 0, fallback = (D && D.n) || 0;
     for (var i = 0; i < list.length; i++) {
@@ -13652,6 +13652,27 @@
       if (token !== wireToken) return;
       requestWireFallback('', '');
       return;
+    }
+    // Fire coordviews_primary_ready immediately after unpacking the primary
+    // wire frame so R prepares the spatial/clone supplement in parallel while
+    // the browser downloads projection and categorical resource files over HTTP.
+    if (decoded && decoded.progressive === true &&
+        decoded.dataset_fingerprint &&
+        typeof Shiny !== 'undefined' && Shiny.setInputValue) {
+      var earlyKey = String(decoded.dataset_id || '') + '\u0000' +
+        String(decoded.dataset_fingerprint) + '\u0000' +
+        String(decoded.progressive_token || '');
+      if (progressiveRequestedKey !== earlyKey) {
+        progressiveRequestedKey = earlyKey;
+        Shiny.setInputValue('coordviews_primary_ready', {
+          dataset_context: decoded.dataset_context,
+          dataset_id: decoded.dataset_id,
+          dataset_fingerprint: String(decoded.dataset_fingerprint),
+          progressive_token: decoded.progressive_token,
+          modalities: requestedModalities(),
+          nonce: Date.now()
+        }, { priority: 'event' });
+      }
     }
     hydrateLinkedPrimaryResources(decoded).then(function (hydrated) {
       if (token !== wireToken) return;

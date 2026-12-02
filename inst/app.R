@@ -274,7 +274,10 @@ viewer_document <- viewerStagedDocument(
       www_prefix = as.character(cerebro_www_prefix %||% ""),
       transport = viewerDocumentTransport(viewerSockjsCompatEnabled())
     )
-  )
+  ),
+  start_tab = viewerStartTab(Cerebro.options),
+  installed_root = Cerebro.options[["cerebro_root"]],
+  version = Cerebro.options[["cerebro_version"]]
 )
 ## A page can ask for the first view of its Projection before its session
 ## exists, so the kept ones are published before the server code is loaded.
