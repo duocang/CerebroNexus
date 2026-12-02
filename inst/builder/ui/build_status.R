@@ -1883,7 +1883,6 @@ builder_build_status_ui <- function(model, examples_only = FALSE) {
         recovering_abort = "clearing the interrupted release",
         "an unknown publication step"
       )
-      backup_exists <- is.list(recovery) && isTRUE(recovery$backup_exists)
       recovery_action <- builder_release_recovery_action(recovery)
       can_recover <- is.list(recovery) &&
         builder_stage_has_text(recovery$target %||% "") &&

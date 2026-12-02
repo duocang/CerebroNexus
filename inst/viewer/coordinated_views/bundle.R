@@ -705,8 +705,7 @@ cv_build_trajectories <- function(
 ## the bundle small); `min`/`max` carry the TRUE range so the client can render a
 ## real-valued colourbar and hover value instead of the quantised index. Trekker's
 ## own fields arrive pre-quantised to 0-255, hence the per-field `scale` rather
-## than one global constant. Must match FIELD_PREFIX in www/cell_views.js.
-cv_field_mode <- "__field__"
+## than one global constant.
 cv_field_scale <- 1000L
 cv_field <- function(
   label,

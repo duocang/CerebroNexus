@@ -793,10 +793,6 @@ builder_freeze_plan <- function(
         isTRUE(
           entry$dataset_profile$content$trekker$detected %||% FALSE
         )
-      alignment_sections <- unique(c(
-        spatial_sections,
-        if (has_trekker) "trekker" else character()
-      ))
       alignments$spatial <- alignments$spatial[
         intersect(names(alignments$spatial), spatial_sections)
       ]
@@ -804,10 +800,6 @@ builder_freeze_plan <- function(
         alignments$trekker <- NULL
       }
       image_sections <- names(alignments$spatial) %||% character()
-      aligned_sections <- unique(c(
-        image_sections,
-        if (!is.null(alignments$trekker)) "trekker" else character()
-      ))
       default_group <- settings$default_group %||% settings$groups[[1L]]
       selected_color_overrides <- .builder_plan_selected_color_overrides(
         settings,

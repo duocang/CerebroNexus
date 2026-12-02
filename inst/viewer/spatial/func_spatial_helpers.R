@@ -524,8 +524,6 @@ morans_i <- function(x, y, values, k = 6) {
       for (r in 0L:max_ring) {
         x0 <- max(1L, cx - r)
         x1 <- min(gx_n, cx + r)
-        y0 <- max(1L, cy - r)
-        y1 <- min(gy_n, cy + r)
         if (r == 0L) {
           ids <- cx + (cy - 1L) * gx_n
         } else {

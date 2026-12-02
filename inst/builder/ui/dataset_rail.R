@@ -444,10 +444,6 @@ builder_empty_workbench_ui <- function(
     function(format) !identical(format$available, FALSE),
     format_records
   )
-  unavailable_formats <- Filter(
-    function(format) identical(format$available, FALSE),
-    format_records
-  )
   format_labels <- builder_advertised_format_labels(available_formats)
   ## An examples-only Builder (see access.R) offers the examples and says
   ## why there is nothing to upload.

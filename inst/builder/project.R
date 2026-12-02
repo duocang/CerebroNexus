@@ -389,7 +389,6 @@ builder_project_save_unchanged <- function(
     entries %||% list(),
     function(entry) {
       record <- records[[as.character(entry$id %||% "")]] %||% NULL
-      configuration <- record$configuration %||% list()
       is.list(record) &&
         (identical(entry$load_state %||% "loaded", "artifact_ready") ||
           identical(record$source$status %||% NULL, "ready"))
