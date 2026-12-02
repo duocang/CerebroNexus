@@ -656,7 +656,7 @@
     dataset <- paste0(group, "/", name)
     for (from in seq(1, n, by = slice)) {
       to <- min(from + slice - 1, n)
-      rhdf5::h5write(
+      .h5WriteStrict(
         values(from, to),
         path,
         dataset,

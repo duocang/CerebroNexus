@@ -13,6 +13,39 @@
 ##   * an R matrix of dim (r, c) lands as an HDF5 dataset of shape (c, r), so
 ##     cells x dims embeddings are written transposed.
 
+#' rhdf5::h5write() that stops when the write fails.
+#'
+#' rhdf5 runs the write itself inside try(), so a write HDF5 refuses (a full
+#' disk) is only printed and the file is left with holes. try() leaves its
+#' error in geterrmessage(): a marker put there before the write that is gone
+#' afterwards means rhdf5 swallowed an error.
+#' @keywords internal
+#' @noRd
+.h5WriteStrict <- function(...) {
+  marker <- "CerebroNexus: no HDF5 write error"
+  try(stop(marker, call. = FALSE), silent = TRUE)
+  ## the swallowed error is reported below, not printed by try() as well
+  discard <- file(nullfile(), open = "w")
+  quiet <- options(try.outFile = discard)
+  on.exit(
+    {
+      options(quiet)
+      close(discard)
+    },
+    add = TRUE
+  )
+  rhdf5::h5write(...)
+  swallowed <- geterrmessage()
+  if (!grepl(marker, swallowed, fixed = TRUE)) {
+    stop(
+      "Could not write to the HDF5 file (is the disk full?): ",
+      trimws(swallowed),
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
+}
+
 #' @keywords internal
 #' @noRd
 .h5adPutAttrs <- function(file, path, scalars = list(), arrays = list()) {
@@ -69,7 +102,7 @@
 #' @keywords internal
 #' @noRd
 .h5adPutStrings <- function(file, path, x, type = "string-array") {
-  rhdf5::h5write(
+  .h5WriteStrict(
     enc2utf8(as.character(x)),
     file,
     path,
@@ -86,7 +119,7 @@
 #' @keywords internal
 #' @noRd
 .h5adPutArray <- function(file, path, x) {
-  rhdf5::h5write(x, file, path)
+  .h5WriteStrict(x, file, path)
   .h5adPutAttrs(
     file,
     path,
@@ -107,7 +140,7 @@
     chunk = max(1L, min(length(x), 65536L)),
     level = 1L
   )
-  rhdf5::h5write(x, file, path)
+  .h5WriteStrict(x, file, path)
 }
 
 #' AnnData reads a bool only from an HDF5 enum with the members FALSE / TRUE.
@@ -152,8 +185,8 @@
   )
   codes <- as.integer(x) - 1L
   codes[is.na(codes)] <- -1L
-  rhdf5::h5write(codes, file, paste0(path, "/codes"))
-  rhdf5::h5write(
+  .h5WriteStrict(codes, file, paste0(path, "/codes"))
+  .h5WriteStrict(
     enc2utf8(levels(x)),
     file,
     paste0(path, "/categories"),
@@ -178,7 +211,7 @@
   if (identical(type, "nullable-boolean")) {
     .h5adPutBool(file, paste0(path, "/values"), values, encode = FALSE)
   } else {
-    rhdf5::h5write(values, file, paste0(path, "/values"))
+    .h5WriteStrict(values, file, paste0(path, "/values"))
   }
   .h5adPutBool(file, paste0(path, "/mask"), mask, encode = FALSE)
   invisible(TRUE)
@@ -424,7 +457,7 @@
         level = 1L,
         chunk = pmin(dim(stored), c(dim(stored)[[1L]], 256L, 256L))
       )
-      rhdf5::h5write(stored, stage, path)
+      .h5WriteStrict(stored, stage, path)
       .h5adPutAttrs(
         stage,
         path,
@@ -585,7 +618,7 @@ exportToH5ad <- function(input, file, overwrite = FALSE) {
   } else {
     stop("The expression matrix has no non-zero values.", call. = FALSE)
   }
-  rhdf5::h5write(as.integer(matrix@p), stage, "X/indptr")
+  .h5WriteStrict(as.integer(matrix@p), stage, "X/indptr")
 
   skipped <- character()
   pseudotime <- .crbPseudotimeColumns(object, cells, names(columns))

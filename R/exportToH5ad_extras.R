@@ -159,7 +159,7 @@
     chunk = max(1L, min(length(x), 65536L)),
     level = 1L
   )
-  rhdf5::h5write(as.integer(x), file, path)
+  .h5WriteStrict(as.integer(x), file, path)
 }
 
 #' Write obsm["airr"] as an awkward array (a list of chain records per cell).
@@ -288,7 +288,7 @@
     form = form,
     length = n_cells
   )
-  rhdf5::h5write(
+  .h5WriteStrict(
     c(0L, cumsum(counts)),
     stage,
     paste0("obsm/airr/", top_key, "-offsets")
@@ -298,7 +298,7 @@
     if (endsWith(name, "-data")) {
       .h5adPutUint8(stage, path, datasets[[name]])
     } else {
-      rhdf5::h5write(as.integer(datasets[[name]]), stage, path)
+      .h5WriteStrict(as.integer(datasets[[name]]), stage, path)
     }
   }
   .h5adPutBool(

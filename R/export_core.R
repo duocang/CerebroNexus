@@ -197,7 +197,7 @@
     rhdf5::h5set_extent(path, dataset, n)
     for (start in seq(1, n, by = slice)) {
       end <- min(start + slice - 1, n)
-      rhdf5::h5write(
+      .h5WriteStrict(
         values(start, end),
         path,
         dataset,
