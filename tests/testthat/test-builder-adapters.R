@@ -283,6 +283,115 @@ test_that("snapshot planning ownership avoids a second full content digest", {
   ))
 })
 
+test_that("a new snapshot records xxh128 and verifies without an MD5", {
+  root <- withr::local_tempdir()
+  for (reused in c(TRUE, FALSE)) {
+    source <- file.path(root, paste0("source-", reused, ".rds"))
+    saveRDS(SeuratObject::pbmc_small, source)
+    frozen <- if (reused) {
+      inspected <- builder_adapter_inspect(builder_seurat_file_adapter(source))
+      .builder_snapshot_seurat_impl(
+        inspected$object,
+        file.path(root, paste0("snapshot-", reused)),
+        available_bytes = 2^40,
+        source = inspected$snapshot_source
+      )
+    } else {
+      .builder_snapshot_seurat_impl(
+        SeuratObject::pbmc_small,
+        file.path(root, paste0("snapshot-", reused)),
+        available_bytes = 2^40
+      )
+    }
+    snapshot <- frozen$snapshot
+    expect_identical(
+      snapshot$object_md5,
+      as.character(rlang::hash_file(snapshot$object_file))
+    )
+    expect_match(snapshot$object_md5, "^[0-9a-f]{32}$")
+    # A copied source keeps its MD5 beside the snapshot: a saved Project
+    # addresses its copy of the source file by that MD5.
+    expect_identical(
+      frozen$source_md5,
+      if (reused) unname(tools::md5sum(source)) else NULL
+    )
+    expect_true(.builder_snapshot_owned(
+      snapshot,
+      .legacy_digest_file = function(...) stop("unexpected MD5")
+    ))
+    testthat::with_mocked_bindings(
+      md5sum = function(...) stop("unexpected MD5"),
+      .package = "tools",
+      expect_s4_class(builder_open_snapshot(snapshot), "Seurat")
+    )
+  }
+})
+
+test_that("a snapshot recorded with a legacy MD5 still verifies", {
+  root <- withr::local_tempdir()
+  snapshot <- builder_snapshot_seurat(
+    SeuratObject::pbmc_small,
+    file.path(root, "snapshot"),
+    available_bytes = 2^40
+  )
+  # What an earlier version wrote: the MD5 of the object file in both records.
+  legacy_md5 <- unname(tools::md5sum(snapshot$object_file))
+  expect_false(identical(legacy_md5, snapshot$object_md5))
+  marker_path <- file.path(snapshot$path, ".builder-owner.rds")
+  marker <- readRDS(marker_path)
+  marker$object_md5 <- legacy_md5
+  saveRDS(marker, marker_path)
+  snapshot$object_md5 <- legacy_md5
+
+  md5_calls <- 0L
+  expect_true(.builder_snapshot_owned(
+    snapshot,
+    .legacy_digest_file = function(path) {
+      md5_calls <<- md5_calls + 1L
+      tools::md5sum(path)
+    }
+  ))
+  expect_identical(md5_calls, 1L)
+  expect_s4_class(builder_open_snapshot(snapshot), "Seurat")
+})
+
+test_that("changed snapshot content fails the fast digest and the MD5", {
+  root <- withr::local_tempdir()
+  snapshot <- builder_snapshot_seurat(
+    SeuratObject::pbmc_small,
+    file.path(root, "snapshot"),
+    available_bytes = 2^40
+  )
+  legacy <- snapshot
+  legacy$object_md5 <- unname(tools::md5sum(snapshot$object_file))
+  marker_path <- file.path(snapshot$path, ".builder-owner.rds")
+
+  # Same size and timestamps, different bytes: only a content digest sees it.
+  object_file <- snapshot$object_file
+  times <- file.info(object_file)[c("mtime", "atime")]
+  bytes <- readBin(object_file, "raw", n = file.info(object_file)$size)
+  bytes[[length(bytes)]] <- as.raw(bitwXor(
+    as.integer(bytes[[length(bytes)]]),
+    1L
+  ))
+  Sys.chmod(object_file, "0600")
+  writeBin(bytes, object_file)
+  Sys.setFileTime(object_file, times$mtime)
+  state <- .builder_file_source_state(object_file)
+  state$location <- NULL
+
+  for (record in list(snapshot, legacy)) {
+    marker <- readRDS(marker_path)
+    marker$object_md5 <- record$object_md5
+    marker$object_state <- state
+    saveRDS(marker, marker_path)
+    record$object_state <- state
+    expect_true(.builder_snapshot_owned(record, verify_content = FALSE))
+    expect_false(.builder_snapshot_owned(record))
+    expect_error(builder_open_snapshot(record), "owner record|integrity")
+  }
+})
+
 test_that("plain RDS and QS2 sources become immutable snapshots without reserialization", {
   root <- withr::local_tempdir()
   writers <- list(
@@ -399,16 +508,21 @@ test_that("snapshot opening hashes content only once", {
     file.path(root, "snapshot"),
     available_bytes = 2^40
   )
-  md5sum <- tools::md5sum
+  hash_file <- rlang::hash_file
   calls <- 0L
 
+  # One xxh128 pass, and no MD5: the snapshot was recorded by this version.
   reopened <- testthat::with_mocked_bindings(
-    builder_open_snapshot(snapshot),
-    md5sum = function(...) {
+    testthat::with_mocked_bindings(
+      builder_open_snapshot(snapshot),
+      md5sum = function(...) stop("unexpected MD5"),
+      .package = "tools"
+    ),
+    hash_file = function(...) {
       calls <<- calls + 1L
-      md5sum(...)
+      hash_file(...)
     },
-    .package = "tools"
+    .package = "rlang"
   )
 
   expect_s4_class(reopened, "Seurat")
@@ -930,11 +1044,15 @@ test_that("revisiting a resident dataset neither reopens nor rehashes it", {
 
   digests <- 0L
   testthat::local_mocked_bindings(
-    md5sum = function(files) {
+    md5sum = function(files) stop("unexpected MD5"),
+    .package = "tools"
+  )
+  testthat::local_mocked_bindings(
+    hash_file = function(...) {
       digests <<- digests + 1L
       stop("unexpected content hash")
     },
-    .package = "tools"
+    .package = "rlang"
   )
   expect_s4_class(.builder_worker_object("a"), "Seurat")
   expect_s4_class(.builder_worker_object("b"), "Seurat")
@@ -960,6 +1078,10 @@ test_that("releasing an owned snapshot does not rehash its content", {
   testthat::local_mocked_bindings(
     md5sum = function(files) stop("unexpected content hash"),
     .package = "tools"
+  )
+  testthat::local_mocked_bindings(
+    hash_file = function(...) stop("unexpected content hash"),
+    .package = "rlang"
   )
   expect_true(.builder_snapshot_release(snapshot))
   expect_false(dir.exists(snapshot$path))

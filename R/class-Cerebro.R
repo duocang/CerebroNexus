@@ -1616,10 +1616,27 @@ Cerebro <- R6::R6Class(
           self$getExperiment()$date_of_export,
           '\n',
           'number of cells: ',
-          format(ncol(self$expression), big.mark = ','),
+          ## An object whose matrix is in a file next to it holds no matrix:
+          ## its cells are the rows of the meta data, its genes are in the
+          ## file.
+          format(
+            if (is.null(self$expression)) {
+              nrow(self$meta_data)
+            } else {
+              ncol(self$expression)
+            },
+            big.mark = ','
+          ),
           '\n',
           'number of genes: ',
-          format(nrow(self$expression), big.mark = ','),
+          if (is.null(self$expression)) {
+            paste0(
+              'in the expression file ',
+              self$getExpressionBackend()$location
+            )
+          } else {
+            format(nrow(self$expression), big.mark = ',')
+          },
           '\n',
           'grouping variables (',
           length(self$getGroups()),

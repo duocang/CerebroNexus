@@ -540,6 +540,101 @@
   )
 }
 
+## What launchCerebro() shows of a data set before it is opened is read from
+## the whole CRB (seconds and gigabytes each). A data set the Viewer does not
+## keep in memory for its first session is read for that alone, so its
+## information is remembered in the user's cache, for the CRB and the files
+## next to it as they are on disk, and by the version that read them.
+## `options(cerebro.dataset_info_cache = FALSE)` reads every CRB every time.
+
+#' The CRB and its companions (`<stem>.h5`, `<stem>.viewer`, ...) with their
+#' sizes and times, and this version: what the remembered information is for.
+#' @keywords internal
+#' @noRd
+.datasetInfoCacheState <- function(path) {
+  directory <- dirname(path)
+  stem <- tools::file_path_sans_ext(basename(path))
+  beside <- list.files(directory, all.files = TRUE, no.. = TRUE)
+  beside <- sort(beside[startsWith(beside, paste0(stem, "."))])
+  info <- suppressWarnings(file.info(
+    file.path(directory, beside),
+    extra_cols = FALSE
+  ))
+  c(
+    as.character(utils::packageVersion("CerebroNexus")),
+    normalizePath(path, winslash = "/", mustWork = FALSE),
+    paste(
+      beside,
+      info$size,
+      info$isdir,
+      format(as.numeric(info$mtime), digits = 17),
+      format(as.numeric(info$ctime), digits = 17),
+      sep = "\t"
+    )
+  )
+}
+
+#' @keywords internal
+#' @noRd
+.datasetInfoCachePath <- function(path) {
+  if (isFALSE(getOption("cerebro.dataset_info_cache", TRUE))) {
+    return(NULL)
+  }
+  tryCatch(
+    file.path(
+      tools::R_user_dir("CerebroNexus", "cache"),
+      "dataset-info",
+      paste0(
+        rlang::hash(normalizePath(path, winslash = "/", mustWork = FALSE)),
+        ".rds"
+      )
+    ),
+    error = function(error) NULL
+  )
+}
+
+#' The remembered information of the CRB at `path`, or `NULL` when there is
+#' none for the files as they are now.
+#' @keywords internal
+#' @noRd
+.datasetInfoCacheRead <- function(path, label) {
+  store <- .datasetInfoCachePath(path)
+  if (is.null(store) || !file.exists(store)) {
+    return(NULL)
+  }
+  stored <- tryCatch(readRDS(store), error = function(error) NULL)
+  if (
+    !is.list(stored) ||
+      !is.list(stored$info) ||
+      !identical(stored$state, .datasetInfoCacheState(path))
+  ) {
+    return(NULL)
+  }
+  info <- stored$info
+  info$label <- as.character(label)
+  info$path <- as.character(path)
+  info
+}
+
+#' @keywords internal
+#' @noRd
+.datasetInfoCacheWrite <- function(path, info, state) {
+  store <- .datasetInfoCachePath(path)
+  if (is.null(store)) {
+    return(invisible(FALSE))
+  }
+  tryCatch(
+    {
+      dir.create(dirname(store), recursive = TRUE, showWarnings = FALSE)
+      staged <- tempfile("dataset-info-", tmpdir = dirname(store))
+      saveRDS(list(state = state, info = info), staged)
+      invisible(file.rename(staged, store))
+    },
+    error = function(error) invisible(FALSE),
+    warning = function(warning) invisible(FALSE)
+  )
+}
+
 .datasetCatalogFromFiles <- function(
   files,
   retain_prototypes = FALSE,
@@ -559,6 +654,18 @@
     if (!file.exists(path) || dir.exists(path)) {
       next
     }
+    retained <- isTRUE(retain_prototypes) &&
+      length(prototypes) < prototype_limit
+    if (!retained) {
+      remembered <- .datasetInfoCacheRead(path, labels[[index]])
+      if (!is.null(remembered)) {
+        catalog[[path]] <- remembered
+        next
+      }
+    }
+    ## The state before the read: a file replaced meanwhile then has another
+    ## state the next time, and is read again.
+    state <- .datasetInfoCacheState(path)
     object <- .readCerebroPayload(path)
     if (.recognizedCerebroObject(object)) {
       .crbContract()$.assertCurrentRuntimeCrb(object, path)
@@ -568,7 +675,8 @@
       labels[[index]],
       path
     )
-    if (isTRUE(retain_prototypes) && length(prototypes) < prototype_limit) {
+    .datasetInfoCacheWrite(path, catalog[[path]], state)
+    if (retained) {
       prototypes[[path]] <- object
     }
     object <- NULL
