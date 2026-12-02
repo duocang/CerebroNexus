@@ -442,8 +442,8 @@ hla_visnet <- reactive({
     }
     typing <- hla_active_typing()
     smp <- hla_ir_samples()
-    carrier <- hla_node_carrier_status(sa, typing, smp, allele)
     carrier_cnt <- hla_node_carrier_counts(sa, typing, smp, allele)
+    carrier <- hla_node_carrier_status(sa, typing, smp, allele, carrier_cnt)
   }
   hla_build_motif_visnet(
     g,

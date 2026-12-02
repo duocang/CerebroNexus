@@ -1618,11 +1618,13 @@ ir_clonal_umap_barcodes <- function(data) {
 ir_sharing_classes <- function(clone, n_clones, units, groups = NULL) {
   n_distinct <- function(values) {
     ok <- !is.na(values)
-    levels <- unique(values[ok])
-    codes <- (as.double(clone[ok]) - 1) *
+    kept_values <- values[ok]
+    kept_clone <- clone[ok]
+    levels <- unique(kept_values)
+    codes <- (as.double(kept_clone) - 1) *
       (length(levels) + 1) +
-      match(values[ok], levels)
-    tabulate(clone[ok][!duplicated(codes)], nbins = n_clones)
+      match(kept_values, levels)
+    tabulate(kept_clone[!duplicated(codes)], nbins = n_clones)
   }
   n_units <- n_distinct(units)
   if (is.null(groups)) {
@@ -1755,9 +1757,10 @@ ir_build_sharing_plot <- function(
     ir_row_values(encoded, group_by, metadata)
   }
   grouped <- !is.null(groups)
+  kept_clone <- clone[kept]
   sharing <- ir_sharing_classes(
-    clone[kept],
-    max(clone[kept]),
+    kept_clone,
+    max(kept_clone),
     as.character(units[kept]),
     if (grouped) as.character(groups[kept])
   )

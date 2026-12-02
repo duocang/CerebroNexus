@@ -153,12 +153,22 @@ hla_allele_status_by_unit <- function(
 #' @param typing Canonical HLA typing table.
 #' @param samples In-scope immune-repertoire sample names.
 #' @param allele Canonical or normalizable HLA allele.
+#' @param counts Optional [hla_node_carrier_counts()] of the same four
+#'   arguments, for a caller that needs both. Computed here when `NULL`.
 #' @return Character vector, one status per node.
 #' @keywords internal
-hla_node_carrier_status <- function(samples_all, typing, samples, allele) {
+hla_node_carrier_status <- function(
+  samples_all,
+  typing,
+  samples,
+  allele,
+  counts = NULL
+) {
   # The label is a thin function of the counts, so the two can never disagree.
   # Samples resolve to analysis units the same way the tables do.
-  counts <- hla_node_carrier_counts(samples_all, typing, samples, allele)
+  if (is.null(counts)) {
+    counts <- hla_node_carrier_counts(samples_all, typing, samples, allele)
+  }
   out <- rep("Untyped", length(samples_all))
   has_c <- counts$n_carrier > 0
   has_n <- counts$n_noncarrier > 0

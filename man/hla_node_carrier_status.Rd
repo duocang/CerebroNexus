@@ -4,7 +4,7 @@
 \alias{hla_node_carrier_status}
 \title{Per-node HLA carrier status for one allele (render-time, cache-safe)}
 \usage{
-hla_node_carrier_status(samples_all, typing, samples, allele)
+hla_node_carrier_status(samples_all, typing, samples, allele, counts = NULL)
 }
 \arguments{
 \item{samples_all}{Character vector, one entry per node: a comma-separated
@@ -15,6 +15,9 @@ sorted sample list (the `samples_all` node attribute).}
 \item{samples}{In-scope immune-repertoire sample names.}
 
 \item{allele}{Canonical or normalizable HLA allele.}
+
+\item{counts}{Optional [hla_node_carrier_counts()] of the same four
+arguments, for a caller that needs both. Computed here when `NULL`.}
 }
 \value{
 Character vector, one status per node.
