@@ -24,7 +24,7 @@ test_that("an isolated worker reopens a QS2-backed snapshot", {
   root <- withr::local_tempdir()
   source <- file.path(root, "pbmc.qs2")
   qs2::qs_save(SeuratObject::pbmc_small, source)
-  inspected <- builder_adapter_inspect(
+  inspected <- .builder_adapter_inspect(
     builder_seurat_file_adapter(source)
   )
   frozen <- .builder_snapshot_seurat_impl(

@@ -961,15 +961,6 @@ cv_build_projections <- function(
 ##   - EXTERNAL (Visium H&E): separate files configured for this exact dataset
 ##     and FOV, with an optional per-image alignment preset and explicit bounds.
 ## Returns list(name, x, y, image) or NULL.
-## The section as Linked views' compact scenes use it, without reading a cell
-## name (viewerSpatialDataByRows()); NULL when it cannot be read so, and
-## `cv_spatial_data()` names the cells. A ROI of a cell is read from the
-## metadata at its row.
-
-cv_spatial_data_by_rows <- function(crb, nm) {
-  viewerSpatialDataByRows(crb, nm)
-}
-
 ## The ROI of each cell of a section named by metadata rows (NA where the
 ## metadata has none), as spatial_metadata_facet() finds it by cell name, and
 ## the pivots the ROIs rotate about; with no ROI field, none.
@@ -1045,7 +1036,7 @@ cv_spatial_one <- function(
   by_rows = FALSE,
   roi_context = NULL
 ) {
-  ## `by_rows`: the section comes from cv_spatial_data_by_rows(), its cells
+  ## `by_rows`: the section comes from viewerSpatialDataByRows(), its cells
   ## numbered by metadata rows; no cell name is made for it, and the ROI of a
   ## cell is the metadata's at its row.
   ## `roi_context`: the section's ROI context from an earlier scene of the same
@@ -1357,7 +1348,10 @@ cv_build_spatial <- function(crb, cells, metadata = NULL, compact = FALSE) {
   built <- list()
   for (nm in sp_names) {
     sd <- if (isTRUE(compact)) {
-      cv_spatial_data_by_rows(crb, nm)
+      ## The section without reading a cell name; NULL when it cannot be read
+      ## so, and `cv_spatial_data()` names the cells. A ROI of a cell is then
+      ## read from the metadata at its row.
+      viewerSpatialDataByRows(crb, nm)
     }
     by_rows <- !is.null(sd)
     sd <- sd %||%

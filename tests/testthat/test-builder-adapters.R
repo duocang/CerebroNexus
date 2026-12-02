@@ -60,7 +60,7 @@ test_that("QS snapshots use strict reads and stable file identity", {
   root <- withr::local_tempdir()
   source <- file.path(root, "source.qs")
   qs_save(SeuratObject::pbmc_small, source, nthreads = 2L)
-  inspected <- builder_adapter_inspect(builder_seurat_file_adapter(source))
+  inspected <- .builder_adapter_inspect(builder_seurat_file_adapter(source))
   frozen <- .builder_snapshot_seurat_impl(
     inspected$object,
     file.path(root, "snapshot"),
@@ -126,13 +126,13 @@ test_that("a saved source that no longer parses is reported as changed", {
     snapshot_reusable = TRUE
   )
   expect_error(
-    builder_adapter_inspect(adapter),
+    .builder_adapter_inspect(adapter),
     "The file changed after it was saved: its MD5 no longer matches.",
     fixed = TRUE
   )
   ## Without a saved MD5 the reader's own message stays.
   expect_error(
-    builder_adapter_inspect(builder_seurat_file_adapter(path)),
+    .builder_adapter_inspect(builder_seurat_file_adapter(path)),
     "Could not read with RDS",
     fixed = TRUE
   )
@@ -175,7 +175,7 @@ test_that("a SingleCellExperiment in an RDS file is not reused as a snapshot", {
   expect_null(read$error)
   expect_true(read$converted)
   expect_s4_class(read$object, "Seurat")
-  inspected <- builder_adapter_inspect(builder_seurat_file_adapter(sce_path))
+  inspected <- .builder_adapter_inspect(builder_seurat_file_adapter(sce_path))
   ## The converted Seurat object is not the file's own serialization, so the
   ## file cannot stand in for the snapshot and its MD5 is taken instead.
   expect_null(inspected$snapshot_source)
@@ -187,7 +187,9 @@ test_that("a SingleCellExperiment in an RDS file is not reused as a snapshot", {
   seurat_path <- file.path(root, "seurat.rds")
   saveRDS(SeuratObject::pbmc_small, seurat_path)
   expect_false(builder_read_object(seurat_path)$converted)
-  inspected <- builder_adapter_inspect(builder_seurat_file_adapter(seurat_path))
+  inspected <- .builder_adapter_inspect(builder_seurat_file_adapter(
+    seurat_path
+  ))
   expect_identical(inspected$snapshot_source$serialization, "rds")
 })
 
@@ -227,7 +229,7 @@ test_that("a saved source MD5 is deferred to snapshot verification", {
       expected_md5 = paste(rep("0", 32L), collapse = ""),
       snapshot_reusable = TRUE
     )
-    inspected <- builder_adapter_inspect(wrong)
+    inspected <- .builder_adapter_inspect(wrong)
     target <- file.path(root, paste0("wrong-", format, ".snapshot"))
     expect_error(
       .builder_snapshot_seurat_impl(
@@ -254,7 +256,7 @@ test_that("snapshot planning ownership avoids a second full content digest", {
   root <- withr::local_tempdir()
   source <- file.path(root, "source.rds")
   saveRDS(SeuratObject::pbmc_small, source)
-  inspected <- builder_adapter_inspect(builder_seurat_file_adapter(source))
+  inspected <- .builder_adapter_inspect(builder_seurat_file_adapter(source))
   frozen <- .builder_snapshot_seurat_impl(
     inspected$object,
     file.path(root, "snapshot"),
@@ -295,7 +297,7 @@ test_that("plain RDS and QS2 sources become immutable snapshots without reserial
   for (format in names(writers)) {
     source <- file.path(root, paste0("source.", format))
     writers[[format]](SeuratObject::pbmc_small, source)
-    inspected <- builder_adapter_inspect(
+    inspected <- .builder_adapter_inspect(
       builder_seurat_file_adapter(source)
     )
     expect_null(inspected$snapshot_source$expected_md5)
@@ -338,7 +340,7 @@ test_that("retained snapshots reserve disk headroom before copying", {
   root <- withr::local_tempdir()
   source <- file.path(root, "source.rds")
   saveRDS(SeuratObject::pbmc_small, source)
-  inspected <- builder_adapter_inspect(
+  inspected <- .builder_adapter_inspect(
     builder_seurat_file_adapter(source)
   )
   copied <- FALSE
@@ -435,7 +437,7 @@ test_that("file adapters clear a materialized stale cache without executing it",
   path <- file.path(withr::local_tempdir(), "cached.rds")
   saveRDS(object, path)
 
-  inspected <- builder_adapter_inspect(builder_seurat_file_adapter(path))
+  inspected <- .builder_adapter_inspect(builder_seurat_file_adapter(path))
   expect_s4_class(inspected$object, "Seurat")
   expect_null(.builder_saved_cache(inspected$object))
   expect_null(inspected$snapshot_source)
@@ -471,7 +473,7 @@ test_that("file adapters reject an incomplete cache stub without executing it", 
   saveRDS(stub, stub_path)
 
   expect_error(
-    builder_adapter_inspect(builder_seurat_file_adapter(stub_path)),
+    .builder_adapter_inspect(builder_seurat_file_adapter(stub_path)),
     "incomplete SaveSeuratRds cache stub"
   )
   expect_false(file.exists(sentinel))
@@ -487,7 +489,7 @@ test_that("loaded HDF5-backed objects can be saved, adapted and snapshotted", {
   loaded <- SeuratObject::LoadSeuratRds(seurat_path)
   saveRDS(loaded, seurat_path)
 
-  inspected <- builder_adapter_inspect(
+  inspected <- .builder_adapter_inspect(
     builder_seurat_file_adapter(seurat_path)
   )
   expect_null(.builder_saved_cache(inspected$object))
@@ -510,14 +512,14 @@ test_that("adapter inputs fail closed", {
   expect_error(builder_seurat_file_adapter(tempdir()), "regular file")
   expect_error(builder_example_adapter("", SeuratObject::pbmc_small), "id")
   expect_error(builder_example_adapter("bad", list()), "Seurat")
-  expect_error(builder_adapter_inspect(list()), "adapter")
+  expect_error(.builder_adapter_inspect(list()), "adapter")
 
   path <- file.path(withr::local_tempdir(), "source.rds")
   saveRDS(SeuratObject::pbmc_small, path)
   changed_format <- builder_seurat_file_adapter(path)
   changed_format$reader$id <- "qs2"
   expect_error(
-    builder_adapter_inspect(changed_format),
+    .builder_adapter_inspect(changed_format),
     "format adapter changed"
   )
 })
@@ -529,7 +531,7 @@ test_that("file adapters reject sources replaced after adapter creation", {
   adapter <- builder_seurat_file_adapter(path)
   writeBin(charToRaw("replacement"), path)
 
-  expect_error(builder_adapter_inspect(adapter), "changed since")
+  expect_error(.builder_adapter_inspect(adapter), "changed since")
 })
 
 test_that("file adapters reject sources changed while they are read", {
@@ -538,7 +540,7 @@ test_that("file adapters reject sources changed while they are read", {
   saveRDS(SeuratObject::pbmc_small, path)
   adapter <- builder_seurat_file_adapter(path)
   original_mtime <- file.info(path)$mtime
-  adapter_env <- environment(builder_adapter_inspect)
+  adapter_env <- environment(.builder_adapter_inspect)
   original <- .builder_adapter_after_read
   assign(
     ".builder_adapter_after_read",
@@ -562,7 +564,7 @@ test_that("file adapters reject sources changed while they are read", {
     add = TRUE
   )
 
-  expect_error(builder_adapter_inspect(adapter), "changed while")
+  expect_error(.builder_adapter_inspect(adapter), "changed while")
 })
 
 test_that("registration publishes a snapshot before exposing an object", {

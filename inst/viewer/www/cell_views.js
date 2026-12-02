@@ -36,7 +36,7 @@
   // be allowed to recreate that cache entry after a switch.
   var singleViews = {};
   var singleRequests = new Set();
-  // The views this page has asked the server for, by singleRequestKey(): a
+  // The views this page has asked the server for, by singleCacheKey(): a
   // frame that came unasked (the Projection's, prepared while Data info is
   // read) is drawn from what the page kept, and asked for once when shown.
   var singleAsked = new Set();
@@ -460,7 +460,7 @@
     var api = datasetContextApi();
     if (!message || !message.id || !api || api.phase() !== 'pending' ||
         api.key(message.dataset_context) !== currentDatasetContextKey()) return;
-    singleRequests.delete(singleRequestKey(message.id, message.dataset_context));
+    singleRequests.delete(singleCacheKey(message.id, message.dataset_context));
   }
   function datasetMessageFresh(message) {
     var api = datasetContextApi();
@@ -479,9 +479,6 @@
   function singleView(id, context) {
     var cacheKey = singleCacheKey(id, context);
     return cacheKey ? singleViews[cacheKey] : null;
-  }
-  function singleRequestKey(id, context) {
-    return singleCacheKey(id, context);
   }
   var canonicalIdentity = backgrounds.canonicalIdentity;
 
@@ -13162,8 +13159,8 @@
     if (previous.render_token != null && renderToken <= previous.render_token) {
       return false;
     }
-    var unrequested = !singleRequests.has(singleRequestKey(id, context));
-    singleRequests.delete(singleRequestKey(id, context));
+    var unrequested = !singleRequests.has(singleCacheKey(id, context));
+    singleRequests.delete(singleCacheKey(id, context));
     var meta = message.meta || {};
     var data = message.data || {};
     var hover = message.hover || {};
@@ -14151,7 +14148,7 @@
       }
       var message = reuseSharedSingleProjection(decoded);
       if (!message) {
-        singleRequests.delete(singleRequestKey(decoded.id, decoded.dataset_context));
+        singleRequests.delete(singleCacheKey(decoded.id, decoded.dataset_context));
         Shiny.setInputValue('coordviews_shared_base', {}, { priority: 'event' });
         Shiny.setInputValue(decoded.id + '_render_request', {nonce:Date.now(), dataset_context:currentDatasetContext()}, {
           priority: 'event'
@@ -15441,7 +15438,7 @@
         // controls and their resource descriptors arrive in the same Shiny
         // flush. Retry as soon as the catalog is registered so the immutable
         // geometry download overlaps the remaining server preparation.
-        if (singleRequests.has(singleRequestKey(message.id, message.dataset_context))) {
+        if (singleRequests.has(singleCacheKey(message.id, message.dataset_context))) {
           prefetchRegisteredSingleResource(message.id);
           prefetchRegisteredSingleCategory(message.id);
         }
@@ -15687,7 +15684,7 @@
       // frame itself is accepted only once that context is ready.
       var phase = datasetContextApi() && datasetContextApi().phase();
       if (!context || (phase !== 'ready' && phase !== 'pending')) return false;
-      var requestKey = singleRequestKey(id, context);
+      var requestKey = singleCacheKey(id, context);
       var kept = id && singleView(id);
       // A frame the server sent before the page asked (prepared behind Data
       // info) is drawn from the page's copy. The request still goes out once:

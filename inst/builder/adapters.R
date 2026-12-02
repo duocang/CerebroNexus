@@ -609,11 +609,6 @@ builder_dataset_group_colors <- function(object, groups) {
   )
 }
 
-#' Load and inspect either a file or example adapter through one path.
-builder_adapter_inspect <- function(adapter) {
-  .builder_adapter_inspect(adapter)
-}
-
 .builder_snapshot_now <- function() Sys.time()
 
 .builder_snapshot_after_copy <- function() invisible(NULL)

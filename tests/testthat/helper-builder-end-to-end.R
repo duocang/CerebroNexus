@@ -84,7 +84,7 @@ builder_e2e_review_metadata_policy <- function(recommendation, groups) {
 }
 
 builder_e2e_entry <- function(record, caller = parent.frame()) {
-  inspected <- get("builder_adapter_inspect", caller, inherits = TRUE)(
+  inspected <- get(".builder_adapter_inspect", caller, inherits = TRUE)(
     get("builder_example_adapter", caller, inherits = TRUE)(
       record$id,
       record$make()$object
@@ -182,7 +182,7 @@ builder_e2e_invalid_content_entry <- function() {
     label = "Invalid content",
     make = function() list(object = object, format = "Built-in example")
   )
-  inspected <- get("builder_adapter_inspect", caller, inherits = TRUE)(
+  inspected <- get(".builder_adapter_inspect", caller, inherits = TRUE)(
     get("builder_example_adapter", caller, inherits = TRUE)(
       record$id,
       object

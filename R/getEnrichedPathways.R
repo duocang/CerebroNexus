@@ -149,7 +149,7 @@ getEnrichedPathways <- function(
       next
 
       ## ... input data frame doesn't contain required "gene" column
-    } else if ("gene" %in% colnames(current_marker_genes) == FALSE) {
+    } else if (!("gene" %in% colnames(current_marker_genes))) {
       .logStep(
         'Data for group `',
         current_group,
@@ -159,7 +159,7 @@ getEnrichedPathways <- function(
       next
 
       ## ... input is not a data frame
-    } else if (current_group %in% colnames(current_marker_genes) == FALSE) {
+    } else if (!(current_group %in% colnames(current_marker_genes))) {
       .logStep(
         'Cannot find column with group level information for group `',
         current_group,
@@ -199,9 +199,8 @@ getEnrichedPathways <- function(
 
         ## try max 3 times to get results from server
         attempt <- 1
-        # 'Adjusted.P.value' %in% names(data_from_enrichr) == FALSE &&
         while (
-          databases[1] %in% names(data_from_enrichr) == FALSE &&
+          !(databases[1] %in% names(data_from_enrichr)) &&
             attempt <= 3
         ) {
           ## filter marker genes table for current group level
@@ -227,8 +226,8 @@ getEnrichedPathways <- function(
         ##     'Adjusted.P.value' column is missing from first list entry
         if (
           !is.list(data_from_enrichr) ||
-            databases[1] %in% names(data_from_enrichr) == FALSE ||
-            'Adjusted.P.value' %in% colnames(data_from_enrichr[[1]]) == FALSE
+            !(databases[1] %in% names(data_from_enrichr)) ||
+            !('Adjusted.P.value' %in% colnames(data_from_enrichr[[1]]))
         ) {
           .logStep(
             'Data returned by Enrichr for subgroup `',
@@ -273,17 +272,13 @@ getEnrichedPathways <- function(
           )
 
           ## remove databases without any enriched entries
-          for (i in names(data_from_enrichr_merged)) {
-            if (is.null(data_from_enrichr_merged[[i]])) {
-              data_from_enrichr_merged[[i]] <- NULL
-            }
-          }
+          data_from_enrichr_merged <- Filter(
+            Negate(is.null),
+            data_from_enrichr_merged
+          )
 
           ## merge results from different databases
-          data_from_enrichr_merged <- do.call(rbind, data_from_enrichr_merged)
-
-          ## return results
-          return(data_from_enrichr_merged)
+          return(do.call(rbind, data_from_enrichr_merged))
         }
       }
       results <- future.apply::future_sapply(
@@ -295,11 +290,7 @@ getEnrichedPathways <- function(
       )
 
       ## remove group levels without any enriched entry in any database
-      for (i in names(results)) {
-        if (is.null(results[[i]])) {
-          results[[i]] <- NULL
-        }
-      }
+      results <- Filter(Negate(is.null), results)
 
       ## check if results for all group levels are empty
       ## ... no results for any group level

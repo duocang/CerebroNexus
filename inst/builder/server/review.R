@@ -477,7 +477,7 @@ output[["enhance-table_list"]] <- renderUI({
       records <- tables[keys]
       first <- records[[1L]]
       file_type <- first$file_type %||% toupper(tools::file_ext(filename))
-      file_size <- builder_review_human_size(first$file_size %||% NA_real_)
+      file_size <- builder_file_human_size(first$file_size %||% NA_real_)
       workbook_name <- first$workbook_name %||% filename
       tags$details(
         class = "enhance-workbook-item",

@@ -88,15 +88,6 @@
   if (identical(as.integer(size), 4L)) 4L else 8L
 }
 
-#' The cell-major matrix of a 10x HDF5 file (CSC of genes x cells, group such as
-#' "mm10" or "matrix"), as a source for `.h5adStreamWriteTENx()`.
-#' @keywords internal
-#' @noRd
-.h5adStreamFrom10x <- function(file, group) {
-  shape <- as.numeric(rhdf5::h5read(file, paste0(group, "/shape")))
-  .h5adStreamSource(file, group, n_obs = shape[[2]], n_vars = shape[[1]])
-}
-
 #' Describe the X of an h5ad file when it has to be streamed: an HDF5 CSR matrix
 #' with more non-zero values than `.h5adStreamThreshold()`. `NULL` otherwise.
 #' @keywords internal

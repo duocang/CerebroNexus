@@ -382,7 +382,7 @@ addImmuneRepertoire <- function(
     repertoire <- .dropEmptyRepertoireSamples(repertoire)
   }
 
-  if (is.null(repertoire) || length(repertoire) == 0) {
+  if (length(repertoire) == 0) {
     if (has_explicit_input) {
       object@misc$immune_repertoire <- NULL
     }

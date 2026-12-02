@@ -174,10 +174,6 @@ builder_auth_dialog_ui <- function() {
   )
 }
 
-builder_review_can_build <- function(plan) {
-  builder_review_snapshot_valid(plan)
-}
-
 builder_review_confirmation_ui <- function() {
   builder_stage_footer_ui(
     "Configuration checked",
@@ -192,10 +188,6 @@ builder_review_confirmation_ui <- function() {
       class = "btn btn-action"
     )
   )
-}
-
-builder_review_human_size <- function(bytes) {
-  builder_file_human_size(bytes)
 }
 
 builder_review_page_tone <- function(id) {
@@ -376,7 +368,7 @@ builder_review_metadata_model <- function(
 }
 
 builder_review_model <- function(plan) {
-  if (!builder_review_can_build(plan)) {
+  if (!builder_review_snapshot_valid(plan)) {
     stop("Review requires a checked configuration snapshot.", call. = FALSE)
   }
   revision <- plan$revision
@@ -575,13 +567,13 @@ builder_review_model <- function(plan) {
     output = list(
       crb_count = as.integer(length(items)),
       make_app = isTRUE(plan$make_app),
-      estimated_size = builder_review_human_size(
+      estimated_size = builder_file_human_size(
         plan$output_release$estimated_disk_bytes %||% 0
       ),
       estimated_time = runtime
     ),
     warnings = warning_values,
-    can_build = builder_review_can_build(plan)
+    can_build = builder_review_snapshot_valid(plan)
   )
 }
 

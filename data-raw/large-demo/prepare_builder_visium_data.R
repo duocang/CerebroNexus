@@ -708,7 +708,7 @@ prepareBuilderVisiumDemoData <- function(id, cache_dir = NULL) {
 ## the CRB and its Viewer App into `work`. Returns the App's directory.
 .viewerVisiumBuildApp <- function(runtime, rds, name, ticked, work) {
   build <- function() {
-    inspected <- builder_adapter_inspect(builder_seurat_file_adapter(rds))
+    inspected <- .builder_adapter_inspect(builder_seurat_file_adapter(rds))
     profile <- inspected$legacy_profile
     settings <- builder_default_settings(
       profile,

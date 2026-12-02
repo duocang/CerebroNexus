@@ -195,7 +195,7 @@ exportFromSCE <- function(
   )
 
   ## check if provided assay exists
-  if ((assay %in% names(SummarizedExperiment::assays(object)) == FALSE)) {
+  if (!(assay %in% names(SummarizedExperiment::assays(object)))) {
     stop(
       glue::glue(
         'Specified assay `{assay}` could not be found in provided SCE object.'

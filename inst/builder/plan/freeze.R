@@ -62,9 +62,7 @@
   evidence <- existing$evidence %||% list()
   normalized <- evidence$normalized %||% list()
   merged_tables <- normalized$tables %||% list()
-  for (label in labels) {
-    merged_tables[[label]] <- list()
-  }
+  merged_tables[labels] <- list(list())
   normalized$tables <- merged_tables
   normalized$plots <- normalized$plots %||% list()
   diagnostics <- existing$diagnostics %||% list()

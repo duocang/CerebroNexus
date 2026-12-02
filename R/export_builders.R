@@ -280,8 +280,9 @@
     .logStep(log)
   }
   for (method in names(tables)) {
-    for (j in seq_along(tables[[method]])) {
-      if (is.list(tables[[method]][j])) {
+    ## `[` keeps the container, so this holds for every entry or for none.
+    if (is.list(tables[[method]])) {
+      for (j in seq_along(tables[[method]])) {
         group <- names(tables[[method]])[j]
         if (is.null(groups) || group %in% groups) {
           add(method, group, tables[[method]][[group]])

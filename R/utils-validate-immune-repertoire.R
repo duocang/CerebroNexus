@@ -250,7 +250,7 @@
     cell_barcodes = cell_barcodes,
     source_label = source_label
   )
-  if (is.null(data) || length(data) == 0L) {
+  if (length(data) == 0L) {
     return(data)
   }
 
