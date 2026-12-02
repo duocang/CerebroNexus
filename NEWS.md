@@ -1,3 +1,12 @@
+# CerebroNexus 8.5.16
+
+- **Gene ID conversion converts a pasted list.** Paste gene symbols or IDs (one per line, or separated by commas or spaces) and each is matched by symbol in any case, Ensembl ID, Gencode ID with or without version, or Havana ID; terms without a match are listed, and the result can be copied or downloaded. The organism now follows the data set instead of always starting on mouse. Genes the data set has are marked in both tables, can be shown alone, and their symbols open them in the Gene expression tab. The page has the same heading and toolbar as the others, denser rows, and IDs in a monospace face.
+- **The composition card follows Colour by.** It used to count cell types whenever the data set had them, so a plot coloured by cluster showed a card by cell type. It now counts the groups the plot is coloured by, falling back to cell type, on every page and in Linked views. The card also has a strip showing the whole selection at once, a quieter header, and keeps its title, count and strip when collapsed.
+- **Marker genes' overview fills its space and labels its axes.** The volcano plot names its fold-change and adjusted p-value axes, and the summary sits beside it instead of leaving half the panel empty.
+- **Colour management is compact.** One line per level with a small swatch and its hex code, a strip with each group's whole palette (near colours stand out side by side), long groups scrolling inside their card, and cards packed in columns.
+- **Motion is consistent.** Transitions share one set of durations and easings. Panels settle into a new layout instead of jumping when Split by or Columns changes, controls that appear or disappear ease in and out, nested tabs and legends fade in, and the sidebar slides without the pictures of Linked views flickering. Reduced-motion settings are respected.
+- **Dropdowns are as wide as their longest option**, from 140 px, and gene selectors as wide as what they show. Cross-view highlight and Sync zoom are dropdowns, labels in Linked views match other pages, Panel shape and Clonal layout are light segmented controls, and the loading card no longer shows a second progress bar in the corner.
+
 # CerebroNexus 8.5.15
 
 - **A hung test shard fails after 30 minutes instead of six hours.** Twice in
