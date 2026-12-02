@@ -70,14 +70,16 @@ boxTitle <- function(title) {
 ## Stored-result pages share a stable frame; only their demanded content is
 ## dynamic. This does not gate rendering or read any dataset contents.
 ## `overview_id` adds an output above the result; `aside` is static UI shown
-## beside it (Marker genes' gene panel). Without them the frame is unchanged.
+## beside it (Marker genes' gene panel). `actions` is static UI at the right
+## of the heading. Without them the frame is unchanged.
 cerebroResultPage <- function(
   title,
   controls_id,
   result_id,
   info_id,
   overview_id = NULL,
-  aside = NULL
+  aside = NULL,
+  actions = NULL
 ) {
   result <- uiOutput(result_id, class = "cerebro-result-slot")
   if (!is.null(aside)) {
@@ -95,7 +97,11 @@ cerebroResultPage <- function(
     result
   )
   tagList(
-    div(class = "cerebro-viz-page-heading", h1(title)),
+    div(
+      class = "cerebro-viz-page-heading",
+      h1(title),
+      if (!is.null(actions)) div(class = "cerebro-page-actions", actions)
+    ),
     uiOutput(
       controls_id,
       class = "cerebro-result-controls cerebro-viz-toolbar"

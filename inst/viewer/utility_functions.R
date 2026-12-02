@@ -6205,16 +6205,28 @@ cerebroRegisterInfo <- function(input, input_id, info) {
 
 ## Help for the "Automatically format numbers" and "Highlight values with
 ## colours" switches of the prettified tables; ends every table info box.
-cerebroTableOptionsHelp <- function() {
-  "
-    <b>Automatically format numbers</b><br>
+## short_labels names them as cerebroResultTableControls() labels them.
+cerebroTableOptionsHelp <- function(short_labels = FALSE) {
+  labels <- if (isTRUE(short_labels)) {
+    c("Auto number format", "Highlight values")
+  } else {
+    c("Automatically format numbers", "Highlight values with colours")
+  }
+  paste0(
+    "
+    <b>",
+    labels[[1L]],
+    "</b><br>
     When active, columns in the table that contain different types of numeric values will be formatted based on what they <u>seem</u> to be. The algorithm will look for integers (no decimal values), percentages, p-values, log-fold changes and apply different formatting schemes to each of them. Importantly, this process does that always work perfectly. If it fails and hinders working with the table, automatic formatting can be deactivated.<br>
     <em>This feature does not work on columns that contain 'NA' values.</em><br>
-    <b>Highlight values with colours</b><br>
+    <b>",
+    labels[[2L]],
+    "</b><br>
     Similar to the automatic formatting option, when active, CerebroNexus will look for known columns in the table (those that contain grouping variables), try to interpret column content, and use colours and other stylistic elements to facilitate quick interpretation of the values. If you prefer the table without colours and/or the identification does not work properly, you can simply deactivate this feature.<br>
     <em>This feature does not work on columns that contain 'NA' values.</em><br>
     <br>
     <em>Columns can be re-ordered by dragging their respective header.</em>"
+  )
 }
 
 cerebroSelectedCellsTableInfo <- function() {
@@ -6512,23 +6524,24 @@ cerebroResultTableControls <- function(prefix, results_df, grouped) {
   shiny::fluidRow(
     shiny::column(
       12,
+      class = "cn-result-switches",
       shinyWidgets::materialSwitch(
         inputId = paste0(prefix, "_table_filter_switch"),
-        label = "Show results for all subgroups (no pre-filtering):",
+        label = "All subgroups (no pre-filtering)",
         value = cerebroResultTableDefaults$show_all,
         status = "primary",
         inline = TRUE
       ),
       shinyWidgets::materialSwitch(
         inputId = paste0(prefix, "_table_number_formatting"),
-        label = "Automatically format numbers:",
+        label = "Auto number format",
         value = cerebroResultTableDefaults$number_formatting,
         status = "primary",
         inline = TRUE
       ),
       shinyWidgets::materialSwitch(
         inputId = paste0(prefix, "_table_color_highlighting"),
-        label = "Highlight values with colours:",
+        label = "Highlight values",
         value = cerebroResultTableDefaults$color_highlighting,
         status = "primary",
         inline = TRUE
