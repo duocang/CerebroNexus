@@ -177,17 +177,33 @@
     return(substring(whole, starts + 1, stops))
   }
   raw_bytes <- as.raw(bytes)
-  out <- vapply(
-    seq_len(n),
-    function(i) {
-      if (stops[[i]] > starts[[i]]) {
-        rawToChar(raw_bytes[(starts[[i]] + 1):stops[[i]]])
-      } else {
-        ""
-      }
-    },
-    character(1)
-  )
+  decode <- function(items) {
+    vapply(
+      items,
+      function(i) {
+        if (stops[[i]] > starts[[i]]) {
+          rawToChar(raw_bytes[(starts[[i]] + 1):stops[[i]]])
+        } else {
+          ""
+        }
+      },
+      character(1)
+    )
+  }
+  high <- bytes >= 128L
+  if (any(bytes == 0L)) {
+    out <- decode(seq_len(n))
+  } else {
+    ## Only the strings holding a non-ASCII byte are decoded one at a time; the
+    ## rest are cut by position from a copy whose non-ASCII bytes are masked,
+    ## so that a byte is still a character.
+    masked <- raw_bytes
+    masked[high] <- as.raw(120L)
+    out <- substring(rawToChar(masked), starts + 1, stops)
+    seen <- c(0L, cumsum(high))
+    mixed <- which(stops > starts & seen[stops + 1L] > seen[starts + 1L])
+    out[mixed] <- decode(mixed)
+  }
   Encoding(out) <- "UTF-8"
   out
 }

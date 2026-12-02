@@ -298,6 +298,24 @@
       endian = endian
     )
     codes <- matrix(codes, nrow = width)
+    ## Each item runs up to its first zero. The code points of all items are
+    ## converted in one go and joined a position at a time; an item holding a
+    ## code point that cannot be read is left to the loop below.
+    kept <- matrix(FALSE, nrow = width, ncol = n)
+    running <- rep(TRUE, n)
+    for (row in seq_len(width)) {
+      running <- running & (is.na(codes[row, ]) | codes[row, ] != 0L)
+      kept[row, ] <- running
+    }
+    letters <- intToUtf8(codes[kept], multiple = TRUE)
+    if (!anyNA(letters)) {
+      pieces <- matrix("", nrow = width, ncol = n)
+      pieces[kept] <- letters
+      return(do.call(
+        paste0,
+        lapply(seq_len(width), function(row) pieces[row, ])
+      ))
+    }
     return(vapply(
       seq_len(n),
       function(i) {

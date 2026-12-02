@@ -200,11 +200,7 @@ hla_build_motif_visnet <- function(
   node_color[is.na(node_color)] <- "grey70"
 
   # Variable-residue label (letters at the consensus 'x' positions).
-  node_label <- vapply(
-    seq_len(n),
-    function(i) hla_motif_variable_aa(cdr3[i], consensus[i]),
-    character(1)
-  )
+  node_label <- hla_motif_variable_aa_all(cdr3, consensus)
 
   deg <- if (snapshot) graph$degree else igraph::degree(graph)
   total_cells <- if (snapshot) {

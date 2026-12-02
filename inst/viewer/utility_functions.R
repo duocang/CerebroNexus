@@ -1495,13 +1495,16 @@ viewerExpressionValues <- function(data_set, cells, genes) {
     match(cells, cell_names)
   }
 
-  values <- lapply(genes, function(gene) {
-    row_index <- match(gene, gene_names)
-    if (is.na(row_index)) {
-      return(NULL)
-    }
-    as.numeric(expression_matrix[row_index, cell_index, drop = TRUE])
-  })
+  ## The found genes are cut out of the matrix once, not one row at a time.
+  row_index <- match(genes, gene_names)
+  found <- which(!is.na(row_index))
+  block <- if (length(found)) {
+    as.matrix(expression_matrix[row_index[found], cell_index, drop = FALSE])
+  }
+  values <- vector("list", length(genes))
+  for (i in seq_along(found)) {
+    values[[found[[i]]]] <- as.numeric(block[i, ])
+  }
   names(values) <- genes
   values[!vapply(values, is.null, logical(1))]
 }
