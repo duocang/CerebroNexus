@@ -98,6 +98,7 @@ trajectory_table_resource <- reactive({
   }
   codes <- match(as.character(state[keep]), levels) - 1L
   codes[is.na(codes)] <- -1L
+  kept_cells <- sum(keep)
   directory <- file.path(tempdir(), "cerebro-trajectory-table")
   dir.create(directory, showWarnings = FALSE, recursive = TRUE)
   file <- file.path(
@@ -107,7 +108,7 @@ trajectory_table_resource <- reactive({
         viewerDatasetIdentity(),
         trajectory_selected_method(),
         trajectory_selected_name(),
-        sum(keep)
+        kept_cells
       )),
       ".bin"
     )
@@ -139,7 +140,7 @@ trajectory_table_resource <- reactive({
       "/",
       basename(file)
     ),
-    cells = sum(keep),
+    cells = kept_cells,
     state_levels = I(as.character(levels))
   )
 })

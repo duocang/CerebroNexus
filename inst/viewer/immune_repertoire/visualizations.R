@@ -461,9 +461,10 @@ ir_umap_grouped_data <- function(df, group_by) {
     !is.na(group_levels) & nzchar(group_levels) & group_levels %in% group_values
   ]
   df$.umap_group <- factor(group_values, levels = group_levels)
-  ungrouped <- sum(is.na(df$.umap_group))
+  no_group <- is.na(df$.umap_group)
+  ungrouped <- sum(no_group)
   if (ungrouped > 0L) {
-    df <- df[!is.na(df$.umap_group), , drop = FALSE]
+    df <- df[!no_group, , drop = FALSE]
   }
   if (nrow(df) == 0) {
     return(NULL)
@@ -608,17 +609,18 @@ ir_clonal_umap_panels <- function(df) {
   label[is.na(label)] <- "Other cells"
   x <- as.numeric(df$x[order_rows])
   y <- as.numeric(df$y[order_rows])
+  has_other <- any(label == "Other cells")
   levels <- c(
-    if (any(label == "Other cells")) "Other cells",
+    if (has_other) "Other cells",
     intersect(IR_CLONE_LABELS, label)
   )
   colors <- c(
-    if (any(label == "Other cells")) "#D9D9D9",
+    if (has_other) "#D9D9D9",
     unname(IR_EXPANSION_COLORS[setdiff(levels, "Other cells")])
   )
   pad <- function(values) {
-    span <- diff(range(values, na.rm = TRUE))
-    range(values, na.rm = TRUE) + c(-1, 1) * max(span, 1e-6) * 0.04
+    limits <- range(values, na.rm = TRUE)
+    limits + c(-1, 1) * max(diff(limits), 1e-6) * 0.04
   }
   x_range <- pad(x)
   y_range <- pad(y)
@@ -891,18 +893,19 @@ observe(
       deferred_aux <- function() {
         rows <- ir_clonal_frame_rows(frame_resource)
         req(!is.null(rows))
-        names_resource <- viewerCellNamesResourceFor(rows + 1L)
+        cell_rows <- rows + 1L
+        names_resource <- viewerCellNamesResourceFor(cell_rows)
         aux <- cerebroCellViewDeferredAux(
           selection_rows = seq_along(rows),
           cell_barcodes = if (is.null(names_resource)) {
             barcodes <- ir_clonal_umap_barcodes(data.frame(
-              cell_index = rows + 1L
+              cell_index = cell_rows
             ))
             req(length(barcodes) == length(rows))
             barcodes
           },
           names_resource = names_resource,
-          cell_rows = rows + 1L,
+          cell_rows = cell_rows,
           ## The browser holds these rows as the frame's subset.
           frame_rows = rows
         )
@@ -1999,8 +2002,10 @@ ir_diversity_plotly <- function(
   levels <- levels(table[[x_col]])
   value <- as.numeric(table[["value"]])
   position <- as.integer(table[[x_col]])
+  has_value <- !is.na(value)
+  drawable <- has_value & !is.na(position)
   boxes <- lapply(seq_along(levels), function(i) {
-    v <- value[position == i & !is.na(value)]
+    v <- value[position == i & has_value]
     if (!length(v)) {
       return(NULL)
     }
@@ -2036,7 +2041,7 @@ ir_diversity_plotly <- function(
   groups <- as.character(table[[group_col]])
   point_traces <- Map(
     function(group, colour) {
-      index <- which(groups == group & !is.na(value) & !is.na(position))
+      index <- which(groups == group & drawable)
       list(
         type = "scatter",
         mode = "markers",

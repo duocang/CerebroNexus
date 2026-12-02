@@ -232,30 +232,31 @@ observeEvent(
   ignoreNULL = FALSE
 )
 
-## A column of the segments of the selected motifs (see hla_cells_for_node_keys()).
-hla_selected_column <- function(column = "barcode") {
-  selected <- hla_selected_node_keys()
-  if (!length(selected)) {
-    return(if (identical(column, "barcode")) character(0))
-  }
-  hla_cells_for_node_keys(
-    hla_scoped_segments(),
-    intersect(selected, hla_graph_node_keys(hla_motif_graph())),
-    by_v = isTRUE(hla_param("hla_by_v", hla_by_v_default())),
-    column = column
-  )
-}
-
 ## The selected cells by canonical row, so their summaries read the first-frame
 ## metadata: the Viewer Pack's segments carry the rows (checked against the
 ## data set's cell order); older packs match the cell names once.
 hla_selected_rows <- reactive({
-  cells <- hla_selected_column()
+  selected <- hla_selected_node_keys()
+  if (!length(selected)) {
+    return(character(0))
+  }
+  ## The segments of the selected motifs are found once for both columns.
+  segments <- hla_scoped_segments()
+  node_keys <- intersect(selected, hla_graph_node_keys(hla_motif_graph()))
+  by_v <- isTRUE(hla_param("hla_by_v", hla_by_v_default()))
+  in_keys <- hla_segments_in_node_keys(segments, node_keys, by_v)
+  cells <- hla_cells_for_node_keys(segments, node_keys, by_v, in_keys = in_keys)
   if (!length(cells)) {
     return(cells)
   }
   rows <- if (!is.null(viewerPackCurrent())) {
-    hla_selected_column("cell_index")
+    hla_cells_for_node_keys(
+      segments,
+      node_keys,
+      by_v,
+      column = "cell_index",
+      in_keys = in_keys
+    )
   }
   if (length(rows)) {
     return(data.frame(row = sort(as.integer(rows))))

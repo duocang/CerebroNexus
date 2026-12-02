@@ -3417,13 +3417,10 @@ countTableAB <- function(table, groupA, groupB) {
     }
   }
   encode <- function(values) {
-    raw <- if (is.factor(values) || is.character(values)) {
-      NULL
-    } else {
-      sort(unique(values))
-    }
+    sorted <- if (!is.factor(values)) sort(unique(values))
+    raw <- if (is.character(values)) NULL else sorted
     if (!is.factor(values)) {
-      values <- factor(values, levels = sort(unique(values)), exclude = NULL)
+      values <- factor(values, levels = sorted, exclude = NULL)
     }
     codes <- as.integer(values)
     labels <- levels(values)
@@ -3601,9 +3598,10 @@ assignColorsToGroups <- function(table, grouping_variable) {
       ## ... characters
     } else if (is.character(table[[grouping_variable]])) {
       ## get unique values and assign colors
+      values <- unique(table[[grouping_variable]])
       colors_for_groups <- setNames(
-        cerebro_group_colors(length(unique(table[[grouping_variable]]))),
-        unique(table[[grouping_variable]])
+        cerebro_group_colors(length(values)),
+        values
       )
     }
 

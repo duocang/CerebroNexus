@@ -133,14 +133,11 @@ cv_clone_per_cell <- function(ir, cells, receptor = NULL) {
     if (!nrow(df)) {
       return(NULL)
     }
+    clone <- as.character(df[[clone_col]])
     list(
       barcode = as.character(df$barcode),
-      clone = as.character(df[[clone_col]]),
-      CTaa = if ("CTaa" %in% names(df)) {
-        as.character(df$CTaa)
-      } else {
-        as.character(df[[clone_col]])
-      }
+      clone = clone,
+      CTaa = if ("CTaa" %in% names(df)) as.character(df$CTaa) else clone
     )
   })
   ## Plain vectors joined once instead of rbind() of per-sample data frames.
@@ -1489,11 +1486,13 @@ cv_build_trekker <- function(crb, cells) {
   if (!any(!is.na(tk_idx))) {
     return(NULL)
   }
+  positioned_x <- as.numeric(tk$x)[tk_idx]
+  positioned_y <- as.numeric(tk$y)[tk_idx]
   space <- cv_space(
     "trekker",
     "Physical (Trekker)",
-    round(as.numeric(tk$x)[tk_idx], 2),
-    round(as.numeric(tk$y)[tk_idx], 2)
+    round(positioned_x, 2),
+    round(positioned_y, 2)
   )
   alignment <- tk[["histology_alignment", exact = TRUE]]
   appearance <- cv_alignment_appearance(alignment)
@@ -1506,8 +1505,6 @@ cv_build_trekker <- function(crb, cells) {
       !is.na(histology) &&
       nzchar(histology)
   ) {
-    positioned_x <- as.numeric(tk$x)[tk_idx]
-    positioned_y <- as.numeric(tk$y)[tk_idx]
     xr <- suppressWarnings(range(positioned_x, na.rm = TRUE))
     yr <- suppressWarnings(range(positioned_y, na.rm = TRUE))
     if (!all(is.finite(xr)) || diff(xr) <= 0) {
