@@ -533,6 +533,10 @@
     return(rep("", n))
   }
   count <- readBin(bytes[1:4], "integer", size = 4L, endian = "little")
+  fast <- .zarrVlenAsciiStrings(bytes, count)
+  if (!is.null(fast)) {
+    return(fast)
+  }
   result <- character(count)
   position <- 5L
   for (i in seq_len(count)) {
@@ -550,6 +554,54 @@
   }
   Encoding(result) <- "UTF-8"
   result
+}
+
+#' The same strings when every one of them is plain ASCII: the lengths are read
+#' with integer arithmetic and the text is cut by position in one go, instead
+#' of a `readBin()` and a `rawToChar()` per item. `NULL` for anything else
+#' (non-ASCII text, an embedded NUL, a buffer that ends early), which
+#' [.zarrVlenStrings()] then decodes one item at a time.
+#' @keywords internal
+#' @noRd
+.zarrVlenAsciiStrings <- function(bytes, count) {
+  if (is.na(count) || count < 1L) {
+    return(NULL)
+  }
+  values <- as.integer(bytes)
+  total <- length(values)
+  sizes <- integer(count)
+  starts <- integer(count)
+  position <- 5L
+  for (i in seq_len(count)) {
+    if (position + 3L > total) {
+      return(NULL)
+    }
+    ## A length of 2^24 or more does not fit this arithmetic; no item of an
+    ## in-memory chunk is that long.
+    if (values[[position + 3L]] != 0L) {
+      return(NULL)
+    }
+    size <- values[[position]] +
+      values[[position + 1L]] * 256L +
+      values[[position + 2L]] * 65536L
+    position <- position + 4L
+    starts[[i]] <- position
+    sizes[[i]] <- size
+    position <- position + size
+  }
+  if (position - 1L > total) {
+    return(NULL)
+  }
+  text <- sizes > 0L
+  if (!any(text)) {
+    return(character(count))
+  }
+  payload <- bytes[sequence(sizes[text], starts[text])]
+  if (any(payload == as.raw(0L) | payload >= as.raw(128L))) {
+    return(NULL)
+  }
+  stops <- cumsum(sizes)
+  substring(rawToChar(payload), stops - sizes + 1L, stops)
 }
 
 .zarrBytesToVector <- function(bytes, dtype, endian, n) {

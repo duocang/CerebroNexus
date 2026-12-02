@@ -999,6 +999,16 @@ cv_roi_values_by_rows <- function(metadata, coordinates) {
   if (is.null(roi)) character() else unique(roi[!is.na(roi)])
 }
 
+## The ROI of every cell of a section and the pivot of every ROI. It is the
+## same for the section's overview and for each of its ROI scenes.
+cv_section_roi_context <- function(coordinates, metadata, rotation, by_rows) {
+  if (by_rows) {
+    cv_roi_context_by_rows(coordinates, metadata, rotation)
+  } else {
+    spatial_roi_transform_context(coordinates, metadata, degrees = rotation)
+  }
+}
+
 cv_spatial_data <- function(crb, nm) {
   ## Rows a thin CRB stores as metadata rows get the Pack's cell names first.
   viewerPackRestoreSpatialNames(
@@ -1032,11 +1042,14 @@ cv_spatial_one <- function(
   metadata = NULL,
   spatial_data = NULL,
   compact = FALSE,
-  by_rows = FALSE
+  by_rows = FALSE,
+  roi_context = NULL
 ) {
   ## `by_rows`: the section comes from cv_spatial_data_by_rows(), its cells
   ## numbered by metadata rows; no cell name is made for it, and the ROI of a
   ## cell is the metadata's at its row.
+  ## `roi_context`: the section's ROI context from an earlier scene of the same
+  ## section; it does not depend on `roi_value`, so the ROI scenes share it.
   by_rows <- isTRUE(by_rows) && isTRUE(compact)
   sd <- tryCatch(
     spatial_data %||% cv_spatial_data(crb, nm),
@@ -1052,11 +1065,8 @@ cv_spatial_one <- function(
   if (is.null(metadata)) {
     metadata <- tryCatch(crb$getMetaData(), error = function(error) NULL)
   }
-  context <- if (by_rows) {
-    cv_roi_context_by_rows(co, metadata, rotation)
-  } else {
-    spatial_roi_transform_context(co, metadata, degrees = rotation)
-  }
+  context <- roi_context %||%
+    cv_section_roi_context(co, metadata, rotation, by_rows)
   rois <- unique(as.character(context$roi_by_cell))
   rois <- rois[!is.na(rois) & nzchar(rois)]
   ## A single-ROI FOV has the same default scene as Spatial's single-ROI view.
@@ -1379,6 +1389,17 @@ cv_build_spatial <- function(crb, cells, metadata = NULL, compact = FALSE) {
       )$values
     }
     if (length(rois) > 1L) {
+      ## One context for all the ROI scenes: building it scans the section.
+      roi_context <- cv_section_roi_context(
+        sd$coordinates,
+        metadata,
+        spatialPlotRotation(
+          if (exists("Cerebro.options")) Cerebro.options else NULL,
+          cv_selected_dataset_name(),
+          nm
+        ),
+        by_rows
+      )
       for (roi in rois) {
         scene <- cv_spatial_one(
           crb,
@@ -1389,7 +1410,8 @@ cv_build_spatial <- function(crb, cells, metadata = NULL, compact = FALSE) {
           metadata,
           sd,
           compact = compact,
-          by_rows = by_rows
+          by_rows = by_rows,
+          roi_context = roi_context
         )
         if (is.null(scene)) {
           next

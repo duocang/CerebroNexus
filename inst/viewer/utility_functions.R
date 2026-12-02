@@ -596,13 +596,13 @@ spatialRoiPivots <- function(coordinates, roi_values, degrees = 0) {
   if (is.null(coordinates) || length(roi_values) != nrow(coordinates)) {
     return(list())
   }
-  ## Convert once; every ROI below compares against the same strings.
   roi_chr <- as.character(roi_values)
-  roi_ok <- !is.na(roi_values)
   rois <- unique(roi_chr)
   rois <- rois[!is.na(rois) & nzchar(rois)]
-  pivots <- lapply(rois, function(roi) {
-    selected <- roi_ok & roi_chr == roi
+  ## Rows are dealt to their ROI once instead of being compared once per ROI;
+  ## a row with no ROI belongs to none.
+  rows_by_roi <- split(seq_along(roi_chr), factor(roi_chr, levels = rois))
+  pivots <- lapply(unname(rows_by_roi), function(selected) {
     ## Index columns explicitly: vapply over a matrix iterates its cells.
     block <- coordinates[selected, 1:2, drop = FALSE]
     pivot <- vapply(

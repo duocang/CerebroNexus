@@ -812,10 +812,11 @@ ir_compare_table <- function(
   present_ids <- unique(ids)
   local <- match(ids, present_ids)
   rank_of <- if (is.null(clone_rank)) present_ids else clone_rank[present_ids]
-  rows <- lapply(seq_along(units), function(k) {
-    n <- tabulate(local[unit == k], nbins = length(present_ids))
-    clone <- which(n > 0L)
-    value <- n[clone]
+  ## Rows are dealt to their units once; each unit then counts its own clones.
+  by_unit <- split(local, factor(unit, levels = seq_along(units)))
+  rows <- lapply(unname(by_unit), function(unit_clones) {
+    clone <- sort(unique(unit_clones))
+    value <- tabulate(match(unit_clones, clone), nbins = length(clone))
     if (isTRUE(proportion)) {
       value <- value / sum(value)
     }

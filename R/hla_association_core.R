@@ -197,14 +197,17 @@ hla_node_carrier_counts <- function(samples_all, typing, samples, allele) {
   if (n == 0) {
     return(empty[0, , drop = FALSE])
   }
+  unit_map <- NULL
   status <- tryCatch(
-    hla_allele_status_by_unit(typing, samples, allele),
+    {
+      unit_map <- hla_analysis_unit_map(typing, samples)
+      hla_allele_status_by_unit(typing, samples, allele, unit_map = unit_map)
+    },
     error = function(e) NULL
   )
   if (is.null(status) || nrow(status) == 0) {
     return(empty)
   }
-  unit_map <- hla_analysis_unit_map(typing, samples)
   sample_to_unit <- stats::setNames(unit_map$analysis_unit, unit_map$sample)
   unit_status <- stats::setNames(status$hla_status, status$analysis_unit)
 
@@ -363,7 +366,12 @@ hla_unit_allele_matrix <- function(typing, samples) {
   }
   alleles <- sort(unique(typing$allele[typing$sample %in% unit_map$sample]))
   for (allele in alleles) {
-    status <- hla_allele_status_by_unit(typing, samples, allele)
+    status <- hla_allele_status_by_unit(
+      typing,
+      samples,
+      allele,
+      unit_map = unit_map
+    )
     values <- c("carrier" = 1L, "non-carrier" = 0L, "untyped" = NA_integer_)
     out[[allele]] <- unname(values[
       status$hla_status[match(out$analysis_unit, status$analysis_unit)]
