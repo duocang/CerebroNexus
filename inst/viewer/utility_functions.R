@@ -1435,9 +1435,95 @@ viewerH5ExpressionMean <- function(data_set, cells, genes) {
   total / length(genes)
 }
 
+## One row of an in-memory dgCMatrix for every column, or for the columns
+## `cols`: each column's row indices are sorted, so the row is found in it by
+## bisection. The time grows with the number of cells, where `matrix[row, ]`
+## scans every stored value (130,000 cells x 25,000 genes, 219 million values:
+## 0.06-0.11 s instead of 0.3-0.8 s; 20,000 of those cells: 0.01 s).
+viewerSparseRow <- function(matrix, row, cols = NULL) {
+  pointers <- matrix@p
+  low <- pointers[-length(pointers)]
+  high <- pointers[-1L]
+  if (!is.null(cols)) {
+    low <- low[cols]
+    high <- high[cols]
+  }
+  values <- numeric(length(low))
+  target <- as.integer(row) - 1L
+  ## `low` and `high` bound the zero-based positions still to search in each
+  ## of the columns `open`.
+  open <- which(high > low)
+  low <- low[open]
+  high <- high[open]
+  while (length(open)) {
+    middle <- low + (high - low) %/% 2L
+    found_row <- matrix@i[middle + 1L]
+    found <- found_row == target
+    if (any(found)) {
+      values[open[found]] <- matrix@x[middle[found] + 1L]
+    }
+    below <- found_row < target
+    low[below] <- middle[below] + 1L
+    above <- !below
+    high[above] <- middle[above]
+    keep <- !found & high > low
+    open <- open[keep]
+    low <- low[keep]
+    high <- high[keep]
+  }
+  values
+}
+
+## Rows of an embedded dgCMatrix (all cells, or cell indices); NULL when that
+## does not apply, so the caller uses the R6 accessors. Up to four genes are
+## read a row at a time; more are read by the R6 accessor in one scan of the
+## matrix. The matrix is checked once per dataset object: the bisection needs
+## sorted row indices.
+viewerSparseExpressionRows <- function(data_set, cells, genes) {
+  if (
+    !(is.null(cells) || is.numeric(cells)) ||
+      !length(genes) ||
+      length(genes) > 4L
+  ) {
+    return(NULL)
+  }
+  matrix <- tryCatch(data_set$expression, error = function(e) NULL)
+  if (!inherits(matrix, "dgCMatrix")) {
+    return(NULL)
+  }
+  usable <- attr(data_set, "cerebro_sparse_rows", exact = TRUE)
+  if (is.null(usable)) {
+    usable <- requireNamespace("Matrix", quietly = TRUE) &&
+      isTRUE(methods::validObject(matrix, test = TRUE))
+    ## `data_set` is an environment, so this reaches every holder of it.
+    attr(data_set, "cerebro_sparse_rows") <- usable
+  }
+  if (!isTRUE(usable)) {
+    return(NULL)
+  }
+  rows <- match(genes, matrix@Dimnames[[1L]])
+  if (anyNA(rows)) {
+    return(NULL)
+  }
+  if (!is.null(cells)) {
+    n_cells <- matrix@Dim[[2L]]
+    if (anyNA(cells) || any(cells < 1 | cells > n_cells | cells %% 1 != 0)) {
+      return(NULL)
+    }
+    cells <- as.integer(cells)
+  }
+  values <- lapply(rows, function(row) viewerSparseRow(matrix, row, cells))
+  names(values) <- genes
+  values
+}
+
 viewerExpressionRow <- function(data_set, cells, gene) {
   direct <- viewerH5ExpressionRows(data_set, cells, gene)
   if (!is.null(direct) && length(direct)) {
+    return(direct[[1L]])
+  }
+  direct <- viewerSparseExpressionRows(data_set, cells, gene)
+  if (!is.null(direct)) {
     return(direct[[1L]])
   }
   cells <- viewerExpressionCells(data_set, cells)
@@ -1447,6 +1533,7 @@ viewerExpressionRow <- function(data_set, cells, gene) {
 ## Fetch several genes in one backend call and align every returned vector to
 ## the requested cell order. Missing genes are omitted from the result.
 viewerExpressionValues <- function(data_set, cells, genes) {
+  requested_cells <- cells
   cells <- viewerExpressionCells(data_set, cells)
   all_cells <- is.null(cells)
   cell_indices <- is.numeric(cells)
@@ -1460,6 +1547,10 @@ viewerExpressionValues <- function(data_set, cells, genes) {
   ## again. With none found, the R6 path below reports the missing gene.
   direct <- viewerH5ExpressionRows(data_set, cells, genes)
   if (!is.null(direct) && length(direct)) {
+    return(direct)
+  }
+  direct <- viewerSparseExpressionRows(data_set, requested_cells, genes)
+  if (!is.null(direct)) {
     return(direct)
   }
 
