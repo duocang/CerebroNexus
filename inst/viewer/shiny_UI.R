@@ -113,6 +113,21 @@ cerebroResultPage <- function(
   )
 }
 
+## Heading button that shows the page `target` (its tab pane's id) in full
+## screen; www/result-page.js toggles it, keeps its icon and aria-pressed in
+## step and hides it where the browser has no full screen.
+cerebroFullscreenButton <- function(target) {
+  tags$button(
+    type = "button",
+    class = "btn btn-default cn-result-fullscreen",
+    title = "Full screen",
+    `aria-label` = "Full screen",
+    `aria-pressed` = "false",
+    `data-cerebro-fullscreen` = target,
+    icon("expand")
+  )
+}
+
 cerebroSettingsButton <- function(id, target) {
   tags$button(
     type = "button",

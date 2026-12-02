@@ -210,6 +210,46 @@ output[["most_expressed_genes_filter_subgroups_UI"]] <- renderUI({
 ##----------------------------------------------------------------------------##
 ## Table with results.
 ##----------------------------------------------------------------------------##
+## The value column under the name the table shows it with.
+most_expressed_genes_named <- function(results_df, metric_type) {
+  if (identical(metric_type, "pct") && "pct" %in% colnames(results_df)) {
+    ## getMostExpressedGenes() and convertSeuratToCerebro() store different
+    ## quantities and scales as pct. Without metric provenance, neither the
+    ## values nor their range identify a unit.
+    dplyr::rename(results_df, "Stored score" = pct)
+  } else if (
+    !identical(metric_type, "pct") &&
+      "mean_expr" %in% colnames(results_df)
+  ) {
+    dplyr::rename(results_df, "Mean expression" = mean_expr)
+  } else {
+    results_df
+  }
+}
+
+## Overview above the table: subgroup rail, figures of the shown rows and the
+## "Showing" chip (cerebroResultOverview() in utility_functions.R).
+output[["most_expressed_genes_overview_UI"]] <- renderUI({
+  selected_group <- most_expressed_genes_group()
+  req(selected_group %in% most_expressed_genes_available_groups())
+  metric_type <- most_expressed_genes_metric()
+  req(metric_type)
+  results_df <- most_expressed_genes_selected_table()
+  req(is.data.frame(results_df), nrow(results_df) > 0L)
+  grouped <- identical(colnames(results_df)[[1L]], selected_group)
+  show_all <- isTRUE(most_expressed_genes_show_all())
+  subgroup <- if (grouped && !show_all) most_expressed_genes_subgroup()
+  cerebroResultOverview(
+    most_expressed_genes_named(results_df, metric_type),
+    grouped,
+    show_all,
+    subgroup,
+    function(shown) cerebroExpressionStats(shown, grouped, show_all),
+    "genes",
+    "most_expressed_genes_table_select_group_level"
+  )
+})
+
 output[["most_expressed_genes_table"]] <- viewerLazyRender(function() {
   DT::renderDataTable({
     selected_group <- most_expressed_genes_group()
@@ -229,17 +269,7 @@ output[["most_expressed_genes_table"]] <- viewerLazyRender(function() {
       grouped,
       most_expressed_genes_subgroup()
     )
-    if (identical(metric_type, "pct") && "pct" %in% colnames(results_df)) {
-      ## getMostExpressedGenes() and convertSeuratToCerebro() store different
-      ## quantities and scales as pct. Without metric provenance, neither the
-      ## values nor their range identify a unit.
-      results_df <- dplyr::rename(results_df, "Stored score" = pct)
-    } else if (
-      !identical(metric_type, "pct") &&
-        "mean_expr" %in% colnames(results_df)
-    ) {
-      results_df <- dplyr::rename(results_df, "Mean expression" = mean_expr)
-    }
+    results_df <- most_expressed_genes_named(results_df, metric_type)
     cerebroResultTable(
       results_df,
       paste0(
@@ -286,6 +316,8 @@ most_expressed_genes_info <- list(
     <br>
     <b>Mean expression</b><br>
     The average normalized expression level of each gene across all cells in each group. Higher values indicate genes with stronger overall expression in the group.<br>
+    <h4>Overview</h4>
+    Above the table, while it is filtered to one subgroup, a row of buttons lists every subgroup with its number of genes; a click shows that subgroup. Boxes below give the number of genes shown, the gene with the highest value of the selected metric and, when all subgroups are shown, their number. All figures are read from the rows the table shows. A chip states how many genes are shown, and for which subgroup.
     <h4>Options</h4>
     <b>Show results for all subgroups (no pre-filtering)</b><br>
     When active, the subgroup section element will disappear and instead the table will be shown for all subgroups. Subgroups can still be selected through the dedicated column filter, which also allows to select multiple subgroups at once. While using the column filter is more elegant, it can become laggy with very large tables, hence to option to filter the table beforehand. Please note that this feature only works if the first column was recognized as holding assignments to one of the grouping variables, e.g. 'sample' or 'clusters', otherwise your choice here will be ignored and the whole table shown without pre-filtering.<br>

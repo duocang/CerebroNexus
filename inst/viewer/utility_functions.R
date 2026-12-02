@@ -6585,6 +6585,272 @@ cerebroFilterResultRows <- function(results_df, show_all, grouped, selected) {
   results_df[results_df[[1L]] == selected, , drop = FALSE]
 }
 
+## Overview above a stored-result table (Most expressed genes, Enriched
+## pathways; Marker genes renders its own with the same pieces). Everything
+## shown is read from the rows the table shows; a figure whose column the
+## stored table lacks is left out. `prefix` is the class prefix, so Marker
+## genes keeps its own classes.
+
+## The first of `candidates` that is a column of `results_df`, or NULL.
+cerebroResultColumn <- function(results_df, candidates) {
+  hit <- candidates[candidates %in% colnames(results_df)]
+  if (length(hit)) hit[[1L]] else NULL
+}
+
+## Subgroup rail: one button per subgroup with its row count. `select_id`
+## names the subgroup selector the rail drives (www/result-page.js); that
+## selector stays the single source of the filter.
+cerebroResultRail <- function(
+  results_df,
+  current,
+  prefix = "cn-result",
+  select_id = NULL
+) {
+  choices <- as.character(cerebroResultSubgroupChoices(results_df))
+  counts <- table(factor(as.character(results_df[[1L]]), levels = choices))
+  rail <- paste0(prefix, "-rail")
+  shiny::div(
+    class = rail,
+    role = "group",
+    `aria-label` = paste("Subgroups of", colnames(results_df)[[1L]]),
+    `data-select` = select_id,
+    lapply(choices, function(choice) {
+      active <- identical(choice, as.character(current))
+      shiny::tags$button(
+        type = "button",
+        class = paste(paste0(rail, "-btn"), if (active) "is-active"),
+        `data-level` = choice,
+        `aria-pressed` = if (active) "true" else "false",
+        shiny::tags$span(class = paste0(rail, "-name"), choice),
+        shiny::tags$span(
+          class = paste0(rail, "-count"),
+          format(counts[[choice]], big.mark = ",")
+        )
+      )
+    })
+  )
+}
+
+## One boxed figure: a label, a value and an optional detail line.
+cerebroResultStat <- function(
+  label,
+  value,
+  detail = NULL,
+  prefix = "cn-result"
+) {
+  stat <- paste0(prefix, "-stat")
+  shiny::div(
+    class = stat,
+    shiny::tags$span(class = paste0(stat, "-label"), label),
+    shiny::tags$span(class = paste0(stat, "-value"), value),
+    if (!is.null(detail)) {
+      shiny::tags$span(class = paste0(stat, "-detail"), detail)
+    }
+  )
+}
+
+## A row of figures; NULL when there is none.
+cerebroResultStats <- function(stats, class = "cn-result-stats") {
+  stats <- Filter(Negate(is.null), stats)
+  if (!length(stats)) {
+    return(NULL)
+  }
+  shiny::div(class = class, stats)
+}
+
+## How many rows the table shows, and for which subgroup.
+cerebroResultShowing <- function(
+  n,
+  grouped,
+  subgroup,
+  noun = "rows",
+  prefix = "cn-result"
+) {
+  showing <- paste0(prefix, "-showing")
+  shiny::div(
+    class = showing,
+    shiny::tags$span(
+      class = paste0(showing, "-chip"),
+      "Showing ",
+      shiny::tags$strong(format(n, big.mark = ",")),
+      if (length(subgroup) == 1L) {
+        shiny::tagList(paste0(" ", noun, " for "), shiny::tags$strong(subgroup))
+      } else if (isTRUE(grouped)) {
+        paste0(" ", noun, " across all subgroups")
+      } else {
+        paste0(" ", noun)
+      }
+    )
+  )
+}
+
+## A figure as the overview prints it: three significant digits, or
+## scientific notation for very small or large values.
+cerebroResultFormatNumber <- function(x) {
+  if (x != 0 && (abs(x) < 1e-3 || abs(x) >= 1e5)) {
+    formatC(x, format = "e", digits = 2)
+  } else {
+    format(signif(x, 3), big.mark = ",", scientific = FALSE)
+  }
+}
+
+## Most expressed genes: the gene column and the metric's value column (the
+## first numeric column; the table names it after the metric).
+cerebroExpressionColumns <- function(results_df, grouped) {
+  skip <- if (isTRUE(grouped)) colnames(results_df)[[1L]] else character()
+  numeric <- vapply(results_df, is.numeric, logical(1))
+  values <- setdiff(colnames(results_df)[numeric], skip)
+  list(
+    gene = cerebroResultColumn(
+      results_df,
+      c("gene", "genes", "feature", "gene_name", "symbol")
+    ),
+    value = if (length(values)) values[[1L]] else NULL
+  )
+}
+
+cerebroExpressionStats <- function(shown, grouped, show_all) {
+  columns <- cerebroExpressionColumns(shown, grouped)
+  top <- NULL
+  if (!is.null(columns$value) && any(!is.na(shown[[columns$value]]))) {
+    i <- which.max(shown[[columns$value]])
+    top <- cerebroResultStat(
+      paste("Top", columns$value),
+      cerebroResultFormatNumber(shown[[columns$value]][[i]]),
+      if (!is.null(columns$gene)) as.character(shown[[columns$gene]][[i]])
+    )
+  }
+  list(
+    cerebroResultStat("Genes", format(nrow(shown), big.mark = ",")),
+    top,
+    if (isTRUE(grouped) && isTRUE(show_all)) {
+      cerebroResultStat(
+        "Subgroups",
+        format(length(unique(as.character(shown[[1L]]))), big.mark = ",")
+      )
+    }
+  )
+}
+
+## Enriched pathways: Enrichr stores Term, Adjusted.P.value, Combined.Score
+## and db; GSVA stores name, enrichment_score, p_value and q_value. Enrichr's
+## Old.* columns are left out.
+cerebroPathwayColumns <- function(results_df) {
+  columns <- colnames(results_df)
+  numeric <- columns[vapply(results_df, is.numeric, logical(1))]
+  current <- numeric[!grepl("^old", numeric, ignore.case = TRUE)]
+  adjusted <- current[
+    grepl("adj", current, ignore.case = TRUE) &
+      grepl("p", current, ignore.case = TRUE)
+  ]
+  if (!length(adjusted)) {
+    adjusted <- intersect(c("q_value", "qvalue", "qval", "FDR"), current)
+  }
+  score <- intersect(
+    c("Combined.Score", "combined_score", "enrichment_score", "NES", "score"),
+    current
+  )
+  if (!length(score)) {
+    score <- current[grepl("score", current, ignore.case = TRUE)]
+  }
+  list(
+    term = cerebroResultColumn(
+      results_df,
+      c("Term", "term", "name", "pathway", "Pathway", "gene_set", "Description")
+    ),
+    padj = if (length(adjusted)) adjusted[[1L]] else NULL,
+    score = if (length(score)) score[[1L]] else NULL,
+    database = cerebroResultColumn(
+      results_df,
+      c("db", "database", "Database", "collection", "Collection", "library")
+    )
+  )
+}
+
+cerebroPathwayStats <- function(shown) {
+  columns <- cerebroPathwayColumns(shown)
+  term <- function(i) {
+    if (!is.null(columns$term)) as.character(shown[[columns$term]][[i]])
+  }
+  padj <- if (!is.null(columns$padj)) shown[[columns$padj]]
+  score <- if (!is.null(columns$score)) shown[[columns$score]]
+  top <- if (!is.null(padj) && any(!is.na(padj))) {
+    i <- which.min(padj)
+    cerebroResultStat(
+      paste("Min", columns$padj),
+      formatC(padj[[i]], format = "e", digits = 2),
+      term(i)
+    )
+  } else if (!is.null(score) && any(!is.na(score))) {
+    i <- which.max(score)
+    cerebroResultStat(
+      paste("Max", columns$score),
+      cerebroResultFormatNumber(score[[i]]),
+      term(i)
+    )
+  }
+  list(
+    cerebroResultStat("Terms", format(nrow(shown), big.mark = ",")),
+    if (!is.null(padj) && any(!is.na(padj))) {
+      cerebroResultStat(
+        paste(columns$padj, "< 0.05"),
+        format(sum(padj < 0.05, na.rm = TRUE), big.mark = ",")
+      )
+    },
+    top,
+    if (!is.null(columns$database)) {
+      databases <- unique(as.character(shown[[columns$database]]))
+      cerebroResultStat(
+        if (grepl("collection", columns$database, ignore.case = TRUE)) {
+          "Collections"
+        } else {
+          "Databases"
+        },
+        format(sum(!is.na(databases)), big.mark = ",")
+      )
+    }
+  )
+}
+
+## The whole overview: the rail while the table is filtered to one subgroup,
+## the figures of `stats(shown)` and the "Showing" chip. NULL when the table
+## shows no row.
+cerebroResultOverview <- function(
+  results_df,
+  grouped,
+  show_all,
+  subgroup,
+  stats,
+  noun,
+  select_id
+) {
+  if (!is.data.frame(results_df) || !nrow(results_df)) {
+    return(NULL)
+  }
+  filtered <- isTRUE(grouped) && !isTRUE(show_all) && length(subgroup) == 1L
+  shown <- if (filtered) {
+    results_df[as.character(results_df[[1L]]) == subgroup, , drop = FALSE]
+  } else {
+    results_df
+  }
+  if (!nrow(shown)) {
+    return(NULL)
+  }
+  shiny::div(
+    class = "cn-result-overview",
+    if (filtered) {
+      cerebroResultRail(results_df, subgroup, select_id = select_id)
+    },
+    cerebroResultStats(stats(shown)),
+    cerebroResultShowing(
+      nrow(shown),
+      grouped,
+      if (filtered) subgroup,
+      noun = noun
+    )
+  )
+}
+
 cerebroResultTable <- function(
   results_df,
   download_file_name,

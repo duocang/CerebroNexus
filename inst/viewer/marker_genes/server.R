@@ -97,12 +97,7 @@ markerOverviewSummary <- function(rows, columns) {
   top_fc <- rows[which.max(rows$logfc), , drop = FALSE]
   top_p <- rows[which.min(rows$padj), , drop = FALSE]
   item <- function(label, value, detail = NULL) {
-    div(
-      class = "cn-mk-stat",
-      tags$span(class = "cn-mk-stat-label", label),
-      tags$span(class = "cn-mk-stat-value", value),
-      if (!is.null(detail)) tags$span(class = "cn-mk-stat-detail", detail)
-    )
+    cerebroResultStat(label, value, detail, prefix = "cn-mk")
   }
   div(
     class = "cn-mk-summary",
@@ -308,27 +303,7 @@ markerOverviewKey <- function(group, gene) {
 ## Subgroup rail: one button per subgroup with its marker count; it drives the
 ## existing subgroup selector, which stays the single source of the filter.
 markerOverviewRail <- function(results_df, current) {
-  choices <- as.character(cerebroResultSubgroupChoices(results_df))
-  counts <- table(factor(as.character(results_df[[1L]]), levels = choices))
-  div(
-    class = "cn-mk-rail",
-    role = "group",
-    `aria-label` = paste("Subgroups of", colnames(results_df)[[1L]]),
-    lapply(choices, function(choice) {
-      active <- identical(choice, as.character(current))
-      tags$button(
-        type = "button",
-        class = paste("cn-mk-rail-btn", if (active) "is-active"),
-        `data-level` = choice,
-        `aria-pressed` = if (active) "true" else "false",
-        tags$span(class = "cn-mk-rail-name", choice),
-        tags$span(
-          class = "cn-mk-rail-count",
-          format(counts[[choice]], big.mark = ",")
-        )
-      )
-    })
-  )
+  cerebroResultRail(results_df, current, prefix = "cn-mk")
 }
 
 ## Rows for the gene panel, as JSON the page script reads on demand.
@@ -361,21 +336,7 @@ markerOverviewData <- function(rows, columns, group_column) {
 
 ## How many rows the marker table shows, and for which subgroup.
 markerOverviewShowing <- function(n, grouped, subgroup) {
-  div(
-    class = "cn-mk-showing",
-    tags$span(
-      class = "cn-mk-showing-chip",
-      "Showing ",
-      tags$strong(format(n, big.mark = ",")),
-      if (length(subgroup) == 1L) {
-        tagList(" markers for ", tags$strong(subgroup))
-      } else if (isTRUE(grouped)) {
-        " markers across all subgroups"
-      } else {
-        " markers"
-      }
-    )
-  )
+  cerebroResultShowing(n, grouped, subgroup, noun = "markers", prefix = "cn-mk")
 }
 
 markerOverviewUI <- function(results_df, grouped, show_all, subgroup) {

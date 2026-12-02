@@ -163,6 +163,7 @@ test_that("ambiguous legacy pct values reach the table without unit conversion",
     "most_expressed_genes_default_metric",
     "most_expressed_genes_selected_tables",
     "most_expressed_genes_selected_table",
+    "most_expressed_genes_named",
     'output[["most_expressed_genes_table"]]'
   )
   definitions <- Filter(
