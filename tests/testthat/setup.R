@@ -11,6 +11,18 @@ options(shinytest2.load_timeout = 60 * 1000)
 ## starts the same headroom, and fail CI setup if Chrome cannot start instead
 ## of letting shinytest2 silently skip browser coverage.
 options(chromote.timeout = 60)
+## That option covers Chrome's start only. Every later command (shinytest2's
+## Page.navigate to the app among them) waits `default_timeout`, a field of the
+## Chromote class that is 10 s whatever the option says: on a busy machine the
+## navigation to an app that answers in 40 ms timed out there. Sessions take
+## the value from their browser object, so set it on the class, which starts
+## no browser.
+if (requireNamespace("chromote", quietly = TRUE)) {
+  try(
+    chromote::Chromote$set("public", "default_timeout", 60, overwrite = TRUE),
+    silent = TRUE
+  )
+}
 if (
   identical(Sys.getenv("CI"), "true") &&
     identical(Sys.getenv("NOT_CRAN"), "true")
