@@ -3750,8 +3750,10 @@
     // a pan, a zoom, a rotation. Left where it was, it would be labelling
     // whatever the view slid underneath it.
     repositionPinned(p);
+    var firstDraw = Number(p.canvas.dataset.pointCount) !== D.n;
     p.canvas.dataset.pointCount = String(D.n);
     drawHoverOverlay(p);
+    if (firstDraw) notePanelDrawn();
   }
 
   function strokeOutline(c, outline) {
@@ -15160,7 +15162,27 @@
     });
   }
 
+  // The workspace whose drawn primary frame was last reported.
+  var reportedPrimaryFor = null;
+  var panelDrawnFrame = 0;
+  // Panels are drawn in animation frames and a panel off stage waits until it
+  // comes near, so a report made right after drawAll() can precede the pixels.
+  // Report again once a panel of a workspace not yet reported as drawn gets
+  // its first frame: otherwise the page waits for that report for ever (Linked
+  // views opened first in a session, behind the data set loading card).
+  function notePanelDrawn() {
+    if (singleActive || !D || D !== linkedBundle || reportedPrimaryFor === D ||
+        panelDrawnFrame || typeof window.requestAnimationFrame !== 'function') return;
+    panelDrawnFrame = window.requestAnimationFrame(function () {
+      panelDrawnFrame = 0;
+      if (!singleActive && D && D === linkedBundle && reportedPrimaryFor !== D) {
+        reportWorkspaceReady();
+      }
+    });
+  }
+
   function dispatchWorkspaceReady(summary, painted, eventKind) {
+    if (summary.primaryReady) reportedPrimaryFor = D;
     window.dispatchEvent(new CustomEvent('cerebro:linkedviews-ready', {
       detail: {
         page: 'coordinated_views',

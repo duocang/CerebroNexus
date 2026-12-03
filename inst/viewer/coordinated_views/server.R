@@ -924,7 +924,9 @@ observe(
       projection <- primary$default_projection
       resource <- primary$projections[[projection]]$projection_resource
       if (is.null(resource)) {
-        resource <- viewerProjectionAsset(projection, primary$cells)
+        ## Every cell of the Viewer Pack, by index (`primary$cells` holds
+        ## their names, which the asset lookup does not take).
+        resource <- viewerProjectionAsset(projection, seq_len(primary$n))
       }
       if (
         is.list(resource) &&
