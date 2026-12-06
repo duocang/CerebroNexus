@@ -469,25 +469,34 @@
     )
   })
 
-  # A matrix that is streamed (too large to read) is summed over all groups in
-  # one pass through the file
-  streamed <- NULL
-  if (!is.null(stream)) {
-    if (verbose) {
-      .logStep("Streaming the matrix for the group summaries...")
-    }
+  # All groups are summed in one pass over the matrix: one product per
+  # statistic for a matrix in memory (each column of a product depends only on
+  # its own column of members, so the sums are those of a product per group),
+  # one pass through the file for a matrix that is streamed (too large to read)
+  summed <- NULL
+  if (length(plan)) {
     all_members <- do.call(cbind, lapply(plan, `[[`, "members"))
-    sums <- .h5adStreamGroupSums(stream, all_members)
+    if (is.null(stream)) {
+      sums <- list(
+        positive = as.matrix(positive %*% all_members),
+        sums = as.matrix(expr %*% all_members)
+      )
+    } else {
+      if (verbose) {
+        .logStep("Streaming the matrix for the group summaries...")
+      }
+      sums <- .h5adStreamGroupSums(stream, all_members)
+    }
     width <- vapply(plan, function(p) length(p$present), integer(1))
     stop_at <- cumsum(width)
-    streamed <- lapply(seq_along(plan), function(g) {
+    summed <- lapply(seq_along(plan), function(g) {
       cols <- seq_len(width[[g]]) + stop_at[[g]] - width[[g]]
       list(
         pct = sums$positive[, cols, drop = FALSE],
         mean_expr = sums$sums[, cols, drop = FALSE]
       )
     })
-    names(streamed) <- names(plan)
+    names(summed) <- names(plan)
     rm(sums)
   }
 
@@ -504,14 +513,8 @@
       misc$mean_expression[[group_name]] <- data.frame()
       next
     }
-    members <- plan[[group_name]]$members
-    if (is.null(streamed)) {
-      pct <- as.matrix(positive %*% members)
-      mean_expr <- as.matrix(expr %*% members)
-    } else {
-      pct <- streamed[[group_name]]$pct
-      mean_expr <- streamed[[group_name]]$mean_expr
-    }
+    pct <- summed[[group_name]]$pct
+    mean_expr <- summed[[group_name]]$mean_expr
 
     # Per level, the genes sorted by the statistic (ties keep the gene order)
     stack <- function(statistic, column) {

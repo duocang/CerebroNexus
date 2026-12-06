@@ -1223,11 +1223,57 @@ builder_dataset_group_colors <- function(object, groups) {
   tryCatch(readRDS(path), error = function(error) NULL)
 }
 
+## The content digest a snapshot records for its own `object.rds`: xxh128,
+## which reads a multi-gigabyte file an order of magnitude faster than MD5.
+## It is 32 lower-case hex characters, the same shape as an MD5, and is stored
+## in the `object_md5` field that snapshots written by earlier versions filled
+## with an MD5. The digest only tells Builder whether its private copy
+## changed; it is never published, so it need not be an MD5.
+.builder_snapshot_digest <- function(path) {
+  hash_file <- get0(
+    "hash_file",
+    envir = asNamespace("rlang"),
+    mode = "function"
+  )
+  digest <- if (is.null(hash_file)) {
+    # An rlang without hash_file(): record an MD5, which verifies the same way.
+    tools::md5sum(path)
+  } else {
+    hash_file(path)
+  }
+  unname(tolower(as.character(digest)))
+}
+
+## Whether `path` still has the content a snapshot recorded. The fast digest
+## is tried first; only when it differs is the MD5 computed, so a snapshot
+## recorded by an earlier version (an MD5 in `object_md5`) still verifies,
+## while a snapshot recorded by this version never pays for an MD5.
+.builder_snapshot_content_matches <- function(
+  path,
+  recorded,
+  .digest_file = .builder_snapshot_digest,
+  .legacy_digest_file = tools::md5sum
+) {
+  if (!.builder_adapter_scalar_text(recorded)) {
+    return(FALSE)
+  }
+  recorded <- tolower(recorded)
+  matches <- function(digest_file) {
+    isTRUE(tryCatch(
+      identical(recorded, tolower(unname(as.character(digest_file(path))))),
+      error = function(error) FALSE
+    ))
+  }
+  matches(.digest_file) ||
+    (is.function(.legacy_digest_file) && matches(.legacy_digest_file))
+}
+
 .builder_snapshot_owned_at <- function(
   path,
   snapshot,
   verify_content = TRUE,
-  .digest_file = tools::md5sum
+  .digest_file = .builder_snapshot_digest,
+  .legacy_digest_file = tools::md5sum
 ) {
   if (
     !is.list(snapshot) ||
@@ -1281,9 +1327,11 @@ builder_dataset_group_colors <- function(object, groups) {
       !identical(verify_content, FALSE) &&
         !identical(snapshot_serialization, "qs")
     ) {
-      identical(
+      .builder_snapshot_content_matches(
+        object_file,
         snapshot$object_md5,
-        unname(.digest_file(object_file))
+        .digest_file = .digest_file,
+        .legacy_digest_file = .legacy_digest_file
       )
     } else {
       TRUE
@@ -1303,7 +1351,8 @@ builder_dataset_group_colors <- function(object, groups) {
 .builder_snapshot_owned <- function(
   snapshot,
   verify_content = TRUE,
-  .digest_file = tools::md5sum
+  .digest_file = .builder_snapshot_digest,
+  .legacy_digest_file = tools::md5sum
 ) {
   if (!is.list(snapshot)) {
     return(FALSE)
@@ -1312,7 +1361,8 @@ builder_dataset_group_colors <- function(object, groups) {
     snapshot$path %||% "",
     snapshot,
     verify_content = verify_content,
-    .digest_file = .digest_file
+    .digest_file = .digest_file,
+    .legacy_digest_file = .legacy_digest_file
   )
 }
 
@@ -1706,10 +1756,13 @@ builder_dataset_group_colors <- function(object, groups) {
 
   created_at <- .builder_snapshot_now()
   owner_token <- .builder_snapshot_token()
-  object_md5 <- if (is.null(reusable_source)) {
-    unname(tools::md5sum(stub_path))
-  } else {
-    verified_source$md5
+  ## `object_md5` keeps its name for the code and records that read it, but
+  ## holds the xxh128 of the snapshot's own object file. A copied source also
+  ## has an MD5, taken while it was copied; that one is the source identity a
+  ## saved Project addresses its copy by, and is returned beside the snapshot.
+  object_md5 <- .builder_snapshot_digest(stub_path)
+  if (!grepl("^[0-9a-f]{32}$", object_md5 %||% "")) {
+    .builder_adapter_abort("The Seurat snapshot could not be read back.")
   }
   serialization <- if (is.null(reusable_source)) {
     "rds"
@@ -1758,7 +1811,11 @@ builder_dataset_group_colors <- function(object, groups) {
   }
   .builder_snapshot_verify_layer_contracts(runtime_object, layer_contracts)
   success <- TRUE
-  list(snapshot = descriptor, object = runtime_object)
+  list(
+    snapshot = descriptor,
+    object = runtime_object,
+    source_md5 = if (is.null(reusable_source)) NULL else verified_source$md5
+  )
 }
 
 #' Freeze a Seurat object and every live on-disk layer into one snapshot.
@@ -1779,7 +1836,7 @@ builder_open_snapshot <- function(snapshot) {
   .builder_open_snapshot(snapshot, verify_content = TRUE)
 }
 
-## `verify_content = FALSE` skips the full-content MD5 for a snapshot this
+## `verify_content = FALSE` skips the full-content digest for a snapshot this
 ## worker wrote itself; the stat and owner-marker checks still apply.
 .builder_open_snapshot <- function(snapshot, verify_content = TRUE) {
   if (!.builder_snapshot_owned(snapshot, verify_content = verify_content)) {
@@ -2085,7 +2142,7 @@ builder_open_snapshot <- function(snapshot) {
       isTRUE(.builder_snapshot_owned(cached$snapshot, verify_content = FALSE))
   ) {
     # A cached snapshot is this worker's own private copy; one stat and
-    # owner-marker check replaces the two full-content MD5 passes.
+    # owner-marker check replaces the full-content digest passes.
     reopened <- .builder_open_snapshot(cached$snapshot, verify_content = FALSE)
     assign(id, reopened, envir = objects)
     assign(id, cached$snapshot, envir = snapshots)
@@ -2119,7 +2176,10 @@ builder_open_snapshot <- function(snapshot) {
   snapshot <- frozen$snapshot
   snapshot$source_fingerprint <- .builder_adapter_source_fingerprint(
     adapter,
-    inspected$source_md5 %||% snapshot$object_md5
+    ## The source file's MD5: hashed at import, or taken while the file was
+    ## copied as the snapshot. Never the snapshot's own digest, which is not
+    ## an MD5 and does not describe the source file.
+    inspected$source_md5 %||% frozen$source_md5
   )
   snapshot$source_state <- adapter$source_state
   reopened <- frozen$object

@@ -22,6 +22,8 @@
   "viewerExpressionCellCount",
   "viewerH5ExpressionRows",
   "viewerH5ExpressionMean",
+  "viewerSparseRow",
+  "viewerSparseExpressionRows",
   "viewerExpressionRow",
   "viewerExpressionValues",
   "findColumnsInteger",

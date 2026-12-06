@@ -146,6 +146,7 @@ getEnrichedPathways <- function(
         '` is not a data frame. Will ',
         'proceed with next group.'
       )
+      next
 
       ## ... input data frame doesn't contain required "gene" column
     } else if (!("gene" %in% colnames(current_marker_genes))) {
@@ -155,6 +156,7 @@ getEnrichedPathways <- function(
         '` does not contain a column ',
         'named "gene", which is required. Will proceed with next group.'
       )
+      next
 
       ## ... input is not a data frame
     } else if (!(current_group %in% colnames(current_marker_genes))) {
@@ -165,6 +167,7 @@ getEnrichedPathways <- function(
         current_group,
         '`. Will proceed with next group.'
       )
+      next
 
       ## ... input is a data frame and contains columns with gene and group levels
     } else {

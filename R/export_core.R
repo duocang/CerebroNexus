@@ -164,11 +164,95 @@
   resolved
 }
 
+#' Whether every value survives being stored as a 32-bit float, so that a
+#' reader gets the same doubles back. Stops at the first slice that does not.
+#' @keywords internal
+#' @noRd
+.float32Exact <- function(values, slice = 2^24) {
+  n <- length(values)
+  if (n == 0) {
+    return(FALSE)
+  }
+  for (start in seq(1, n, by = slice)) {
+    part <- values[start:min(start + slice - 1, n)]
+    back <- readBin(
+      writeBin(part, raw(), size = 4L),
+      "numeric",
+      n = length(part),
+      size = 4L
+    )
+    if (!identical(back, part)) {
+      return(FALSE)
+    }
+  }
+  TRUE
+}
+
+#' In each column of a `dgCMatrix`, the first position at or after `low` whose
+#' row index is at least `target` (`high` when there is none). `row`, `low`
+#' and `high` are zero-based like the slots; the row indices of a column are
+#' sorted, so each column is bisected.
+#' @keywords internal
+#' @noRd
+.cscLowerBound <- function(row, low, high, target) {
+  result <- high
+  open <- which(high > low)
+  low <- low[open]
+  high <- high[open]
+  while (length(open)) {
+    middle <- low + (high - low) %/% 2L
+    below <- row[middle + 1L] < target
+    low[below] <- middle[below] + 1L
+    above <- !below
+    high[above] <- middle[above]
+    done <- low >= high
+    if (any(done)) {
+      result[open[done]] <- low[done]
+      keep <- !done
+      open <- open[keep]
+      low <- low[keep]
+      high <- high[keep]
+    }
+  }
+  result
+}
+
+#' Values per row of a `dgCMatrix`, counted a slice at a time and without
+#' adding one to every zero-based row index (a copy of them all).
+#' @keywords internal
+#' @noRd
+.cscRowCounts <- function(x, slice = 2^24) {
+  counts <- numeric(nrow(x))
+  n <- length(x@i)
+  if (n > 0) {
+    for (start in seq(1, n, by = slice)) {
+      end <- min(start + slice - 1, n)
+      ## tabulate() leaves out the zeros, which are the first row.
+      later <- tabulate(x@i[start:end], nbins = nrow(x) - 1L)
+      counts <- counts + c(end - start + 1 - sum(later), later)
+    }
+  }
+  counts
+}
+
 #' Write a matrix as a TENxMatrix-format group. A `dgCMatrix` already holds the
 #' three arrays of that format, so they are written as they are, into the
 #' datasets HDF5Array creates for its own writer; `writeTENxMatrix()` would cut
 #' the matrix into blocks first, which takes several times as long as the
 #' writing. Any other matrix goes through `writeTENxMatrix()`.
+#'
+#' `by_gene = TRUE` takes the genes x cells `dgCMatrix` of an export and
+#' writes its transpose, cells x genes, without holding that transpose: the
+#' genes are cut into ranges of at most `budget` values, and each range is
+#' taken out of the matrix, transposed and written (578 million values: under
+#' 4 GB at a time instead of a 6.9 GB copy; a matrix of up to `budget` values
+#' is one range, transposed as before). The datasets hold what the
+#' transposed matrix would give.
+#'
+#' Values that are all exact as 32-bit floats (a matrix read from an AnnData
+#' file, counts) are stored so, as `.h5adStreamWriteTENx()` does: half the
+#' bytes to compress, which is most of the writer's time on its one thread,
+#' and a reader gets the same doubles.
 #' @keywords internal
 #' @noRd
 .writeTENxExpression <- function(
@@ -176,7 +260,9 @@
   path,
   group,
   level = 1L,
-  slice = 2^24
+  slice = 2^24,
+  by_gene = FALSE,
+  budget = getOption("cerebro.h5_transpose_budget", 2^27)
 ) {
   if (!inherits(x, "dgCMatrix")) {
     HDF5Array::writeTENxMatrix(x, path, group = group, level = level)
@@ -185,37 +271,97 @@
   ## Creates the group, its shape and names, and the empty, extensible `data`,
   ## `indices` and `indptr` datasets (rhdf5 comes with HDF5Array).
   HDF5Array::TENxRealizationSink(
-    dim(x),
-    dimnames(x),
+    if (by_gene) rev(dim(x)) else dim(x),
+    if (by_gene) rev(dimnames(x)) else dimnames(x),
     "double",
     filepath = path,
     group = group,
     level = level
   )
-  write <- function(name, values, n) {
+  n <- length(x@x)
+  if (.float32Exact(x@x, slice)) {
+    ## The dataset as HDF5Array makes it (chunks of 16384 values, deflate with
+    ## shuffle), in float32.
+    rhdf5::h5delete(path, paste0(group, "/data"))
+    rhdf5::h5createDataset(
+      path,
+      paste0(group, "/data"),
+      dims = 0,
+      maxdims = rhdf5::H5Sunlimited(),
+      storage.mode = "double",
+      H5type = "H5T_IEEE_F32LE",
+      chunk = 16384,
+      level = level %||% 6L
+    )
+  }
+  ## Writes `values` to the positions of `name` that start at `at`.
+  put <- function(name, values, at = 1) {
     dataset <- paste0(group, "/", name)
-    rhdf5::h5set_extent(path, dataset, n)
-    for (start in seq(1, n, by = slice)) {
-      end <- min(start + slice - 1, n)
-      rhdf5::h5write(
-        values(start, end),
+    count <- length(values)
+    for (start in seq(1, count, by = slice)) {
+      end <- min(start + slice - 1, count)
+      .h5WriteStrict(
+        values[start:end],
         path,
         dataset,
-        start = start,
+        start = at + start - 1,
         count = end - start + 1
       )
     }
   }
-  n <- length(x@x)
   if (n > 0) {
-    write("data", function(start, end) x@x[start:end], n)
-    write("indices", function(start, end) x@i[start:end], n)
+    rhdf5::h5set_extent(path, paste0(group, "/data"), n)
+    rhdf5::h5set_extent(path, paste0(group, "/indices"), n)
   }
-  write(
-    "indptr",
-    function(start, end) as.double(x@p[start:end]),
-    length(x@p)
-  )
+  if (!by_gene) {
+    if (n > 0) {
+      put("data", x@x)
+      put("indices", x@i)
+    }
+    pointers <- as.double(x@p)
+  } else {
+    pointers <- c(0, cumsum(.cscRowCounts(x, slice)))
+    genes <- nrow(x)
+    cells <- ncol(x)
+    ## In every cell, where the values of the genes not yet written start.
+    from <- x@p[-length(x@p)]
+    to <- x@p[-1L]
+    first <- 1L
+    shape <- methods::new("dgCMatrix")
+    while (n > 0 && first <= genes) {
+      ## The genes from `first` that hold at most `budget` values (one gene
+      ## at least).
+      last <- max(
+        first,
+        findInterval(pointers[[first]] + budget, pointers) - 1L
+      )
+      ## The last range ends where every cell ends; another is bisected.
+      until <- if (last == genes) {
+        to
+      } else {
+        .cscLowerBound(x@i, from, to, last)
+      }
+      held <- until - from
+      at <- sequence(held, from = from + 1L)
+      ## The slots of a valid matrix, set without the validity pass and the
+      ## copies of methods::new().
+      block <- shape
+      methods::slot(block, "i", check = FALSE) <- x@i[at] - (first - 1L)
+      methods::slot(block, "p", check = FALSE) <- c(0L, cumsum(held))
+      methods::slot(block, "x", check = FALSE) <- x@x[at]
+      methods::slot(block, "Dim", check = FALSE) <- c(last - first + 1L, cells)
+      at <- NULL
+      block <- Matrix::t(block)
+      if (length(block@x)) {
+        put("data", block@x, pointers[[first]] + 1)
+        put("indices", block@i, pointers[[first]] + 1)
+      }
+      from <- until
+      first <- last + 1L
+    }
+  }
+  rhdf5::h5set_extent(path, paste0(group, "/indptr"), length(pointers))
+  put("indptr", pointers)
   invisible(path)
 }
 
@@ -293,10 +439,14 @@
       )
       h5_md5 <- unname(tools::md5sum(h5_abs))
     } else if (is.null(h5_md5)) {
-      ## transpose genes x cells -> cells x genes for storage
-      m_disk <- if (
-        inherits(expression_data, c("RleMatrix", "DelayedMatrix"))
-      ) {
+      ## Storage is cells x genes. A valid dgCMatrix (row indices sorted in
+      ## every cell) is transposed a range of genes at a time while it is
+      ## written; anything else is transposed whole first.
+      by_gene <- inherits(expression_data, "dgCMatrix") &&
+        isTRUE(methods::validObject(expression_data, test = TRUE))
+      m_disk <- if (by_gene) {
+        expression_data
+      } else if (inherits(expression_data, c("RleMatrix", "DelayedMatrix"))) {
         DelayedArray::t(expression_data)
       } else {
         methods::as(Matrix::t(expression_data), "CsparseMatrix")
@@ -314,8 +464,10 @@
         m_disk,
         h5_abs,
         group = "expression",
-        level = h5_compression_level
+        level = h5_compression_level,
+        by_gene = by_gene
       )
+      m_disk <- NULL
       if (!is.null(content_digest)) {
         .tagExpressionSidecar(h5_abs, content_digest)
       }
@@ -354,7 +506,7 @@
 #' of the older way is not taken.
 #' @keywords internal
 #' @noRd
-.expressionSidecarWriter <- 1L
+.expressionSidecarWriter <- 2L
 
 #' Digest of a `dgCMatrix` and of how it is written; `NULL` for other classes.
 #' @keywords internal

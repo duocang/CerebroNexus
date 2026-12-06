@@ -291,3 +291,30 @@ test_that("group summaries equal the per-level percentages and means", {
   )
   expect_identical(empty$most_expressed_genes$grp, data.frame())
 })
+
+test_that("groups summed together equal each group summed alone", {
+  set.seed(2)
+  counts <- Matrix::rsparsematrix(30, 50, 0.3)
+  counts@x <- abs(counts@x)
+  dimnames(counts) <- list(paste0("g", 1:30), paste0("c", 1:50))
+  meta <- data.frame(
+    a = sample(c("x", "y", "z", NA), 50, TRUE),
+    b = factor(sample(1:7, 50, TRUE), levels = 9:1),
+    none = NA_character_,
+    row.names = colnames(counts),
+    stringsAsFactors = FALSE
+  )
+  groups <- c("a", "none", "b")
+  together <- .convertComputeGroupSummaries(list(), meta, counts, groups, FALSE)
+  for (group in groups) {
+    alone <- .convertComputeGroupSummaries(list(), meta, counts, group, FALSE)
+    expect_identical(
+      together$most_expressed_genes[[group]],
+      alone$most_expressed_genes[[group]]
+    )
+    expect_identical(
+      together$mean_expression[[group]],
+      alone$mean_expression[[group]]
+    )
+  }
+})

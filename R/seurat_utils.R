@@ -409,6 +409,49 @@
   )
 }
 
+#' The stored matrix of an Assay5 layer, named, without copying its values
+#'
+#' `SeuratObject::LayerData()` subsets the stored matrix by every feature and
+#' cell of the layer, which copies it (578 million values: 6.9 GB and 5 s).
+#' A `dgCMatrix` stored features x cells is the same matrix once it carries
+#' the layer's names, and setting them shares the values. `NULL` for anything
+#' else (another class, a square matrix whose orientation the dimensions do
+#' not tell, names that do not fit), which `LayerData()` then reads.
+#'
+#' @keywords internal
+#' @noRd
+.assay5_stored_layer <- function(assay_object, layer) {
+  if (
+    !inherits(assay_object, "Assay5") ||
+      !"layers" %in% methods::slotNames(assay_object)
+  ) {
+    return(NULL)
+  }
+  stored <- methods::slot(assay_object, "layers")[[layer]]
+  if (!inherits(stored, "dgCMatrix")) {
+    return(NULL)
+  }
+  names <- tryCatch(
+    list(
+      SeuratObject::Features(assay_object, layer = layer),
+      SeuratObject::Cells(assay_object, layer = layer)
+    ),
+    error = function(error) NULL
+  )
+  size <- dim(stored)
+  if (
+    is.null(names) ||
+      !is.character(names[[1L]]) ||
+      !is.character(names[[2L]]) ||
+      size[[1L]] == size[[2L]] ||
+      !identical(lengths(names), size)
+  ) {
+    return(NULL)
+  }
+  methods::slot(stored, "Dimnames", check = FALSE) <- names
+  stored
+}
+
 #' Resolve one requested Seurat v5 layer
 #'
 #' Exact physical layers are authoritative. If an exact root is absent,
@@ -438,7 +481,8 @@
       ) {
         methods::slot(assay_object, requested_layer)
       } else {
-        suppressWarnings(.layer_data(assay_object, layer = requested_layer))
+        .assay5_stored_layer(assay_object, requested_layer) %||%
+          suppressWarnings(.layer_data(assay_object, layer = requested_layer))
       },
       requested = requested_layer,
       resolved = requested_layer,
@@ -1278,11 +1322,28 @@
   )))
   gene <- character(length(keep))
   x <- y <- numeric(length(keep))
+  ## `keep` is strictly increasing, so the molecules of each feature are a
+  ## contiguous run of it. The runs of all features are located by one
+  ## findInterval() over every feature boundary, not one call per feature.
+  counts <- unlist(
+    lapply(layouts, function(layout) {
+      lapply(seq_along(layout$features), function(index) {
+        layout$counts[[index]]
+      })
+    }),
+    recursive = FALSE
+  )
+  bounds <- Reduce(`+`, counts, accumulate = TRUE, 0)
+  starts <- findInterval(unlist(bounds), keep)
+  run <- 0L
   offset <- 0
   for (layout in layouts) {
     for (index in seq_along(layout$features)) {
       count <- layout$counts[[index]]
-      selected <- which(keep > offset & keep <= offset + count)
+      run <- run + 1L
+      lo <- starts[[run]] + 1L
+      hi <- starts[[run + 1L]]
+      selected <- if (hi >= lo) seq.int(lo, hi) else integer(0L)
       if (length(selected)) {
         source <- keep[selected] - offset
         coordinates <- methods::slot(
@@ -1386,9 +1447,15 @@
   }
   gene <- character(length(keep))
   x <- y <- numeric(length(keep))
+  ## `keep` is strictly increasing: the run of every record is located by one
+  ## findInterval() over all record boundaries.
+  starts <- findInterval(c(0L, cumsum(counts)), keep)
   offset <- 0L
-  for (record in records) {
-    selected <- which(keep > offset & keep <= offset + length(record$gene))
+  for (run in seq_along(records)) {
+    record <- records[[run]]
+    lo <- starts[[run]] + 1L
+    hi <- starts[[run + 1L]]
+    selected <- if (hi >= lo) seq.int(lo, hi) else integer(0L)
     if (length(selected)) {
       source <- keep[selected] - offset
       gene[selected] <- record$gene[source]

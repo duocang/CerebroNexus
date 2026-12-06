@@ -6,6 +6,14 @@
   change.
 - **Code that only the tests used was removed, and duplicated tests were
   merged.** Behaviour does not change.
+- **Converting to h5, zarr and h5ad is faster.** The zarr shard chunk grid
+  is built in C order, AIRR chains are parsed a column at a time, all groups
+  are summed in one product, molecule runs are located with one call, an
+  Assay5 layer is read without a copy and the h5 matrix is transposed by gene
+  range.
+- **A failed HDF5 write now stops the export with an error.**
+- **An Enrichr group that cannot be queried is skipped** instead of stopping
+  the whole query.
 
 # CerebroNexus 8.5.16
 

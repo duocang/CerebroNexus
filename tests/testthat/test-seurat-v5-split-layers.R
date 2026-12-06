@@ -150,6 +150,60 @@ test_that("exact legacy Assay resolution reads its slot directly", {
   expect_false(resolution$joined)
 })
 
+test_that("an exact Assay5 layer is read without copying its values", {
+  skip_if_not_installed("Matrix")
+  set.seed(5L)
+  counts <- methods::as(
+    matrix(
+      stats::rpois(6L * 20L, 1),
+      nrow = 6L,
+      dimnames = list(paste0("g", 1:6), paste0("c", 1:20))
+    ),
+    "CsparseMatrix"
+  )
+  assay <- SeuratObject::CreateAssay5Object(
+    counts = counts,
+    data = log1p(counts)
+  )
+  object <- SeuratObject::CreateSeuratObject(assay)
+  stored <- methods::slot(object[["RNA"]], "layers")$data
+  address <- rlang::obj_address
+
+  resolution <- .resolve_seurat_v5_layer(
+    seurat = object,
+    assay = "RNA",
+    requested_layer = "data",
+    .layer_data = function(...) stop("the stored layer should be used")
+  )
+  expect_identical(
+    resolution$data,
+    SeuratObject::LayerData(object[["RNA"]], layer = "data")
+  )
+  expect_identical(address(resolution$data@x), address(stored@x))
+  expect_identical(address(resolution$data@i), address(stored@i))
+  ## The assay keeps its unnamed matrix.
+  expect_null(methods::slot(object[["RNA"]], "layers")$data@Dimnames[[1L]])
+
+  ## A layer of some of the cells carries the names of those cells.
+  split_object <- SeuratObject::CreateSeuratObject(counts)
+  split_object[["RNA"]] <- split(
+    split_object[["RNA"]],
+    f = rep(c("a", "b"), each = 10L)
+  )
+  expect_identical(
+    .assay5_stored_layer(split_object[["RNA"]], "counts.b"),
+    SeuratObject::LayerData(split_object[["RNA"]], layer = "counts.b")
+  )
+
+  ## What the stored matrix does not settle is left to LayerData().
+  square <- SeuratObject::CreateAssay5Object(counts = counts[, 1:6])
+  expect_null(.assay5_stored_layer(square, "counts"))
+  dense <- SeuratObject::CreateAssay5Object(counts = counts)
+  SeuratObject::LayerData(dense, layer = "scale.data") <- as.matrix(counts)
+  expect_null(.assay5_stored_layer(dense, "scale.data"))
+  expect_null(.assay5_stored_layer(SeuratObject::pbmc_small[["RNA"]], "data"))
+})
+
 add_custom_partition <- function(
   object,
   root,

@@ -7,30 +7,46 @@
 
 .airrLociPattern <- "^(TR[ABGD]|IG[HKL])"
 
-#' Split a scRepertoire gene string ("TRAV1.TRAJ1.TRAC", several chains joined by
-#' ";") into one record per chain with v/d/j/c calls and the locus.
+#' Split scRepertoire chain strings ("TRAV1.TRAJ1.TRAC", one chain each) into
+#' v/d/j/c calls and the locus, all chains at once.
+#'
+#' For every chain the locus is that of the first call naming a locus, and each
+#' call field is the first call of its kind (or NA): the same as taking the
+#' chains one by one.
 #' @keywords internal
 #' @noRd
-.airrSplitGenes <- function(genes) {
-  parts <- strsplit(genes, ";", fixed = TRUE)[[1L]]
-  lapply(parts, function(chain) {
-    calls <- strsplit(chain, ".", fixed = TRUE)[[1L]]
-    calls <- calls[!calls %in% c("None", "NA", "")]
-    locus <- regmatches(calls, regexpr(.airrLociPattern, calls))
-    is_v <- grepl(paste0(.airrLociPattern, "V"), calls)
-    is_j <- grepl(paste0(.airrLociPattern, "J"), calls)
-    ## a D segment carries a number (IGHD3-3); the heavy constant gene IGHD does not
-    is_d <- grepl(paste0(.airrLociPattern, "D[0-9]"), calls)
-    rest <- calls[!(is_v | is_j | is_d)]
-    first <- function(x) if (length(x)) x[[1L]] else NA_character_
-    list(
-      locus = first(locus),
-      v_call = first(calls[is_v]),
-      d_call = first(calls[is_d]),
-      j_call = first(calls[is_j]),
-      c_call = first(rest)
-    )
-  })
+.airrSplitChains <- function(chains) {
+  n <- length(chains)
+  calls_per_chain <- strsplit(chains, ".", fixed = TRUE)
+  ## as.character(): unlist() of no parts is NULL, not character()
+  calls <- as.character(unlist(calls_per_chain, use.names = FALSE))
+  owner <- rep.int(seq_len(n), lengths(calls_per_chain))
+  kept <- !calls %in% c("None", "NA", "")
+  calls <- calls[kept]
+  owner <- owner[kept]
+  ## the first call of each chain for which `hit` holds, else NA
+  first <- function(hit, values = calls) {
+    out <- rep(NA_character_, n)
+    rows <- which(hit)
+    rows <- rows[!duplicated(owner[rows])]
+    out[owner[rows]] <- values[rows]
+    out
+  }
+  locus_match <- regexpr(.airrLociPattern, calls)
+  is_v <- grepl(paste0(.airrLociPattern, "V"), calls)
+  is_j <- grepl(paste0(.airrLociPattern, "J"), calls)
+  ## a D segment carries a number (IGHD3-3); the heavy constant gene IGHD does not
+  is_d <- grepl(paste0(.airrLociPattern, "D[0-9]"), calls)
+  list(
+    locus = first(
+      locus_match != -1L,
+      substr(calls, 1L, attr(locus_match, "match.length"))
+    ),
+    v_call = first(is_v),
+    d_call = first(is_d),
+    j_call = first(is_j),
+    c_call = first(!(is_v | is_j | is_d))
+  )
 }
 
 #' The chains of a repertoire as a data frame: cell, locus, calls and CDR3s.
@@ -40,13 +56,25 @@
   if (!is.list(repertoire) || !length(repertoire)) {
     return(NULL)
   }
+  ## The chains in table, slot, gene column, row and chain order; each record
+  ## field is gathered as one vector per gene column.
   pieces <- list()
+  ## the ";"-separated parts of each value, character() for a missing value
   split_values <- function(x) {
-    if (is.null(x) || is.na(x)) {
-      character()
-    } else {
-      strsplit(x, ";", fixed = TRUE)[[1L]]
-    }
+    parts <- rep(list(character()), length(x))
+    present <- !is.na(x)
+    parts[present] <- strsplit(x[present], ";", fixed = TRUE)
+    parts
+  }
+  ## part `k` of the parts of row `row`, NA where the row has fewer parts
+  part_at <- function(parts, row, k) {
+    counts <- lengths(parts)
+    offset <- c(0L, cumsum(counts))[row]
+    flat <- as.character(unlist(parts, use.names = FALSE))
+    out <- rep(NA_character_, length(row))
+    has <- k <= counts[row]
+    out[has] <- flat[offset[has] + k[has]]
+    out
   }
   ## T cells: TCR1 / TCR2; B cells: heavy chain (IGH) and light chain columns
   slots <- list(
@@ -60,45 +88,46 @@
     if (!is.data.frame(table) || !"barcode" %in% names(table)) {
       next
     }
-    ## Take each column out once instead of indexing the table on every row.
     barcodes <- table$barcode
     for (slot in slots) {
       if (!all(c(slot$aa, slot$nt) %in% names(table))) {
         next
       }
-      aa_values <- table[[slot$aa]]
-      nt_values <- table[[slot$nt]]
       for (column in intersect(slot$genes, names(table))) {
         gene_values <- table[[column]]
-        for (i in which(!is.na(gene_values))) {
-          chains <- .airrSplitGenes(gene_values[[i]])
-          aa <- split_values(aa_values[[i]])
-          nt <- split_values(nt_values[[i]])
-          for (k in seq_along(chains)) {
-            chain <- chains[[k]]
-            if (is.na(chain$locus)) {
-              next
-            }
-            pieces[[length(pieces) + 1L]] <- list(
-              cell = as.character(barcodes[[i]]),
-              locus = chain$locus,
-              v_call = chain$v_call,
-              d_call = chain$d_call,
-              j_call = chain$j_call,
-              c_call = chain$c_call,
-              junction_aa = if (k <= length(aa)) aa[[k]] else NA_character_,
-              junction = if (k <= length(nt)) nt[[k]] else NA_character_
-            )
-          }
-        }
+        rows <- which(!is.na(gene_values))
+        chains_per_row <- strsplit(gene_values[rows], ";", fixed = TRUE)
+        chain_count <- lengths(chains_per_row)
+        ## the row (position within `rows`) and chain number of every chain
+        row <- rep.int(seq_along(rows), chain_count)
+        k <- sequence(chain_count)
+        calls <- .airrSplitChains(
+          as.character(unlist(chains_per_row, use.names = FALSE))
+        )
+        keep <- !is.na(calls$locus)
+        row <- row[keep]
+        k <- k[keep]
+        pieces[[length(pieces) + 1L]] <- list(
+          cell = as.character(barcodes[rows])[row],
+          locus = calls$locus[keep],
+          v_call = calls$v_call[keep],
+          d_call = calls$d_call[keep],
+          j_call = calls$j_call[keep],
+          c_call = calls$c_call[keep],
+          junction_aa = part_at(split_values(table[[slot$aa]][rows]), row, k),
+          junction = part_at(split_values(table[[slot$nt]][rows]), row, k)
+        )
       }
     }
   }
+  pieces <- Filter(function(piece) length(piece$cell) > 0L, pieces)
   if (!length(pieces)) {
     return(NULL)
   }
   ## one data frame for all chains: a data.frame() per chain took 0.5 ms each
-  column <- function(name) vapply(pieces, `[[`, "", name)
+  column <- function(name) {
+    unlist(lapply(pieces, `[[`, name), use.names = FALSE)
+  }
   chains <- data.frame(
     cell = column("cell"),
     locus = column("locus"),
@@ -130,7 +159,7 @@
     chunk = max(1L, min(length(x), 65536L)),
     level = 1L
   )
-  rhdf5::h5write(as.integer(x), file, path)
+  .h5WriteStrict(as.integer(x), file, path)
 }
 
 #' Write obsm["airr"] as an awkward array (a list of chain records per cell).
@@ -259,7 +288,7 @@
     form = form,
     length = n_cells
   )
-  rhdf5::h5write(
+  .h5WriteStrict(
     c(0L, cumsum(counts)),
     stage,
     paste0("obsm/airr/", top_key, "-offsets")
@@ -269,7 +298,7 @@
     if (endsWith(name, "-data")) {
       .h5adPutUint8(stage, path, datasets[[name]])
     } else {
-      rhdf5::h5write(as.integer(datasets[[name]]), stage, path)
+      .h5WriteStrict(as.integer(datasets[[name]]), stage, path)
     }
   }
   .h5adPutBool(
