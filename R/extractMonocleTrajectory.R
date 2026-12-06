@@ -68,7 +68,7 @@ extractMonocleTrajectory <- function(
   }
 
   ## check if "column_state" exists in monocle object
-  if ((column_state %in% colnames(monocle@phenoData@data)) == FALSE) {
+  if (!(column_state %in% colnames(monocle@phenoData@data))) {
     stop(
       paste0(
         "Specified column for state info ('",
@@ -80,7 +80,7 @@ extractMonocleTrajectory <- function(
   }
 
   ## check if "column_pseudotime" exists in monocle object
-  if ((column_pseudotime %in% colnames(monocle@phenoData@data)) == FALSE) {
+  if (!(column_pseudotime %in% colnames(monocle@phenoData@data))) {
     stop(
       paste0(
         "Specified column for pseudotime info ('",
@@ -147,11 +147,10 @@ extractMonocleTrajectory <- function(
   ## check if monocle object contains cells that are not present in the Seurat
   ## object
   if (
-    length(which(
+    !all(
       rownames(monocle@phenoData@data) %in%
         rownames(seurat@meta.data)
-    )) !=
-      nrow(monocle@phenoData@data)
+    )
   ) {
     stop(
       paste0(

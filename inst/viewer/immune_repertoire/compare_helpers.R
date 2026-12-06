@@ -185,8 +185,7 @@ ir_compare_clone_colors <- function(
   if (n == 0L) {
     return(setNames(character(0), character(0)))
   }
-  cols <- grDevices::hcl.colors(n, palette = palette)
-  setNames(cols, clone_levels)
+  setNames(grDevices::hcl.colors(n, palette = palette), clone_levels)
 }
 
 ## Truncate a long clone name for the legend (hover keeps the full name), and

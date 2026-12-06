@@ -79,14 +79,13 @@ builder_trajectory_default_first <- function(values, default) {
     return(values)
   }
   method <- default$method
-  ordered <- c(
+  c(
     stats::setNames(
       list(builder_default_first(values[[method]], default$name)),
       method
     ),
     values[names(values) != method]
   )
-  ordered
 }
 
 builder_normalize_analyses <- function(selected, has_marker_genes = FALSE) {

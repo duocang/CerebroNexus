@@ -327,7 +327,7 @@ builder_review_snapshot <- function(
   )
   analyses <- state$analyses %||% settings$analyses %||% character()
   runtime <- unname(runtime_costs[intersect(analyses, names(runtime_costs))])
-  item <- list(
+  list(
     id = entry$id,
     name = as.character(settings$name %||% saved$name %||% entry$id),
     filename = filename,
@@ -408,7 +408,6 @@ builder_review_snapshot <- function(
       character(),
     readiness = "ready"
   )
-  item
 }
 
 builder_review_snapshot_from_entries <- function(

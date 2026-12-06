@@ -593,8 +593,7 @@
   shape <- as.integer(unlist(meta$shape))
   dtype <- .zarrDtype(node)
   if (node$version == 3L) {
-    grid <- meta$chunk_grid
-    chunk_shape <- as.integer(unlist(grid$configuration$chunk_shape))
+    chunk_shape <- as.integer(unlist(meta$chunk_grid$configuration$chunk_shape))
     key <- meta$chunk_key_encoding
     separator <- key$configuration$separator %||%
       if (identical(key$name, "v2")) "." else "/"

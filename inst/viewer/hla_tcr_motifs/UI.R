@@ -21,55 +21,46 @@ tab_hla_tcr_motifs <- tabItem(
   ),
   fluidRow(
     class = "cerebro-viz-row cerebro-viz-top-layout",
-    column(
-      width = 12,
-      offset = 0,
-      class = "cerebro-viz-toolbar-col",
-      div(
-        class = "cerebro-viz-toolbar",
-        div(
-          class = "cerebro-viz-primary",
-          uiOutput("hla_parameters_ui")
-        ),
-        cerebroToolbarActions(
-          cerebroSettingsButton("hla_more_button", "hla_more"),
-          cerebroShareButton("hla_motif_network")
-        ),
-        tagAppendAttributes(
-          cerebroSettingsDrawer(
-            "hla_more",
-            ## Appearance, Analysis, Group filters: the order of the other
-            ## pages' drawers.
-            cerebroSettingsSection(
-              "Appearance",
-              uiOutput("hla_additional_params_ui"),
-              cerebroInfoButton("hla_additional_parameters_info")
-            ),
-            cerebroSettingsSection(
-              "Analysis",
-              uiOutput("hla_more_parameters_ui")
-            ),
-            cerebroSettingsSection(
-              "Group filters",
-              uiOutput("hla_group_filters_ui"),
-              cerebroInfoButton("hla_group_filters_info")
-            ),
-            cerebroSettingsSection(
-              "Evidence status",
-              div(
-                class = "cerebro-settings-full",
-                uiOutput("hla_status_ui")
-              ),
-              cerebroInfoButton("hla_status_info")
-            )
+    cerebroVizToolbar(
+      uiOutput("hla_parameters_ui"),
+      cerebroToolbarActions(
+        cerebroSettingsButton("hla_more_button", "hla_more"),
+        cerebroShareButton("hla_motif_network")
+      ),
+      tagAppendAttributes(
+        cerebroSettingsDrawer(
+          "hla_more",
+          ## Appearance, Analysis, Group filters: the order of the other
+          ## pages' drawers.
+          cerebroSettingsSection(
+            "Appearance",
+            uiOutput("hla_additional_params_ui"),
+            cerebroInfoButton("hla_additional_parameters_info")
           ),
-          `data-cerebro-drawer-sticky-in-page` = ""
+          cerebroSettingsSection(
+            "Analysis",
+            uiOutput("hla_more_parameters_ui")
+          ),
+          cerebroSettingsSection(
+            "Group filters",
+            uiOutput("hla_group_filters_ui"),
+            cerebroInfoButton("hla_group_filters_info")
+          ),
+          cerebroSettingsSection(
+            "Evidence status",
+            div(
+              class = "cerebro-settings-full",
+              uiOutput("hla_status_ui")
+            ),
+            cerebroInfoButton("hla_status_info")
+          )
         ),
-        cerebroSelectionStatus(
-          "hla_motif_network",
-          "hla_selected_count",
-          portable = FALSE
-        )
+        `data-cerebro-drawer-sticky-in-page` = ""
+      ),
+      cerebroSelectionStatus(
+        "hla_motif_network",
+        "hla_selected_count",
+        portable = FALSE
       )
     ),
     column(

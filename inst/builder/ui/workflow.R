@@ -96,7 +96,7 @@ builder_workflow_progress_ui <- function(
   )
 }
 
-builder_stage_header_ui <- function(stage, title, intro) {
+builder_stage_header_ui <- function(title, intro) {
   tags$header(
     class = "builder-stage-header",
     tags$h2(title),
@@ -404,7 +404,6 @@ builder_build_workbench_ui <- function(model) {
     class = "builder-stage builder-stage-shell builder-stage-build",
     `data-workflow-stage` = "build",
     builder_stage_header_ui(
-      "Build",
       "Build your output",
       "Packaging starts only after Build is clicked."
     ),

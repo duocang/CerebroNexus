@@ -345,10 +345,6 @@
   is.matrix(x) || inherits(x, "dgCMatrix")
 }
 
-.disk_backed_expression_matrix <- function(x) {
-  inherits(x, c("IterableMatrix", "DelayedMatrix", "DelayedArray"))
-}
-
 .format_layer_solutions <- function(solutions) {
   paste(
     vapply(
@@ -1053,21 +1049,11 @@
 #' @keywords internal
 #' @noRd
 
-.spx_msg <- function(..., verbose = FALSE) {
-  if (isTRUE(verbose)) {
-    .logStep(...)
-  }
-}
-
 .spx_try <- function(expr) {
   suppressWarnings(suppressMessages(try(expr, silent = TRUE)))
 }
 
 .spx_is_try_error <- function(x) inherits(x, "try-error")
-
-.spx_collapse <- function(x) {
-  if (length(x) == 0) "none" else paste(x, collapse = ", ")
-}
 
 .spx_has_slot <- function(obj, slot_name) {
   if (!isS4(obj)) {
@@ -1471,37 +1457,21 @@
   if (is.null(expression_layer)) {
     expression_layer <- slot
   }
-  if (
-    !is.character(expression_layer) ||
-      length(expression_layer) != 1L ||
-      is.na(expression_layer) ||
-      !nzchar(expression_layer)
-  ) {
+  if (!.isString(expression_layer)) {
     stop("`expression_layer` must be one non-empty layer name.", call. = FALSE)
   }
   if (is.null(assay)) {
     assay <- Seurat::DefaultAssay(object)
   }
 
-  msg <- function(...) .spx_msg(..., verbose = verbose)
-
-  get_gtc_fun <- function() {
-    for (pkg in c("Seurat", "SeuratObject")) {
-      if (
-        requireNamespace(pkg, quietly = TRUE) &&
-          exists(
-            "GetTissueCoordinates",
-            envir = asNamespace(pkg),
-            inherits = FALSE
-          )
-      ) {
-        return(get("GetTissueCoordinates", envir = asNamespace(pkg)))
-      }
+  msg <- function(...) {
+    if (isTRUE(verbose)) {
+      .logStep(...)
     }
-    NULL
   }
+
   GetTC <- function(x, ...) {
-    fun <- get_gtc_fun()
+    fun <- .spx_get_tissue_coordinates_fun()
     if (is.null(fun)) {
       return(structure("GetTissueCoordinates not found", class = "try-error"))
     }
@@ -1541,18 +1511,6 @@
       return(NULL)
     }
     sanitize_cols(out)
-  }
-
-  find_xy_cols <- function(df, user_cols = NULL, hard_error = FALSE) {
-    .spx_find_coordinate_columns(
-      df,
-      coord_cols = user_cols,
-      hard_error = hard_error
-    )
-  }
-
-  find_best_cell_col <- function(df, valid_cells) {
-    .spx_find_barcode_column(df, valid_cells)
   }
 
   summarise_duplicate_cells <- function(df) {
@@ -1608,7 +1566,11 @@
       return(NULL)
     }
 
-    xy <- find_xy_cols(df, user_cols = user_cols, hard_error = FALSE)
+    xy <- .spx_find_coordinate_columns(
+      df,
+      coord_cols = user_cols,
+      hard_error = FALSE
+    )
     if (is.null(xy)) {
       return(NULL)
     }
@@ -1625,7 +1587,7 @@
       0
     }
 
-    best_col <- find_best_cell_col(df, valid_cells)
+    best_col <- .spx_find_barcode_column(df, valid_cells)
     if (!is.null(best_col)) {
       best_overlap <- sum(as.character(df[[best_col]]) %in% valid_cells)
       if (best_overlap >= current_overlap) {
@@ -1694,7 +1656,7 @@
   }
 
   valid_cells <- colnames(expr_data)
-  if (is.null(valid_cells) || length(valid_cells) == 0) {
+  if (length(valid_cells) == 0) {
     stop("Expression matrix has no cell names.", call. = FALSE)
   }
 
@@ -1896,7 +1858,7 @@
     stop(
       "Could not retrieve spatial coordinates from the Seurat object.\n",
       "Available images: ",
-      .spx_collapse(img_avail),
+      if (length(img_avail) == 0) "none" else paste(img_avail, collapse = ", "),
       "\n",
       "Try: Seurat::Images(object), class(object[[image]]), or pass coord_cols=.",
       call. = FALSE

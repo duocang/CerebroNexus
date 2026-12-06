@@ -79,7 +79,9 @@ test_that("counts, data layers and spatial coordinates are placed by what they h
 
 test_that("an AnnData source keeps the md5 of the file, not of its snapshot", {
   path <- fixture("small_csr.h5ad")
-  inspected <- quiet(builder_adapter_inspect(builder_seurat_file_adapter(path)))
+  inspected <- quiet(.builder_adapter_inspect(builder_seurat_file_adapter(
+    path
+  )))
   ## the h5ad is converted, so no snapshot is a copy of it
   expect_null(inspected$snapshot_source)
   expect_identical(
@@ -91,7 +93,7 @@ test_that("an AnnData source keeps the md5 of the file, not of its snapshot", {
 test_that("an AnnData file goes through the Builder's own inspect path", {
   adapter <- builder_seurat_file_adapter(fixture("small_csr.h5ad"))
   expect_identical(adapter$format, "h5ad")
-  inspected <- quiet(builder_adapter_inspect(adapter))
+  inspected <- quiet(.builder_adapter_inspect(adapter))
   profile <- inspected$profile
   expect_s3_class(profile, "builder_dataset_profile")
   expect_identical(profile$identity$cells$count, 120L)
@@ -356,7 +358,9 @@ test_that("tissue pictures that come with the file become Builder images and shi
   saveRDS(sce, path)
 
   ## the import worker's side: the bytes of the pictures cross over, nothing else
-  inspected <- quiet(builder_adapter_inspect(builder_seurat_file_adapter(path)))
+  inspected <- quiet(.builder_adapter_inspect(builder_seurat_file_adapter(
+    path
+  )))
   payload <- inspected$source_images
   expect_identical(names(payload), c("section1", "section2"))
   expect_identical(names(payload$section1), "hires")
@@ -429,7 +433,7 @@ test_that("a SpatialData store as a .zip is a Builder source and builds one sect
   expect_identical(builder_match_format(zip_file)$id, "spatialdata")
 
   adapter <- builder_seurat_file_adapter(zip_file)
-  inspected <- quiet(builder_adapter_inspect(adapter))
+  inspected <- quiet(.builder_adapter_inspect(adapter))
   expect_s3_class(inspected$profile, "builder_dataset_profile")
   expect_equal(inspected$profile$identity$cells$count, 54)
   expect_identical(names(inspected$source_images), c("sec1", "sec2"))
@@ -448,7 +452,7 @@ test_that("a SpatialData zip and an h5mu file without an extension are read by c
   bare_zip <- file.path(withr::local_tempdir(), "visium_store")
   file.copy(zip_file, bare_zip)
   expect_identical(builder_match_format(bare_zip)$id, "spatialdata")
-  inspected <- quiet(builder_adapter_inspect(
+  inspected <- quiet(.builder_adapter_inspect(
     builder_seurat_file_adapter(bare_zip)
   ))
   expect_equal(inspected$profile$identity$cells$count, 54)

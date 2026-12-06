@@ -457,8 +457,6 @@ viewerCellNamesPending <- function(pack) {
 .viewerCellFingerprintCached <- function(path, compute) {
   info <- if (is.character(path) && length(path) == 1L && !is.na(path)) {
     suppressWarnings(file.info(path, extra_cols = FALSE))
-  } else {
-    NULL
   }
   if (is.null(info) || is.na(info$size) || isTRUE(info$isdir)) {
     return(compute())
@@ -683,8 +681,6 @@ server <- function(input, output, session) {
       initial_page %in% names(viewer_initial_page_tabs)
   ) {
     unname(viewer_initial_page_tabs[[initial_page]])
-  } else {
-    NULL
   }
   conditional_tabs <- unname(viewer_initial_page_tabs[setdiff(
     names(viewer_initial_page_tabs),
@@ -1464,8 +1460,6 @@ server <- function(input, output, session) {
             file.exists(dataset_to_load)
         ) {
           viewerPackOpenCached(dataset_to_load, .viewer_pack_process_cache)
-        } else {
-          NULL
         }
         if (!is.null(viewer_pack)) {
           ## In the process prototype too: it would keep them for every session.
@@ -2599,8 +2593,6 @@ server <- function(input, output, session) {
             )
       ) {
         spatial_names[[1L]]
-      } else {
-        NULL
       }
       session$sendCustomMessage(
         "cell_view_resource_catalog",
@@ -3355,7 +3347,7 @@ server <- function(input, output, session) {
 }
 
 ## server() runs compiled from its first session. The installed package holds
-## its byte code (R/viewer_bytecode.R): compiling it here took 0.4-0.6 s of
+## its byte code (R/install_bytecode.R): compiling it here took 0.4-0.6 s of
 ## every process start. A bundled App or a source checkout has none and pays
 ## the compilation at process startup, before accepting a login. Either way
 ## this handles code only; it creates no session and reads no dataset.

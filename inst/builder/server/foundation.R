@@ -48,11 +48,8 @@ register_loaded_entry_finalizer <- function(finalizer) {
   loaded_entry_lifecycle$finalize <- finalizer
   invisible(finalizer)
 }
-finalize_loaded_entry <- function(entry) {
-  loaded_entry_lifecycle$finalize(entry)
-}
 builder_prepare_loaded_entry_attachment <- function(entry) {
-  finalized <- finalize_loaded_entry(entry)
+  finalized <- loaded_entry_lifecycle$finalize(entry)
   current_state <- isolate(store())
   existing <- Filter(
     function(candidate) identical(candidate$id, finalized$id),
@@ -560,6 +557,13 @@ send_dataset_action_owner <- function(
     refresh_marker_dialog_owner(owner$project_epoch)
   }
   invisible(TRUE)
+}
+
+## TRUE when the workflow may not move between stages now. The operation gate
+## is defined by server/project.R, which not every test runtime sources.
+workflow_navigation_blocked <- function() {
+  exists("builder_operation_allowed", mode = "function", inherits = TRUE) &&
+    !isTRUE(builder_operation_allowed("navigate_workflow"))
 }
 
 replace_entry <- function(updated, internal = FALSE) {
@@ -1095,15 +1099,7 @@ await_restarted_worker <- function(detail) {
       detail = detail
     )
   )
-  builder_later(
-    function() {
-      shiny::withReactiveDomain(
-        builder_lifecycle_session,
-        shiny::isolate(poll_builder_worker_startup())
-      )
-    },
-    delay = 0.1
-  )
+  schedule_worker_startup_poll()
   invisible(TRUE)
 }
 
@@ -1134,15 +1130,7 @@ start_builder_worker <- function() {
   }
   worker(started$worker)
   protocol(builder_request_protocol(started$worker$epoch))
-  builder_later(
-    function() {
-      shiny::withReactiveDomain(
-        builder_lifecycle_session,
-        shiny::isolate(poll_builder_worker_startup())
-      )
-    },
-    delay = 0.1
-  )
+  schedule_worker_startup_poll()
   invisible(TRUE)
 }
 
@@ -1355,6 +1343,20 @@ observeEvent(
   ignoreInit = TRUE
 )
 
+## Polls the starting worker again shortly, outside any reactive context but
+## inside this session's reactive domain.
+schedule_worker_startup_poll <- function() {
+  builder_later(
+    function() {
+      shiny::withReactiveDomain(
+        builder_lifecycle_session,
+        shiny::isolate(poll_builder_worker_startup())
+      )
+    },
+    delay = 0.1
+  )
+}
+
 ## Runs from later() callbacks, so callers wrap it in isolate(): a failed
 ## restart reads reactive state while it ends the queued work.
 poll_builder_worker_startup <- function() {
@@ -1368,15 +1370,7 @@ poll_builder_worker_startup <- function() {
   startup <- builder_session_poll_startup(current_worker)
   worker(startup$worker)
   if (identical(startup$state, "starting")) {
-    builder_later(
-      function() {
-        shiny::withReactiveDomain(
-          builder_lifecycle_session,
-          shiny::isolate(poll_builder_worker_startup())
-        )
-      },
-      delay = 0.1
-    )
+    schedule_worker_startup_poll()
     return(invisible(TRUE))
   }
   if (identical(startup$state, "failed")) {

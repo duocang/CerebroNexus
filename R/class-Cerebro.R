@@ -212,7 +212,7 @@ Cerebro <- R6::R6Class(
     #'
     #' @param group_name Group name to be tested
     checkIfGroupExists = function(group_name) {
-      if (group_name %in% names(self$groups) == FALSE) {
+      if (!(group_name %in% names(self$groups))) {
         stop(
           glue::glue('Group `{group_name}` not present in `groups` attribute.'),
           call. = FALSE
@@ -226,7 +226,7 @@ Cerebro <- R6::R6Class(
     #'
     #' @param group_name Group name to be tested.
     checkIfColumnExistsInMetadata = function(group_name) {
-      if (group_name %in% colnames(self$meta_data) == FALSE) {
+      if (!(group_name %in% colnames(self$meta_data))) {
         stop(
           glue::glue('Group `{group_name}` not present in meta data.'),
           call. = FALSE
@@ -650,7 +650,7 @@ Cerebro <- R6::R6Class(
     #' \code{dgCMatrix} stays \code{dgCMatrix}, \code{RleMatrix} yields
     #' \code{DelayedMatrix}.
     getExpressionBlock = function(genes, cells = NULL) {
-      if (is.null(genes) || length(genes) == 0L) {
+      if (length(genes) == 0L) {
         stop("`genes` must be a non-empty character vector.", call. = FALSE)
       }
       if (!is.character(genes) || anyNA(genes)) {
@@ -770,7 +770,7 @@ Cerebro <- R6::R6Class(
     #' @return
     #' \code{data.frame} containing the positions of cells in the projection.
     getProjection = function(name) {
-      if (name %in% self$availableProjections() == FALSE) {
+      if (!(name %in% self$availableProjections())) {
         stop(glue::glue('Projection `{name}` is not available.'), call. = FALSE)
       } else {
         return(self$projections[[name]])
@@ -902,7 +902,7 @@ Cerebro <- R6::R6Class(
     #' \code{sample}.
     #' @param table \code{data.frame} that contains the marker genes.
     addMarkerGenes = function(method, name, table) {
-      if (method %in% names(self$marker_genes) == FALSE) {
+      if (!(method %in% names(self$marker_genes))) {
         self$marker_genes[[method]] <- list()
       }
       self$marker_genes[[method]][[name]] <- table
@@ -941,13 +941,13 @@ Cerebro <- R6::R6Class(
     #' \code{data.frame} that contains marker genes for the specified
     #' combination of method and grouping variable.
     getMarkerGenes = function(method, name) {
-      if (method %in% names(self$marker_genes) == FALSE) {
+      if (!(method %in% names(self$marker_genes))) {
         stop(
           glue::glue('Method `{method}` is not available for marker genes.'),
           call. = FALSE
         )
       }
-      if (name %in% names(self$marker_genes[[method]]) == FALSE) {
+      if (!(name %in% names(self$marker_genes[[method]]))) {
         stop(
           glue::glue(
             'A marker gene table with name `{name}` is not available for method `{method}`.'
@@ -991,7 +991,7 @@ Cerebro <- R6::R6Class(
     #' \code{vector} of grouping variables for which enriched pathways are
     #' available.
     getGroupsWithEnrichedPathways = function(method) {
-      if (method %in% self$getMethodsForEnrichedPathways() == FALSE) {
+      if (!(method %in% self$getMethodsForEnrichedPathways())) {
         stop(glue::glue('Method `{method}` is not available.'), call. = FALSE)
       } else {
         return(names(self$enriched_pathways[[method]]))
@@ -1010,7 +1010,7 @@ Cerebro <- R6::R6Class(
     #' \code{data.frame} containing the enriched pathways.
     getEnrichedPathways = function(method, group_name) {
       ## getGroupsWithEnrichedPathways() rejects an unknown method
-      if (group_name %in% self$getGroupsWithEnrichedPathways(method) == FALSE) {
+      if (!(group_name %in% self$getGroupsWithEnrichedPathways(method))) {
         stop(
           glue::glue(
             'Group `{group_name}` is not available for method `{method}`.'
@@ -1048,7 +1048,7 @@ Cerebro <- R6::R6Class(
     #' @return
     #' \code{vector} of trajectories for the specified method.
     getNamesOfTrajectories = function(method) {
-      if (method %in% self$getMethodsForTrajectories() == FALSE) {
+      if (!(method %in% self$getMethodsForTrajectories())) {
         stop(glue::glue('Method `{method}` is not available.'), call. = FALSE)
       } else {
         return(names(self$trajectories[[method]]))
@@ -1065,7 +1065,7 @@ Cerebro <- R6::R6Class(
     #' Trajectory data as \code{data.frame} or \code{list}.
     getTrajectory = function(method, trajectory_name) {
       ## getNamesOfTrajectories() rejects an unknown method
-      if (trajectory_name %in% self$getNamesOfTrajectories(method) == FALSE) {
+      if (!(trajectory_name %in% self$getNamesOfTrajectories(method))) {
         stop(
           glue::glue(
             'Trajectory `{trajectory_name}` is not available for method `{method}`.'
@@ -1286,7 +1286,7 @@ Cerebro <- R6::R6Class(
           stop("`", flag, "` must be TRUE or FALSE.", call. = FALSE)
         }
       }
-      if (name %in% names(self$spatial) == FALSE) {
+      if (!(name %in% names(self$spatial))) {
         stop(
           paste0("Spatial data `", name, "` is not available."),
           call. = FALSE
@@ -1317,7 +1317,7 @@ Cerebro <- R6::R6Class(
         if (!valid_backend || !valid_ref) {
           stop("Spatial molecule sidecar descriptor is invalid.", call. = FALSE)
         }
-        data[["molecules"]] <- private$readSidecar(
+        data[["molecules"]] <- .readSidecarFile(
           file.path(backend$root, molecules$file),
           molecules$md5,
           paste0("Spatial molecule sidecar is missing for `", name, "`."),
@@ -1424,7 +1424,7 @@ Cerebro <- R6::R6Class(
       valid_categories <- c('tables', 'plots')
 
       ## proceed only if specified category is valid
-      if (category %in% valid_categories == FALSE) {
+      if (!(category %in% valid_categories)) {
         stop(
           glue::glue(
             'Category `{category}` is not one of the valid categories ',
@@ -1488,7 +1488,7 @@ Cerebro <- R6::R6Class(
     #' \code{ggplot2} (class: \code{ggplot}).
     addExtraPlot = function(name, plot) {
       ## stop if table is not a data frame
-      if ("ggplot" %in% class(plot) == FALSE) {
+      if (!("ggplot" %in% class(plot))) {
         stop(
           glue::glue(
             'Cannot add plot `{name}` because it is not of class "ggplot".'
@@ -1964,13 +1964,6 @@ Cerebro <- R6::R6Class(
         )
       }
       paste0(text, collapse = ', ')
-    },
-
-    ## Read a qs2 or RDS sidecar after checking that it exists and matches its
-    ## MD5 checksum; `missing` and `mismatch` are the error messages. Shared in
-    ## inst/viewer/core/crb_contract.R for both the package and standalone Apps.
-    readSidecar = function(path, md5, missing, mismatch) {
-      .readSidecarFile(path, md5, missing, mismatch)
     }
   )
 )

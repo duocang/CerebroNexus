@@ -47,10 +47,9 @@
     ]])
 
     # Count unique levels (excluding NA)
-    unique_levels <- unique(meta[[group_name]][
+    n_levels <- length(unique(meta[[group_name]][
       !is.na(meta[[group_name]])
-    ])
-    n_levels <- length(unique_levels)
+    ]))
 
     # Check if exceeds maximum
     if (n_levels > max_group_levels) {
@@ -109,7 +108,7 @@
   # Rename group columns according to groups_naming
   if (!is.null(groups_naming) && length(groups_naming) > 0) {
     # Validate groups_naming structure
-    if (is.null(names(groups_naming)) || length(names(groups_naming)) == 0) {
+    if (length(names(groups_naming)) == 0) {
       stop(
         "groups_naming must be a named list/vector with names corresponding to existing group names.",
         call. = FALSE
@@ -154,16 +153,7 @@
     }
 
     effective_mappings <- groups_naming[valid_names]
-    valid_targets <- vapply(
-      effective_mappings,
-      function(target) {
-        is.character(target) &&
-          length(target) == 1L &&
-          !is.na(target) &&
-          nzchar(target)
-      },
-      logical(1)
-    )
+    valid_targets <- vapply(effective_mappings, .isString, logical(1))
     if (!all(valid_targets)) {
       stop(
         "groups_naming targets must each be a non-empty scalar character name.",
@@ -260,10 +250,7 @@
       }
 
       # Update groups vector with new name
-      idx <- which(groups == old_name)
-      if (length(idx) > 0) {
-        groups[idx] <- new_name
-      }
+      groups[groups == old_name] <- new_name
       if (identical(old_name, repertoire_sample_col)) {
         repertoire_sample_col <- new_name
       }
@@ -391,10 +378,7 @@
 
     # Assign to seurat object
     if (length(most_expressed_genes) > 0) {
-      if (
-        is.null(misc$most_expressed_genes) ||
-          !is.list(misc$most_expressed_genes)
-      ) {
+      if (!is.list(misc$most_expressed_genes)) {
         misc$most_expressed_genes <- list()
       }
       misc$most_expressed_genes <- c(
@@ -441,16 +425,10 @@
   stream = NULL
 ) {
   # Initialize list structures
-  if (
-    is.null(misc$most_expressed_genes) ||
-      !is.list(misc$most_expressed_genes)
-  ) {
+  if (!is.list(misc$most_expressed_genes)) {
     misc$most_expressed_genes <- list()
   }
-  if (
-    is.null(misc$mean_expression) ||
-      !is.list(misc$mean_expression)
-  ) {
+  if (!is.list(misc$mean_expression)) {
     misc$mean_expression <- list()
   }
 
@@ -496,11 +474,7 @@
   streamed <- NULL
   if (!is.null(stream)) {
     if (verbose) {
-      message(paste0(
-        "[",
-        format(Sys.time(), "%H:%M:%S"),
-        "] Streaming the matrix for the group summaries..."
-      ))
+      .logStep("Streaming the matrix for the group summaries...")
     }
     all_members <- do.call(cbind, lapply(plan, `[[`, "members"))
     sums <- .h5adStreamGroupSums(stream, all_members)
@@ -519,12 +493,7 @@
 
   for (group_name in groups) {
     if (verbose) {
-      message(paste0(
-        "[",
-        format(Sys.time(), "%H:%M:%S"),
-        "] Processing group: ",
-        group_name
-      ))
+      .logStep("Processing group: ", group_name)
     }
 
     group_values <- plan[[group_name]]$group_values
@@ -572,11 +541,7 @@
   }
 
   if (verbose) {
-    message(paste0(
-      "[",
-      format(Sys.time(), "%H:%M:%S"),
-      "] Most expressed genes and mean expression calculation completed."
-    ))
+    .logStep("Most expressed genes and mean expression calculation completed.")
   }
 
   misc

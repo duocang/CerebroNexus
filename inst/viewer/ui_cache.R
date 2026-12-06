@@ -101,7 +101,7 @@ viewerUiCachePackageTable <- function(sources) {
     version = vapply(
       which(keep),
       function(index) {
-        viewerUiCachePackageVersion(loaded[[index]], paths[[index]])
+        viewerUiCachePackageVersion(paths[[index]])
       },
       character(1)
     ),
@@ -118,7 +118,6 @@ viewerUiCachePackagesValid <- function(packages) {
       function(index) {
         identical(
           viewerUiCachePackageVersion(
-            packages$package[[index]],
             packages$path[[index]]
           ),
           packages$version[[index]]
@@ -128,7 +127,7 @@ viewerUiCachePackagesValid <- function(packages) {
     ))
 }
 
-viewerUiCachePackageVersion <- function(package, path) {
+viewerUiCachePackageVersion <- function(path) {
   description <- file.path(path, "DESCRIPTION")
   if (!file.exists(description)) {
     return("")

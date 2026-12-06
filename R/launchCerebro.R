@@ -107,7 +107,7 @@ launchCerebro <- function(
   ##--------------------------------------------------------------------------##
   ## Check validity of input parameters.
   ##--------------------------------------------------------------------------##
-  if (mode %in% c('open', 'closed') == FALSE) {
+  if (!(mode %in% c('open', 'closed'))) {
     stop(
       "'mode' parameter must be set to either 'open' or 'closed'.",
       call. = FALSE
@@ -141,7 +141,7 @@ launchCerebro <- function(
       )
     }
   }
-  if (projections_show_hover_info %in% c(TRUE, FALSE) == FALSE) {
+  if (!(projections_show_hover_info %in% c(TRUE, FALSE))) {
     stop(
       "'projections_show_hover_info' parameter must be set to either TRUE or FALSE.",
       call. = FALSE
@@ -283,7 +283,7 @@ launchCerebro <- function(
       {
         source(
           system.file(
-            paste0("viewer/shiny_UI.R"),
+            "viewer/shiny_UI.R",
             package = "CerebroNexus"
           ),
           local = viewer_env
@@ -320,7 +320,7 @@ launchCerebro <- function(
         }
         source(
           system.file(
-            paste0("viewer/shiny_server.R"),
+            "viewer/shiny_server.R",
             package = "CerebroNexus"
           ),
           local = viewer_env

@@ -1,3 +1,10 @@
+# CerebroNexus 8.5.18
+
+- **Duplicate and dead code was removed across the package, the Viewer and
+  the Builder.** Duplicated helpers, unused parameters, one-line wrappers
+  and reactive steps with a single reader were deleted. Behaviour does not
+  change.
+
 # CerebroNexus 8.5.16
 
 - **The documentation home page opens with a landing section (#271).** Above

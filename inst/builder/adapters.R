@@ -609,11 +609,6 @@ builder_dataset_group_colors <- function(object, groups) {
   )
 }
 
-#' Load and inspect either a file or example adapter through one path.
-builder_adapter_inspect <- function(adapter) {
-  .builder_adapter_inspect(adapter)
-}
-
 .builder_snapshot_now <- function() Sys.time()
 
 .builder_snapshot_after_copy <- function() invisible(NULL)
@@ -755,10 +750,7 @@ builder_adapter_inspect <- function(adapter) {
     is.null(call) ||
       !identical(names(call), c("", "filepath", "name", "as.sparse")) ||
       !identical(call[[2L]], as.name("x")) ||
-      !is.character(call[[3L]]) ||
-      length(call[[3L]]) != 1L ||
-      is.na(call[[3L]]) ||
-      !nzchar(call[[3L]]) ||
+      !.builder_adapter_scalar_text(call[[3L]]) ||
       !is.logical(call[[4L]]) ||
       length(call[[4L]]) != 1L ||
       is.na(call[[4L]])
@@ -994,17 +986,7 @@ builder_adapter_inspect <- function(adapter) {
 }
 
 .builder_snapshot_check_budget <- function(closure_bytes, available_bytes) {
-  if (
-    !is.numeric(available_bytes) ||
-      length(available_bytes) != 1L ||
-      is.na(available_bytes) ||
-      !is.finite(available_bytes) ||
-      available_bytes < 0
-  ) {
-    .builder_adapter_abort(
-      "Available free space must be one finite byte count."
-    )
-  }
+  # Validates available_bytes before checking the 1 GiB headroom.
   .builder_snapshot_check_headroom(available_bytes)
   if (
     closure_bytes + 1024^3 > available_bytes ||

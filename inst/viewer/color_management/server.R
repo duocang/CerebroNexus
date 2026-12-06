@@ -95,7 +95,7 @@ color_group_pickers <- function(variable, levels, colors) {
   } else {
     unname(as.character(colors[levels]))
   }
-  color_pickers_html(color_input_id(variable, levels), levels, values)
+  color_pickers_html(color_input_ids(variable, levels), levels, values)
 }
 
 output[["color_assignments_UI"]] <- renderUI({

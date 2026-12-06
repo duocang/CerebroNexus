@@ -109,7 +109,7 @@ test_that("colour pickers stay mounted while shared colours update", {
     output$shared_colour <- renderText(reactive_colors()$group[["a"]])
     session$userData$renders <- function() renders
     session$userData$colors <- reactive_colors
-    session$userData$id <- color_input_id
+    session$userData$id <- color_input_ids
     session$userData$select <- function(path) {
       available_crb_files$selected <- path
     }
@@ -164,7 +164,7 @@ test_that("manual colours are isolated by loaded data set", {
 
     session$userData$colors <- reactive_colors
     session$userData$group_colors <- reactive_group_colors
-    session$userData$input_id <- color_input_id
+    session$userData$input_id <- color_input_ids
     session$userData$select <- function(path) {
       available_crb_files$selected <- path
     }
@@ -226,7 +226,7 @@ test_that("colour input ids are the hex bytes of data set, variable and level", 
     paste0(expected, vapply(levels, hex, character(1), USE.NAMES = FALSE))
   )
   expect_identical(
-    scope$color_input_id("group", "克隆 1"),
+    scope$color_input_ids("group", "克隆 1"),
     paste0(expected, hex("克隆 1"))
   )
   expect_identical(scope$color_input_ids("group", character()), character())

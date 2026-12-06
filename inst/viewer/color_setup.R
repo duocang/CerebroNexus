@@ -113,10 +113,6 @@ color_input_ids <- function(variable, levels) {
   )
 }
 
-color_input_id <- function(variable, level) {
-  color_input_ids(variable, level)
-}
-
 configured_colors_for_current_dataset <- function() {
   resolve_configured_colors(
     color_config = Cerebro.options[["colors"]],

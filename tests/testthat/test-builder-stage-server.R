@@ -607,7 +607,7 @@ test_that("Review inputs fail explicitly and recover without rebuilding inputs",
       output_options = builder_build_options(make_app = TRUE)
     )
     expect_identical(invalid_plan$error_code, "empty_release")
-    expect_false(app_env$builder_review_can_build(invalid_plan))
+    expect_false(app_env$builder_review_snapshot_valid(invalid_plan))
 
     invalid$port <- 8080L
     expect_true(validate_review_inputs(invalid))

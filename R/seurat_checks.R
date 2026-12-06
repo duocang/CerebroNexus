@@ -47,7 +47,7 @@
 }
 
 .checkSeuratAssay <- function(object, assay) {
-  if (assay %in% names(object@assays) == FALSE) {
+  if (!(assay %in% names(object@assays))) {
     stop(
       paste0(
         'Specified assay slot `',

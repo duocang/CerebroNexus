@@ -172,8 +172,7 @@ builder_inspect_model <- function(
   profile,
   state,
   format,
-  dataset_id,
-  settings = list()
+  dataset_id
 ) {
   manifest <- state$manifest %||% list()
   content_tags <- Filter(

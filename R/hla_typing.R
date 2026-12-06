@@ -324,9 +324,7 @@ hla_normalize_typing <- function(
     !is.na(long$allele_raw) &
     !toupper(trimws(long$allele_raw)) %in% c("NA", "NNNN", "", "NONE", "-")
   if (any(bad)) {
-    for (i in which(bad)) {
-      add_qc(long$sample[i], long$allele_raw[i], "unrecognisable allele")
-    }
+    add_qc(long$sample[bad], long$allele_raw[bad], "unrecognisable allele")
   }
   keep <- !is.na(canon)
   if (!any(keep)) {
@@ -345,8 +343,11 @@ hla_normalize_typing <- function(
 
   # Assign copy 1/2 within (sample, locus) in input order; flag >2 as conflict.
   df$copy <- NA_integer_
-  for (key in unique(paste(df$sample, df$locus))) {
-    idx <- which(paste(df$sample, df$locus) == key)
+  # Group the rows once (groups in order of first appearance, rows in input
+  # order within a group) instead of rescanning every row for every group.
+  keys <- paste(df$sample, df$locus)
+  copies <- df$copy
+  for (idx in split(seq_along(keys), factor(keys, levels = unique(keys)))) {
     # de-duplicate identical alleles first (keep, but they occupy one copy slot)
     uniq_alleles <- df$allele[idx]
     copy_ids <- seq_along(idx)
@@ -357,8 +358,9 @@ hla_normalize_typing <- function(
         sprintf("> 2 alleles at %s; extra copies flagged", df$locus[idx[1]])
       )
     }
-    df$copy[idx] <- copy_ids
+    copies[idx] <- copy_ids
   }
+  df$copy <- copies
   df$copy[df$copy > 2L] <- NA_integer_ # keep row but mark copy unknown
 
   out <- data.frame(

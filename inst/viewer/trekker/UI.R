@@ -11,26 +11,18 @@ tab_trekker <- tabItem(
   ),
   fluidRow(
     class = "cerebro-viz-row cerebro-viz-top-layout",
-    column(
-      width = 12,
-      class = "cerebro-viz-toolbar-col",
-      div(
-        class = "cerebro-viz-toolbar",
-        div(
-          class = "cerebro-viz-primary",
-          uiOutput("trekker_main_parameters_ui")
-        ),
-        ## Trekker uses the same client-owned point, filter and image state as
-        ## Linked views, so both buttons open the same drawer node. Duplicating
-        ## that node would duplicate input ids and split one renderer's state.
-        cerebroToolbarActions(
-          cerebroSettingsButton("trekker_more_button", "cv-more")
-        ),
-        cerebroSelectionStatus(
-          "trekker_projection",
-          "trekker_number_of_selected_cells",
-          portable = FALSE
-        )
+    cerebroVizToolbar(
+      uiOutput("trekker_main_parameters_ui"),
+      ## Trekker uses the same client-owned point, filter and image state as
+      ## Linked views, so both buttons open the same drawer node. Duplicating
+      ## that node would duplicate input ids and split one renderer's state.
+      cerebroToolbarActions(
+        cerebroSettingsButton("trekker_more_button", "cv-more")
+      ),
+      cerebroSelectionStatus(
+        "trekker_projection",
+        "trekker_number_of_selected_cells",
+        portable = FALSE
       )
     ),
     column(

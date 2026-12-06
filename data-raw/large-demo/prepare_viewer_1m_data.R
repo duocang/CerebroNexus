@@ -484,6 +484,18 @@
   file
 }
 
+## The cell-major matrix of a 10x HDF5 file (CSC of genes x cells, group such as
+## "mm10" or "matrix"), as a source for `.h5adStreamWriteTENx()`.
+.viewer1mStreamSource <- function(file, group) {
+  shape <- as.numeric(rhdf5::h5read(file, paste0(group, "/shape")))
+  CerebroNexus:::.h5adStreamSource(
+    file,
+    group,
+    n_obs = shape[[2]],
+    n_vars = shape[[1]]
+  )
+}
+
 .viewer1mSourceGroup <- function(source) {
   listing <- rhdf5::h5ls(source, recursive = TRUE)
   hit <- which(listing$name == "indptr" & listing$otype == "H5I_DATASET")
@@ -673,7 +685,7 @@
   ## its arrays and writes the cells x genes sidecar (writeTENxMatrix() would scan
   ## the source once per block of genes).
   CerebroNexus:::.h5adStreamWriteTENx(
-    CerebroNexus:::.h5adStreamFrom10x(
+    .viewer1mStreamSource(
       paths$source,
       .viewer1mSourceGroup(paths$source)
     ),

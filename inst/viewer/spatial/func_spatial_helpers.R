@@ -239,8 +239,6 @@ spatial_roi_background_selections <- function(groups, selected_tokens) {
     selected <- intersect(unname(group$tokens), selected_tokens)
     selected_choice <- if (length(selected)) {
       names(group$tokens)[match(selected[[1L]], group$tokens)]
-    } else {
-      NULL
     }
     if (is.null(selected_choice)) {
       "none"
@@ -650,8 +648,6 @@ morans_i <- function(x, y, values, k = 6) {
       for (r in 0L:max_ring) {
         x0 <- max(1L, cx - r)
         x1 <- min(gx_n, cx + r)
-        y0 <- max(1L, cy - r)
-        y1 <- min(gy_n, cy + r)
         if (r == 0L) {
           ids <- cx + (cy - 1L) * gx_n
         } else {
@@ -673,17 +669,12 @@ morans_i <- function(x, y, values, k = 6) {
             }
           }
         }
-        if (length(ids)) {
-          added <- unlist(buckets[ids], use.names = FALSE)
-          if (length(added)) {
-            if (r == 0L) {
-              added <- added[added != i]
-            }
-            if (length(added)) {
-              cand <- c(cand, added)
-            }
-          }
+        ## No ids or no cells in them add nothing.
+        added <- unlist(buckets[ids], use.names = FALSE)
+        if (r == 0L) {
+          added <- added[added != i]
         }
+        cand <- c(cand, added)
         if (length(cand) >= k) {
           d2 <- (x[cand] - xi)^2 + (y[cand] - yi)^2
           ord <- order(d2)

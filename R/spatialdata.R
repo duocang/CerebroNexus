@@ -276,8 +276,7 @@
     }
     pixels <- .zarrReadArray(level_path, array_node)
     ## dim (x, y, c) -> (y, x, c), the picture as rows then columns
-    order <- match(c("y", "x", "c"), rev(axes))
-    pixels <- aperm(pixels, order)
+    pixels <- aperm(pixels, match(c("y", "x", "c"), rev(axes)))
     storage.mode(pixels) <- "double"
     top <- suppressWarnings(max(pixels, na.rm = TRUE))
     if (is.finite(top) && top > 1) {

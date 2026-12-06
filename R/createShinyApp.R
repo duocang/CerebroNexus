@@ -1933,7 +1933,7 @@
   if (!isTRUE(moved_inspection$valid)) {
     restored <- FALSE
     if (!.bundlePathExists(lock$path)) {
-      restore_attempt <- .attemptBundleOperation(function() {
+      .attemptBundleOperation(function() {
         file.rename(release_path, lock$path)
       })
       restored <- dir.exists(lock$path) &&
@@ -3441,17 +3441,18 @@ createShinyApp <- function(
       "timeout_minutes"
     )]
   }
-  if (!is.null(crb_pick_smallest_file)) {
-    cerebro_options[["crb_pick_smallest_file"]] <- crb_pick_smallest_file
-  }
-  if (!is.null(show_upload_ui)) {
-    cerebro_options[["show_upload_ui"]] <- show_upload_ui
-  }
-  if (!is.null(initial_dataset)) {
-    cerebro_options[["initial_dataset"]] <- initial_dataset
-  }
-  if (!is.null(initial_page)) {
-    cerebro_options[["initial_page"]] <- initial_page
+  ## Optional settings are stored under their argument names only when given;
+  ## the loops keep the order in which the keys enter cerebro_config.rds.
+  for (field in c(
+    "crb_pick_smallest_file",
+    "show_upload_ui",
+    "initial_dataset",
+    "initial_page"
+  )) {
+    option_value <- get(field, inherits = FALSE)
+    if (!is.null(option_value)) {
+      cerebro_options[[field]] <- option_value
+    }
   }
   for (field in c("spatial_point_appearance", "spatial_roi_settings")) {
     values <- get(field)
@@ -3465,23 +3466,18 @@ createShinyApp <- function(
   cerebro_options[["point_size"]] <- point_size
   cerebro_options[["point_opacity"]] <- point_opacity
   cerebro_options[["percentage_cells_to_show"]] <- percentage_cells_to_show
-  if (!is.null(colors)) {
-    cerebro_options[["colors"]] <- colors
-  }
-  if (!is.null(welcome_message)) {
-    cerebro_options[["welcome_message"]] <- welcome_message
-  }
-  if (!is.null(variable_to_compare)) {
-    cerebro_options[["variable_to_compare"]] <- variable_to_compare
-  }
-  if (!is.null(spatial_images)) {
-    cerebro_options[["spatial_images"]] <- spatial_images
-  }
-  if (!is.null(spatial_image_settings)) {
-    cerebro_options[["spatial_image_settings"]] <- spatial_image_settings
-  }
-  if (!is.null(spatial_plot_rotation)) {
-    cerebro_options[["spatial_plot_rotation"]] <- spatial_plot_rotation
+  for (field in c(
+    "colors",
+    "welcome_message",
+    "variable_to_compare",
+    "spatial_images",
+    "spatial_image_settings",
+    "spatial_plot_rotation"
+  )) {
+    option_value <- get(field, inherits = FALSE)
+    if (!is.null(option_value)) {
+      cerebro_options[[field]] <- option_value
+    }
   }
   if (!is.null(extra_table_bundle)) {
     cerebro_options[["extra_tables"]] <- extra_table_bundle

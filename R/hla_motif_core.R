@@ -141,7 +141,7 @@ HLA_SHARED_LABEL <- "Shared"
 #'   IGH/IGK/IGL, in that canonical order.
 #' @keywords internal
 hla_detect_chains <- function(data) {
-  if (is.null(data) || !is.list(data) || length(data) == 0) {
+  if (!is.list(data) || length(data) == 0) {
     return(character(0))
   }
   all_ct <- unique(unlist(
@@ -164,7 +164,7 @@ hla_detect_chains <- function(data) {
 #' @return `data` with missing metadata columns added by barcode.
 #' @keywords internal
 hla_annotate_ir_metadata <- function(data, metadata) {
-  if (is.null(data) || !is.list(data) || length(data) == 0) {
+  if (!is.list(data) || length(data) == 0) {
     return(data)
   }
   has_metadata <- !is.null(metadata) &&
@@ -234,7 +234,7 @@ hla_annotate_ir_metadata <- function(data, metadata) {
 #' @return A data.frame with one row per cell carrying `chain`, or NULL.
 #' @keywords internal
 hla_parse_ir_segments <- function(data, chain) {
-  if (is.null(data) || length(data) == 0 || is.null(chain) || !nzchar(chain)) {
+  if (length(data) == 0 || is.null(chain) || !nzchar(chain)) {
     return(NULL)
   }
   # Keep this helper outside the sample callback: its closure must not retain
@@ -453,7 +453,6 @@ hla_hamming1_pairs <- function(seqs) {
 hla_process_length_group <- function(df) {
   seqs <- df$cdr3
   node_ids <- if ("node_id" %in% colnames(df)) df$node_id else seqs
-  n <- length(seqs)
 
   # Single distance measure (Hamming); edge and adjacency use the SAME
   # threshold (== 1) so component membership and drawn edges never diverge.

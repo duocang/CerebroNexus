@@ -765,7 +765,6 @@ environment(builder_runtime_assert_identity) <- baseenv()
     for (section_id in names(images)) {
       records <- images[[section_id]] %||% list()
       for (label in names(records)) {
-        record <- records[[label]] %||% list()
         candidates <- c(
           candidates,
           file.path(

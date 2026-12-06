@@ -241,10 +241,10 @@ test_that("example and file adapters inspect the same immutable objects", {
       serialize(second$object, NULL),
       info = record$id
     )
-    example <- builder_adapter_inspect(
+    example <- .builder_adapter_inspect(
       builder_example_adapter(record$id, first$object)
     )
-    file <- builder_adapter_inspect(
+    file <- .builder_adapter_inspect(
       builder_seurat_file_adapter(record$serialized_path)
     )
     expect_identical(
@@ -920,7 +920,7 @@ test_that("default settings build a source with its own nUMI and nGene columns",
   ## exported metadata.
   root <- withr::local_tempdir()
   path <- builder_test_inst_path("extdata", "examples", "pbmc_SCE.rds")
-  inspected <- builder_adapter_inspect(builder_seurat_file_adapter(path))
+  inspected <- .builder_adapter_inspect(builder_seurat_file_adapter(path))
   object <- inspected$object
   expect_true(all(
     c("nUMI", "nGene", "nCount_RNA", "nFeature_RNA") %in%
@@ -977,7 +977,7 @@ test_that("default settings build a source with its own nUMI and nGene columns",
 builder_e2e_build_object <- function(object, root, edit = identity) {
   path <- file.path(root, "source.rds")
   saveRDS(object, path)
-  inspected <- builder_adapter_inspect(builder_seurat_file_adapter(path))
+  inspected <- .builder_adapter_inspect(builder_seurat_file_adapter(path))
   settings <- builder_default_settings(
     inspected$legacy_profile,
     "Dataset",
@@ -1020,7 +1020,7 @@ builder_e2e_build_object <- function(object, root, edit = identity) {
 test_that("a logical metadata column builds as a FALSE/TRUE group", {
   root <- withr::local_tempdir()
   path <- builder_test_inst_path("extdata", "examples", "pbmc_SCE.rds")
-  object <- builder_adapter_inspect(builder_seurat_file_adapter(path))$object
+  object <- .builder_adapter_inspect(builder_seurat_file_adapter(path))$object
   object$is_doublet <- rep_len(c(TRUE, FALSE, FALSE), ncol(object))
   built <- builder_e2e_build_object(object, root, function(settings) {
     settings$groups <- unique(c(settings$groups, "is_doublet"))
@@ -1047,7 +1047,7 @@ test_that("a logical metadata column builds as a FALSE/TRUE group", {
 test_that("a factor with thousands of unused levels builds with its used levels", {
   root <- withr::local_tempdir()
   path <- builder_test_inst_path("extdata", "examples", "pbmc_SCE.rds")
-  object <- builder_adapter_inspect(builder_seurat_file_adapter(path))$object
+  object <- .builder_adapter_inspect(builder_seurat_file_adapter(path))$object
   used <- c("beta", "alpha", "gamma")
   object$batch <- factor(
     rep_len(used, ncol(object)),
@@ -1073,7 +1073,7 @@ test_that("a factor with thousands of unused levels builds with its used levels"
 test_that("a source without numeric UMI/gene QC columns builds without them", {
   root <- withr::local_tempdir()
   path <- builder_test_inst_path("extdata", "examples", "pbmc_SCE.rds")
-  object <- builder_adapter_inspect(builder_seurat_file_adapter(path))$object
+  object <- .builder_adapter_inspect(builder_seurat_file_adapter(path))$object
   qc <- c("nCount_RNA", "nFeature_RNA", "nUMI", "nGene")
   object@meta.data <- object@meta.data[,
     setdiff(colnames(object@meta.data), qc),
@@ -1100,7 +1100,7 @@ test_that("a source without numeric UMI/gene QC columns builds without them", {
 test_that("scanpy-style QC columns are pre-selected and built as nUMI/nGene", {
   root <- withr::local_tempdir()
   path <- builder_test_inst_path("extdata", "examples", "pbmc_SCE.rds")
-  object <- builder_adapter_inspect(builder_seurat_file_adapter(path))$object
+  object <- .builder_adapter_inspect(builder_seurat_file_adapter(path))$object
   qc <- c("nCount_RNA", "nFeature_RNA", "nUMI", "nGene")
   object@meta.data <- object@meta.data[,
     setdiff(colnames(object@meta.data), qc),

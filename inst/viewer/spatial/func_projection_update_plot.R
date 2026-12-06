@@ -38,11 +38,8 @@ spatial_background_render_payload <- function(
 ) {
   image_data <- NULL
   image_bounds <- list()
-  if (!is.null(descriptor) && identical(descriptor$source, "embedded")) {
-    image_data <- viewerEmbeddedImageUrl(
-      descriptor$image,
-      session = shiny::getDefaultReactiveDomain()
-    )
+  ## The descriptor's bounds, or the extent of the cells when it has none.
+  descriptor_bounds <- function() {
     bounds <- descriptor$bounds
     if (is.null(bounds)) {
       x_range <- range(coordinates[[1]], na.rm = TRUE)
@@ -54,7 +51,14 @@ spatial_background_render_payload <- function(
         ymax = y_range[[2L]]
       )
     }
-    image_bounds <- as.list(bounds[c("xmin", "xmax", "ymin", "ymax")])
+    as.list(bounds[c("xmin", "xmax", "ymin", "ymax")])
+  }
+  if (!is.null(descriptor) && identical(descriptor$source, "embedded")) {
+    image_data <- viewerEmbeddedImageUrl(
+      descriptor$image,
+      session = shiny::getDefaultReactiveDomain()
+    )
+    image_bounds <- descriptor_bounds()
   } else if (!is.null(descriptor) && identical(descriptor$source, "external")) {
     image_path <- authorized_spatial_image_path(
       descriptor$path,
@@ -64,18 +68,7 @@ spatial_background_render_payload <- function(
     if (is.null(image_path)) {
       message("[spatial] rejected unauthorized background image")
     } else {
-      bounds <- descriptor$bounds
-      if (is.null(bounds)) {
-        x_range <- range(coordinates[[1]], na.rm = TRUE)
-        y_range <- range(coordinates[[2]], na.rm = TRUE)
-        bounds <- list(
-          xmin = x_range[[1L]],
-          xmax = x_range[[2L]],
-          ymin = y_range[[1L]],
-          ymax = y_range[[2L]]
-        )
-      }
-      image_bounds <- as.list(bounds[c("xmin", "xmax", "ymin", "ymax")])
+      image_bounds <- descriptor_bounds()
       image_data <- viewerPrivateImageUrl(
         image_path,
         session = shiny::getDefaultReactiveDomain()
@@ -110,6 +103,9 @@ spatial_projection_update_plot <- function(input) {
   geometry_resource <- input[["geometry_resource"]]
   categorical_resource <- input[["categorical_resource"]]
   resource_first <- isTRUE(input[["resource_first"]])
+  cerebro_root <- if (exists("Cerebro.options")) {
+    Cerebro.options[["cerebro_root"]]
+  }
 
   attach_geometry_resource <- function(data) {
     if (
@@ -125,6 +121,20 @@ spatial_projection_update_plot <- function(input) {
     data[["y"]] <- NULL
     data[["projection_resource"]] <- geometry_resource
     data
+  }
+
+  ## The panels of a section grid over this frame's coordinates.
+  grid_panels <- function(grid) {
+    grid$coordinates <- coordinates
+    c(
+      spatial_grid_projection_panel(grid$projection),
+      spatial_grid_panels(
+        grid,
+        plot_parameters[["grid_backgrounds"]] %||% list(),
+        cerebro_root,
+        plot_parameters[["grid_point_size_hints"]] %||% list()
+      )
+    )
   }
 
   color_variable <- plot_parameters[['color_variable']]
@@ -213,11 +223,7 @@ spatial_projection_update_plot <- function(input) {
         opacity = plot_parameters[["background_opacity"]]
       ),
       coordinates,
-      if (exists("Cerebro.options")) {
-        Cerebro.options[["cerebro_root"]]
-      } else {
-        NULL
-      }
+      cerebro_root
     )
   )
   ## The Builder viewport describes the camera used while aligning an image,
@@ -226,11 +232,7 @@ spatial_projection_update_plot <- function(input) {
   ## saved in a differently shaped Builder canvas cannot shrink the plot.
   x_range_out <- plot_parameters[["x_range"]]
   y_range_out <- plot_parameters[["y_range"]]
-  point_line <- if (plot_parameters[["draw_border"]]) {
-    list(color = "rgb(196,196,196)", width = 1)
-  } else {
-    list()
-  }
+  point_line <- cerebroPointLine(plot_parameters[["draw_border"]])
 
   ## Co-expression: colour each cell by blending up to three genes' expression
   ## onto RGB channels. The channel columns were populated in
@@ -306,20 +308,7 @@ spatial_projection_update_plot <- function(input) {
       reset_axes = reset_axes
     )
     if (is.list(grid)) {
-      grid$coordinates <- coordinates
-      output_data$panels <- c(
-        spatial_grid_projection_panel(grid$projection),
-        spatial_grid_panels(
-          grid,
-          plot_parameters[["grid_backgrounds"]] %||% list(),
-          if (exists("Cerebro.options")) {
-            Cerebro.options[["cerebro_root"]]
-          } else {
-            NULL
-          },
-          plot_parameters[["grid_point_size_hints"]] %||% list()
-        )
-      )
+      output_data$panels <- grid_panels(grid)
     }
     output_hover <- list(
       hoverinfo = "skip",
@@ -379,8 +368,6 @@ spatial_projection_update_plot <- function(input) {
     coordinate_resource = if (resource_first) geometry_resource else NULL,
     categorical_resource = if (resource_first) {
       payload_codes
-    } else {
-      NULL
     }
   )
   if (section_codes) {
@@ -408,20 +395,7 @@ spatial_projection_update_plot <- function(input) {
   ## single colour vector and range serve every panel.
   grid <- plot_parameters[["grid"]]
   if (is.list(grid)) {
-    grid$coordinates <- coordinates
-    payload$data$panels <- c(
-      spatial_grid_projection_panel(grid$projection),
-      spatial_grid_panels(
-        grid,
-        plot_parameters[["grid_backgrounds"]] %||% list(),
-        if (exists("Cerebro.options")) {
-          Cerebro.options[["cerebro_root"]]
-        } else {
-          NULL
-        },
-        plot_parameters[["grid_point_size_hints"]] %||% list()
-      )
-    )
+    payload$data$panels <- grid_panels(grid)
     ## Slices index the frame's rows, so x, y and keys are flat in frame order
     ## (a small categorical payload nests them by group).
     payload$data$x <- as.numeric(coordinates[[1L]])
@@ -527,20 +501,15 @@ spatial_projection_update_plot <- function(input) {
         configured$identity,
         configured$preset,
         panel_coordinates,
-        if (exists("Cerebro.options")) {
-          Cerebro.options[["cerebro_root"]]
-        } else {
-          NULL
-        }
+        cerebro_root
       )
-      result <- list(
+      list(
         background_image = rendered$background_image,
         image_bounds = rendered$image_bounds,
         image_identity = rendered$background_identity,
         image_label = configured$descriptor$label,
         image_preset = configured$preset
       )
-      result
     }
     payload$data$panels <- lapply(seq_along(panel_indices), function(index) {
       cells <- panel_indices[[index]]

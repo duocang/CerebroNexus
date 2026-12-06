@@ -2037,6 +2037,22 @@ builder_worker_stop <- function(worker, grace_ms = 5000L, verify_tree = TRUE) {
   }
   handles <- tree$handles
   tree_verified <- TRUE
+  # Re-read the worker's process tree into `handles`; a failed read only
+  # counts against the tree while the parent is still alive.
+  refresh_handles <- function() {
+    refreshed <- .builder_worker_refresh_tree(worker$process, handles)
+    handles <<- refreshed$handles
+    if (!is.null(refreshed$error)) {
+      parent_alive <- try(
+        worker$process$is_alive(),
+        silent = TRUE
+      )
+      if (isTRUE(parent_alive)) {
+        tree_verified <<- FALSE
+      }
+    }
+    invisible(NULL)
+  }
 
   state <- .builder_worker_session_state(worker$process)
   if (!isTRUE(verify_tree)) {
@@ -2057,17 +2073,7 @@ builder_worker_stop <- function(worker, grace_ms = 5000L, verify_tree = TRUE) {
       if (!isTRUE(alive_now)) {
         break
       }
-      refreshed <- .builder_worker_refresh_tree(worker$process, handles)
-      handles <- refreshed$handles
-      if (!is.null(refreshed$error)) {
-        parent_alive <- try(
-          worker$process$is_alive(),
-          silent = TRUE
-        )
-        if (isTRUE(parent_alive)) {
-          tree_verified <- FALSE
-        }
-      }
+      refresh_handles()
       remaining_ms <- .builder_worker_remaining_ms(graceful_deadline)
       if (remaining_ms <= 0L) {
         break
@@ -2079,17 +2085,7 @@ builder_worker_stop <- function(worker, grace_ms = 5000L, verify_tree = TRUE) {
       if (identical(process_state, "ready")) {
         result <- .builder_worker_read_ready(worker$process)
         if (isTRUE(result$done)) {
-          refreshed <- .builder_worker_refresh_tree(worker$process, handles)
-          handles <- refreshed$handles
-          if (!is.null(refreshed$error)) {
-            parent_alive <- try(
-              worker$process$is_alive(),
-              silent = TRUE
-            )
-            if (isTRUE(parent_alive)) {
-              tree_verified <- FALSE
-            }
-          }
+          refresh_handles()
           try(worker$process$close(), silent = TRUE)
           break
         }
@@ -2107,17 +2103,7 @@ builder_worker_stop <- function(worker, grace_ms = 5000L, verify_tree = TRUE) {
   ))
   if (isTRUE(alive) || known_alive) {
     if (isTRUE(alive) && isTRUE(verify_tree)) {
-      refreshed <- .builder_worker_refresh_tree(worker$process, handles)
-      handles <- refreshed$handles
-      if (!is.null(refreshed$error)) {
-        parent_alive <- try(
-          worker$process$is_alive(),
-          silent = TRUE
-        )
-        if (isTRUE(parent_alive)) {
-          tree_verified <- FALSE
-        }
-      }
+      refresh_handles()
     }
     if (isTRUE(alive)) {
       try(worker$process$kill_tree(), silent = TRUE)

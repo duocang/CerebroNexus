@@ -618,59 +618,6 @@ if (!exists("%||%", mode = "function", inherits = TRUE)) {
   )
 }
 
-.normalizeOverridePath <- function(path, key) {
-  if (
-    !is.character(path) ||
-      length(path) != 1L ||
-      is.na(path) ||
-      !nzchar(path)
-  ) {
-    stop(
-      "cerebro_options[['",
-      key,
-      "']] must be one non-empty absolute path.",
-      call. = FALSE
-    )
-  }
-  style <- .absolutePathStyle(path)
-  if (style %in% c("windows-device", "windows-malformed")) {
-    detail <- if (identical(style, "windows-device")) {
-      "device or extended-length"
-    } else {
-      "malformed Windows"
-    }
-    stop(
-      "Windows ",
-      detail,
-      " path namespaces are not supported.",
-      call. = FALSE
-    )
-  }
-  if (is.na(style)) {
-    stop(
-      "cerebro_options[['",
-      key,
-      "']] must be one absolute path.",
-      call. = FALSE
-    )
-  }
-  if (
-    !identical(.Platform$OS.type, "windows") &&
-      identical(style, "unc") &&
-      startsWith(path, "/")
-  ) {
-    stop(
-      "Forward-slash UNC paths are ambiguous outside Windows; use a ",
-      "backslash UNC or drive path for a Windows host-managed override.",
-      call. = FALSE
-    )
-  }
-  if (!.nativeAbsolutePath(path, style)) {
-    return(path)
-  }
-  .canonicalTargetPath(path)
-}
-
 .pathWithin <- function(
   candidate,
   parent,

@@ -1407,6 +1407,30 @@ fail_spatial_preview <- function(payload) {
   invisible(TRUE)
 }
 
+## The package's R/ files in load order: the DESCRIPTION Collate field when it
+## names one, otherwise every R file in R/ sorted. Callers check they exist.
+builder_package_collate_files <- function(source_root) {
+  description <- read.dcf(file.path(source_root, "DESCRIPTION"))
+  collate <- if ("Collate" %in% colnames(description)) {
+    description[1L, "Collate"]
+  } else {
+    NA_character_
+  }
+  if (is.na(collate) || !nzchar(collate)) {
+    sort(list.files(
+      file.path(source_root, "R"),
+      pattern = "[.][Rr]$",
+      full.names = TRUE
+    ))
+  } else {
+    file.path(
+      source_root,
+      "R",
+      scan(text = collate, what = character(), quiet = TRUE)
+    )
+  }
+}
+
 builder_release_package_runtime <- function(builder_root) {
   source_root <- normalizePath(
     file.path(builder_root, "..", ".."),
@@ -1421,25 +1445,7 @@ builder_release_package_runtime <- function(builder_root) {
   if (is.null(source_root)) {
     return(list(source_root = NULL, files = character()))
   }
-  description <- read.dcf(file.path(source_root, "DESCRIPTION"))
-  collate <- if ("Collate" %in% colnames(description)) {
-    description[1L, "Collate"]
-  } else {
-    NA_character_
-  }
-  files <- if (is.na(collate) || !nzchar(collate)) {
-    sort(list.files(
-      file.path(source_root, "R"),
-      pattern = "[.][Rr]$",
-      full.names = TRUE
-    ))
-  } else {
-    file.path(
-      source_root,
-      "R",
-      scan(text = collate, what = character(), quiet = TRUE)
-    )
-  }
+  files <- builder_package_collate_files(source_root)
   if (!length(files) || any(!file.exists(files))) {
     stop("The source-tree release runtime is incomplete.", call. = FALSE)
   }
@@ -3776,8 +3782,7 @@ update_enhance_histology_choices <- function(entry) {
   collection <- builder_image_collection_normalize(
     entry$settings$images %||% list()
   )
-  choices <- lapply(collection, names)
-  invisible(choices)
+  invisible(lapply(collection, names))
 }
 
 commit_enhance_images <- function(entry, images, internal = FALSE) {

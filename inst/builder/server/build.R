@@ -187,20 +187,9 @@ output$build_auth_controls <- renderUI({
 })
 
 current_build_options <- function() {
-  options <- isolate(review_options())
-  builder_build_options(
-    make_app = isTRUE(isolate(build_mode())),
-    welcome_message = options$welcome_message,
-    initial_page = options$initial_page,
-    point_size = options$point_size,
-    variable_to_compare = options$variable_to_compare,
-    host = options$host,
-    port = options$port,
-    max_request_size = options$max_request_size,
-    display_mode = options$display_mode,
-    launch_browser = FALSE,
-    show_upload_ui = options$show_upload_ui,
-    initial_dataset = isolate(build_initial_dataset())
+  build_options_current(
+    isolate(build_mode()),
+    isolate(build_initial_dataset())
   )
 }
 
@@ -1236,7 +1225,6 @@ remove_dataset <- function(
 # observeEvent(input$drop_ds, ...) is owned by builder_dataset_rail_server().
 builder_dataset_rail_server(
   input = input,
-  session = session,
   store = store,
   validate_remove = validate_rail_removal,
   select_dataset = function(id, commit, switch_token = NULL) {

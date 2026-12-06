@@ -66,8 +66,6 @@ spatial_projection_scene <- reactive({
       chosen_sections[[1L]]
   } else if (length(chosen_sections)) {
     chosen_sections[[1L]]
-  } else {
-    NULL
   }
   current_spatial <- if (dataset_changed) {
     NULL

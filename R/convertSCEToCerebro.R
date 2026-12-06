@@ -43,7 +43,7 @@
 #' \code{counts}) rather than failing the whole conversion.
 #' @keywords internal
 #' @noRd
-.sceEnsureQcColumns <- function(object, nUMI, nGene, assay, verbose = FALSE) {
+.sceEnsureQcColumns <- function(object, nUMI, nGene, assay) {
   meta <- SummarizedExperiment::colData(object)
   need_umi <- !nUMI %in% names(meta)
   need_gene <- !nGene %in% names(meta)
@@ -292,7 +292,7 @@ convertSCEToCerebro <- function(
       add = TRUE
     )
   }
-  sce <- .sceEnsureQcColumns(sce, nUMI, nGene, assay, verbose)
+  sce <- .sceEnsureQcColumns(sce, nUMI, nGene, assay)
   if (!is.null(extra_features) && !isFALSE(extra_features)) {
     sce <- .sceAppendAltExps(sce, assay, extra_features, verbose)
   }
@@ -364,11 +364,9 @@ convertSCEToCerebro <- function(
 
   if (add_most_expressed_genes) {
     if (verbose) {
-      message(paste0(
-        "[",
-        format(Sys.time(), "%H:%M:%S"),
-        "] Calculating most expressed genes and mean expression for each group..."
-      ))
+      .logStep(
+        "Calculating most expressed genes and mean expression for each group..."
+      )
     }
     expr_matrix <- if (is.null(.x_stream)) {
       .validate_expression_cells(
@@ -391,26 +389,21 @@ convertSCEToCerebro <- function(
   }
 
   # Output name -----------------------------------------------------------------
-  if (is.character(sce_file)) {
-    base_name <- tools::file_path_sans_ext(basename(sce_file))
-    source_label <- basename(sce_file)
-  } else if (!is.null(.source_name)) {
-    base_name <- tools::file_path_sans_ext(basename(.source_name))
-    source_label <- basename(.source_name)
-  } else {
-    base_name <- gsub(
-      "[^A-Za-z0-9._-]",
-      "_",
-      if (is.null(experiment_name)) "SingleCellExperiment" else experiment_name
-    )
-    source_label <- "<SingleCellExperiment>"
-  }
-  if (is.null(experiment_name)) {
-    experiment_name <- if (is.character(sce_file) || !is.null(.source_name)) {
-      base_name
-    } else {
-      "SingleCellExperiment"
+  ## The file the object came from (a path, or the name of an uploaded
+  ## file), or NULL for an in-memory object.
+  source_file <- if (is.character(sce_file)) sce_file else .source_name
+  if (!is.null(source_file)) {
+    base_name <- tools::file_path_sans_ext(basename(source_file))
+    source_label <- basename(source_file)
+    if (is.null(experiment_name)) {
+      experiment_name <- base_name
     }
+  } else {
+    if (is.null(experiment_name)) {
+      experiment_name <- "SingleCellExperiment"
+    }
+    base_name <- gsub("[^A-Za-z0-9._-]", "_", experiment_name)
+    source_label <- "<SingleCellExperiment>"
   }
   file_name <- paste0("cerebro_", base_name, ".crb")
   out_file <- file.path(result_dir, file_name)

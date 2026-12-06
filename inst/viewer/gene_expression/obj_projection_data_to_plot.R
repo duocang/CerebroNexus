@@ -16,11 +16,7 @@ expression_projection_data_to_plot_raw <- reactive({
         !identical(as.character(failed_asset), asset$url)
     ) {
       asset
-    } else {
-      NULL
     }
-  } else {
-    NULL
   }
   coordinates <- if (is.list(projection_resource)) {
     list()

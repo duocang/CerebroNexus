@@ -20,11 +20,7 @@ overview_projection_update_plot <- function(input) {
     point_opacity = plot_parameters[["point_opacity"]],
     group_labels = plot_parameters[["group_labels"]],
     keep_square = plot_parameters[["keep_square"]],
-    point_line = if (plot_parameters[["draw_border"]]) {
-      list(color = "rgb(196,196,196)", width = 1)
-    } else {
-      list()
-    },
+    point_line = cerebroPointLine(plot_parameters[["draw_border"]]),
     x_range = plot_parameters[["x_range"]],
     y_range = plot_parameters[["y_range"]],
     reset_axes = reset_axes,
@@ -41,8 +37,6 @@ overview_projection_update_plot <- function(input) {
     },
     categorical_resource = if (resource_coordinates) {
       input[["categorical_resource"]]
-    } else {
-      NULL
     }
   )
   selection_rows <- if (is.list(input[["categorical_resource"]])) {
@@ -52,8 +46,6 @@ overview_projection_update_plot <- function(input) {
   }
   data_snapshot <- if (exists("data_set", mode = "function")) {
     data_set()
-  } else {
-    NULL
   }
   core_aux <- function() {
     hover <- isTRUE(plot_parameters[["hover_info"]])

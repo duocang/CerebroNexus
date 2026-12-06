@@ -34,7 +34,7 @@ trekker_gene_names <- reactive({
 ## per-cell analysis output the object carries -- pseudotime, a signature/module
 ## score (this demo ships a myelination score), velocity magnitude, a signaling
 ## score -- can colour the physical map with no page change.
-trekker_meta_cols <- reactive({
+trekker_meta_cols <- function() {
   ## The first-frame metadata has these columns without hydrating a thin CRB
   ## (its cell names).
   md <- tryCatch(
@@ -47,7 +47,7 @@ trekker_meta_cols <- reactive({
     }
   )
   trekker_numeric_meta_cols(md)
-})
+}
 
 ##----------------------------------------------------------------------------##
 ## Parameter controls (standard widgets, rendered only when Trekker data exists)
@@ -73,8 +73,6 @@ output[["trekker_main_parameters_ui"]] <- renderUI({
     "Myelination"
   } else if (length(meta_cols)) {
     meta_cols[1]
-  } else {
-    NULL
   }
   meta_choice <- if (length(meta_cols)) {
     c("Meta / analysis field" = "meta")

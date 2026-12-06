@@ -242,7 +242,6 @@ builder_dataset_remove_requires_confirmation <- function(entry) {
 
 builder_dataset_rail_server <- function(
   input,
-  session,
   store,
   validate_remove,
   select_dataset = function(id, commit, switch_token = NULL) commit(),
@@ -443,10 +442,6 @@ builder_empty_workbench_ui <- function(
   }
   available_formats <- Filter(
     function(format) !identical(format$available, FALSE),
-    format_records
-  )
-  unavailable_formats <- Filter(
-    function(format) identical(format$available, FALSE),
     format_records
   )
   format_labels <- builder_advertised_format_labels(available_formats)
