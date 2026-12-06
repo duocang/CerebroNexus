@@ -66,7 +66,8 @@ spatial_projection_full_ranges <- reactive({
     roi <- roi_context$roi_by_position
     selected_roi <- spatial_roi_value(parameters[["roi_selection"]])
     if (nzchar(selected_roi)) {
-      scoped <- scoped[!is.na(roi[scoped]) & roi[scoped] == selected_roi]
+      scoped_roi <- roi[scoped]
+      scoped <- scoped[!is.na(scoped_roi) & scoped_roi == selected_roi]
     }
     full_coords <- rotateSpatialCoordinatesByRoi(
       full_coords[scoped, , drop = FALSE],

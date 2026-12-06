@@ -14,6 +14,9 @@
 - **A failed HDF5 write now stops the export with an error.**
 - **An Enrichr group that cannot be queried is skipped** instead of stopping
   the whole query.
+- **Values that were computed again inside one call are now computed once.**
+  Carrier and clone counts, section, unit and string scans and the clonal
+  UMAP selection are reused or vectorised. Results do not change.
 
 # CerebroNexus 8.5.16
 

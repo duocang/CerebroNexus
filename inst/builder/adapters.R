@@ -853,7 +853,12 @@ builder_dataset_group_colors <- function(object, groups) {
     .builder_adapter_abort("A snapshot source contains a symbolic link.")
   }
   root <- .builder_canonical_path(path)
-  records <- list()
+  ## One value per visited entry in each column list; the frame is built once
+  ## at the end instead of rbind-ing one single-row frame per entry.
+  paths <- list()
+  directories <- list()
+  sizes <- list()
+  mtimes <- list()
   visit <- function(current, relative) {
     info <- file.info(current)
     if (
@@ -866,13 +871,11 @@ builder_dataset_group_colors <- function(object, groups) {
         "A snapshot source changed while it was inspected."
       )
     }
-    records[[length(records) + 1L]] <<- data.frame(
-      path = relative,
-      directory = isTRUE(info$isdir),
-      size = unname(info$size),
-      mtime = as.numeric(info$mtime),
-      stringsAsFactors = FALSE
-    )
+    n <- length(paths) + 1L
+    paths[[n]] <<- relative
+    directories[[n]] <<- isTRUE(info$isdir)
+    sizes[[n]] <<- unname(info$size)
+    mtimes[[n]] <<- as.numeric(info$mtime)
     if (isTRUE(info$isdir)) {
       children <- sort(list.files(
         current,
@@ -895,7 +898,13 @@ builder_dataset_group_colors <- function(object, groups) {
     }
   }
   visit(root, "")
-  do.call(rbind, records)
+  data.frame(
+    path = unlist(paths),
+    directory = unlist(directories),
+    size = unlist(sizes),
+    mtime = unlist(mtimes),
+    stringsAsFactors = FALSE
+  )
 }
 
 .builder_snapshot_space_query <- function(

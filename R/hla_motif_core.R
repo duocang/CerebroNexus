@@ -418,6 +418,29 @@ hla_motif_variable_aa <- function(seq, cons) {
   if (length(vp) == 0) "" else paste(ss[vp], collapse = "")
 }
 
+## hla_motif_variable_aa() of every sequence and its consensus, with the
+## sequences split once instead of one at a time.
+hla_motif_variable_aa_all <- function(seqs, cons) {
+  out <- character(length(seqs))
+  ok <- which(!is.na(seqs) & !is.na(cons) & nchar(seqs) == nchar(cons))
+  if (!length(ok)) {
+    return(out)
+  }
+  cons_letters <- strsplit(cons[ok], "")
+  variable <- unlist(cons_letters, use.names = FALSE) == "x"
+  node <- rep(seq_along(ok), lengths(cons_letters))[variable]
+  letters <- unlist(strsplit(seqs[ok], ""), use.names = FALSE)[variable]
+  labelled <- unique(node)
+  out[ok[labelled]] <- vapply(
+    split(letters, factor(node, levels = labelled)),
+    paste,
+    character(1),
+    collapse = "",
+    USE.NAMES = FALSE
+  )
+  out
+}
+
 ## The pairs of equal-length `seqs` at Hamming distance exactly 1, as an index
 ## matrix (row < column) in the order which(arr.ind = TRUE) gives over a
 ## distance matrix's upper triangle. Two such sequences agree everywhere but at

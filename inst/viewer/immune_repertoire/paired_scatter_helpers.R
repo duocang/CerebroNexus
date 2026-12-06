@@ -19,8 +19,9 @@ ir_paired_scatter_choices <- function(meta) {
     vals <- vals[!is.na(vals)]
     length(vals)
   }
-  compare_candidates <- meta_cols[vapply(meta_cols, n_levels, integer(1)) == 2L]
-  facet_candidates <- meta_cols[vapply(meta_cols, n_levels, integer(1)) >= 2L]
+  level_counts <- vapply(meta_cols, n_levels, integer(1))
+  compare_candidates <- meta_cols[level_counts == 2L]
+  facet_candidates <- meta_cols[level_counts >= 2L]
   sample_choices <- as.character(meta$.sample_name)
   sample_choices <- sample_choices[
     !is.na(sample_choices) & nzchar(sample_choices)

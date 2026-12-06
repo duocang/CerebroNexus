@@ -118,19 +118,29 @@ hla_segment_node_keys <- function(segments, by_v = FALSE) {
   }
 }
 
+## Which segments belong to the motifs `node_keys`.
+hla_segments_in_node_keys <- function(segments, node_keys, by_v = FALSE) {
+  hla_segment_node_keys(segments, by_v) %in% as.character(node_keys)
+}
+
 ## The cells of the motifs `node_keys`: their barcodes, or another column of
-## their segments (NULL when the segments do not have it).
+## their segments (NULL when the segments do not have it). `in_keys` is
+## hla_segments_in_node_keys() of the same arguments, for a caller that reads
+## more than one column.
 hla_cells_for_node_keys <- function(
   segments,
   node_keys,
   by_v = FALSE,
-  column = "barcode"
+  column = "barcode",
+  in_keys = NULL
 ) {
   if (!is.data.frame(segments) || !column %in% colnames(segments)) {
     return(if (identical(column, "barcode")) character(0))
   }
-  keys <- hla_segment_node_keys(segments, by_v)
-  values <- segments[[column]][keys %in% as.character(node_keys)]
+  if (is.null(in_keys)) {
+    in_keys <- hla_segments_in_node_keys(segments, node_keys, by_v)
+  }
+  values <- segments[[column]][in_keys]
   values <- unique(values[!is.na(values)])
   if (identical(column, "barcode")) as.character(values) else values
 }

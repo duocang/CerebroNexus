@@ -298,6 +298,24 @@
       endian = endian
     )
     codes <- matrix(codes, nrow = width)
+    ## Each item runs up to its first zero. The code points of all items are
+    ## converted in one go and joined a position at a time; an item holding a
+    ## code point that cannot be read is left to the loop below.
+    kept <- matrix(FALSE, nrow = width, ncol = n)
+    running <- rep(TRUE, n)
+    for (row in seq_len(width)) {
+      running <- running & (is.na(codes[row, ]) | codes[row, ] != 0L)
+      kept[row, ] <- running
+    }
+    letters <- intToUtf8(codes[kept], multiple = TRUE)
+    if (!anyNA(letters)) {
+      pieces <- matrix("", nrow = width, ncol = n)
+      pieces[kept] <- letters
+      return(do.call(
+        paste0,
+        lapply(seq_len(width), function(row) pieces[row, ])
+      ))
+    }
     return(vapply(
       seq_len(n),
       function(i) {
@@ -458,6 +476,7 @@
   )
   out <- raw(nbytes)
   written <- 0L
+  perm_main <- NULL
   for (block in seq_len(nblocks)) {
     size <- if (block == nblocks) {
       nbytes - blocksize * (nblocks - 1L)
@@ -504,8 +523,18 @@
     if (shuffled && size >= typesize) {
       count <- size %/% typesize
       main <- count * typesize
-      planes <- matrix(decoded[seq_len(main)], nrow = count)
-      decoded <- c(as.vector(t(planes)), decoded[-seq_len(main)])
+      if (length(decoded) >= main) {
+        ## unshuffle in place through a permutation shared by equal-sized
+        ## blocks, instead of a matrix, its transpose and a concatenation
+        if (!identical(perm_main, main)) {
+          perm <- as.vector(t(matrix(seq_len(main), nrow = count)))
+          perm_main <- main
+        }
+        decoded[seq_len(main)] <- decoded[perm]
+      } else {
+        planes <- matrix(decoded[seq_len(main)], nrow = count)
+        decoded <- c(as.vector(t(planes)), decoded[-seq_len(main)])
+      }
     }
     out[(written + 1L):(written + size)] <- decoded
     written <- written + size
@@ -522,6 +551,10 @@
     return(rep("", n))
   }
   count <- readBin(bytes[1:4], "integer", size = 4L, endian = "little")
+  fast <- .zarrVlenAsciiStrings(bytes, count)
+  if (!is.null(fast)) {
+    return(fast)
+  }
   result <- character(count)
   position <- 5L
   for (i in seq_len(count)) {
@@ -539,6 +572,54 @@
   }
   Encoding(result) <- "UTF-8"
   result
+}
+
+#' The same strings when every one of them is plain ASCII: the lengths are read
+#' with integer arithmetic and the text is cut by position in one go, instead
+#' of a `readBin()` and a `rawToChar()` per item. `NULL` for anything else
+#' (non-ASCII text, an embedded NUL, a buffer that ends early), which
+#' [.zarrVlenStrings()] then decodes one item at a time.
+#' @keywords internal
+#' @noRd
+.zarrVlenAsciiStrings <- function(bytes, count) {
+  if (is.na(count) || count < 1L) {
+    return(NULL)
+  }
+  values <- as.integer(bytes)
+  total <- length(values)
+  sizes <- integer(count)
+  starts <- integer(count)
+  position <- 5L
+  for (i in seq_len(count)) {
+    if (position + 3L > total) {
+      return(NULL)
+    }
+    ## A length of 2^24 or more does not fit this arithmetic; no item of an
+    ## in-memory chunk is that long.
+    if (values[[position + 3L]] != 0L) {
+      return(NULL)
+    }
+    size <- values[[position]] +
+      values[[position + 1L]] * 256L +
+      values[[position + 2L]] * 65536L
+    position <- position + 4L
+    starts[[i]] <- position
+    sizes[[i]] <- size
+    position <- position + size
+  }
+  if (position - 1L > total) {
+    return(NULL)
+  }
+  text <- sizes > 0L
+  if (!any(text)) {
+    return(character(count))
+  }
+  payload <- bytes[sequence(sizes[text], starts[text])]
+  if (any(payload == as.raw(0L) | payload >= as.raw(128L))) {
+    return(NULL)
+  }
+  stops <- cumsum(sizes)
+  substring(rawToChar(payload), stops - sizes + 1L, stops)
 }
 
 .zarrBytesToVector <- function(bytes, dtype, endian, n) {
@@ -749,14 +830,6 @@
   )
 }
 
-#' @keywords internal
-#' @noRd
-.zarrPlace <- function(flat, values, shape, start, chunk_shape) {
-  place <- .zarrPlacement(shape, start, chunk_shape)
-  flat[place$target] <- values[place$source]
-  flat
-}
-
 #' A shard (sharding_indexed): inner chunks followed (or preceded) by an index of
 #' (offset, size) pairs, 16 bytes each, plus a 4-byte checksum when the index
 #' codecs include crc32c. Returns the shard as a flat C-order vector.
@@ -806,13 +879,10 @@
     }
     chunk <- bytes[(offsets[[k]] + 1):(offsets[[k]] + sizes[[k]])]
     values <- .zarrDecodeChunk(chunk, inner, dtype, inner_shape)
-    flat <- .zarrPlace(
-      flat,
-      values,
-      shard_shape,
-      grid[k, ] * inner_shape,
-      inner_shape
-    )
+    ## assign in place: passing `flat` through a helper copied the whole shard
+    ## for every inner chunk
+    place <- .zarrPlacement(shard_shape, grid[k, ] * inner_shape, inner_shape)
+    flat[place$target] <- values[place$source]
   }
   flat
 }

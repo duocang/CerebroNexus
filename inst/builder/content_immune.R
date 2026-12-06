@@ -428,10 +428,11 @@
     diagnostics <- c(diagnostics, "duplicate_sample_names")
   }
 
-  all_barcodes <- character()
-  all_chains <- character()
-  full_records <- character()
-  motif_records <- character()
+  ## Per-sample pieces are collected in lists and joined once after the loop.
+  all_barcodes <- list()
+  all_chains <- list()
+  full_records <- list()
+  motif_records <- list()
   motif_payload <- list()
   n_rows <- 0L
   ## The build drops rows whose barcodes are not in the object, and samples
@@ -516,7 +517,7 @@
       if (anyDuplicated(usable_barcodes)) {
         diagnostics <- c(diagnostics, "duplicate_barcodes")
       }
-      all_barcodes <- c(all_barcodes, usable_barcodes)
+      all_barcodes[[length(all_barcodes) + 1L]] <- usable_barcodes
     } else {
       barcodes <- rep(NA_character_, table_rows)
       usable_barcodes <- character()
@@ -525,10 +526,8 @@
       kept_samples <- c(kept_samples, sample_names[[index]])
     }
     if ("CTgene" %in% names(normalized)) {
-      all_chains <- c(
-        all_chains,
+      all_chains[[length(all_chains) + 1L]] <-
         .builder_immune_detect_chains(normalized$CTgene)
-      )
     }
 
     motif_columns <- c("barcode", "CTgene", "CTaa")
@@ -543,14 +542,12 @@
       )
       motif_payload[[length(motif_payload) + 1L]] <- motif_table
       names(motif_payload)[[length(motif_payload)]] <- sample_names[[index]]
-      motif_records <- c(
-        motif_records,
+      motif_records[[length(motif_records) + 1L]] <-
         .builder_immune_comparison_records(
           motif_table,
           sample_names[[index]],
           motif_columns
         )
-      )
     }
 
     if (length(missing)) {
@@ -569,21 +566,29 @@
       diagnostics <- c(diagnostics, "empty_required_column")
     }
     n_rows <- n_rows + sum(in_dataset(normalized$barcode))
-    full_records <- c(
-      full_records,
+    full_records[[length(full_records) + 1L]] <-
       .builder_immune_comparison_records(
         normalized,
         sample_names[[index]],
         .builder_immune_required_columns
       )
-    )
   }
+  ## Same result as growing with c(): names kept, character() when empty.
+  join_pieces <- function(pieces) {
+    do.call(c, c(list(character()), pieces))
+  }
+  all_barcodes <- join_pieces(all_barcodes)
+  all_chains <- join_pieces(all_chains)
+  full_records <- join_pieces(full_records)
+  motif_records <- join_pieces(motif_records)
 
   if (anyDuplicated(all_barcodes)) {
     diagnostics <- c(diagnostics, "duplicate_barcodes")
   }
-  outside <- setdiff(unique(all_barcodes), unique(cells))
-  overlap <- intersect(unique(all_barcodes), unique(cells))
+  unique_barcodes <- unique(all_barcodes)
+  unique_cells <- unique(cells)
+  outside <- setdiff(unique_barcodes, unique_cells)
+  overlap <- intersect(unique_barcodes, unique_cells)
   if (length(outside)) {
     diagnostics <- c(diagnostics, "barcodes_outside_dataset")
   }
@@ -653,7 +658,7 @@
   ))
   hla_tcr_ready <- length(parseable_tcr_chains) > 0L &&
     !length(intersect(unique(diagnostics), shared_invalid_reasons))
-  denominator <- length(unique(all_barcodes))
+  denominator <- length(unique_barcodes)
   overlap_fraction <- if (denominator) length(overlap) / denominator else 0
   full_records <- full_records[!duplicated(names(full_records))]
   motif_records <- motif_records[!duplicated(names(motif_records))]
@@ -677,7 +682,7 @@
     normalized = list(
       n_samples = as.integer(length(kept_samples)),
       n_rows = as.integer(n_rows),
-      barcode_count = as.integer(length(unique(all_barcodes))),
+      barcode_count = as.integer(length(unique_barcodes)),
       dataset_overlap_count = as.integer(length(overlap)),
       dataset_overlap_fraction = overlap_fraction,
       sample_names = sample_preview$value,
@@ -868,8 +873,11 @@
 
   keys <- sample_ids[indices]
   unique_keys <- unique(keys)
-  payload <- lapply(unique_keys, function(key) {
-    selected <- indices[!is.na(keys) & keys == key]
+  ## Group rows once; keys are non-NA character here, so the groups follow
+  ## unique_keys order exactly.
+  groups <- split(indices, factor(keys, levels = unique_keys))
+  payload <- lapply(seq_along(unique_keys), function(group) {
+    selected <- groups[[group]]
     table <- data.frame(
       barcode = barcodes[selected],
       stringsAsFactors = FALSE

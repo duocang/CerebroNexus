@@ -76,14 +76,25 @@ expressionColorDatasetKey <- function() {
   fingerprint
 }
 
-expressionColorCacheKeyForGene <- function(gene, cell_indices, n_cells) {
+expressionCellIndicesAreAll <- function(cell_indices, n_cells) {
+  length(cell_indices) == n_cells &&
+    identical(as.integer(cell_indices), seq_len(n_cells))
+}
+
+## `all_cells`: expressionCellIndicesAreAll(cell_indices, n_cells), when the
+## caller already knows it (one check for several genes).
+expressionColorCacheKeyForGene <- function(
+  gene,
+  cell_indices,
+  n_cells,
+  all_cells = NULL
+) {
   gene <- as.character(gene %||% "")
   if (
     length(gene) != 1L ||
       is.na(gene) ||
       !nzchar(gene) ||
-      length(cell_indices) != n_cells ||
-      !identical(as.integer(cell_indices), seq_len(n_cells))
+      !(all_cells %||% expressionCellIndicesAreAll(cell_indices, n_cells))
   ) {
     return(NULL)
   }
@@ -103,10 +114,28 @@ expressionColorCacheKey <- function(color_settings, cell_indices, n_cells) {
 }
 
 expressionPackedColorKeys <- function(genes, cell_indices, n_cells) {
+  all_cells <- NULL
   vapply(
     genes,
     function(gene) {
-      expressionColorCacheKeyForGene(gene, cell_indices, n_cells) %||% ""
+      ## Checked once for all genes instead of once per gene, and only
+      ## for a valid gene name, as expressionColorCacheKeyForGene() does.
+      name <- as.character(gene %||% "")
+      if (
+        is.null(all_cells) &&
+          length(name) == 1L &&
+          !is.na(name) &&
+          nzchar(name)
+      ) {
+        all_cells <<- expressionCellIndicesAreAll(cell_indices, n_cells)
+      }
+      expressionColorCacheKeyForGene(
+        gene,
+        cell_indices,
+        n_cells,
+        all_cells
+      ) %||%
+        ""
     },
     character(1),
     USE.NAMES = TRUE

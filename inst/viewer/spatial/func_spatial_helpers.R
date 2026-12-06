@@ -1149,20 +1149,34 @@ spatial_roi_transform_context <- function(
       cells,
       spatial_sample_fields
     )
-    scoped_cells <- names(sample$by_cell)[
-      !is.na(sample$by_cell) & sample$by_cell == sample_value
-    ]
+    scoped_at <- which(!is.na(sample$by_cell) & sample$by_cell == sample_value)
+    scoped_cells <- names(sample$by_cell)[scoped_at]
   }
   ## Every cell of the section (no sample chosen): its rows as they are.
   ## Looking 66,000 cells up by name, rows and ROIs, took 2 s for the 59
   ## sections of the Allen atlas in Linked views.
   whole <- identical(scoped_cells, cells)
+  ## Unique, non-empty names select the same rows by name as by position, so
+  ## a sample's cells are taken by position then; otherwise by name as before.
+  by_position <- !whole &&
+    length(cells) == nrow(coordinates) &&
+    !anyNA(cells) &&
+    all(nzchar(cells)) &&
+    !anyDuplicated(cells)
   scoped_coordinates <- if (whole) {
     coordinates
+  } else if (by_position) {
+    coordinates[scoped_at, , drop = FALSE]
   } else {
     coordinates[scoped_cells, , drop = FALSE]
   }
-  scoped_roi <- if (whole) unname(roi$by_cell) else roi$by_cell[scoped_cells]
+  scoped_roi <- if (whole) {
+    unname(roi$by_cell)
+  } else if (by_position) {
+    roi$by_cell[scoped_at]
+  } else {
+    roi$by_cell[scoped_cells]
+  }
   list(
     roi_by_cell = roi$by_cell,
     scoped_cells = scoped_cells,
@@ -1186,15 +1200,17 @@ spatial_roi_extents <- function(coordinates, roi_values) {
   y <- coordinates[, 2L]
   roi_values <- as.character(roi_values)
   valid <- !is.na(roi_values) & nzchar(roi_values) & is.finite(x) & is.finite(y)
+  rois <- unique(roi_values[valid])
+  ## Bucket rows once (first-appearance order) instead of a full scan per ROI.
+  buckets <- split(which(valid), factor(roi_values[valid], levels = rois))
   stats::setNames(
-    lapply(unique(roi_values[valid]), function(roi) {
-      rows <- valid & roi_values == roi
+    lapply(buckets, function(rows) {
       list(
         x = range(x[rows]),
         y = range(y[rows])
       )
     }),
-    unique(roi_values[valid])
+    rois
   )
 }
 

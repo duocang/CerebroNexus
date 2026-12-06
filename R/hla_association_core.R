@@ -153,12 +153,22 @@ hla_allele_status_by_unit <- function(
 #' @param typing Canonical HLA typing table.
 #' @param samples In-scope immune-repertoire sample names.
 #' @param allele Canonical or normalizable HLA allele.
+#' @param counts Optional [hla_node_carrier_counts()] of the same four
+#'   arguments, for a caller that needs both. Computed here when `NULL`.
 #' @return Character vector, one status per node.
 #' @keywords internal
-hla_node_carrier_status <- function(samples_all, typing, samples, allele) {
+hla_node_carrier_status <- function(
+  samples_all,
+  typing,
+  samples,
+  allele,
+  counts = NULL
+) {
   # The label is a thin function of the counts, so the two can never disagree.
   # Samples resolve to analysis units the same way the tables do.
-  counts <- hla_node_carrier_counts(samples_all, typing, samples, allele)
+  if (is.null(counts)) {
+    counts <- hla_node_carrier_counts(samples_all, typing, samples, allele)
+  }
   out <- rep("Untyped", length(samples_all))
   has_c <- counts$n_carrier > 0
   has_n <- counts$n_noncarrier > 0
@@ -187,38 +197,42 @@ hla_node_carrier_counts <- function(samples_all, typing, samples, allele) {
   if (n == 0) {
     return(empty[0, , drop = FALSE])
   }
+  unit_map <- NULL
   status <- tryCatch(
-    hla_allele_status_by_unit(typing, samples, allele),
+    {
+      unit_map <- hla_analysis_unit_map(typing, samples)
+      hla_allele_status_by_unit(typing, samples, allele, unit_map = unit_map)
+    },
     error = function(e) NULL
   )
   if (is.null(status) || nrow(status) == 0) {
     return(empty)
   }
-  unit_map <- hla_analysis_unit_map(typing, samples)
   sample_to_unit <- stats::setNames(unit_map$analysis_unit, unit_map$sample)
   unit_status <- stats::setNames(status$hla_status, status$analysis_unit)
 
-  parts <- lapply(samples_all, function(s) {
-    if (is.na(s) || !nzchar(s)) {
-      return(c(0L, 0L, 0L))
-    }
-    smp <- strsplit(s, ",", fixed = TRUE)[[1]]
-    # Count DISTINCT analysis units, not samples: two samples of one donor are
-    # one unit and must not count twice.
-    units <- unique(unname(sample_to_unit[smp]))
-    units <- units[!is.na(units)]
-    st <- unname(unit_status[units])
-    c(
-      sum(st == "carrier", na.rm = TRUE),
-      sum(st == "non-carrier", na.rm = TRUE),
-      sum(is.na(st) | st == "untyped")
-    )
-  })
-  m <- do.call(rbind, parts)
+  ## Every node's samples are split and looked up in one go, instead of once
+  ## per node.
+  listed <- which(!is.na(samples_all) & nzchar(samples_all))
+  ## as.character(): nodes with no sample at all arrive as a logical NA vector.
+  parts <- strsplit(as.character(samples_all[listed]), ",", fixed = TRUE)
+  node <- rep(listed, lengths(parts))
+  unit_names <- unname(sample_to_unit[unlist(parts, use.names = FALSE)])
+  known <- !is.na(unit_names)
+  node <- node[known]
+  unit_names <- unit_names[known]
+  ## Count DISTINCT analysis units, not samples: two samples of one donor are
+  ## one unit and must not count twice.
+  unit_levels <- unique(unit_names)
+  unit_code <- match(unit_names, unit_levels)
+  distinct <- !duplicated((node - 1) * (length(unit_levels) + 1) + unit_code)
+  node <- node[distinct]
+  st <- unname(unit_status[unit_names[distinct]])
+  untyped <- is.na(st) | st == "untyped"
   data.frame(
-    n_carrier = as.integer(m[, 1]),
-    n_noncarrier = as.integer(m[, 2]),
-    n_untyped = as.integer(m[, 3])
+    n_carrier = tabulate(node[!is.na(st) & st == "carrier"], nbins = n),
+    n_noncarrier = tabulate(node[!is.na(st) & st == "non-carrier"], nbins = n),
+    n_untyped = tabulate(node[untyped], nbins = n)
   )
 }
 
@@ -281,44 +295,43 @@ hla_descriptive_feature_overlap <- function(
     member_keys <- NULL
   }
 
-  metrics <- do.call(
-    rbind,
-    lapply(unique(unit_map$analysis_unit), function(unit) {
-      d <- seg[seg$analysis_unit == unit, , drop = FALSE]
-      in_feature <- if (is.null(member_keys)) {
-        d$cdr3 %in% members
-      } else {
-        paste(d$v_gene, d$cdr3, sep = "::") %in% member_keys
-      }
-      clone_keys <- if (is.null(member_keys)) {
-        d$cdr3
-      } else {
-        paste(d$v_gene, d$cdr3, sep = "::")
-      }
-      n_cells <- nrow(d)
-      n_feature_cells <- sum(in_feature)
-      n_unique <- length(unique(clone_keys))
-      n_feature_unique <- length(unique(clone_keys[in_feature]))
-      data.frame(
-        analysis_unit = unit,
-        feature_present = n_feature_cells > 0,
-        n_cells = as.integer(n_cells),
-        n_feature_cells = as.integer(n_feature_cells),
-        n_unique_clonotypes = as.integer(n_unique),
-        n_feature_clonotypes = as.integer(n_feature_unique),
-        unique_clonotype_fraction = if (n_unique > 0) {
-          n_feature_unique / n_unique
-        } else {
-          NA_real_
-        },
-        cell_fraction = if (n_cells > 0) {
-          n_feature_cells / n_cells
-        } else {
-          NA_real_
-        },
-        stringsAsFactors = FALSE
-      )
-    })
+  ## Every unit's cells and clonotypes are counted in one pass over the
+  ## segments, instead of filtering the segments once per unit.
+  units <- unique(unit_map$analysis_unit)
+  clone_keys <- if (is.null(member_keys)) {
+    seg$cdr3
+  } else {
+    paste(seg$v_gene, seg$cdr3, sep = "::")
+  }
+  in_feature <- if (is.null(member_keys)) {
+    seg$cdr3 %in% members
+  } else {
+    clone_keys %in% member_keys
+  }
+  unit_code <- match(seg$analysis_unit, units)
+  clone_code <- match(clone_keys, unique(clone_keys))
+  distinct_per_unit <- function(rows) {
+    pair <- (unit_code[rows] - 1) * (max(clone_code, 0L) + 1) + clone_code[rows]
+    tabulate(unit_code[rows][!duplicated(pair)], nbins = length(units))
+  }
+  n_cells <- tabulate(unit_code, nbins = length(units))
+  n_feature_cells <- tabulate(unit_code[in_feature], nbins = length(units))
+  n_unique <- distinct_per_unit(seq_along(unit_code))
+  n_feature_unique <- distinct_per_unit(which(in_feature))
+  metrics <- data.frame(
+    analysis_unit = units,
+    feature_present = n_feature_cells > 0,
+    n_cells = n_cells,
+    n_feature_cells = n_feature_cells,
+    n_unique_clonotypes = n_unique,
+    n_feature_clonotypes = n_feature_unique,
+    unique_clonotype_fraction = ifelse(
+      n_unique > 0,
+      n_feature_unique / n_unique,
+      NA_real_
+    ),
+    cell_fraction = ifelse(n_cells > 0, n_feature_cells / n_cells, NA_real_),
+    stringsAsFactors = FALSE
   )
   out <- merge(
     status,
@@ -353,7 +366,12 @@ hla_unit_allele_matrix <- function(typing, samples) {
   }
   alleles <- sort(unique(typing$allele[typing$sample %in% unit_map$sample]))
   for (allele in alleles) {
-    status <- hla_allele_status_by_unit(typing, samples, allele)
+    status <- hla_allele_status_by_unit(
+      typing,
+      samples,
+      allele,
+      unit_map = unit_map
+    )
     values <- c("carrier" = 1L, "non-carrier" = 0L, "untyped" = NA_integer_)
     out[[allele]] <- unname(values[
       status$hla_status[match(out$analysis_unit, status$analysis_unit)]

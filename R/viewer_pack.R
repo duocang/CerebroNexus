@@ -1406,9 +1406,12 @@
   existing_manifest = NULL,
   cell_order_fingerprint = NULL,
   content_digests = NULL,
-  item_digests = NULL
+  item_digests = NULL,
+  cells = NULL
 ) {
-  cells <- .viewerPackCells(object)
+  if (is.null(cells)) {
+    cells <- .viewerPackCells(object)
+  }
   can_reuse <- !is.null(existing_pack) &&
     !is.null(existing_manifest) &&
     identical(as.integer(existing_manifest$n_cells), length(cells)) &&
@@ -2321,7 +2324,8 @@ buildViewerPack <- function(
       existing_manifest = existing_manifest,
       cell_order_fingerprint = cell_order_fingerprint,
       content_digests = content_digests,
-      item_digests = item_digests
+      item_digests = item_digests,
+      cells = cells
     )
   }
   ## The CRB is hashed once (0.7 s for 380 MB): consult & seed the Viewer's
@@ -2381,7 +2385,8 @@ buildViewerPack <- function(
       existing_manifest = NULL,
       cell_order_fingerprint = cell_order_fingerprint,
       content_digests = content_digests,
-      item_digests = item_digests
+      item_digests = item_digests,
+      cells = cells
     )
     check <- write_manifest_and_validate(built)
   }

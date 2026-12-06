@@ -490,7 +490,8 @@ ir_clonal_frame_cells <- function(
     ## Clone ids are 1..n_clones: count them in place.
     tabulate(clones, nbins = max(clones))[clones]
   } else {
-    tabulate(match(clones, unique(clones)))[match(clones, unique(clones))]
+    index <- match(clones, unique(clones))
+    tabulate(index)[index]
   }
   code <- findInterval(size, bins, left.open = TRUE)
   ## Every row is visible unless `cells` narrows them (a lookup of each

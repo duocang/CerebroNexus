@@ -906,11 +906,17 @@
     } else {
       levels_present <- sort(levels_present)
     }
+    ## Group rows once (split() drops NA sections and keeps row order).
+    rows_by_level <- split(seq_along(section), section)
     for (level in levels_present) {
       add_entry(
         paste0(image_name, " [", level, "]"),
         image_name,
-        embedding[!is.na(section) & section == level, , drop = FALSE],
+        embedding[
+          rows_by_level[[match(level, names(rows_by_level))]],
+          ,
+          drop = FALSE
+        ],
         images[[level]]
       )
     }

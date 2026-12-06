@@ -812,10 +812,11 @@ ir_compare_table <- function(
   present_ids <- unique(ids)
   local <- match(ids, present_ids)
   rank_of <- if (is.null(clone_rank)) present_ids else clone_rank[present_ids]
-  rows <- lapply(seq_along(units), function(k) {
-    n <- tabulate(local[unit == k], nbins = length(present_ids))
-    clone <- which(n > 0L)
-    value <- n[clone]
+  ## Rows are dealt to their units once; each unit then counts its own clones.
+  by_unit <- split(local, factor(unit, levels = seq_along(units)))
+  rows <- lapply(unname(by_unit), function(unit_clones) {
+    clone <- sort(unique(unit_clones))
+    value <- tabulate(match(unit_clones, clone), nbins = length(clone))
     if (isTRUE(proportion)) {
       value <- value / sum(value)
     }
@@ -1618,11 +1619,13 @@ ir_clonal_umap_barcodes <- function(data) {
 ir_sharing_classes <- function(clone, n_clones, units, groups = NULL) {
   n_distinct <- function(values) {
     ok <- !is.na(values)
-    levels <- unique(values[ok])
-    codes <- (as.double(clone[ok]) - 1) *
+    kept_values <- values[ok]
+    kept_clone <- clone[ok]
+    levels <- unique(kept_values)
+    codes <- (as.double(kept_clone) - 1) *
       (length(levels) + 1) +
-      match(values[ok], levels)
-    tabulate(clone[ok][!duplicated(codes)], nbins = n_clones)
+      match(kept_values, levels)
+    tabulate(kept_clone[!duplicated(codes)], nbins = n_clones)
   }
   n_units <- n_distinct(units)
   if (is.null(groups)) {
@@ -1748,11 +1751,17 @@ ir_build_sharing_plot <- function(
   if (is.null(units)) {
     return(NULL)
   }
-  groups <- if (grouped) ir_row_values(encoded, group_by, metadata)
+  ## With group_by == unit_col, `joined` above is TRUE, so the values match.
+  groups <- if (grouped && identical(group_by, unit_col)) {
+    units
+  } else if (grouped) {
+    ir_row_values(encoded, group_by, metadata)
+  }
   grouped <- !is.null(groups)
+  kept_clone <- clone[kept]
   sharing <- ir_sharing_classes(
-    clone[kept],
-    max(clone[kept]),
+    kept_clone,
+    max(kept_clone),
     as.character(units[kept]),
     if (grouped) as.character(groups[kept])
   )

@@ -120,33 +120,35 @@ ir_prepare_compare_alluvial <- function(tab, groups, proportion = TRUE) {
   ## Ribbons: for each clone, connect consecutive groups where it is present in
   ## BOTH the source and target group (private-in-one-group clones get no
   ## ribbon, only their rectangle).
-  ribbon_rows <- list()
-  for (cl in clone_levels) {
-    cr <- rects[rects$clone == cl, , drop = FALSE]
-    cr <- cr[order(cr$group_index), , drop = FALSE]
-    if (nrow(cr) < 2L) {
-      next
-    }
-    for (k in seq_len(nrow(cr) - 1L)) {
-      a <- cr[k, ]
-      b <- cr[k + 1L, ]
-      if (b$group_index != a$group_index + 1L) {
-        next # only link directly adjacent groups
-      }
-      ribbon_rows[[length(ribbon_rows) + 1L]] <- data.frame(
-        clone = cl,
-        from_index = a$group_index,
-        to_index = b$group_index,
-        from_ymin = a$ymin,
-        from_ymax = a$ymax,
-        to_ymin = b$ymin,
-        to_ymax = b$ymax,
-        stringsAsFactors = FALSE
-      )
-    }
+  ## Sorted by (clone_levels rank, group_index), a ribbon is any adjacent row
+  ## pair of the same clone whose groups are directly adjacent. This matches a
+  ## per-clone loop in clone_levels order without rescanning `rects` per clone.
+  rr <- rects[
+    order(match(rects$clone, clone_levels), rects$group_index),
+    ,
+    drop = FALSE
+  ]
+  n_r <- nrow(rr)
+  link <- if (n_r >= 2L) {
+    a_i <- seq_len(n_r - 1L)
+    which(
+      rr$clone[a_i] == rr$clone[a_i + 1L] &
+        rr$group_index[a_i + 1L] == rr$group_index[a_i] + 1L
+    )
+  } else {
+    integer(0)
   }
-  ribbons <- if (length(ribbon_rows)) {
-    do.call(rbind, ribbon_rows)
+  ribbons <- if (length(link)) {
+    data.frame(
+      clone = rr$clone[link],
+      from_index = rr$group_index[link],
+      to_index = rr$group_index[link + 1L],
+      from_ymin = rr$ymin[link],
+      from_ymax = rr$ymax[link],
+      to_ymin = rr$ymin[link + 1L],
+      to_ymax = rr$ymax[link + 1L],
+      stringsAsFactors = FALSE
+    )
   } else {
     data.frame(
       clone = character(0),
