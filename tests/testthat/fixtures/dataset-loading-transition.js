@@ -3,6 +3,8 @@ const fs = require('fs');
 const vm = require('vm');
 const source = fs.readFileSync(process.argv[2], 'utf8');
 const code = source.slice(source.lastIndexOf('  ready(function () {'), source.lastIndexOf('}());'));
+// The card waits as long as the page loader does (viewer-shell.js's WAIT_SHOW_MS).
+const WAIT_SHOW_MS = Number(/var WAIT_SHOW_MS = (\d+);/.exec(source)[1]);
 function session(reducedMotion = false) {
   let now = 0, serial = 0, overlay, pane = null;
   const tasks = new Map(), handlers = {}, events = {};
@@ -30,7 +32,7 @@ function session(reducedMotion = false) {
     Shiny: {addCustomMessageHandler: (name, fn) => {handlers[name] = fn;}}
   };
 vm.runInNewContext(fs.readFileSync(require('path').join(require('path').dirname(process.argv[2]), 'page-lifecycle.js'), 'utf8'), {window});
-  vm.runInNewContext(code, {window, document, ready: fn => fn()});
+  vm.runInNewContext(code, {window, document, ready: fn => fn(), WAIT_SHOW_MS});
   return {
     get overlay() {return overlay;},
     get busy() {return document.body.classList.contains('cerebro-dataset-is-loading');},
@@ -75,14 +77,14 @@ const visible = s => s.overlay.classList.contains('is-visible');
 }
 // Repeated progress updates do not postpone revealing the card or restart time.
 {
-  const s = session(); s.update(); s.tick(90); s.update({percent:30}); s.tick(60); assert(visible(s));
+  const s = session(); s.update(); s.tick(90); s.update({percent:30}); s.tick(WAIT_SHOW_MS - 90); assert(visible(s));
   s.tick(100); s.update({done:true,percent:100}); s.tick(139); assert(visible(s));
   s.tick(1); assert(!visible(s)); assert(!s.overlay.hidden);
   s.tick(120); assert(s.overlay.hidden); assert(!s.busy);
 }
 // A subsequent load cancels both the completion hold and an in-flight fade.
 for (const duringFade of [false,true]) {
-  const s = session(); s.update(); s.tick(400); s.update({done:true,percent:100});
+  const s = session(); s.update(); s.tick(WAIT_SHOW_MS + 250); s.update({done:true,percent:100});
   if(duringFade) s.tick(40);
   s.update({label:'Dataset B',percent:5}); s.tick(300);
   assert(visible(s)); assert(!s.overlay.hidden); assert(s.busy);
@@ -91,7 +93,7 @@ for (const duringFade of [false,true]) {
 }
 // Reduced motion has no exit animation; the label remains literal text.
 {
-  const s = session(true); s.update({label:'Tissue <section> & nuclei'}); s.tick(500);
+  const s = session(true); s.update({label:'Tissue <section> & nuclei'}); s.tick(WAIT_SHOW_MS + 350);
   assert.strictEqual(s.overlay.querySelector('.cerebro-dataset-loading-label').textContent,'Tissue <section> & nuclei');
   s.update({done:true,percent:100}); s.tick(0); assert(s.overlay.hidden);
 }
@@ -130,6 +132,6 @@ console.log('PASS fast, slow, repeated progress, consecutive loads, interrupted 
   const s = session(); s.update(); s.tick(300);
   s.emit('cerebro:dataset-context', {phase:'error'});
   assert(!s.busy); assert(s.overlay.hidden);
-  s.update({label:'Recovered dataset'}); s.tick(200); assert(visible(s));
+  s.update({label:'Recovered dataset'}); s.tick(WAIT_SHOW_MS); assert(visible(s));
   s.update({done:true}); s.tick(400); assert(!s.busy);
 }

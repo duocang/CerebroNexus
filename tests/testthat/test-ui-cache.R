@@ -131,6 +131,38 @@ test_that("a kept page is used only while its packages are as they were", {
   expect_null(env$viewerUiCacheRead("nothing-kept"))
 })
 
+test_that("a page made at install time is used only with the panel cap it was made with", {
+  withr::local_envvar(R_USER_CACHE_DIR = withr::local_tempdir())
+  env <- ui_cache_env()
+  root <- withr::local_tempdir()
+  dir.create(file.path(root, "viewer-document"))
+  ui <- shiny::tags$div(shiny::selectInput("choice", "Choice", c("a", "b")))
+  kept <- readRDS(env$viewerUiCacheWrite("key", ui))
+  kept$r_version <- R.version.string
+  kept$version <- "8.0.1"
+  kept$resource_paths <- stats::setNames(character(), character())
+  keep <- function(panel_cap) {
+    kept$panel_cap <- panel_cap
+    saveRDS(kept, file.path(root, "viewer-document", "default.ui.rds"))
+  }
+
+  ## made with no CEREBRO_PANEL_CAP: read while it is still unset
+  withr::local_envvar(CEREBRO_PANEL_CAP = NA)
+  keep("")
+  expect_false(is.null(env$viewerUiCacheReadInstalled(root, "8.0.1")))
+  ## the tests' Chrome runs with the cap off, and the page then has to say so
+  withr::local_envvar(CEREBRO_PANEL_CAP = "off")
+  expect_null(env$viewerUiCacheReadInstalled(root, "8.0.1"))
+  keep("off")
+  expect_false(is.null(env$viewerUiCacheReadInstalled(root, "8.0.1")))
+  ## a page kept by an earlier version says nothing: it was made without
+  kept$panel_cap <- NULL
+  saveRDS(kept, file.path(root, "viewer-document", "default.ui.rds"))
+  expect_null(env$viewerUiCacheReadInstalled(root, "8.0.1"))
+  withr::local_envvar(CEREBRO_PANEL_CAP = NA)
+  expect_false(is.null(env$viewerUiCacheReadInstalled(root, "8.0.1")))
+})
+
 test_that("reading a kept page registers the resource paths building it did", {
   withr::local_envvar(R_USER_CACHE_DIR = withr::local_tempdir())
   env <- ui_cache_env()

@@ -205,11 +205,89 @@ viewerUiCacheWrite <- function(key, ui, directory = viewerUiCacheDirectory()) {
   invisible(file)
 }
 
-viewerUiCached <- function(key, build) {
+## ui_page.R writes a script into the page when CEREBRO_PANEL_CAP=off. A page
+## made at install time was made with the value of that moment, so it is used
+## only while the value is still the same (the tests' headless Chrome draws in
+## software and runs with the cap off).
+viewerUiCachePanelCap <- function() {
+  tolower(Sys.getenv("CEREBRO_PANEL_CAP"))
+}
+
+viewerUiCacheReadInstalled <- function(
+  installed_root,
+  version = NULL,
+  www_prefix = "cerebro_www"
+) {
+  if (
+    !identical(as.character(www_prefix %||% ""), "cerebro_www") ||
+      !is.character(installed_root) ||
+      length(installed_root) != 1L ||
+      !nzchar(installed_root)
+  ) {
+    return(NULL)
+  }
+  file <- file.path(installed_root, "viewer-document", "default.ui.rds")
+  if (!file.exists(file)) {
+    return(NULL)
+  }
+  kept <- tryCatch(readRDS(file), error = function(error) NULL)
+  if (
+    !is.list(kept) ||
+      is.null(kept$ui) ||
+      !identical(kept$r_version, R.version.string) ||
+      (!is.null(version) && !identical(kept$version, as.character(version))) ||
+      !identical(kept$panel_cap %||% "", viewerUiCachePanelCap()) ||
+      !viewerUiCachePackagesValid(kept$packages)
+  ) {
+    return(NULL)
+  }
+  resource_paths <- kept$resource_paths
+  if (is.character(resource_paths) && length(resource_paths)) {
+    root_norm <- normalizePath(installed_root, winslash = "/", mustWork = FALSE)
+    resource_paths <- stats::setNames(
+      sub("^__CEREBRO_PACKAGE_DIR__", root_norm, unname(resource_paths)),
+      names(resource_paths)
+    )
+  }
+  valid <- is.character(resource_paths) &&
+    (!length(resource_paths) ||
+      (!is.null(names(resource_paths)) && all(dir.exists(resource_paths))))
+  if (!isTRUE(valid)) {
+    return(NULL)
+  }
+  registered <- viewerUiCacheResourcePaths()
+  for (prefix in names(resource_paths)) {
+    if (
+      !identical(unname(registered[prefix]), unname(resource_paths[prefix]))
+    ) {
+      shiny::addResourcePath(prefix, resource_paths[[prefix]])
+    }
+  }
+  kept$ui
+}
+
+viewerUiCached <- function(
+  key,
+  build,
+  installed_root = NULL,
+  version = NULL,
+  www_prefix = "cerebro_www"
+) {
   if (!isTRUE(getOption("CerebroNexus.ui_cache", TRUE))) {
     return(build())
   }
   ui <- tryCatch(viewerUiCacheRead(key), error = function(error) NULL)
+  if (!is.null(ui)) {
+    return(ui)
+  }
+  ui <- tryCatch(
+    viewerUiCacheReadInstalled(
+      installed_root,
+      version = version,
+      www_prefix = www_prefix
+    ),
+    error = function(error) NULL
+  )
   if (!is.null(ui)) {
     return(ui)
   }

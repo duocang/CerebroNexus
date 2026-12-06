@@ -79,7 +79,7 @@ assert.deepEqual(
 );
 assert.equal(resets, 1, 'updateResetButtons called once when queue drains');
 
-// Small lightweight grids (< 8 panels and < 500k total points) draw synchronously.
+// Small lightweight grids (< 8 panels and < 1.5M total points) draw synchronously.
 stagePanels = 3;
 panels = panels.slice(0, 3);
 drawn = [];
@@ -88,13 +88,14 @@ assert.equal(drawn.length, 3, 'small lightweight view draws synchronously');
 assert.equal(rafQueue.length, 0, 'no rAF slice needed for < 8 lightweight panels');
 
 // Heavy multi-panel views (e.g. Linked views or Gene expression separate panels
-// on 500k-1.3M cells) time-slice across animation frames even with < 8 panels.
+// with 1.5M points or more in all) time-slice across animation frames even
+// with < 8 panels.
 D = {
-  n: 300000,
+  n: 600000,
   spaces: {
-    s_bufAbove: {n: 300000},
-    s_bufBelow: {n: 300000},
-    s_visMid: {n: 300000}
+    s_bufAbove: {n: 600000},
+    s_bufBelow: {n: 600000},
+    s_visMid: {n: 600000}
   }
 };
 stagePanels = 3;

@@ -1694,7 +1694,7 @@
     }
     drawQueueFrame = 0;
   }
-  var TIME_SLICE_POINTS_THRESHOLD = 500000;
+  var TIME_SLICE_POINTS_THRESHOLD = 1500000;
   function totalQueuePoints(list) {
     var total = 0, fallback = (D && D.n) || 0;
     for (var i = 0; i < list.length; i++) {
@@ -3747,8 +3747,10 @@
     // a pan, a zoom, a rotation. Left where it was, it would be labelling
     // whatever the view slid underneath it.
     repositionPinned(p);
+    var firstDraw = Number(p.canvas.dataset.pointCount) !== D.n;
     p.canvas.dataset.pointCount = String(D.n);
     drawHoverOverlay(p);
+    if (firstDraw) notePanelDrawn();
   }
 
   function strokeOutline(c, outline) {
@@ -13650,6 +13652,27 @@
       requestWireFallback('', '');
       return;
     }
+    // Fire coordviews_primary_ready immediately after unpacking the primary
+    // wire frame so R prepares the spatial/clone supplement in parallel while
+    // the browser downloads projection and categorical resource files over HTTP.
+    if (decoded && decoded.progressive === true &&
+        decoded.dataset_fingerprint &&
+        typeof Shiny !== 'undefined' && Shiny.setInputValue) {
+      var earlyKey = String(decoded.dataset_id || '') + '\u0000' +
+        String(decoded.dataset_fingerprint) + '\u0000' +
+        String(decoded.progressive_token || '');
+      if (progressiveRequestedKey !== earlyKey) {
+        progressiveRequestedKey = earlyKey;
+        Shiny.setInputValue('coordviews_primary_ready', {
+          dataset_context: decoded.dataset_context,
+          dataset_id: decoded.dataset_id,
+          dataset_fingerprint: String(decoded.dataset_fingerprint),
+          progressive_token: decoded.progressive_token,
+          modalities: requestedModalities(),
+          nonce: Date.now()
+        }, { priority: 'event' });
+      }
+    }
     hydrateLinkedPrimaryResources(decoded).then(function (hydrated) {
       if (token !== wireToken) return;
       var applyStarted = performance.now();
@@ -15157,7 +15180,27 @@
     });
   }
 
+  // The workspace whose drawn primary frame was last reported.
+  var reportedPrimaryFor = null;
+  var panelDrawnFrame = 0;
+  // Panels are drawn in animation frames and a panel off stage waits until it
+  // comes near, so a report made right after drawAll() can precede the pixels.
+  // Report again once a panel of a workspace not yet reported as drawn gets
+  // its first frame: otherwise the page waits for that report for ever (Linked
+  // views opened first in a session, behind the data set loading card).
+  function notePanelDrawn() {
+    if (singleActive || !D || D !== linkedBundle || reportedPrimaryFor === D ||
+        panelDrawnFrame || typeof window.requestAnimationFrame !== 'function') return;
+    panelDrawnFrame = window.requestAnimationFrame(function () {
+      panelDrawnFrame = 0;
+      if (!singleActive && D && D === linkedBundle && reportedPrimaryFor !== D) {
+        reportWorkspaceReady();
+      }
+    });
+  }
+
   function dispatchWorkspaceReady(summary, painted, eventKind) {
+    if (summary.primaryReady) reportedPrimaryFor = D;
     window.dispatchEvent(new CustomEvent('cerebro:linkedviews-ready', {
       detail: {
         page: 'coordinated_views',

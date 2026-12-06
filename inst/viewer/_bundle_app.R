@@ -1,9 +1,5 @@
-library(dplyr)
-library(DT)
-library(plotly)
 library(shiny)
-library(shinydashboard)
-library(shinyWidgets)
+source("viewer/staged_start.R", local = TRUE)
 
 cerebro_root <- "."
 
@@ -28,19 +24,65 @@ embedded_options[c(
   "display.mode"
 )] <- NULL
 
-source(file.path(cerebro_root, "viewer/shiny_UI.R"))
-source(file.path(cerebro_root, "viewer/shiny_server.R"))
+viewer_app_environment <- environment()
+viewer_start <- viewerStagedStart(
+  packages = c(
+    "dplyr",
+    "DT",
+    "plotly",
+    "shinydashboard",
+    "shinyWidgets",
+    "shinyjs"
+  ),
+  load_server = function() {
+    source(
+      file.path(cerebro_root, "viewer/shiny_server.R"),
+      local = viewer_app_environment
+    )
+    get("server", envir = viewer_app_environment, inherits = FALSE)
+  }
+)
+
+source(file.path(cerebro_root, "viewer/shiny_UI.R"), local = TRUE)
 source(file.path(cerebro_root, "viewer/auth.R"), local = TRUE)
 source(file.path(cerebro_root, "viewer/transport_compat.R"), local = TRUE)
+source(file.path(cerebro_root, "viewer/core/shared_resources.R"), local = TRUE)
+
+viewer_auth_config <- Cerebro.options[[".viewer_auth"]]
+viewer_document <- list(directory = NULL, on_start = function() invisible())
+if (is.null(viewer_auth_config) && !isTRUE(viewerSockjsCompatEnabled())) {
+  source(file.path(cerebro_root, "viewer/core/kept_document.R"), local = TRUE)
+  viewer_document <- viewerStagedDocument(
+    viewer_start,
+    viewerUiCacheKey(
+      file.path(cerebro_root, "viewer"),
+      c(
+        version = as.character(Cerebro.options[["cerebro_version"]] %||% ""),
+        www_prefix = as.character(cerebro_www_prefix %||% ""),
+        transport = viewerDocumentTransport(FALSE)
+      )
+    ),
+    start_tab = viewerStartTab(Cerebro.options),
+    installed_root = cerebro_root,
+    version = Cerebro.options[["cerebro_version"]]
+  )
+}
+if (is.null(viewer_auth_config)) {
+  try(viewerFirstViewPublishKept(Cerebro.options), silent = TRUE)
+}
 
 ## Shiny Server cannot carry binary WebSocket frames; wrap them there only.
 ## Decided when the App starts, so a build copied to a Shiny Server works.
-transport <- viewerApplyTransportCompat(ui, server, cerebro_root)
+transport <- viewerApplyTransportCompat(
+  viewer_start$ui(ui),
+  viewer_start$server,
+  cerebro_root
+)
 
 viewer_app <- viewer_auth_apply(
   transport$ui,
   transport$server,
-  Cerebro.options[[".viewer_auth"]],
+  viewer_auth_config,
   Cerebro.options[["cerebro_root"]]
 )
 
@@ -57,6 +99,8 @@ app <- shiny::shinyApp(
     shiny::onStop(function() {
       options(previous)
     })
+    viewer_start$on_start(if (is.null(viewer_document$directory)) 1 else 0.05)
+    viewer_document$on_start()
     ## Viewer Pack files a page may ask for before its session exists get
     ## their headers as soon as the web server runs.
     later::later(viewerSharedResourceHeaders, 0)

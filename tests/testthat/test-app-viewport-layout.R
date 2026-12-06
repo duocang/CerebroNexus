@@ -350,6 +350,15 @@ test_that("shared selection actions and layouts survive navigation and resize", 
     ),
     timeout = 5000
   )
+  ## The toolbar fades in: read it once the transition has ended, not while
+  ## its opacity is still on the way to 1.
+  app$wait_for_js(
+    paste0(
+      "getComputedStyle(document.querySelector(",
+      "'.cv-pane:not(.cv-hidden) .cv-panebar')).opacity === '1'"
+    ),
+    timeout = 5000
+  )
   touch_toolbar <- app$get_js(paste0(
     "(() => {",
     "const bar=document.querySelector('.cv-pane:not(.cv-hidden) .cv-panebar');",
@@ -576,6 +585,16 @@ test_that("shared selection actions and layouts survive navigation and resize", 
     "canvasLeft: rect.left, toggleRight: toggle.right, toggleWidth: toggle.width,",
     "contentWidth: wrapper.getBoundingClientRect().width};",
     "})()"
+  )
+  ## The panel resizes with the window in an animated step: read its shape
+  ## once it is wide again, not on the way there.
+  app$wait_for_js(
+    paste0(
+      "(() => {const g = ",
+      linked_geometry_js,
+      "; return Math.abs(g.canvasWidth - g.canvasHeight) > 20;})()"
+    ),
+    timeout = 10000
   )
   linked_open <- app$get_js(linked_geometry_js)
   expect_false(linked_open$collapsed)

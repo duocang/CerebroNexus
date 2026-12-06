@@ -186,7 +186,19 @@ ir_encoded_background <- function(
         ## names its cells
         read_cells <- function() {
           if (is.null(cells)) {
-            cells <<- qs2::qs_read(cell_order$path)
+            threads <- suppressWarnings(as.integer(qs2::qopt("nthreads")))
+            if (length(threads) != 1L || is.na(threads) || threads <= 1L) {
+              threads <- 8L
+            }
+            cores <- suppressWarnings(as.integer(parallel::detectCores()))
+            if (length(cores) == 1L && !is.na(cores) && cores >= 1L) {
+              threads <- min(threads, cores)
+            }
+            limit <- Sys.getenv("_R_CHECK_LIMIT_CORES_", "")
+            if (nzchar(limit) && !identical(toupper(limit), "FALSE")) {
+              threads <- min(threads, 2L)
+            }
+            cells <<- qs2::qs_read(cell_order$path, nthreads = threads)
             if (!is.character(cells) || length(cells) != cell_order$n) {
               stop("The Viewer Pack's cell order does not match the data set.")
             }
@@ -524,9 +536,17 @@ ir_process_cache <- if (exists(".ir_process_cache", inherits = TRUE)) {
 ir_disk_cache_names <- function(names_file) {
   id <- paste0("names:", names_file)
   if (!exists(id, envir = ir_process_cache, inherits = FALSE)) {
+    nthreads <- if (exists(".cerebroReadThreads", mode = "function")) {
+      .cerebroReadThreads()
+    } else {
+      1L
+    }
     assign(
       id,
-      tryCatch(qs2::qs_read(names_file), error = function(e) NULL),
+      tryCatch(
+        qs2::qs_read(names_file, nthreads = nthreads),
+        error = function(e) NULL
+      ),
       envir = ir_process_cache
     )
   }

@@ -1383,6 +1383,8 @@
         element.hidden = false;
         // Avoid a flash for cached or near-instant loads. The transparent layer
         // still blocks interaction with the outgoing dataset while waiting.
+        // Match WAIT_SHOW_MS (400 ms) used by the page loader so fast catalog
+        // switches never trigger the 240 ms hold + 120 ms fade-out cycle.
         revealTimer = window.setTimeout(function reveal() {
           // The startup cover owns the screen. Keep the card back until it is
           // gone, so a load that ends under the cover is never shown (no flash
@@ -1394,7 +1396,7 @@
           revealTimer = null;
           visibleAt = window.performance.now();
           element.classList.add("is-visible");
-        }, 150);
+        }, WAIT_SHOW_MS);
       } else if (fadingOut) {
         // A second switch during the exit continues the same visual layer.
         element.classList.add("is-visible");

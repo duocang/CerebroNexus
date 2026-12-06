@@ -816,19 +816,38 @@ viewerPublishChanged <- function(state, value) {
 ## in `input` separates "not yet bound" from "none". A default that cannot be
 ## computed (data not read yet, a table that fails to read) is no value: the
 ## output that reads the data shows the error, not the session.
+## The value is kept up to date only once something has read it. Until then
+## its observer stays suspended: a page that was never opened does not work
+## out its controls' defaults again on every switch of data set (34 controls
+## on Data info cost 50-70 ms a switch). The first read takes the value at
+## once, so it does not wait for the observer.
 viewerControlValue <- function(input, id, default) {
   value <- shiny::reactiveVal(NULL)
-  shiny::observe(
-    {
-      current <- input[[id]]
-      if (is.null(current) && !id %in% shiny::isolate(names(input))) {
-        current <- tryCatch(default(), error = function(error) NULL)
-      }
-      viewerPublishChanged(value, current)
-    },
-    priority = 1000
+  ## A reactive, so that the first read and the observer's first run share one
+  ## evaluation of `default()`: the reactive keeps its value, and the observer
+  ## that resumes after the first read finds it instead of working it out again
+  ## (a default that reads a table was then paid twice on opening the page).
+  current_value <- shiny::reactive({
+    current <- input[[id]]
+    if (is.null(current) && !id %in% shiny::isolate(names(input))) {
+      current <- tryCatch(default(), error = function(error) NULL)
+    }
+    current
+  })
+  observer <- shiny::observe(
+    viewerPublishChanged(value, current_value()),
+    priority = 1000,
+    suspended = TRUE
   )
-  value
+  started <- FALSE
+  function() {
+    if (!started) {
+      started <<- TRUE
+      viewerPublishChanged(value, shiny::isolate(current_value()))
+      observer$resume()
+    }
+    value()
+  }
 }
 
 ## An output whose package is loaded when the output first renders, not when
@@ -4166,7 +4185,12 @@ read_cerebro_file <- function(file) {
   if (!requireNamespace("qs2", quietly = TRUE)) {
     stop("A qs2 CRB requires the qs2 package.", call. = FALSE)
   }
-  qs2::qs_read(file)
+  nthreads <- if (exists(".cerebroReadThreads", mode = "function")) {
+    .cerebroReadThreads()
+  } else {
+    1L
+  }
+  qs2::qs_read(file, nthreads = nthreads)
 }
 
 ##----------------------------------------------------------------------------##
@@ -4675,7 +4699,33 @@ get_or_load_crb <- function(
   schema,
   state = new.env(parent = emptyenv())
 ) {
-  if (!identical(.runtimeH5CellCount(sidecar), schema$n_cells)) {
+  home <- environment(sys.function())
+  if (!exists(".thin_h5_header_cache", envir = home, inherits = FALSE)) {
+    assign(".thin_h5_header_cache", new.env(parent = emptyenv()), envir = home)
+  }
+  header_cache <- get(".thin_h5_header_cache", envir = home, inherits = FALSE)
+  h5_info <- suppressWarnings(file.info(sidecar, extra_cols = FALSE))
+  h5_key <- if (!is.na(h5_info$size) && !isTRUE(h5_info$isdir)) {
+    paste(
+      normalizePath(sidecar, winslash = "/", mustWork = FALSE),
+      h5_info$size,
+      format(as.numeric(h5_info$mtime), digits = 17),
+      sep = "\r"
+    )
+  }
+  cached_header <- if (!is.null(h5_key)) {
+    get0(h5_key, envir = header_cache, inherits = FALSE)
+  }
+  if (is.null(cached_header)) {
+    cached_header <- list(
+      n_cells = .runtimeH5CellCount(sidecar),
+      gene_names = .runtimeH5Names(sidecar, "barcodes")
+    )
+    if (!is.null(h5_key)) {
+      assign(h5_key, cached_header, envir = header_cache)
+    }
+  }
+  if (!identical(cached_header$n_cells, schema$n_cells)) {
     stop(
       "The thin CRB cell count does not match its H5 sidecar.",
       call. = FALSE
@@ -4689,7 +4739,7 @@ get_or_load_crb <- function(
     projections = projections,
     canonical_projections = schema$projection_rownames,
     aligned_projections = new.env(parent = emptyenv()),
-    gene_names = .runtimeH5Names(sidecar, "barcodes")
+    gene_names = cached_header$gene_names
   )
   hydrate <- local({
     hydrated <- NULL

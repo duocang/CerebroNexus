@@ -5,6 +5,9 @@
 crb_prefetch_tasks <- new.env(parent = emptyenv())
 crb_prefetch_started <- new.env(parent = emptyenv())
 crb_prefetch_seen <- new.env(parent = emptyenv())
+## Data sets whose read in this process has been scheduled and has not finished
+## (read_crb_after_flush).
+crb_inprocess_reads <- new.env(parent = emptyenv())
 
 ## A background read that a dataset switch has waited this long for is abandoned
 ## and the dataset is read in the foreground instead. The clock starts when the
@@ -44,6 +47,65 @@ crb_prefetch_abandon <- function(key) {
       rm(list = key, envir = clock)
     }
   }
+}
+
+## Whether the data set under `key` is still being read for the process cache,
+## by a background task or by read_crb_after_flush().
+crb_read_pending <- function(key) {
+  !is.null(crb_prefetch_tasks[[key]]) || !is.null(crb_inprocess_reads[[key]])
+}
+
+## Read the selected data set in this process once the page has been sent. The
+## background task (start_crb_prefetch) starts a new R process, which loads its
+## packages, reads the file and sends the whole object back: on the Projection
+## page that was 0.6 s slower than reading it here. The page the visitor is on
+## is drawn first (the read waits for the websocket to send it), so Data info
+## still opens before the data set is read, which is why launchCerebro() skips
+## the read at start. A page opened meanwhile finds the process cache filled,
+## or waits for the same read. `read` is the Viewer's reader of one CRB
+## (read_cerebro_file(), which lives in the server function, not here).
+read_crb_after_flush <- function(path, backend_identity, read, delay = 0.05) {
+  path <- as.character(path[[1L]])
+  if (!file.exists(path)) {
+    return(invisible(NULL))
+  }
+  cache_key <- normalizePath(path, winslash = "/", mustWork = FALSE)
+  if (
+    !is.null(.crb_process_cache[[cache_key]]) || crb_read_pending(cache_key)
+  ) {
+    return(invisible(NULL))
+  }
+  force(backend_identity)
+  force(read)
+  crb_inprocess_reads[[cache_key]] <- TRUE
+  later::later(
+    function() {
+      on.exit(
+        if (exists(cache_key, envir = crb_inprocess_reads, inherits = FALSE)) {
+          rm(list = cache_key, envir = crb_inprocess_reads)
+        }
+      )
+      if (!is.null(.crb_process_cache[[cache_key]])) {
+        return(invisible(NULL))
+      }
+      message(glue::glue(
+        "[{Sys.time()}] CRB read after the first page: {basename(path)}"
+      ))
+      tryCatch(
+        .cacheCrbPrototype(path, read(path), backend_identity),
+        error = function(error) {
+          warning(
+            "CRB read after the first page failed; loading on demand: ",
+            conditionMessage(error),
+            call. = FALSE
+          )
+        }
+      )
+      invisible(NULL)
+    },
+    delay
+  )
+  invisible(NULL)
 }
 
 .touchCrbPrototype <- function(key) {
@@ -232,7 +294,19 @@ start_crb_prefetch <- function(path, backend_identity) {
           prototype <- if (
             identical(magic, as.raw(c(0x0b, 0x0e, 0x0a, 0xc1)))
           ) {
-            qs2::qs_read(path)
+            threads <- suppressWarnings(as.integer(qs2::qopt("nthreads")))
+            if (length(threads) != 1L || is.na(threads) || threads <= 1L) {
+              threads <- 8L
+            }
+            cores <- suppressWarnings(as.integer(parallel::detectCores()))
+            if (length(cores) == 1L && !is.na(cores) && cores >= 1L) {
+              threads <- min(threads, cores)
+            }
+            limit <- Sys.getenv("_R_CHECK_LIMIT_CORES_", "")
+            if (nzchar(limit) && !identical(toupper(limit), "FALSE")) {
+              threads <- min(threads, 2L)
+            }
+            qs2::qs_read(path, nthreads = threads)
           } else {
             readRDS(path)
           }

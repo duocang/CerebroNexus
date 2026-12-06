@@ -42,7 +42,22 @@ ir_disk_cache_read <- function(file) {
   if (!file.exists(file)) {
     return(NULL)
   }
-  value <- tryCatch(qs2::qs_read(file), error = function(e) NULL)
+  threads <- suppressWarnings(as.integer(qs2::qopt("nthreads")))
+  if (length(threads) != 1L || is.na(threads) || threads <= 1L) {
+    threads <- 8L
+  }
+  cores <- suppressWarnings(as.integer(parallel::detectCores()))
+  if (length(cores) == 1L && !is.na(cores) && cores >= 1L) {
+    threads <- min(threads, cores)
+  }
+  limit <- Sys.getenv("_R_CHECK_LIMIT_CORES_", "")
+  if (nzchar(limit) && !identical(toupper(limit), "FALSE")) {
+    threads <- min(threads, 2L)
+  }
+  value <- tryCatch(
+    qs2::qs_read(file, nthreads = threads),
+    error = function(e) NULL
+  )
   if (!is.list(value) || !identical(value$version, IR_ENCODING_VERSION)) {
     return(NULL)
   }

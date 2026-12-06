@@ -328,9 +328,46 @@ launchCerebro <- function(
         ## The Viewer's own helper (viewer/crb_cache.R, which a bundled App
         ## has no other way to reach): raised before the data sets are read.
         .reserveCrbHeap(crb_file_to_load)
+        ## When every existing CRB outside tempdir() already has cached dataset
+        ## information on disk and the App opens on Data info, skip synchronous
+        ## multi-gigabyte CRB reads here so the first session opens immediately
+        ## while start_crb_prefetch() reads the selected dataset in the
+        ## background.
+        temp_prefix <- paste0(
+          normalizePath(tempdir(), winslash = "/", mustWork = FALSE),
+          "/"
+        )
+        existing_crbs <- if (
+          is.character(crb_file_to_load) && length(crb_file_to_load) > 0L
+        ) {
+          crb_file_to_load[
+            !is.na(crb_file_to_load) &
+              nzchar(crb_file_to_load) &
+              file.exists(crb_file_to_load) &
+              !dir.exists(crb_file_to_load)
+          ]
+        } else {
+          character()
+        }
+        all_cached <- length(existing_crbs) > 0L &&
+          identical(viewerStartTab(Cerebro.options), "loadData") &&
+          !any(startsWith(
+            normalizePath(existing_crbs, winslash = "/", mustWork = FALSE),
+            temp_prefix
+          )) &&
+          all(vapply(
+            seq_along(existing_crbs),
+            function(idx) {
+              lbl <- names(existing_crbs)[[idx]] %||%
+                basename(existing_crbs[[idx]])
+              !is.null(.datasetInfoCacheRead(existing_crbs[[idx]], lbl))
+            },
+            logical(1)
+          ))
         dataset_catalog <- .datasetCatalogFromFiles(
           crb_file_to_load,
-          retain_prototypes = TRUE
+          retain_prototypes = !all_cached,
+          prototype_limit = 1L
         )
         ## Dataset cataloguing already validated and deserialized these
         ## immutable CRB prototypes. Hand them to the Viewer process cache so
@@ -506,7 +543,9 @@ launchCerebro <- function(
       ) {
         viewer_document <- viewerDocumentRestore(
           viewer_document_key(),
-          start_tab = viewerStartTab(Cerebro.options)
+          start_tab = viewerStartTab(Cerebro.options),
+          installed_root = Cerebro.options[["cerebro_root"]],
+          version = Cerebro.options[["cerebro_version"]]
         )
         viewer_document_capture <- is.null(viewer_document)
       }

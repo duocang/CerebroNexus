@@ -11,11 +11,21 @@ overview_projection_update_plot <- function(input) {
   color_variable <- plot_parameters[["color_variable"]]
   n_dimensions <- plot_parameters[["n_dimensions"]]
   resource_coordinates <- isTRUE(input[["resource_coordinates"]])
+  has_categorical_resource <- resource_coordinates &&
+    is.list(input[["categorical_resource"]]) &&
+    is.character(input[["categorical_resource"]]$url) &&
+    length(input[["categorical_resource"]]$url) == 1L &&
+    nzchar(input[["categorical_resource"]]$url) &&
+    length(input[["categorical_resource"]]$levels) > 0L
   payload <- cerebroCellViewScatterPayload(
     coordinates = coordinates,
-    color = cells_df[[color_variable]],
+    color = if (is.data.frame(cells_df)) cells_df[[color_variable]],
     color_variable = color_variable,
-    selection_keys = seq_len(nrow(cells_df)),
+    selection_keys = if (has_categorical_resource) {
+      NULL
+    } else {
+      seq_len(nrow(cells_df))
+    },
     point_size = plot_parameters[["point_size"]],
     point_opacity = plot_parameters[["point_opacity"]],
     group_labels = plot_parameters[["group_labels"]],

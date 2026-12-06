@@ -505,9 +505,22 @@
     overview_helpers
   )
   ## The object keeps the methods of the version that saved it, so its
-  ## getGeneNames() may be the first call on a dgCMatrix, which returns NULL.
-  .loadMatrixFor(object$expression)
-  overview <- overview_helpers$viewerDatasetOverview(object)
+  ## getGeneNames() may be the first call on a dgCMatrix, which returns NULL
+  ## until Matrix is loaded. A sparse matrix's Dim slot gives the gene count
+  ## directly without loading Matrix at Viewer startup.
+  expr_dim <- if (!is.null(object$expression)) {
+    attr(object$expression, "Dim")
+  }
+  gene_count <- if (is.integer(expr_dim) && length(expr_dim) == 2L) {
+    expr_dim[[1L]]
+  } else {
+    .loadMatrixFor(object$expression)
+    NULL
+  }
+  overview <- overview_helpers$viewerDatasetOverview(
+    object,
+    gene_count = gene_count
+  )
   # Thin CRBs omit expression. Read only the external matrix dimensions here:
   # the file is not hashed for its gene count. This runs for every data set
   # before launchCerebro() has its first session, where hashing took 0.9 s for

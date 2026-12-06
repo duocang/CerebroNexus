@@ -1595,7 +1595,24 @@ Cerebro <- R6::R6Class(
     #' @description
     #' Show overview of object and the data it contains.
     print = function() {
-      private$loadMatrixFor()
+      expr_dims <- if (!is.null(self$expression)) {
+        dim_attr <- attr(self$expression, "Dim")
+        if (is.integer(dim_attr) && length(dim_attr) == 2L) {
+          dim_attr
+        } else {
+          private$loadMatrixFor()
+          dim(self$expression)
+        }
+      }
+      immune_names <- if (
+        length(self$immune_repertoire) == 0L &&
+          is.list(self$immune_repertoire_backend) &&
+          length(self$immune_repertoire_backend$samples) > 0L
+      ) {
+        as.character(self$immune_repertoire_backend$samples)
+      } else {
+        names(self$getImmuneRepertoire())
+      }
       message(
         paste0(
           'class: Cerebro',
@@ -1623,7 +1640,7 @@ Cerebro <- R6::R6Class(
             if (is.null(self$expression)) {
               nrow(self$meta_data)
             } else {
-              ncol(self$expression)
+              expr_dims[[2L]]
             },
             big.mark = ','
           ),
@@ -1635,7 +1652,7 @@ Cerebro <- R6::R6Class(
               self$getExpressionBackend()$location
             )
           } else {
-            format(nrow(self$expression), big.mark = ',')
+            format(expr_dims[[1L]], big.mark = ',')
           },
           '\n',
           'grouping variables (',
@@ -1674,7 +1691,7 @@ Cerebro <- R6::R6Class(
           private$showNested('extra_material'),
           '\n',
           'Immune repertoire:',
-          paste0(names(self$getImmuneRepertoire()), collapse = ', '),
+          paste0(immune_names, collapse = ', '),
           '\n',
           'HLA typing: ',
           {

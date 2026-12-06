@@ -17,6 +17,11 @@
 - **Values that were computed again inside one call are now computed once.**
   Carrier and clone counts, section, unit and string scans and the clonal
   UMAP selection are reused or vectorised. Results do not change.
+- **The Viewer starts and opens its first page faster.** The page built at
+  install time is used only with the panel cap it was made with, the selected
+  CRB is read in the same R process after the first page, and a control's
+  first read shares one `default()` evaluation with its observer. Linked
+  views that are opened first now finish loading.
 
 # CerebroNexus 8.5.16
 

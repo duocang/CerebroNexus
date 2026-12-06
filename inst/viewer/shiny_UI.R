@@ -546,7 +546,10 @@ ui <- viewerUiCached(
       www_prefix = as.character(cerebro_www_prefix %||% "")
     )
   ),
-  viewerUiBuild
+  viewerUiBuild,
+  installed_root = Cerebro.options[["cerebro_root"]],
+  version = Cerebro.options[["cerebro_version"]],
+  www_prefix = cerebro_www_prefix
 )
 
 ## The page opens on the App's start page (viewerStartTab() in

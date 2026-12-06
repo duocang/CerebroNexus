@@ -63,16 +63,29 @@ default_colorset_base <- c(colorset_dutch, colorset_spanish)
 ## squeezed in-between shades and moved every level's colour when one was added.
 ## The generator is .cerebroExtendPalette() of core/runtime_shared.R, which
 ## shiny_server.R loads before this file: an exported App has no package.
-cerebro_group_colors <- function(n) {
-  n <- max(0L, as.integer(n))
-  if (n == 0L) {
-    return(character(0))
+## Longer palettes are kept per length. The cache lives in the function's own
+## environment, so code that takes only this definition (an exported App's
+## checks, tests) gets it too.
+cerebro_group_colors <- local({
+  cache <- new.env(parent = emptyenv())
+  function(n) {
+    n <- max(0L, as.integer(n))
+    if (n == 0L) {
+      return(character(0))
+    }
+    if (n <= length(default_colorset_base)) {
+      return(default_colorset_base[seq_len(n)])
+    }
+    key <- as.character(n)
+    cached <- get0(key, envir = cache, inherits = FALSE)
+    if (!is.null(cached)) {
+      return(cached)
+    }
+    result <- .cerebroExtendPalette(default_colorset_base, n)
+    assign(key, result, envir = cache)
+    result
   }
-  if (n <= length(default_colorset_base)) {
-    return(default_colorset_base[seq_len(n)])
-  }
-  .cerebroExtendPalette(default_colorset_base, n)
-}
+})
 
 # Cell-cycle phases: the original vibrant four-colour set.
 cell_cycle_colorset <- setNames(

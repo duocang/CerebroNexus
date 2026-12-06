@@ -456,3 +456,48 @@ test_that("a user who left and came back starts a new wait", {
   cache$crb_prefetch_begin_wait(key)
   expect_lt(cache$crb_prefetch_waited(key), 5)
 })
+
+test_that("read_crb_after_flush fills the process cache with the given reader", {
+  cache <- new.env(parent = globalenv())
+  sys.source(viewer_test_path("crb_cache.R"), cache)
+  path <- tempfile(fileext = ".crb")
+  file.create(path)
+  key <- normalizePath(path, winslash = "/", mustWork = FALSE)
+  reads <- 0L
+  reader <- function(file) {
+    reads <<- reads + 1L
+    list(marker = file)
+  }
+  identity <- list(source = "fallback")
+
+  cache$read_crb_after_flush(path, identity, reader, delay = 0)
+  expect_true(cache$crb_read_pending(key))
+  ## a second request while the first is pending schedules nothing
+  cache$read_crb_after_flush(path, identity, reader, delay = 0)
+  later::run_now(timeoutSecs = 1)
+  expect_false(cache$crb_read_pending(key))
+  expect_identical(reads, 1L)
+  expect_identical(cache$.crb_process_cache[[key]]$object$marker, path)
+
+  ## a cached data set is not read again
+  cache$read_crb_after_flush(path, identity, reader, delay = 0)
+  expect_false(cache$crb_read_pending(key))
+  expect_identical(reads, 1L)
+})
+
+test_that("read_crb_after_flush warns and leaves the data set to the loader when the read fails", {
+  cache <- new.env(parent = globalenv())
+  sys.source(viewer_test_path("crb_cache.R"), cache)
+  path <- tempfile(fileext = ".crb")
+  file.create(path)
+  key <- normalizePath(path, winslash = "/", mustWork = FALSE)
+  cache$read_crb_after_flush(
+    path,
+    list(source = "fallback"),
+    function(file) stop("broken"),
+    delay = 0
+  )
+  expect_warning(later::run_now(timeoutSecs = 1), "loading on demand")
+  expect_false(cache$crb_read_pending(key))
+  expect_null(cache$.crb_process_cache[[key]])
+})
