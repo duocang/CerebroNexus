@@ -81,21 +81,20 @@ pbmc <- performGeneSetEnrichmentAnalysis(
   thresh_p_val = 0.05,
   thresh_q_val = 0.1
 )
-#> [03:40:45] Loading gene sets...
-#> [03:40:45] Loaded 2 gene sets from GMT file.
-#> [03:40:45] Extracting transcript counts from `data` slot of `RNA` assay...
-#> [03:40:45] Performing analysis for 2 subgroups of group `seurat_clusters`...
-#> ℹ GSVA version 2.6.15
+#> [13:57:08] Loading gene sets...
+#> [13:57:08] Loaded 2 gene sets from GMT file.
+#> [13:57:08] Extracting transcript counts from `data` slot of `RNA` assay...
+#> [13:57:08] Performing analysis for 2 subgroups of group `seurat_clusters`...
+#> ℹ rowNorm='auto' selects 'ecdf' (the input is not processed as sparse)
+#> ℹ GSVA version 3.0.0
 #> ℹ Searching for rows with constant values
-#> ℹ Calculating GSVA ranks
+#> ℹ Normalizing rows
+#> ℹ Calculating row ECDFs
 #> ℹ kcdf='auto' (default)
 #> ℹ GSVA dense (classical) algorithm
-#> ℹ Row-wise ECDF estimation with Gaussian kernels
-#> ℹ Calculating row ECDFs
 #> ℹ Calculating column ranks
 #> ℹ GSVA dense (classical) algorithm
-#> ℹ Calculating GSVA scores for 2 gene sets
 #> ✔ Calculations finished
-#> [03:40:46] 0 gene sets passed the thresholds across all subgroups of group `seurat_clusters`.
+#> [13:57:09] 0 gene sets passed the thresholds across all subgroups of group `seurat_clusters`.
 # }
 ```
