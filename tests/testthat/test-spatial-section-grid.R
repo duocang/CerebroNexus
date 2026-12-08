@@ -961,3 +961,59 @@ test_that("multi-section grids below 400k cells stream, and a section read from 
     spatial_grid_range(spatial_grid_xy(first)$y)
   )
 })
+
+test_that("stale sections from a previous dataset fall back to the new dataset's default grid", {
+  env <- environment(spatial_projection_chosen_sections)
+  old_default <- get("spatial_projection_default_layout", envir = env)
+  on.exit(
+    assign("spatial_projection_default_layout", old_default, envir = env),
+    add = TRUE
+  )
+  assign("spatial_projection_default_layout", function() "grid", envir = env)
+
+  new_sections <- paste0("EAE_", 1:5)
+  ## Stale non-empty selection from a previous dataset (e.g. Allen -> EAE):
+  ## immediately resolves to the new dataset's default grid sections.
+  stale_input <- list(spatial_projection_sections = c("Allen_1", "Allen_2"))
+  expect_identical(
+    spatial_projection_chosen_sections(stale_input, new_sections),
+    new_sections
+  )
+  ## Explicitly cleared selection on the same dataset (bound, NULL): stays empty.
+  cleared_input <- list(spatial_projection_sections = NULL)
+  expect_identical(
+    spatial_projection_chosen_sections(cleared_input, new_sections),
+    character()
+  )
+  ## Panel cap is respected when falling back on dataset switch.
+  capped_input <- list(
+    spatial_projection_sections = c("Allen_1", "Allen_2"),
+    cerebro_panel_cap = 2L
+  )
+  expect_identical(
+    spatial_projection_chosen_sections(capped_input, new_sections),
+    new_sections[1:2]
+  )
+})
+
+test_that("first streaming batch is capped at 10 panels and background bounds helper validates finite bounds", {
+  ## 52 small sections (592k cells total, ~11.4k each): cell budget (150k) would
+  ## pack 14+ sections, but panel cap keeps the first batch to 10 viewport panels.
+  counts <- rep(11400L, 52L)
+  batches <- spatial_grid_stream_batches(counts, first = 1.5e5, step = 1e6)
+  expect_length(batches[[1L]], 10L)
+  expect_identical(batches[[1L]], 1:10)
+  expect_identical(unlist(batches, use.names = FALSE), 1:52)
+
+  expect_true(spatial_background_has_bounds(list(
+    descriptor = list(bounds = list(xmin = 0, xmax = 10, ymin = 0, ymax = 20))
+  )))
+  expect_false(spatial_background_has_bounds(list(
+    descriptor = list(bounds = NULL)
+  )))
+  expect_false(spatial_background_has_bounds(list(
+    descriptor = list(
+      bounds = list(xmin = 0, xmax = NA_real_, ymin = 0, ymax = 20)
+    )
+  )))
+})

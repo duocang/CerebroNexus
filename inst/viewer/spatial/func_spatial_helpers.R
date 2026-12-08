@@ -1522,13 +1522,22 @@ spatial_projection_chosen_sections <- function(input, sections) {
     chosen <- input[["spatial_projection_to_display"]]
   }
   chosen <- as.character(chosen %||% character())
+  had_raw <- length(chosen) > 0L
   chosen <- chosen[chosen %in% sections]
+  stale_other_dataset <- had_raw && !length(chosen)
+  unbound <- !"spatial_projection_sections" %in% shiny::isolate(names(input))
   if (
     !length(chosen) &&
-      !"spatial_projection_sections" %in% shiny::isolate(names(input)) &&
+      (unbound || stale_other_dataset) &&
       identical(spatial_projection_default_layout(), "grid")
   ) {
     chosen <- as.character(sections)
+    panel_cap <- suppressWarnings(as.integer(shiny::isolate(input[[
+      "cerebro_panel_cap"
+    ]])))
+    if (length(panel_cap) == 1L && !is.na(panel_cap) && panel_cap > 0L) {
+      chosen <- chosen[seq_len(min(length(chosen), panel_cap))]
+    }
   }
   chosen
 }
@@ -1908,6 +1917,21 @@ spatial_grid_section_background <- function(
   )
 }
 
+## Whether a resolved grid/ROI background already carries finite image bounds,
+## so its panel does not need cell coordinates in the frame to place the image.
+spatial_background_has_bounds <- function(configured) {
+  bounds <- if (is.list(configured) && is.list(configured$descriptor)) {
+    configured$descriptor$bounds
+  } else {
+    NULL
+  }
+  (is.atomic(bounds) || is.list(bounds)) &&
+    all(c("xmin", "xmax", "ymin", "ymax") %in% names(bounds)) &&
+    all(is.finite(as.numeric(unlist(
+      bounds[c("xmin", "xmax", "ymin", "ymax")]
+    ))))
+}
+
 ## The image fields of one panel from its configured background (see
 ## spatial_grid_section_background()), placed over `coordinates`. An empty
 ## list draws the panel without an image.
@@ -1969,10 +1993,14 @@ spatial_grid_panels <- function(
 ) {
   lapply(seq_along(layout$sections), function(i) {
     section <- layout$sections[[i]]
-    rows <- layout$starts[[i]] + seq_len(layout$counts[[i]])
+    bg <- backgrounds[[section]]
+    panel_coords <- if (!is.null(bg) && !spatial_background_has_bounds(bg)) {
+      rows <- layout$starts[[i]] + seq_len(layout$counts[[i]])
+      layout$coordinates[rows, , drop = FALSE]
+    }
     image <- spatial_panel_background(
-      backgrounds[[section]],
-      layout$coordinates[rows, , drop = FALSE],
+      bg,
+      panel_coords,
       cerebro_root
     )
     c(
@@ -2068,9 +2096,12 @@ spatial_grid_stream_min <- 4e5
 spatial_grid_stream_min_sections <- 6L
 spatial_grid_stream_min_multi <- 5e4
 ## The cells of the first batch (a few sections, drawn about 1.5 s sooner than
-## the whole grid) and of every other.
+## the whole grid) and of every other. Also cap the first batch by panel count
+## so multi-section datasets with small sections (e.g. Kukanja EAE: 52 sections)
+## paint the ~10 visible viewport panels immediately while streaming the rest.
 spatial_grid_stream_first <- 1.5e5
 spatial_grid_stream_first_multi <- 6e4
+spatial_grid_stream_first_panels <- 10L
 spatial_grid_stream_step <- 1e6
 
 spatial_grid_should_stream <- function(
@@ -2096,7 +2127,8 @@ spatial_grid_stream_batches <- function(
   counts,
   order = seq_along(counts),
   first = spatial_grid_stream_first,
-  step = spatial_grid_stream_step
+  step = spatial_grid_stream_step,
+  max_first_panels = spatial_grid_stream_first_panels
 ) {
   panels <- seq_along(counts)
   order <- unique(as.integer(order))
@@ -2105,10 +2137,22 @@ spatial_grid_stream_batches <- function(
   current <- integer()
   total <- 0
   limit <- first
+  panel_limit <- if (
+    is.numeric(max_first_panels) &&
+      length(max_first_panels) == 1L &&
+      is.finite(max_first_panels) &&
+      max_first_panels >= 1L
+  ) {
+    as.integer(max_first_panels)
+  } else {
+    Inf
+  }
   for (i in order) {
     current <- c(current, i)
     total <- total + counts[[i]]
-    if (total >= limit) {
+    if (
+      total >= limit || (!length(batches) && length(current) >= panel_limit)
+    ) {
       batches[[length(batches) + 1L]] <- current
       current <- integer()
       total <- 0

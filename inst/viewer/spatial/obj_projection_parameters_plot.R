@@ -45,6 +45,10 @@ observeEvent(
 ## server and publish them through a deduplicating reactive value: later input
 ## bindings with those values are a no-op instead of causing a second 1M frame.
 spatial_projection_controls <- reactiveVal(NULL)
+spatial_controls_dataset <- NULL
+spatial_grid_bg_dataset <- NULL
+spatial_grid_bg_waiting <- FALSE
+spatial_grid_bg_input_at_switch <- NULL
 
 ## Until a renderUI control has bound, frames must use the value that control
 ## will bind with; otherwise its binding invalidates the first million-cell
@@ -73,10 +77,33 @@ observe(
     req(length(spatial_names) > 0L)
 
     defaults <- current_spatial_scatter_defaults()
+    current_dataset <- viewer_current_dataset_key()
+    dataset_changed <- !identical(current_dataset, spatial_controls_dataset)
+    if (dataset_changed) {
+      spatial_controls_dataset <<- current_dataset
+    }
     ## The Sections field: one section is the single view, several the grid.
-    chosen <- spatial_projection_chosen_sections(input, availableSpatial())
-    ## A field emptied on its way to another section keeps what is drawn.
-    req(length(chosen) || !spatial_input_bound("spatial_projection_sections"))
+    chosen <- spatial_projection_chosen_sections(input, spatial_names)
+    if (
+      dataset_changed &&
+        !length(chosen) &&
+        identical(spatial_projection_default_layout(), "grid")
+    ) {
+      chosen <- as.character(spatial_names)
+      panel_cap <- suppressWarnings(as.integer(isolate(input[[
+        "cerebro_panel_cap"
+      ]])))
+      if (length(panel_cap) == 1L && !is.na(panel_cap) && panel_cap > 0L) {
+        chosen <- chosen[seq_len(min(length(chosen), panel_cap))]
+      }
+    }
+    ## A field emptied on its way to another section keeps what is drawn,
+    ## except on a dataset switch where stale inputs belong to the old dataset.
+    req(
+      length(chosen) ||
+        dataset_changed ||
+        !spatial_input_bound("spatial_projection_sections")
+    )
     projection <- if (length(chosen)) chosen[[1L]] else NULL
     if (is.null(projection)) {
       ## Nothing chosen yet: the first section of the shown sample.
@@ -573,15 +600,27 @@ spatial_projection_parameters_plot_current <- reactive({
   grid_point_size_hints <- list()
   if (grid) {
     options <- if (exists("Cerebro.options")) Cerebro.options else NULL
-    picks <- spatial_grid_background_picks(
-      input[["spatial_projection_grid_background_images"]],
-      availableSpatial()
-    )
-    unpicked <- if (
-      spatial_input_bound("spatial_projection_grid_background_images")
+    bg_input <- input[["spatial_projection_grid_background_images"]]
+    if (!identical(dataset, spatial_grid_bg_dataset)) {
+      spatial_grid_bg_dataset <<- dataset
+      spatial_grid_bg_input_at_switch <<- bg_input
+      spatial_grid_bg_waiting <<- TRUE
+    } else if (
+      isTRUE(spatial_grid_bg_waiting) &&
+        !identical(bg_input, spatial_grid_bg_input_at_switch)
     ) {
-      0L
+      spatial_grid_bg_waiting <<- FALSE
     }
+    bg_bound <- spatial_input_bound(
+      "spatial_projection_grid_background_images"
+    ) &&
+      !isTRUE(spatial_grid_bg_waiting)
+    picks <- if (bg_bound) {
+      spatial_grid_background_picks(bg_input, availableSpatial())
+    } else {
+      list()
+    }
+    unpicked <- if (bg_bound) 0L else NULL
     grid_backgrounds <- stats::setNames(
       lapply(grid_sections, function(section) {
         spatial_grid_section_background(

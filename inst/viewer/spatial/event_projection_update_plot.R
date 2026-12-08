@@ -7,6 +7,45 @@ spatial_projection_render_request_seen <- reactiveVal(NULL)
 spatial_projection_last_render <- NULL
 spatial_projection_last_feedback <- NULL
 spatial_projection_last_token <- NULL
+## A frame pushed immediately on a dataset switch while already on Spatial,
+## before the browser's follow-up render_request arrives. Adopted once that
+## request arrives so the frame is not sent twice.
+spatial_projection_unrequested <- NULL
+spatial_projection_adopt_seconds <- 10
+spatial_projection_adopt_request <- function(render_request, current_context) {
+  unrequested <- spatial_projection_unrequested
+  if (is.null(unrequested)) {
+    return(FALSE)
+  }
+  spatial_projection_unrequested <<- NULL
+  adopt <- viewerDatasetContextEqual(
+    render_request$dataset_context,
+    unrequested$dataset_context
+  ) &&
+    viewerDatasetContextEqual(current_context, unrequested$dataset_context) &&
+    (isTRUE(render_request$kept) ||
+      isTRUE(
+        difftime(Sys.time(), unrequested$sent, units = "secs") <=
+          spatial_projection_adopt_seconds
+      )) &&
+    is.null(isolate(input[["cell_view_names_resource_failed"]]))
+  if (!adopt) {
+    return(FALSE)
+  }
+  request_nonce <- render_request$nonce %||% render_request$request_id
+  spatial_projection_render_request_seen(request_nonce)
+  feedback <- cerebroFeedbackControls("spatial_projection", input)
+  if (!is.null(spatial_projection_last_token)) {
+    cerebroSendViewFeedback(
+      "spatial_projection",
+      spatial_projection_last_token,
+      current_context,
+      feedback
+    )
+    spatial_projection_last_feedback <<- feedback
+  }
+  TRUE
+}
 ## Counts the whole frames asked for, and whether the last is still waiting for
 ## its turn (spatial_projection_defer()).
 spatial_projection_send_serial <- 0L
@@ -61,6 +100,12 @@ observe({
   ## Group filters the browser applies change no frame: re-run on them, so
   ## the drawn frame acknowledges them.
   spatial_projection_group_filters()
+  ## The frame this request asks for was pushed already: acknowledge it and
+  ## draw nothing. Only here, after everything above was read, so that the
+  ## observer stays subscribed to the controls and a later edit still draws.
+  if (spatial_projection_adopt_request(render_request, current_context)) {
+    return()
+  }
   feedback <- cerebroFeedbackControls("spatial_projection", input)
   ## The raw value read for a new request keeps this observer subscribed to
   ## it; later re-evaluations with an unchanged frame must not resend it.
@@ -182,6 +227,61 @@ observe({
   spatial_projection_render_context(viewerDatasetContextToken(current_context))
   spatial_projection_render_request_seen(request_nonce)
 })
+
+## When switching datasets while already on Spatial (the canvas is already
+## mounted), push the new dataset's first frame right after `ready` is sent
+## (priority -1: after shiny_server's ready observer at 0, before renderUI
+## outputs flush), avoiding a browser round-trip for render_request and the
+## deferred-turn wait.
+observe(
+  {
+    current_context <- viewer_loaded_dataset_context()
+    req(identical(input[["sidebar"]], "spatial"))
+    req(!is.null(isolate(input[["spatial_projection_render_request"]])))
+    token <- viewerDatasetContextToken(current_context)
+    req(!identical(token, isolate(spatial_projection_render_context())))
+    data <- spatial_projection_data_to_plot_raw()
+    req(
+      data,
+      viewerDatasetContextEqual(data$dataset_context, current_context)
+    )
+    spatial_projection_group_filters()
+    feedback <- cerebroFeedbackControls("spatial_projection", input)
+    drawn <- data
+    data$feedback <- feedback
+    data$fresh_render <- TRUE
+    data$plot_parameters[["show_region_outlines"]] <- isTRUE(
+      isolate(spatial_projection_region_outlines())
+    )
+    token_before <- .cerebro_cell_view_render_serial
+    sent <- tryCatch(
+      {
+        isolate(spatial_projection_update_plot(data))
+        TRUE
+      },
+      error = function(error) {
+        message(
+          "[spatial] eager switch frame could not be sent: ",
+          conditionMessage(error)
+        )
+        FALSE
+      }
+    )
+    if (sent) {
+      spatial_projection_last_render <<- drawn
+      if (.cerebro_cell_view_render_serial > token_before) {
+        spatial_projection_last_token <<- .cerebro_cell_view_render_serial
+        spatial_projection_last_feedback <<- feedback
+      }
+      spatial_projection_unrequested <<- list(
+        dataset_context = current_context,
+        sent = Sys.time()
+      )
+      spatial_projection_render_context(token)
+    }
+  },
+  priority = -1
+)
 
 ## The region-outline switch patches the drawn frame's overlay; its cells and
 ## their GPU data stay as they are.

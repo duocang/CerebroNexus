@@ -1651,7 +1651,9 @@
           var p = entry.target && entry.target._cvStagePanel;
           if (!p) return;
           p._stageNear = !!entry.isIntersecting;
-          if (p._stageNear && p.spaceId && (p._pendingSize || p._resizedUndrawn)) {
+          var sp = p.spaceId && spaceById[p.spaceId];
+          if (p._stageNear && p.spaceId && (p._pendingSize || p._resizedUndrawn ||
+              (sp && sp._imgDeferred))) {
             wake = true;
           }
         });
@@ -1794,7 +1796,8 @@
   }
   function drawNearPanels() {
     var waiting = panels.filter(function (p) {
-      return p.spaceId && (p._pendingSize || p._resizedUndrawn);
+      var sp = p.spaceId && spaceById[p.spaceId];
+      return p.spaceId && (p._pendingSize || p._resizedUndrawn || (sp && sp._imgDeferred));
     });
     if (!waiting.length) return;
     var off = waiting.map(offStage);
@@ -3611,6 +3614,11 @@
     var cloneState = cloneBaseState(p), cachedBase = restoreCloneBase(p, cloneState);
     if (!cachedBase) {
       drawSquareFrame(p, underlay);
+      var drawSpace = spaceById[p.spaceId];
+      if (drawSpace && drawSpace._imgDeferred && isSpatialSpace(drawSpace)) {
+        drawSpace._imgDeferred = false;
+        loadSpaceImage(drawSpace);
+      }
       drawImage(p, underlay);
       drawHulls(p, underlay);
       drawTrajectory(p, underlay);
@@ -4837,14 +4845,25 @@
       // Linked views asks the same server for its second message (its
       // sections and other projections) at the same time: reading these
       // columns first held it back (three numeric columns of the Allen atlas,
-      // 47 MB). They wait for it, up to 30 s.
-      if (!singleActive && D && D.progressive && waits++ < 60) {
+      // 47 MB). Wait for a streaming Spatial grid and visible panel images too.
+      var gridStreaming = !!(gridLive && gridLive.data && gridLive.data.grid_stream &&
+        !gridStreamComplete(gridLive.data.grid_stream));
+      var imagesLoading = singleActive === 'spatial_projection' && panels.some(function (p) {
+        if (!p.spaceId || offStage(p)) return false;
+        var sp = spaceById[p.spaceId];
+        return !!(sp && sp._imgEl && !sp._imgReady && !sp._imgFailed);
+      });
+      if (((!singleActive && D && D.progressive) || gridStreaming || imagesLoading) && waits++ < 60) {
         setTimeout(function () { whenIdle(prefetch); }, 500);
         return;
       }
-      (message.metadata_columns || []).forEach(function (name) {
-        clientColumn(message, name, identity).catch(function () {});
-      });
+      var queue = (message.metadata_columns || []).slice();
+      var nextCol = function () {
+        if (selectionSpec !== message || !queue.length) return;
+        var name = queue.shift();
+        clientColumn(message, name, identity).catch(function () {}).then(nextCol);
+      };
+      for (var k = 0; k < 2; k++) nextCol();
     };
     whenIdle(prefetch);
     // A trajectory table also reads the trajectory's own columns.
@@ -8405,9 +8424,10 @@
     }
     if (imageRedraw.indexOf(space) < 0) imageRedraw.push(space);
   }
-  function loadSpaceImage(space) {
-    if (!space) return;
-    space._imgEl = null; space._imgReady = false;
+  function loadSpaceImage(space, onDone) {
+    if (!space) { if (onDone) onDone(); return; }
+    space._imgDeferred = false;
+    space._imgEl = null; space._imgReady = false; space._imgFailed = false;
     // A newer request invalidates whatever is still decoding, including when
     // the newer request is "none".
     space._imgToken = ++imgToken;
@@ -8418,6 +8438,7 @@
     var img = currentImage(space);
     if (!img) {
       if (singleActive === 'spatial_projection') viewOperation(singleActive, 'No background image');
+      if (onDone) onDone();
       return;
     }
     var feedbackId = singleActive || 'linked';
@@ -8429,10 +8450,13 @@
       ? 'Background images hidden' : 'Loading background: ' + (space.label || space.id) + '…');
     if (!img.uri && img.asset_key) {
       requestDeferredAsset(img.asset_key);
+      if (onDone) onDone();
       return;
     }
     if (!img.uri) {
+      space._imgFailed = true;
       viewOperation(feedbackId, 'Background unavailable: ' + (space.label || space.id));
+      if (onDone) onDone();
       return;
     }
     // Only the newest request may paint. Without the token a large image chosen
@@ -8458,17 +8482,21 @@
       space._imgReady = true; redrawForImage(space);
       viewOperation(feedbackId, feedbackId === 'linked' && !linkedBackgroundsOn
         ? 'Background images hidden' : 'Background loaded: ' + (space.label || space.id));
+      if (onDone) onDone();
       return;
     }
     var im = new Image();
     im.onload = function () {
       if (cacheKey) rememberDecodedImage(cacheKey, im);
+      if (onDone) onDone();
       if (!stillCurrent()) return;
       space._imgReady = true; redrawForImage(space);
       viewOperation(feedbackId, feedbackId === 'linked' && !linkedBackgroundsOn
         ? 'Background images hidden' : 'Background loaded: ' + (space.label || space.id));
     };
     im.onerror = function () {
+      space._imgFailed = true;
+      if (onDone) onDone();
       if (!stillCurrent()) return;
       space._imgReady = false;
       viewOperation(feedbackId, 'Background unavailable: ' + (space.label || space.id));
@@ -8481,6 +8509,43 @@
     };
     im.src = img.uri;
     space._imgEl = im;
+  }
+
+  // After on-stage panels have painted, gently preload off-stage grid images
+  // two at a time so scrolling later is instant without starving the first view.
+  var bgImagePreloadSerial = 0;
+  function scheduleDeferredGridImages(expectedD) {
+    var serial = ++bgImagePreloadSerial;
+    var waits = 0;
+    function start() {
+      if (serial !== bgImagePreloadSerial || D !== expectedD ||
+          singleActive !== 'spatial_projection') return;
+      var gridStreaming = !!(gridLive && gridLive.data && gridLive.data.grid_stream &&
+        !gridStreamComplete(gridLive.data.grid_stream));
+      var onStagePending = panels.some(function (p) {
+        if (!p.spaceId || offStage(p)) return false;
+        var sp = spaceById[p.spaceId];
+        return !!(sp && ((sp._imgEl && !sp._imgReady && !sp._imgFailed) || sp._imgDeferred));
+      });
+      if ((gridStreaming || onStagePending) && waits++ < 40) {
+        setTimeout(function () { whenIdle(start); }, 250);
+        return;
+      }
+      var queue = singleSpaceIds.filter(function (spaceId) {
+        var sp = spaceById[spaceId];
+        return !!(sp && sp._imgDeferred && isSpatialSpace(sp));
+      });
+      function next() {
+        if (serial !== bgImagePreloadSerial || D !== expectedD ||
+            singleActive !== 'spatial_projection' || !queue.length) return;
+        var spaceId = queue.shift();
+        var sp = spaceById[spaceId];
+        if (!sp || !sp._imgDeferred) { next(); return; }
+        loadSpaceImage(sp, function () { setTimeout(next, 0); });
+      }
+      for (var k = 0; k < 2; k++) next();
+    }
+    whenIdle(start);
   }
 
   function deferredAssetCacheKey(key) {
@@ -10675,6 +10740,58 @@
     return !!(data && data.selection_key == null && data.selection_index != null &&
       data.cell_names_resource);
   }
+  // A streaming Spatial grid can paint its first panels immediately without
+  // waiting to download and decode 600k+ cell barcode strings. Keep canonical
+  // rows now and hydrate `selection_key` + `stream.names` in the background.
+  function deferGridFrameCellNames(message) {
+    var data = message && message.data;
+    if (!frameNeedsCellNames(message) || !data.grid_stream) return null;
+    var rows = expandRowRange(data.selection_index);
+    if (!rows || (typeof rows.kind === 'string') ||
+        (Array.isArray(rows) && rows.length && typeof rows[0] !== 'number')) {
+      return null;
+    }
+    var resolved = Object.assign({}, data, {
+      selection_key: new Array(rows.length).fill(''),
+      selection_rows: rows
+    });
+    resolved.grid_stream = Object.assign({}, data.grid_stream, {
+      _pendingNamesResource: data.cell_names_resource,
+      _pendingNamesIdentity: message.dataset_identity
+    });
+    delete resolved.selection_index;
+    delete resolved.cell_names_resource;
+    return Object.assign({}, message, { data: resolved });
+  }
+  function gridStreamFetchNames(id, view) {
+    var data = view && view.data, stream = data && data.grid_stream;
+    var resource = stream && stream._pendingNamesResource;
+    if (!resource || stream._fetchingNames) return;
+    stream._fetchingNames = true;
+    var identity = stream._pendingNamesIdentity;
+    delete stream._pendingNamesResource;
+    delete stream._pendingNamesIdentity;
+    fetchCellNames(resource, identity).then(function (entry) {
+      var latest = singleView(id, view.dataset_context);
+      if (!latest || !latest.data || latest.data.grid_stream !== stream) return;
+      var names = entry && entry.names;
+      if (!names) return;
+      stream.names = names;
+      var rows = latest.data.selection_rows, keys = latest.data.selection_key;
+      if (rows && Array.isArray(keys)) {
+        var len = Math.min(rows.length, keys.length);
+        for (var i = 0; i < len; i++) {
+          var r = rows[i];
+          if (r >= 0 && r < names.length) keys[i] = names[r];
+        }
+      }
+      singleIndexMap = null;
+    }).catch(function () {
+      var latest = singleView(id, view.dataset_context);
+      if (!latest || !latest.data || latest.data.grid_stream !== stream) return;
+      cellNamesResourceFailed(id, resource);
+    });
+  }
   function resolveFrameCellNames(message) {
     var data = message && message.data;
     if (!frameNeedsCellNames(message)) return Promise.resolve(message);
@@ -12181,11 +12298,15 @@
     if (next.join('|') !== singleSpaceIds.join('|')) {
       var before = focusPanel ? null : gridPaneRects();
       singleSpaceIds = next;
-      // A section shown for the first time loads its own image now.
+      // A section shown for the first time loads its own image now (or lazily
+      // when off-stage in a large grid).
+      var deferImages = typeof OFFSTAGE_MIN_PANELS === 'number' &&
+        next.length >= OFFSTAGE_MIN_PANELS;
       next.forEach(function (spaceId) {
         var space = spaceById[spaceId];
         if (space && space._imgToken == null && isSpatialSpace(space)) {
-          loadSpaceImage(space);
+          if (deferImages) space._imgDeferred = true;
+          else loadSpaceImage(space);
         }
       });
       ensurePanelSlots(next.length); buildPanels(); layoutPanels();
@@ -12193,6 +12314,11 @@
     _layoutKey = null;
     resizeAll();
     drawAll();
+    if (typeof OFFSTAGE_MIN_PANELS === 'number' &&
+        singleSpaceIds.length >= OFFSTAGE_MIN_PANELS &&
+        typeof scheduleDeferredGridImages === 'function') {
+      scheduleDeferredGridImages(D);
+    }
     if (before) animateGridChange(before);
     if (gridSyncZoom()) {
       var first = panels.filter(function (p) {
@@ -12939,18 +13065,21 @@
       }) : [];
     if (singleGridSpaces.length) singleSpaceIds = gridShownSpaces();
     sanitiseColors(D);
+    var deferGridImages = id === 'spatial_projection' &&
+      singleSpaceIds.length >= OFFSTAGE_MIN_PANELS;
     singleSpaceIds.forEach(function (spaceId) {
       var space = spaceById[spaceId], old = previousSpaces && previousSpaces[spaceId];
       if (!isSpatialSpace(space)) return;
       // Cell sampling/recolouring does not invalidate a decoded background.
       if (old && sameSingleImages(old.images, space.images)) {
-        ['_imgEl', '_imgReady', '_imgState', '_imgToken'].forEach(function (key) {
+        ['_imgEl', '_imgReady', '_imgState', '_imgToken', '_imgDeferred', '_imgFailed'].forEach(function (key) {
           space[key] = old[key];
         });
         // A pending decode callback belongs to the old space; reload only then.
-        if (space._imgReady || !currentImage(space)) return;
+        if (space._imgReady || space._imgDeferred || !currentImage(space)) return;
       }
-      loadSpaceImage(space);
+      if (deferGridImages) space._imgDeferred = true;
+      else loadSpaceImage(space);
     });
     colorBy = singleSpaceModes[singleSpaceIds[0]] || colorBy;
     hidden = new Set(); groupFilter = {}; deferredColorRequest = null;
@@ -13071,6 +13200,7 @@
     var drawn = resizeAll();
     renderSelbar();
     if (!drawn) drawAll();
+    if (deferGridImages) scheduleDeferredGridImages(D);
     reportSingleHiddenGroups(); reportSelection(eventKind || 'interaction', restoreReport);
     var heldView = singleView(id), heldAux = heldView && heldView._heldAux;
     if (heldAux) {
@@ -13221,6 +13351,7 @@
     singleViews[cacheKey].unrequested = unrequested;
     drainGridRows(id, singleViews[cacheKey]);
     gridStreamFetchFiles(id, singleViews[cacheKey], message);
+    gridStreamFetchNames(id, singleViews[cacheKey]);
     if (changedGroup) singleViews[cacheKey].hiddenGroups = [];
     if (data.reset_axes) singleViews[cacheKey].lenses = [];
     var pending = singleViews[cacheKey].pendingSavedState;
@@ -14180,12 +14311,16 @@
       }
       if (!datasetMessageFresh(message)) return;
       var namesFailed = false;
-      (frameNeedsCellNames(message)
-        ? resolveFrameCellNames(message).then(hydrateSingleProjectionResource, function (error) {
-          namesFailed = true;
-          throw error;
-        })
-        : hydrateSingleProjectionResource(message)).then(function (hydrated) {
+      var deferredGrid = deferGridFrameCellNames(message);
+      var namesReady = deferredGrid
+        ? hydrateSingleProjectionResource(deferredGrid)
+        : (frameNeedsCellNames(message)
+          ? resolveFrameCellNames(message).then(hydrateSingleProjectionResource, function (error) {
+            namesFailed = true;
+            throw error;
+          })
+          : hydrateSingleProjectionResource(message));
+      namesReady.then(function (hydrated) {
         if (!datasetMessageFresh(hydrated)) return;
         if (hydrated.dataset_identity) {
           window.cerebroSavedViewDataset = hydrated.dataset_identity;

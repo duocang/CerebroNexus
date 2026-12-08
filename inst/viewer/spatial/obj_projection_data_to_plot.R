@@ -190,7 +190,8 @@ spatial_grid_geometry_files <- function(plot_parameters, cells, rotation_of) {
   grid <- spatial_grid_of(cells)
   n_sections <- if (is.list(grid)) length(grid$sections) else 0L
   if (
-    !spatial_grid_should_stream(length(cells), n_sections) ||
+    length(cells) < 1e6 ||
+      !spatial_grid_should_stream(length(cells), n_sections) ||
       identical(plot_parameters[["plot_type"]], "Co-expression (RGB)") ||
       (length(failed) == 1L && !is.na(failed) && nzchar(failed)) ||
       !exists("viewerSpatialGeometryAsset", mode = "function")
@@ -199,7 +200,8 @@ spatial_grid_geometry_files <- function(plot_parameters, cells, rotation_of) {
   }
   backgrounds <- plot_parameters[["grid_backgrounds"]] %||% list()
   function(section, rows) {
-    if (!is.null(backgrounds[[section]])) {
+    bg <- backgrounds[[section]]
+    if (!is.null(bg) && !spatial_background_has_bounds(bg)) {
       return(NULL)
     }
     tryCatch(
