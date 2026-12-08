@@ -166,6 +166,25 @@
   NULL
 }
 
+## Low-cardinality character metadata columns on large datasets (e.g. Allen's
+## 3.94M-row `subclass`/`supertype` or CosMx's `orig.ident`) take twice the
+## memory of factors and trigger millions of CHARSXP lookups during qs_read().
+.exportCompactExtraMetaColumn <- function(
+  values,
+  n_cells,
+  min_cells = 1000L,
+  max_unique = 2000L
+) {
+  if (n_cells < min_cells || !is.character(values)) {
+    return(values)
+  }
+  n_uniq <- length(unique(values))
+  if (n_uniq <= min(as.integer(max_unique), as.integer(n_cells * 0.1))) {
+    return(factor(values))
+  }
+  values
+}
+
 ## Meta data table, grouping variables and cell cycle columns.
 .addExportMetaData <- function(
   export,
@@ -217,7 +236,10 @@
         skipped <- c(skipped, paste0(column, " (", reason, ")"))
         next
       }
-      meta_data[[column]] <- values
+      meta_data[[column]] <- .exportCompactExtraMetaColumn(
+        values,
+        length(cells)
+      )
     }
     if (verbose && length(skipped)) {
       .logStep(

@@ -190,7 +190,14 @@ convertH5adToCerebro <- function(
       expression_matrix_mode
     }
   } else {
-    .resolveExpressionMatrixMode(expression_matrix_mode, ncol(sce), verbose)
+    .resolveExpressionMatrixMode(
+      expression_matrix_mode,
+      ncol(sce),
+      verbose,
+      nnz = if (assay %in% SummarizedExperiment::assayNames(sce)) {
+        .expressionMatrixNnz(SummarizedExperiment::assay(sce, assay))
+      }
+    )
   }
 
   obs_columns <- names(SummarizedExperiment::colData(sce))

@@ -489,3 +489,105 @@ test_that("an h5 export that is offered no sidecars does not hash the matrix", {
   )
   expect_true(file.exists(exported$sidecar))
 })
+
+test_that("auto expression_matrix_mode upgrades to h5 on dense matrices exceeding nnz threshold", {
+  fx <- core_fixture()
+  nnz <- .expressionMatrixNnz(fx$counts)
+  expect_true(is.numeric(nnz) && nnz > 0)
+  expect_identical(
+    .expressionMatrixNnz(matrix(1, nrow = 4L, ncol = 5L)),
+    20
+  )
+
+  withr::local_options(list(
+    cerebro.h5_cell_threshold = 200000L,
+    cerebro.h5_nnz_threshold = nnz - 1
+  ))
+  expect_identical(
+    .resolveExpressionMatrixMode("auto", ncol(fx$counts), nnz = nnz),
+    "h5"
+  )
+  expect_identical(
+    .resolveExpressionMatrixMode("embedded", ncol(fx$counts), nnz = nnz),
+    "embedded"
+  )
+
+  skip_if_not_installed("HDF5Array")
+  upgraded <- .upgradeAutoExpressionMode(
+    auto_mode = TRUE,
+    expression_matrix_mode = "embedded",
+    expression_data = fx$counts,
+    n_cells = ncol(fx$counts),
+    file = withr::local_tempfile(fileext = ".crb"),
+    use_delayed_array = FALSE,
+    verbose = FALSE
+  )
+  expect_identical(upgraded, "h5")
+})
+
+test_that(".addExportMetaData compacts low-cardinality character columns to factor on large datasets", {
+  n <- 1200L
+  cells <- sprintf("cell_%04d", seq_len(n))
+  meta <- data.frame(
+    sample = rep(c("S1", "S2"), length.out = n),
+    subclass = rep(paste0("sub_", seq_len(20L)), length.out = n),
+    high_card = sprintf("tag_%04d", seq_len(n)),
+    stringsAsFactors = FALSE
+  )
+  export <- .exportInit("compact", "mm", list(), verbose = FALSE)
+  .addExportMetaData(
+    export = export,
+    meta = meta,
+    cells = cells,
+    groups = "sample",
+    nUMI = NULL,
+    nGene = NULL,
+    cell_cycle = character(),
+    add_all_meta_data = TRUE,
+    verbose = FALSE
+  )
+  md <- export$getMetaData()
+  expect_true(is.factor(md$subclass))
+  expect_identical(nlevels(md$subclass), 20L)
+  expect_true(is.character(md$high_card))
+
+  ## Small datasets (< 1000 cells) leave extra character columns untouched.
+  small_vals <- rep(c("a", "b"), 50L)
+  expect_true(is.character(.exportCompactExtraMetaColumn(small_vals, 100L)))
+})
+
+test_that("viewerPrivateImageUrl shares image MD5 cache across sessions and invalidates on edit", {
+  img <- withr::local_tempfile(fileext = ".png")
+  writeBin(as.raw(c(137L, 80L, 78L, 71L, 13L, 10L, 26L, 10L, 1L, 2L)), img)
+  make_session <- function() {
+    list(
+      userData = new.env(parent = emptyenv()),
+      registerDataObj = function(name, data, filterFunc) {
+        paste0("session/", name)
+      }
+    )
+  }
+
+  util_env <- new.env(parent = globalenv())
+  sys.source(
+    system.file("viewer", "utility_functions.R", package = "CerebroNexus"),
+    envir = util_env
+  )
+  s1 <- make_session()
+  s2 <- make_session()
+
+  u1 <- util_env$viewerPrivateImageUrl(img, session = s1)
+  expect_match(u1, "^session/cerebro-image-[[:xdigit:]]{32}$")
+  md5_before <- unname(as.character(tools::md5sum(img)))
+  expect_true(grepl(md5_before, u1, fixed = TRUE))
+
+  ## Second session hits process cache without needing s1$userData.
+  expect_identical(length(ls(util_env$.cerebro_private_image_md5_cache)), 1L)
+  u2 <- util_env$viewerPrivateImageUrl(img, session = s2)
+  expect_identical(u2, u1)
+
+  ## Modifying file bytes invalidates cache key and produces a new MD5 URL.
+  writeBin(as.raw(c(137L, 80L, 78L, 71L, 13L, 10L, 26L, 10L, 9L, 9L, 9L)), img)
+  u3 <- util_env$viewerPrivateImageUrl(img, session = s2)
+  expect_false(identical(u3, u1))
+})

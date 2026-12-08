@@ -40,7 +40,9 @@
     paste0(
       " (expression_matrix_mode = \"auto\" chose \"h5\" for more than ",
       format(.h5CellThreshold(), big.mark = ",", scientific = FALSE),
-      " cells; pass expression_matrix_mode = \"embedded\" to keep the matrix ",
+      " cells or ",
+      format(.h5NnzThreshold(), big.mark = ",", scientific = FALSE),
+      " non-zero expression values; pass expression_matrix_mode = \"embedded\" to keep the matrix ",
       "in the file)"
     )
   } else {
@@ -148,25 +150,106 @@
   threshold
 }
 
-#' `"auto"` as the mode it stands for: `"h5"` for more than `.h5CellThreshold()`
-#' cells, `"embedded"` otherwise. The other modes are returned as they are.
+#' The number of non-zero expression values above which
+#' `expression_matrix_mode = "auto"` writes the matrix to an H5 file
+#' (`cerebro.h5_nnz_threshold`, 10,000,000 by default). Dense spatial datasets
+#' (e.g. Visium) can have fewer than `.h5CellThreshold()` spots yet hundreds of
+#' megabytes of non-zero counts.
 #' @keywords internal
 #' @noRd
-.resolveExpressionMatrixMode <- function(mode, n_cells, verbose = FALSE) {
+.h5NnzThreshold <- function() {
+  threshold <- getOption("cerebro.h5_nnz_threshold", 10000000L)
+  if (!is.numeric(threshold) || length(threshold) != 1L || is.na(threshold)) {
+    stop("`cerebro.h5_nnz_threshold` must be one number.", call. = FALSE)
+  }
+  threshold
+}
+
+#' Cheap non-zero entry count for an expression matrix, or NULL if unknown.
+#' @keywords internal
+#' @noRd
+.expressionMatrixNnz <- function(x) {
+  if (inherits(x, c("CsparseMatrix", "TsparseMatrix", "RsparseMatrix"))) {
+    return(as.numeric(length(x@x)))
+  }
+  if (is.matrix(x)) {
+    return(as.numeric(nrow(x)) * as.numeric(ncol(x)))
+  }
+  NULL
+}
+
+#' `"auto"` as the mode it stands for: `"h5"` for more than `.h5CellThreshold()`
+#' cells or more than `.h5NnzThreshold()` non-zero values, `"embedded"`
+#' otherwise. The other modes are returned as they are.
+#' @keywords internal
+#' @noRd
+.resolveExpressionMatrixMode <- function(
+  mode,
+  n_cells,
+  verbose = FALSE,
+  nnz = NULL
+) {
   if (!identical(mode, "auto")) {
     return(mode)
   }
-  resolved <- if (isTRUE(n_cells > .h5CellThreshold())) "h5" else "embedded"
+  over_cells <- isTRUE(n_cells > .h5CellThreshold())
+  over_nnz <- !is.null(nnz) && isTRUE(nnz > .h5NnzThreshold())
+  resolved <- if (over_cells || over_nnz) "h5" else "embedded"
   if (isTRUE(verbose)) {
-    .logStep(
-      "expression_matrix_mode = \"auto\": ",
-      format(n_cells, big.mark = ","),
-      " cells, so \"",
-      resolved,
-      "\"."
-    )
+    if (over_nnz && !over_cells) {
+      .logStep(
+        "expression_matrix_mode = \"auto\": ",
+        format(nnz, big.mark = ",", scientific = FALSE),
+        " non-zero expression values, so \"h5\"."
+      )
+    } else {
+      .logStep(
+        "expression_matrix_mode = \"auto\": ",
+        format(n_cells, big.mark = ","),
+        " cells, so \"",
+        resolved,
+        "\"."
+      )
+    }
   }
   resolved
+}
+
+#' Re-check an `"auto"` mode that initially resolved to `"embedded"` once the
+#' expression matrix is available, upgrading to `"h5"` when its non-zero entry
+#' count exceeds `.h5NnzThreshold()`.
+#' @keywords internal
+#' @noRd
+.upgradeAutoExpressionMode <- function(
+  auto_mode,
+  expression_matrix_mode,
+  expression_data,
+  n_cells,
+  file,
+  use_delayed_array,
+  verbose
+) {
+  if (!isTRUE(auto_mode) || !identical(expression_matrix_mode, "embedded")) {
+    return(expression_matrix_mode)
+  }
+  nnz <- .expressionMatrixNnz(expression_data)
+  if (is.null(nnz) || !isTRUE(nnz > .h5NnzThreshold())) {
+    return(expression_matrix_mode)
+  }
+  upgraded <- .resolveExpressionMatrixMode(
+    "auto",
+    n_cells,
+    verbose = verbose,
+    nnz = nnz
+  )
+  .exportCheckOutputArgs(
+    file,
+    upgraded,
+    use_delayed_array,
+    verbose,
+    auto = TRUE
+  )
+  upgraded
 }
 
 #' Write a matrix as a TENxMatrix-format group. A `dgCMatrix` already holds the

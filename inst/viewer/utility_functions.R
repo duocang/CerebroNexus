@@ -6764,6 +6764,11 @@ viewerFileVersion <- function(path) {
   list(bytes = bytes, modified = modified)
 }
 
+## Process-shared MD5 cache for external private images, keyed by
+## (path, bytes, modified) so file edits automatically invalidate entries.
+.cerebro_private_image_md5_cache <- new.env(parent = emptyenv())
+.cerebro_private_image_md5_cache_max <- 4096L
+
 viewerPrivateImageUrl <- function(path, session = NULL, expected_md5 = NULL) {
   if (is.null(session)) {
     session <- get0("session", envir = parent.frame(), inherits = TRUE)
@@ -6785,11 +6790,9 @@ viewerPrivateImageUrl <- function(path, session = NULL, expected_md5 = NULL) {
   }
   bytes <- version$bytes
   modified <- version$modified
-  ## Background frames resend this descriptor; hash a file version once.
-  if (is.null(session$userData$cerebro_private_image_md5)) {
-    session$userData$cerebro_private_image_md5 <- new.env(parent = emptyenv())
-  }
-  md5_cache <- session$userData$cerebro_private_image_md5
+  ## Background frames resend this descriptor across sessions; hash a file
+  ## version once per process.
+  md5_cache <- .cerebro_private_image_md5_cache
   md5_key <- paste(path, bytes, format(modified, digits = 17), sep = "\r")
   md5 <- get0(md5_key, envir = md5_cache, inherits = FALSE)
   if (is.null(md5)) {
@@ -6797,7 +6800,12 @@ viewerPrivateImageUrl <- function(path, session = NULL, expected_md5 = NULL) {
       unname(as.character(tools::md5sum(path))),
       error = function(error) NA_character_
     )
-    if (!is.na(md5)) assign(md5_key, md5, envir = md5_cache)
+    if (!is.na(md5)) {
+      if (length(md5_cache) >= .cerebro_private_image_md5_cache_max) {
+        rm(list = ls(md5_cache, all.names = TRUE), envir = md5_cache)
+      }
+      assign(md5_key, md5, envir = md5_cache)
+    }
   }
   if (
     is.na(md5) ||

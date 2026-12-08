@@ -257,6 +257,16 @@ exportFromSCE <- function(
     expression_data <- methods::as(expression_data, "CsparseMatrix")
   }
 
+  expression_matrix_mode <- .upgradeAutoExpressionMode(
+    auto_mode = auto_mode,
+    expression_matrix_mode = expression_matrix_mode,
+    expression_data = expression_data,
+    n_cells = length(cells),
+    file = file,
+    use_delayed_array = use_delayed_array,
+    verbose = verbose
+  )
+
   expression_data <- .exportWriteExpression(
     export = export,
     expression_data = expression_data,

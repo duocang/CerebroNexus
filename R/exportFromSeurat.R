@@ -1043,6 +1043,16 @@ exportFromSeurat <- function(
     resolved_layer = expression_resolution$resolved
   )
 
+  expression_matrix_mode <- .upgradeAutoExpressionMode(
+    auto_mode = auto_mode,
+    expression_matrix_mode = expression_matrix_mode,
+    expression_data = expression_data,
+    n_cells = length(object_cells),
+    file = file,
+    use_delayed_array = use_delayed_array,
+    verbose = verbose
+  )
+
   .exportReportPart(.on_progress, "writing expression")
   expression_data <- .exportWriteExpression(
     export = export,
