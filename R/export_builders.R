@@ -122,6 +122,50 @@
   values
 }
 
+## Extra metadata columns added by `add_all_meta_data = TRUE` that are either an
+## exact duplicate of `cell_barcode` or a massive per-cell string blob (e.g.,
+## serialized polygon coordinates `x_exterior`/`y_exterior`) bloat `.crb` files
+## and trigger multi-second CHARSXP deserialization + GC stalls on load.
+.exportShouldSkipExtraMetaColumn <- function(
+  values,
+  cells,
+  min_cells = 1000L,
+  max_bytes = 16 * 1024^2,
+  max_unique = 2000L
+) {
+  n_cells <- length(cells)
+  if (n_cells < min_cells || !(is.character(values) || is.factor(values))) {
+    return(NULL)
+  }
+  cell_names <- unname(as.character(cells))
+  if (
+    is.character(values) &&
+      length(values) == n_cells &&
+      identical(unname(values), cell_names)
+  ) {
+    return("duplicate cell_barcode")
+  }
+  if (
+    is.factor(values) &&
+      length(values) == n_cells &&
+      nlevels(values) == n_cells &&
+      identical(as.character(values), cell_names)
+  ) {
+    return("duplicate cell_barcode")
+  }
+  if (as.numeric(utils::object.size(values)) >= max_bytes) {
+    n_uniq <- if (is.factor(values)) {
+      nlevels(values)
+    } else {
+      length(unique(values))
+    }
+    if (n_uniq > max(as.integer(max_unique), as.integer(n_cells * 0.1))) {
+      return("oversized high-cardinality string column")
+    }
+  }
+  NULL
+}
+
 ## Meta data table, grouping variables and cell cycle columns.
 .addExportMetaData <- function(
   export,
@@ -165,8 +209,21 @@
       names(meta),
       c("cell_barcode", "nUMI", "nGene", groups, nUMI, nGene, cell_cycle)
     )
+    skipped <- character()
     for (column in other) {
-      meta_data[[column]] <- meta[[column]]
+      values <- meta[[column]]
+      reason <- .exportShouldSkipExtraMetaColumn(values, cells)
+      if (!is.null(reason)) {
+        skipped <- c(skipped, paste0(column, " (", reason, ")"))
+        next
+      }
+      meta_data[[column]] <- values
+    }
+    if (verbose && length(skipped)) {
+      .logStep(
+        "Skipping bloated extra meta data columns: ",
+        paste(skipped, collapse = ", ")
+      )
     }
   }
   colnames(meta_data) <- make.unique(colnames(meta_data))
@@ -210,17 +267,34 @@
       call. = FALSE
     )
   }
+  if (explicit) {
+    if (verbose && length(available) > 0) {
+      .logStep(
+        'Will export the following dimensional reductions: ',
+        paste(available, collapse = ', ')
+      )
+    }
+    for (projection in available) {
+      export$addProjection(projection, as.data.frame(embedding(projection)))
+    }
+    return(invisible())
+  }
   is_pca <- grepl('pca', available, ignore.case = TRUE)
-  chosen <- if (explicit) available else available[!is_pca]
-  if (!explicit && length(available) == 1 && is_pca) {
-    export$addProjection(available, as.data.frame(embedding(available)))
-    warning(
-      'Warning: Only PCA as dimensional reduction found, will export ',
-      'first and second principal components. Consider using tSNE and/or ',
-      'UMAP instead.',
-      call. = FALSE
-    )
-  } else if (length(chosen) > 0) {
+  embeddings <- stats::setNames(
+    lapply(available, function(name) as.data.frame(embedding(name))),
+    available
+  )
+  dims <- vapply(embeddings, ncol, integer(1))
+  visual <- dims >= 2L & dims <= 3L
+  chosen <- available[!is_pca & visual]
+  if (length(chosen) > 0) {
+    skipped_hd <- available[!is_pca & dims > 3L]
+    if (verbose && length(skipped_hd)) {
+      .logStep(
+        'Skipping high-dimensional reductions (> 3 dimensions): ',
+        paste(skipped_hd, collapse = ', ')
+      )
+    }
     if (verbose) {
       .logStep(
         'Will export the following dimensional reductions: ',
@@ -228,7 +302,27 @@
       )
     }
     for (projection in chosen) {
-      export$addProjection(projection, as.data.frame(embedding(projection)))
+      export$addProjection(projection, embeddings[[projection]])
+    }
+  } else if (length(available) == 1 && is_pca) {
+    export$addProjection(available, embeddings[[available]])
+    warning(
+      'Warning: Only PCA as dimensional reduction found, will export ',
+      'first and second principal components. Consider using tSNE and/or ',
+      'UMAP instead.',
+      call. = FALSE
+    )
+  } else {
+    fallback <- available[!is_pca]
+    if (!length(fallback)) {
+      fallback <- available[1L]
+    }
+    for (projection in fallback) {
+      emb <- embeddings[[projection]]
+      if (ncol(emb) > 3L) {
+        emb <- emb[, seq_len(2L), drop = FALSE]
+      }
+      export$addProjection(projection, emb)
     }
   }
 }

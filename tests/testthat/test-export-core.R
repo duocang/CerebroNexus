@@ -176,6 +176,100 @@ test_that("core projections keep the PCA-only fallback and the empty-input error
   expect_identical(export$availableProjections(), "pca")
 })
 
+test_that("default projection export skips high-dimensional latent embeddings (> 3 cols)", {
+  export <- Cerebro$new()
+  embs <- list(
+    pca = matrix(seq_len(20), nrow = 4, ncol = 5),
+    rep = matrix(seq_len(40), nrow = 4, ncol = 10),
+    UMAP = matrix(seq_len(8), nrow = 4, ncol = 2)
+  )
+  .addExportProjections(
+    export,
+    names(embs),
+    function(name) embs[[name]],
+    verbose = FALSE,
+    explicit = FALSE
+  )
+  expect_identical(export$availableProjections(), "UMAP")
+
+  ## Explicit selection still exports high-dimensional reductions if requested.
+  export_explicit <- Cerebro$new()
+  .addExportProjections(
+    export_explicit,
+    c("UMAP", "rep"),
+    function(name) embs[[name]],
+    verbose = FALSE,
+    explicit = TRUE
+  )
+  expect_identical(export_explicit$availableProjections(), c("UMAP", "rep"))
+
+  ## PCA-only fallback still warns and exports PCA.
+  export_pca <- Cerebro$new()
+  expect_warning(
+    .addExportProjections(
+      export_pca,
+      "pca",
+      function(name) embs[[name]],
+      verbose = FALSE,
+      explicit = FALSE
+    ),
+    "Only PCA"
+  )
+  expect_identical(export_pca$availableProjections(), "pca")
+})
+
+test_that("extra metadata export drops duplicate cell_barcode and oversized per-cell string blobs", {
+  n <- 1200L
+  cells <- paste0("cell_", seq_len(n))
+  meta <- data.frame(
+    group = factor(rep(c("A", "B", "C"), length.out = n)),
+    cell_id = cells,
+    cluster_note = rep(c("short_a", "short_b"), length.out = n),
+    stringsAsFactors = FALSE
+  )
+  captured <- NULL
+  export <- list(
+    setMetaData = function(value) captured <<- value,
+    addGroup = function(...) invisible(NULL),
+    setCellCycle = function(...) invisible(NULL)
+  )
+  .addExportMetaData(
+    export,
+    meta,
+    cells,
+    "group",
+    NULL,
+    NULL,
+    character(),
+    TRUE,
+    FALSE
+  )
+  expect_false("cell_id" %in% colnames(captured))
+  expect_true("cluster_note" %in% colnames(captured))
+
+  ## Oversized high-cardinality string blob (using lower byte threshold in helper test)
+  blob <- paste0(strrep("x", 200), "_", seq_len(n))
+  expect_identical(
+    .exportShouldSkipExtraMetaColumn(
+      blob,
+      cells,
+      max_bytes = 1024,
+      max_unique = 100L
+    ),
+    "oversized high-cardinality string column"
+  )
+  ## Low-cardinality biological annotation is never skipped even if large
+  low_card <- factor(rep(paste0("type_", 1:50), length.out = n))
+  expect_null(
+    .exportShouldSkipExtraMetaColumn(
+      low_card,
+      cells,
+      max_bytes = 1024,
+      max_unique = 100L
+    )
+  )
+})
+
 test_that("exported metadata keeps the chosen QC columns and cell barcodes", {
   meta <- data.frame(
     nCount_RNA = c(10, 20),
