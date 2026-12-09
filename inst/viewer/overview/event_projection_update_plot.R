@@ -82,8 +82,8 @@ overview_projection_adopt_request <- function(render_request) {
       )
     }) &&
     is.null(isolate(input[["cell_view_names_resource_failed"]])) &&
-    length(connection) == 1L &&
-    isTRUE(connection <= 1)
+    (isTRUE(unrequested$switch) ||
+      (length(connection) == 1L && isTRUE(connection <= 1)))
   if (!adopt) {
     return(invisible(FALSE))
   }
@@ -164,4 +164,41 @@ overview_projection_first_frame <- observe(
     overview_projection_first_frame$destroy()
   },
   priority = 900
+)
+
+## Push the first frame immediately on a dataset switch while already on
+## Overview, rather than waiting for the browser's follow-up render_request
+## round trip. Runs at priority -1 (after shiny_server.R's `ready` observer at
+## 0 and before renderUI), and the follow-up request is adopted above.
+observe(
+  {
+    current_context <- viewer_loaded_dataset_context()
+    req(identical(isolate(input[["sidebar"]]), "overview"))
+    req(!is.null(isolate(input[["overview_projection_render_request"]])))
+    req(!length(isolate(input[["coordviews_shared_base"]])))
+    if (
+      is.list(overview_projection_last_render) &&
+        viewerDatasetContextEqual(
+          overview_projection_last_render$data$dataset_context,
+          current_context
+        )
+    ) {
+      return()
+    }
+    data <- tryCatch(
+      isolate(overview_projection_data_to_plot_raw()),
+      shiny.silent.error = function(error) NULL
+    )
+    req(data, viewerDatasetContextEqual(data$dataset_context, current_context))
+    sent <- isolate(overview_projection_send(NULL, data, current_context))
+    if (isTRUE(sent)) {
+      overview_projection_unrequested <<- list(
+        dataset_context = current_context,
+        sent = Sys.time(),
+        background = FALSE,
+        switch = TRUE
+      )
+    }
+  },
+  priority = -1
 )

@@ -672,7 +672,7 @@
   }
   function fmt(n) { return (n == null || isNaN(n)) ? '—' : n.toLocaleString('en-US'); }
   function cellLabel(index) {
-    return Array.isArray(D && D.cells) && D.cells[index] != null
+    return Array.isArray(D && D.cells) && D.cells[index] != null && D.cells[index] !== ''
       ? String(D.cells[index]) : 'Cell #' + (Number(index) + 1).toLocaleString('en-US');
   }
   // Human-facing label for a group key. Metadata columns keep their own names;
@@ -10740,44 +10740,75 @@
     return !!(data && data.selection_key == null && data.selection_index != null &&
       data.cell_names_resource);
   }
-  // A streaming Spatial grid can paint its first panels immediately without
-  // waiting to download and decode 600k+ cell barcode strings. Keep canonical
-  // rows now and hydrate `selection_key` + `stream.names` in the background.
-  function deferGridFrameCellNames(message) {
+  // Single-view frames (Overview, Gene Expression, Trajectory, Immune
+  // Repertoire, single-section Spatial) and streaming Spatial grids can paint
+  // immediately without waiting to download and decode hundreds of thousands of
+  // cell barcode strings. Keep canonical rows now and hydrate `selection_key`
+  // (and `grid_stream.names`) in the background. Non-streaming multi-panel
+  // frames (`data.panels` without `data.grid_stream`) keep eager resolution so
+  // keyed/sliced panels can match barcodes synchronously.
+  function deferFrameCellNames(message) {
     var data = message && message.data;
-    if (!frameNeedsCellNames(message) || !data.grid_stream) return null;
+    if (!frameNeedsCellNames(message)) return null;
+    if (!data.grid_stream && data.panels) return null;
     var rows = expandRowRange(data.selection_index);
-    if (!rows || (typeof rows.kind === 'string') ||
-        (Array.isArray(rows) && rows.length && typeof rows[0] !== 'number')) {
+    var subsetLength = null;
+    var selectionRows = null;
+    var placeholderLength = 0;
+    if (rows && String(rows.kind) === 'frame_subset') {
+      if (!data.canonical_subset || data.canonical_subset.kind === 'identity' ||
+          !data.canonical_subset.indices) {
+        return null;
+      }
+      subsetLength = Number(rows.length);
+      if (!Number.isFinite(subsetLength) || subsetLength < 0) return null;
+      placeholderLength = subsetLength;
+    } else if (rows && (typeof rows.kind !== 'string') &&
+        !(Array.isArray(rows) && rows.length && typeof rows[0] !== 'number')) {
+      selectionRows = rows;
+      placeholderLength = rows.length;
+    } else {
       return null;
     }
     var resolved = Object.assign({}, data, {
-      selection_key: new Array(rows.length).fill(''),
-      selection_rows: rows
-    });
-    resolved.grid_stream = Object.assign({}, data.grid_stream, {
+      selection_key: new Array(placeholderLength).fill(''),
+      selection_rows: selectionRows,
       _pendingNamesResource: data.cell_names_resource,
-      _pendingNamesIdentity: message.dataset_identity
+      _pendingNamesIdentity: message.dataset_identity,
+      _pendingNamesSubsetLength: subsetLength
     });
+    if (data.grid_stream) {
+      resolved.grid_stream = Object.assign({}, data.grid_stream);
+    }
     delete resolved.selection_index;
     delete resolved.cell_names_resource;
     return Object.assign({}, message, { data: resolved });
   }
-  function gridStreamFetchNames(id, view) {
-    var data = view && view.data, stream = data && data.grid_stream;
-    var resource = stream && stream._pendingNamesResource;
-    if (!resource || stream._fetchingNames) return;
-    stream._fetchingNames = true;
-    var identity = stream._pendingNamesIdentity;
-    delete stream._pendingNamesResource;
-    delete stream._pendingNamesIdentity;
+  function fetchDeferredFrameCellNames(id, view) {
+    var data = view && view.data;
+    var resource = data && data._pendingNamesResource;
+    if (!resource || data._fetchingNames) return;
+    data._fetchingNames = true;
+    var identity = data._pendingNamesIdentity;
+    var subsetLength = data._pendingNamesSubsetLength;
+    delete data._pendingNamesResource;
+    delete data._pendingNamesIdentity;
+    delete data._pendingNamesSubsetLength;
     fetchCellNames(resource, identity).then(function (entry) {
       var latest = singleView(id, view.dataset_context);
-      if (!latest || !latest.data || latest.data.grid_stream !== stream) return;
+      if (!latest || latest.data !== data) return;
       var names = entry && entry.names;
       if (!names) return;
-      stream.names = names;
-      var rows = latest.data.selection_rows, keys = latest.data.selection_key;
+      if (data.grid_stream) data.grid_stream.names = names;
+      var rows = data.selection_rows;
+      if (rows == null && subsetLength != null) {
+        rows = frameSubsetRows(latest, names.length, subsetLength);
+        data.selection_rows = rows;
+        if (singleActive === id && D && D.cells === data.selection_key) {
+          D.rows = rows;
+        }
+      }
+      var keys = data.selection_key;
       if (rows && Array.isArray(keys)) {
         var len = Math.min(rows.length, keys.length);
         for (var i = 0; i < len; i++) {
@@ -10788,7 +10819,7 @@
       singleIndexMap = null;
     }).catch(function () {
       var latest = singleView(id, view.dataset_context);
-      if (!latest || !latest.data || latest.data.grid_stream !== stream) return;
+      if (!latest || latest.data !== data) return;
       cellNamesResourceFailed(id, resource);
     });
   }
@@ -13351,7 +13382,7 @@
     singleViews[cacheKey].unrequested = unrequested;
     drainGridRows(id, singleViews[cacheKey]);
     gridStreamFetchFiles(id, singleViews[cacheKey], message);
-    gridStreamFetchNames(id, singleViews[cacheKey]);
+    fetchDeferredFrameCellNames(id, singleViews[cacheKey]);
     if (changedGroup) singleViews[cacheKey].hiddenGroups = [];
     if (data.reset_axes) singleViews[cacheKey].lenses = [];
     var pending = singleViews[cacheKey].pendingSavedState;
@@ -14311,9 +14342,9 @@
       }
       if (!datasetMessageFresh(message)) return;
       var namesFailed = false;
-      var deferredGrid = deferGridFrameCellNames(message);
-      var namesReady = deferredGrid
-        ? hydrateSingleProjectionResource(deferredGrid)
+      var deferredNames = deferFrameCellNames(message);
+      var namesReady = deferredNames
+        ? hydrateSingleProjectionResource(deferredNames)
         : (frameNeedsCellNames(message)
           ? resolveFrameCellNames(message).then(hydrateSingleProjectionResource, function (error) {
             namesFailed = true;
