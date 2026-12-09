@@ -291,3 +291,49 @@ test_that("group summaries equal the per-level percentages and means", {
   )
   expect_identical(empty$most_expressed_genes$grp, data.frame())
 })
+
+test_that(".convertComputeGroupSummaries caps rows per level via cerebro.most_expressed_top_n", {
+  set.seed(2)
+  counts <- Matrix::rsparsematrix(12, 9, 0.5)
+  counts@x <- abs(counts@x)
+  dimnames(counts) <- list(paste0("g", 1:12), paste0("c", 1:9))
+  meta <- data.frame(
+    grp = rep(c("x", "y", "z"), 3),
+    row.names = colnames(counts),
+    stringsAsFactors = FALSE
+  )
+
+  withr::local_options(list(cerebro.most_expressed_top_n = 4L))
+  capped <- .convertComputeGroupSummaries(list(), meta, counts, "grp", FALSE)
+  expect_identical(nrow(capped$most_expressed_genes$grp), 12L)
+  expect_identical(nrow(capped$mean_expression$grp), 12L)
+  expect_identical(
+    as.integer(table(capped$most_expressed_genes$grp$cluster)),
+    c(4L, 4L, 4L)
+  )
+
+  withr::local_options(list(cerebro.most_expressed_top_n = Inf))
+  full <- .convertComputeGroupSummaries(list(), meta, counts, "grp", FALSE)
+  expect_identical(nrow(full$most_expressed_genes$grp), 36L)
+  for (lvl in c("x", "y", "z")) {
+    expect_identical(
+      capped$most_expressed_genes$grp[
+        capped$most_expressed_genes$grp$cluster == lvl,
+        "gene"
+      ],
+      head(
+        full$most_expressed_genes$grp[
+          full$most_expressed_genes$grp$cluster == lvl,
+          "gene"
+        ],
+        4L
+      )
+    )
+  }
+
+  withr::local_options(list(cerebro.most_expressed_top_n = 0L))
+  expect_error(
+    .mostExpressedTopN(),
+    "cerebro.most_expressed_top_n"
+  )
+})

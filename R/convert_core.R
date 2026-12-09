@@ -430,6 +430,27 @@
   )
 }
 
+#' Maximum number of top genes kept per group level by
+#' `.convertComputeGroupSummaries()` (`cerebro.most_expressed_top_n`, 500 by
+#' default; set to `Inf` to retain every gene).
+#' @keywords internal
+#' @noRd
+.mostExpressedTopN <- function() {
+  top_n <- getOption("cerebro.most_expressed_top_n", 500L)
+  if (
+    !is.numeric(top_n) ||
+      length(top_n) != 1L ||
+      is.na(top_n) ||
+      top_n < 1
+  ) {
+    stop(
+      "`cerebro.most_expressed_top_n` must be a positive number or Inf.",
+      call. = FALSE
+    )
+  }
+  top_n
+}
+
 #' @keywords internal
 #' @noRd
 .convertComputeGroupSummaries <- function(
@@ -438,7 +459,8 @@
   expr_matrix,
   groups,
   verbose,
-  stream = NULL
+  stream = NULL,
+  top_n = .mostExpressedTopN()
 ) {
   # Initialize list structures
   if (
@@ -544,14 +566,22 @@
       mean_expr <- streamed[[group_name]]$mean_expr
     }
 
-    # Per level, the genes sorted by the statistic (ties keep the gene order)
+    # Per level, the top `keep` genes sorted by the statistic (ties keep the
+    # gene order). Retaining all genes per level bloats large CRBs with
+    # millions of zero-expression rows.
+    keep <- if (is.finite(top_n)) {
+      min(length(genes), as.integer(top_n))
+    } else {
+      length(genes)
+    }
     stack <- function(statistic, column) {
       ordered <- lapply(seq_along(present), function(j) {
         value <- statistic[, j]
-        order(-value)
+        ord <- order(-value)
+        if (keep < length(ord)) ord[seq_len(keep)] else ord
       })
       data.frame(
-        cluster = rep(group_values[present], each = length(genes)),
+        cluster = rep(group_values[present], each = keep),
         gene = unlist(lapply(ordered, function(o) genes[o])),
         value = unlist(lapply(seq_along(present), function(j) {
           statistic[ordered[[j]], j]
