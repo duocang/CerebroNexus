@@ -3822,13 +3822,21 @@
       !!(p.ok && p.ok[hoverCell]) &&
       (singleActive || linkedHoverOn || p === hoverPanel);
     if (!dragging && !hovering) {
-      if (p.interactionCtx) p.interactionCtx.clearRect(0, 0, p.W, p.H);
+      // Clear only a layer that was drawn on. Every change of the hovered cell
+      // asks all the panels, and a clearRect on a layer that is already empty
+      // still marks its canvas for the compositor: dozens of them per mouse
+      // move on a wide screen of sections.
+      if (p.interactionCtx && p._interactionDrawn) {
+        p.interactionCtx.clearRect(0, 0, p.W, p.H);
+        p._interactionDrawn = false;
+      }
       return;
     }
     if (!p.interactionCtx) attachInteractionLayer(p);
     var c = p.interactionCtx;
     if (!c) return;
     c.clearRect(0, 0, p.W, p.H);
+    p._interactionDrawn = true;
     if (dragging) strokeOutline(c, p.lasso);
     if (!hovering) return;
     // Thinner and cooler than the pick ring so hover and selection never read
