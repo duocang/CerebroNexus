@@ -208,7 +208,7 @@
   - 产物：`R/cnx_writer.R`：临时目录、资源登记、`finalize()`（确定性的清单输出、指纹、manifest 级校验、目录原子改名）、`abort()`、`build.json`
   - 验收：同样输入写两次，`manifest.json` 逐字节相同；中途报错后目标路径不存在或保持原样；Windows 和 Linux 上都通过
 
-- [ ] **F-04 细胞名与元数据列**（M）
+- [x] **F-04 细胞名与元数据列**（M）— 合并于 `07dca13db`；68 个测试 317 个断言通过（WSL，含 1/256/257/65,536/65,537 个 level 的类型选择）；规格补了 `groups` 对象、`set_groups()`、自然排序按 C locale
   - 规格：第 4.5 节
   - 依赖：F-03
   - 参考：`R/export_builders.R:130-190`（level 的排序与缺失值处理）
