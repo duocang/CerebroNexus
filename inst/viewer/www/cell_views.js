@@ -8741,7 +8741,8 @@
         ? 'Background images hidden' : 'Background loaded: ' + (space.label || space.id));
     };
     im.onerror = function () {
-      space._imgFailed = true;
+      // A request that a newer one replaced leaves the newer one's state be.
+      if (mine === space._imgToken) space._imgFailed = true;
       if (onDone) onDone();
       if (!stillCurrent()) return;
       space._imgReady = false;

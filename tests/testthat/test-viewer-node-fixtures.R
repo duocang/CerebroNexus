@@ -127,6 +127,14 @@ test_that("a deferred grid picture is asked for before the panel's point size is
   )
 })
 
+test_that("a superseded background picture that fails leaves the newer one's state", {
+  expect_node_fixture(
+    "stale-image-error.js",
+    viewer_test_path("www", "cell_views.js"),
+    pass = "PASS a superseded picture that fails does not mark the newer one failed"
+  )
+})
+
 test_that("a selection made before a grid's cell names arrive is kept by row", {
   expect_node_fixture(
     "selection-stash-pending-names.js",
