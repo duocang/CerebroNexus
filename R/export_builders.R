@@ -169,6 +169,8 @@
 ## Low-cardinality character metadata columns on large datasets (e.g. Allen's
 ## 3.94M-row `subclass`/`supertype` or CosMx's `orig.ident`) take twice the
 ## memory of factors and trigger millions of CHARSXP lookups during qs_read().
+## A column holding "" stays character: as a factor, "" would become a level
+## of its own (Split by, group filters) where the character column has none.
 .exportCompactExtraMetaColumn <- function(
   values,
   n_cells,
@@ -178,8 +180,11 @@
   if (n_cells < min_cells || !is.character(values)) {
     return(values)
   }
-  n_uniq <- length(unique(values))
-  if (n_uniq <= min(as.integer(max_unique), as.integer(n_cells * 0.1))) {
+  uniq <- unique(values)
+  if (
+    length(uniq) <= min(as.integer(max_unique), as.integer(n_cells * 0.1)) &&
+      !("" %in% uniq)
+  ) {
     return(factor(values))
   }
   values
@@ -241,10 +246,11 @@
         length(cells)
       )
     }
-    if (verbose && length(skipped)) {
-      .logStep(
-        "Skipping bloated extra meta data columns: ",
-        paste(skipped, collapse = ", ")
+    if (length(skipped)) {
+      message(
+        "Not exporting meta data columns: ",
+        paste(skipped, collapse = ", "),
+        "."
       )
     }
   }

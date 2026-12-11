@@ -123,6 +123,13 @@
   them in `projections` to export them. Without a reduction of two or three
   dimensions, the others are exported whole, with a warning.
 
+- **`add_all_meta_data` leaves out columns that only bloat the file, and says
+  so.** From 1,000 cells, a column that repeats the cell barcodes, or a large
+  text column with a different value for most cells (such as serialized
+  polygons), is left out and named in a message. Text columns with few
+  distinct values are stored as factors, which load faster; a column with
+  empty values stays text, so "" does not become a group of its own.
+
 # CerebroNexus 8.5.17
 
 - **The Windows and macOS checks use the current Bioconductor release.** pak

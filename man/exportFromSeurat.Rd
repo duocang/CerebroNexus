@@ -73,7 +73,12 @@ about number of expressed genes per cell; defaults to \code{nGene}.
 \code{NULL} leaves it out.}
 
 \item{add_all_meta_data}{If set to \code{TRUE}, all further meta data columns
-will be extracted as well.}
+will be extracted as well. From 1,000 cells, a column that repeats the cell
+barcodes, or a text column of 16 MB or more with more than 2,000 distinct
+values and more than one per ten cells (such as serialized polygons), is
+left out, with a message naming it; a text column with at most 2,000
+distinct values and at most one per ten cells, none of them empty, is stored
+as a factor.}
 
 \item{use_delayed_array}{When set to \code{TRUE}, the expression matrix will
 be stored as an \code{RleMatrix} (see \code{DelayedArray} package). This can

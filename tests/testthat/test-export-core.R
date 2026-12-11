@@ -255,16 +255,20 @@ test_that("extra metadata export drops duplicate cell_barcode and oversized per-
     addGroup = function(...) invisible(NULL),
     setCellCycle = function(...) invisible(NULL)
   )
-  .addExportMetaData(
-    export,
-    meta,
-    cells,
-    "group",
-    NULL,
-    NULL,
-    character(),
-    TRUE,
-    FALSE
+  ## Named even when not verbose.
+  expect_message(
+    .addExportMetaData(
+      export,
+      meta,
+      cells,
+      "group",
+      NULL,
+      NULL,
+      character(),
+      TRUE,
+      FALSE
+    ),
+    "Not exporting meta data columns: cell_id \\(duplicate cell_barcode\\)"
   )
   expect_false("cell_id" %in% colnames(captured))
   expect_true("cluster_note" %in% colnames(captured))
@@ -609,6 +613,7 @@ test_that(".addExportMetaData compacts low-cardinality character columns to fact
     sample = rep(c("S1", "S2"), length.out = n),
     subclass = rep(paste0("sub_", seq_len(20L)), length.out = n),
     high_card = sprintf("tag_%04d", seq_len(n)),
+    with_empty = rep(c("x", ""), length.out = n),
     stringsAsFactors = FALSE
   )
   export <- .exportInit("compact", "mm", list(), verbose = FALSE)
@@ -627,6 +632,8 @@ test_that(".addExportMetaData compacts low-cardinality character columns to fact
   expect_true(is.factor(md$subclass))
   expect_identical(nlevels(md$subclass), 20L)
   expect_true(is.character(md$high_card))
+  ## "" would become a level of its own as a factor.
+  expect_identical(md$with_empty, meta$with_empty)
 
   ## Small datasets (< 1000 cells) leave extra character columns untouched.
   small_vals <- rep(c("a", "b"), 50L)
