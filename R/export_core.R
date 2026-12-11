@@ -238,23 +238,64 @@
     return(expression_matrix_mode)
   }
   nnz <- .expressionMatrixNnz(expression_data)
-  if (is.null(nnz) || !isTRUE(nnz > .h5NnzThreshold())) {
+  if (
+    is.null(nnz) ||
+      !isTRUE(nnz > .h5NnzThreshold()) ||
+      !.autoNnzH5Possible(file, use_delayed_array, verbose)
+  ) {
     return(expression_matrix_mode)
   }
-  upgraded <- .resolveExpressionMatrixMode(
+  .resolveExpressionMatrixMode(
     "auto",
     n_cells,
     verbose = verbose,
     nnz = nnz
   )
-  .exportCheckOutputArgs(
-    file,
-    upgraded,
-    use_delayed_array,
-    verbose,
-    auto = TRUE
+}
+
+#' Whether `"h5"`, chosen by `.h5NnzThreshold()` alone, can be written: with
+#' the HDF5Array package and, for a known `file`, a portable .crb name. These
+#' were checked before any work for the modes chosen up front; the non-zero
+#' count is known only once the matrix is read, so otherwise the matrix stays
+#' embedded, as it did before that threshold, with a warning instead of an
+#' error after the read.
+#' @keywords internal
+#' @noRd
+.autoNnzH5Possible <- function(file, use_delayed_array, verbose) {
+  problem <- tryCatch(
+    {
+      if (is.null(file)) {
+        if (!requireNamespace("HDF5Array", quietly = TRUE)) {
+          stop(
+            "expression_matrix_mode = \"h5\" requires the HDF5Array package",
+            call. = FALSE
+          )
+        }
+      } else {
+        .exportCheckOutputArgs(
+          file,
+          "h5",
+          use_delayed_array,
+          verbose,
+          auto = TRUE
+        )
+      }
+      NULL
+    },
+    error = conditionMessage
   )
-  upgraded
+  if (is.null(problem)) {
+    return(TRUE)
+  }
+  warning(
+    "expression_matrix_mode = \"auto\" keeps the expression matrix embedded ",
+    "although it has more than ",
+    format(.h5NnzThreshold(), big.mark = ",", scientific = FALSE),
+    " non-zero values: ",
+    problem,
+    call. = FALSE
+  )
+  FALSE
 }
 
 #' Write a matrix as a TENxMatrix-format group. A `dgCMatrix` already holds the

@@ -190,13 +190,24 @@ convertH5adToCerebro <- function(
       expression_matrix_mode
     }
   } else {
+    nnz <- if (assay %in% SummarizedExperiment::assayNames(sce)) {
+      .expressionMatrixNnz(SummarizedExperiment::assay(sce, assay))
+    }
+    ## "h5" for the non-zero count alone only when it can be written (see
+    ## .autoNnzH5Possible()); the file name is checked by the export.
+    if (
+      identical(expression_matrix_mode, "auto") &&
+        !isTRUE(ncol(sce) > .h5CellThreshold()) &&
+        isTRUE(nnz > .h5NnzThreshold()) &&
+        !.autoNnzH5Possible(NULL, use_delayed_array, verbose)
+    ) {
+      nnz <- NULL
+    }
     .resolveExpressionMatrixMode(
       expression_matrix_mode,
       ncol(sce),
       verbose,
-      nnz = if (assay %in% SummarizedExperiment::assayNames(sce)) {
-        .expressionMatrixNnz(SummarizedExperiment::assay(sce, assay))
-      }
+      nnz = nnz
     )
   }
 

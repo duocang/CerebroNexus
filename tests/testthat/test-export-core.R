@@ -535,6 +535,23 @@ test_that("auto expression_matrix_mode upgrades to h5 on dense matrices exceedin
     verbose = FALSE
   )
   expect_identical(upgraded, "h5")
+
+  ## An output name the sidecar cannot sit beside keeps the matrix embedded,
+  ## with a warning rather than an error after the matrix was read.
+  expect_warning(
+    kept <- .upgradeAutoExpressionMode(
+      auto_mode = TRUE,
+      expression_matrix_mode = "embedded",
+      expression_data = fx$counts,
+      n_cells = ncol(fx$counts),
+      file = withr::local_tempfile(fileext = ".rds"),
+      use_delayed_array = FALSE,
+      verbose = FALSE
+    ),
+    "keeps the expression matrix embedded"
+  )
+  expect_identical(kept, "embedded")
+  expect_true(.autoNnzH5Possible(NULL, FALSE, FALSE))
 })
 
 test_that(".addExportMetaData compacts low-cardinality character columns to factor on large datasets", {
