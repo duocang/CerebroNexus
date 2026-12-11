@@ -11193,9 +11193,18 @@
     delete data._pendingNamesResource;
     delete data._pendingNamesIdentity;
     delete data._pendingNamesSubsetLength;
-    fetchCellNames(resource, identity).then(function (entry) {
+    // A recolour replaces `view.data` with a copy that keeps these arrays: the
+    // names still belong to the frame as long as its placeholder keys do.
+    var placeholders = data.selection_key;
+    var current = function () {
       var latest = singleView(id, view.dataset_context);
-      if (!latest || latest.data !== data) return;
+      return latest && latest.data && latest.data.selection_key === placeholders
+        ? latest : null;
+    };
+    fetchCellNames(resource, identity).then(function (entry) {
+      var latest = current();
+      if (!latest) return;
+      data = latest.data;
       var names = entry && entry.names;
       if (!names) return;
       if (data.grid_stream) data.grid_stream.names = names;
@@ -11217,8 +11226,7 @@
       }
       singleIndexMap = null;
     }).catch(function () {
-      var latest = singleView(id, view.dataset_context);
-      if (!latest || latest.data !== data) return;
+      if (!current()) return;
       cellNamesResourceFailed(id, resource);
     });
   }

@@ -111,6 +111,14 @@ test_that("only a streaming Spatial grid paints before its cell names arrive", {
   )
 })
 
+test_that("deferred cell names still reach a grid recoloured before they arrive", {
+  expect_node_fixture(
+    "deferred-names-recolour.js",
+    viewer_test_path("www", "cell_views.js"),
+    pass = "PASS deferred cell names reach a recoloured grid"
+  )
+})
+
 test_that("a page whose WebGPU gave no adapter says so", {
   expect_node_fixture(
     "webgpu-adapter-missing.js",
