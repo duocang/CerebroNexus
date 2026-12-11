@@ -42,7 +42,7 @@ eng_seurat_adapter <- function(object) {
     expression = function(assay, layer) {
       eng_seurat_expression(object, cells, assay, layer)
     },
-    spatial = function() {
+    spatial = function(split_by = NULL) {
       if (is.null(pictures)) {
         pictures <<- tempfile("eng-pictures-")
         dir.create(pictures)
@@ -90,9 +90,7 @@ eng_seurat_expression <- function(object, cells, assay, layer) {
     requested_layer = resolved$requested,
     resolved_layer = resolved$resolved
   )
-  if (!inherits(data, "dgCMatrix")) {
-    data <- methods::as(data, "CsparseMatrix")
-  }
+  data <- eng_as_dgc(data)
   attr(data, "layer") <- resolved$resolved
   data
 }

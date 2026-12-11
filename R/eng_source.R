@@ -25,7 +25,9 @@
 #   images, boundaries, molecules, from)`, the arguments of the writer's
 #   `add_section()` (`xy` is an n x 2 matrix in the frame `y_axis` names; an
 #   image is `list(file, label, affine)` with a file on disk; `from` says
-#   where the coordinates come from).
+#   where the coordinates come from). `split_by` names a column of the cell
+#   data that divides coordinates held in one table into sections (an object
+#   whose sections are images, like Seurat's, ignores it).
 # * `misc()`: the source's free-form results as a list (marker genes, trees,
 #   tables of most expressed genes, trajectories, immune repertoires, ...);
 #   `trajectories()`, `immune()`, `hla()`, `trekker()`, `extra()`, `tables()`
@@ -179,7 +181,7 @@ eng_source <- function(x, format = NULL) {
   src$embeddings <- function() open()$embeddings()
   src$layers <- function() open()$layers()
   src$expression <- function(assay, layer) open()$expression(assay, layer)
-  src$spatial <- function() open()$spatial()
+  src$spatial <- function(split_by = NULL) open()$spatial(split_by)
   src$misc <- function() open()$misc()
   src$trajectories <- function() eng_nonempty(src$misc()[["trajectories"]])
   src$immune <- function() {
@@ -230,6 +232,18 @@ print.eng_source <- function(x, ...) {
   invisible(x)
 }
 
+# Any matrix as the sparse matrix the engine reads (a dense matrix, or another
+# Matrix class, is converted; a delayed matrix is read into memory).
+eng_as_dgc <- function(x) {
+  if (inherits(x, "dgCMatrix")) {
+    return(x)
+  }
+  methods::as(
+    methods::as(methods::as(x, "dMatrix"), "generalMatrix"),
+    "CsparseMatrix"
+  )
+}
+
 eng_nonempty <- function(x) {
   if (is.null(x) || (is.list(x) && !length(x))) NULL else x
 }
@@ -269,14 +283,7 @@ eng_adapter <- function(object) {
     return(eng_seurat_adapter(object))
   }
   if (inherits(object, "SingleCellExperiment")) {
-    opener <- eng_openers[["sce_object"]]
-    if (!is.null(opener)) {
-      return(opener(object))
-    }
-    eng_abort(
-      "SingleCellExperiment sources are not available yet",
-      class = "eng_unsupported_source"
-    )
+    return(eng_sce_adapter(object))
   }
   eng_abort(
     sprintf(
