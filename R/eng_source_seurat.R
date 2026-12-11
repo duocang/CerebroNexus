@@ -39,7 +39,7 @@ eng_seurat_adapter <- function(object) {
       stats::setNames(out, names(object@reductions))
     },
     layers = function() eng_seurat_layers(object),
-    expression = function(assay, layer) {
+    expression = function(assay, layer, ...) {
       eng_seurat_expression(object, cells, assay, layer)
     },
     spatial = function(split_by = NULL) {

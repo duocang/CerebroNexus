@@ -16,7 +16,8 @@ readH5adAsSCE(
   verbose = FALSE,
   .root = NULL,
   .stream_x = FALSE,
-  .metadata_only = FALSE
+  .metadata_only = FALSE,
+  .deferred_facts = TRUE
 )
 }
 \arguments{
@@ -74,6 +75,10 @@ but no matrix values; empty matrices stand in for them and what
 \code{convertSCEToSeurat} needs from them is recorded in
 \code{metadata(sce)$.cerebro_deferred_h5ad} (used by the Builder for large
 files). Leave \code{FALSE}.}
+
+\item{.deferred_facts}{Internal: with \code{.metadata_only}, also compute
+those facts, which reads the whole matrix once (the build engine does not
+need them and says \code{FALSE}).}
 }
 \value{
 A \code{SingleCellExperiment} with genes in rows and cells in

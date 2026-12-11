@@ -835,6 +835,9 @@
 #'   \code{convertSCEToSeurat} needs from them is recorded in
 #'   \code{metadata(sce)$.cerebro_deferred_h5ad} (used by the Builder for large
 #'   files). Leave \code{FALSE}.
+#' @param .deferred_facts Internal: with \code{.metadata_only}, also compute
+#'   those facts, which reads the whole matrix once (the build engine does not
+#'   need them and says \code{FALSE}).
 #'
 #' @return A \code{SingleCellExperiment} with genes in rows and cells in
 #'   columns. Duplicate gene names are made unique with a message; duplicate
@@ -871,7 +874,8 @@ readH5adAsSCE <- function(
   verbose = FALSE,
   .root = NULL,
   .stream_x = FALSE,
-  .metadata_only = FALSE
+  .metadata_only = FALSE,
+  .deferred_facts = TRUE
 ) {
   .h5adRequire()
   if (!requireNamespace("SingleCellExperiment", quietly = TRUE)) {
@@ -1020,14 +1024,16 @@ readH5adAsSCE <- function(
         assays[[layer]] <- empty_matrix()
       }
     }
-    deferred_facts <- .h5adDeferredFacts(
-      ctx,
-      x_path,
-      names(assays),
-      .h5adAsFrame(obs),
-      length(cells),
-      length(genes)
-    )
+    if (isTRUE(.deferred_facts)) {
+      deferred_facts <- .h5adDeferredFacts(
+        ctx,
+        x_path,
+        names(assays),
+        .h5adAsFrame(obs),
+        length(cells),
+        length(genes)
+      )
+    }
   } else if (!is.null(stream)) {
     stream$cells <- cells
     stream$genes <- genes
@@ -1148,6 +1154,9 @@ readH5adAsSCE <- function(
   images <- .h5adReadSpatialImages(ctx, spatial_images, verbose)
   if (length(images)) {
     sce@metadata$spatial_images <- images
+  }
+  if (!is.null(modality)) {
+    sce@metadata$.h5ad_modality <- modality
   }
   if (isTRUE(.metadata_only)) {
     info <- file.info(file)
