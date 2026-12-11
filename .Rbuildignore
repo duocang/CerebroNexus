@@ -99,3 +99,9 @@ Rplots\.pdf$
 ^tests/testthat/test-read-cerebro-matrix.R$
 ^tests/testthat/test-storage-runtime-load-order.R$
 ^inst/spatial-assets$
+
+## Rebuild project (spec, tools, front-end sources, browser tests): not part of the package
+^docs/rebuild$
+^srcts$
+^tests/e2e$
+^tools$

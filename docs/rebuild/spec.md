@@ -1,0 +1,1475 @@
+# CerebroNexus 重构规格 v2：Builder 与 Viewer 统筹（全新设计，不背兼容）
+
+- 日期 2026-12-11，第 4 次修订。文件名沿用 `viewer-rebuild-plan-v2.md`，范围是"数据格式、构建引擎、Builder（流程、状态、进程模型、Project 全部重写）、Viewer"。第 4 次修订推翻了上一版"Builder 界面不重写"的决定：优化 Builder 的流程本身是重写的目的之一。第 5 次修订（同日）：两个应用一起开发、一次发布，删除"Builder 晚一个版本"的退路；写明页面形态不是约束（第 3.3 节）。
+- 本文自 S-02 起存放在仓库 `docs/rebuild/spec.md`，**以仓库里的副本为准**；改规格就改这一份（原件 `viewer-rebuild-plan-v2.md` 不再更新）。
+- 配套文档：
+  - 任务清单 `docs/rebuild/todo.md`（下称"TODO"）。本文定规则，TODO 定顺序和验收。
+  - 审计报告 `viewer-architecture-audit.md`（不在仓库内，原件在 `C:\Users\wangx\Downloads\`；为什么要重写 Viewer 的证据）。
+- 读者：负责实现的工程师或 AI。**本文是规范性文档**：写"必须""不得"的句子是约束，实现与本文冲突时，先改本文（在同一个合并请求里），再改代码。
+- 前提：**不考虑对任何旧东西的兼容**。旧 `.crb`、旧 Viewer Pack、H5 sidecar、已保存的视图和分享链接、旧选项名、旧消息协议、旧测试，一概不读、不认、不迁就。旧 `inst/builder/` 的 Project、快照、计划格式同样不读。旧实现只有三个用途：功能清单的来源、数值正确性的参考、性能基线。
+- 证据状态：本文基于只读调查写成，没有写过任何代码。唯一做过的实验是 httpuv 范围请求（第 4.7 节）。凡是行数、缩减比例、工作量都是**推测**；凡是速度都**需实测**，且 Viewer 的计时只认 Windows 真 GPU。
+- 现状位置基于提交 `801bd38f8`（分支 `perf/spatial-dataset-switch`，包版本 8.5.18）。路径相对仓库根。
+
+---
+
+## 0. 怎么用这份文档
+
+| 你要做的事 | 读哪里 |
+|---|---|
+| 了解整体设计和为什么 | 第 1、2 节 |
+| 写或读数据集文件 | 第 4 节（格式规范）、第 5 节（R 接口） |
+| 写构建引擎、导出函数或 Builder | 第 6 节 |
+| 写 Viewer 的 R 端 | 第 7、9 节 |
+| 写 Viewer 的浏览器端 | 第 8、9 节 |
+| 做任何与速度有关的决定 | 第 10 节 |
+| 写测试 | 第 11 节 |
+| 开分支、提交、验证 | 第 12 节（工程规则，**动手前必读**） |
+| 找下一个任务 | TODO 文档 |
+
+术语：
+
+| 词 | 含义 |
+|---|---|
+| CNX | 新的数据集格式，一个数据集是一个目录 `<名字>.cnx/` |
+| 资源 | CNX 目录里的一个文件，在清单里有一条描述 |
+| 清单 | `manifest.json` |
+| 指纹 | 数据集内容的标识，由清单文件的字节算出 |
+| 行号 | 细胞在数据集里的序号，从 0 开始；全数据集只有一套 |
+| 散点页 | 以细胞为点的页面：Projection、Gene expression、Spatial、Linked views、Trajectory、Trekker、免疫克隆投影 |
+| 统计页 | 其余页面：Groups、Marker genes、富集、免疫组库统计、HLA 等 |
+| 旧 Viewer | `inst/viewer/` 下的现有实现 |
+| 旧 Builder | `inst/builder/` 下的现有实现 |
+| 配方 | 一份 JSON，记录用户对一次构建的全部选择（第 6.5 节） |
+| 步骤 | 构建引擎里的一个计算单元，结果按输入键缓存（第 6.6 节） |
+| 输入键 | 由一个步骤的全部输入算出的摘要；键相同就不重算 |
+| 片段 | 一个步骤写出的若干资源加一份与清单同构的描述（第 5.4 节） |
+| 暂存数据集 | `ingest` 步骤的片段：源里的全部内容，未做取舍 |
+| 派生量 | 清单里没有、要 R 现算的数组 |
+
+---
+
+## 1. 结论与总览
+
+### 1.1 对四个问题的回答
+
+| 问题 | 回答 |
+|---|---|
+| 架构调整涉及 Builder 吗，会让它失效吗 | 涉及，而且 Builder 整个重写。旧 Builder 在发布前原样冻结、照常可用；发布时与旧 Viewer 一起删除 |
+| 会不会为了迁就现有 Builder 而妥协 | 不会。格式按 Viewer 和性能的需要设计；Builder 按"读一遍、写一遍、随时可构建"重新设计，不保留现有的阶段、快照、计划、协调进程和 Project 结构 |
+| Builder 的流程优化在计划里吗 | 在，是重写的目的之一。第 6.4 节列出现状的问题，第 6.5 至 6.14 节是新设计，第 10.5 节有流程预算（点击数、源文件读几遍、产物写几遍、多久可以开始配置） |
+| 是不是应该统筹考虑 | 是。统筹的落点有三个：**一份格式规范、一个 R 读写库、一个构建引擎**。导出函数、命令行和 Builder 是同一个引擎的三个入口；Builder 的预览用的就是 Viewer 的前端模块 |
+| 性能考虑了吗 | 第 10 节是专门的性能设计，覆盖格式、构建、服务端、浏览器四层，每条有机制和预算 |
+
+### 1.2 整体结构
+
+```
+源（Seurat / SCE / h5ad / SpatialData）
+        │  源适配器（取字段的现有代码，保留）
+        ▼
+┌───────────────────────────────────────────────┐
+│ 构建引擎（新，R/eng_*.R）                       │
+│ 配方 → 步骤（按输入键缓存）→ 组装 → 打包发布    │
+└───────────────────────────────────────────────┘
+   ▲ 三个入口：导出函数 │ buildCerebro() │ Builder 界面
+        │ 只通过写入器落盘
+        ▼
+┌─────────────────────────────┐
+│  CNX 读写库（新，R/cnx_*.R）  │  ← 全项目唯一知道文件布局的代码
+└─────────────────────────────┘
+        │ 写                         读 │
+        ▼                              ▼
+   <名字>.cnx/  ──HTTP 静态文件──▶  浏览器（Viewer 前端；Builder 的预览共用同一批模块）
+        │                              ▲
+        └──── R 端统计页读表 ──────────┘（websocket 上只有 JSON）
+```
+
+- **导出函数**（`exportFromSeurat()` 等）、**`buildCerebro()`** 和 **Builder** 是同一个引擎的三个入口，执行同一批步骤。
+- **配方**是构建侧唯一的状态。Builder 的界面只是配方的编辑器；Project 只是配方加一个可以删掉的缓存。
+- **Viewer** 只读 CNX。浏览器直接取数组；R 端只在统计页和派生量上工作。
+- **校验、打包、发布**只依赖清单，不了解数据文件的内部结构。
+
+### 1.3 十四个根本决定
+
+1. 一个数据集是一个目录，Viewer 只读这一种格式；每样数据只存一份。
+2. 表达矩阵按基因存成稀疏块，浏览器和 R 读同一批文件。
+3. 写入器是流式的：一类数据写完一类，内存里不再组装完整的大对象。
+4. 视图状态只在浏览器，是可序列化的不可变对象；R 不保存"浏览器现在画着什么"。
+5. 数组走 HTTP 静态文件；websocket 上只有 JSON。
+6. 前端用 TypeScript 模块加构建；整页一个 WebGL2 上下文画所有面板。
+7. R 端用 Shiny 模块，输入只有数据集、参数、选区。
+8. 构建侧只有一个引擎：配方进、数据集出。导出函数、命令行、Builder 是它的三个入口。
+9. 源数据只读一遍，直接写成最终格式的资源；不拷快照，不把所有输入转成 Seurat 对象。
+10. 构建按步骤缓存，键由输入决定；取舍和改名只在最后的组装里做；贵的步骤在用户配置时就在后台跑。
+11. Builder 是一个工作区，不分带门控的阶段；校验持续进行，没有"检查"标记和 Review 阶段。
+12. 新的 R 代码全部在包的命名空间里（`R/`），不再有运行时逐个加载的脚本。
+13. 新代码在集成分支上开发，完成后一个大版本（9.0.0）整体替换，旧 Viewer、旧 Builder、旧格式代码和它们的测试一起删除。
+14. 所有速度结论以实测为准（Viewer 只认 Windows 真 GPU），预算写进验收条件。
+
+### 1.4 代价
+
+- 已有数据集必须从源对象重新导出；已保存的视图和分享链接作废。
+- 整体替换之前用户得不到收益；这期间旧 Viewer 只修严重问题、冻结新功能。
+- Builder 整个重写：旧 Builder 的 73 个 R 文件、3 个 JS 文件和 88 个测试文件在发布时删除，测试从规格新写。已保存的旧 Project 不能打开。
+- 范围比只重写 Viewer 大得多。应对见第 13 节的里程碑和两个闸门。
+
+---
+
+## 2. 现状事实
+
+本节只列对设计有约束力的事实。Viewer 的详细审计见审计报告。
+
+### 2.1 规模
+
+| 部分 | 规模 | 出处 |
+|---|---|---|
+| Viewer 的 R | 175 个文件，58,672 行 | `inst/viewer/` |
+| Viewer 的 JS | 23 个文件，27,116 行，其中 `cell_views.js` 17,746 行；没有任何第三方库文件 | `inst/viewer/www/` |
+| Builder 的 R | 73 个文件，87,388 行 | `inst/builder/` |
+| Builder 的 JS | 3 个文件，8,038 行 | `inst/builder/www/` |
+| 包内 R（导出、格式、入口） | 63 个文件，34,387 行 | `R/` |
+| 测试 | 328 个测试文件；其中 Builder 88 个、1,193 个测试 | `tests/testthat/` |
+| 2026-10-01 以来的 fix 提交 | 共 348 个；触及 Viewer 182 个，触及 Builder 95 个，触及导出与读写 59 个 | `catch\viewer-arch-audit\fix_files.tsv` |
+
+### 2.2 Builder 现状
+
+**流程**：选文件 → 后台进程读入并存快照 → 配置 → 预览（从源对象采样）→ 冻结计划 → 后台进程执行 → 协调进程校验并原子发布 → 可选地打开生成的 App。重活都不在 Shiny 主进程里（`inst/builder/session.R:567-861`、`inst/builder/build.R:2366`、`inst/builder/coordinator.R:1507`）。
+
+**写出**：Builder 自己不写数据文件，调用包函数：
+
+| 调用点 | 位置 |
+|---|---|
+| `exportFromSeurat()`，参数 `codec="qs2"`、`viewer_binary="auto"` | `inst/builder/build.R:2048` |
+| `createShinyApp()` | `inst/builder/app_bundle/build.R:50-116` |
+
+**但 Builder 深度依赖产物的内部结构**，这些是会失效的部分：
+
+| 依赖 | 位置 |
+|---|---|
+| 写完后把 `.crb` 读回、挂上 H5、逐项比对细胞、基因、分组、投影、轨迹、空间、图片、页面可见性 | `builder_verify_crb`，`inst/builder/build.R:1034-1538` |
+| 用 `HDF5Array::TENxMatrix` 重新打开 H5 sidecar | `inst/builder/build.R:713` |
+| 逐个核对 Viewer Pack 资源的 MD5 | `inst/builder/build.R:828-933` |
+| 在 Builder 层改写 `.crb`（规范化空间描述） | `inst/builder/build.R:979-1032` |
+| 把外部空间图片单独搬到 `.spatial/…` | `inst/builder/build.R:2108-2266` |
+| 硬编码产物文件名：`<stem>.h5`、`<stem>.viewer/`、`<stem>.immune.qs2`、`<stem>.spatial` | `inst/builder/plan/assets.R:237-241`、`inst/builder/app_bundle/contract.R:69-158` |
+| App 目录的固定结构和白名单校验 | `inst/builder/app_bundle/topology.R:440-452,568-640` |
+| Project 的 `.crb` 缓存与复用 | `inst/builder/project.R:5600-5860`、`inst/builder/build.R:2523-2662` |
+| 复刻 Viewer 的"哪些页面可见"规则 | `inst/builder/build.R:725-757` |
+| 直接加载 Viewer 目录下的文件 | `inst/builder/app.R:292-318`、`inst/builder/worker.R:1289-1335` |
+
+`crb` 一词在 `inst/builder` 下出现 553 次，分布在 40 个文件；30 个 Builder 测试文件提到 `.crb`。
+
+**Builder 界面的结构状况**：`reactiveVal(` 145 处、`observeEvent(` 122 处、`sendCustomMessage(` 82 处、`isolate(` 648 处；存在"浏览器和服务器各存一份再对账"的写法（数据集栏 `inst/builder/server/datasets.R:7-46`，导入队列 `inst/builder/server/project.R:391-421`）。流程、内部管线、Project 的具体问题和 fix 提交的分布见第 6.4 节，那是判它整个重写的依据（决定 12）。
+
+**流式构建**：只有同时满足"输出为 H5、没有分析、没有图片和空间投影、没有 Trekker"时才走流式（`inst/builder/build.R:1857-1880`）；其余情况把整个对象读进内存。流式和非流式写出的数值类型不同（float32 与 double，`R/h5ad_stream.R:643-655`、`R/export_core.R:315-366`）。
+
+### 2.3 数据模型现状
+
+`Cerebro` 是一个 R6 类，26 个公共字段（`R/class-Cerebro.R:48-169`），连同方法一起序列化进 `.crb`。大块数据靠四种附属文件外置：
+
+| 附属 | 内容 | 何时写 |
+|---|---|---|
+| `<stem>.h5` | 表达矩阵，按细胞×基因存；`/expression/genes` 里放的是细胞名，`/expression/barcodes` 里放的是基因名，轴名与内容相反（`R/cerebro_io.R:220-240`） | 细胞数超过 200,000，或用户指定 |
+| `<stem>.viewer/` | Viewer Pack：投影、元数据列、轨迹、空间坐标、免疫编码 | 细胞数达到 100,000，或用户指定 |
+| `<stem>.immune.qs2` | 免疫组库表 | H5 模式且行数达到 100,000 |
+| `<stem>.spatial/` | 空间分子点 | 有分子数据时 |
+
+Pack **不含**：表达矩阵、marker、富集、最高表达基因、分组均值、树、附加材料、HLA 分型、空间图片、分子点、细胞边界、Trekker。所以新格式比现有 Pack 要多覆盖一大半内容。
+
+空间图片一律以 base64 文本内嵌在 `.crb` 里（`R/spatial_image_manifest.R:484-500`），没有多分辨率。
+
+### 2.4 Viewer 取数方式
+
+逐页调查的结论（位置见审计报告和 TODO 的 S 组任务）：
+
+- 所有读表达矩阵的地方都是"取一个或几个基因，在全部或一部分细胞上的值"。**没有任何功能需要"某个细胞的全部基因"**，也没有在线的差异表达、现算 marker 或伪 bulk；这些都是构建期算好的表。
+- 表达值在 Viewer 里不做 log 或缩放；色标范围是所有值的最小和最大。
+- 有两处会绕开快速路径去挂载整个矩阵：多基因的逐基因全细胞均值（`inst/viewer/gene_expression/obj_projection_expression_levels.R:277-302`），Trekker 取基因名（`inst/viewer/trekker/server.R:21-31`）。
+- 图片经 R 会话下发（`session$registerDataObj`，`inst/viewer/utility_functions.R:6786-6879`），浏览器用 2D 画布画底图。没有瓦片、没有多通道。
+- 点的渲染有 WebGPU 和 WebGL2 两套（`inst/viewer/www/cell_points_gpu.js:237,965`）。
+- 支持三维投影（`inst/viewer/www/cell_views.js:1479,1593`）。
+- 统计图大部分用自写的 `cerebro-charts.js`；plotly 只在免疫组库和附加材料里用（9 处 `renderPlotly`）；表格用 DT（18 处）。
+- 登录用 shinymanager，没有"按用户过滤数据集"的功能。
+- 数据集列表来自 `launchCerebro()` 或 `createShinyApp()` 的参数，没有目录扫描。
+
+---
+
+## 3. 目标、非目标
+
+### 3.1 目标
+
+| 目标 | 指标 |
+|---|---|
+| 没有接缝类缺陷的立足点 | 设计上不存在"服务器和浏览器各持一份"的视图状态；行为契约测试全过（第 11 节） |
+| Viewer 不比旧的慢，且有几处明确更快 | 第 10.5 节的预算 |
+| 构建不比旧的慢，内存不更高 | 第 10.5 节的预算 |
+| Builder 的流程更短、等待更少 | 第 10.5 节的流程预算：点击数、源文件读几遍、产物写几遍、多久可以开始配置、改一处配置后重建多久 |
+| 构建可以脱离界面复现 | Builder 构建出的产物，用同一份配方调 `buildCerebro()` 能得到逐字节相同的结果 |
+| 一条数据路径 | 全项目只有 CNX 读写库知道文件布局；除它之外没有任何代码拼数据文件路径 |
+| 结构可维护 | 第 12.3 节的硬性规则全部由自动检查守住 |
+| 能力齐全 | 功能清单逐项通过（TODO 的 S 组产出清单）。清单记的是能力，不是页面形态（第 3.3 节） |
+
+### 3.2 非目标
+
+- 不换服务端语言，不引入独立后端进程。仍是一个 R 包。
+- 不重写分析和统计计算（marker、富集、克隆型统计、HLA 关联）。函数直接取用，重写的是它们周围的接线和落盘。
+- 不重写读入函数（h5ad、SpatialData、Seurat、SCE 的读取）和从源对象取字段的逻辑；重写的是它们之上的调度、状态和落盘。
+- 不把 Builder 做成多人共用、接受任意上传的托管服务（第 6.13 节）。
+- 不给 Builder 增加新的数据处理能力。能力范围以 TODO 的 S-06、S-19 的清单为准。
+- 第一版不引入编译语言，不做瓦片金字塔，不做多通道图像。
+- 不提供旧数据的读取或转换。
+
+### 3.3 页面不是约束
+
+Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder 本身很重要，能力一项都不能少；但现有 Builder 的页面前端质量差，不作参考，需要改就改。
+
+| 必须守住的 | 可以随意改的 |
+|---|---|
+| 能力：用户能完成的事（功能清单里的每一条） | 页面怎么分、有几页、叫什么 |
+| 数值结果（数值参考） | 用什么控件、控件放在哪、默认展开还是收起 |
+| 行为契约里的正确性条目（例如选区在各面板一致） | 点击顺序、对话框、确认步骤 |
+| 第 10.5 节的预算 | 文案、选项名、默认值（默认值变了要记进功能清单） |
+| 第 12.3 节的硬性规则 | 旧实现里只为旧机器存在的选项（存法、缓存开关、阶段门控），直接不要 |
+
+规则：
+
+- **功能清单按能力写，不按控件写。** 一条的形式是"用户能做到什么，结果在哪里看得到"，不是"某页有某个按钮"。
+- 页面设计让实现变复杂、多出一份状态、多出一条数据路径，或者让预算不过时，**改页面**，不为保住旧的页面形态去加机器。改动记进功能清单即可，不需要另行批准。
+- 旧 Builder 只取三样：能接受哪些输入、能产出什么、默认值推断的规则。它的阶段划分、控件、文案、选项名一概不取。
+- 旧 Viewer 的页面可以沿用，也可以改。第 8 节和第 6.11 节画的布局是起点，不是约束。
+- 两个应用一起开发、一次发布（决定 11）。某条线进度紧张时，简化它的页面形态，不砍能力，不拆分发布。
+
+---
+
+## 4. CNX 格式规范（版本 1）
+
+本节是规范。写入器和读取器必须严格按本节实现；浏览器端的类型定义由本节的清单结构生成。
+
+### 4.1 通用规则
+
+1. 一个数据集是一个目录，目录名以 `.cnx` 结尾。
+2. 目录里只有三类文件：`manifest.json`、`build.json`、清单里列出的资源。不得有其他文件。
+3. 数据集写成后不可修改。要改内容就写一个新目录，指纹随之改变。
+4. 二进制数组是没有文件头的原始数组，小端序。类型名：`u8`、`u16`、`u32`、`i32`、`f32`、`f64`。形状写在清单里。
+5. 文本一律 UTF-8、LF 换行。
+6. 资源路径只用小写字母、数字和 `/ . _ -`，相对路径不超过 64 个字符。名字（列名、投影名、基因名）不出现在路径里，路径用三位数字编号（`000`、`001`…，超过 999 时自然加位）；名字写在清单里。
+7. 压缩方式逐资源声明，只有两种：`none` 和 `gzip`。数值数组默认不压缩，表达块和文本默认 gzip。
+8. 行号从 0 开始。所有按细胞对齐的数组长度都是 `n_cells`，顺序与 `cells/names.txt.gz` 一致。
+9. 缺失值：`f32` 用 NaN；`i32` 用 −2147483648；分类列用一个显式的 level（见 4.4）。
+10. 清单里不得出现时间、绝对路径、工具版本、用户名。这些写在 `build.json`，它不参与指纹。
+
+### 4.2 指纹与版本
+
+- **指纹** = `"cnx1-"` 加 `manifest.json` 全部字节的 MD5（32 位十六进制）。清单列出了每个资源的字节数和校验和，所以清单的字节决定了全部内容。
+- 写入器必须保证：同样的输入、同样的参数，写出的清单逐字节相同（键的顺序固定、数字格式固定）。
+- `manifest.json` 顶层有 `"format": "cnx"` 和 `"version": 1`。读取器遇到其他版本必须报错并给出"请用当前版本重新导出"的提示，不得尝试读取。
+- 校验和用 MD5，写成 `"md5:<十六进制>"`。前缀保留以后换算法的余地。浏览器不验校验和，只核对字节数。
+
+### 4.3 资源描述
+
+清单里每个资源是这样一个对象：
+
+```json
+{"path": "proj/000.f32", "dtype": "f32", "shape": [1300000, 2],
+ "bytes": 10400000, "hash": "md5:9a0364b9e99bb480dd25e1f0284c8555", "codec": "none"}
+```
+
+- `bytes` 是磁盘上的字节数（压缩后）。`shape` 是解压后的逻辑形状。
+- 非数组资源（文本、JSON、图片、R 表）的 `dtype` 分别是 `text`、`json`、`png` / `jpeg` / `svg`、`qs2`，没有 `shape`。
+
+### 4.4 目录布局
+
+```
+<名字>.cnx/
+  manifest.json
+  build.json                       工具版本、时间、源文件说明；不参与指纹
+  cells/names.txt.gz               细胞名，每行一个
+  meta/<id>.u8|u16|u32             分类列的编码
+  meta/<id>.levels.json.gz         分类列的 levels（超过 256 个时才单独成文件）
+  meta/<id>.f32|i32                数值列
+  proj/<id>.f32                    投影坐标，逐点交错（x0,y0,x1,y1… 或 x,y,z）
+  expr/<eid>/genes.txt.gz          基因名，每行一个，顺序即基因序号
+  expr/<eid>/index.bin             基因索引（见 4.6）
+  expr/<eid>/c/<千位>/<块号>.bin.gz  表达块
+  groupstats/<eid>/<列id>.mean.f32  各基因在各 level 上的均值，形状 [基因数, level 数]
+  groupstats/<eid>/<列id>.pct.f32   各基因在各 level 上的表达细胞比例
+  spatial/<sid>/rows.u32           本 section 的细胞在全数据集里的行号，升序
+  spatial/<sid>/xy.f32             本 section 的坐标，逐点交错
+  spatial/<sid>/img/<iid>/L<k>.<png|jpg>   图片的各个分辨率层
+  spatial/<sid>/bounds.bin         细胞边界多边形
+  spatial/<sid>/mol.bin            分子点
+  traj/<tid>/…                     轨迹：rows.u32、xy.f32、pseudotime.f32、state 编码、edges.f32
+  immune/<rid>/…                   免疫：按细胞的稀疏列（rows.u32 加编码）
+  hla/…                            HLA 与 TCR motif 网络的点、边
+  trekker/…                        Trekker 的点、向量场、图片
+  tables/<id>.qs2                  只给 R 用的表
+```
+
+### 4.5 清单结构
+
+顶层键（顺序固定）：
+
+| 键 | 内容 |
+|---|---|
+| `format`、`version` | `"cnx"`、`1` |
+| `dataset` | `name`、`organism`、`description`、`date_of_analysis`、`observation_unit`（细胞、核、spot 等）、`source`（自由文本，不含路径） |
+| `n_cells` | 细胞数 |
+| `cells` | `{"names": 资源}` |
+| `meta` | 列的数组，见下 |
+| `groups` | 作为分组变量的列名数组；`main_group`；`cell_cycle` |
+| `projections` | 数组：`id`、`name`、`dims`（2 或 3）、`axes`（轴标题）、`bounds`（各轴最小最大）、`res` |
+| `expression` | 数组，每个元素是一个特征空间，见 4.6 |
+| `gene_lists` | 资源（JSON，名字到基因名数组），没有则为 `null` |
+| `spatial` | `{"sections": […]}`，见 4.8 |
+| `trajectories`、`immune`、`hla`、`trekker` | 见 4.9 |
+| `tables` | 数组：`id`、`kind`、`key`（如方法名和分组名）、`n_rows`、`columns`、`res` |
+| `defaults` | 作者预设：默认投影、默认着色列、点大小、透明度、各列颜色的覆盖 |
+| `pages` | 这个数据集能显示哪些页面，由写入器按内容算出，见 4.10 |
+
+`meta` 里一列的描述：
+
+| 字段 | 分类列 | 数值列 |
+|---|---|---|
+| `id`、`name` | 有 | 有 |
+| `kind` | `"categorical"` | `"numeric"` |
+| `dtype` | `u8`（至多 256 个 level）、`u16`（至多 65,536）、`u32` | `f32` 或 `i32` |
+| `levels` | level 名数组（至多 256 个时内联），否则 `levels_res` 指向文件 | 无 |
+| `counts` | 每个 level 的细胞数 | 无 |
+| `colors` | 每个 level 的默认颜色，或 `null` | 无 |
+| `na_level` | 表示缺失的 level 的序号，没有缺失则为 `null` | 无 |
+| `min`、`max` | 无 | 有（忽略缺失） |
+| `res` | 编码数组 | 数值数组 |
+
+- 分类列的编码是 level 的序号，从 0 开始。源数据里的缺失值由写入器追加一个名为 `N/A` 的 level 表示。
+- level 的顺序沿用现有导出逻辑（自然排序，`R/export_builders.R:130-190`）。
+- 逻辑列写成分类列，levels 为 `["FALSE","TRUE"]`。
+- 整数列在全部取值的绝对值不超过 2^31−2 时写成 `i32`，否则写成 `f32`。
+
+### 4.6 表达矩阵
+
+一个数据集可以有多个特征空间（例如 RNA 和空间 assay），但它们**共用同一套细胞行号**。第一版的导出只写一个；空间 section 通过 `expr_id` 指向它用的那个。
+
+每个特征空间在清单里的描述：`id`、`name`、`assay`、`layer`、`n_genes`、`value_dtype`（固定 `f32`）、`codec`、`n_chunks`、`genes`（资源）、`index`（资源）、`chunk_path`（路径模板）。
+
+**基因索引 `index.bin`**：五个等长数组首尾相接，长度都是基因数 G：
+
+| 顺序 | 数组 | 类型 | 含义 |
+|---|---|---|---|
+| 1 | `chunk` | u32 | 该基因所在的块号 |
+| 2 | `offset` | u32 | 该基因在解压后的块里的字节偏移 |
+| 3 | `nnz` | u32 | 非零细胞数 |
+| 4 | `max` | f32 | 最大值 |
+| 5 | `mean` | f32 | 在全部细胞上的均值（零也计入） |
+
+**表达块**：解压后是若干基因的记录首尾相接，每个基因的记录是：
+
+1. `nnz` 个 u32：非零细胞的行号，升序，**差分编码**（第一个是绝对值，其后每个是与前一个的差）。
+2. `nnz` 个 f32：对应的值。
+
+**分块规则**：按基因序号顺序累加，累计的未压缩字节达到目标值（默认 2 MiB，选项 `cerebro.cnx_chunk_bytes`）就封一块；单个基因超过目标值时独占一块。块文件路径是 `expr/<eid>/c/<块号整除 1000，三位>/<块号，六位>.bin.gz`。
+
+**取值规则**：只存非零值。稠密矩阵（如缩放后的数据）照样按这个格式写，只是 `nnz` 接近细胞数。
+
+设计理由：
+
+- 按基因存，是因为 Viewer 的所有取数都是按基因的（第 2.4 节）。
+- 索引里预存 `max` 和 `mean`，色标范围和"各基因表达水平"柱图不必读数据。
+- 行号差分后再 gzip，升序行号的压缩率比不差分高得多（需实测，TODO F-24）。
+- 分块而不是一个大文件，是因为 httpuv 的静态文件不支持范围请求（第 4.7 节）。
+
+### 4.7 为什么不用范围请求
+
+已实测 httpuv 1.6.17：`httpuv::staticPath` 对 `Range: bytes=100-199` 返回 200 和完整文件；`If-Modified-Since` 返回 304；响应有 `Last-Modified`，没有 ETag（实验目录 WSL `~/tmp_cerebro/20261211_1613_httpuv-range`）。所以不能依赖范围请求。网址里带指纹，也就不依赖 ETag。`httpuv::staticPathOptions()` 支持自定义响应头（参数 `headers`），用来设不可变缓存。
+
+### 4.8 空间数据
+
+一个 section 的清单描述：
+
+| 字段 | 内容 |
+|---|---|
+| `id`、`name` | 编号、显示名 |
+| `n` | 点数 |
+| `expr_id` | 用哪个特征空间 |
+| `rows`、`xy` | 资源 |
+| `bounds` | 坐标范围 |
+| `point_size` | 默认点大小（数据坐标下的直径） |
+| `images` | 图片数组，见下 |
+| `boundaries`、`molecules` | 资源或 `null` |
+| `presets` | 作者预设的变换（旋转、翻转、ROI） |
+
+**坐标系**：写入器必须把所有 section 规范成同一种坐标系：x 向右、y 向下、单位是该 section 第 0 层图片的像素（没有图片时是源数据的坐标）。现有代码里的"y 取反"等约定（`R/spatial_image_frame.R:19-47`）在写入时一次性处理掉，Viewer 里不得再有坐标翻转的逻辑。
+
+**图片**：
+
+| 字段 | 内容 |
+|---|---|
+| `id`、`label` | 编号、显示名 |
+| `kind` | 固定 `"rgb"`。字段保留给以后的多通道图像 |
+| `affine` | 6 个数，把第 0 层图片的像素映到 section 坐标 |
+| `levels` | 数组：每层的 `width`、`height`、`res`。第 0 层是原图；之后每层长宽减半，直到长边不超过 512 |
+| `roi` | 作者指定的关注区域，或 `null` |
+
+- 源图片是 PNG 或 JPEG 时，第 0 层**直接拷贝原文件的字节**，不解码再编码。
+- 第 0 层长边超过 8,192 像素时，写入器把它缩到 8,192 以内并在 `build.json` 里记录（第一版不做瓦片）。
+- 缩小的层用 `png` 或 `jpeg` 包生成（两者在 Suggests 里），格式与原图相同。
+
+**边界** `bounds.bin`：三个数组首尾相接：每个多边形所属细胞的行号（u32）、每个多边形的顶点起止（u32，长度为多边形数加 1）、顶点坐标（f32，逐点交错）。数组长度写在清单里。
+
+**分子点** `mol.bin`：基因编码（u32）加坐标（f32 交错），按基因编码排序；基因字典和"是否被截断"写在清单里。上限沿用现状的每 section 200,000 个。
+
+### 4.9 专科数据
+
+通用的资源形态只有五种，专科数据都用它们拼：
+
+| 形态 | 构成 |
+|---|---|
+| 稠密列 | 一个长度为 `n_cells` 的数组 |
+| 稀疏列 | `rows.u32`（升序行号）加一个等长的值数组 |
+| 点集 | 稀疏列加 `xy.f32` |
+| 边集 | `edges.f32`，每条边若干个数 |
+| 表 | 一个 qs2 文件 |
+
+| 数据 | 存法 |
+|---|---|
+| 轨迹（每个方法、每条） | 点集（降维坐标）加稀疏列 `pseudotime.f32`、`state` 编码；边集（起点、终点坐标和权重） |
+| 免疫组库 | 每个受体类型：稀疏列（克隆型编码、克隆大小），levels 单独成文件；完整明细表进 `tables/` |
+| HLA 分型 | 表 |
+| TCR motif 网络 | 点集（点是 motif，不是细胞，自带坐标）加边集；节点属性表进 `tables/` |
+| Trekker | 点集（空间坐标）加第二套坐标（UMAP）、向量场数组、分类列；图片按 4.8 的图片规则 |
+| 树 | 表（`phylo` 对象） |
+
+每一项在清单里的具体字段由 TODO 的 F-14 至 F-17 定稿，定稿时必须同步更新本节和清单的 JSON Schema。定稿的原则：浏览器要画的东西用数组，只有 R 统计页读的东西用表。
+
+### 4.10 页面可见性
+
+清单的 `pages` 是一个数组，列出这个数据集能显示的页面（如 `"projection"`、`"expression"`、`"spatial"`、`"trajectory"`、`"immune"`、`"hla"`、`"trekker"`、`"markers"`…）。**只由写入器按内容算一次**。Viewer 和 Builder 都只读这个字段，不得各自再实现判断规则（现状是 Viewer 和 Builder 各有一套，`inst/builder/build.R:725-757`）。
+
+### 4.11 给 R 的表
+
+- 用 qs2（已在 Imports）。内容是普通 data.frame 或列表，不得包含 R6 对象、环境、闭包。唯一的例外是附加材料里的 ggplot 对象和树的 `phylo` 对象。
+- 一张表一个文件，按需读取。
+
+| `kind` | `key` | 来源字段 |
+|---|---|---|
+| `marker_genes` | 方法名、分组名 | `marker_genes` |
+| `enriched_pathways` | 方法名、分组名 | `enriched_pathways` |
+| `most_expressed_genes` | 分组名 | `most_expressed_genes` |
+| `immune_repertoire` | 样本名 | `immune_repertoire` |
+| `hla_typing` | — | `hla_typing` |
+| `tree` | 分组名 | `trees` |
+| `extra_table`、`extra_plot` | 名字 | `extra_material` |
+| `experiment`、`parameters`、`technical_info` | — | 同名字段里不属于清单的剩余内容 |
+
+分组均值不再是长表（现状是"全部基因 × 全部 level"的长表，`R/convert_core.R:602`），改成 `groupstats/` 下的稠密矩阵。
+
+### 4.12 单文件形式
+
+- `<名字>.cnx.tar`：同一个目录的**不压缩** tar 包，内容逐字节相同。用 R 自带的 `utils::tar` / `utils::untar`。
+- 用途：拷贝、分发、Load data 页上传。
+- Viewer 打开时解到缓存目录（以指纹命名，已存在就不再解），之后与目录无异。
+
+### 4.13 校验
+
+| 级别 | 检查 | 用在哪 |
+|---|---|---|
+| `manifest` | 清单可解析、版本正确、每个资源存在且字节数相符、没有多余文件 | Viewer 打开数据集时；Builder 发布前 |
+| `full` | 另外核对每个资源的 MD5，并做语义检查：编码小于 level 数、行号升序且小于细胞数、基因索引与块一致、图片尺寸与声明一致 | 写入器的测试；`validateCerebro(level = "full")`；Builder 可选 |
+
+写入器在写每个资源时同步算出字节数和 MD5，不得写完再读回来算。
+
+---
+
+## 5. CNX 读写库（R 接口）
+
+全部放在 `R/cnx_*.R`。**这是全项目唯一可以拼资源路径、读写资源文件的代码。**
+
+### 5.1 写入器
+
+```r
+w <- cnxWriter(path, cell_names, overwrite = FALSE)   # 在 path 旁边建临时目录
+w$dataset(name, organism, description = NULL, ...)
+w$add_meta(name, values, group = FALSE, colors = NULL)
+w$add_projection(name, coords, axes = NULL)
+w$write_expression(source, gene_names, name = "RNA", assay = NULL, layer = NULL,
+                   group_columns = NULL)              # 见第 6.3 节
+w$add_gene_lists(lists)
+w$add_section(name, rows, xy, expr = "RNA", images = list(), boundaries = NULL,
+              molecules = NULL, presets = NULL, point_size = NULL)
+w$add_trajectory(method, name, ...)
+w$add_immune(...); w$add_hla(...); w$add_trekker(...)
+w$add_table(kind, key, data)
+w$set_defaults(...)
+fingerprint <- w$finalize()   # 写清单、做 manifest 级校验、原子改名
+w$abort()                     # 删除临时目录
+```
+
+规则：
+
+- 每个 `add_*` / `write_*` 调用**立刻把资源写进临时目录**并登记，不在内存里攒。
+- `finalize()` 之前目标路径不存在或保持原样；`finalize()` 用目录改名一次完成。任何错误都调用 `abort()`，不留半成品。
+- 写入器负责所有规范化：缺失值、level 顺序、坐标系、类型选择、`pages`。调用方传原始的 R 值。
+- 同名重复、长度不符、非法字符一律立刻报错，错误信息指明是哪个调用、哪个名字。
+
+### 5.2 读取器
+
+```r
+ds <- readCerebro(path)        # 目录或 .cnx.tar；只读清单，毫秒级
+ds$fingerprint; ds$manifest; ds$n_cells; ds$pages
+ds$cell_names()
+ds$meta_names(kind = NULL); ds$meta(name, rows = NULL); ds$meta_table(names, rows = NULL)
+ds$projection_names(); ds$projection(name)
+ds$gene_names(expr = NULL); ds$gene_stats(expr = NULL)
+ds$expression(genes, rows = NULL, form = c("sparse", "dense"), expr = NULL)
+ds$expression_mean(genes, rows = NULL, expr = NULL)
+ds$group_stats(group, what = c("mean", "pct"), expr = NULL)
+ds$table(kind, key = NULL); ds$tables()
+ds$section_names(); ds$section(name)
+ds$resource_path(res)          # 给数据服务用，返回绝对路径
+```
+
+规则：
+
+- 句柄只读，不持有表达矩阵。小的东西（清单、基因名、基因索引）读一次后缓存在句柄里。
+- `rows` 一律是 0 起的行号整数向量，不接受细胞名。需要按名字找行号时用 `ds$rows_of(names)`。
+- 读取器不做任何"没有就回退"的事：清单里没有的东西，调用即报错。
+
+### 5.3 其他公开函数
+
+| 函数 | 作用 |
+|---|---|
+| `validateCerebro(path, level = c("manifest", "full"))` | 第 4.13 节 |
+| `packCerebro(dir, file = NULL)`、`unpackCerebro(file, dir = NULL)` | 第 4.12 节 |
+
+### 5.4 片段与组装
+
+构建引擎的每个步骤写出的不是完整数据集，而是一个**片段**：
+
+```r
+w <- cnxWriter(path, cell_names, fragment = TRUE)
+# … 与 5.1 相同的 add_* / write_* 调用 …
+w$finalize()     # 写 fragment.json；不算指纹
+```
+
+- 片段是一个目录：若干资源文件加一份 `fragment.json`。`fragment.json` 与清单**同构**（同样的键和资源描述），只含这个步骤写出的部分。
+- `ingest` 步骤的片段（暂存数据集）含细胞名、全部元数据列、全部投影、空间内容。浏览器可以把它当作一个没有表达矩阵的数据集直接显示，Builder 的预览靠它。
+- 组装：
+
+```r
+cnxAssemble(path, fragments,
+            select = list(meta = , projections = , sections = , tables = , ...),
+            rename = list(...), levels = list(...), colors = list(...),
+            dataset = list(...), defaults = list(...),
+            link = TRUE, overwrite = FALSE)
+```
+
+规则：
+
+- `cnxAssemble()` 从各片段里按 `select` 挑资源，重新编号路径，把文件放进新目录（`link = TRUE` 且同一个卷时用硬链接，否则拷贝），写清单，做 manifest 级校验，原子改名，返回指纹。
+- 资源描述里的字节数和 MD5 直接沿用片段里的，**不重新读文件**。
+- 只存在于清单里的内容（显示名、level 的显示名、颜色、默认值、数据集信息）由参数给出，不重写任何数组。
+- 改 level 的顺序或合并 level 会改变编码：`cnxAssemble()` 重写这一列的编码数组和它对应的分组统计矩阵（都很小），其他资源不动。
+- 片段之间的一致性（细胞数相同、表达片段的分组统计对应的列存在且内容哈希一致）由 `cnxAssemble()` 检查，不一致即报错。
+- 同样的片段加同样的参数，产物逐字节相同。不经片段直接用 5.1 的写入器写出的数据集，与"先写片段再组装"的结果也必须逐字节相同（测试守住）。
+
+公开函数的去留见附录 B。
+
+---
+
+## 6. 构建引擎与 Builder
+
+本节重新设计"从源数据到数据集"的整条路：导出函数、命令行和 Builder 图形界面共用一个构建引擎。Builder 的界面、状态管理、进程模型和 Project 全部重写，不只是换一个落盘格式。
+
+### 6.1 原则
+
+1. **保留**读入和字段组装：`R/h5ad*.R`、`R/spatialdata.R`、`R/visium_objects.R`、`R/zarr.R` 的读取，`R/export_builders.R`、`R/convert_core.R`、`R/seurat_utils.R` 里从源对象算出各字段的逻辑，以及分析函数（`getMarkerGenes()` 等）。它们是对的，有测试。
+2. **一个引擎，三个入口**。函数调用（`exportFromSeurat()` 等）、无界面执行（`buildCerebro()`）、图形界面（Builder）执行的是同一批步骤。
+3. **源数据只读一遍，产物只写一遍**。读入时直接写成 CNX 资源放进缓存；之后的预览、配置、构建只操作这些资源。
+4. **配方是唯一的状态**。用户做的全部选择是一份普通的 JSON；界面编辑它，引擎执行它，Project 保存它。
+5. **按步骤缓存，键由输入决定**。结果按键存取，迟到或重复的结果无害。不需要序号、令牌或"是否过期"的判断。
+6. **能在后台提前算的就提前算**。用户配置时，后台已经在写表达矩阵、跑分析。
+7. **删除**：`R/class-Cerebro.R`、`R/viewer_pack.R`、`R/cerebro_io.R` 的存取与迁移、H5 sidecar 的写入；`inst/builder/` 的全部现有实现（发布时）；为旧数据留的全部分支。
+
+### 6.2 导出函数
+
+`exportFromSeurat()`、`exportFromSCE()`、`convertSeuratToCerebro()`、`convertSCEToCerebro()`、`convertH5adToCerebro()`、`convertSpatialDataToCerebro()` 保留名字。`file` 参数的含义改为 `.cnx` 目录的路径。
+
+删除的参数：`expression_matrix_mode`、`h5_compression_level`、`codec`、`viewer_binary`、`viewer_binary_threshold`、`immune_sidecar`、`immune_sidecar_threshold`、`use_delayed_array`。它们都是在几种存法之间做选择，现在只有一种存法。
+
+内部实现：每个导出函数把参数整理成"只有一个数据集的配方"（源是内存里的对象或一个文件），交给引擎在当前进程里同步执行，不用缓存目录。函数本身不含任何落盘逻辑。
+
+### 6.3 表达矩阵的写入
+
+`w$write_expression(source, …)` 接受两种源：
+
+| 源 | 说明 |
+|---|---|
+| 内存里的稀疏矩阵（基因×细胞） | Seurat、SCE 的常规情况 |
+| 流式源 | 现有的 `.h5adStreamSource`（`R/h5ad_stream.R`），按细胞顺序分段读 |
+
+两种源走**同一个算法**，由预算（选项 `cerebro.cnx_expr_budget`，默认 2^26 个值，沿用现状）决定细节：
+
+1. 源的非零值总数不超过预算：在内存里转成按基因的形式，直接切块写出。
+2. 超过预算：按细胞分段读，每段把值按基因分到若干个桶文件里（现有流式算法，`R/h5ad_stream.R:177-292`），最后按基因顺序把桶合并成块。内存里的稀疏矩阵也可以当作"按细胞读的源"走这条路。
+
+同一遍里顺带算出：
+
+- 每个基因的 `nnz`、`max`、`mean`（写进基因索引）。
+- 当时已知的每个分组列上，各基因在各 level 的均值和表达比例（写进 `groupstats/`）。之后新增的分组列，由读表达块重算，不回头读源。
+
+块的压缩用 mirai 的后台进程并行（工作进程数沿用 `cerebro.h5ad_stream_workers` 的规则）。
+
+结果：流式与非流式的产物**逐字节相同**（同一输入时），数值类型统一为 f32。源文件只读一遍。现状里流式有四个前提条件（`inst/builder/build.R:1857-1880`），新设计里任何输入都可以分段写。
+
+### 6.4 现状的问题（设计依据）
+
+本节的"读几遍、写几遍、哈希几遍"是读代码得出的，没有实测；TODO 的 S-20 用各进程的读写字节数核对，不一致时以实测为准并修改本节。
+
+**用户流程**
+
+| 问题 | 位置 |
+|---|---|
+| 一个数据集全用默认值，也要点 4 次确认：Finish Checking、Continue to Review、Continue to Build、Build；Review 是只读的独立阶段 | `inst/builder/ui/workflow.R:155-175`、`inst/builder/ui/review_stage.R:181-195` |
+| 任何编辑都让"已检查"失效（连改外观也算），然后退回配置页、重新检查、重走 Review | `inst/builder/server/foundation.R:587`、`inst/builder/server/review.R:1351-1381` |
+| 输出选项（App 还是只要数据集、初始页、端口、登录）放在 Review 之后，不在"冻结"的内容里 | `inst/builder/server/build.R:109-187` |
+| 每次 Build 都要选父目录并新建一个带随机后缀的子目录；登录账户每次重输 | `inst/builder/server/build.R:651-716,459-479` |
+| 读入是三层串行（浏览器队列、服务端队列上限为 1、单个后台进程）；预览、读入、构建共用这一个进程 | `inst/builder/server/foundation.R:29`、`inst/builder/www/builder.js:2881-3024` |
+| 可选分析只在最终 Build 时运行，分钟级的 marker 或依赖网络的富集出错要到最后才暴露 | `inst/builder/analysis.R:150-230` |
+| 预览只抽 1,000 个细胞（空间 5,000），由 Builder 自己的另一套画布代码绘制，与 Viewer 的显示可能不一致 | `inst/builder/preview.R:12-13`、`inst/builder/www/builder-spatial-canvas.js` |
+| 从缓存打开的数据集不能编辑，要先读回源文件 | `inst/builder/ui/project.R:845-924` |
+| 保存基本靠手动：自动保存只在新增数据集时触发，改配置不触发 | `inst/builder/server/project.R:3218-3259` |
+
+**内部管线**（以一个 5 GB 的 Seurat 文件生成 App 为例）
+
+| 问题 | 位置 |
+|---|---|
+| 源文件读两遍：读入一遍，原样拷成快照又一遍（多写 5 GB） | `inst/builder/adapters.R:1627` |
+| h5ad 为了算身份做一次整文件 MD5 | `inst/builder/adapters.R:413` |
+| 所有输入最后都转成 Seurat 对象。实测 Allen 数据打开约 1,300 秒，约九成在这一步，源文件本身 69 秒读完 | `inst/builder/io.R:1926-1946`；实测记录在 `catch\h5ad-stream-profile` |
+| 产物写两遍（先写临时目录，再拷进 App，然后删掉临时那份）、完整哈希三遍、读回一到两遍 | `inst/builder/build.R:2018-2085`、`R/createShinyApp.R:3317-3372`、`inst/builder/app_bundle/request.R:232-543`、`inst/builder/app_bundle/build.R:184` |
+| 进程至少七种：界面、数据进程、两个协调进程、两个任务池、Project 的写入与拷贝常驻进程；流式时另有工作进程 | `inst/builder/worker.R:1164`、`inst/builder/server/imports.R:1694-1730`、`inst/builder/async.R`、`inst/builder/project.R:8168-8466` |
+| 进程间协议约 950 行，靠 epoch、token、generation、ack 防过期结果 | `inst/builder/worker.R:132-956` |
+| Builder 的代码不在包的命名空间里，而是运行时逐个文件加载；为此维护多份文件清单、一套字节码缓存，并在每次构建时核对约 250 个文件的哈希 | `inst/builder/app.R:815-860`、`R/builder_bytecode.R`、`inst/builder/coordinator.R:43-160` |
+| `publish.R` 2,969 行，发布主流程约占一成，其余是崩溃恢复、锁和 Windows 路径处理 | `inst/builder/publish.R:2429-2745` |
+| Project 两个文件共 14,212 行。缓存的是整份产物，只能整份复用；另有一套只在内存里的复用机制，两套并存 | `inst/builder/project.R`、`inst/builder/server/project.R`、`inst/builder/plan/freeze.R:1237-1382` |
+| 打开 Project 后的缓存构建是另起进程把整个构建重跑一遍 | `inst/builder/project.R:6270-6307` |
+| 计划可以序列化，但没有对外的无界面执行入口 | `tests/testthat/helper-extra-label-roundtrip.R:59-80` |
+| 浏览器和服务器各存一份导入队列和活动状态，靠 nonce、编号映射和握手消息对账 | `inst/builder/server/foundation.R:34-234`、`inst/builder/www/builder.js:37-44` |
+
+**缺陷分布**：2026-10-01 以来触及 Builder 的 fix 提交 95 个，按标题归类（方案作者的归类，未逐个看改动）：Project 18、后台进程与运行时加载 14、读入与格式识别 12、界面与文案 11、检查与默认值推断 10、发布与输出目录 10、与 `.crb` 及附属文件耦合 7、其余 13。前四类里的"Project、进程、发布、产物格式"合计 49 个，约占一半，都落在机器本身而不是数据处理上。
+
+### 6.5 配方
+
+配方是一份 JSON，记录用户的全部选择。结构（版本 1）：
+
+```json
+{
+  "recipe": 1,
+  "name": "my project",
+  "datasets": [
+    {
+      "id": "d01",
+      "name": "PBMC",
+      "source": {"kind": "file", "path": "D:/data/pbmc.rds", "format": "seurat_rds",
+                 "identity": {"bytes": 5368709120, "mtime": "2026-11-02T08:11:09Z", "file_id": "…"}},
+      "expression": {"assay": "RNA", "layer": "data"},
+      "organism": "hg",
+      "meta": {"exclude": [], "rename": {}, "groups": ["seurat_clusters", "sample"],
+               "main_group": "seurat_clusters", "colors": {}, "roles": {"nUMI": "nCount_RNA"}},
+      "projections": {"exclude": ["pca"], "default": "umap"},
+      "spatial": {},
+      "analyses": {"percent_mt_ribo": true, "most_expressed": true,
+                   "markers": {"mode": "none"}, "pathways": false},
+      "attachments": {"tables": [], "images": []},
+      "appearance": {},
+      "acknowledged": []
+    }
+  ],
+  "output": {"dir": "D:/out", "name": "pbmc_viewer", "kind": "app",
+             "initial_dataset": "d01", "initial_page": "projection",
+             "welcome": null, "host": "127.0.0.1", "port": 8080,
+             "upload_ui": false, "login": false}
+}
+```
+
+规则：
+
+- 只有普通数据。不得包含密码、运行时状态、从源数据推出来的信息（细胞数、列的取值等，那些在暂存数据集的清单里）。
+- 每个可配置项都有默认值的来源：由暂存数据集的清单按固定规则推出（现有规则在 `inst/builder/inspect.R`、`inst/builder/recommend.R`、`inst/builder/plan/defaults.R`，取用）。配方里只记录用户**改过**的和默认值算出后固定下来的选择。
+- 源的身份用文件的字节数、修改时间和文件编号，**不做整文件哈希**。身份变了，这个数据集标为"源文件已变化"，由用户决定重新读入。
+- 配方有版本号。读到其他版本直接报错，没有迁移代码。
+- 配方的校验是一个纯函数：`(配方, 各数据集的暂存清单) → 问题列表`。每个问题有稳定的编号、级别（阻塞或提醒）、所属的数据集和字段。
+
+### 6.6 步骤、缓存与复用
+
+每个数据集的构建是下面这些步骤。每一步的结果是若干 CNX 资源，放在缓存里，以这一步的**输入键**命名。
+
+| 步骤 | 做什么 | 输入键由什么决定 | 代价 |
+|---|---|---|---|
+| `probe` | 读文件头：格式、细胞数、基因数、有哪些 assay 和 layer、元数据列名 | 源的身份 | 秒级 |
+| `ingest` | 写出细胞名、**全部**元数据列、**全部**降维坐标、空间坐标与图片、轨迹、免疫、HLA、Trekker 等源里自带的内容 | 源的身份、适配器版本 | 秒到分钟 |
+| `expression` | 写表达块、基因索引、当时已知分组列的分组统计 | 源的身份、assay、layer、分块参数 | 最贵 |
+| `groupstats` | 为之后新增的分组列算分组统计（读表达块） | `expression` 的键、该列内容的哈希 | 中 |
+| `analysis:<名>` | marker、富集、线粒体与核糖体比例、最高表达基因 | 所依赖步骤的键、分析参数 | marker 分钟级 |
+| `attach` | 用户另外提供的表、marker 文件、图片 | 文件身份、导入参数 | 秒级 |
+| `assemble` | 按配方挑选和改名资源，写清单，得到 `.cnx` | 以上各键加配方里与该数据集有关的全部字段 | 秒级 |
+| `package` | 写 App 的 `config.json`，放入各数据集目录，发布 | 各数据集的指纹加输出选项 | 秒级 |
+
+规则：
+
+- `ingest` 写出的是"暂存数据集"：源里有的全部内容，不做取舍。取舍（排除哪些列、改什么名、用什么颜色、默认投影）只在 `assemble` 时按配方进行。所以**改名、改颜色、换默认投影、排除一列，只重跑 `assemble`**，不碰源文件，也不重写任何数组。
+- 缓存目录：`<缓存>/res/<输入键>/` 下是资源文件和一份资源描述。有 Project 时缓存在 Project 目录里，否则在会话的临时目录里。缓存可以随时整个删掉，代价只是重算。
+- `assemble` 把缓存里的资源放进数据集目录时，同一个卷上用硬链接（文件系统支持时用写时复制），否则拷贝。资源写成后不可修改，链接是安全的。
+- 输入键相同就不重算。结果按键登记，所以同一步被请求两次、或结果在配方改掉之后才回来，都不需要特殊处理：没人再引用的键留在缓存里，由清理逻辑回收（保留当前配方引用的全部键和最近用过的若干个；可设容量上限）。
+- **提前计算**：`ingest` 完成后，`expression` 立刻在后台开始（assay 和 layer 取默认值）；分析在用户勾选后立刻开始。用户改了 assay 或 layer，就取消正在跑的那一步并按新键重跑。磁盘空间不足时不提前算，等用户点构建。
+- 分析步骤的输入是暂存数据集（表达块加分组列），不是源对象。需要 Seurat 对象的分析函数在步骤内部临时组装一个最小的对象，用完即弃。结果必须与数值参考一致。
+
+效果：
+
+| 操作 | 重跑的步骤 |
+|---|---|
+| 改数据集名、列名、颜色、默认投影、外观、作者预设 | `assemble` |
+| 新增一个分组列 | `groupstats`（该列）、`assemble` |
+| 勾选 marker 分析 | `analysis:markers`、`assemble` |
+| 换 assay 或 layer | `expression`、依赖它的分析、`assemble` |
+| 源文件变了 | 全部 |
+| 什么都没改再点一次构建 | 无（指纹相同，直接复用上次的数据集目录） |
+
+### 6.7 发布与 App 的布局
+
+`createShinyApp()` 和 Builder 的"生成 App"产物相同：
+
+```
+<输出目录>/<名字>/
+  app.R               固定的几行，调用包里的入口
+  config.json         数据集列表、初始数据集、初始页、欢迎语、界面选项
+  datasets/<名字>.cnx/
+  auth/               登录数据库（启用登录时）
+  viewer-auth.env     口令的环境变量文件（启用登录时）
+```
+
+只要数据集、不要 App 时，产物是 `<输出目录>/<名字>.cnx/`（多个数据集就是多个目录）。
+
+- 没有 `private-data/`、`spatial-assets/`、`extdata/`、`cerebro_config.rds`。
+- 现状把整份 Viewer 源码拷进 App（`R/createShinyApp.R:3320`）。新设计默认不拷贝，`app.R` 调用已安装的包；是否有必须拷贝的理由由 TODO 的 S-14 查清。
+- **输出位置记在配方里**，选一次即可。再次构建默认写到同一个位置。
+- **发布步骤**：在目标旁边的临时目录里组装好 → manifest 级校验 → 把现有的目标改名为 `<名字>.previous`（删除更早的 `.previous`）→ 把临时目录改名为目标。启动时如果发现目标不存在而 `.previous` 存在，说明上次在两次改名之间中断了，把 `.previous` 改回来。没有日志文件、控制目录和多阶段恢复状态机。
+- 输出位置被另一个正在运行的构建占用时（目标旁边有带进程号的临时目录且进程还活着），拒绝并说明。
+- Windows 的长路径在选定输出位置时预检一次（数据集内部的路径长度有上限，见第 4.1 节，所以可以直接算出最长路径）。
+- 启用登录时，账户在本次 Builder 会话的内存里保留到关闭为止，同一会话里重新构建不必重输；密码不写进配方和 Project。重新构建到同一位置且账户没有变化时，沿用上次的登录数据库。
+
+### 6.8 源适配器
+
+引擎通过一个统一的接口读源数据，**不再把所有输入转成 Seurat 对象，也不再拷快照**。
+
+```r
+src <- eng_source(path_or_object, format = NULL)
+src$probe()                 # 文件头信息，不读矩阵
+src$cell_names()
+src$meta()                  # 全部元数据列
+src$embeddings()            # 全部降维坐标
+src$layers()                # 可用的 assay 和 layer
+src$expression(assay, layer)   # 内存里的稀疏矩阵，或一个流式源
+src$spatial(); src$trajectories(); src$immune(); src$hla(); src$trekker(); src$extra()
+```
+
+| 适配器 | 底下用什么 |
+|---|---|
+| Seurat（rds、qs2，或内存里的对象） | 现有的 `R/seurat_utils.R`、`R/export_builders.R` 里取字段的函数 |
+| SingleCellExperiment | 现有 `exportFromSCE` 路径里取字段的函数 |
+| h5ad、h5mu | 现有的 `readH5adAsSCE()`（大文件用它的只读元数据方式）得到 SCE，再走 SCE 适配器；表达矩阵用流式源。**不经过 `convertSCEToSeurat()`** |
+| SpatialData | 现有的 `readSpatialDataAsSCE()`，同上 |
+
+- 适配器只负责"把源里的东西取出来"。规范化（缺失值、level 顺序、坐标系、类型）在 CNX 写入器里。
+- `ingest` 和 `expression` 做完后，工作进程就可以丢掉源对象。之后不再需要源，除非用户换 assay 或 layer，那时重新打开源文件（先核对身份）。
+- 浏览器上传的文件先落在会话的上传目录；有 Project 时移进 Project 的 `sources/`。本地选的文件只记路径，不拷贝。
+
+### 6.9 进程模型与任务
+
+只有两种进程：
+
+| 进程 | 做什么 |
+|---|---|
+| 界面进程（Shiny） | 编辑配方、算问题列表、调度任务、manifest 级校验、发布时的改名。不碰大数据 |
+| 工作进程（一组，mirai 常驻） | 执行第 6.6 节的步骤 |
+
+- 工作进程数默认 2，可配置。同时进行的 `ingest` 和 `expression` 受内存预算限制（沿用现有按物理内存四分之一估算的做法）：预计放不下就排队。
+- **任务**就是"（步骤，数据集，输入键）"。调度规则：用户正在等的优先（当前数据集的 `ingest`、用户点了构建后缺的步骤），提前计算的靠后。
+- 任务结果按输入键登记。工作进程崩溃后，重新排队那些键仍被当前配方引用的任务，没有别的恢复逻辑。
+- 进度：每个任务写一个进度文件（已完成的部分、总量、当前在做什么），界面进程定时读。取消：写一个取消标记，步骤在检查点退出。
+- **没有**协调进程、写入进程、拷贝进程、单独的发布进程，也没有 epoch、token、generation、ack。
+- Builder 和引擎的代码都在包的命名空间里（`R/eng_*.R`、`R/bapp_*.R`），工作进程加载的就是已安装的包。所以没有运行时文件清单、没有字节码缓存、没有文件身份核对。
+
+### 6.10 Project
+
+Project 是一个目录：
+
+```
+<project>/
+  recipe.json          配方
+  recipe.json.bak      上一次成功写入的配方
+  cache/               第 6.6 节的缓存；可以整个删掉
+  sources/             浏览器上传的源文件，和用户明确要求"收进项目"的源文件
+  attachments/         用户提供的表、marker 文件、图片
+  .lock                写锁：进程号、主机名、时间
+```
+
+- **自动保存**：配方每次变化后去抖 1 秒写盘。写法是先写临时文件再改名，改名前把当前文件改名为 `.bak`。配方很小，写入是毫秒级，在界面进程里同步完成。没有"未保存的修改"这个状态。
+- 没有 Project 时，Builder 照常工作：配方在内存里，缓存在会话临时目录里。"保存为 Project"就是选一个目录，写出配方，并把缓存移过去。
+- **打开 Project**：读配方 → 缓存里有各数据集的暂存资源，就立刻可以配置和构建，不读源文件；缓存缺失且源文件在，后台重新 `ingest`；缓存和源文件都不在，标为"需要重新关联源文件"。没有逐个数据集选择"复用、继续、重读、重新关联、跳过、移除"的对话框。
+- **锁**：打开时建 `.lock`。发现已有锁且对应进程还活着，就以只读方式打开并说明。进程已死的锁直接接管。
+- **源文件默认只引用，不拷贝**。要一个能整体搬走的目录时，用"把源文件收进项目"这个明确的操作，普通拷贝到 `sources/` 并把配方里的路径改成相对路径。
+- 取消的东西：按内容寻址的源文件仓库、配置的分文件存储、产物的代际目录、后台写入时的编辑合并、多轮完整性校验、剪枝的宽限规则、写入与拷贝常驻进程、"先构建后建 Project"的收养路径。
+
+### 6.11 Builder 的界面流程
+
+下面的布局是起点。实现时发现更简单或更快的页面形态，直接改并更新本节（第 3.3 节）。不变的是本节的规则：没有门控阶段、校验持续进行、状态以服务器的配方为准。
+
+**一个工作区，不分带门控的阶段。**
+
+```
+┌ 数据集栏 ─┬ 当前数据集 ──────────────────────┬ 输出 ─────────┐
+│ PBMC   ● │ 必须确认的（有问题时才展开）      │ 位置、名字     │
+│ Brain  ◐ │ 分组与颜色        [实时预览]      │ App 或只要数据集│
+│ + 添加    │ 投影、空间对齐                    │ 初始页、登录…  │
+│          │ 可选分析（状态：排队/运行/完成）  │ 将要构建的内容 │
+│          │ 附加材料、外观                    │（只读摘要）    │
+├──────────┴──────────────────────────────────┴───────────────┤
+│ 状态条：2 项需要处理 · 后台：正在写表达矩阵 63%     [构建]    │
+└──────────────────────────────────────────────────────────────┘
+```
+
+- **没有"检查"标记，没有 Review 阶段。** 校验是持续自动进行的：配方或暂存清单一变，问题列表就重算。状态条显示阻塞问题的数量，点它跳到第一个。没有阻塞问题时"构建"可用。
+- 需要用户明确知情的事（例如"物种无法识别，线粒体比例不会计算"）是一条提醒，用户点"知道了"后把它的编号记进配方的 `acknowledged`。只有它所依据的事实变了，才会再次出现。编辑别的东西不影响它。
+- 原来 Review 页的内容变成输出栏里的只读摘要，随配方实时更新，不是一个要"进入"和"退出"的阶段。
+- 输出选项从一开始就在配方里，随时可改。
+- **添加数据集**：选文件后数据集立刻出现在栏里，状态依次为：读取文件头、读入内容（可配置之前）、可配置（表达矩阵在后台写）、就绪。多个文件并行读入，受工作进程数和内存预算限制。排队只存在于服务端。
+- **默认值**：`ingest` 完成后按规则自动填好。物种自动识别；识别不出时不阻塞，只有勾选了依赖物种的分析才要求选择。
+- **预览**：直接用 Viewer 的渲染模块画暂存数据集的真实数据（全部细胞，不抽样），和最终 Viewer 里看到的一致。改分组、改颜色时预览在浏览器里即时更新，不经工作进程。
+- **空间对齐**：在浏览器里用同一个渲染模块编辑，结果是配方里的一组变换参数。服务端只保存参数。
+- **可选分析**：勾选后立刻在后台开始，状态和错误显示在该数据集的页面上，不等到构建时才暴露。
+- **构建**：点"构建"后，等尚未完成的步骤跑完，然后 `assemble`、`package`、发布。提前计算都已完成时，这一步是秒级的。第一次构建前若没选过输出位置，这时选一次。
+- **构建完**：打开 App、打开所在目录、复制路径、复制报告。
+
+一个 Seurat 文件、全部用默认值的最短路径：添加文件（1 次点击加一次系统对话框）→ 等读入 → 构建（1 次点击；第一次加一次选目录的对话框）→ 打开 App（1 次点击）。共 3 次点击。现状是 6 次以上。
+
+数据集栏上的状态只有这些：排队、读取文件头、读入内容、可配置（后台在算）、就绪、有阻塞问题、出错、源文件已变化、需要重新关联源文件。
+
+### 6.12 Builder 的前端
+
+- Builder 的前端与 Viewer 在同一个 `srcts/` 工程里，是第二个打包入口。共用 `protocol`、`store`、`render`、`interact`、`layout`、`ui`、`charts` 模块。
+- Builder 自己的模块：`recipe`（配方的类型、修改函数、与服务器的同步）、`issues`（问题列表的显示）、`jobs`（任务进度的显示）、`builder-pages`（各配置面板）。
+- **配方的归属**：权威副本在服务器（它要落盘，要驱动任务）。浏览器的每次编辑是一条"修改"消息（哪个字段改成什么），服务器应用后把新配方的版本号和问题列表发回。浏览器不自己维护第二份队列或活动状态；按钮是否可用由服务器发回的问题列表和任务状态直接决定。
+- Builder 的自定义消息只有四种：`bld_edit`（浏览器→服务器，一条修改）、`bld_state`（服务器→浏览器，配方版本、问题列表、各数据集状态）、`bld_jobs`（服务器→浏览器，任务进度，去抖）、`bld_action`（浏览器→服务器，添加文件、构建、取消、打开 App 等动作）。暂存数据集的数组走 HTTP 静态文件，与 Viewer 相同。
+
+### 6.13 信任模型
+
+现有实现里有大量"父进程不信任子进程、再算一遍"的校验，但没有成文的威胁模型。新设计明确如下：
+
+| 场景 | 约定 |
+|---|---|
+| 本地使用（默认） | Builder 以用户自己的权限处理用户自己的文件。工作进程与界面进程隔离是为了**稳定**（崩溃、内存），不是安全边界 |
+| 公开演示（现有的"只用示例数据"模式，`inst/builder/app.R:238-284`） | 不接受上传，不访问服务器上的任意目录，限制同时使用的人数。这个模式保留 |
+
+无论哪种场景都保留的防护：
+
+- 页面和会话需要本次启动的访问令牌（现有 `inst/builder/access.R` 的功能）。
+- 写出只发生在三个地方：用户选的输出位置、Project 目录、会话临时目录。路径规范化后必须在这三处之内；不跟随指向外面的符号链接。
+- 密码不落盘到配方和 Project；登录数据库和口令文件的权限按现状设置。
+- 发布前由界面进程对产物做 manifest 级校验（它直接看磁盘上的文件，不采信工作进程的报告）。公开演示模式下做 `full` 级校验。
+- 上传大小上限保留。
+
+如果以后要把 Builder 作为多人共用、接受任意上传的托管服务，需要另行设计隔离，本规格不覆盖。
+
+### 6.14 无界面入口
+
+```r
+buildCerebro(recipe, cache = NULL, workers = 1L, progress = interactive())
+```
+
+- `recipe` 是配方（列表，或 JSON 文件的路径）。
+- 执行与 Builder 完全相同的步骤，返回每个数据集的指纹、路径和一份构建报告。
+- `cache = NULL` 时用临时目录，结束后删除。
+- 这是引擎测试、命令行批处理和 Builder 端到端测试的共同入口。Builder 的"构建"按钮做的事情，必须能用 Project 里的 `recipe.json` 调这个函数复现出逐字节相同的产物。
+
+---
+
+## 7. Viewer 服务端（R）
+
+代码全部在包的命名空间里，文件名前缀 `R/vapp_`（决定 21）。`inst/` 下只有静态文件。
+
+### 7.1 状态
+
+| 层级 | 保存什么 |
+|---|---|
+| 进程级，按指纹 | 数据集句柄（清单、已读入的表）；派生量缓存 |
+| 会话级 | 登录身份；统计页的 Shiny 输入 |
+| 不存在 | 任何关于"浏览器画了什么、收到了什么、控件现在是什么值"的信息 |
+
+### 7.2 数据服务
+
+1. **提供目录**：把每个可用数据集的目录和派生量缓存目录注册成 httpuv 静态路径。响应头：`Cache-Control: public, max-age=31536000, immutable`（登录模式下用 `private`）；不压缩。机制参照 `inst/viewer/core/shared_resources.R:93-110` 和 `inst/viewer/core/early_server.R:107-114`。
+2. **告知浏览器**：
+   - 无登录：数据集列表直接写进页面 HTML（一段内联的 JSON），并为默认数据集的清单加 `<link rel="preload">`。浏览器不等 websocket 就开始取数。
+   - 有登录：会话建立后经 `cnx_datasets` 消息下发，静态路径的前缀里带一段会话令牌，会话结束时注销。
+3. **算派生量**：见第 9.3 节。请求进队列，每个事件循环回合只处理一个，同一个 key 只算一次。
+
+### 7.3 统计页模块
+
+- 每页一个 `moduleServer`，签名统一：`function(id, dataset, selection, palette)`。
+  - `dataset`：返回数据集句柄的 reactive。
+  - `selection`：返回当前选区（行号向量和它的哈希）的 reactive。
+  - `palette`：返回浏览器当前配色的 reactive。
+- 每页三个文件：`R/vapp_<页>_ui.R`（静态界面）、`R/vapp_<页>_server.R`（接线）、`R/vapp_<页>_compute.R`（不依赖 Shiny 的纯函数）。
+- 控件是静态的；选项随数据集变化时用 `update*` 填充。不得用 `renderUI` 生成输入控件。
+- 贵的计算用 `bindCache`，键为（指纹、参数、选区哈希）。预计超过 1 秒的用 `ExtendedTask` 加 mirai。
+- 表格用 DT 的服务端分页。图沿用 `cerebro-charts`（移植为前端模块，TODO C-06）和 plotly（仅免疫组库和附加材料）。
+- 计算函数从旧代码取用时，原样搬进对应的 `_compute.R` 并带上它的单元测试；不改算法。
+
+### 7.4 登录与部署
+
+| 场景 | 做法 |
+|---|---|
+| 本地 `launchCerebro()` | 无登录；可带一次性网址令牌（现有 `R/viewer_access.R` 的功能保留） |
+| `createShinyApp(auth=)` | 继续用 shinymanager |
+| Shiny Server、Posit Connect、shinyapps.io | websocket 上只有 JSON；静态路径在这些环境下是否可用，由 TODO 的 S-12 验证。不可用时的后备方案是经 R 的处理函数发文件（占主线程），只在验证失败时实现 |
+
+---
+
+## 8. Viewer 浏览器端
+
+### 8.1 工具链
+
+- TypeScript 严格模式，ES 模块，esbuild 打包，vitest 做单元测试，eslint 守规则。
+- 源码在 `srcts/`，产物在 `inst/web/dist/` 并提交进仓库。用户安装包不需要 node。CI 重新构建并核对产物与提交的一致。
+- 两个打包入口：`viewer` 和 `builder`（第 6.12 节）。共用的模块由打包工具拆成共享块，两个应用加载同一份。
+- 界面层用 Preact 加 signals，只在 `ui` 和 `pages` 里用。
+- 浏览器基线：必须有 WebGL2。
+
+### 8.2 模块（依赖只能从上往下）
+
+| 模块 | 职责 | 不得做的事 |
+|---|---|---|
+| `protocol` | 清单、资源描述、控制消息的类型；二进制解码（类型化数组、gzip、差分） | 发请求 |
+| `store` | `get(key): Promise`；取数、后台线程解码、按字节数淘汰、出错可重试 | 了解页面或视图 |
+| `dataset` | 数据集目录、当前数据集、清单、资源网址的拼接 | 持有视图状态 |
+| `state` | 视图状态的类型、修改函数、序列化与还原 | 取数 |
+| `derive` | 可见掩码、绘制顺序、色域、图例计数、选区统计；按输入对象身份记忆化 | 修改输入 |
+| `render` | WebGL2：点、底图、边界、分子点、覆盖层的合成 | 读状态对象以外的全局变量 |
+| `interact` | 相机、悬停命中、套索、框选 | 直接改 DOM |
+| `layout` | 面板排布、网格、分面 | |
+| `charts` | 统计图（由 `cerebro-charts.js` 移植） | |
+| `ui` | 控件、图例、卡片、表格、抽屉 | 取数、碰 WebGL |
+| `pages` | 每个散点页的组装 | |
+| `bridge` | 与 Shiny 的全部往来 | |
+
+只有 `bridge` 可以调用 `Shiny.*`。只有 `store` 可以调用 `fetch`。只有 `render` 可以碰 WebGL。
+
+### 8.3 状态模型
+
+- **资源**不可变，到手后不再修改；"版本"就是 key。
+- **视图状态**：每页每数据集一个对象，修改即换新对象。结构：
+
+```ts
+type ViewState = {
+  v: 1
+  dataset: string            // 指纹
+  page: string
+  panels: PanelState[]       // 每个面板：space（投影或 section）、colorBy、camera
+  filters: Filter[]          // 分类或数值过滤
+  hidden: Record<string, number[]>   // 列名 → 隐藏的 level 序号
+  selection: Selection | null        // 行号位图
+  appearance: { pointSize: number; opacity: number; pct: number; ... }
+  palette: Record<string, string[]>  // 用户改过的颜色
+}
+```
+
+- **未加载就是未决的 Promise**。渲染由状态算出需要的 key，到了的画，没到的显示骨架。不得有占位值和"是否已请求"的标志。
+- **选区是行号位图**。细胞名只在导出和详情卡片时取。
+- **迟到的响应无害**：它只是往 `store` 填了一个 key。不得有序号、令牌、"是否过期"的判断。
+- **派生量按输入对象的身份记忆化**。不得手拼缓存键。
+
+### 8.4 渲染
+
+- 整页一块 WebGL2 画布，固定在视口上；每个面板是它上面的一个视口加裁剪区域。文字、图例、坐标轴是叠在上面的 DOM。
+- 每个"空间"（一个投影或一个 section）的坐标上传一次，所有显示它的面板共用。
+- 着色不重传坐标：
+
+| 着色方式 | 每点属性 | 查表 |
+|---|---|---|
+| 分类列 | 编码（u8 / u16） | 调色板纹理；改颜色、隐藏某组只更新这张小纹理 |
+| 数值列、单基因 | 值（f32） | 色带纹理加范围 uniform；改色标范围只改 uniform |
+| RGB 三基因 | 三个值 | 在着色器里按各通道最大值归一 |
+
+- 可见性和选区：每点一个字节的标志缓冲。
+- 显示比例：每个细胞有一个固定的随机序号（由数据集指纹做种子，在浏览器里生成一次），着色器丢弃序号超过比例的点。拖动滑块不重传任何缓冲。
+- 绘制顺序：索引缓冲，沿用现有做法（`inst/viewer/www/cell_points_gpu.js:132-194`）。
+- 三维投影：正交投影加轨道相机（沿用现状的选择，`inst/viewer/www/cell_views.js:1479`）。
+- 底图：作为纹理在同一个上下文里画，仿射变换是 uniform。按面板在屏幕上的像素大小选图片层。
+- 用户临时的旋转、翻转是 uniform，不经 R。
+- 只重画脏的面板；所有重画合并到一个动画帧里。
+
+### 8.5 后台线程
+
+`store` 维护一个小的 Web Worker 池（数量为逻辑核数减一，上限 4）。在线程里做：取数、gzip 解压（`DecompressionStream`）、差分还原、稀疏转稠密、套索的点在多边形内判断、悬停用的网格索引。数组用转移（transfer）交回主线程，不拷贝。
+
+### 8.6 由状态模型直接得到的功能
+
+- 分享链接、保存视图、切回页面恢复：都是"序列化和还原视图状态"，同一段代码。
+- 联动视图：多个面板共用同一个选区和过滤对象。
+- 切换数据集：浏览器选定后直接取数出图，不等 R。
+- 选中细胞表：浏览器按需取各列，虚拟滚动显示；导出大表经派生量请求由 R 生成文件。
+
+### 8.7 没有图形硬件时
+
+| 情况 | 行为 |
+|---|---|
+| 有集显或独显 | 正常 |
+| 浏览器用 CPU 模拟 WebGL2 | 同一套代码；检测到后自动限制同时画的点数并提示 |
+| 建不出 WebGL2 | 散点页显示说明；统计页照常可用 |
+
+这里的 GPU 指开浏览器的机器，与跑 R 的服务器无关。
+
+---
+
+## 9. 协议
+
+### 9.1 通道
+
+| 方向 | 名称 | 通道 | 内容 |
+|---|---|---|---|
+| 浏览器→服务器 | `GET <前缀>/<指纹>/<资源路径>` | HTTP | 数据集里的文件 |
+| 浏览器→服务器 | `GET <前缀>/derived/<指纹>/<键的哈希>.<扩展名>` | HTTP | 已算好的派生量 |
+| R→浏览器 | `cnx_datasets` | websocket | `[{key, label, fingerprint, base_url}]` |
+| 浏览器→R | `cnx_derive` | websocket | `{rid, fingerprint, kind, params}` |
+| R→浏览器 | `cnx_derived` | websocket | `{rid, res}` 或 `{rid, error}`；`res` 是资源描述加网址 |
+| 浏览器→R | `cnx_view`（Shiny 输入） | websocket | `{page, fingerprint, selection, palette}`，只供统计页读取 |
+
+全部是 JSON。此外只有统计页自己的 Shiny 输入输出。**不得新增其他自定义消息**；确有需要时先修改本节。
+
+### 9.2 选区的编码
+
+```json
+{"n": 1234, "enc": "rows", "data": "<base64 的 u32 数组>", "hash": "…"}
+{"n": 400000, "enc": "bits", "data": "<base64 的位图>", "hash": "…"}
+```
+
+选中的细胞数少于总数的 1/32 时用 `rows`，否则用 `bits`。`hash` 是内容的哈希，供 R 端做缓存键。发送前去抖 150 毫秒。
+
+### 9.3 派生量
+
+| `kind` | 参数 | 结果 | 为什么要 R 算 |
+|---|---|---|---|
+| `expr_mean` | 特征空间、基因名数组（10 个及以上） | 长度为细胞数的 f32 数组 | 基因多时浏览器要下载太多块；R 在本地磁盘读 |
+| `selection_table` | 选区、列名数组、格式（csv 或 xlsx） | 文件下载地址 | 大表导出 |
+| `morans_i` | section、基因 | 一个数 | 现有的统计（`inst/viewer/spatial/out_morans_i.R`） |
+
+- 9 个及以下基因的均值在浏览器里算（阈值沿用现状）。
+- 派生量的 key = `指纹 / kind / 规范化参数的哈希`。会话、控件值、颜色不进 key。
+- 结果写进缓存目录，用与数据集相同的方式提供；浏览器拿到描述后走普通的 `store.get`。
+- 新增 `kind` 必须同时满足：浏览器做不了或明显更慢；结果只依赖（指纹、参数）。
+
+### 9.4 错误
+
+资源或派生量失败时，对应的 Promise 被拒绝，该面板显示错误和"重试"。不得有"换一条通道重发"的回退。
+
+---
+
+## 10. 性能设计
+
+### 10.1 格式层
+
+| 编号 | 机制 | 解决什么 |
+|---|---|---|
+| P-F1 | 数组是原始小端类型化数组，不压缩 | 浏览器拿到就是可用的缓冲，不解析、不拷贝；可直接上传显卡 |
+| P-F2 | 分类列用最窄的整数类型 | 传输和显存 |
+| P-F3 | 表达按基因存稀疏块，行号差分加 gzip | 单基因着色只取一块；磁盘体积 |
+| P-F4 | 基因索引预存每个基因的最大值、均值、非零数 | 色标和基因柱图不读数据 |
+| P-F5 | 分组均值和表达比例存成稠密矩阵 | 最高表达基因、按组统计不读表达矩阵 |
+| P-F6 | 图片存原文件字节加缩小层 | 导出不重新编码；网格先显示小图 |
+| P-F7 | 网址带指纹，响应头声明不可变 | 二次打开直接用浏览器缓存，不发请求 |
+| P-F8 | 每个 section 是独立资源 | 网格按可见性决定先取谁 |
+| P-F9 | 细胞名单独成文件且压缩 | 不用就不取 |
+
+### 10.2 构建层
+
+| 编号 | 机制 | 解决什么 |
+|---|---|---|
+| P-B1 | 写入器逐类资源落盘，不组装完整对象 | 峰值内存 |
+| P-B2 | 表达矩阵统一走"按预算分段"的算法 | 任何输入都能分段写；两条路径产物一致 |
+| P-B3 | 源文件只读一遍，同时写块、算基因统计、算分组统计 | 读源文件是最贵的一步（`R/h5ad_stream.R:16-21`） |
+| P-B4 | 块的压缩并行 | 写出时间 |
+| P-B5 | 写的同时算字节数和 MD5 | 不读回 |
+| P-B6 | 校验只核对清单 | 现状是把产物读回内存逐项比对，并完整哈希三遍 |
+| P-B7 | 步骤按输入键缓存；取舍和改名只在组装时做 | 改配置后只重跑受影响的步骤，多数编辑只重跑组装 |
+| P-B8 | 图片原样拷贝 | 44 张图重新解码 2.13 秒，对比只算 MD5 0.06 秒（`inst/builder/build.R:2164-2167`） |
+| P-B9 | 没有整对象的序列化 | qs2 写大对象的时间和内存 |
+| P-B10 | 不拷源文件快照；源的身份用字节数、修改时间、文件编号 | 少读一遍、少写一遍源文件；没有整文件哈希 |
+| P-B11 | 不把所有输入转成 Seurat 对象 | 大 h5ad 的打开时间（现状约九成花在这一步） |
+| P-B12 | 提前计算：读入后立刻在后台写表达矩阵，分析一勾选就开始 | 用户配置的时间不浪费；点构建后只剩组装 |
+| P-B13 | 组装用硬链接把缓存里的资源放进数据集（同卷时） | 产物字节只写一遍 |
+| P-B14 | 多个数据集并行读入，受内存预算限制 | 多数据集项目的总时间 |
+| P-B15 | 预览在浏览器里画暂存数据集；改分组和颜色不经工作进程 | 配置时的响应 |
+| P-B16 | 代码在包的命名空间里，工作进程加载已安装的包 | 没有每次构建核对约 250 个文件哈希，没有字节码缓存 |
+| P-B17 | 配方自动保存是一个小文件的写入 | 现状保存要拷源文件和产物 |
+
+### 10.3 服务端
+
+| 编号 | 机制 | 解决什么 |
+|---|---|---|
+| P-S1 | 数组由 httpuv 的 I/O 线程发送 | 一个用户取大数组不挡其他用户 |
+| P-S2 | 打开数据集只读清单 | 启动和切换数据集不解析大文件 |
+| P-S3 | 表按页按需读，一张表一个文件 | 进 Marker 页只读 marker 表 |
+| P-S4 | `bindCache` 以指纹为键，进程内跨会话共享 | 第二个用户看同一张表不重算 |
+| P-S5 | 长计算放后台进程 | 不挡主线程 |
+| P-S6 | 派生量请求每回合处理一个 | 一个用户连续请求不饿死别人 |
+| P-S7 | 无登录时数据集列表写进页面 | 首屏不等 websocket |
+
+### 10.4 浏览器
+
+| 编号 | 机制 | 解决什么 |
+|---|---|---|
+| P-C1 | 页面头里预加载清单和默认投影 | 首帧 |
+| P-C2 | 取数和解码在后台线程，数组转移不拷贝 | 主线程不卡 |
+| P-C3 | 坐标每个空间上传一次，面板共用 | 显存和切换 |
+| P-C4 | 改颜色、隐藏组、改色标只更新小纹理或 uniform | 这些操作不重传任何大缓冲 |
+| P-C5 | 显示比例用固定随机序号在着色器里筛 | 拖滑块零上传 |
+| P-C6 | 交互时只画随机序号靠前的一部分点，停下后画全 | 百万级点平移缩放的帧率 |
+| P-C7 | 只重画脏面板，合并到一个动画帧 | 多面板 |
+| P-C8 | 滚出视口的面板不画、不取数 | 大网格 |
+| P-C9 | 网格里先取可见 section 的小图和坐标 | 网格首图 |
+| P-C10 | 套索和悬停用后台线程里的网格索引 | 百万级点的命中测试 |
+| P-C11 | `store` 按字节数淘汰；表达块只保留解出的基因 | 内存 |
+| P-C12 | 切页面不销毁显卡缓冲 | 切回页面 |
+| P-C13 | 选区位图发给 R 前去抖 | 统计页不被拖动中的选区刷屏 |
+
+### 10.5 预算
+
+基线由 TODO 的 S-10、S-11、S-20 在动手前测定。预算分两类：相对旧实现的（必须满足）和绝对目标（目标值是推测，闸门 A 实测后改成硬指标或修订）。
+
+**Viewer（Windows 真 GPU，本机）**
+
+| 操作 | 预算 |
+|---|---|
+| 首帧、切数据集、切回页面、换着色列、换基因、网格首图 | 不慢于旧基线的 +5% 或 +50 毫秒（取大者） |
+| 关掉再开（浏览器缓存有效）的首帧 | 明显快于旧基线；目标：不依赖 R 的那部分在 1 秒内（推测） |
+| 改颜色、隐藏一组、拖显示比例 | 一帧内完成，不发任何请求 |
+| 换基因（块已在缓存） | 100 毫秒内（推测） |
+| 百万级点的平移缩放 | 不低于 30 帧每秒（推测） |
+| 一个会话连续取大数组时，另一个会话的统计页响应 | 不慢于空闲时的 +10% |
+
+**构建**
+
+| 操作 | 现状记录 | 预算 |
+|---|---|---|
+| 146 万细胞、23 亿个值的 h5ad，流式构建 | 构建 8.7 分钟，峰值 5.7 GB（`NEWS.md:364-374`） | 时间不慢于 +10%，峰值内存不高于现状 |
+| 10 万细胞的构建 | 11.3 秒（`NEWS.md:968-974`） | 不慢于 +10% |
+| 构建后的校验 | 读回并比对 | 降到与数据集大小基本无关（只核对清单） |
+| 只改元数据后的重建 | 复用 H5 时 7 秒（`NEWS.md:1287-1300`） | 不慢于现状 |
+| 磁盘占用 | `.crb` 加各附属文件 | 不超过现状的 1.5 倍；超过则调整块的压缩（决定 2） |
+
+**Builder 的流程**（"现状"一栏来自代码调查和以前的计时记录，S-20 重测后以重测为准）
+
+| 项目 | 现状 | 预算 |
+|---|---|---|
+| 一个 Seurat 文件、全部默认值，从启动到打开 App 的点击数 | 6 次以上，其中 4 次是确认 | 3 次，没有确认 |
+| 源文件被完整读取的遍数 | 2（读入、快照）；h5ad 另有一遍整文件 MD5 | 1 |
+| 产物字节被写入的遍数 | 2（临时目录、App 目录） | 缓存与输出在同一个卷时 1；不同卷时 2 |
+| 产物被读回内存 | 1 到 2 遍 | 0（只读清单） |
+| 产物的完整哈希 | 3 遍 | 0 遍额外的（写的时候顺带算一遍） |
+| 大 h5ad 从选好文件到可以开始配置 | 以前的记录：Allen 数据约 1,300 秒，其中源文件本身 69 秒 | 不超过只读元数据所需时间的 1.5 倍（需实测） |
+| 配置没有变化，再点一次构建 | 重跑构建，或依赖 Project 缓存 | 5 秒内（推测） |
+| 只改名字、颜色、默认投影后构建 | 复用 H5 时 7 秒（`NEWS.md:1287-1300`） | 不慢于现状，且与细胞数基本无关（需实测） |
+| 提前计算已完成时，从点构建到完成 | 无对应 | 中档数据集 10 秒内（推测） |
+| 不做任何配置，从选好文件到构建完成的总时间 | S-20 测定 | 不慢于现状 |
+| 保存 Project | 以前的记录：构建后保存 20 到 86 秒 | 配方写盘 50 毫秒内；没有其他要等的 |
+| 打开已有 Project 到可以编辑 | S-20 测定；从缓存打开的数据集要先读回源文件才能编辑 | 缓存在时 3 秒内，不读源文件（推测） |
+| 改一个分组的颜色到预览更新 | 经后台进程重新生成预览 | 一帧内，不发请求 |
+
+**规则**：每个合并请求如果触及第 10.1 至 10.4 节的机制，必须在描述里写明测了什么、数字是多少、在什么机器上测的。没测就写"未测"，不得写"应该更快"。
+
+---
+
+## 11. 测试
+
+全部从规格新写。旧 Viewer 的测试随旧 Viewer 一起删除。
+
+| 层 | 测什么 | 工具 | 位置 |
+|---|---|---|---|
+| 格式 | 写出再读回一致；清单确定性（两次写出逐字节相同）；流式与非流式产物相同；表达块解出的值等于源矩阵；校验能发现每一类损坏 | testthat | `tests/testthat/test-cnx-*.R` |
+| 导出 | 每种源对象导出后与数值参考一致 | testthat | `tests/testthat/test-export-*.R` |
+| 引擎 | 配方的校验；每个步骤的输入键（改哪个字段让哪些键变）；缓存命中；并行与取消；发布与中断恢复；`buildCerebro()` 的产物与直接导出逐字节相同 | testthat，不启动 Shiny | `tests/testthat/test-eng-*.R` |
+| 纯函数 | 统计计算、派生量函数 | testthat，不启动 Shiny | `tests/testthat/test-v2-compute-*.R` |
+| 模块 | `testServer`：给定数据集、参数、选区，断言输出 | testthat | `tests/testthat/test-v2-module-*.R` |
+| 协议 | 同一批 JSON 样本和二进制样本，R 写出、TypeScript 解码，互相核对 | testthat 加 vitest | `tests/protocol-samples/` |
+| 前端模块 | 状态、派生、布局、解码、绘制顺序 | vitest | `srcts/test/` |
+| 端到端 | 行为契约（审计报告第 7.2 节的 18 条，加每页 5 到 10 条） | Playwright | `tests/e2e/` |
+| 性能 | 第 10.5 节 | Windows 真 GPU 脚本；CI 里查传输字节数 | `tools/perf/` |
+| Builder 服务端 | `testServer`：一串 `bld_edit` 和 `bld_action` 之后，配方、问题列表、任务状态符合预期 | testthat | `tests/testthat/test-bapp-*.R` |
+| Builder 端到端 | 流程契约：最短路径、多数据集、改配置后重建、取消、打开 Project、源文件变化；点击数和文件读写遍数的断言 | Playwright 加文件访问计数 | `tests/e2e/builder/` |
+
+规则：
+
+- **不得按源码文本做断言**（读源文件再用正则匹配）。测试只能调用函数、驱动模块或驱动浏览器。
+- 端到端测试的观察点只来自只读的调试接口 `window.__cnxProbe`（每个面板的点数、数据集指纹、选中的行号、图例条目、已发出的请求列表），不得读内部变量。Builder 的对应接口是 `window.__bldProbe`（配方版本、问题列表、各数据集状态、任务列表）。
+- 旧 Builder 的 88 个测试文件不移植。其中验证数据处理结果的断言（读入后细胞数、列类型、默认值推断等）改写成引擎测试；验证旧机器（快照、协调进程、Project 清单、发布日志）的不保留。
+- 数值比较的容差：表达值和坐标按 f32 精度（相对误差 1e-6）；计数必须完全相等。
+- 测试用的小数据集由一个生成函数现造（`tests/testthat/helper-cnx.R`），另提交一个固定的小样本目录供前端测试使用。
+
+---
+
+## 12. 工程规则（动手前必读）
+
+### 12.1 仓库布局
+
+```
+R/cnx_*.R                 CNX 读写库
+R/eng_*.R                 构建引擎：配方、源适配器、步骤、缓存、任务、发布
+R/export_*.R, convert*.R  导出函数（引擎的薄入口）和取字段的现有逻辑
+R/vapp_*.R                Viewer 的 Shiny 端
+  vapp_app.R, vapp_data_service.R, vapp_derive_service.R
+  vapp_<页>_{ui,server,compute}.R
+R/bapp_*.R                Builder 的 Shiny 端
+  bapp_app.R, bapp_sync.R（配方同步，唯一发自定义消息的文件）, bapp_jobs.R, bapp_project.R
+inst/web/dist/            前端构建产物（提交）：viewer、builder 两个入口和共享块
+inst/cnx/manifest.schema.json   清单的 JSON Schema
+inst/cnx/recipe.schema.json     配方的 JSON Schema
+srcts/                    前端源码（不进 R 包，加入 .Rbuildignore）
+  src/<模块>/…
+  test/…
+tests/testthat/           R 测试
+tests/e2e/                Playwright（不进 R 包）
+tests/protocol-samples/   R 与前端共用的样本
+tools/                    规则检查、构建、计时脚本
+docs/rebuild/             本文、TODO、功能清单、行为契约
+```
+
+- 新的 R 代码**全部在 `R/` 下**，属于包的命名空间。`inst/` 下不得有新的 R 代码（生成的 App 里那个固定的 `app.R` 模板除外）。R 包的 `R/` 目录不能有子目录，所以用文件名前缀分组。
+- 旧的 `inst/viewer/` 和 `inst/builder/` 在发布前原样保留，发布时删除，不改名、不搬迁。
+
+### 12.2 分支与提交
+
+- 集成分支 `rebuild/main`，从当时的主线拉出，定期把主线合进来。所有工作以小的合并请求进入集成分支，一个任务一个分支，命名 `rebuild/<任务编号>-<主题>`。
+- 不向上游仓库推送集成分支或开合并请求，除非项目所有者明确要求。
+- 提交信息沿用仓库现有风格：英文，`类型(范围): 描述`。**不加任何 AI 署名、共同作者或"由某某生成"的字样。**
+- 每次推送前对 R 代码跑 `air format`，并把格式化的改动一并提交。
+- 文档用 roxygen2 8.1.1 重新生成，不得手改 `man/*.Rd`。
+
+### 12.3 硬性规则（由 `tools/check_rebuild_rules.R` 自动检查，CI 必过）
+
+下表里"新 R 代码"指 `R/cnx_*.R`、`R/eng_*.R`、`R/vapp_*.R`、`R/bapp_*.R`。
+
+| 规则 | 范围 |
+|---|---|
+| 不得出现 `<<-` | `R/vapp_*.R`、`R/bapp_*.R` |
+| 不得用 `renderUI` 生成输入控件 | `R/vapp_*.R`、`R/bapp_*.R` |
+| 不得用 `later::later` 来安排先后顺序 | `R/vapp_*.R`、`R/bapp_*.R` |
+| 不得调用 `sendCustomMessage`，`vapp_data_service.R`、`vapp_derive_service.R`、`bapp_sync.R` 除外 | `R/vapp_*.R`、`R/bapp_*.R` |
+| 不得出现 `.crb`、`crb_`、`viewer_pack`、`Cerebro$new`；`rhdf5`、`HDF5Array` 只允许出现在读 h5ad 的源适配器里 | 新 R 代码、`srcts/` |
+| 不得拼数据集内部的文件路径（`expr/`、`meta/`、`proj/` 等字面量） | `R/cnx_*.R` 之外的所有 R 代码 |
+| 不得 `source()`、`sys.source()` 包内的 R 文件；不得维护"运行时要加载的文件清单" | 新 R 代码 |
+| 不得依赖 `shiny`：引擎必须能在没有 Shiny 会话时运行 | `R/eng_*.R`、`R/cnx_*.R` |
+| 不得出现防过期用的序号字段（`epoch`、`generation`、`nonce`、`token` 作为任务或消息的字段名；访问令牌除外） | `R/eng_*.R`、`R/bapp_*.R`、`srcts/src/builder*` |
+| 不得对源文件做整文件哈希（`md5sum`、`digest(file=)` 作用于源路径） | `R/eng_*.R`、`R/bapp_*.R` |
+| 配方里不得出现密码字段；`recipe.schema.json` 不得定义这类字段 | 配方 |
+| 单个 R 文件不超过 1,000 行；单个 TypeScript 模块文件不超过 800 行 | 新代码 |
+| 模块之间没有循环依赖；依赖方向符合第 8.2 节 | `srcts/` |
+| `Shiny.` 只出现在 `bridge`；`fetch(` 只出现在 `store`；`getContext(` 只出现在 `render` | `srcts/` |
+| 测试里不得读源码文件做正则匹配 | 新测试 |
+| 没有"旧格式""兼容""legacy"分支 | 新代码 |
+
+### 12.4 验证
+
+- 跑测试、构建、检查：在 WSL 里。项目在 Windows 盘上时，先用 `rsync -a --delete` 同步到 `~/tmp_cerebro/<年月日_时刻_主题>/` 再跑；同步前确认源目录里有 `DESCRIPTION`，源路径用字面的 `/mnt/c/...`。
+- Viewer 的计时：只在 Windows 真 GPU 上测。WSL 的数字不算。
+- Windows 上的 R 用 `C:\R\R-4.6.1`。
+- 临时文件、日志、截图放 `C:\Users\wangx\Projects\catch\` 下的子目录，不放进仓库。
+- 改了 `www` 下的 JS 或 CSS 后要重启应用再看效果。
+
+### 12.5 完成的定义
+
+一个任务算完成，必须同时满足：
+
+1. TODO 里该任务的验收条件全部满足，证据（命令输出、数字、截图路径）写在合并请求描述里。
+2. 新代码有测试，CI 全过，规则检查全过。
+3. 触及性能机制的，有实测数字（第 10.5 节的规则）。
+4. 实现与本文不一致的地方，本文已在同一个合并请求里修改。
+5. TODO 里该任务已勾选，并注明合并的提交号。
+
+### 12.6 拿不准时
+
+- 本文没写到的细节：按"最少的状态、最少的路径"选，并把选择补进本文。
+- 发现本文有错或自相矛盾：停下来改本文，不要绕过去。
+- 发现需要的功能不在功能清单里：不做，记到 `docs/rebuild/open-questions.md`。
+- 页面形态与"实现简单"或预算冲突：改页面，更新功能清单和本文对应的小节（第 3.3 节）。
+- 估算和实测冲突：以实测为准，并把数字写回本文。
+
+---
+
+## 13. 里程碑与闸门
+
+工作量用相对大小表示。任务明细见 TODO。
+
+| 里程碑 | 内容 | 大小 | 退出条件 |
+|---|---|---|---|
+| M0 规格与基线 | 功能清单（Viewer 和 Builder）、行为契约、数值参考、旧基线（Viewer、构建、Builder 流程）、环境验证、规则检查脚本 | L | 此后不再需要运行旧 Viewer 和旧 Builder 来做验证 |
+| M1 格式、引擎核心与导出 | CNX 读写库；配方、源适配器、步骤、组装、`buildCerebro()`（进程内、无缓存）；全部导出函数改为引擎的入口；样本数据集重新导出 | XL | 样本数据集符合数值参考；两条表达写入路径产物一致；构建预算满足 |
+| M2 骨架与 Projection | 前端工具链和基础模块；R 端数据服务；Projection 页端到端 | XL | **闸门 A** |
+| M3 公共功能与 Gene expression | 过滤、图例、选区、表、导出、设置；基因着色 | L | 契约测试全过；预算满足 |
+| M4 Spatial | 单 section、底图、网格、边界、分子点 | XL | 网格相关预算满足 |
+| M5 Linked views 与状态 | 联动、保存、分享、恢复 | L | 契约测试全过 |
+| M6 专科散点 | Trajectory、免疫克隆投影、motif 网络、Trekker | L | 契约测试全过 |
+| M7 统计页 | 全部统计页写成模块；登录 | XL | 每页输出符合数值参考 |
+| ME 引擎的缓存、任务与发布 | 缓存目录、工作进程池、调度与提前计算、进度与取消、打包发布。与 M2 并行，M1 完成后即可开始 | L | 引擎测试全过；文件读写遍数符合预算 |
+| MB Builder | 先做骨架（外壳、配方同步、添加数据集、任务进度、问题列表、输出栏、构建、预览），过**闸门 B**，再做各配置面板和 Project。骨架依赖 ME 和闸门 A 之前的前端基础模块 | XL | 流程契约全过；流程预算满足；功能清单逐项通过 |
+| M8 发布 | 切换两个入口；删除旧 Viewer、旧 Builder、旧格式代码和选项；9.0.0 | L | 功能清单逐项通过；全部预算满足 |
+| M9 之后 | R 端和引擎的热点评估 | M | 有数据支持的结论 |
+
+**闸门 A（M2 结束）是 Viewer 的去留点**，四项都过才继续：
+
+1. Projection 页在全部样本数据集上符合数值参考，行为契约全过。
+2. 第 10.5 节 Viewer 预算里与 Projection 有关的全部满足。
+3. 单上下文多面板在最大数据集、最多面板的布局下可用（帧率和显存有记录）。
+4. 基础设施（前端的 `protocol`、`store`、`dataset`、`state`、`derive`、`bridge` 加 R 的两个服务）合计不超过约 2,500 行。
+
+**闸门 B（Builder 骨架完成）是 Builder 的去留点**，五项都过才继续做配置面板：
+
+1. 小、中、大三档各一个数据集，全部默认值，从启动到打开 App 只需 3 次点击。
+2. 文件访问计数符合第 10.5 节：源文件读一遍，没有整文件哈希，产物不读回，同卷时产物字节只写一遍。
+3. 大档 h5ad 的"可以开始配置"时间满足预算。
+4. 用 Builder 保存下来的 `recipe.json` 调 `buildCerebro()`，产物与 Builder 构建的逐字节相同。
+5. 引擎的调度部分（配方、步骤框架、缓存、任务、发布；不含源适配器和分析函数）加 Builder 的服务端骨架，合计不超过约 4,000 行（推测；现状对应的 `worker.R`、`coordinator.R`、`publish.R`、`project.R`、`server/project.R`、`async.R`、`plan/` 合计远超 20,000 行）。
+
+任何一个闸门不过就停下来改设计。此时改格式、协议和配方的代价最小。
+
+Viewer 和 Builder 是同一个项目的两条并行工作线，共用格式、读写库、引擎和前端基础模块，在 9.0.0 **一次发布**，没有先后发布的方案。
+
+---
+
+## 14. 决定记录
+
+这些由方案作者统筹定案。带"改判条件"的，只有条件被实测触发才重新讨论。
+
+| # | 决定 | 理由 | 改判条件 |
+|---|---|---|---|
+| 1 | CNX 目录是唯一格式 | 消除双路径和全部回退 | 无 |
+| 2 | 表达按基因分块、行号差分、gzip，f32，浏览器与 R 共用 | 第 4.6 节 | M1 实测（TODO F-24）：冷缓存取单基因比旧路径慢，或磁盘超过预算，则调块大小和压缩；不回到"经 R 取" |
+| 3 | TypeScript 加 esbuild，产物随包发布 | 类型检查和模块边界 | 无 |
+| 4 | 界面层用 Preact 加 signals | 手写 DOM 是界面类缺陷的主要来源 | M2 发现与 Shiny 外壳有隔离不了的冲突，则退回手写 |
+| 5 | 统计页直接写成模块 | 没有新旧并存阶段 | 无 |
+| 6 | 发布前旧 Viewer 只修严重问题，不再加跨接缝的优化 | 这些代码在新设计里不存在 | 无 |
+| 7 | 旧 Viewer 冻结新功能 | 清单不冻结，重写没有终点 | 无 |
+| 8 | 只走 GPU；整页一个上下文；**第一版只有 WebGL2 一个后端** | 少一条渲染路径；现有 WebGL2 路径已能画全部功能 | 闸门 A 上 WebGL2 在最大数据集上帧率不达标，则在同一接口后加 WebGPU 后端；单上下文不可用则退回"每面板一块画布、共享一个离屏上下文"；建不出 WebGL2 的情况在真实使用里不少见，则补一个只画点的 2D 后端 |
+| 9 | R 的表用 qs2 | 只有 R 读；不加依赖 | 需要让浏览器或其他语言读这些表时再换 |
+| 10 | 取消 `.crb` 和 `Cerebro` R6 类；`readCerebro()` 返回只读句柄；没有 `saveCerebro()` | 整对象在内存里组装再序列化，是不能流式、取一个基因也要读整个对象的根源 | 无 |
+| 11 | 格式、构建引擎、Builder、Viewer 作为一个项目统筹，一起开发，一次发布 | 四者通过格式耦合，分开做或分开发布必然要留兼容层 | 无 |
+| 12 | **Builder 整个重写**：流程、状态、进程模型、Project（上一版判为"不重写，发布后再审计"，已推翻） | 优化流程本身是重写的目的；补做的调查显示，95 个 fix 里约一半落在 Project、进程、发布和产物格式这些机器上，而不是数据处理上（第 6.4 节） | 无 |
+| 13 | 新代码在集成分支上开发，不进上游主线，直到发布 | 上游仓库不属于本项目；半成品不应进发布包 | 项目所有者另有安排 |
+| 14 | 校验和用 MD5，浏览器不验 | R 自带，不加依赖 | 大数据集上算校验和成为构建瓶颈时换更快的算法 |
+| 15 | 第一版不做瓦片和多通道图像；清单里留了 `kind` 字段 | 现状没有这些功能 | 功能清单确认要纳入时再设计 |
+| 16 | 一个构建引擎，三个入口；配方是构建侧唯一的状态 | 界面、命令行、函数调用走同一条路，才能脱离界面测试和复现 | 无 |
+| 17 | 步骤按输入键缓存；`ingest` 写出源里的全部内容，取舍只在组装时做；贵的步骤提前在后台跑 | 多数编辑只重跑组装；迟到的结果无害，不需要防过期的协议 | 暂存全部内容的磁盘占用在大数据集上成为问题，则提前计算改为默认关闭、`ingest` 只写配方引用的列 |
+| 18 | 不拷源文件快照；源的身份用字节数、修改时间、文件编号 | 快照让每个源文件多读一遍、多写一遍；整文件哈希对 20 GB 的文件是分钟级 | 实际使用里出现"三项都没变但内容变了"的情况，则加首尾各 1 MiB 的抽样哈希，仍不做整文件哈希 |
+| 19 | 不把所有输入转成 Seurat 对象；引擎通过源适配器取字段 | 转换是大文件打开时间的主要部分 | 某个分析函数必须要完整的 Seurat 对象且无法由暂存数据集组装，则只在那个分析步骤内部转换 |
+| 20 | 进程只有两种：界面进程和一组工作进程。没有协调进程、写入进程、拷贝进程 | 结果按输入键登记后，这些进程存在的理由（串行化写入、防过期、父进程复核）不再成立 | 实测界面进程里的清单校验或发布改名让界面停顿超过 1 秒，则把这两步挪进工作进程 |
+| 21 | 新的 R 代码全部在包的命名空间里；没有运行时加载的脚本 | 运行时加载带来文件清单、字节码缓存、文件身份核对三套机器和一批"源码模式与安装模式不一致"的缺陷 | S-14 查明生成的 App 必须能在没装本包的环境里运行，则加一个打包步骤，不回到运行时加载 |
+| 22 | Builder 是一个工作区；持续校验加问题列表，取消"检查"标记和 Review 阶段；Builder 前端与 Viewer 共用模块 | 四个门控阶段让默认路径多出三次确认，并且任何编辑都要重走一遍；两套渲染代码让预览与最终显示不一致 | 闸门 B 试用后认为构建前必须有一次明确的确认，则在"构建"上加一个摘要对话框，不恢复阶段门控 |
+| 23 | Project 是配方加一个可以删掉的缓存；源文件默认只引用；配方自动保存 | 现状的 Project 是一套内容寻址的仓库，约四分之一的代码在证明文件没变 | 用户需要可整体搬走的目录时用"收进项目"；不恢复内容寻址 |
+| 24 | Builder 的信任模型是"本地、单用户"；公开演示模式只读示例数据 | 现状的多重复核没有成文的威胁模型；本地工具里工作进程与界面进程同权限 | 要做托管的多人 Builder 时另行设计隔离 |
+| 25 | 旧 Builder 冻结到发布，不做"两种落盘方式"的开发期开关 | 旧 Builder 整个要删，给它接新格式是白做 | 无 |
+| 26 | 页面为功能和性能让路；功能清单按能力写；旧 Builder 的界面不作参考 | 项目所有者明确：两个应用的页面都可以让步；Builder 很重要，但它现有的页面前端质量差，需要改就改 | 无 |
+
+与更早版本的差别：决定 8 从"WebGPU 优先"改为"只有 WebGL2"；决定 10 从"保留 `Cerebro` 对象"改为"取消"；决定 12 从"Builder 界面不重写"改为"整个重写"；新增 16 至 26。
+
+---
+
+## 15. 风险
+
+| 风险 | 说明 | 应对 |
+|---|---|---|
+| 范围扩大 | 现在包含格式、构建引擎、Builder、Viewer 四块，两个应用都重写 | 四块之间只通过格式、读写接口、配方三处耦合；M1 先把格式和配方定死；Builder 与 Viewer 并行，各有一个闸门；进度紧张时简化页面（第 3.3 节），不拆分发布 |
+| 一次性替换 | 发布前没有面向用户的交付 | 集成分支上从 M2 起可日常使用；每个里程碑以测试和预算收口 |
+| 功能长尾 | 免疫组库加 HLA 约 14,000 行细节 | 计算函数直接取用；功能清单在 M0 冻结；统计页放最后；页面形态可以简化 |
+| 第二系统效应 | 从零写容易顺手加东西 | 清单之外的不做；规则自动检查 |
+| Builder 测试重写量 | 88 个测试文件、1,193 个测试全部作废 | 数据处理结果的断言改写成引擎测试（引擎不依赖 Shiny，写起来便宜）；旧机器的测试不保留 |
+| Builder 功能长尾 | 空间对齐、免疫与 HLA 导入、附加材料、作者预设各有一批细节 | 功能清单在 M0 冻结（S-06、S-19）；取字段和导入的函数直接取用；闸门 B 之后才做面板；面板以"能完成这项能力的最简单形态"为准，不照旧界面 |
+| 提前计算占磁盘 | 暂存全部列加表达矩阵，用户可能最后并不构建 | 磁盘不足时不提前算；缓存有容量上限和清理；决定 17 的改判条件 |
+| 身份不做哈希 | 同大小、同修改时间但内容不同的文件会被当成没变 | 决定 18 的改判条件；"重新读入"始终可以手动触发 |
+| 硬链接 | 不同卷、不支持硬链接的文件系统、网络盘 | 自动退回拷贝；测试覆盖两种情况 |
+| 分析改为读暂存数据 | marker 等函数现在吃 Seurat 对象，改为从表达块组装输入后结果可能有细微差别 | 结果必须与数值参考一致（容差见第 11 节）；不一致就按决定 19 的改判条件处理 |
+| 表达分块 | 块大小影响取数速度和文件数；最大数据集可能有近万个块文件 | TODO F-24 实测后定；按千分目录 |
+| 磁盘占用 | 不再用 HDF5 的压缩，体积可能上升 | 差分加 gzip；预算 1.5 倍；实测 |
+| 只有 WebGL2 | 旧实现优先用 WebGPU，原因未查清 | 闸门 A 实测；接口留好 |
+| 没有图形硬件 | 浏览器是否还自动回退到软件渲染未核实 | TODO S-13 实测；三档处理 |
+| 静态路径在托管环境下 | Shiny Server、Connect、shinyapps.io 未验证 | TODO S-12；有后备方案 |
+| 登录下的静态文件 | 靠带令牌的前缀，网址泄露即可访问直到会话结束 | 需要更强保护时改用经 R 的处理函数 |
+| 多个 AI 并行实现时的漂移 | 各自对规格理解不同 | 规格为准、规则自动检查、协议样本两端共用、清单有 JSON Schema |
+| 用户侧的断裂 | 旧数据要重新导出，视图和链接作废 | 大版本号；发布说明 |
+| 别的分支上的功能 | 记忆里有一批多通道图像相关的工作不在当前分支上 | TODO S-15 确认是否纳入基线 |
+
+---
+
+## 16. 待验证清单
+
+| # | 内容 | 任务 | 影响 |
+|---|---|---|---|
+| 1 | ~~httpuv 静态文件是否支持范围请求~~ 已测：不支持 | — | 分块文件 |
+| 2 | 托管环境和登录模式下静态路径是否可用 | S-12 | 第 7.4 节 |
+| 3 | 没有图形硬件时各浏览器的行为 | S-13 | 决定 8 |
+| 4 | 现状为什么把 Viewer 源码拷进 App | S-14 | 第 6.7 节 |
+| 5 | 有多少数据集的 section 表达与主矩阵不一致；别的分支上的图像功能是否纳入 | S-15 | 第 4.6、4.8 节 |
+| 6 | 块大小、压缩方式、磁盘占用、冷热缓存下的取数耗时 | F-24 | 决定 2 |
+| 7 | 旧 Viewer 和旧构建的全部基线 | S-10、S-11 | 所有预算的分母 |
+| 8 | 单上下文多面板的帧率和显存 | P-05 | 决定 8 |
+| 9 | 浏览器端解稀疏表达加着色的耗时 | G-08 | 基因着色是否更快 |
+| 10 | 网格按 section 取数的首图和到齐时间 | SP-08 | 网格预算 |
+| 11 | 多用户时的互相等待 | REL-02 | P-S1 的实际效果 |
+| 12 | `DecompressionStream` 在目标浏览器里的可用性和速度 | W-02 | 表达块和文本的解压 |
+| 13 | R 端 gzip 读块的方式（`gzcon` 或 `memDecompress`）和速度 | F-10 | `expr_mean` 的耗时 |
+| 14 | R 端耗时分布 | REL-07 | 是否需要 C++ |
+| 15 | 旧 Builder 的流程基线：点击数、各阶段耗时、源文件和产物的读写遍数 | S-20 | 第 10.5 节流程预算的分母 |
+| 16 | 大 h5ad 不转 Seurat 时，从选文件到可配置的实际时间 | E-04、GATE-B | 决定 19 |
+| 17 | marker、富集等分析从暂存数据集取输入，结果是否与现状一致 | E-12 | 决定 19 |
+| 18 | Windows（NTFS）和常见 Linux 文件系统上，硬链接近万个块文件的耗时；跨卷时退回拷贝的耗时 | E-16 | P-B13 |
+| 19 | 文件的字节数、修改时间、文件编号在 Windows 和 WSL 下是否稳定可取 | E-06 | 决定 18 |
+| 20 | 工作进程同时读入两个大数据集时的内存峰值 | E-20 | 默认的工作进程数 |
+| 21 | 暂存数据集（全部列）比最终数据集多占多少磁盘 | E-08 | 决定 17 |
+| 22 | 旧 Builder 里父进程复核子进程结果的原因（没有成文记录，目前是推测） | S-21 | 第 6.13 节 |
+
+---
+
+## 附录 A：旧字段到新格式的对应
+
+| 旧字段（`R/class-Cerebro.R`） | 新格式里的位置 |
+|---|---|
+| `version` | `build.json` |
+| `experiment` | 清单 `dataset`；剩余内容进 `tables/`（`experiment`） |
+| `technical_info` | `group_colors` 进各列的 `colors`；`observation_unit` 进 `dataset`；剩余进 `tables/` |
+| `parameters` | `main_group` 进清单；剩余进 `tables/` |
+| `groups` | 清单 `groups` 加各列的 `levels` |
+| `cell_cycle` | 清单 `cell_cycle` |
+| `gene_lists` | 清单 `gene_lists` 指向的 JSON |
+| `expression` | `expr/` |
+| `expression_backend`、`crb_schema`、`spatial_molecule_backend`、`immune_repertoire_backend`、`cell_fingerprint` | 取消 |
+| `meta_data` | `cells/` 加 `meta/` |
+| `projections` | `proj/` |
+| `most_expressed_genes` | `tables/`（`most_expressed_genes`） |
+| `mean_expression` | `groupstats/` |
+| `marker_genes`、`enriched_pathways` | `tables/` |
+| `trees` | `tables/`（`tree`） |
+| `trajectories` | `traj/` |
+| `extra_material` | `tables/`（`extra_table`、`extra_plot`） |
+| `immune_repertoire` | `immune/` 加 `tables/` |
+| `hla_typing` | `tables/`；motif 网络进 `hla/` |
+| `spatial` | `spatial/` |
+| `trekker` | `trekker/` |
+
+## 附录 B：公开函数的去留
+
+| 函数 | 处理 |
+|---|---|
+| `exportFromSeurat`、`exportFromSCE`、`convertSeuratToCerebro`、`convertSCEToCerebro`、`convertH5adToCerebro`、`convertSpatialDataToCerebro` | 保留名字；产物改为 CNX；删除存法相关的参数 |
+| `readCerebro` | 保留名字；返回只读句柄 |
+| `launchCerebro`、`launchCerebroBuilder`、`createShinyApp` | 保留名字；参数按新设计整理（TODO REL-05）。`createShinyApp` 内部是引擎的 `package` 步骤 |
+| `exportToH5ad` | 保留；改为从 CNX 读 |
+| `addImmuneRepertoire`、`addPercentMtRibo`、`calculatePercentGenes`、`extractMonocleTrajectory`、`getEnrichedPathways`、`getMarkerGenes`、`getMostExpressedGenes`、`performGeneSetEnrichmentAnalysis`、`hla_normalize_typing`、`convertSCEToSeurat`、`readH5adAsSCE`、`readSpatialDataAsSCE`、`downloadDemoData` | 保留（作用于源对象，与格式无关）；`downloadDemoData` 改为下载 CNX |
+| `Cerebro`（类）、`saveCerebro`、`convertCerebro`、`buildViewerPack`、`readViewerPack`、`validateViewerPack` | 删除 |
+| 新增 | `validateCerebro`、`packCerebro`、`unpackCerebro`、`buildCerebro` |
