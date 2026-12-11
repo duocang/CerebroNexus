@@ -1,0 +1,109 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>cnx webgl2 check</title>
+<canvas id="c" width="1024" height="768" style="width:512px;height:384px"></canvas>
+<pre id="out">running ...</pre>
+<script>
+// S-13: can this browser make a WebGL2 context, on what renderer, and how fast
+// does it draw 1,000,000 points? Each frame is synchronised with gl.finish() and
+// a 1-pixel readPixels so the time is the draw, not a queued command.
+(function () {
+  var q = new URLSearchParams(location.search);
+  var N = parseInt(q.get("n") || "1000000", 10);
+  var FRAMES = parseInt(q.get("frames") || "60", 10);
+  var BUDGET_MS = parseInt(q.get("budget") || "20000", 10);
+  var res = { ua: navigator.userAgent, n_points: N };
+
+  function report() {
+    document.getElementById("out").textContent = JSON.stringify(res, null, 1);
+    window.__result = res;
+    window.__done = true;
+    try {
+      fetch("/report", { method: "POST", body: JSON.stringify(res) });
+    } catch (e) {}
+  }
+
+  var c = document.getElementById("c");
+  var gl = null;
+  var t0 = performance.now();
+  // 1. the way the Viewer will ask: any WebGL2, performance caveat allowed
+  try {
+    gl = c.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
+  } catch (e) { res.error = String(e); }
+  res.context_ms = Math.round(performance.now() - t0);
+  res.webgl2 = !!gl;
+  if (!gl) {
+    // 2. is WebGL1 there at all?
+    var c1 = document.createElement("canvas");
+    var g1 = c1.getContext("webgl") || c1.getContext("experimental-webgl");
+    res.webgl1 = !!g1;
+    // 3. with failIfMajorPerformanceCaveat: tells software from hardware when both exist
+    report();
+    return;
+  }
+  // software vs hardware hint: does the same request fail when a caveat is set?
+  var c2 = document.createElement("canvas");
+  var g2 = c2.getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+  res.major_performance_caveat = !g2;
+
+  var ext = gl.getExtension("WEBGL_debug_renderer_info");
+  res.renderer = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+  res.vendor = ext ? gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR);
+  res.version = gl.getParameter(gl.VERSION);
+  res.max_texture_size = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  res.max_vertex_attribs = gl.getParameter(gl.MAX_VERTEX_ATTRIBS);
+  res.float_color_buffer = !!gl.getExtension("EXT_color_buffer_float");
+
+  var vs = "#version 300 es\nin vec2 p; in vec4 col; out vec4 v; void main(){ gl_Position = vec4(p, 0.0, 1.0); gl_PointSize = 3.0; v = col; }";
+  var fs = "#version 300 es\nprecision mediump float; in vec4 v; out vec4 o; void main(){ o = v; }";
+  function sh(t, s) { var x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; }
+  var pr = gl.createProgram();
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs));
+  gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { res.error = gl.getProgramInfoLog(pr); report(); return; }
+  gl.useProgram(pr);
+
+  var t1 = performance.now();
+  var pos = new Float32Array(N * 2);
+  var col = new Uint8Array(N * 4);
+  for (var i = 0; i < N; i++) {
+    pos[2 * i] = Math.random() * 2 - 1;
+    pos[2 * i + 1] = Math.random() * 2 - 1;
+    col[4 * i] = (i * 37) & 255; col[4 * i + 1] = (i * 91) & 255; col[4 * i + 2] = 200; col[4 * i + 3] = 160;
+  }
+  var b1 = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b1); gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW);
+  var lp = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(lp); gl.vertexAttribPointer(lp, 2, gl.FLOAT, false, 0, 0);
+  var b2 = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b2); gl.bufferData(gl.ARRAY_BUFFER, col, gl.STATIC_DRAW);
+  var lc = gl.getAttribLocation(pr, "col"); gl.enableVertexAttribArray(lc); gl.vertexAttribPointer(lc, 4, gl.UNSIGNED_BYTE, true, 0, 0);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.viewport(0, 0, c.width, c.height);
+  var px = new Uint8Array(4);
+  gl.finish();
+  res.upload_ms = Math.round(performance.now() - t1);
+
+  var times = [];
+  var start = performance.now();
+  function frame() {
+    var a = performance.now();
+    gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.drawArrays(gl.POINTS, 0, N);
+    gl.finish();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    times.push(performance.now() - a);
+    if (times.length < FRAMES + 5 && performance.now() - start < BUDGET_MS) {
+      setTimeout(frame, 0);
+    } else {
+      var t = times.slice(5).sort(function (x, y) { return x - y; });
+      res.frames = t.length;
+      res.frame_ms_median = t.length ? +t[Math.floor(t.length / 2)].toFixed(2) : null;
+      res.frame_ms_p95 = t.length ? +t[Math.floor(t.length * 0.95)].toFixed(2) : null;
+      res.fps_median = t.length ? +(1000 / res.frame_ms_median).toFixed(1) : null;
+      res.first_frame_ms = +times[0].toFixed(1);
+      res.gl_error = gl.getError();
+      report();
+    }
+  }
+  setTimeout(frame, 0);
+})();
+</script>
