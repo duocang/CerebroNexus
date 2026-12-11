@@ -8,13 +8,18 @@
 # Decides which chunk each gene goes into and writes the chunks. Genes arrive
 # in order through `add()`; `finish()` seals the last chunk and returns the
 # gene index.
+#
+# `groups` is a list of `list(codes, n_levels)`: for every grouping column the
+# 0-based level of each cell. The same pass then sums the values and counts the
+# non-zero values of each gene in each level (spec 6.3).
 cnx_expr_chunker <- function(
   root,
   eid,
   n_genes,
   n_cells,
   target = cnx_chunk_bytes(),
-  write_chunk = NULL
+  compressor = NULL,
+  groups = list()
 ) {
   st <- new.env(parent = emptyenv())
   st$chunk <- integer(n_genes)
@@ -25,14 +30,19 @@ cnx_expr_chunker <- function(
   st$k <- 0
   st$pieces <- list()
   st$used <- 0
-  st$sizes <- numeric()
-  st$hashes <- character()
   st$next_gene <- 1L
+  # per group: genes x levels sums of values and counts of non-zero values
+  # (each in an environment of its own, so a row is set in place and the whole
+  # matrix is not copied for every gene)
+  acc <- lapply(groups, function(g) {
+    e <- new.env(parent = emptyenv())
+    e$sum <- matrix(0, n_genes, g$n_levels)
+    e$nnz <- matrix(0, n_genes, g$n_levels)
+    e
+  })
 
-  if (is.null(write_chunk)) {
-    write_chunk <- function(path, bytes) {
-      cnx_write_bytes(root, path, bytes, NULL, "gzip")
-    }
+  if (is.null(compressor)) {
+    compressor <- cnx_expr_compressor(root, 1L)
   }
 
   seal <- function() {
@@ -44,9 +54,7 @@ cnx_expr_chunker <- function(
     } else {
       unlist(st$pieces, use.names = FALSE)
     }
-    res <- write_chunk(cnx_chunk_path(eid, st$k), bytes)
-    st$sizes <- c(st$sizes, res$bytes)
-    st$hashes <- c(st$hashes, sub("^md5:", "", res$hash))
+    compressor$submit(st$k, cnx_chunk_path(eid, st$k), bytes)
     st$k <- st$k + 1
     st$pieces <- list()
     st$used <- 0
@@ -68,6 +76,13 @@ cnx_expr_chunker <- function(
     }
     st$max[g] <- if (n < n_cells) max(0, max(vals)) else max(vals)
     st$mean[g] <- sum(vals) / n_cells
+    for (k in seq_along(groups)) {
+      level <- groups[[k]]$codes[rows + 1L]
+      by <- rowsum(vals, level, reorder = FALSE)
+      at <- as.integer(rownames(by)) + 1L
+      acc[[k]]$sum[g, at] <- by[, 1L]
+      acc[[k]]$nnz[g, ] <- tabulate(level + 1L, nbins = groups[[k]]$n_levels)
+    }
     size <- 8 * n
     if (size >= target && st$used > 0) {
       seal()
@@ -94,6 +109,7 @@ cnx_expr_chunker <- function(
       )
     }
     seal()
+    written <- compressor$finish()
     list(
       chunk = st$chunk,
       offset = st$offset,
@@ -101,49 +117,26 @@ cnx_expr_chunker <- function(
       max = st$max,
       mean = st$mean,
       n_chunks = st$k,
-      chunk_sizes = st$sizes,
-      chunk_hashes = st$hashes
+      chunk_sizes = written$sizes,
+      chunk_hashes = written$hashes,
+      group_sums = lapply(acc, function(e) e$sum),
+      group_nnz = lapply(acc, function(e) e$nnz)
     )
   }
 
   list(add = add, finish = finish)
 }
 
-# The matrix as a gene-major sparse structure (row pointers, cell rows, values)
-# with the cells in the writer's order, values rounded to f32 and zeros
-# dropped. Matrix keeps the cell rows of a gene ascending and free of repeats
-# (a dgRMatrix that is not is invalid), so they are not checked again.
-cnx_expr_from_matrix <- function(mat, cell_names, what = "expression") {
+# The matrix (cells already in the writer's order) as a gene-major sparse
+# structure (row pointers, cell rows, values), values rounded to f32 and zeros
+# dropped. Matrix keeps the cell rows of a gene ascending and free of repeats (a
+# dgRMatrix that is not is invalid), so they are not checked again.
+cnx_expr_from_matrix <- function(mat, what = "expression") {
   bad <- function(why) {
     cnx_abort(paste0(what, ": ", why), class = "cnx_bad_expression")
   }
   if (is.data.frame(mat)) {
     mat <- as.matrix(mat)
-  }
-  if (length(dim(mat)) != 2L) {
-    bad("the source must be a genes by cells matrix")
-  }
-  if (ncol(mat) != length(cell_names)) {
-    bad(
-      sprintf(
-        "the matrix has %d columns but the data set has %d cells",
-        ncol(mat),
-        length(cell_names)
-      )
-    )
-  }
-  cn <- colnames(mat)
-  if (!is.null(cn) && !identical(cn, cell_names)) {
-    at <- match(cell_names, cn)
-    if (anyNA(at)) {
-      bad(
-        sprintf(
-          "the column names do not match the cells (%d cells have no column)",
-          sum(is.na(at))
-        )
-      )
-    }
-    mat <- mat[, at, drop = FALSE]
   }
   if (!inherits(mat, "Matrix")) {
     mat <- Matrix::Matrix(as.matrix(mat), sparse = TRUE)
@@ -227,7 +220,8 @@ cnx_expr_publish <- function(
   result,
   name,
   assay,
-  layer
+  layer,
+  groups = list()
 ) {
   genes_res <- cnx_write_text(root, sprintf("expr/%s/genes.txt.gz", eid), genes)
   index_res <- cnx_write_packed(
@@ -246,6 +240,30 @@ cnx_expr_publish <- function(
     sprintf("expr/%s/chunks.txt.gz", eid),
     sprintf("%.0f %s", result$chunk_sizes, result$chunk_hashes)
   )
+  # per grouping column: mean value and fraction of cells with a value, per
+  # gene and level, as genes x levels f32 (a level with no cell gives NaN)
+  stats <- lapply(seq_along(groups), function(k) {
+    size <- tabulate(groups[[k]]$codes + 1L, nbins = groups[[k]]$n_levels)
+    per_level <- function(m) sweep(m, 2L, size, "/")
+    path <- function(what) {
+      sprintf("groupstats/%s/%s.%s.f32", eid, groups[[k]]$id, what)
+    }
+    list(
+      id = groups[[k]]$id,
+      mean = cnx_write_array(
+        root,
+        path("mean"),
+        per_level(result$group_sums[[k]]),
+        "f32"
+      ),
+      pct = cnx_write_array(
+        root,
+        path("pct"),
+        per_level(result$group_nnz[[k]]),
+        "f32"
+      )
+    )
+  })
   entry <- list(
     id = eid,
     name = name,
@@ -258,9 +276,38 @@ cnx_expr_publish <- function(
     genes = genes_res,
     index = index_res,
     chunks = chunks_res,
-    chunk_path = cnx_chunk_template(eid)
+    chunk_path = cnx_chunk_template(eid),
+    groupstats = unname(stats)
   )
   entry
+}
+
+# The grouping columns to write statistics for: all that were added with
+# `group = TRUE` when `group_columns` is NULL, none for `character()`, else the
+# ones named.
+cnx_expr_groups <- function(st, group_columns, what) {
+  known <- st$group_codes
+  if (is.null(group_columns)) {
+    group_columns <- names(known) %||% character()
+  }
+  if (!is.character(group_columns) || anyNA(group_columns)) {
+    cnx_abort(
+      paste0(what, ": `group_columns` must be column names"),
+      class = "cnx_bad_expression"
+    )
+  }
+  unknown <- setdiff(group_columns, names(known))
+  if (length(unknown)) {
+    cnx_abort(
+      sprintf(
+        "%s: %s is not a grouping column; add it with group = TRUE first",
+        what,
+        deparse(unknown[1])
+      ),
+      class = "cnx_bad_expression"
+    )
+  }
+  unname(known[unique(group_columns)])
 }
 
 cnx_w_write_expression <- function(st) {
@@ -275,24 +322,62 @@ cnx_w_write_expression <- function(st) {
     cnx_guard(st, sprintf("write_expression(%s)", deparse(name)), {
       cnx_claim_name(st, "expression", name)
       eid <- cnx_next_id(st, "expression")
-      if (!is.null(group_columns)) {
+      what <- sprintf("expression %s", deparse(name))
+      src <- if (inherits(source, "cnx_cell_source")) {
+        source
+      } else {
+        cnx_source_from_matrix(source, st$cell_names, what)
+      }
+      if (src$n_cells != st$n_cells) {
         cnx_abort(
-          "group statistics are not written yet",
-          class = "cnx_not_implemented"
+          sprintf(
+            "%s: the source has %d cells but the data set has %d",
+            what,
+            src$n_cells,
+            st$n_cells
+          ),
+          class = "cnx_bad_expression"
         )
       }
-      what <- sprintf("expression %s", deparse(name))
-      m <- cnx_expr_from_matrix(source, st$cell_names, what)
-      genes <- gene_names %||% rownames(source)
+      genes <- gene_names %||% src$genes
       if (is.null(genes)) {
         cnx_abort(
           paste0(what, ": the genes have no names; give `gene_names`"),
           class = "cnx_bad_expression"
         )
       }
-      genes <- cnx_check_gene_names(genes, m$n_genes)
-      chunker <- cnx_expr_chunker(st$tmp, eid, m$n_genes, st$n_cells)
-      cnx_expr_feed_matrix(chunker, m)
+      genes <- cnx_check_gene_names(genes, src$n_genes)
+      groups <- cnx_expr_groups(st, group_columns, what)
+      budget <- cnx_expr_budget()
+      # worker processes only pay off when there are chunks enough to share
+      target <- cnx_chunk_bytes()
+      expected_chunks <- if (is.na(src$nnz)) Inf else 8 * src$nnz / target
+      compressor <- cnx_expr_compressor(
+        st$tmp,
+        if (expected_chunks < 8) 1L else cnx_expr_workers(expected_chunks)
+      )
+      on.exit(compressor$close(), add = TRUE)
+      chunker <- cnx_expr_chunker(
+        st$tmp,
+        eid,
+        src$n_genes,
+        st$n_cells,
+        target = target,
+        compressor = compressor,
+        groups = groups
+      )
+      if (is.na(src$nnz) || src$nnz > budget) {
+        cnx_expr_feed_stream(
+          chunker,
+          src,
+          budget,
+          paste0(st$tmp, ".scratch-", eid),
+          what
+        )
+      } else {
+        m <- cnx_expr_from_matrix(src$read(1L, st$n_cells), what)
+        cnx_expr_feed_matrix(chunker, m)
+      }
       entry <- cnx_expr_publish(
         st$tmp,
         eid,
@@ -300,7 +385,8 @@ cnx_w_write_expression <- function(st) {
         chunker$finish(),
         name,
         assay,
-        layer
+        layer,
+        groups
       )
       st$parts$expression[[length(st$parts$expression) + 1L]] <- entry
       invisible(eid)

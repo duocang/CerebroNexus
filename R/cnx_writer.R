@@ -62,6 +62,7 @@ cnxWriter <- function(path, cell_names, overwrite = FALSE, fragment = FALSE) {
   st$parts <- list()
   st$notes <- list()
   st$names <- list() # names used so far, per kind, to refuse duplicates
+  st$group_codes <- list() # per grouping column: meta id, codes, level count
 
   dir.create(tmp)
   w <- new.env(parent = emptyenv())
