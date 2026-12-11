@@ -37,6 +37,6 @@
 
 ## 给规格的反馈
 
-- **指标列识别规则不一致。** Groups 页用固定列名（`nUMI`、`nGene`、`percent_mt`、`percent_ribo`），Trajectory 页用正则在元数据列里找（线粒体 11 种写法、核糖体 8 种、红细胞约 14 种，`utility_functions.R` 的 `getMitoColumn()` 等）。新格式应在导出时一次决定"哪一列是线粒体比例"等，记进清单（建议 `defaults.metrics`，含 nUMI、nGene、mt、ribo、ery 各自的列 id），两页都读它。Groups 页没有红细胞指标，是否补上由 ST-03 定。需要改规格 4.5 的 `defaults`。
-- 规格 4.9 说轨迹存"点集加稀疏列 `pseudotime.f32`、`state` 编码；边集（起点、终点坐标和权重）"。旧实现的边只有起点、终点坐标（`source_dim_1/2`、`target_dim_1/2`），没有权重；权重没有任何使用方。F-14 不必存权重。
+- **指标列识别规则不一致。** Groups 页用固定列名（`nUMI`、`nGene`、`percent_mt`、`percent_ribo`），Trajectory 页用正则在元数据列里找（线粒体 11 种写法、核糖体 8 种、红细胞约 20 种，`utility_functions.R` 的 `getMitoColumn()` 等）。新格式应在导出时一次决定"哪一列是线粒体比例"等，记进清单（建议 `defaults.metrics`，含 nUMI、nGene、mt、ribo、ery 各自的列 id），两页都读它。Groups 页没有红细胞指标，是否补上由 ST-03 定。需要改规格 4.5 的 `defaults`。
+- 规格 4.9 说轨迹存"点集加稀疏列 `pseudotime.f32`、`state` 编码；边集（起点、终点坐标和权重）"。旧对象里的边有 `weight` 列（`R/extractMonocleTrajectory.R`、`R/h5ad_trajectory.R`），但 Viewer 只用起点、终点坐标（`source_dim_1/2`、`target_dim_1/2`），没有任何功能读权重。F-14 可以不存权重；要存的话需要先在功能清单里有使用方。
 - TRJ-009 的选中细胞表在旧实现里把坐标列当"第一和第二列"传给共用表函数再删去（`cerebroSelectedCellsTable`）；新实现不要继承这个约定。
