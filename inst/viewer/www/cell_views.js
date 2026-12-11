@@ -2566,7 +2566,12 @@
   // filter): one table lookup per cell instead of shown()'s chain of calls.
   // Null when something else filters too, which the general scan handles.
   function legendHiddenState(p) {
-    if (panelPctMask(p) || dissolveThresh != null) return null;
+    // The split's reference panel shows every cell (visible()): the colour
+    // legend's hidden levels do not name its split codes.
+    var own = p && spaceById[p.spaceId];
+    if ((own && own._splitRef) || panelPctMask(p) || dissolveThresh != null) {
+      return null;
+    }
     for (var name in groupFilter) {
       if (groupFilter[name]) return null;
     }
@@ -2589,10 +2594,11 @@
   }
   // Everything visible() and activeCell() read for panel `p`.
   function shownMaskKey(p) {
-    var mode = panelColorMode(p), group = catOf(mode);
+    var mode = panelColorMode(p), group = catOf(mode), own = p && spaceById[p.spaceId];
     return {
       data: D,
       mode: mode,
+      splitRef: !!(own && own._splitRef),
       continuous: mode === GENE_MODE || mode === RGB_MODE || !!fieldForMode(mode),
       groupValues: group && group.values,
       pctMask: panelPctMask(p),

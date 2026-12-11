@@ -284,6 +284,14 @@ test_that("the server leaves a selection summary the browser draws", {
   expect_false(env$viewerClientSelection("overview_projection"))
 })
 
+test_that("the split reference panel keeps every cell while legend groups are hidden", {
+  expect_node_fixture(
+    "shown-mask-split-ref.js",
+    viewer_test_path("www", "cell_views.js"),
+    pass = "PASS the split reference panel shows every cell"
+  )
+})
+
 test_that("recolouring by keys that are the view's cells skips the barcode Map", {
   expect_node_fixture(
     "single-keys-positional.js",
