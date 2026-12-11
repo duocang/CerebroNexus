@@ -20,7 +20,7 @@
 #' @param fragment Write a fragment (resources plus `fragment.json`) instead of
 #'   a data set. Fragments are what the build steps produce.
 #' @return A writer: an environment with the methods `dataset()`, `note()`,
-#'   `add_meta()`, `set_groups()`, `add_projection()`, `write_expression()`, `add_section()`,
+#'   `add_meta()`, `set_groups()`, `set_sample_column()`, `add_projection()`, `write_expression()`, `add_section()`,
 #'   `set_spatial()`, `add_trajectory()`, `add_table()`,
 #'   `add_gene_lists()`, `add_immune()`, `add_hla()`, `add_trekker()`, `set_defaults()`,
 #'   `finalize()` and `abort()`, and the `add_*()` methods of the content
@@ -48,29 +48,16 @@ cnxWriter <- function(path, cell_names, overwrite = FALSE, fragment = FALSE) {
   }
   cell_names <- cnx_check_cell_names(cell_names)
 
-  tmp <- cnx_temp_dir(path)
-  st <- new.env(parent = emptyenv())
-  st$path <- path
-  st$tmp <- tmp
-  st$fragment <- isTRUE(fragment)
-  st$overwrite <- isTRUE(overwrite)
-  st$n_cells <- length(cell_names)
+  st <- cnx_new_state(path, length(cell_names), overwrite, fragment)
+  tmp <- st$tmp
   st$cell_names <- cell_names
-  st$open <- TRUE
-  # manifest pieces, in the order the manifest lists them (cnx_manifest_keys())
-  st$dataset <- list()
-  st$parts <- list()
-  st$notes <- list()
-  st$names <- list() # names used so far, per kind, to refuse duplicates
-  st$group_codes <- list() # per grouping column: meta id, codes, level count
-
-  dir.create(tmp)
   w <- new.env(parent = emptyenv())
   class(w) <- "cnx_writer"
   w$dataset <- cnx_w_dataset(st)
   w$note <- cnx_w_note(st)
   w$add_meta <- cnx_w_add_meta(st)
   w$set_groups <- cnx_w_set_groups(st)
+  w$set_sample_column <- cnx_w_set_sample_column(st)
   w$add_projection <- cnx_w_add_projection(st)
   w$write_expression <- cnx_w_write_expression(st)
   w$add_section <- cnx_w_add_section(st)
@@ -93,6 +80,40 @@ cnxWriter <- function(path, cell_names, overwrite = FALSE, fragment = FALSE) {
   )
   ok <- TRUE
   w
+}
+
+# The state of a writer (or of an assembly): where it writes, what it holds so
+# far. Makes the temporary directory.
+cnx_new_state <- function(path, n_cells, overwrite = FALSE, fragment = FALSE) {
+  st <- new.env(parent = emptyenv())
+  st$path <- path
+  st$tmp <- cnx_temp_dir(path)
+  st$fragment <- isTRUE(fragment)
+  st$overwrite <- isTRUE(overwrite)
+  st$n_cells <- n_cells
+  st$cell_names <- NULL
+  st$open <- TRUE
+  # manifest pieces, in the order the manifest lists them (cnx_manifest_keys())
+  st$dataset <- list()
+  st$parts <- list()
+  st$notes <- list()
+  st$names <- list() # names used so far, per kind, to refuse duplicates
+  st$group_codes <- list() # per grouping column: meta id, codes, level count
+  dir.create(st$tmp)
+  st
+}
+
+# What a fragment may not hold: the things only the assembly decides.
+cnx_not_in_fragment <- function(st, what) {
+  if (isTRUE(st$fragment)) {
+    cnx_abort(
+      sprintf(
+        "%s belongs to the assembly (cnxAssemble()), not to a fragment",
+        what
+      ),
+      class = "cnx_bad_fragment"
+    )
+  }
 }
 
 #' @export
@@ -210,6 +231,7 @@ cnx_w_dataset <- function(st) {
     source = NULL
   ) {
     cnx_guard(st, "dataset()", {
+      cnx_not_in_fragment(st, "the data set's description")
       scalar <- function(x, what) {
         if (is.null(x)) {
           return(NULL)
@@ -310,7 +332,7 @@ cnx_build_manifest <- function(st) {
       val <- cnx_groups_entry(val)
     }
     if (key == "spatial") {
-      val <- cnx_spatial_entry(val, parts$expression)
+      val <- cnx_spatial_entry(val, parts$expression, isTRUE(st$fragment))
     }
     if (is.null(val) && key %in% cnx_manifest_array_keys()) {
       val <- list()
