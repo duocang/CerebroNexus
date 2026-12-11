@@ -9,6 +9,8 @@ adopt_scope <- function(page, name) {
   scope$isolate <- function(x) x
   scope$viewerDatasetContextEqual <- function(a, b) identical(a, b)
   scope$cerebroFeedbackControls <- function(...) list()
+  scope$connection <- 1
+  scope$viewerConnectionNonce <- function() scope$connection
   ## The page's state the function assigns with <<- (kept out of globalenv).
   scope$spatial_projection_last_feedback <- NULL
   scope$expression_projection_last_feedback <- NULL
@@ -37,7 +39,8 @@ test_that("Spatial adopts the request its switch frame answers, not one asking f
     scope$spatial_projection_last_render <- pushed
     scope$spatial_projection_unrequested <- list(
       dataset_context = adopt_context,
-      sent = Sys.time()
+      sent = Sys.time(),
+      connection = 1
     )
   }
 
@@ -58,6 +61,22 @@ test_that("Spatial adopts the request its switch frame answers, not one asking f
     changed
   ))
   expect_null(scope$spatial_projection_unrequested)
+
+  ## The browser reconnected after the push: the frame may never have arrived,
+  ## unless the browser says it holds it.
+  arm()
+  scope$connection <- 2
+  expect_false(scope$spatial_projection_adopt_request(
+    adopt_request,
+    adopt_context,
+    pushed
+  ))
+  arm()
+  expect_true(scope$spatial_projection_adopt_request(
+    modifyList(adopt_request, list(kept = TRUE)),
+    adopt_context,
+    pushed
+  ))
 })
 
 test_that("Gene expression adopts its switch frame whatever request it names, not a changed frame", {
@@ -73,7 +92,8 @@ test_that("Gene expression adopts its switch frame whatever request it names, no
     scope$expression_projection_last_drawn <- pushed
     scope$expression_projection_unrequested <- list(
       dataset_context = adopt_context,
-      sent = Sys.time()
+      sent = Sys.time(),
+      connection = 1
     )
   }
 
@@ -98,4 +118,13 @@ test_that("Gene expression adopts its switch frame whatever request it names, no
     changed
   ))
   expect_null(scope$expression_projection_unrequested)
+
+  ## A request after a reconnect is drawn.
+  arm()
+  scope$connection <- 2
+  expect_false(scope$expression_projection_adopt_request(
+    adopt_request,
+    adopt_context,
+    current
+  ))
 })

@@ -38,10 +38,11 @@ expression_projection_adopt_request <- function(
     ) &&
     viewerDatasetContextEqual(current_context, unrequested$dataset_context) &&
     (isTRUE(render_request$kept) ||
-      isTRUE(
+      (isTRUE(
         difftime(Sys.time(), unrequested$sent, units = "secs") <=
           expression_projection_adopt_seconds
-      )) &&
+      ) &&
+        identical(unrequested$connection, viewerConnectionNonce()))) &&
     is.null(isolate(input[["cell_view_names_resource_failed"]]))
   if (!adopt) {
     return(FALSE)
@@ -191,7 +192,8 @@ observe(
     expression_projection_emit(data, feedback)
     expression_projection_unrequested <<- list(
       dataset_context = current_context,
-      sent = Sys.time()
+      sent = Sys.time(),
+      connection = viewerConnectionNonce()
     )
   },
   priority = -1

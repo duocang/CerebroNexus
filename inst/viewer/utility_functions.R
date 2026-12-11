@@ -196,6 +196,18 @@ viewerDatasetContextEqual <- function(left, right) {
     isTRUE(left$generation == right$generation)
 }
 
+## The browser's connection to this session, counted from 1: dataset-context.js
+## sends the count on every connect. A frame pushed before a reconnect may
+## never have arrived, so it answers only requests of the connection it went
+## out on.
+viewerConnectionNonce <- function() {
+  sync <- isolate(input[["viewer_dataset_context_sync"]])
+  nonce <- suppressWarnings(as.numeric(
+    if (is.list(sync)) sync$nonce %||% 1 else 1
+  ))
+  if (length(nonce) == 1L) nonce else NA_real_
+}
+
 viewerDatasetContextToken <- function(context) {
   context <- viewerDatasetContext(
     context[["epoch"]],

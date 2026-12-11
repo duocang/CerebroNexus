@@ -31,10 +31,11 @@ spatial_projection_adopt_request <- function(
     ) &&
     viewerDatasetContextEqual(current_context, unrequested$dataset_context) &&
     (isTRUE(render_request$kept) ||
-      isTRUE(
+      (isTRUE(
         difftime(Sys.time(), unrequested$sent, units = "secs") <=
           spatial_projection_adopt_seconds
-      )) &&
+      ) &&
+        identical(unrequested$connection, viewerConnectionNonce()))) &&
     is.null(isolate(input[["cell_view_names_resource_failed"]]))
   if (!adopt) {
     return(FALSE)
@@ -287,7 +288,8 @@ observe(
       }
       spatial_projection_unrequested <<- list(
         dataset_context = current_context,
-        sent = Sys.time()
+        sent = Sys.time(),
+        connection = viewerConnectionNonce()
       )
       spatial_projection_render_context(token)
     }

@@ -63,10 +63,7 @@ overview_projection_adopt_request <- function(render_request) {
   }
   overview_projection_unrequested <<- NULL
   last <- overview_projection_last_render
-  sync <- isolate(input[["viewer_dataset_context_sync"]])
-  connection <- suppressWarnings(as.numeric(
-    if (is.list(sync)) sync$nonce %||% 1 else 1
-  ))
+  connection <- viewerConnectionNonce()
   adopt <- is.list(last) &&
     is.null(last$request) &&
     viewerDatasetContextEqual(
@@ -82,8 +79,11 @@ overview_projection_adopt_request <- function(render_request) {
       )
     }) &&
     is.null(isolate(input[["cell_view_names_resource_failed"]])) &&
-    (isTRUE(unrequested$switch) ||
-      (length(connection) == 1L && isTRUE(connection <= 1)))
+    (if (isTRUE(unrequested$switch)) {
+      identical(unrequested$connection, connection)
+    } else {
+      isTRUE(connection <= 1)
+    })
   if (!adopt) {
     return(invisible(FALSE))
   }
@@ -196,7 +196,8 @@ observe(
         dataset_context = current_context,
         sent = Sys.time(),
         background = FALSE,
-        switch = TRUE
+        switch = TRUE,
+        connection = viewerConnectionNonce()
       )
     }
   },

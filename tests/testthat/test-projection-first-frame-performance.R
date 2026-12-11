@@ -504,6 +504,10 @@ first_frame_server <- function(input, output, session) {
   overview_projection_update_plot <- function(data) {
     renders <<- renders + 1L
   }
+  eval(viewer_r_assignment(
+    viewer_test_path("utility_functions.R"),
+    "viewerConnectionNonce"
+  ))
   sys.source(
     viewer_test_path("overview", "event_projection_update_plot.R"),
     envir = environment()
