@@ -119,6 +119,14 @@ test_that("deferred cell names still reach a grid recoloured before they arrive"
   )
 })
 
+test_that("a deferred grid picture is asked for before the panel's point size is chosen", {
+  expect_node_fixture(
+    "deferred-image-point-size.js",
+    viewer_test_path("www", "cell_views.js"),
+    pass = "PASS a deferred grid picture is asked for before the point size"
+  )
+})
+
 test_that("a page whose WebGPU gave no adapter says so", {
   expect_node_fixture(
     "webgpu-adapter-missing.js",

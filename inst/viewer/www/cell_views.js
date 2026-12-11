@@ -3666,17 +3666,20 @@
     if (needsUnderlay(p)) attachUnderlay(p);
     var underlay = p.underlayCtx || c;
     updateCanvasDescription(p);
+    // A grid section whose picture waited for its panel to come on stage asks
+    // for it now, before the point size is chosen: that size depends on
+    // whether the panel shows a picture (showsPicture(), set up here).
+    var drawSpace = spaceById[p.spaceId];
+    if (drawSpace && drawSpace._imgDeferred && isSpatialSpace(drawSpace)) {
+      drawSpace._imgDeferred = false;
+      loadSpaceImage(drawSpace);
+    }
     if (!p.ok) { hideGpu(p); return; }
     p._renderPointSize = pointSizeOf(p);
     var panelPointOpacity = pointOpacityOf(p);
     var cloneState = cloneBaseState(p), cachedBase = restoreCloneBase(p, cloneState);
     if (!cachedBase) {
       drawSquareFrame(p, underlay);
-      var drawSpace = spaceById[p.spaceId];
-      if (drawSpace && drawSpace._imgDeferred && isSpatialSpace(drawSpace)) {
-        drawSpace._imgDeferred = false;
-        loadSpaceImage(drawSpace);
-      }
       drawImage(p, underlay);
       drawHulls(p, underlay);
       drawTrajectory(p, underlay);
