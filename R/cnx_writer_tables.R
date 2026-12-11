@@ -102,6 +102,103 @@ cnx_table_check_key <- function(kind, key) {
   key
 }
 
+# The body of add_table(), for the writer methods that write tables as part of
+# something else (an immune repertoire's sample tables).
+cnx_table_add <- function(
+  st,
+  kind,
+  key,
+  data,
+  status = "ok",
+  metric = NULL,
+  group_by = NULL
+) {
+  if (
+    !is.character(kind) ||
+      length(kind) != 1L ||
+      !(kind %in% names(CNX_TABLE_KINDS))
+  ) {
+    cnx_abort(
+      sprintf(
+        "unknown table kind %s; the kinds are %s",
+        deparse(kind),
+        paste(names(CNX_TABLE_KINDS), collapse = ", ")
+      ),
+      class = "cnx_bad_table"
+    )
+  }
+  key <- cnx_table_check_key(kind, key)
+  label <- paste(c(kind, unlist(key)), collapse = "/")
+  cnx_claim_name(st, "table", label)
+  tid <- cnx_next_id(st, "table")
+  if (
+    !(is.character(status) &&
+      length(status) == 1L &&
+      status %in% CNX_TABLE_STATUS)
+  ) {
+    cnx_abort(
+      sprintf(
+        "table %s: status must be one of %s",
+        label,
+        paste(CNX_TABLE_STATUS, collapse = ", ")
+      ),
+      class = "cnx_bad_table"
+    )
+  }
+  for (field in list(metric, group_by)) {
+    if (
+      !is.null(field) &&
+        (!is.character(field) || length(field) != 1L || is.na(field))
+    ) {
+      cnx_abort(
+        sprintf("table %s: metric and group_by must be one string", label),
+        class = "cnx_bad_table"
+      )
+    }
+  }
+  allowed <- CNX_TABLE_OBJECT_KINDS[[kind]]
+  if (is.null(allowed) || !inherits(data, allowed)) {
+    if (cnx_table_has_code(data)) {
+      cnx_abort(
+        sprintf(
+          "table %s holds an environment, a function or an R6 object; only a data frame or plain lists may go in a table",
+          label
+        ),
+        class = "cnx_bad_table"
+      )
+    }
+  }
+  if (is.null(allowed) && !is.data.frame(data) && !is.list(data)) {
+    cnx_abort(
+      sprintf("table %s must be a data frame or a list", label),
+      class = "cnx_bad_table"
+    )
+  }
+  if (!is.null(allowed) && !inherits(data, allowed)) {
+    cnx_abort(
+      sprintf("table %s must be a %s object", label, allowed[length(allowed)]),
+      class = "cnx_bad_table"
+    )
+  }
+  path <- sprintf("tables/%s.qs2", tid)
+  dir.create(file.path(st$tmp, "tables"), showWarnings = FALSE)
+  qs2::qs_save(data, file.path(st$tmp, path), nthreads = 1L)
+  res <- cnx_describe_file(st$tmp, path, "qs2")
+  entry <- list(
+    id = tid,
+    kind = kind,
+    key = if (length(key)) key else NULL,
+    status = status,
+    metric = metric,
+    group_by = group_by,
+    n_rows = if (is.data.frame(data)) nrow(data) else NULL,
+    columns = if (is.data.frame(data)) I(names(data)) else NULL,
+    res = res
+  )
+  st$parts$tables[[length(st$parts$tables) + 1L]] <- entry
+  invisible(tid)
+}
+
 cnx_w_add_table <- function(st) {
   function(
     kind,
@@ -112,94 +209,7 @@ cnx_w_add_table <- function(st) {
     group_by = NULL
   ) {
     cnx_guard(st, sprintf("add_table(%s)", deparse(kind)), {
-      if (
-        !is.character(kind) ||
-          length(kind) != 1L ||
-          !(kind %in% names(CNX_TABLE_KINDS))
-      ) {
-        cnx_abort(
-          sprintf(
-            "unknown table kind %s; the kinds are %s",
-            deparse(kind),
-            paste(names(CNX_TABLE_KINDS), collapse = ", ")
-          ),
-          class = "cnx_bad_table"
-        )
-      }
-      key <- cnx_table_check_key(kind, key)
-      label <- paste(c(kind, unlist(key)), collapse = "/")
-      cnx_claim_name(st, "table", label)
-      tid <- cnx_next_id(st, "table")
-      if (
-        !(is.character(status) &&
-          length(status) == 1L &&
-          status %in% CNX_TABLE_STATUS)
-      ) {
-        cnx_abort(
-          sprintf(
-            "table %s: status must be one of %s",
-            label,
-            paste(CNX_TABLE_STATUS, collapse = ", ")
-          ),
-          class = "cnx_bad_table"
-        )
-      }
-      for (field in list(metric, group_by)) {
-        if (
-          !is.null(field) &&
-            (!is.character(field) || length(field) != 1L || is.na(field))
-        ) {
-          cnx_abort(
-            sprintf("table %s: metric and group_by must be one string", label),
-            class = "cnx_bad_table"
-          )
-        }
-      }
-      allowed <- CNX_TABLE_OBJECT_KINDS[[kind]]
-      if (is.null(allowed) || !inherits(data, allowed)) {
-        if (cnx_table_has_code(data)) {
-          cnx_abort(
-            sprintf(
-              "table %s holds an environment, a function or an R6 object; only a data frame or plain lists may go in a table",
-              label
-            ),
-            class = "cnx_bad_table"
-          )
-        }
-      }
-      if (is.null(allowed) && !is.data.frame(data) && !is.list(data)) {
-        cnx_abort(
-          sprintf("table %s must be a data frame or a list", label),
-          class = "cnx_bad_table"
-        )
-      }
-      if (!is.null(allowed) && !inherits(data, allowed)) {
-        cnx_abort(
-          sprintf(
-            "table %s must be a %s object",
-            label,
-            allowed[length(allowed)]
-          ),
-          class = "cnx_bad_table"
-        )
-      }
-      path <- sprintf("tables/%s.qs2", tid)
-      dir.create(file.path(st$tmp, "tables"), showWarnings = FALSE)
-      qs2::qs_save(data, file.path(st$tmp, path), nthreads = 1L)
-      res <- cnx_describe_file(st$tmp, path, "qs2")
-      entry <- list(
-        id = tid,
-        kind = kind,
-        key = if (length(key)) key else NULL,
-        status = status,
-        metric = metric,
-        group_by = group_by,
-        n_rows = if (is.data.frame(data)) nrow(data) else NULL,
-        columns = if (is.data.frame(data)) I(names(data)) else NULL,
-        res = res
-      )
-      st$parts$tables[[length(st$parts$tables) + 1L]] <- entry
-      invisible(tid)
+      cnx_table_add(st, kind, key, data, status, metric, group_by)
     })
   }
 }

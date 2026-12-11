@@ -449,7 +449,7 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 | 数据 | 存法 |
 |---|---|
 | 轨迹（每个方法、每条） | 点集（降维坐标）加稀疏列 `pseudotime.f32`、`state` 编码；边集（起点、终点坐标和权重） |
-| 免疫组库 | 每个受体类型：稀疏列（克隆型编码、克隆大小），levels 单独成文件；完整明细表进 `tables/` |
+| 免疫组库 | 每个受体类型：稀疏列（四种克隆型定义下的克隆编号；克隆大小由浏览器数出，不存）；完整明细表进 `tables/` |
 | HLA 分型 | 表 |
 | TCR motif 网络 | 点集（点是 motif，不是细胞，自带坐标）加边集；节点属性表进 `tables/` |
 | Trekker | 点集（空间坐标）加第二套坐标（UMAP）、向量场数组、分类列；图片按 4.8 的图片规则 |
@@ -470,7 +470,27 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 
 方法名不限；受支持的 7 种（`monocle2`、`paga`、`scvelo`、`pseudotime`、`marker_guided`、`illustrative`、`published_pseudotime`）才会让 `pages` 里出现 `trajectory`（TRJ-001）。（方法，名字）不能重复。pseudotime 是 NA、NaN 或无穷的细胞不进轨迹，个数记在 `build.json` 的 `trajectory_cells_without_pseudotime`；一个细胞都没有就报错。**边的名字和权重不存**：没有任何功能读它们（功能清单 `trajectory.md` 的反馈）。
 
-其余各项在清单里的具体字段由 TODO 的 F-15 至 F-17 定稿，定稿时必须同步更新本节和清单的 JSON Schema。定稿的原则：浏览器要画的东西用数组，只有 R 统计页读的东西用表。
+#### 免疫组库（F-15 定稿）
+
+`w$add_immune(repertoire)`，`repertoire` 是按样本命名的表的列表（scRepertoire 的输出：`barcode`、`CTgene`、`CTnt`、`CTaa`、`CTstrict`，其余列照存），或一张带 `sample` 列的表。只能调用一次。清单 `immune` 是 `{samples, receptors}`：`samples` 是样本名数组（Compare 和 SizeDist 要至少两个，IMR-002），`receptors` 数组里每个受体类型（`TCR`、`BCR`，数据里有才有，TCR 在前）一项：
+
+| 字段 | 内容 |
+|---|---|
+| `id`、`receptor`、`n` | 三位编号、`TCR` 或 `BCR`、有受体的细胞数 |
+| `chains` | 数据里出现的链（TRA、TRB、TRG、TRD 或 IGH、IGK、IGL），页面据此生成链的选项，不读明细 |
+| `rows` | `immune/<rid>/rows.u32`：有受体的细胞行号，升序 |
+| `clones` | `{gene, nt, aa, strict}`，每个是 `clone_<定义>.i32`：与 `rows` 等长，每个细胞在该定义下的克隆编号（从 0 起，按 `rows` 顺序里首次出现编号），该定义下没有克隆的细胞为缺失值 |
+| `n_clones` | `{gene, nt, aa, strict}`：各定义的克隆个数 |
+
+- 受体类型按 `CTstrict`（没有就按 `CTgene`）里出现的链判断；同时有 TR 和 IG 链的行算 TCR，个数记在 `build.json` 的 `immune_rows_with_both_receptors`。条形码对不上数据集细胞的行丢掉，个数记在 `immune_rows_not_in_dataset`。
+- 一个细胞在某个定义下的克隆，取它在该受体上**第一行（表的顺序，样本按列表顺序）该列非空**的那一行（IMR-009）。四种定义分别取，所以同一个细胞在不同定义下可能来自不同的行。
+- **克隆大小不存**：它是同一个编号在 `rows` 上出现的次数，浏览器数一遍即可。Clonal UMAP 的链选择不适用（IMR-005 的链只管统计页）。
+- 克隆名字（V/J 基因串、CDR3）不进数组：悬停只显示细胞名和扩增等级（IMR-013），统计页读表。
+- 每个样本一张 `immune_repertoire` 表（`key = {sample}`），内容就是传入的那张表。统计页（Abundance、Diversity、Homeostasis、Isotype、Paired Scatter、Clone Sharing、Compare、SizeDist）读这些表，在 R 里算（TODO ST-07 至 ST-09）。
+- **扩增等级**是 `immune/` 的约定常量，Clonal UMAP 和 Linked views 的克隆面板共用：Single（大小 ≤ 1）`#c7dcf0`、Small（≤ 5）`#8bb8de`、Medium（≤ 20）`#5e9bc7`、Large（≤ 100）`#2f6fd6`、Hyperexpanded（> 100）`#1d4ea0`；没有受体的细胞（背景）`#D9D9D9`。R 里是 `CNX_CLONE_BINS` 和 `CNX_CLONE_OTHER_COLOR`，前端从同一份定义生成。
+- 实测：100 万行表（四个定义各 1,000 级别以内的克隆）`add_immune()` 5.5 秒（WSL，未调优）。
+
+其余各项在清单里的具体字段由 TODO 的 F-16 至 F-17 定稿，定稿时必须同步更新本节和清单的 JSON Schema。定稿的原则：浏览器要画的东西用数组，只有 R 统计页读的东西用表。
 
 ### 4.10 页面可见性
 
@@ -556,7 +576,7 @@ w$add_section(name, rows, xy, expr = NULL, y_axis = "down",
               boundaries = NULL, molecules = NULL, presets = NULL, point_size = NULL)
 w$set_spatial(sample_column = NULL, roi_column = NULL)
 w$add_trajectory(method, name, rows, xy, pseudotime, state = NULL, edges = NULL)
-w$add_immune(...); w$add_hla(...); w$add_trekker(...)
+w$add_immune(repertoire); w$add_hla(...); w$add_trekker(...)
 w$add_table(kind, key, data)
 w$set_defaults(...)
 fingerprint <- w$finalize()   # 写清单、做 manifest 级校验、原子改名
