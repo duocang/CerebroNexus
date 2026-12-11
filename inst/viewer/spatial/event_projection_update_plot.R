@@ -275,6 +275,11 @@ observe(
       }
     )
     if (sent) {
+      ## A whole frame of the previous data set still waiting for its turn is
+      ## replaced: run later, it would find its data set gone and forget the
+      ## frame just drawn.
+      spatial_projection_send_serial <<- spatial_projection_send_serial + 1L
+      spatial_projection_send_pending <<- FALSE
       spatial_projection_last_render <<- drawn
       if (.cerebro_cell_view_render_serial > token_before) {
         spatial_projection_last_token <<- .cerebro_cell_view_render_serial

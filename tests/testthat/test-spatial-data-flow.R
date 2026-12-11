@@ -550,6 +550,78 @@ test_that("a Spatial frame is sent in a turn of its own, and a newer one replace
   })
 })
 
+test_that("a Spatial switch frame pushed at once replaces a whole frame still waiting", {
+  server <- function(input, output, session) {
+    current_context <- reactiveVal(
+      list(epoch = "test", dataset_key = "A", generation = 1L)
+    )
+    viewer_loaded_dataset_context <- function() current_context()
+    viewerDatasetContextEqual <- function(a, b) identical(a, b)
+    viewerDatasetContextToken <- function(context) context$generation
+    cerebroFeedbackControls <- function(id, input) list()
+    cerebroSendViewFeedback <- function(...) invisible(NULL)
+    spatial_projection_group_filters <- function() list()
+    spatial_projection_region_outlines <- reactiveVal(FALSE)
+    spatial_projection_data_to_plot_raw <- reactive(
+      list(dataset_context = current_context(), plot_parameters = list())
+    )
+    spatial_projection_data_to_plot <- spatial_projection_data_to_plot_raw
+    spatial_projection_controls <- function() list()
+    .cerebro_cell_view_render_serial <- 0L
+    drawn <- list()
+    spatial_projection_update_plot <- function(data) {
+      drawn[[length(drawn) + 1L]] <<- data$dataset_context$dataset_key
+      .cerebro_cell_view_render_serial <<- .cerebro_cell_view_render_serial + 1L
+    }
+    waiting <- list()
+    spatial_projection_defer <- function(task) {
+      waiting[[length(waiting) + 1L]] <<- task
+    }
+    sys.source(
+      viewer_test_path("spatial", "event_projection_update_plot.R"),
+      envir = environment()
+    )
+    session$userData$drawn <- function() unlist(drawn)
+    session$userData$turn <- function() {
+      tasks <- waiting
+      waiting <<- list()
+      for (task in tasks) {
+        task()
+      }
+    }
+    session$userData$context <- current_context
+  }
+  shiny::testServer(server, {
+    request <- function(nonce, key, generation) {
+      list(
+        nonce = nonce,
+        dataset_context = list(
+          epoch = "test",
+          dataset_key = key,
+          generation = generation
+        )
+      )
+    }
+    session$setInputs(sidebar = "spatial")
+    ## Data set A's whole frame waits for its turn ...
+    session$setInputs(spatial_projection_render_request = request(1, "A", 1L))
+    expect_length(session$userData$drawn(), 0L)
+    ## ... when B is loaded: its frame is pushed at once.
+    session$userData$context(
+      list(epoch = "test", dataset_key = "B", generation = 2L)
+    )
+    session$flushReact()
+    expect_identical(session$userData$drawn(), "B")
+    ## A's turn draws nothing, and B's frame stays the one drawn.
+    session$userData$turn()
+    expect_identical(session$userData$drawn(), "B")
+    ## The browser's request for B is answered by that frame, not a second.
+    session$setInputs(spatial_projection_render_request = request(2, "B", 2L))
+    session$userData$turn()
+    expect_identical(session$userData$drawn(), "B")
+  })
+})
+
 test_that("point styling without spatial controls does not stop the session", {
   source <- paste(
     readLines(
