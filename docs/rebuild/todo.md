@@ -339,7 +339,7 @@
   - 产物：`docs/rebuild/measure-expr-chunks.md`：四档数据集上，块目标为 0.5、1、2、4 MiB，压缩为无、gzip 1 级、gzip 6 级时的磁盘占用、文件数、写出时间、R 端取单基因和 200 基因均值的时间
   - 验收：给出默认值的结论；与旧产物的磁盘占用之比写明；需要时修改规格第 4.6 节的默认值
 
-- [x] **F-25 格式文档**（S）— `docs/rebuild/cnx-format.md`（16 节，13 段示例逐段用 Schema 校验，含 12 个细胞的完整清单）；`test-cnx-format-doc.R`
+- [x] **F-25 格式文档**（S）— 合并于 `07510f904`；`docs/rebuild/cnx-format.md`（16 节，13 段示例逐段用 Schema 校验，含 12 个细胞的完整清单）；`test-cnx-format-doc.R`
   - 依赖：F-22
   - 产物：`docs/rebuild/cnx-format.md`：从规格第 4 节整理的独立文档，加一个完整的清单示例
   - 验收：示例清单通过 Schema
