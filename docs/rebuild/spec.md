@@ -650,7 +650,9 @@ cnxAssemble(path, fragments,
 - 每个基因的 `nnz`、`max`、`mean`（写进基因索引）。
 - 当时已知的每个分组列上，各基因在各 level 的均值和表达比例（写进 `groupstats/`）。`write_expression(group_columns = NULL)` 取调用时已用 `group = TRUE` 加入的全部分组列，`character()` 表示一列都不算，给列名则只算这些（必须是分组列）。`mean` 是该 level 全部细胞（零也计入）的值之和除以细胞数，`pct` 是有非零值的细胞数除以细胞数，都按 f32 舍入后的值算；没有细胞的 level（因子里没用到的 level）写 NaN。之后新增的分组列，由读表达块重算，不回头读源。累加器占 2×基因数×level 数×8 字节，level 很多的列（上万个）由调用方挑选，不在这里限制。
 
-块的压缩用 mirai 的后台进程并行（工作进程数沿用 `cerebro.h5ad_stream_workers` 的规则）。
+块的压缩用 mirai 的后台进程并行（工作进程数沿用 `cerebro.h5ad_stream_workers` 的规则：选项，否则物理核数减 1，至多 4）。工作进程用自己的计算配置（compute profile），不动调用方或 Viewer 已有的 daemons；同时在途的块至多是工作进程数的 2 倍，内存有界；预计块数少于 8 时不开进程。写文件的是同一个函数（`cnx_gz_task()`，只用基础 R），所以字节与进程数无关。
+
+实测（WSL，F-09）：2500 万个非零值（1 万基因×5 万细胞，99 个块，内存路径）写出 `write_expression()` 1 个进程 12.8 s，4 个进程 5.4 s（2.4 倍），指纹相同；带一个 30 个 level 的分组列时 22.9 s 对 16.8 s（分组统计在主进程，约占 10 s，每基因 0.8 ms，未优化）。
 
 结果：流式与非流式的产物**逐字节相同**（同一输入时），数值类型统一为 f32。
 

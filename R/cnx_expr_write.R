@@ -18,7 +18,7 @@ cnx_expr_chunker <- function(
   n_genes,
   n_cells,
   target = cnx_chunk_bytes(),
-  write_chunk = NULL,
+  compressor = NULL,
   groups = list()
 ) {
   st <- new.env(parent = emptyenv())
@@ -30,8 +30,6 @@ cnx_expr_chunker <- function(
   st$k <- 0
   st$pieces <- list()
   st$used <- 0
-  st$sizes <- numeric()
-  st$hashes <- character()
   st$next_gene <- 1L
   # per group: genes x levels sums of values and counts of non-zero values
   # (each in an environment of its own, so a row is set in place and the whole
@@ -43,10 +41,8 @@ cnx_expr_chunker <- function(
     e
   })
 
-  if (is.null(write_chunk)) {
-    write_chunk <- function(path, bytes) {
-      cnx_write_bytes(root, path, bytes, NULL, "gzip")
-    }
+  if (is.null(compressor)) {
+    compressor <- cnx_expr_compressor(root, 1L)
   }
 
   seal <- function() {
@@ -58,9 +54,7 @@ cnx_expr_chunker <- function(
     } else {
       unlist(st$pieces, use.names = FALSE)
     }
-    res <- write_chunk(cnx_chunk_path(eid, st$k), bytes)
-    st$sizes <- c(st$sizes, res$bytes)
-    st$hashes <- c(st$hashes, sub("^md5:", "", res$hash))
+    compressor$submit(st$k, cnx_chunk_path(eid, st$k), bytes)
     st$k <- st$k + 1
     st$pieces <- list()
     st$used <- 0
@@ -115,6 +109,7 @@ cnx_expr_chunker <- function(
       )
     }
     seal()
+    written <- compressor$finish()
     list(
       chunk = st$chunk,
       offset = st$offset,
@@ -122,8 +117,8 @@ cnx_expr_chunker <- function(
       max = st$max,
       mean = st$mean,
       n_chunks = st$k,
-      chunk_sizes = st$sizes,
-      chunk_hashes = st$hashes,
+      chunk_sizes = written$sizes,
+      chunk_hashes = written$hashes,
       group_sums = lapply(acc, function(e) e$sum),
       group_nnz = lapply(acc, function(e) e$nnz)
     )
@@ -353,14 +348,24 @@ cnx_w_write_expression <- function(st) {
       }
       genes <- cnx_check_gene_names(genes, src$n_genes)
       groups <- cnx_expr_groups(st, group_columns, what)
+      budget <- cnx_expr_budget()
+      # worker processes only pay off when there are chunks enough to share
+      target <- cnx_chunk_bytes()
+      expected_chunks <- if (is.na(src$nnz)) Inf else 8 * src$nnz / target
+      compressor <- cnx_expr_compressor(
+        st$tmp,
+        if (expected_chunks < 8) 1L else cnx_expr_workers(expected_chunks)
+      )
+      on.exit(compressor$close(), add = TRUE)
       chunker <- cnx_expr_chunker(
         st$tmp,
         eid,
         src$n_genes,
         st$n_cells,
+        target = target,
+        compressor = compressor,
         groups = groups
       )
-      budget <- cnx_expr_budget()
       if (is.na(src$nnz) || src$nnz > budget) {
         cnx_expr_feed_stream(
           chunker,
