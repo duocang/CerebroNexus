@@ -21,7 +21,7 @@
 #'   a data set. Fragments are what the build steps produce.
 #' @return A writer: an environment with the methods `dataset()`, `note()`,
 #'   `add_meta()`, `set_groups()`, `add_projection()`, `write_expression()`, `add_section()`,
-#'   `set_spatial()`,
+#'   `set_spatial()`, `add_trajectory()`,
 #'   `finalize()` and `abort()`, and the `add_*()` methods of the content
 #'   types.
 #' @export
@@ -73,6 +73,7 @@ cnxWriter <- function(path, cell_names, overwrite = FALSE, fragment = FALSE) {
   w$write_expression <- cnx_w_write_expression(st)
   w$add_section <- cnx_w_add_section(st)
   w$set_spatial <- cnx_w_set_spatial(st)
+  w$add_trajectory <- cnx_w_add_trajectory(st)
   w$finalize <- cnx_w_finalize(st)
   w$abort <- cnx_w_abort(st)
   w$n_cells <- st$n_cells
@@ -325,7 +326,12 @@ cnx_compute_pages <- function(m) {
   add(has(m$expression), "expression")
   add(has(m$projections) || has(m$spatial$sections), "linked_views")
   add(has(m$spatial$sections), "spatial")
-  add(has(m$trajectories), "trajectory")
+  supported <- vapply(
+    m$trajectories,
+    function(t) t$method %in% CNX_TRAJECTORY_METHODS,
+    NA
+  )
+  add(any(supported), "trajectory")
   add(has(m$immune), "immune")
   add(has(m$hla), "hla")
   add(has(m$trekker), "trekker")

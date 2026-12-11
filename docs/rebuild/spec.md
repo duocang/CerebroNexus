@@ -455,7 +455,22 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 | Trekker | 点集（空间坐标）加第二套坐标（UMAP）、向量场数组、分类列；图片按 4.8 的图片规则 |
 | 树 | 表（`phylo` 对象） |
 
-每一项在清单里的具体字段由 TODO 的 F-14 至 F-17 定稿，定稿时必须同步更新本节和清单的 JSON Schema。定稿的原则：浏览器要画的东西用数组，只有 R 统计页读的东西用表。
+#### 轨迹（F-14 定稿）
+
+`w$add_trajectory(method, name, rows, xy, pseudotime, state = NULL, edges = NULL)`。清单 `trajectories` 数组里一条轨迹：
+
+| 字段 | 内容 |
+|---|---|
+| `id`、`method`、`name`、`n` | 三位编号、方法、名字、点数 |
+| `rows` | `traj/<tid>/rows.u32`：本轨迹的细胞在全数据集里的行号，升序（只含有 pseudotime 的细胞） |
+| `xy`、`bounds` | `xy.f32`（降维坐标，逐点交错；不做任何翻转）、各轴范围（同投影） |
+| `pseudotime` | `{min, max, res}`，`res` 是 `pseudotime.f32` |
+| `state` | 分类列的字段（同元数据：`dtype`、`levels` 或 `levels_res`、`counts`、`na_level`、`res`，没有 `colors`）；没有给就是一个 level `cells`；数值型的 state 按数值顺序转成分类 |
+| `edges` | `{n, res}` 或 `null`；`res` 是 `edges.f32`，形状 [n, 4]，每行一条线段 `x0, y0, x1, y1` |
+
+方法名不限；受支持的 7 种（`monocle2`、`paga`、`scvelo`、`pseudotime`、`marker_guided`、`illustrative`、`published_pseudotime`）才会让 `pages` 里出现 `trajectory`（TRJ-001）。（方法，名字）不能重复。pseudotime 是 NA、NaN 或无穷的细胞不进轨迹，个数记在 `build.json` 的 `trajectory_cells_without_pseudotime`；一个细胞都没有就报错。**边的名字和权重不存**：没有任何功能读它们（功能清单 `trajectory.md` 的反馈）。
+
+其余各项在清单里的具体字段由 TODO 的 F-15 至 F-17 定稿，定稿时必须同步更新本节和清单的 JSON Schema。定稿的原则：浏览器要画的东西用数组，只有 R 统计页读的东西用表。
 
 ### 4.10 页面可见性
 
@@ -535,7 +550,7 @@ w$add_section(name, rows, xy, expr = NULL, y_axis = "down",
               images = list(list(file, label, affine, roi)),
               boundaries = NULL, molecules = NULL, presets = NULL, point_size = NULL)
 w$set_spatial(sample_column = NULL, roi_column = NULL)
-w$add_trajectory(method, name, ...)
+w$add_trajectory(method, name, rows, xy, pseudotime, state = NULL, edges = NULL)
 w$add_immune(...); w$add_hla(...); w$add_trekker(...)
 w$add_table(kind, key, data)
 w$set_defaults(...)
