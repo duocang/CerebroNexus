@@ -498,6 +498,18 @@ test_that("auto expression_matrix_mode upgrades to h5 on dense matrices exceedin
     .expressionMatrixNnz(matrix(1, nrow = 4L, ncol = 5L)),
     20
   )
+  ## Pattern matrices have no @x slot; row-compressed ones count by column.
+  sparse <- Matrix::sparseMatrix(i = c(1L, 2L, 4L), j = c(1L, 3L, 3L), x = 1)
+  expect_identical(.expressionMatrixNnz(sparse), 3)
+  expect_identical(.expressionMatrixNnz(methods::as(sparse, "nMatrix")), 3)
+  expect_identical(
+    .expressionMatrixNnz(methods::as(sparse, "RsparseMatrix")),
+    3
+  )
+  expect_identical(
+    .expressionMatrixNnz(methods::as(sparse, "TsparseMatrix")),
+    3
+  )
 
   withr::local_options(list(
     cerebro.h5_cell_threshold = 200000L,

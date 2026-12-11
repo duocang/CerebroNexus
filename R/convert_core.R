@@ -462,6 +462,8 @@
   stream = NULL,
   top_n = .mostExpressedTopN()
 ) {
+  ## A bad cerebro.most_expressed_top_n stops here, not after the group sums.
+  force(top_n)
   # Initialize list structures
   if (
     is.null(misc$most_expressed_genes) ||
@@ -569,11 +571,9 @@
     # Per level, the top `keep` genes sorted by the statistic (ties keep the
     # gene order). Retaining all genes per level bloats large CRBs with
     # millions of zero-expression rows.
-    keep <- if (is.finite(top_n)) {
-      min(length(genes), as.integer(top_n))
-    } else {
-      length(genes)
-    }
+    ## Compared before as.integer(): a top_n past the integer range (1e10)
+    ## would be NA.
+    keep <- if (top_n >= length(genes)) length(genes) else as.integer(top_n)
     stack <- function(statistic, column) {
       ordered <- lapply(seq_along(present), function(j) {
         value <- statistic[, j]

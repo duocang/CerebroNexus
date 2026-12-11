@@ -169,8 +169,13 @@
 #' @keywords internal
 #' @noRd
 .expressionMatrixNnz <- function(x) {
-  if (inherits(x, c("CsparseMatrix", "TsparseMatrix", "RsparseMatrix"))) {
-    return(as.numeric(length(x@x)))
+  ## Stored entries by their row (column) indices: a pattern matrix
+  ## (ngCMatrix) has no @x slot.
+  if (inherits(x, c("CsparseMatrix", "TsparseMatrix"))) {
+    return(as.numeric(length(x@i)))
+  }
+  if (inherits(x, "RsparseMatrix")) {
+    return(as.numeric(length(x@j)))
   }
   if (is.matrix(x)) {
     return(as.numeric(nrow(x)) * as.numeric(ncol(x)))

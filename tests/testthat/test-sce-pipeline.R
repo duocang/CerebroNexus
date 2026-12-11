@@ -331,9 +331,21 @@ test_that(".convertComputeGroupSummaries caps rows per level via cerebro.most_ex
     )
   }
 
+  ## Past the integer range: every gene, as with Inf.
+  withr::local_options(list(cerebro.most_expressed_top_n = 1e10))
+  expect_identical(
+    .convertComputeGroupSummaries(list(), meta, counts, "grp", FALSE),
+    full
+  )
+
   withr::local_options(list(cerebro.most_expressed_top_n = 0L))
   expect_error(
     .mostExpressedTopN(),
+    "cerebro.most_expressed_top_n"
+  )
+  ## A bad option stops before the group sums are computed.
+  expect_error(
+    .convertComputeGroupSummaries(list(), meta, stop("not read"), "grp", FALSE),
     "cerebro.most_expressed_top_n"
   )
 })
