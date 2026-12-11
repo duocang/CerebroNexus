@@ -11140,17 +11140,16 @@
     return !!(data && data.selection_key == null && data.selection_index != null &&
       data.cell_names_resource);
   }
-  // Single-view frames (Overview, Gene Expression, Trajectory, Immune
-  // Repertoire, single-section Spatial) and streaming Spatial grids can paint
-  // immediately without waiting to download and decode hundreds of thousands of
-  // cell barcode strings. Keep canonical rows now and hydrate `selection_key`
-  // (and `grid_stream.names`) in the background. Non-streaming multi-panel
-  // frames (`data.panels` without `data.grid_stream`) keep eager resolution so
-  // keyed/sliced panels can match barcodes synchronously.
+  // A streaming Spatial grid can paint immediately without waiting to download
+  // and decode hundreds of thousands of cell barcode strings. Keep canonical
+  // rows now and hydrate `selection_key` (and `grid_stream.names`) in the
+  // background. Only the grid: it places its values by position, while the
+  // other single views (whose frames name rows only below 4096 cells) align
+  // colours, sizes and selections through the barcode Map, which placeholder
+  // names collapse into one cell.
   function deferFrameCellNames(message) {
     var data = message && message.data;
-    if (!frameNeedsCellNames(message)) return null;
-    if (!data.grid_stream && data.panels) return null;
+    if (!frameNeedsCellNames(message) || !data.grid_stream) return null;
     var rows = expandRowRange(data.selection_index);
     var subsetLength = null;
     var selectionRows = null;

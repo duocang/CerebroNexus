@@ -103,6 +103,14 @@ test_that("cell names are decoded in slices that give way to the event loop and 
   )
 })
 
+test_that("only a streaming Spatial grid paints before its cell names arrive", {
+  expect_node_fixture(
+    "defer-frame-cell-names.js",
+    viewer_test_path("www", "cell_views.js"),
+    pass = "PASS only a streaming grid defers its cell names"
+  )
+})
+
 test_that("a page whose WebGPU gave no adapter says so", {
   expect_node_fixture(
     "webgpu-adapter-missing.js",
