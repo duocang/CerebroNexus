@@ -1511,12 +1511,31 @@ spatial_default_layout <- function(display, sections) {
   if (identical(layout, "grid") && length(sections) > 1L) "grid" else "single"
 }
 
+## The first of `sections` a browser without a GPU shows at a time (it
+## reports the limit as `cerebro_panel_cap`; read without a dependency, so
+## lifting it keeps the sections shown), or all of them.
+spatial_cap_sections <- function(input, sections) {
+  cap <- suppressWarnings(as.integer(shiny::isolate(input[[
+    "cerebro_panel_cap"
+  ]])))
+  if (length(cap) == 1L && !is.na(cap) && cap > 0L) {
+    sections[seq_len(min(length(sections), cap))]
+  } else {
+    sections
+  }
+}
+
 ## The sections the Sections field names, in its order: one is the single
 ## view, several the grid. `input` is the session's, `sections` the data
 ## set's. Before the field binds, the single section the older FOV input
 ## names (still set by saved views and test harnesses), or the author's
-## default (spatial_projection_default_layout()).
-spatial_projection_chosen_sections <- function(input, sections) {
+## default (spatial_projection_default_layout()); with `force_default` (a new
+## data set), that default for an empty field as well.
+spatial_projection_chosen_sections <- function(
+  input,
+  sections,
+  force_default = FALSE
+) {
   chosen <- input[["spatial_projection_sections"]]
   if (is.null(chosen)) {
     chosen <- input[["spatial_projection_to_display"]]
@@ -1528,16 +1547,10 @@ spatial_projection_chosen_sections <- function(input, sections) {
   unbound <- !"spatial_projection_sections" %in% shiny::isolate(names(input))
   if (
     !length(chosen) &&
-      (unbound || stale_other_dataset) &&
+      (unbound || stale_other_dataset || isTRUE(force_default)) &&
       identical(spatial_projection_default_layout(), "grid")
   ) {
-    chosen <- as.character(sections)
-    panel_cap <- suppressWarnings(as.integer(shiny::isolate(input[[
-      "cerebro_panel_cap"
-    ]])))
-    if (length(panel_cap) == 1L && !is.na(panel_cap) && panel_cap > 0L) {
-      chosen <- chosen[seq_len(min(length(chosen), panel_cap))]
-    }
+    chosen <- spatial_cap_sections(input, as.character(sections))
   }
   chosen
 }

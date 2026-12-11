@@ -84,20 +84,11 @@ observe(
     current_dataset <- viewer_current_dataset_key()
     dataset_changed <- !identical(current_dataset, spatial_controls_dataset)
     ## The Sections field: one section is the single view, several the grid.
-    chosen <- spatial_projection_chosen_sections(input, spatial_names)
-    if (
-      dataset_changed &&
-        !length(chosen) &&
-        identical(spatial_projection_default_layout(), "grid")
-    ) {
-      chosen <- as.character(spatial_names)
-      panel_cap <- suppressWarnings(as.integer(isolate(input[[
-        "cerebro_panel_cap"
-      ]])))
-      if (length(panel_cap) == 1L && !is.na(panel_cap) && panel_cap > 0L) {
-        chosen <- chosen[seq_len(min(length(chosen), panel_cap))]
-      }
-    }
+    chosen <- spatial_projection_chosen_sections(
+      input,
+      spatial_names,
+      force_default = dataset_changed
+    )
     ## A field emptied on its way to another section keeps what is drawn,
     ## except on a dataset switch where stale inputs belong to the old dataset.
     req(

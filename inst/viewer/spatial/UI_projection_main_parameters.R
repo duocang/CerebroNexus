@@ -132,16 +132,8 @@ spatial_projection_scene <- reactive({
   } else {
     current_spatial
   }
-  ## A browser without a GPU shows 2 panels at a time (the browser reports the
-  ## limit; read without a dependency, lifting it keeps the sections shown).
-  panel_cap <- suppressWarnings(as.integer(isolate(input[[
-    "cerebro_panel_cap"
-  ]])))
-  if (length(panel_cap) == 1L && !is.na(panel_cap) && panel_cap > 0L) {
-    sections_default <- sections_default[
-      seq_len(min(length(sections_default), panel_cap))
-    ]
-  }
+  ## A browser without a GPU shows 2 panels at a time.
+  sections_default <- spatial_cap_sections(input, sections_default)
   list(
     dataset_changed = dataset_changed,
     colour_groups = colour_groups,
