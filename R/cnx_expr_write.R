@@ -109,41 +109,16 @@ cnx_expr_chunker <- function(
   list(add = add, finish = finish)
 }
 
-# The matrix as a gene-major sparse structure (row pointers, cell rows, values)
-# with the cells in the writer's order, values rounded to f32 and zeros
-# dropped. Matrix keeps the cell rows of a gene ascending and free of repeats
-# (a dgRMatrix that is not is invalid), so they are not checked again.
-cnx_expr_from_matrix <- function(mat, cell_names, what = "expression") {
+# The matrix (cells already in the writer's order) as a gene-major sparse
+# structure (row pointers, cell rows, values), values rounded to f32 and zeros
+# dropped. Matrix keeps the cell rows of a gene ascending and free of repeats (a
+# dgRMatrix that is not is invalid), so they are not checked again.
+cnx_expr_from_matrix <- function(mat, what = "expression") {
   bad <- function(why) {
     cnx_abort(paste0(what, ": ", why), class = "cnx_bad_expression")
   }
   if (is.data.frame(mat)) {
     mat <- as.matrix(mat)
-  }
-  if (length(dim(mat)) != 2L) {
-    bad("the source must be a genes by cells matrix")
-  }
-  if (ncol(mat) != length(cell_names)) {
-    bad(
-      sprintf(
-        "the matrix has %d columns but the data set has %d cells",
-        ncol(mat),
-        length(cell_names)
-      )
-    )
-  }
-  cn <- colnames(mat)
-  if (!is.null(cn) && !identical(cn, cell_names)) {
-    at <- match(cell_names, cn)
-    if (anyNA(at)) {
-      bad(
-        sprintf(
-          "the column names do not match the cells (%d cells have no column)",
-          sum(is.na(at))
-        )
-      )
-    }
-    mat <- mat[, at, drop = FALSE]
   }
   if (!inherits(mat, "Matrix")) {
     mat <- Matrix::Matrix(as.matrix(mat), sparse = TRUE)
@@ -282,17 +257,44 @@ cnx_w_write_expression <- function(st) {
         )
       }
       what <- sprintf("expression %s", deparse(name))
-      m <- cnx_expr_from_matrix(source, st$cell_names, what)
-      genes <- gene_names %||% rownames(source)
+      src <- if (inherits(source, "cnx_cell_source")) {
+        source
+      } else {
+        cnx_source_from_matrix(source, st$cell_names, what)
+      }
+      if (src$n_cells != st$n_cells) {
+        cnx_abort(
+          sprintf(
+            "%s: the source has %d cells but the data set has %d",
+            what,
+            src$n_cells,
+            st$n_cells
+          ),
+          class = "cnx_bad_expression"
+        )
+      }
+      genes <- gene_names %||% src$genes
       if (is.null(genes)) {
         cnx_abort(
           paste0(what, ": the genes have no names; give `gene_names`"),
           class = "cnx_bad_expression"
         )
       }
-      genes <- cnx_check_gene_names(genes, m$n_genes)
-      chunker <- cnx_expr_chunker(st$tmp, eid, m$n_genes, st$n_cells)
-      cnx_expr_feed_matrix(chunker, m)
+      genes <- cnx_check_gene_names(genes, src$n_genes)
+      chunker <- cnx_expr_chunker(st$tmp, eid, src$n_genes, st$n_cells)
+      budget <- cnx_expr_budget()
+      if (is.na(src$nnz) || src$nnz > budget) {
+        cnx_expr_feed_stream(
+          chunker,
+          src,
+          budget,
+          paste0(st$tmp, ".scratch-", eid),
+          what
+        )
+      } else {
+        m <- cnx_expr_from_matrix(src$read(1L, st$n_cells), what)
+        cnx_expr_feed_matrix(chunker, m)
+      }
       entry <- cnx_expr_publish(
         st$tmp,
         eid,
