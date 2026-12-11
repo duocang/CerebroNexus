@@ -2531,14 +2531,7 @@
         if (groupFilter[name]) { filtered = true; break; }
       }
     }
-    if (!filtered) {
-      if (allShownData !== D) {
-        allShownData = D;
-        allShownMask = new Uint8Array(D.n);
-        allShownMask.fill(1);
-      }
-      return { mask: allShownMask, count: D.n };
-    }
+    if (!filtered) return allShownState();
     // Pan, zoom and lasso redraw a panel many times with the same filters:
     // rebuild its mask only when something that decides shown() changed.
     var key = shownMaskKey(p), cached = p._shownCache;
@@ -2562,19 +2555,28 @@
     return state;
   }
   var sharedShown = null;
+  // Every cell of the data set shown: one mask, read and never written.
+  function allShownState() {
+    if (allShownData !== D) {
+      allShownData = D;
+      allShownMask = new Uint8Array(D.n);
+      allShownMask.fill(1);
+    }
+    return { mask: allShownMask, count: D.n };
+  }
   // Only legend-hidden groups filter (no "% of cells", dissolve or group
   // filter): one table lookup per cell instead of shown()'s chain of calls.
   // Null when something else filters too, which the general scan handles.
   function legendHiddenState(p) {
-    // The split's reference panel shows every cell (visible()): the colour
-    // legend's hidden levels do not name its split codes.
-    var own = p && spaceById[p.spaceId];
-    if ((own && own._splitRef) || panelPctMask(p) || dissolveThresh != null) {
-      return null;
-    }
+    if (panelPctMask(p) || dissolveThresh != null) return null;
     for (var name in groupFilter) {
       if (groupFilter[name]) return null;
     }
+    // The split's reference panel shows every cell (visible()): the colour
+    // legend's hidden levels do not name its split codes, and nothing else
+    // filters here.
+    var own = p && spaceById[p.spaceId];
+    if (own && own._splitRef) return allShownState();
     var mode = panelColorMode(p);
     if (mode === GENE_MODE || mode === RGB_MODE || fieldForMode(mode)) return null;
     var g = catOf(mode), values = g && g.values;

@@ -13,7 +13,9 @@ function fieldForMode() { return null; }
 function catOf(mode) { return D.groups[mode]; }
 function gpuFilterKey() { return Array.from(hidden).sort().join(','); }
 // What visible() decides (the general scan).
+var scans = 0;
 function shown(i, p) {
+  scans++;
   if (spaceById[p.spaceId]._splitRef) return true;
   return !hidden.has(catOf(p.mode).values[i]);
 }
@@ -29,6 +31,9 @@ var sameColumnRef = { spaceId: 'ref', mode: 'cluster' };
 assert.strictEqual(shownState(main).count, 4);
 assert.strictEqual(shownState(ref).count, 6);
 assert.strictEqual(shownState(sameColumnRef).count, 6);
+// It takes the all-shown mask instead of scanning every cell.
+assert.strictEqual(scans, 0);
+assert.strictEqual(shownState(ref).mask, allShownMask);
 // The plain panel does not take the reference panel's all-shown mask either.
 main._shownCache = null;
 assert.strictEqual(shownState(main).count, 4);
