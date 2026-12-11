@@ -6,7 +6,8 @@ CerebroNexus_*.tar.gz
 .Rprofile
 result
 vignettes/*.crb
-docs
+/docs/*
+!/docs/rebuild/
 .Rproj.user
 *.Rproj
 tests/smoke/
