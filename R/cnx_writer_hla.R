@@ -382,8 +382,11 @@ cnx_w_add_hla <- function(st) {
       entry <- list(
         chains = entries,
         initial_samples = I(initial),
-        filters = filters,
-        color_levels = color_levels,
+        filters = lapply(
+          filters %||% stats::setNames(list(), character()),
+          I
+        ),
+        color_levels = color_levels %||% stats::setNames(list(), character()),
         lineage_column = lineage$column,
         lineage_declared = lineage$declared,
         tcr_selection = tcr_selection,

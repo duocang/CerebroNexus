@@ -508,11 +508,29 @@ cnx_finalize <- function(st) {
     st$open <- FALSE
     return(invisible(NULL))
   }
-  if (is.null(st$dataset$name)) {
-    st$dataset$name <- sub("\\.cnx$", "", basename(st$path))
-  }
+  # `dataset()` is optional: whatever it was not given is explicit null
+  ds <- st$dataset
+  st$dataset <- list(
+    name = ds$name %||% sub("\\.cnx$", "", basename(st$path)),
+    organism = ds$organism,
+    description = ds$description,
+    date_of_analysis = ds$date_of_analysis,
+    observation_unit = ds$observation_unit %||% "cell",
+    source = ds$source
+  )
   manifest <- cnx_build_manifest(st)
   json <- paste0(cnx_to_json(manifest), "\n")
+  # the writer and the schema must agree on every manifest it makes
+  schema_problems <- cnx_schema_check(json)
+  if (length(schema_problems)) {
+    cnx_abort(
+      paste(
+        "the manifest does not match its schema:",
+        paste(utils::head(schema_problems, 10L), collapse = "; ")
+      ),
+      class = "cnx_invalid"
+    )
+  }
   mfile <- file.path(st$tmp, "manifest.json")
   writeBin(charToRaw(enc2utf8(json)), mfile)
   fingerprint <- paste0(CNX_FINGERPRINT_PREFIX, unname(tools::md5sum(mfile)))

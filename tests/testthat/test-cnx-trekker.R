@@ -248,6 +248,8 @@ test_that("evidence and example pictures are files, found by barcode", {
   expect_identical(t$evidence[[2]]$res$path, "trekker/evidence/001.png")
   expect_identical(t$evidence[[2]]$res$dtype, "png")
   expect_identical(vapply(t$examples, function(e) e$n, 0L), c(50L, 20L))
+  # the class of an example is a label, whatever it was given as
+  expect_identical(vapply(t$examples, function(e) e$class, ""), c("0", "1"))
   expect_true(file.exists(file.path(x$path, t$examples[[1]]$res$path)))
   expect_identical(
     cnx_read_json(file.path(
@@ -272,6 +274,15 @@ test_that("bad input is refused", {
   }
   b(c("c1", "c1"), xy[1:2, ], um[1:2, ], c("a", "b"), c("A", "B"))
   b(bc, xy[-1, ], um, cl, ty)
+  b(bc, xy, um, cl, ty, examples = list(list(class = c("a", "b"), image = "x")))
+  b(
+    bc,
+    xy,
+    um,
+    cl,
+    ty,
+    fields = list(f = list(values = seq_len(N), by_type = 1))
+  )
   b(bc, cbind(xy[, 1], NA), um, cl, ty)
   b(bc, xy, um[, 1, drop = FALSE], cl, ty)
   b(bc, xy, um, cl[-1], ty)
