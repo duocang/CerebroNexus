@@ -354,7 +354,7 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 
 一个数据集可以有多个特征空间（例如 RNA 和空间 assay），但它们**共用同一套细胞行号**。第一版的导出只写一个；空间 section 通过 `expr_id` 指向它用的那个。
 
-每个特征空间在清单里的描述：`id`、`name`、`assay`、`layer`、`n_genes`、`value_dtype`（固定 `f32`）、`codec`、`n_chunks`、`genes`（资源）、`index`（资源，`packed`）、`chunks`（资源，文本）、`chunk_path`（路径模板，`{d}` 和 `{n}` 处填块号整除 1000 和块号）。
+每个特征空间在清单里的描述：`id`、`name`、`assay`、`layer`、`n_genes`、`value_dtype`（固定 `f32`）、`codec`、`n_chunks`、`genes`（资源）、`index`（资源，`packed`）、`chunks`（资源，文本）、`chunk_path`（路径模板，`{d}` 和 `{n}` 处填块号整除 1000 和块号）、`groupstats`（数组，可为空：`id`（元数据列的编号）、`mean`、`pct`，各是一个 `f32` 资源，形状 [基因数, level 数]，行是基因、列是该列的 level，顺序与元数据列的 `levels` 相同）。
 
 **基因索引 `index.bin`**：五个等长数组首尾相接，长度都是基因数 G：
 
@@ -648,7 +648,7 @@ cnxAssemble(path, fragments,
 同一遍里顺带算出：
 
 - 每个基因的 `nnz`、`max`、`mean`（写进基因索引）。
-- 当时已知的每个分组列上，各基因在各 level 的均值和表达比例（写进 `groupstats/`）。之后新增的分组列，由读表达块重算，不回头读源。
+- 当时已知的每个分组列上，各基因在各 level 的均值和表达比例（写进 `groupstats/`）。`write_expression(group_columns = NULL)` 取调用时已用 `group = TRUE` 加入的全部分组列，`character()` 表示一列都不算，给列名则只算这些（必须是分组列）。`mean` 是该 level 全部细胞（零也计入）的值之和除以细胞数，`pct` 是有非零值的细胞数除以细胞数，都按 f32 舍入后的值算；没有细胞的 level（因子里没用到的 level）写 NaN。之后新增的分组列，由读表达块重算，不回头读源。累加器占 2×基因数×level 数×8 字节，level 很多的列（上万个）由调用方挑选，不在这里限制。
 
 块的压缩用 mirai 的后台进程并行（工作进程数沿用 `cerebro.h5ad_stream_workers` 的规则）。
 

@@ -307,6 +307,14 @@ cnx_w_add_meta <- function(st) {
       }
       st$parts$meta[[length(st$parts$meta) + 1L]] <- entry
       if (isTRUE(group)) {
+        # kept for the statistics of an expression matrix written later
+        st$group_codes[[name]] <- list(
+          id = id,
+          codes = cat$codes,
+          n_levels = n_lv
+        )
+      }
+      if (isTRUE(group)) {
         g <- st$parts$groups %||% list(columns = character())
         g$columns <- c(g$columns, name)
         st$parts$groups <- g

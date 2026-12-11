@@ -8,13 +8,18 @@
 # Decides which chunk each gene goes into and writes the chunks. Genes arrive
 # in order through `add()`; `finish()` seals the last chunk and returns the
 # gene index.
+#
+# `groups` is a list of `list(codes, n_levels)`: for every grouping column the
+# 0-based level of each cell. The same pass then sums the values and counts the
+# non-zero values of each gene in each level (spec 6.3).
 cnx_expr_chunker <- function(
   root,
   eid,
   n_genes,
   n_cells,
   target = cnx_chunk_bytes(),
-  write_chunk = NULL
+  write_chunk = NULL,
+  groups = list()
 ) {
   st <- new.env(parent = emptyenv())
   st$chunk <- integer(n_genes)
@@ -28,6 +33,15 @@ cnx_expr_chunker <- function(
   st$sizes <- numeric()
   st$hashes <- character()
   st$next_gene <- 1L
+  # per group: genes x levels sums of values and counts of non-zero values
+  # (each in an environment of its own, so a row is set in place and the whole
+  # matrix is not copied for every gene)
+  acc <- lapply(groups, function(g) {
+    e <- new.env(parent = emptyenv())
+    e$sum <- matrix(0, n_genes, g$n_levels)
+    e$nnz <- matrix(0, n_genes, g$n_levels)
+    e
+  })
 
   if (is.null(write_chunk)) {
     write_chunk <- function(path, bytes) {
@@ -68,6 +82,13 @@ cnx_expr_chunker <- function(
     }
     st$max[g] <- if (n < n_cells) max(0, max(vals)) else max(vals)
     st$mean[g] <- sum(vals) / n_cells
+    for (k in seq_along(groups)) {
+      level <- groups[[k]]$codes[rows + 1L]
+      by <- rowsum(vals, level, reorder = FALSE)
+      at <- as.integer(rownames(by)) + 1L
+      acc[[k]]$sum[g, at] <- by[, 1L]
+      acc[[k]]$nnz[g, ] <- tabulate(level + 1L, nbins = groups[[k]]$n_levels)
+    }
     size <- 8 * n
     if (size >= target && st$used > 0) {
       seal()
@@ -102,7 +123,9 @@ cnx_expr_chunker <- function(
       mean = st$mean,
       n_chunks = st$k,
       chunk_sizes = st$sizes,
-      chunk_hashes = st$hashes
+      chunk_hashes = st$hashes,
+      group_sums = lapply(acc, function(e) e$sum),
+      group_nnz = lapply(acc, function(e) e$nnz)
     )
   }
 
@@ -202,7 +225,8 @@ cnx_expr_publish <- function(
   result,
   name,
   assay,
-  layer
+  layer,
+  groups = list()
 ) {
   genes_res <- cnx_write_text(root, sprintf("expr/%s/genes.txt.gz", eid), genes)
   index_res <- cnx_write_packed(
@@ -221,6 +245,30 @@ cnx_expr_publish <- function(
     sprintf("expr/%s/chunks.txt.gz", eid),
     sprintf("%.0f %s", result$chunk_sizes, result$chunk_hashes)
   )
+  # per grouping column: mean value and fraction of cells with a value, per
+  # gene and level, as genes x levels f32 (a level with no cell gives NaN)
+  stats <- lapply(seq_along(groups), function(k) {
+    size <- tabulate(groups[[k]]$codes + 1L, nbins = groups[[k]]$n_levels)
+    per_level <- function(m) sweep(m, 2L, size, "/")
+    path <- function(what) {
+      sprintf("groupstats/%s/%s.%s.f32", eid, groups[[k]]$id, what)
+    }
+    list(
+      id = groups[[k]]$id,
+      mean = cnx_write_array(
+        root,
+        path("mean"),
+        per_level(result$group_sums[[k]]),
+        "f32"
+      ),
+      pct = cnx_write_array(
+        root,
+        path("pct"),
+        per_level(result$group_nnz[[k]]),
+        "f32"
+      )
+    )
+  })
   entry <- list(
     id = eid,
     name = name,
@@ -233,9 +281,38 @@ cnx_expr_publish <- function(
     genes = genes_res,
     index = index_res,
     chunks = chunks_res,
-    chunk_path = cnx_chunk_template(eid)
+    chunk_path = cnx_chunk_template(eid),
+    groupstats = unname(stats)
   )
   entry
+}
+
+# The grouping columns to write statistics for: all that were added with
+# `group = TRUE` when `group_columns` is NULL, none for `character()`, else the
+# ones named.
+cnx_expr_groups <- function(st, group_columns, what) {
+  known <- st$group_codes
+  if (is.null(group_columns)) {
+    group_columns <- names(known) %||% character()
+  }
+  if (!is.character(group_columns) || anyNA(group_columns)) {
+    cnx_abort(
+      paste0(what, ": `group_columns` must be column names"),
+      class = "cnx_bad_expression"
+    )
+  }
+  unknown <- setdiff(group_columns, names(known))
+  if (length(unknown)) {
+    cnx_abort(
+      sprintf(
+        "%s: %s is not a grouping column; add it with group = TRUE first",
+        what,
+        deparse(unknown[1])
+      ),
+      class = "cnx_bad_expression"
+    )
+  }
+  unname(known[unique(group_columns)])
 }
 
 cnx_w_write_expression <- function(st) {
@@ -250,12 +327,6 @@ cnx_w_write_expression <- function(st) {
     cnx_guard(st, sprintf("write_expression(%s)", deparse(name)), {
       cnx_claim_name(st, "expression", name)
       eid <- cnx_next_id(st, "expression")
-      if (!is.null(group_columns)) {
-        cnx_abort(
-          "group statistics are not written yet",
-          class = "cnx_not_implemented"
-        )
-      }
       what <- sprintf("expression %s", deparse(name))
       src <- if (inherits(source, "cnx_cell_source")) {
         source
@@ -281,7 +352,14 @@ cnx_w_write_expression <- function(st) {
         )
       }
       genes <- cnx_check_gene_names(genes, src$n_genes)
-      chunker <- cnx_expr_chunker(st$tmp, eid, src$n_genes, st$n_cells)
+      groups <- cnx_expr_groups(st, group_columns, what)
+      chunker <- cnx_expr_chunker(
+        st$tmp,
+        eid,
+        src$n_genes,
+        st$n_cells,
+        groups = groups
+      )
       budget <- cnx_expr_budget()
       if (is.na(src$nnz) || src$nnz > budget) {
         cnx_expr_feed_stream(
@@ -302,7 +380,8 @@ cnx_w_write_expression <- function(st) {
         chunker$finish(),
         name,
         assay,
-        layer
+        layer,
+        groups
       )
       st$parts$expression[[length(st$parts$expression) + 1L]] <- entry
       invisible(eid)
