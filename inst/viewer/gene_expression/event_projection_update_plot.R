@@ -12,16 +12,26 @@ expression_projection_last_token <- NULL
 expression_projection_unrequested <- NULL
 expression_projection_adopt_seconds <- 10
 
+## Not when the frame `data` would draw now is no longer the one pushed (a
+## control that changed or bound with another value in between); the frame
+## names the request it answers, which is the one difference allowed.
 expression_projection_adopt_request <- function(
   render_request,
-  current_context
+  current_context,
+  data
 ) {
   unrequested <- expression_projection_unrequested
   if (is.null(unrequested)) {
     return(FALSE)
   }
   expression_projection_unrequested <<- NULL
-  adopt <- is.list(expression_projection_last_drawn) &&
+  frame_fields <- setdiff(names(data), "render_request")
+  drawn <- expression_projection_last_drawn
+  adopt <- is.list(drawn) &&
+    identical(
+      data[frame_fields],
+      drawn[setdiff(names(drawn), "render_request")]
+    ) &&
     viewerDatasetContextEqual(
       render_request$dataset_context,
       unrequested$dataset_context
@@ -116,7 +126,9 @@ observe(
     ## The frame this request asks for was pushed already: acknowledge it and
     ## draw nothing. Only here, after everything above was read, so that the
     ## observer stays subscribed to the controls and a later edit still draws.
-    if (expression_projection_adopt_request(render_request, current_context)) {
+    if (
+      expression_projection_adopt_request(render_request, current_context, data)
+    ) {
       return()
     }
     feedback <- cerebroFeedbackControls("expression_projection", input)

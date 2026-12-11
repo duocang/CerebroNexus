@@ -9,19 +9,26 @@ spatial_projection_last_feedback <- NULL
 spatial_projection_last_token <- NULL
 ## A frame pushed immediately on a dataset switch while already on Spatial,
 ## before the browser's follow-up render_request arrives. Adopted once that
-## request arrives so the frame is not sent twice.
+## request arrives so the frame is not sent twice, unless the frame `data`
+## would draw now is no longer the one pushed (a control that changed or bound
+## with another value in between): that request is drawn.
 spatial_projection_unrequested <- NULL
 spatial_projection_adopt_seconds <- 10
-spatial_projection_adopt_request <- function(render_request, current_context) {
+spatial_projection_adopt_request <- function(
+  render_request,
+  current_context,
+  data
+) {
   unrequested <- spatial_projection_unrequested
   if (is.null(unrequested)) {
     return(FALSE)
   }
   spatial_projection_unrequested <<- NULL
-  adopt <- viewerDatasetContextEqual(
-    render_request$dataset_context,
-    unrequested$dataset_context
-  ) &&
+  adopt <- identical(data, spatial_projection_last_render) &&
+    viewerDatasetContextEqual(
+      render_request$dataset_context,
+      unrequested$dataset_context
+    ) &&
     viewerDatasetContextEqual(current_context, unrequested$dataset_context) &&
     (isTRUE(render_request$kept) ||
       isTRUE(
@@ -103,7 +110,7 @@ observe({
   ## The frame this request asks for was pushed already: acknowledge it and
   ## draw nothing. Only here, after everything above was read, so that the
   ## observer stays subscribed to the controls and a later edit still draws.
-  if (spatial_projection_adopt_request(render_request, current_context)) {
+  if (spatial_projection_adopt_request(render_request, current_context, data)) {
     return()
   }
   feedback <- cerebroFeedbackControls("spatial_projection", input)
