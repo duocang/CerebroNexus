@@ -68,26 +68,26 @@
   - 产物：`docs/rebuild/spec.md`（规格）、`docs/rebuild/todo.md`（本文）、`docs/rebuild/open-questions.md`（空）；`.Rbuildignore` 加上 `docs/rebuild`、`srcts`、`tests/e2e`、`tools`
   - 验收：包的构建产物里不含这些目录
 
-- [ ] **S-03 功能清单：散点页**（L）
+- [x] **S-03 功能清单：散点页**（L） — 合并于 `945eb7e88`
   - 规格：第 3.1 节
   - 依赖：S-01
   - 参考：`inst/viewer/overview/`、`inst/viewer/gene_expression/`、`inst/viewer/spatial/`、`inst/viewer/coordinated_views/`；`NEWS.md`
   - 产物：`docs/rebuild/features/projection.md`、`expression.md`、`spatial.md`、`linked-views.md`。每条功能一行：用户能做什么、可观察的验收点、数据来自哪个资源、是否需要 R
   - 验收：旧实现里用户能完成的每件事都有对应条目；按能力写，不记控件、布局和点击顺序（规格第 3.3 节）；旧实现里为容错而存在的第二套实现不列入
 
-- [ ] **S-04 功能清单：专科页与统计页**（L）
+- [x] **S-04 功能清单：专科页与统计页**（L） — 合并于 `517ebf2e0`
   - 依赖：S-01
   - 参考：`inst/viewer/trajectory/`、`trekker/`、`immune_repertoire/`、`hla_tcr_motifs/`、`groups/`、`marker_genes/`、`most_expressed_genes/`、`enriched_pathways/`、`extra_material/`
   - 产物：`docs/rebuild/features/` 下每页一个文件；每个统计图和表注明输入（哪张表、哪些参数、是否用选区）和输出
-  - 验收：18 处 DT 表、9 处 plotly 图、15 处自绘统计图、7 处细胞视图全部有对应条目
+  - 验收：18 处 DT 表（调用点）、6 处 plotly 图、14 个自绘统计图调用点（展开约 21 张图）、7 处细胞视图全部有对应条目（S-04 实测数字，初稿写的是 9、15）
 
-- [ ] **S-05 功能清单：外壳**（M）
+- [x] **S-05 功能清单：外壳**（M） — 合并于 `116bcf31b`
   - 依赖：S-01
   - 参考：`inst/viewer/shiny_UI.R`、`shiny_server.R`、`load_data/`、`color_management/`、`gene_id_conversion/`、`about/`、`auth.R`、`R/viewer_access.R`、`R/launchCerebro.R`
   - 产物：`docs/rebuild/features/shell.md`：侧栏、数据集切换、上传、登录、网址令牌、分享、保存视图、设置抽屉、颜色管理、欢迎语、`launchCerebro()` 的每个参数
   - 验收：`launchCerebro()` 和 `createShinyApp()` 的每个参数标明"保留 / 改名 / 删除"和理由
 
-- [ ] **S-06 功能清单：Builder 的输出与构建侧**（M）
+- [x] **S-06 功能清单：Builder 的输出与构建侧**（M） — 合并于 `116bcf31b`
   - 规格：第 6.7、6.11 节
   - 依赖：S-01
   - 参考：`inst/builder/plan/freeze.R`、`inst/builder/build.R`、`inst/builder/app_bundle/`、`inst/builder/publish.R`、`inst/builder/report.R`、`inst/builder/server/build.R:109-187,459-479,651-716`
@@ -134,7 +134,7 @@
   - 产物：`docs/rebuild/verify-no-gpu.md`：在虚拟机或关闭硬件加速的浏览器里，Chrome、Edge、Firefox 当前版本能否建出 WebGL2、渲染器名称是什么、画 100 万个点的帧率
   - 验收：规格决定 8 的三档处理有实测依据
 
-- [ ] **S-14 查清现状为什么把 Viewer 源码拷进 App**（S）
+- [x] **S-14 查清现状为什么把 Viewer 源码拷进 App**（S） — 合并于 `7770dbd79`
   - 规格：第 6.7 节
   - 依赖：无
   - 参考：`R/createShinyApp.R:3320` 及其提交历史
@@ -159,13 +159,13 @@
   - 产物：`tools/check_rebuild_rules.R`（逐条实现规格第 12.3 节的规则，输出违规的文件和行）；CI 里加一步
   - 验收：对一个故意违规的样例文件能逐条报出；对空的新目录通过
 
-- [ ] **S-18 冻结旧 Viewer 和旧 Builder**（S）
+- [x] **S-18 冻结旧 Viewer 和旧 Builder**（S） — 合并于 `174ed4224`；"被项目所有者看过"待确认
   - 规格：决定 6、7、25
   - 依赖：S-01
   - 产物：`docs/rebuild/freeze.md`：什么算"严重问题"、谁批准往 `inst/viewer/` 和 `inst/builder/` 里改
   - 验收：文件存在并被项目所有者看过
 
-- [ ] **S-19 功能清单：Builder 的输入与配置侧**（L）
+- [x] **S-19 功能清单：Builder 的输入与配置侧**（L） — 合并于 `9a12ba33d`；规格缺口待处理（见 open-questions）
   - 规格：第 6.5、6.8、6.11 节
   - 依赖：S-01
   - 参考：`inst/builder/ui/`、`inst/builder/server/`、`inst/builder/io.R`、`inst/builder/adapters.R`、`inst/builder/inspect.R`、`inst/builder/recommend.R`、`inst/builder/plan/defaults.R`、`inst/builder/profile.R`、`inst/builder/content_spatial.R`、`inst/builder/content_immune.R`、`inst/builder/content_tables.R`、`inst/builder/spatial_alignment_server.R`、`inst/builder/extras.R`
@@ -179,7 +179,7 @@
   - 产物：`tools/perf/builder/`：驱动 Builder 走"一个数据集、全部默认值"路径的脚本；按进程统计读写字节数的方法（Linux 读 `/proc/<pid>/io`，Windows 读进程的 I/O 计数器），包含所有子进程；`docs/rebuild/baseline-builder.md`：四档数据集上的点击数、对话框数、从选好文件到可以配置的时间、各阶段耗时、总时间、读字节数相对源文件大小的倍数、写字节数相对产物大小的倍数、峰值内存、保存 Project 的耗时、打开 Project 到可以编辑的耗时
   - 验收：读写倍数与规格第 6.4 节的代码调查结论一致，不一致的有解释并修改规格；脚本换入口即可用于新 Builder
 
-- [ ] **S-21 信任模型与演示模式的依据**（S）
+- [x] **S-21 信任模型与演示模式的依据**（S） — 合并于 `7770dbd79`
   - 规格：第 6.13 节
   - 依赖：S-01
   - 参考：`inst/builder/access.R`、`inst/builder/app.R:238-284`、`inst/builder/build.R:1034`（`builder_verify_crb`）、`inst/builder/app_bundle/request.R`；这些文件的提交历史和 `NEWS.md`

@@ -187,7 +187,7 @@ Pack **不含**：表达矩阵、marker、富集、最高表达基因、分组�
 - 图片经 R 会话下发（`session$registerDataObj`，`inst/viewer/utility_functions.R:6786-6879`），浏览器用 2D 画布画底图。没有瓦片、没有多通道。
 - 点的渲染有 WebGPU 和 WebGL2 两套（`inst/viewer/www/cell_points_gpu.js:237,965`）。
 - 支持三维投影（`inst/viewer/www/cell_views.js:1479,1593`）。
-- 统计图大部分用自写的 `cerebro-charts.js`；plotly 只在免疫组库和附加材料里用（9 处 `renderPlotly`）；表格用 DT（18 处）。
+- 统计图大部分用自写的 `cerebro-charts.js`；plotly 只在免疫组库和附加材料里用（6 处 `renderPlotly` 调用（S-04 实测，不含注释））；表格用 DT（18 处）。
 - 登录用 shinymanager，没有"按用户过滤数据集"的功能。
 - 数据集列表来自 `launchCerebro()` 或 `createShinyApp()` 的参数，没有目录扫描。
 
