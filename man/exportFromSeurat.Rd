@@ -187,8 +187,10 @@ can report how far it has got. Users should leave this as \code{NULL}.}
 export. When supplied, every named reduction is exported in that order,
 including PCA beside other projections. An empty vector exports none (an
 object without reductions, such as an unclustered spatial section). The
-default \code{NULL} preserves the legacy behavior that uses non-PCA
-reductions when they are available.}
+default \code{NULL} exports every non-PCA reduction with 2 or 3
+dimensions; the other non-PCA reductions are named in a message and left
+out. Without such a reduction, the non-PCA reductions are exported as they
+are, with a warning (PCA only when it is the sole reduction).}
 
 \item{spatial_coordinate_transforms}{Optional named list of coordinate
 transforms keyed by exact Seurat spatial FOV/image name. Each entry may

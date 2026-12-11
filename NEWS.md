@@ -117,6 +117,12 @@
   `options(cerebro.most_expressed_top_n = Inf)` keeps all of them. The mean
   expression per group still keeps every gene.
 
+- **Only reductions of two or three dimensions become projections by
+  default.** Latent spaces with many dimensions (scVI, Harmony and the like)
+  and one-dimensional scores are left out, and a message names them; pass
+  them in `projections` to export them. Without a reduction of two or three
+  dimensions, the others are exported whole, with a warning.
+
 # CerebroNexus 8.5.17
 
 - **The Windows and macOS checks use the current Bioconductor release.** pak

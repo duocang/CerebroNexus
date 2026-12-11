@@ -82,8 +82,10 @@
 #'
 #' scanpy's \code{rank_genes_groups} results, if present, are exported as
 #' marker genes. Embeddings in \code{obsm} (\code{X_umap}, \code{X_tsne},
-#' \code{X_pca}, ...) become the projections; PCA is dropped when a non-PCA
-#' embedding exists, as on the other routes. Receptor chains written by scirpy
+#' \code{X_pca}, ...) become the projections as on the other routes (see
+#' \code{projections} in \code{\link{exportFromSCE}}): PCA is dropped when a
+#' non-PCA embedding exists, and embeddings without 2 or 3 dimensions are left
+#' out, with a message, when another has them. Receptor chains written by scirpy
 #' (\code{obsm["airr"]}) fill the Immune repertoire page.
 #'
 #' @examplesIf nzchar(system.file(package = "rhdf5")) && nzchar(system.file(package = "SingleCellExperiment"))

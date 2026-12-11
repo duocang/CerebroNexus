@@ -261,9 +261,11 @@
   }
 }
 
-## Non-PCA reductions; PCA only when it is the only one, or every requested
-## reduction in the requested order when `explicit`. `embedding(name)` returns
-## the cell embeddings of one reduction.
+## Non-PCA reductions of two or three dimensions; the other non-PCA ones are
+## named in a message, as they are left out. Without such a reduction, the
+## non-PCA ones as they are (PCA when there is none), with a warning. Every
+## requested reduction in the requested order when `explicit`.
+## `embedding(name)` returns the cell embeddings of one reduction.
 .addExportProjections <- function(
   export,
   available,
@@ -310,11 +312,12 @@
   visual <- dims >= 2L & dims <= 3L
   chosen <- available[!is_pca & visual]
   if (length(chosen) > 0) {
-    skipped_hd <- available[!is_pca & dims > 3L]
-    if (verbose && length(skipped_hd)) {
-      .logStep(
-        'Skipping high-dimensional reductions (> 3 dimensions): ',
-        paste(skipped_hd, collapse = ', ')
+    skipped <- available[!is_pca & !visual]
+    if (length(skipped)) {
+      message(
+        'Not exporting dimensional reductions without 2 or 3 dimensions: ',
+        paste0(skipped, ' (', dims[skipped], ')', collapse = ', '),
+        '. Name them in `projections` to export them.'
       )
     }
     if (verbose) {
@@ -340,12 +343,15 @@
       fallback <- available[1L]
     }
     for (projection in fallback) {
-      emb <- embeddings[[projection]]
-      if (ncol(emb) > 3L) {
-        emb <- emb[, seq_len(2L), drop = FALSE]
-      }
-      export$addProjection(projection, emb)
+      export$addProjection(projection, embeddings[[projection]])
     }
+    warning(
+      'Warning: No dimensional reduction with 2 or 3 dimensions found, will ',
+      'export ',
+      paste0(fallback, ' (', dims[fallback], ')', collapse = ', '),
+      ' as they are. Consider using tSNE and/or UMAP instead.',
+      call. = FALSE
+    )
   }
 }
 

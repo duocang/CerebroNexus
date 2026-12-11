@@ -93,8 +93,11 @@ defaults to \code{FALSE}.}
 \item{main_group}{Optional entry of \code{groups} to use as the main group.}
 
 \item{projections}{Optional character vector naming the
-\code{reducedDims(object)} to export. By default every non-PCA reduction is
-exported (PCA only when it is the sole reduction).}
+\code{reducedDims(object)} to export. By default every non-PCA reduction
+with 2 or 3 dimensions is exported; the other non-PCA reductions are named
+in a message and left out. Without such a reduction, the non-PCA reductions
+are exported as they are, with a warning (PCA only when it is the sole
+reduction).}
 
 \item{spatial_reductions}{Optional character vector naming the
 \code{reducedDims(object)} that hold spatial point coordinates (cells x >= 2).

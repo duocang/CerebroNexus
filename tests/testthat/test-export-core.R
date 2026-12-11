@@ -183,14 +183,36 @@ test_that("default projection export skips high-dimensional latent embeddings (>
     rep = matrix(seq_len(40), nrow = 4, ncol = 10),
     UMAP = matrix(seq_len(8), nrow = 4, ncol = 2)
   )
-  .addExportProjections(
-    export,
-    names(embs),
-    function(name) embs[[name]],
-    verbose = FALSE,
-    explicit = FALSE
+  embs$score <- matrix(seq_len(4), nrow = 4, ncol = 1)
+  ## The reductions left out are named even when not verbose.
+  expect_message(
+    .addExportProjections(
+      export,
+      names(embs),
+      function(name) embs[[name]],
+      verbose = FALSE,
+      explicit = FALSE
+    ),
+    "without 2 or 3 dimensions: rep \\(10\\), score \\(1\\)"
   )
   expect_identical(export$availableProjections(), "UMAP")
+
+  ## Without a 2- or 3-dimensional reduction the others are exported whole,
+  ## with a warning.
+  export_wide <- Cerebro$new()
+  expect_warning(
+    .addExportProjections(
+      export_wide,
+      c("pca", "rep"),
+      function(name) embs[[name]],
+      verbose = FALSE,
+      explicit = FALSE
+    ),
+    "will export rep \\(10\\) as they are"
+  )
+  expect_identical(export_wide$availableProjections(), "rep")
+  expect_identical(ncol(export_wide$projections$rep), 10L)
+  embs$score <- NULL
 
   ## Explicit selection still exports high-dimensional reductions if requested.
   export_explicit <- Cerebro$new()

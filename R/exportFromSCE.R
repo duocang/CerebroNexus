@@ -61,8 +61,11 @@
 #' (e.g. the tissue sections of a MERFISH or multi-slice Visium data set that
 #' share one coordinate frame), selectable in the Spatial tab.
 #' @param projections Optional character vector naming the
-#' \code{reducedDims(object)} to export. By default every non-PCA reduction is
-#' exported (PCA only when it is the sole reduction).
+#' \code{reducedDims(object)} to export. By default every non-PCA reduction
+#' with 2 or 3 dimensions is exported; the other non-PCA reductions are named
+#' in a message and left out. Without such a reduction, the non-PCA reductions
+#' are exported as they are, with a warning (PCA only when it is the sole
+#' reduction).
 #'
 #' @details
 #' The export is written by the same format-independent core as
