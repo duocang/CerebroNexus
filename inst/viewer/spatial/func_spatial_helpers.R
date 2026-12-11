@@ -1601,6 +1601,13 @@ spatial_grid_active <- function(layout, sections, plot_type) {
 ## are usually drawn already. The sections of the frame on screen (`previous`)
 ## stay while they hold every chosen one. In the order of `all`.
 spatial_grid_frame_budget <- 1e6
+## The fewest cells of a grid frame whose sections take their positions from
+## the Viewer Pack files (spatial_grid_geometry_files()). A frame is cut to
+## `spatial_grid_frame_budget` cells unless the chosen sections alone hold
+## more, so the files serve only such frames; smaller streaming grids send
+## their positions in the frame. Lowering it needs the files' fetch timed
+## against the frame in a browser on a real GPU.
+spatial_grid_geometry_min <- 1e6
 spatial_grid_frame_sections <- function(
   all,
   chosen,

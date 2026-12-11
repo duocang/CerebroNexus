@@ -1017,3 +1017,32 @@ test_that("first streaming batch is capped at 10 panels and background bounds he
     )
   )))
 })
+
+test_that("grid sections take Pack geometry files only from spatial_grid_geometry_min cells", {
+  scope <- section_grid_renderer()
+  eval(
+    viewer_r_assignment(
+      viewer_test_path("spatial", "obj_projection_data_to_plot.R"),
+      "spatial_grid_geometry_files"
+    ),
+    scope
+  )
+  scope$input <- list()
+  scope$spatial_grid_of <- function(cells) list(sections = list("a", "b"))
+  scope$viewerSpatialGeometryAsset <- function(section, rows, rotation) {
+    list(url = paste0(section, ".bin"))
+  }
+  files_for <- function(n) {
+    scope$spatial_grid_geometry_files(
+      list(plot_type = "Metadata"),
+      seq_len(n),
+      function(section) 0
+    )
+  }
+  ## A streaming grid below the threshold sends its positions in the frame.
+  expect_null(files_for(scope$spatial_grid_geometry_min - 1)("a", 1:3))
+  expect_identical(
+    files_for(scope$spatial_grid_geometry_min)("a", 1:3),
+    list(url = "a.bin")
+  )
+})

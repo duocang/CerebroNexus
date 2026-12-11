@@ -177,20 +177,22 @@ spatial_projection_coexpression_columns <- function(
 }
 
 ## The Viewer Pack files of a large grid's sections, for
-## spatial_grid_coordinates(): a grid that streams (spatial_grid_stream_split())
+## spatial_grid_coordinates(): a grid frame of at least
+## `spatial_grid_geometry_min` cells that streams (spatial_grid_stream_split())
 ## takes each whole, unrotated section's positions from its file
 ## (viewerSpatialGeometryAsset()), which the browser fetches and keeps, so
-## neither R nor the websocket carries them (31 MB for the Allen atlas). A
-## section with a background image keeps its positions in the frame, where they
-## place the image. Once the browser could not read such a file, the session's
-## grids send their positions again.
+## neither R nor the websocket carries them. Smaller grids, the Allen atlas's
+## frame of up to `spatial_grid_frame_budget` cells included, send them in the
+## frame. A section with a background image without bounds keeps its positions
+## in the frame, where they place the image. Once the browser could not read
+## such a file, the session's grids send their positions again.
 spatial_grid_geometry_files <- function(plot_parameters, cells, rotation_of) {
   none <- function(section, rows) NULL
   failed <- input[["spatial_projection_projection_resource_failed"]]
   grid <- spatial_grid_of(cells)
   n_sections <- if (is.list(grid)) length(grid$sections) else 0L
   if (
-    length(cells) < 1e6 ||
+    length(cells) < spatial_grid_geometry_min ||
       !spatial_grid_should_stream(length(cells), n_sections) ||
       identical(plot_parameters[["plot_type"]], "Co-expression (RGB)") ||
       (length(failed) == 1L && !is.na(failed) && nzchar(failed)) ||
