@@ -1,0 +1,19 @@
+{
+  "selection": "none",
+  "n_cells": 120,
+  "n_genes": 60,
+  "experiment": {
+    "experiment_name": "fixture trajectory",
+    "organism": "Human"
+  },
+  "parameters": [],
+  "n_meta_columns": 11,
+  "groups": {
+    "cell_type": 3,
+    "donor": 3
+  },
+  "projections": "UMAP",
+  "spatial": null,
+  "has_immune": false,
+  "trajectories": ["paga::cell_type (dpt_pseudotime)", "paga::cell_type (velocity_pseudotime)", "paga::cell_type (latent_time)", "scvelo::velocity_umap (dpt_pseudotime)", "scvelo::velocity_umap (velocity_pseudotime)", "scvelo::velocity_umap (latent_time)"]
+}

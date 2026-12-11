@@ -1,0 +1,21 @@
+{
+  "selection": "none",
+  "n_cells": 1306127,
+  "n_genes": 27998,
+  "experiment": {
+    "experiment_name": "10x E18 mouse brain (1.3M)",
+    "organism": "Mus musculus"
+  },
+  "parameters": {
+    "main_group": "seurat_clusters"
+  },
+  "n_meta_columns": 5,
+  "groups": {
+    "sample": 1,
+    "seurat_clusters": 22
+  },
+  "projections": "UMAP",
+  "spatial": null,
+  "has_immune": false,
+  "trajectories": null
+}

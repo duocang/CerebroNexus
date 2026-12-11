@@ -1,0 +1,20 @@
+{
+  "selection": "none",
+  "n_cells": 6914,
+  "n_genes": 17943,
+  "experiment": {
+    "experiment_name": "Human prostate (2 Visium sections)",
+    "organism": "Homo sapiens"
+  },
+  "parameters": [],
+  "n_meta_columns": 8,
+  "groups": {
+    "seurat_clusters": 13,
+    "tissue": 2,
+    "section": 2
+  },
+  "projections": "umap",
+  "spatial": ["Adenocarcinoma", "Normal"],
+  "has_immune": false,
+  "trajectories": null
+}

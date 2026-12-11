@@ -1,0 +1,21 @@
+{
+  "selection": "none",
+  "n_cells": 7785,
+  "n_genes": 36601,
+  "experiment": {
+    "experiment_name": "Human breast cancer (2 Visium sections)",
+    "organism": "Homo sapiens"
+  },
+  "parameters": {
+    "main_group": "cluster"
+  },
+  "n_meta_columns": 10,
+  "groups": {
+    "cluster": 13,
+    "sample_id": 2
+  },
+  "projections": ["UMAP", "spatial"],
+  "spatial": ["spatial [Block_A_1]", "spatial [Block_A_2]"],
+  "has_immune": false,
+  "trajectories": null
+}

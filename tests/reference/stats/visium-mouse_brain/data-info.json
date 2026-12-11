@@ -1,0 +1,22 @@
+{
+  "selection": "none",
+  "n_cells": 12164,
+  "n_genes": 32285,
+  "experiment": {
+    "experiment_name": "Mouse brain sagittal (4 Visium sections)",
+    "organism": "Mus musculus"
+  },
+  "parameters": {
+    "main_group": "leiden"
+  },
+  "n_meta_columns": 12,
+  "groups": {
+    "leiden": 21,
+    "brain_region": 2,
+    "section": 4
+  },
+  "projections": ["spatial", "UMAP"],
+  "spatial": ["spatial [Anterior_1]", "spatial [Anterior_2]", "spatial [Posterior_1]", "spatial [Posterior_2]"],
+  "has_immune": false,
+  "trajectories": null
+}

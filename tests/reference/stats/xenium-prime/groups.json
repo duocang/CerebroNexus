@@ -1,0 +1,540 @@
+{
+  "selection": "none in the old page (all cells); `subset` is the reference for a selection-driven composition",
+  "groups": ["cluster", "sample"],
+  "pair": ["cluster", "sample"],
+  "composition": {
+    "all": {
+      "long_counts": {
+        "nrow": 26,
+        "ncol": 4,
+        "columns": ["cluster", "sample", "count", "total_cell_count"],
+        "checksums": {
+          "cluster": {
+            "n_na": 0,
+            "n_unique": 26,
+            "md5": "ace78a6227138b24012469d1f3de10ad"
+          },
+          "sample": {
+            "n_na": 0,
+            "n_unique": 1,
+            "md5": "a87088360dbda36d79b9404a6d4f6fd6"
+          },
+          "count": {
+            "n_na": 0,
+            "sum": 63162,
+            "min": 264,
+            "max": 6652
+          },
+          "total_cell_count": {
+            "n_na": 0,
+            "sum": 63162,
+            "min": 264,
+            "max": 6652
+          }
+        },
+        "data": {
+          "cluster": ["Cluster 1", "Cluster 2", "Cluster 3", "Cluster 4", "Cluster 5", "Cluster 6", "Cluster 7", "Cluster 8", "Cluster 9", "Cluster 10", "Cluster 11", "Cluster 12", "Cluster 13", "Cluster 14", "Cluster 15", "Cluster 16", "Cluster 17", "Cluster 18", "Cluster 19", "Cluster 20", "Cluster 21", "Cluster 22", "Cluster 23", "Cluster 24", "Cluster 25", "Cluster 26"],
+          "sample": ["coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal"],
+          "count": [6652, 5790, 5689, 5605, 5312, 4796, 2965, 2951, 2909, 2865, 2748, 2257, 1941, 1762, 1566, 1467, 1347, 999, 704, 565, 506, 476, 399, 331, 296, 264],
+          "total_cell_count": [6652, 5790, 5689, 5605, 5312, 4796, 2965, 2951, 2909, 2865, 2748, 2257, 1941, 1762, 1566, 1467, 1347, 999, 704, 565, 506, 476, 399, 331, 296, 264]
+        }
+      },
+      "wide_counts": {
+        "nrow": 26,
+        "ncol": 3,
+        "columns": ["cluster", "total_cell_count", "coronal"],
+        "checksums": {
+          "cluster": {
+            "n_na": 0,
+            "n_unique": 26,
+            "md5": "ace78a6227138b24012469d1f3de10ad"
+          },
+          "total_cell_count": {
+            "n_na": 0,
+            "sum": 63162,
+            "min": 264,
+            "max": 6652
+          },
+          "coronal": {
+            "n_na": 0,
+            "sum": 63162,
+            "min": 264,
+            "max": 6652
+          }
+        },
+        "data": {
+          "cluster": ["Cluster 1", "Cluster 2", "Cluster 3", "Cluster 4", "Cluster 5", "Cluster 6", "Cluster 7", "Cluster 8", "Cluster 9", "Cluster 10", "Cluster 11", "Cluster 12", "Cluster 13", "Cluster 14", "Cluster 15", "Cluster 16", "Cluster 17", "Cluster 18", "Cluster 19", "Cluster 20", "Cluster 21", "Cluster 22", "Cluster 23", "Cluster 24", "Cluster 25", "Cluster 26"],
+          "total_cell_count": [6652, 5790, 5689, 5605, 5312, 4796, 2965, 2951, 2909, 2865, 2748, 2257, 1941, 1762, 1566, 1467, 1347, 999, 704, 565, 506, 476, 399, 331, 296, 264],
+          "coronal": [6652, 5790, 5689, 5605, 5312, 4796, 2965, 2951, 2909, 2865, 2748, 2257, 1941, 1762, 1566, 1467, 1347, 999, 704, 565, 506, 476, 399, 331, 296, 264]
+        }
+      },
+      "wide_percent": {
+        "nrow": 26,
+        "ncol": 3,
+        "columns": ["cluster", "total_cell_count", "coronal"],
+        "checksums": {
+          "cluster": {
+            "n_na": 0,
+            "n_unique": 26,
+            "md5": "ace78a6227138b24012469d1f3de10ad"
+          },
+          "total_cell_count": {
+            "n_na": 0,
+            "sum": 63162,
+            "min": 264,
+            "max": 6652
+          },
+          "coronal": {
+            "n_na": 0,
+            "sum": 26,
+            "min": 1,
+            "max": 1
+          }
+        },
+        "data": {
+          "cluster": ["Cluster 1", "Cluster 2", "Cluster 3", "Cluster 4", "Cluster 5", "Cluster 6", "Cluster 7", "Cluster 8", "Cluster 9", "Cluster 10", "Cluster 11", "Cluster 12", "Cluster 13", "Cluster 14", "Cluster 15", "Cluster 16", "Cluster 17", "Cluster 18", "Cluster 19", "Cluster 20", "Cluster 21", "Cluster 22", "Cluster 23", "Cluster 24", "Cluster 25", "Cluster 26"],
+          "total_cell_count": [6652, 5790, 5689, 5605, 5312, 4796, 2965, 2951, 2909, 2865, 2748, 2257, 1941, 1762, 1566, 1467, 1347, 999, 704, 565, 506, 476, 399, 331, 296, 264],
+          "coronal": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+        }
+      }
+    },
+    "subset": {
+      "long_counts": {
+        "nrow": 26,
+        "ncol": 4,
+        "columns": ["cluster", "sample", "count", "total_cell_count"],
+        "checksums": {
+          "cluster": {
+            "n_na": 0,
+            "n_unique": 26,
+            "md5": "ace78a6227138b24012469d1f3de10ad"
+          },
+          "sample": {
+            "n_na": 0,
+            "n_unique": 1,
+            "md5": "a87088360dbda36d79b9404a6d4f6fd6"
+          },
+          "count": {
+            "n_na": 0,
+            "sum": 1000,
+            "min": 2,
+            "max": 104
+          },
+          "total_cell_count": {
+            "n_na": 0,
+            "sum": 1000,
+            "min": 2,
+            "max": 104
+          }
+        },
+        "data": {
+          "cluster": ["Cluster 1", "Cluster 2", "Cluster 3", "Cluster 4", "Cluster 5", "Cluster 6", "Cluster 7", "Cluster 8", "Cluster 9", "Cluster 10", "Cluster 11", "Cluster 12", "Cluster 13", "Cluster 14", "Cluster 15", "Cluster 16", "Cluster 17", "Cluster 18", "Cluster 19", "Cluster 20", "Cluster 21", "Cluster 22", "Cluster 23", "Cluster 24", "Cluster 25", "Cluster 26"],
+          "sample": ["coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal"],
+          "count": [104, 99, 83, 94, 81, 68, 44, 53, 51, 46, 43, 41, 28, 30, 27, 21, 20, 17, 12, 5, 8, 7, 6, 2, 3, 7],
+          "total_cell_count": [104, 99, 83, 94, 81, 68, 44, 53, 51, 46, 43, 41, 28, 30, 27, 21, 20, 17, 12, 5, 8, 7, 6, 2, 3, 7]
+        }
+      },
+      "wide_counts": {
+        "nrow": 26,
+        "ncol": 3,
+        "columns": ["cluster", "total_cell_count", "coronal"],
+        "checksums": {
+          "cluster": {
+            "n_na": 0,
+            "n_unique": 26,
+            "md5": "ace78a6227138b24012469d1f3de10ad"
+          },
+          "total_cell_count": {
+            "n_na": 0,
+            "sum": 1000,
+            "min": 2,
+            "max": 104
+          },
+          "coronal": {
+            "n_na": 0,
+            "sum": 1000,
+            "min": 2,
+            "max": 104
+          }
+        },
+        "data": {
+          "cluster": ["Cluster 1", "Cluster 2", "Cluster 3", "Cluster 4", "Cluster 5", "Cluster 6", "Cluster 7", "Cluster 8", "Cluster 9", "Cluster 10", "Cluster 11", "Cluster 12", "Cluster 13", "Cluster 14", "Cluster 15", "Cluster 16", "Cluster 17", "Cluster 18", "Cluster 19", "Cluster 20", "Cluster 21", "Cluster 22", "Cluster 23", "Cluster 24", "Cluster 25", "Cluster 26"],
+          "total_cell_count": [104, 99, 83, 94, 81, 68, 44, 53, 51, 46, 43, 41, 28, 30, 27, 21, 20, 17, 12, 5, 8, 7, 6, 2, 3, 7],
+          "coronal": [104, 99, 83, 94, 81, 68, 44, 53, 51, 46, 43, 41, 28, 30, 27, 21, 20, 17, 12, 5, 8, 7, 6, 2, 3, 7]
+        }
+      },
+      "wide_percent": {
+        "nrow": 26,
+        "ncol": 3,
+        "columns": ["cluster", "total_cell_count", "coronal"],
+        "checksums": {
+          "cluster": {
+            "n_na": 0,
+            "n_unique": 26,
+            "md5": "ace78a6227138b24012469d1f3de10ad"
+          },
+          "total_cell_count": {
+            "n_na": 0,
+            "sum": 1000,
+            "min": 2,
+            "max": 104
+          },
+          "coronal": {
+            "n_na": 0,
+            "sum": 26,
+            "min": 1,
+            "max": 1
+          }
+        },
+        "data": {
+          "cluster": ["Cluster 1", "Cluster 2", "Cluster 3", "Cluster 4", "Cluster 5", "Cluster 6", "Cluster 7", "Cluster 8", "Cluster 9", "Cluster 10", "Cluster 11", "Cluster 12", "Cluster 13", "Cluster 14", "Cluster 15", "Cluster 16", "Cluster 17", "Cluster 18", "Cluster 19", "Cluster 20", "Cluster 21", "Cluster 22", "Cluster 23", "Cluster 24", "Cluster 25", "Cluster 26"],
+          "total_cell_count": [104, 99, 83, 94, 81, 68, 44, 53, 51, 46, 43, 41, 28, 30, 27, 21, 20, 17, 12, 5, 8, 7, 6, 2, 3, 7],
+          "coronal": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+        }
+      }
+    }
+  },
+  "metric_group": "cluster",
+  "metrics": {
+    "nUMI": {
+      "all": {
+        "nrow": 26,
+        "ncol": 11,
+        "columns": ["group", "n", "mean", "q1", "median", "q3", "lowerfence", "upperfence", "minimum", "maximum", "approximate"],
+        "checksums": {
+          "group": {
+            "n_na": 0,
+            "n_unique": 26,
+            "md5": "ace78a6227138b24012469d1f3de10ad"
+          },
+          "n": {
+            "n_na": 0,
+            "sum": 63162,
+            "min": 264,
+            "max": 6652
+          },
+          "mean": {
+            "n_na": 0,
+            "sum": 34516.1915805,
+            "min": 227.307964602,
+            "max": 2508.14772344
+          },
+          "q1": {
+            "n_na": 0,
+            "sum": 23136,
+            "min": 144,
+            "max": 1802
+          },
+          "median": {
+            "n_na": 0,
+            "sum": 32283.5,
+            "min": 223,
+            "max": 2436
+          },
+          "q3": {
+            "n_na": 0,
+            "sum": 43042.25,
+            "min": 277,
+            "max": 3233
+          },
+          "lowerfence": {
+            "n_na": 0,
+            "sum": 7954,
+            "min": 1,
+            "max": 923
+          },
+          "upperfence": {
+            "n_na": 0,
+            "sum": 72220,
+            "min": 424,
+            "max": 5596
+          },
+          "minimum": {
+            "n_na": 0,
+            "sum": 7954,
+            "min": 1,
+            "max": 923
+          },
+          "maximum": {
+            "n_na": 0,
+            "sum": 121092,
+            "min": 608,
+            "max": 8555
+          },
+          "approximate": {
+            "n_na": 0,
+            "n_unique": 2,
+            "md5": "1385a4419727e9bee995d05aecb15255"
+          }
+        },
+        "data": {
+          "group": ["Cluster 1", "Cluster 2", "Cluster 3", "Cluster 4", "Cluster 5", "Cluster 6", "Cluster 7", "Cluster 8", "Cluster 9", "Cluster 10", "Cluster 11", "Cluster 12", "Cluster 13", "Cluster 14", "Cluster 15", "Cluster 16", "Cluster 17", "Cluster 18", "Cluster 19", "Cluster 20", "Cluster 21", "Cluster 22", "Cluster 23", "Cluster 24", "Cluster 25", "Cluster 26"],
+          "n": [6652, 5790, 5689, 5605, 5312, 4796, 2965, 2951, 2909, 2865, 2748, 2257, 1941, 1762, 1566, 1467, 1347, 999, 704, 565, 506, 476, 399, 331, 296, 264],
+          "mean": [964.240829826, 2466.219516408, 899.42837054, 897.893666369, 2036.522966867, 563.576730609, 2508.14772344, 238.725177906, 1827.019250602, 2427.990226876, 2275.782751092, 774.331413381, 996.055641422, 1166.49091941, 267.847381865, 707.208588957, 1646.752041574, 2394.153153153, 425.507102273, 227.307964602, 1026.638339921, 1447.777310924, 1598.73433584, 1824.241691843, 1454.375, 1453.223484848],
+          "q1": [676, 1800.25, 613, 597, 1311.75, 317, 1655, 144, 1123, 1802, 1716.75, 414, 556, 620, 177.25, 422, 1257, 1641, 307.75, 172, 671, 961.25, 824.5, 1275.5, 1019.75, 1061.25],
+          "median": [903, 2266, 826, 834, 1941, 510, 2436, 231, 1846, 2292, 2141, 688, 899, 1005.5, 260, 643, 1554, 2271, 418.5, 223, 907, 1361.5, 1323, 1739, 1360, 1405],
+          "q3": [1160.25, 2939, 1088, 1118, 2616.25, 726, 3233, 324, 2451, 2877, 2690.25, 965, 1320, 1538.75, 337, 897, 1899, 2962, 526.25, 277, 1269.75, 1762.25, 2217.5, 2235.5, 1788.25, 1824.25],
+          "lowerfence": [280, 839, 252, 226, 417, 32, 143, 1, 128, 836, 923, 43, 119, 76, 29, 64, 660, 487, 95, 80, 266, 460, 76, 548, 491, 383],
+          "upperfence": [1886, 4647, 1799, 1899, 4571, 1338, 5596, 592, 4427, 4480, 4138, 1787, 2465, 2907, 569, 1599, 2847, 4893, 835, 424, 2105, 2963, 4255, 3468, 2917, 2813],
+          "minimum": [280, 839, 252, 226, 417, 32, 143, 1, 128, 836, 923, 43, 119, 76, 29, 64, 660, 487, 95, 80, 266, 460, 76, 548, 491, 383],
+          "maximum": [4181, 7597, 3175, 5046, 7730, 3011, 7431, 771, 5468, 8555, 6869, 5482, 4016, 5595, 900, 2852, 4646, 7507, 1318, 608, 4264, 4292, 7738, 4753, 4017, 3270],
+          "approximate": [true, true, true, true, true, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false]
+        }
+      },
+      "subset": {
+        "nrow": 26,
+        "ncol": 11,
+        "columns": ["group", "n", "mean", "q1", "median", "q3", "lowerfence", "upperfence", "minimum", "maximum", "approximate"],
+        "checksums": {
+          "group": {
+            "n_na": 0,
+            "n_unique": 26,
+            "md5": "ace78a6227138b24012469d1f3de10ad"
+          },
+          "n": {
+            "n_na": 0,
+            "sum": 1000,
+            "min": 2,
+            "max": 104
+          },
+          "mean": {
+            "n_na": 0,
+            "sum": 33105.7413972,
+            "min": 225.6,
+            "max": 2602.38636364
+          },
+          "q1": {
+            "n_na": 0,
+            "sum": 23571,
+            "min": 133,
+            "max": 1852.75
+          },
+          "median": {
+            "n_na": 0,
+            "sum": 31451,
+            "min": 209,
+            "max": 2411
+          },
+          "q3": {
+            "n_na": 0,
+            "sum": 40939.25,
+            "min": 292,
+            "max": 3241
+          },
+          "lowerfence": {
+            "n_na": 0,
+            "sum": 14411,
+            "min": 2,
+            "max": 1358
+          },
+          "upperfence": {
+            "n_na": 0,
+            "sum": 56616,
+            "min": 385,
+            "max": 4798
+          },
+          "minimum": {
+            "n_na": 0,
+            "sum": 14411,
+            "min": 2,
+            "max": 1358
+          },
+          "maximum": {
+            "n_na": 0,
+            "sum": 66136,
+            "min": 385,
+            "max": 6530
+          },
+          "approximate": {
+            "n_na": 0,
+            "n_unique": 1,
+            "md5": "37f2ddcaeb18bba396c9d21c0b6ced9f"
+          }
+        },
+        "data": {
+          "group": ["Cluster 1", "Cluster 2", "Cluster 3", "Cluster 4", "Cluster 5", "Cluster 6", "Cluster 7", "Cluster 8", "Cluster 9", "Cluster 10", "Cluster 11", "Cluster 12", "Cluster 13", "Cluster 14", "Cluster 15", "Cluster 16", "Cluster 17", "Cluster 18", "Cluster 19", "Cluster 20", "Cluster 21", "Cluster 22", "Cluster 23", "Cluster 24", "Cluster 25", "Cluster 26"],
+          "n": [104, 99, 83, 94, 81, 68, 44, 53, 51, 46, 43, 41, 28, 30, 27, 21, 20, 17, 12, 5, 8, 7, 6, 2, 3, 7],
+          "mean": [981.875, 2473.808080808, 905.469879518, 892.829787234, 1883.75308642, 569.941176471, 2602.386363636, 240.566037736, 1817.941176471, 2158.869565217, 2118.674418605, 650.829268293, 1035.75, 926.3, 263.62962963, 683.619047619, 1678.45, 2366.294117647, 523.416666667, 225.6, 1137, 1362.857142857, 1257.5, 1406, 1498.666666667, 1443.714285714],
+          "q1": [712.5, 1768.5, 634, 667, 1329, 331.25, 1852.75, 147, 882, 1538.25, 1643.5, 484, 602, 464.5, 174.5, 439, 1346.25, 1723, 378, 133, 842.5, 1242.5, 815, 1337.5, 984.5, 1099],
+          "median": [930, 2284, 824, 867.5, 1886, 521, 2411, 250, 1972, 2161, 2028, 596, 959, 851.5, 263, 593, 1460, 2156, 504.5, 209, 1040.5, 1419, 1163, 1406, 1105, 1591],
+          "q3": [1228.25, 3053.5, 1083, 1060.75, 2419, 741.25, 3241, 322, 2655, 2519.75, 2347, 879, 1413.25, 1343.75, 323.5, 949, 1895.5, 3107, 652, 292, 1425.25, 1530, 1352, 1474.5, 1816, 1816],
+          "lowerfence": [296, 1073, 359, 277, 552, 109, 520, 2, 276, 1057, 1178, 68, 212, 248, 61, 255, 1108, 1358, 288, 109, 797, 855, 695, 1269, 864, 525],
+          "upperfence": [1835, 4798, 1675, 1647, 3475, 1116, 4783, 513, 3961, 3682, 3247, 1349, 2034, 2193, 518, 1369, 2263, 4009, 802, 385, 1649, 1721, 1362, 1543, 2527, 2160],
+          "minimum": [296, 1073, 359, 277, 552, 109, 520, 2, 276, 1057, 1178, 68, 212, 248, 61, 255, 1108, 1358, 288, 109, 797, 855, 695, 1269, 864, 525],
+          "maximum": [2327, 5058, 2323, 2108, 4275, 1382, 6530, 513, 3961, 4146, 4591, 1535, 2034, 2193, 557, 1369, 4028, 4009, 802, 385, 1649, 1721, 2410, 1543, 2527, 2160],
+          "approximate": [false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false]
+        }
+      }
+    },
+    "nGene": {
+      "all": {
+        "nrow": 26,
+        "ncol": 11,
+        "columns": ["group", "n", "mean", "q1", "median", "q3", "lowerfence", "upperfence", "minimum", "maximum", "approximate"],
+        "checksums": {
+          "group": {
+            "n_na": 0,
+            "n_unique": 26,
+            "md5": "ace78a6227138b24012469d1f3de10ad"
+          },
+          "n": {
+            "n_na": 0,
+            "sum": 63162,
+            "min": 264,
+            "max": 6652
+          },
+          "mean": {
+            "n_na": 0,
+            "sum": 17903.7859994,
+            "min": 182.263639444,
+            "max": 1070.02625216
+          },
+          "q1": {
+            "n_na": 0,
+            "sum": 14031.5,
+            "min": 121,
+            "max": 917
+          },
+          "median": {
+            "n_na": 0,
+            "sum": 17773,
+            "min": 182,
+            "max": 1067
+          },
+          "q3": {
+            "n_na": 0,
+            "sum": 21447.5,
+            "min": 226,
+            "max": 1243
+          },
+          "lowerfence": {
+            "n_na": 0,
+            "sum": 6083,
+            "min": 1,
+            "max": 602
+          },
+          "upperfence": {
+            "n_na": 0,
+            "sum": 32061,
+            "min": 336,
+            "max": 1778
+          },
+          "minimum": {
+            "n_na": 0,
+            "sum": 5963,
+            "min": 1,
+            "max": 602
+          },
+          "maximum": {
+            "n_na": 0,
+            "sum": 37571,
+            "min": 392,
+            "max": 1936
+          },
+          "approximate": {
+            "n_na": 0,
+            "n_unique": 2,
+            "md5": "1385a4419727e9bee995d05aecb15255"
+          }
+        },
+        "data": {
+          "group": ["Cluster 1", "Cluster 2", "Cluster 3", "Cluster 4", "Cluster 5", "Cluster 6", "Cluster 7", "Cluster 8", "Cluster 9", "Cluster 10", "Cluster 11", "Cluster 12", "Cluster 13", "Cluster 14", "Cluster 15", "Cluster 16", "Cluster 17", "Cluster 18", "Cluster 19", "Cluster 20", "Cluster 21", "Cluster 22", "Cluster 23", "Cluster 24", "Cluster 25", "Cluster 26"],
+          "n": [6652, 5790, 5689, 5605, 5312, 4796, 2965, 2951, 2909, 2865, 2748, 2257, 1941, 1762, 1566, 1467, 1347, 999, 704, 565, 506, 476, 399, 331, 296, 264],
+          "mean": [554.995339747, 1070.026252159, 541.917560204, 551.004460303, 971.063064759, 394.581526272, 1028.148735245, 182.263639444, 870.287727741, 1066.420244328, 1027.360989811, 505.184758529, 629.530139104, 677.648694665, 207.827586207, 473.569188821, 886.244246474, 1020.333333333, 318.546875, 189.515044248, 632.341897233, 781.724789916, 821.598997494, 935.592145015, 788.952702703, 777.106060606],
+          "q1": [437, 917, 409, 426, 764, 255, 844, 121, 671, 916, 893.75, 323, 419, 447, 147, 321, 759.5, 846, 253, 149, 473.25, 609.75, 577, 774, 633.25, 646],
+          "median": [542, 1053, 515, 545, 991, 378, 1067, 182, 921, 1056, 1016, 488, 618, 653, 206, 452, 876, 1031, 321, 189, 598, 772.5, 799, 942, 776.5, 785],
+          "q3": [652.25, 1198.75, 642, 663, 1174, 506, 1243, 242, 1092, 1202, 1149, 639, 821, 879, 258, 596.5, 987.5, 1202.5, 383.25, 226, 761.5, 911.75, 1077.5, 1087.5, 936.25, 916.25],
+          "lowerfence": [212, 560, 221, 195, 339, 28, 246, 1, 111, 568, 602, 40, 108, 73, 27, 60, 479, 335, 88, 74, 213, 353, 59, 429, 365, 297],
+          "upperfence": [975, 1620, 990, 1018, 1763, 878, 1778, 416, 1635, 1625, 1531, 1113, 1408, 1518, 418, 1008, 1329, 1730, 574, 336, 1189, 1340, 1659, 1553, 1382, 1275],
+          "minimum": [212, 560, 221, 195, 339, 28, 126, 1, 111, 568, 602, 40, 108, 73, 27, 60, 479, 335, 88, 74, 213, 353, 59, 429, 365, 297],
+          "maximum": [1364, 1843, 1366, 1586, 1820, 1308, 1778, 487, 1635, 1936, 1740, 1728, 1551, 1665, 592, 1356, 1639, 1730, 672, 392, 1626, 1522, 1928, 1581, 1451, 1275],
+          "approximate": [true, true, true, true, true, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false]
+        }
+      },
+      "subset": {
+        "nrow": 26,
+        "ncol": 11,
+        "columns": ["group", "n", "mean", "q1", "median", "q3", "lowerfence", "upperfence", "minimum", "maximum", "approximate"],
+        "checksums": {
+          "group": {
+            "n_na": 0,
+            "n_unique": 26,
+            "md5": "ace78a6227138b24012469d1f3de10ad"
+          },
+          "n": {
+            "n_na": 0,
+            "sum": 1000,
+            "min": 2,
+            "max": 104
+          },
+          "mean": {
+            "n_na": 0,
+            "sum": 17610.3599349,
+            "min": 182.377358491,
+            "max": 1075.85858586
+          },
+          "q1": {
+            "n_na": 0,
+            "sum": 14110.25,
+            "min": 117,
+            "max": 916.5
+          },
+          "median": {
+            "n_na": 0,
+            "sum": 17375.5,
+            "min": 183,
+            "max": 1098
+          },
+          "q3": {
+            "n_na": 0,
+            "sum": 21040,
+            "min": 236,
+            "max": 1289
+          },
+          "lowerfence": {
+            "n_na": 0,
+            "sum": 9615,
+            "min": 2,
+            "max": 729
+          },
+          "upperfence": {
+            "n_na": 0,
+            "sum": 26263,
+            "min": 298,
+            "max": 1615
+          },
+          "minimum": {
+            "n_na": 0,
+            "sum": 9615,
+            "min": 2,
+            "max": 729
+          },
+          "maximum": {
+            "n_na": 0,
+            "sum": 27261,
+            "min": 298,
+            "max": 1615
+          },
+          "approximate": {
+            "n_na": 0,
+            "n_unique": 1,
+            "md5": "37f2ddcaeb18bba396c9d21c0b6ced9f"
+          }
+        },
+        "data": {
+          "group": ["Cluster 1", "Cluster 2", "Cluster 3", "Cluster 4", "Cluster 5", "Cluster 6", "Cluster 7", "Cluster 8", "Cluster 9", "Cluster 10", "Cluster 11", "Cluster 12", "Cluster 13", "Cluster 14", "Cluster 15", "Cluster 16", "Cluster 17", "Cluster 18", "Cluster 19", "Cluster 20", "Cluster 21", "Cluster 22", "Cluster 23", "Cluster 24", "Cluster 25", "Cluster 26"],
+          "n": [104, 99, 83, 94, 81, 68, 44, 53, 51, 46, 43, 41, 28, 30, 27, 21, 20, 17, 12, 5, 8, 7, 6, 2, 3, 7],
+          "mean": [560.980769231, 1075.858585859, 550.855421687, 553.436170213, 932.185185185, 403.176470588, 1047.477272727, 182.377358491, 858.352941176, 993.434782609, 985.76744186, 454.170731707, 654.428571429, 574.2, 206.148148148, 464.428571429, 892.65, 1046.352941176, 379.833333333, 186.4, 710.75, 781.428571429, 739.333333333, 787, 805.333333333, 784],
+          "q1": [454.25, 916.5, 413.5, 447.75, 751, 270.5, 887.5, 131, 550, 832.25, 869.5, 366, 433, 383, 147, 324, 788.75, 890, 305, 117, 561.25, 727.5, 542.5, 750.5, 612, 639],
+          "median": [540, 1052, 521, 550, 969, 389, 1098, 191, 959, 997, 957, 439, 633.5, 547.5, 200, 423, 825, 1018, 366.5, 183, 658, 802, 733, 787, 674, 863],
+          "q3": [669, 1249, 665.5, 654, 1103, 514.5, 1276.75, 240, 1141.5, 1142, 1083, 569, 853, 786, 260.5, 619, 969.5, 1289, 443, 236, 875.5, 849, 850.75, 823.5, 933, 945],
+          "lowerfence": [228, 687, 256, 239, 406, 101, 366, 2, 224, 673, 683, 65, 189, 210, 58, 211, 693, 729, 250, 98, 529, 578, 501, 714, 550, 375],
+          "upperfence": [966, 1482, 990, 891, 1443, 810, 1615, 315, 1417, 1460, 1262, 827, 1055, 1020, 382, 813, 1094, 1451, 545, 298, 956, 937, 1100, 860, 1192, 1082],
+          "minimum": [228, 687, 256, 239, 406, 101, 366, 2, 224, 673, 683, 65, 189, 210, 58, 211, 693, 729, 250, 98, 529, 578, 501, 714, 550, 375],
+          "maximum": [966, 1482, 1154, 891, 1443, 810, 1615, 315, 1417, 1460, 1501, 969, 1055, 1020, 382, 813, 1547, 1451, 545, 298, 956, 937, 1100, 860, 1192, 1082],
+          "approximate": [false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,145 @@
+{
+  "selection": "none (stored table shown as is)",
+  "tables": {
+    "section": {
+      "nrow": 32450,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 59,
+          "md5": "430f0bb035360e0b62d0673cef740b91"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 550,
+          "md5": "d7025cd7757fbc99246008b395d83b62"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 842866.627091,
+          "min": 0.057294277734,
+          "max": 99.38823801
+        }
+      },
+      "head": {
+        "cluster": ["Section 37", "Section 37", "Section 37", "Section 37", "Section 37", "Section 37", "Section 37", "Section 37", "Section 37", "Section 37"],
+        "gene": ["Serpine2", "Nfix", "Pou3f3", "Nfib", "Gja1", "Grm3", "Slc1a3", "Rgs4", "Slc38a1", "Cxcl14"],
+        "pct": [90.7482389484, 88.8424205447, 87.0386599368, 85.6298186255, 83.4832769427, 81.4720727716, 79.2268012646, 78.6432969105, 77.6094070664, 76.5322535914]
+      }
+    },
+    "class": {
+      "nrow": 18700,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 34,
+          "md5": "4f9aaccd3fe9ddc4d5649201035be601"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 550,
+          "md5": "4a6a18d5140f610c8bb8292a6d919bc3"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 558383.932092,
+          "min": 0,
+          "max": 100
+        }
+      },
+      "head": {
+        "cluster": ["04 DG-IMN Glut", "04 DG-IMN Glut", "04 DG-IMN Glut", "04 DG-IMN Glut", "04 DG-IMN Glut", "04 DG-IMN Glut", "04 DG-IMN Glut", "04 DG-IMN Glut", "04 DG-IMN Glut", "04 DG-IMN Glut"],
+        "gene": ["Nfib", "Slc17a7", "Epha4", "Nfix", "Synpr", "Sema5a", "Nrn1", "C1ql3", "Marcksl1", "Bcl11b"],
+        "pct": [99.877733626, 99.6415372218, 99.522049629, 99.497040598, 99.0468780393, 99.0440992581, 98.7912301664, 98.6300608553, 98.5800427932, 98.4772278878]
+      }
+    },
+    "subclass": {
+      "nrow": 185900,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 338,
+          "md5": "f9ef2dcf75e02dd756ef02f89943793c"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 550,
+          "md5": "8f386f00a05878a9ec17dd8a35cc7a91"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 6164100.7313,
+          "min": 0,
+          "max": 100
+        }
+      },
+      "head": {
+        "cluster": ["038 DG-PIR Ex IMN", "038 DG-PIR Ex IMN", "038 DG-PIR Ex IMN", "038 DG-PIR Ex IMN", "038 DG-PIR Ex IMN", "038 DG-PIR Ex IMN", "038 DG-PIR Ex IMN", "038 DG-PIR Ex IMN", "038 DG-PIR Ex IMN", "038 DG-PIR Ex IMN"],
+        "gene": ["Marcksl1", "Nfix", "Fxyd6", "Nfib", "Pou3f3", "Igfbpl1", "Epha4", "Slc38a1", "Dscaml1", "Slc17a7"],
+        "pct": [99.8790078645, 98.8505747126, 98.4875983061, 98.1851179673, 98.0036297641, 97.4591651543, 97.1566848155, 95.7047791894, 94.3738656987, 92.1960072595]
+      }
+    },
+    "supertype": {
+      "nrow": 660550,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 1201,
+          "md5": "fa6429dd5859b7a0c7c8cd5ad75bea48"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 550,
+          "md5": "e1deac545654ed61f7bdda426997a0cd"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 22176858.555,
+          "min": 0,
+          "max": 100
+        }
+      },
+      "head": {
+        "cluster": ["0141 DG-PIR Ex IMN_2", "0141 DG-PIR Ex IMN_2", "0141 DG-PIR Ex IMN_2", "0141 DG-PIR Ex IMN_2", "0141 DG-PIR Ex IMN_2", "0141 DG-PIR Ex IMN_2", "0141 DG-PIR Ex IMN_2", "0141 DG-PIR Ex IMN_2", "0141 DG-PIR Ex IMN_2", "0141 DG-PIR Ex IMN_2"],
+        "gene": ["Nfib", "Marcksl1", "Nfix", "Epha4", "Igfbpl1", "Fxyd6", "Pou3f3", "Slc38a1", "Slc17a7", "Zfpm2"],
+        "pct": [100, 99.8469778118, 99.8469778118, 99.1583779648, 98.5462892119, 98.3167559296, 97.5516449885, 95.9449120122, 94.4146901301, 94.1086457536]
+      }
+    },
+    "neurotransmitter": {
+      "nrow": 5500,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 10,
+          "md5": "fbf859c4313f03bcad8471e5980e283f"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 550,
+          "md5": "8518d64bff7f62fb84314d02a25c9256"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 179698.548781,
+          "min": 0.643299639795,
+          "max": 100
+        }
+      },
+      "head": {
+        "cluster": ["N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A"],
+        "gene": ["Nfix", "Nfib", "Serpine2", "Gja1", "Pou3f3", "Slc1a3", "Aqp4", "Ptprm", "Cxcl14", "Sox2"],
+        "pct": [97.078112497, 94.3470125775, 93.610040627, 90.6777648766, 89.7529140518, 83.758064248, 83.0205580448, 82.7678565068, 81.6263958836, 81.3848542915]
+      }
+    }
+  }
+}

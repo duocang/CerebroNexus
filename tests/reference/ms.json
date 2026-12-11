@@ -1,0 +1,2214 @@
+{
+  "dataset": "ms",
+  "crb": "cerebro_MS_xenium_data_v5_with_images_tmap.crb",
+  "n_cells": 660801,
+  "n_genes": 266,
+  "projections": {
+    "spatial": {
+      "dims": 2,
+      "n": 660801,
+      "columns": {
+        "spatial_1": {
+          "n": 660801,
+          "n_na": 0,
+          "min": 211.802856445,
+          "max": 10505.3110352,
+          "sum": 3306070549.02,
+          "abs_sum": 3306070549.02,
+          "wsum": 16737895542648
+        },
+        "spatial_2": {
+          "n": 660801,
+          "n_na": 0,
+          "min": -16470.7832031,
+          "max": -132.030047607,
+          "sum": -4460031847.7,
+          "abs_sum": 4460031847.7,
+          "wsum": -22243710857275
+        }
+      }
+    },
+    "UMAP": {
+      "dims": 2,
+      "n": 660801,
+      "columns": {
+        "UMAP_1": {
+          "n": 660801,
+          "n_na": 0,
+          "min": -2.8644323349,
+          "max": 13.5933094025,
+          "sum": 3852765.88278,
+          "abs_sum": 4092922.71134,
+          "wsum": 19253586142.3
+        },
+        "UMAP_2": {
+          "n": 660801,
+          "n_na": 0,
+          "min": -4.7043056488,
+          "max": 13.5693063736,
+          "sum": 3547876.7573,
+          "abs_sum": 3781559.01983,
+          "wsum": 17582441899.6
+        }
+      }
+    },
+    "spatial_hires": {
+      "dims": 2,
+      "n": 660801,
+      "columns": {
+        "spatial_hires_1": {
+          "n": 660801,
+          "n_na": 0,
+          "min": 6.53107790457,
+          "max": 385.092046743,
+          "sum": 105305788.455,
+          "abs_sum": 105305788.455,
+          "wsum": 535959289994
+        },
+        "spatial_hires_2": {
+          "n": 660801,
+          "n_na": 0,
+          "min": 4.08376138963,
+          "max": 420.119454231,
+          "sum": 139246305.806,
+          "abs_sum": 139246305.806,
+          "wsum": 694055559795
+        }
+      }
+    },
+    "xy_loc": {
+      "dims": 2,
+      "n": 660801,
+      "columns": {
+        "xy_loc_1": {
+          "n": 660801,
+          "n_na": 0,
+          "min": 0,
+          "max": 16274.5778961,
+          "sum": 4439486221.88,
+          "abs_sum": 4439486221.88,
+          "wsum": 22119459400482
+        },
+        "xy_loc_2": {
+          "n": 660801,
+          "n_na": 0,
+          "min": 0,
+          "max": 9877.05742991,
+          "sum": 3006090852.87,
+          "abs_sum": 3006090852.87,
+          "wsum": 15188338206793
+        }
+      }
+    }
+  },
+  "meta": {
+    "cell_barcode": {
+      "type": "character",
+      "n": 660801,
+      "n_na": 0,
+      "n_unique": 660801,
+      "md5": "71c3f789f037a1e26bf6193b04480efb",
+      "levels": {
+        "n_levels": 660801,
+        "md5": "0d05d30ba0c7f453d5985c1509f448a5",
+        "counts": {}
+      }
+    },
+    "sample_id": {
+      "type": "factor",
+      "n": 660801,
+      "n_na": 0,
+      "n_unique": 6,
+      "md5": "4690255b39824f434125ad7061882599",
+      "levels": {
+        "n_levels": 6,
+        "md5": "6ae03c458cf5298925fc149b8f9e672e",
+        "counts": {
+          "CTRL1": 95825,
+          "CTRL2": 99682,
+          "MSa1": 133864,
+          "MSa2": 75598,
+          "MSi1": 152508,
+          "MSi2": 103324
+        }
+      }
+    },
+    "type_spec": {
+      "type": "factor",
+      "n": 660801,
+      "n_na": 0,
+      "n_unique": 3,
+      "md5": "a9a1b7a4bed8f7a9eeba9f2c330b061b",
+      "levels": {
+        "n_levels": 3,
+        "md5": "269716420c4bf035c4c9ed18e82d5f3a",
+        "counts": {
+          "CNTRL": 195507,
+          "MS_active": 209462,
+          "MS_inactive": 255832
+        }
+      }
+    },
+    "sex": {
+      "type": "factor",
+      "n": 660801,
+      "n_na": 0,
+      "n_unique": 2,
+      "md5": "f847ffb82368c10edaa46da1ebe95f43",
+      "levels": {
+        "n_levels": 2,
+        "md5": "ee380544189847f3239613ce7870aa8f",
+        "counts": {
+          "female": 336870,
+          "male": 323931
+        }
+      }
+    },
+    "compartment_2": {
+      "type": "factor",
+      "n": 660801,
+      "n_na": 0,
+      "n_unique": 21,
+      "md5": "d13890d65144c2ebd10542783ac2ba4a",
+      "levels": {
+        "n_levels": 21,
+        "md5": "6f84af79f4a2fab3e95e2220b4adb273",
+        "counts": {
+          "ac_GM_affected_A": 7991,
+          "ac_GM_affected_B": 7263,
+          "ac_vascular_affected": 4105,
+          "ac_WM_affected_A": 34456,
+          "ac_WM_affected_B": 10339,
+          "ac_WM_lesion_A": 11864,
+          "ac_WM_lesion_B": 6915,
+          "ac_WM_lesion_C": 4375,
+          "CCa": 7605,
+          "DRGs": 41483,
+          "GM": 87397,
+          "in_GM_lesion": 16412,
+          "in_WM_affected_A": 31667,
+          "in_WM_affected_B": 12048,
+          "in_WM_affected_C": 9737,
+          "in_WM_affected_D": 8759,
+          "in_WM_lesion_A": 23247,
+          "in_WM_lesion_B": 5623,
+          "unknown": 4043,
+          "vascular_meninges": 102904,
+          "WM": 222568
+        }
+      }
+    },
+    "Level1": {
+      "type": "factor",
+      "n": 660801,
+      "n_na": 0,
+      "n_unique": 13,
+      "md5": "c3196c699daef011ec491707f6b74288",
+      "levels": {
+        "n_levels": 13,
+        "md5": "b33cc0cfdda9f777bd2fa7f5bfe60344",
+        "counts": {
+          "Astrocytes": 89640,
+          "Astrocytes_DA": 61111,
+          "Endo/Vascular": 58523,
+          "Ependymal": 3636,
+          "Immature OLG": 21765,
+          "Myeloid_1": 53924,
+          "Myeloid_2": 79380,
+          "Neurons": 7904,
+          "OLG": 110634,
+          "OLG_WM": 43982,
+          "Schw": 25065,
+          "Vascular": 75256,
+          "Vascular/Immune": 29981
+        }
+      }
+    },
+    "Level2": {
+      "type": "factor",
+      "n": 660801,
+      "n_na": 0,
+      "n_unique": 25,
+      "md5": "93f03484e7c6ffc9976a4029f21564f3",
+      "levels": {
+        "n_levels": 25,
+        "md5": "0d21664d4e69f14db70142180e2ccc7b",
+        "counts": {
+          "Astro_GM": 31499,
+          "Astro_GM_DA": 12993,
+          "Astro_WM": 58141,
+          "Astro_WM_DA": 48118,
+          "COP": 314,
+          "Endo": 21323,
+          "Ependymal": 3636,
+          "MP/MiGl_1": 53924,
+          "MP/MiGl_2": 79380,
+          "Neurons": 7904,
+          "NFOL/MFOL": 1578,
+          "OLG_GM": 58075,
+          "OLG_WM": 75504,
+          "OLG_WM_DA": 19459,
+          "OPC": 18087,
+          "OPC_DA": 3364,
+          "Schw": 25065,
+          "T-cell": 5409,
+          "unknown": 2245,
+          "Vascular_1": 37200,
+          "Vascular_2": 75256,
+          "vascular_MP_1": 6052,
+          "vascular_MP_2": 4320,
+          "vascular_MP_3": 3802,
+          "vascular_T-cell": 8153
+        }
+      }
+    },
+    "Level3": {
+      "type": "factor",
+      "n": 660801,
+      "n_na": 0,
+      "n_unique": 27,
+      "md5": "ee1a4ca7a260525e766247debb82551f",
+      "levels": {
+        "n_levels": 27,
+        "md5": "d38d7ea2261a48dfb9612161c52128c1",
+        "counts": {
+          "Astro_GM": 31499,
+          "Astro_GM_DA": 12993,
+          "Astro_WM": 29932,
+          "Astro_WM_DA": 48118,
+          "Astro_WM_interm": 28209,
+          "COP": 314,
+          "Endo": 21323,
+          "Ependymal": 3636,
+          "MP/MiGl_1": 53924,
+          "MP/MiGl_2": 79380,
+          "Neurons": 7904,
+          "NFOL/MFOL": 1578,
+          "OLG_GM": 58075,
+          "OLG_WM": 75504,
+          "OLG_WM_DA": 19459,
+          "OPC": 15268,
+          "OPC_DA": 3364,
+          "OPC_i": 2819,
+          "Schw": 25065,
+          "T-cell": 5409,
+          "unknown": 2245,
+          "Vascular_1": 37200,
+          "Vascular_2": 75256,
+          "vascular_MP_1": 6052,
+          "vascular_MP_2": 4320,
+          "vascular_MP_3": 3802,
+          "vascular_T-cell": 8153
+        }
+      }
+    },
+    "nUMI": {
+      "type": "integer",
+      "n": 660801,
+      "n_na": 0,
+      "min": 10,
+      "max": 1496,
+      "sum": 95946920,
+      "abs_sum": 95946920,
+      "wsum": 478483076029
+    },
+    "nGene": {
+      "type": "integer",
+      "n": 660801,
+      "n_na": 0,
+      "min": 3,
+      "max": 163,
+      "sum": 30873518,
+      "abs_sum": 30873518,
+      "wsum": 153842696796
+    },
+    "cell_id": {
+      "type": "character",
+      "n": 660801,
+      "n_na": 0,
+      "n_unique": 660801,
+      "md5": "c10e935cc76ccedfb8b18bcf692e5389",
+      "levels": {
+        "n_levels": 660801,
+        "md5": "cfd7398efd71439e1bb13a65a0192a45",
+        "counts": {}
+      }
+    },
+    "x_centroid": {
+      "type": "numeric",
+      "n": 660801,
+      "n_na": 0,
+      "min": 211.802856445,
+      "max": 10505.3110352,
+      "sum": 3306070549.02,
+      "abs_sum": 3306070549.02,
+      "wsum": 16737895542648
+    },
+    "y_centroid": {
+      "type": "numeric",
+      "n": 660801,
+      "n_na": 0,
+      "min": 132.030047607,
+      "max": 16470.7832031,
+      "sum": 4460031847.7,
+      "abs_sum": 4460031847.7,
+      "wsum": 22243710857275
+    },
+    "transcript_counts": {
+      "type": "integer",
+      "n": 660801,
+      "n_na": 0,
+      "min": 0,
+      "max": 2265,
+      "sum": 112031773,
+      "abs_sum": 112031773,
+      "wsum": 558625163556
+    },
+    "control_probe_counts": {
+      "type": "integer",
+      "n": 660801,
+      "n_na": 0,
+      "min": 0,
+      "max": 10,
+      "sum": 296828,
+      "abs_sum": 296828,
+      "wsum": 1483501985
+    },
+    "control_codeword_counts": {
+      "type": "integer",
+      "n": 660801,
+      "n_na": 0,
+      "min": 0,
+      "max": 3,
+      "sum": 4631,
+      "abs_sum": 4631,
+      "wsum": 22592413
+    },
+    "unassigned_codeword_counts": {
+      "type": "integer",
+      "n": 660801,
+      "n_na": 0,
+      "min": 0,
+      "max": 46,
+      "sum": 194419,
+      "abs_sum": 194419,
+      "wsum": 973984359
+    },
+    "cell_area": {
+      "type": "numeric",
+      "n": 660801,
+      "n_na": 0,
+      "min": 5.28328125,
+      "max": 1807.78537812,
+      "sum": 308283510.157,
+      "abs_sum": 308283510.157,
+      "wsum": 1530110661905
+    },
+    "nucleus_area": {
+      "type": "numeric",
+      "n": 660801,
+      "n_na": 0,
+      "min": 3.38671887293,
+      "max": 396.652514398,
+      "sum": 19913726.6927,
+      "abs_sum": 19913726.6927,
+      "wsum": 99064618344.9
+    },
+    "n_counts": {
+      "type": "numeric",
+      "n": 660801,
+      "n_na": 0,
+      "min": 10,
+      "max": 1496,
+      "sum": 95946920,
+      "abs_sum": 95946920,
+      "wsum": 478483076029
+    },
+    "batch": {
+      "type": "factor",
+      "n": 660801,
+      "n_na": 0,
+      "n_unique": 3,
+      "md5": "ab3192f3e17d3e990d589f0086b62404",
+      "levels": {
+        "n_levels": 3,
+        "md5": "655c1dd9d383229c07c734221e8761cb",
+        "counts": {
+          "batch_0": 237188,
+          "batch_1": 195507,
+          "batch_2": 228106
+        }
+      }
+    },
+    "type": {
+      "type": "factor",
+      "n": 660801,
+      "n_na": 0,
+      "n_unique": 2,
+      "md5": "608b570ec91d49d6d472d63884ba48d3",
+      "levels": {
+        "n_levels": 2,
+        "md5": "f84dc80615e327276b608e752f86f731",
+        "counts": {
+          "CNTRL": 195507,
+          "MS": 465294
+        }
+      }
+    },
+    "leiden_0.1": {
+      "type": "factor",
+      "n": 660801,
+      "n_na": 0,
+      "n_unique": 6,
+      "md5": "b3adf1c61d27abc80622bc91ceafbe27",
+      "levels": {
+        "n_levels": 6,
+        "md5": "9c35c2396c83e35abad53b39a93e0a41",
+        "counts": {
+          "0": 186033,
+          "1": 166270,
+          "2": 147035,
+          "3": 129499,
+          "4": 28359,
+          "5": 3605
+        }
+      }
+    },
+    "leiden_0.5": {
+      "type": "factor",
+      "n": 660801,
+      "n_na": 0,
+      "n_unique": 13,
+      "md5": "5c193f8ceb1498eeb7f8c47b000358d2",
+      "levels": {
+        "n_levels": 13,
+        "md5": "57d8b5fc96609e45c72c3ea471a7341a",
+        "counts": {
+          "0": 110634,
+          "1": 89640,
+          "2": 79380,
+          "3": 75256,
+          "4": 61111,
+          "5": 58523,
+          "6": 53924,
+          "7": 43982,
+          "8": 29981,
+          "9": 25065,
+          "10": 21765,
+          "11": 7904,
+          "12": 3636
+        }
+      }
+    },
+    "leiden_1": {
+      "type": "factor",
+      "n": 660801,
+      "n_na": 0,
+      "n_unique": 20,
+      "md5": "fe7180942ca868267c860a6d97121bf4",
+      "levels": {
+        "n_levels": 20,
+        "md5": "eea2dc12fdd45f9c25e233015c834f5c",
+        "counts": {
+          "0": 85602,
+          "1": 61954,
+          "2": 59078,
+          "3": 58504,
+          "4": 52196,
+          "5": 48154,
+          "6": 47505,
+          "7": 47421,
+          "8": 36909,
+          "9": 27218,
+          "10": 25346,
+          "11": 22933,
+          "12": 15671,
+          "13": 15597,
+          "14": 13133,
+          "15": 12311,
+          "16": 10222,
+          "17": 9257,
+          "18": 8132,
+          "19": 3658
+        }
+      }
+    },
+    "leiden_1.5": {
+      "type": "factor",
+      "n": 660801,
+      "n_na": 0,
+      "n_unique": 25,
+      "md5": "7b0dc34badabc7ef29baf605ec485a4d",
+      "levels": {
+        "n_levels": 25,
+        "md5": "f188561b934c153f4d8398c266bee149",
+        "counts": {
+          "0": 55057,
+          "1": 51070,
+          "2": 50446,
+          "3": 46597,
+          "4": 45632,
+          "5": 41560,
+          "6": 34833,
+          "7": 33486,
+          "8": 30050,
+          "9": 29549,
+          "10": 28854,
+          "11": 27196,
+          "12": 26842,
+          "13": 25281,
+          "14": 23106,
+          "15": 20877,
+          "16": 16180,
+          "17": 15613,
+          "18": 12685,
+          "19": 12522,
+          "20": 12384,
+          "21": 9002,
+          "22": 6061,
+          "23": 3678,
+          "24": 2240
+        }
+      }
+    },
+    "leiden_2": {
+      "type": "factor",
+      "n": 660801,
+      "n_na": 0,
+      "n_unique": 32,
+      "md5": "c7cc5b018352c43671df6373c10a8ce0",
+      "levels": {
+        "n_levels": 32,
+        "md5": "d11a79a18ba50f6d5bc751d2af151eab",
+        "counts": {
+          "0": 47849,
+          "1": 44262,
+          "2": 39714,
+          "3": 38508,
+          "4": 33150,
+          "5": 30665,
+          "6": 28921,
+          "7": 28812,
+          "8": 26043,
+          "9": 25938,
+          "10": 25199,
+          "11": 25171,
+          "12": 24607,
+          "13": 23966,
+          "14": 21484,
+          "15": 21481,
+          "16": 21470,
+          "17": 19535,
+          "18": 17755,
+          "19": 16323,
+          "20": 15916,
+          "21": 14940,
+          "22": 13168,
+          "23": 11586,
+          "24": 9762,
+          "25": 9408,
+          "26": 9091,
+          "27": 7073,
+          "28": 3682,
+          "29": 2505,
+          "30": 2310,
+          "31": 507
+        }
+      }
+    },
+    "project": {
+      "type": "factor",
+      "n": 660801,
+      "n_na": 0,
+      "n_unique": 1,
+      "md5": "9c75e48b4affb88e1db706fc63ff5492",
+      "levels": {
+        "n_levels": 1,
+        "md5": "0e7b3710c97d49412278e8bbe703910f",
+        "counts": {
+          "MS": 660801
+        }
+      }
+    },
+    "rotate": {
+      "type": "logical",
+      "n": 660801,
+      "n_na": 0,
+      "min": 1,
+      "max": 1,
+      "sum": 660801,
+      "abs_sum": 660801,
+      "wsum": 3285212184
+    },
+    "flip": {
+      "type": "logical",
+      "n": 660801,
+      "n_na": 0,
+      "min": 1,
+      "max": 1,
+      "sum": 660801,
+      "abs_sum": 660801,
+      "wsum": 3285212184
+    },
+    "Level0": {
+      "type": "factor",
+      "n": 660801,
+      "n_na": 0,
+      "n_unique": 13,
+      "md5": "25c9d8f9ab89d6b9d85dd1e376f3fa3d",
+      "levels": {
+        "n_levels": 13,
+        "md5": "e7ddc3b6a7c4460365e24f2929bc5a8e",
+        "counts": {
+          "Astro_0": 89640,
+          "Astro_1": 61111,
+          "Endo/Vascular": 58523,
+          "Ependymal": 3636,
+          "Immature OL": 21765,
+          "MP/MiGl": 53924,
+          "MiGl": 79380,
+          "Neurons": 7904,
+          "OL_0": 110634,
+          "OL_1": 43982,
+          "Schw": 25065,
+          "Vascular": 75256,
+          "Vascular/Immune": 29981
+        }
+      }
+    },
+    "reclustered_Level0": {
+      "type": "factor",
+      "n": 660801,
+      "n_na": 0,
+      "n_unique": 84,
+      "md5": "4737a6de48f7cf8b78bd99fb0015c6c6",
+      "levels": {
+        "n_levels": 84,
+        "md5": "745a21ba0dd21b4741719f63c79bfe73",
+        "counts": {}
+      }
+    },
+    "x_rotated_2": {
+      "type": "numeric",
+      "n": 660801,
+      "n_na": 0,
+      "min": -16470.7832031,
+      "max": 13450.6005859,
+      "sum": -705064022.939,
+      "abs_sum": 4556529213.68,
+      "wsum": -3274741633899
+    },
+    "y_rotated_2": {
+      "type": "numeric",
+      "n": 660801,
+      "n_na": 0,
+      "min": -8771.03125126,
+      "max": 10052.7987305,
+      "sum": 842957763.318,
+      "abs_sum": 3195746954.8,
+      "wsum": 4314312359977
+    },
+    "age": {
+      "type": "integer",
+      "n": 660801,
+      "n_na": 0,
+      "min": 47,
+      "max": 72,
+      "sum": 38367226,
+      "abs_sum": 38367226,
+      "wsum": 190624091381
+    },
+    "y_rotated_mod": {
+      "type": "numeric",
+      "n": 660801,
+      "n_na": 0,
+      "min": 0,
+      "max": 9877.05742991,
+      "sum": 3006090852.87,
+      "abs_sum": 3006090852.87,
+      "wsum": 15188338206793
+    },
+    "x_rotated_mod": {
+      "type": "numeric",
+      "n": 660801,
+      "n_na": 0,
+      "min": 0,
+      "max": 16274.5778961,
+      "sum": 4439486221.88,
+      "abs_sum": 4439486221.88,
+      "wsum": 22119459400482
+    },
+    "compartment": {
+      "type": "factor",
+      "n": 660801,
+      "n_na": 3288,
+      "n_unique": 35,
+      "md5": "66ed8056dc970934f40539ecee1d6b7b",
+      "levels": {
+        "n_levels": 35,
+        "md5": "3ebaf2b6f336004483b649000e02e39c",
+        "counts": {
+          "CC": 3283,
+          "DRGs": 18451,
+          "GM": 37666,
+          "WM": 107844,
+          "ac_DRG": 4450,
+          "ac_GM": 16258,
+          "ac_GM_affected_A": 7991,
+          "ac_GM_affected_B": 7263,
+          "ac_WM": 71027,
+          "ac_WM_affected_A": 34456,
+          "ac_WM_affected_C": 10339,
+          "ac_WM_lesion_A": 11864,
+          "ac_WM_lesion_B": 6915,
+          "ac_WM_lesion_C": 4375,
+          "ac_central canal": 1944,
+          "ac_unknown": 198,
+          "ac_vascular_affected": 4105,
+          "ac_vascular_meninges_A": 25150,
+          "in_DRG": 18582,
+          "in_GM": 33473,
+          "in_GM_lesion": 16412,
+          "in_WM": 43697,
+          "in_WM_affected_A": 31667,
+          "in_WM_affected_B": 12048,
+          "in_WM_affected_C": 9737,
+          "in_WM_affected_D": 8759,
+          "in_WM_lesion_A": 23247,
+          "in_WM_lesion_B": 5623,
+          "in_central canal": 2378,
+          "in_unknown": 90,
+          "in_vascular_meninges_A": 36234,
+          "in_vascular_meninges_B": 13757,
+          "unknown": 467,
+          "vasculature": 27763,
+          "<NA>": 3288
+        }
+      }
+    },
+    "compartment_2_colors": {
+      "type": "factor",
+      "n": 660801,
+      "n_na": 3288,
+      "n_unique": 16,
+      "md5": "c2ad6fa3707c4edc5b942cf04ab072da",
+      "levels": {
+        "n_levels": 16,
+        "md5": "93f880ac2ce8e4b5135d6b31b98460c6",
+        "counts": {
+          "#2f4782ff": 87397,
+          "#3d5ba8ff": 7991,
+          "#18ffffff": 7605,
+          "#44bb99ff": 6915,
+          "#90ccbbff": 31667,
+          "#4465bbff": 7263,
+          "#006500ff": 755,
+          "#6544b2ff": 41483,
+          "#b0b0b0ff": 34456,
+          "#b71c1cff": 102904,
+          "#b95a30ff": 4105,
+          "#bb4466ff": 27622,
+          "#bb9944ff": 33899,
+          "#cc90a1ff": 30544,
+          "#ddddddff": 232907,
+          "<NA>": 3288
+        }
+      }
+    },
+    "region_area": {
+      "type": "numeric",
+      "n": 660801,
+      "n_na": 3291,
+      "min": 928.16265893,
+      "max": 95659387.0847,
+      "sum": 14871775479801,
+      "abs_sum": 14871775479801,
+      "wsum": 7.32032308116289e+16
+    },
+    "Level1_5": {
+      "type": "factor",
+      "n": 660801,
+      "n_na": 0,
+      "n_unique": 14,
+      "md5": "061c09e99a2f2f22762104d33055204a",
+      "levels": {
+        "n_levels": 14,
+        "md5": "09b62512fa525247cd22721d5c0c13dd",
+        "counts": {
+          "Astro": 61431,
+          "Astro_DA": 89320,
+          "Endo": 21323,
+          "Ependymal": 3636,
+          "Myeloid_1": 53924,
+          "Myeloid_2": 79380,
+          "Neurons": 7904,
+          "OLG": 133579,
+          "OLG_DA": 19459,
+          "Schw": 25065,
+          "T-cell": 5409,
+          "Vascular": 137028,
+          "imOLG": 19979,
+          "imOLG_DA": 3364
+        }
+      }
+    },
+    "library_id": {
+      "type": "factor",
+      "n": 660801,
+      "n_na": 0,
+      "n_unique": 6,
+      "md5": "e92c9a7b59814f6ea31619a1ba191856",
+      "levels": {
+        "n_levels": 6,
+        "md5": "f3c28dd16be1a55770ee5ea15afd8855",
+        "counts": {
+          "Active-C_2013-019": 133864,
+          "Active-C_2017-100": 75598,
+          "Ctrl-C_2012-071": 99682,
+          "Ctrl-C_2017-16": 95825,
+          "Inactive-C_2007-069": 103324,
+          "Inactive-C_2012-078": 152508
+        }
+      }
+    }
+  },
+  "expression": {
+    "n_genes_total": 266,
+    "genes": ["ABCC9", "APP", "CCK", "CD83", "CNTNAP3B", "CYTIP", "FCGR3A", "GZMA", "IGFBP3", "LAMA2", "MEIS2", "NNAT", "OPALIN", "PLD5", "RGS10", "SERPINA3", "SOX9", "TESPA1", "TREM2", "ZDHHC23"],
+    "cell_index_1based": [1, 73423, 146845, 220268, 293690, 367112, 440534, 513957, 587379, 660801],
+    "values": {
+      "ABCC9": {
+        "nnz": 123306,
+        "sum": 218250,
+        "max": 31,
+        "cells": [0, 0, 0, 0, 0, 0, 0, 1, 0, 0],
+        "nz_head": {
+          "index_1based": [6, 10, 11, 15, 19],
+          "value": [1, 1, 1, 3, 1]
+        }
+      },
+      "APP": {
+        "nnz": 542060,
+        "sum": 2752226,
+        "max": 221,
+        "cells": [2, 0, 0, 2, 1, 1, 4, 5, 0, 1],
+        "nz_head": {
+          "index_1based": [1, 2, 3, 4, 5],
+          "value": [2, 6, 3, 2, 11]
+        }
+      },
+      "CCK": {
+        "nnz": 10913,
+        "sum": 16539,
+        "max": 65,
+        "cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "nz_head": {
+          "index_1based": [90, 112, 207, 224, 248],
+          "value": [1, 1, 1, 1, 1]
+        }
+      },
+      "CD83": {
+        "nnz": 87034,
+        "sum": 170844,
+        "max": 46,
+        "cells": [0, 0, 0, 0, 0, 0, 0, 0, 3, 0],
+        "nz_head": {
+          "index_1based": [9, 10, 12, 16, 23],
+          "value": [1, 1, 1, 1, 3]
+        }
+      },
+      "CNTNAP3B": {
+        "nnz": 147148,
+        "sum": 298515,
+        "max": 40,
+        "cells": [0, 3, 0, 0, 1, 0, 0, 1, 0, 0],
+        "nz_head": {
+          "index_1based": [2, 5, 6, 15, 28],
+          "value": [1, 1, 3, 1, 3]
+        }
+      },
+      "CYTIP": {
+        "nnz": 97116,
+        "sum": 194530,
+        "max": 48,
+        "cells": [1, 0, 0, 0, 0, 0, 0, 0, 1, 0],
+        "nz_head": {
+          "index_1based": [1, 8, 10, 19, 34],
+          "value": [1, 1, 2, 1, 1]
+        }
+      },
+      "FCGR3A": {
+        "nnz": 195790,
+        "sum": 571360,
+        "max": 41,
+        "cells": [0, 0, 0, 2, 0, 1, 0, 1, 4, 0],
+        "nz_head": {
+          "index_1based": [3, 4, 6, 10, 11],
+          "value": [1, 2, 1, 2, 1]
+        }
+      },
+      "GZMA": {
+        "nnz": 43593,
+        "sum": 60850,
+        "max": 19,
+        "cells": [0, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+        "nz_head": {
+          "index_1based": [8, 9, 26, 47, 48],
+          "value": [2, 1, 1, 1, 1]
+        }
+      },
+      "IGFBP3": {
+        "nnz": 42939,
+        "sum": 195673,
+        "max": 96,
+        "cells": [0, 2, 2, 0, 0, 0, 0, 0, 0, 0],
+        "nz_head": {
+          "index_1based": [45, 53, 139, 181, 232],
+          "value": [1, 1, 1, 1, 6]
+        }
+      },
+      "LAMA2": {
+        "nnz": 130720,
+        "sum": 304581,
+        "max": 46,
+        "cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "nz_head": {
+          "index_1based": [6, 8, 28, 32, 37],
+          "value": [1, 2, 3, 2, 1]
+        }
+      },
+      "MEIS2": {
+        "nnz": 155849,
+        "sum": 250834,
+        "max": 42,
+        "cells": [2, 0, 0, 0, 1, 1, 0, 1, 0, 0],
+        "nz_head": {
+          "index_1based": [1, 3, 5, 6, 10],
+          "value": [2, 1, 1, 3, 2]
+        }
+      },
+      "NNAT": {
+        "nnz": 39047,
+        "sum": 60960,
+        "max": 36,
+        "cells": [0, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+        "nz_head": {
+          "index_1based": [22, 47, 65, 69, 77],
+          "value": [1, 1, 2, 1, 1]
+        }
+      },
+      "OPALIN": {
+        "nnz": 81568,
+        "sum": 254251,
+        "max": 42,
+        "cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "nz_head": {
+          "index_1based": [14, 15, 18, 21, 27],
+          "value": [3, 1, 1, 1, 1]
+        }
+      },
+      "PLD5": {
+        "nnz": 62157,
+        "sum": 86649,
+        "max": 32,
+        "cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "nz_head": {
+          "index_1based": [3, 10, 18, 23, 28],
+          "value": [1, 1, 1, 1, 1]
+        }
+      },
+      "RGS10": {
+        "nnz": 117784,
+        "sum": 180237,
+        "max": 14,
+        "cells": [0, 0, 0, 3, 0, 0, 0, 0, 0, 0],
+        "nz_head": {
+          "index_1based": [4, 11, 12, 16, 17],
+          "value": [1, 1, 1, 1, 2]
+        }
+      },
+      "SERPINA3": {
+        "nnz": 422998,
+        "sum": 3000347,
+        "max": 150,
+        "cells": [3, 0, 4, 0, 5, 3, 5, 44, 4, 2],
+        "nz_head": {
+          "index_1based": [1, 5, 6, 7, 9],
+          "value": [3, 6, 11, 5, 2]
+        }
+      },
+      "SOX9": {
+        "nnz": 266941,
+        "sum": 1078597,
+        "max": 65,
+        "cells": [0, 0, 0, 1, 2, 1, 0, 6, 0, 0],
+        "nz_head": {
+          "index_1based": [3, 5, 6, 9, 10],
+          "value": [2, 2, 5, 2, 7]
+        }
+      },
+      "TESPA1": {
+        "nnz": 30462,
+        "sum": 32659,
+        "max": 8,
+        "cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "nz_head": {
+          "index_1based": [7, 21, 26, 44, 62],
+          "value": [1, 1, 1, 1, 1]
+        }
+      },
+      "TREM2": {
+        "nnz": 105601,
+        "sum": 189470,
+        "max": 21,
+        "cells": [1, 0, 0, 4, 0, 0, 0, 0, 0, 0],
+        "nz_head": {
+          "index_1based": [1, 3, 4, 10, 11],
+          "value": [1, 1, 1, 1, 2]
+        }
+      },
+      "ZDHHC23": {
+        "nnz": 17246,
+        "sum": 18147,
+        "max": 4,
+        "cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "nz_head": {
+          "index_1based": [32, 82, 84, 104, 109],
+          "value": [1, 1, 1, 2, 1]
+        }
+      }
+    }
+  },
+  "tables": {
+    "marker_genes": {
+      "scanpy: wilcoxon::Level0": {
+        "nrow": 3458,
+        "ncol": 6,
+        "columns": {
+          "Level0": {
+            "type": "character",
+            "n": 3458,
+            "n_na": 0,
+            "n_unique": 13,
+            "md5": "0ce3979c693dd3e8c09f6e3240627aca"
+          },
+          "gene": {
+            "type": "character",
+            "n": 3458,
+            "n_na": 0,
+            "n_unique": 266,
+            "md5": "2cc6f994528e8d5d77f9d506ec5a1f1c"
+          },
+          "score": {
+            "type": "numeric",
+            "n": 3458,
+            "n_na": 0,
+            "min": -227.045669556,
+            "max": 450.896911621,
+            "sum": 2467.51972359,
+            "abs_sum": 150050.339444,
+            "wsum": -24690315.9918
+          },
+          "avg_log2FC": {
+            "type": "numeric",
+            "n": 3458,
+            "n_na": 0,
+            "min": -5.0487074852,
+            "max": 8.11679172516,
+            "sum": -1788.75696708,
+            "abs_sum": 4878.59449491,
+            "wsum": -2976902.3681
+          },
+          "p_val": {
+            "type": "numeric",
+            "n": 3458,
+            "n_na": 0,
+            "min": 0,
+            "max": 0.99831534275,
+            "sum": 168.432728488,
+            "abs_sum": 168.432728488,
+            "wsum": 289384.959004
+          },
+          "p_val_adj": {
+            "type": "numeric",
+            "n": 3458,
+            "n_na": 0,
+            "min": 0,
+            "max": 0.99831534275,
+            "sum": 175.951743336,
+            "abs_sum": 175.951743336,
+            "wsum": 302179.646592
+          }
+        }
+      },
+      "scanpy: wilcoxon::Level1_5": {
+        "nrow": 3724,
+        "ncol": 6,
+        "columns": {
+          "Level1_5": {
+            "type": "character",
+            "n": 3724,
+            "n_na": 0,
+            "n_unique": 14,
+            "md5": "22e34940b27eee94238f00176301f5d9"
+          },
+          "gene": {
+            "type": "character",
+            "n": 3724,
+            "n_na": 0,
+            "n_unique": 266,
+            "md5": "ac44f2b0c9be41d4351b68b5bc14d7a3"
+          },
+          "score": {
+            "type": "numeric",
+            "n": 3724,
+            "n_na": 0,
+            "min": -336.536010742,
+            "max": 520.58026123,
+            "sum": 5080.63629431,
+            "abs_sum": 141439.318488,
+            "wsum": -16408990.9393
+          },
+          "avg_log2FC": {
+            "type": "numeric",
+            "n": 3724,
+            "n_na": 0,
+            "min": -5.0487074852,
+            "max": 8.11679172516,
+            "sum": -1721.02848801,
+            "abs_sum": 4978.30243938,
+            "wsum": -3011496.48211
+          },
+          "p_val": {
+            "type": "numeric",
+            "n": 3724,
+            "n_na": 0,
+            "min": 0,
+            "max": 0.99831534275,
+            "sum": 250.60773291,
+            "abs_sum": 250.60773291,
+            "wsum": 512196.261652
+          },
+          "p_val_adj": {
+            "type": "numeric",
+            "n": 3724,
+            "n_na": 0,
+            "min": 0,
+            "max": 0.99831534275,
+            "sum": 266.75869435,
+            "abs_sum": 266.75869435,
+            "wsum": 548741.970667
+          }
+        }
+      },
+      "scanpy: wilcoxon::Level1": {
+        "nrow": 3458,
+        "ncol": 6,
+        "columns": {
+          "Level1": {
+            "type": "character",
+            "n": 3458,
+            "n_na": 0,
+            "n_unique": 13,
+            "md5": "acde5163ee9388d1b9ece79be4ace9d6"
+          },
+          "gene": {
+            "type": "character",
+            "n": 3458,
+            "n_na": 0,
+            "n_unique": 266,
+            "md5": "2cc6f994528e8d5d77f9d506ec5a1f1c"
+          },
+          "score": {
+            "type": "numeric",
+            "n": 3458,
+            "n_na": 0,
+            "min": -227.045669556,
+            "max": 450.896911621,
+            "sum": 2467.51972359,
+            "abs_sum": 150050.339444,
+            "wsum": -24690315.9918
+          },
+          "avg_log2FC": {
+            "type": "numeric",
+            "n": 3458,
+            "n_na": 0,
+            "min": -5.0487074852,
+            "max": 8.11679172516,
+            "sum": -1788.75696708,
+            "abs_sum": 4878.59449491,
+            "wsum": -2976902.3681
+          },
+          "p_val": {
+            "type": "numeric",
+            "n": 3458,
+            "n_na": 0,
+            "min": 0,
+            "max": 0.99831534275,
+            "sum": 168.432728488,
+            "abs_sum": 168.432728488,
+            "wsum": 289384.959004
+          },
+          "p_val_adj": {
+            "type": "numeric",
+            "n": 3458,
+            "n_na": 0,
+            "min": 0,
+            "max": 0.99831534275,
+            "sum": 175.951743336,
+            "abs_sum": 175.951743336,
+            "wsum": 302179.646592
+          }
+        }
+      },
+      "scanpy: wilcoxon::Level2": {
+        "nrow": 6650,
+        "ncol": 6,
+        "columns": {
+          "Level2": {
+            "type": "character",
+            "n": 6650,
+            "n_na": 0,
+            "n_unique": 25,
+            "md5": "b6f15fe0d7cdabe5252dfe99dc1075ea"
+          },
+          "gene": {
+            "type": "character",
+            "n": 6650,
+            "n_na": 0,
+            "n_unique": 266,
+            "md5": "3a7ef7048d7ff17647cae53ba2a7a00d"
+          },
+          "score": {
+            "type": "numeric",
+            "n": 6650,
+            "n_na": 0,
+            "min": -229.447189331,
+            "max": 393.678222656,
+            "sum": 4691.12123289,
+            "abs_sum": 191115.33599,
+            "wsum": -24558926.2306
+          },
+          "avg_log2FC": {
+            "type": "numeric",
+            "n": 6650,
+            "n_na": 0,
+            "min": -5.80914974213,
+            "max": 8.11679172516,
+            "sum": -3557.98660881,
+            "abs_sum": 8865.37397723,
+            "wsum": -10643227.3801
+          },
+          "p_val": {
+            "type": "numeric",
+            "n": 6650,
+            "n_na": 0,
+            "min": 0,
+            "max": 0.99992625645,
+            "sum": 622.014557385,
+            "abs_sum": 622.014557385,
+            "wsum": 2091816.93857
+          },
+          "p_val_adj": {
+            "type": "numeric",
+            "n": 6650,
+            "n_na": 0,
+            "min": 0,
+            "max": 0.99992625645,
+            "sum": 689.692863902,
+            "abs_sum": 689.692863902,
+            "wsum": 2302659.65571
+          }
+        }
+      },
+      "scanpy: wilcoxon::Level3": {
+        "nrow": 7182,
+        "ncol": 6,
+        "columns": {
+          "Level3": {
+            "type": "character",
+            "n": 7182,
+            "n_na": 0,
+            "n_unique": 27,
+            "md5": "837f91cf8ef93764beb7b5c83b014acd"
+          },
+          "gene": {
+            "type": "character",
+            "n": 7182,
+            "n_na": 0,
+            "n_unique": 266,
+            "md5": "19e515f4691682b59839ef28a9ba0fe2"
+          },
+          "score": {
+            "type": "numeric",
+            "n": 7182,
+            "n_na": 0,
+            "min": -229.447189331,
+            "max": 393.678222656,
+            "sum": 6914.83817603,
+            "abs_sum": 199124.72131,
+            "wsum": -20307012.9097
+          },
+          "avg_log2FC": {
+            "type": "numeric",
+            "n": 7182,
+            "n_na": 0,
+            "min": -5.80914974213,
+            "max": 8.11679172516,
+            "sum": -3869.45887634,
+            "abs_sum": 9566.97411214,
+            "wsum": -12321549.0688
+          },
+          "p_val": {
+            "type": "numeric",
+            "n": 7182,
+            "n_na": 0,
+            "min": 0,
+            "max": 0.99992625645,
+            "sum": 684.422768609,
+            "abs_sum": 684.422768609,
+            "wsum": 2526571.05511
+          },
+          "p_val_adj": {
+            "type": "numeric",
+            "n": 7182,
+            "n_na": 0,
+            "min": 0,
+            "max": 0.99992625645,
+            "sum": 758.700763383,
+            "abs_sum": 758.700763383,
+            "wsum": 2787302.50085
+          }
+        }
+      },
+      "scanpy: wilcoxon::leiden_2": {
+        "nrow": 8512,
+        "ncol": 6,
+        "columns": {
+          "leiden_2": {
+            "type": "character",
+            "n": 8512,
+            "n_na": 0,
+            "n_unique": 32,
+            "md5": "929bf6cb9e1f0efd31444ab4ce2c6c90"
+          },
+          "gene": {
+            "type": "character",
+            "n": 8512,
+            "n_na": 0,
+            "n_unique": 266,
+            "md5": "d0023f4c84b679e824d100a8306a32aa"
+          },
+          "score": {
+            "type": "numeric",
+            "n": 8512,
+            "n_na": 0,
+            "min": -205.171310425,
+            "max": 330.540649414,
+            "sum": -3042.89673755,
+            "abs_sum": 237479.585853,
+            "wsum": -62187745.4592
+          },
+          "avg_log2FC": {
+            "type": "numeric",
+            "n": 8512,
+            "n_na": 0,
+            "min": -22.9186649323,
+            "max": 8.09609889984,
+            "sum": -5383.36058581,
+            "abs_sum": 11501.9046938,
+            "wsum": -23081428.0532
+          },
+          "p_val": {
+            "type": "numeric",
+            "n": 8512,
+            "n_na": 0,
+            "min": 0,
+            "max": 0.999587855584,
+            "sum": 668.172895461,
+            "abs_sum": 668.172895461,
+            "wsum": 3289167.22912
+          },
+          "p_val_adj": {
+            "type": "numeric",
+            "n": 8512,
+            "n_na": 0,
+            "min": 0,
+            "max": 0.999587855584,
+            "sum": 728.314102827,
+            "abs_sum": 728.314102827,
+            "wsum": 3660066.93253
+          }
+        }
+      },
+      "scanpy: wilcoxon::reclustered_Level0": {
+        "nrow": 22344,
+        "ncol": 6,
+        "columns": {
+          "reclustered_Level0": {
+            "type": "character",
+            "n": 22344,
+            "n_na": 0,
+            "n_unique": 84,
+            "md5": "5c2866dd2b267e5ed23e1c3b9be5effe"
+          },
+          "gene": {
+            "type": "character",
+            "n": 22344,
+            "n_na": 0,
+            "n_unique": 266,
+            "md5": "d13411812a6c55e9c14bc862d4536aa8"
+          },
+          "score": {
+            "type": "numeric",
+            "n": 22344,
+            "n_na": 0,
+            "min": -162.437835693,
+            "max": 238.798355103,
+            "sum": 1955.31841056,
+            "abs_sum": 379976.330053,
+            "wsum": 94542413.7699
+          },
+          "avg_log2FC": {
+            "type": "numeric",
+            "n": 22344,
+            "n_na": 0,
+            "min": -33.6888046265,
+            "max": 66.5053939819,
+            "sum": -20381.4710929,
+            "abs_sum": 52166.2822785,
+            "wsum": -99715243.5625
+          },
+          "p_val": {
+            "type": "numeric",
+            "n": 22344,
+            "n_na": 0,
+            "min": 0,
+            "max": 0.999791714105,
+            "sum": 2739.35008502,
+            "abs_sum": 2739.35008502,
+            "wsum": 13704202.7495
+          },
+          "p_val_adj": {
+            "type": "numeric",
+            "n": 22344,
+            "n_na": 0,
+            "min": 0,
+            "max": 0.999791714105,
+            "sum": 3126.66277031,
+            "abs_sum": 3126.66277031,
+            "wsum": 15812395.7216
+          }
+        }
+      },
+      "scanpy: wilcoxon::type_spec": {
+        "nrow": 798,
+        "ncol": 6,
+        "columns": {
+          "type_spec": {
+            "type": "character",
+            "n": 798,
+            "n_na": 0,
+            "n_unique": 3,
+            "md5": "4e3ca9d7bc58abe89b13a7b402895a15"
+          },
+          "gene": {
+            "type": "character",
+            "n": 798,
+            "n_na": 0,
+            "n_unique": 266,
+            "md5": "767da80aa316b15591d8ecb64739f83c"
+          },
+          "score": {
+            "type": "numeric",
+            "n": 798,
+            "n_na": 0,
+            "min": -180.402130127,
+            "max": 334.43182373,
+            "sum": 43.5417323075,
+            "abs_sum": 18246.2380968,
+            "wsum": -2245732.26348
+          },
+          "avg_log2FC": {
+            "type": "numeric",
+            "n": 798,
+            "n_na": 0,
+            "min": -2.3338034153,
+            "max": 3.12082719803,
+            "sum": -12.6246255016,
+            "abs_sum": 296.135300957,
+            "wsum": -43954.5172317
+          },
+          "p_val": {
+            "type": "numeric",
+            "n": 798,
+            "n_na": 0,
+            "min": 0,
+            "max": 0.978072761766,
+            "sum": 33.1667643867,
+            "abs_sum": 33.1667643867,
+            "wsum": 12885.3331188
+          },
+          "p_val_adj": {
+            "type": "numeric",
+            "n": 798,
+            "n_na": 0,
+            "min": 0,
+            "max": 0.978072761766,
+            "sum": 34.3222926877,
+            "abs_sum": 34.3222926877,
+            "wsum": 13331.8640226
+          }
+        }
+      }
+    },
+    "enriched_pathways": [],
+    "most_expressed_genes": {
+      "sample_id": {
+        "nrow": 1596,
+        "ncol": 3,
+        "columns": {
+          "cluster": {
+            "type": "character",
+            "n": 1596,
+            "n_na": 0,
+            "n_unique": 6,
+            "md5": "bd89da42b621ad8e549eefe435cffc20"
+          },
+          "gene": {
+            "type": "character",
+            "n": 1596,
+            "n_na": 0,
+            "n_unique": 266,
+            "md5": "60827694a0beec750377fc7b56d97e05"
+          },
+          "pct": {
+            "type": "numeric",
+            "n": 1596,
+            "n_na": 0,
+            "min": 0.588639911109,
+            "max": 85.3627350696,
+            "sum": 27651.8556478,
+            "abs_sum": 27651.8556478,
+            "wsum": 20243704.7917
+          }
+        }
+      },
+      "type_spec": {
+        "nrow": 798,
+        "ncol": 3,
+        "columns": {
+          "cluster": {
+            "type": "character",
+            "n": 798,
+            "n_na": 0,
+            "n_unique": 3,
+            "md5": "07c38060ad18ec8decfdf7f8e2982bf3"
+          },
+          "gene": {
+            "type": "character",
+            "n": 798,
+            "n_na": 0,
+            "n_unique": 266,
+            "md5": "0d99a6b7739ab696e4da2b37e8a5f0f0"
+          },
+          "pct": {
+            "type": "numeric",
+            "n": 798,
+            "n_na": 0,
+            "min": 0.707495543951,
+            "max": 84.2349666969,
+            "sum": 14033.5820135,
+            "abs_sum": 14033.5820135,
+            "wsum": 4688912.42552
+          }
+        }
+      },
+      "sex": {
+        "nrow": 532,
+        "ncol": 3,
+        "columns": {
+          "cluster": {
+            "type": "character",
+            "n": 532,
+            "n_na": 0,
+            "n_unique": 2,
+            "md5": "ae655b245faabe8b242a4bdae95b00b1"
+          },
+          "gene": {
+            "type": "character",
+            "n": 532,
+            "n_na": 0,
+            "n_unique": 266,
+            "md5": "a538dd9585e0f751542a4ccba7f6062c"
+          },
+          "pct": {
+            "type": "numeric",
+            "n": 532,
+            "n_na": 0,
+            "min": 0.746146555902,
+            "max": 82.6749191083,
+            "sum": 9335.9242911,
+            "abs_sum": 9335.9242911,
+            "wsum": 1835370.89513
+          }
+        }
+      },
+      "compartment_2": {
+        "nrow": 5586,
+        "ncol": 3,
+        "columns": {
+          "cluster": {
+            "type": "character",
+            "n": 5586,
+            "n_na": 0,
+            "n_unique": 21,
+            "md5": "850048e7af95b6d7f844528cad0bd533"
+          },
+          "gene": {
+            "type": "character",
+            "n": 5586,
+            "n_na": 0,
+            "n_unique": 266,
+            "md5": "b51ce82854ad81553ae70de247d3e84e"
+          },
+          "pct": {
+            "type": "numeric",
+            "n": 5586,
+            "n_na": 0,
+            "min": 0.231193313178,
+            "max": 98.2105217878,
+            "sum": 101797.574459,
+            "abs_sum": 101797.574459,
+            "wsum": 279756657.76
+          }
+        }
+      },
+      "Level1": {
+        "nrow": 3458,
+        "ncol": 3,
+        "columns": {
+          "cluster": {
+            "type": "character",
+            "n": 3458,
+            "n_na": 0,
+            "n_unique": 13,
+            "md5": "e3cf702d6cd5fe3fcd319a0593d42e01"
+          },
+          "gene": {
+            "type": "character",
+            "n": 3458,
+            "n_na": 0,
+            "n_unique": 266,
+            "md5": "d50e4f643d787ec9326ff94efa3b3deb"
+          },
+          "pct": {
+            "type": "numeric",
+            "n": 3458,
+            "n_na": 0,
+            "min": 0.38503850385,
+            "max": 99.8761713521,
+            "sum": 62956.4469929,
+            "abs_sum": 62956.4469929,
+            "wsum": 104435742.099
+          }
+        }
+      },
+      "Level2": {
+        "nrow": 6650,
+        "ncol": 3,
+        "columns": {
+          "cluster": {
+            "type": "character",
+            "n": 6650,
+            "n_na": 0,
+            "n_unique": 25,
+            "md5": "be24ae4ed2dd096b5c1ad0ec587f2216"
+          },
+          "gene": {
+            "type": "character",
+            "n": 6650,
+            "n_na": 0,
+            "n_unique": 266,
+            "md5": "1e53f43c6c60adc98e8107a4bff383ce"
+          },
+          "pct": {
+            "type": "numeric",
+            "n": 6650,
+            "n_na": 0,
+            "min": 0.31847133758,
+            "max": 99.9862403467,
+            "sum": 123232.139394,
+            "abs_sum": 123232.139394,
+            "wsum": 404828588.081
+          }
+        }
+      },
+      "Level3": {
+        "nrow": 7182,
+        "ncol": 3,
+        "columns": {
+          "cluster": {
+            "type": "character",
+            "n": 7182,
+            "n_na": 0,
+            "n_unique": 27,
+            "md5": "acbc12fc1f3cf5f0349384df131642b9"
+          },
+          "gene": {
+            "type": "character",
+            "n": 7182,
+            "n_na": 0,
+            "n_unique": 266,
+            "md5": "eeeb86dc9d8d013b64e7ebf5a4dfa1fc"
+          },
+          "pct": {
+            "type": "numeric",
+            "n": 7182,
+            "n_na": 0,
+            "min": 0.31847133758,
+            "max": 99.9966590939,
+            "sum": 134963.021348,
+            "abs_sum": 134963.021348,
+            "wsum": 482484209.313
+          }
+        }
+      }
+    },
+    "mean_expression": {
+      "sample_id": {
+        "nrow": 1596,
+        "ncol": 3,
+        "columns": {
+          "cluster": {
+            "type": "character",
+            "n": 1596,
+            "n_na": 0,
+            "n_unique": 6,
+            "md5": "bd89da42b621ad8e549eefe435cffc20"
+          },
+          "gene": {
+            "type": "character",
+            "n": 1596,
+            "n_na": 0,
+            "n_unique": 266,
+            "md5": "1777a63a0ca10e57af3de437825a9d66"
+          },
+          "mean_expr": {
+            "type": "numeric",
+            "n": 1596,
+            "n_na": 0,
+            "min": 0.00612450064817,
+            "max": 8.97355590779,
+            "sum": 855.052053587,
+            "abs_sum": 855.052053587,
+            "wsum": 618925.156328
+          }
+        }
+      },
+      "type_spec": {
+        "nrow": 798,
+        "ncol": 3,
+        "columns": {
+          "cluster": {
+            "type": "character",
+            "n": 798,
+            "n_na": 0,
+            "n_unique": 3,
+            "md5": "07c38060ad18ec8decfdf7f8e2982bf3"
+          },
+          "gene": {
+            "type": "character",
+            "n": 798,
+            "n_na": 0,
+            "n_unique": 266,
+            "md5": "548669ef7937b04159d78d37fb66e956"
+          },
+          "mean_expr": {
+            "type": "numeric",
+            "n": 798,
+            "n_na": 0,
+            "min": 0.00745020169486,
+            "max": 8.34270536915,
+            "sum": 434.952111958,
+            "abs_sum": 434.952111958,
+            "wsum": 138626.569761
+          }
+        }
+      },
+      "sex": {
+        "nrow": 532,
+        "ncol": 3,
+        "columns": {
+          "cluster": {
+            "type": "character",
+            "n": 532,
+            "n_na": 0,
+            "n_unique": 2,
+            "md5": "ae655b245faabe8b242a4bdae95b00b1"
+          },
+          "gene": {
+            "type": "character",
+            "n": 532,
+            "n_na": 0,
+            "n_unique": 266,
+            "md5": "7d7d66865f5434c2523ff4982b1ec2bf"
+          },
+          "mean_expr": {
+            "type": "numeric",
+            "n": 532,
+            "n_na": 0,
+            "min": 0.00773621542859,
+            "max": 8.18034256538,
+            "sum": 290.232219655,
+            "abs_sum": 290.232219655,
+            "wsum": 50740.5136166
+          }
+        }
+      },
+      "compartment_2": {
+        "nrow": 5586,
+        "ncol": 3,
+        "columns": {
+          "cluster": {
+            "type": "character",
+            "n": 5586,
+            "n_na": 0,
+            "n_unique": 21,
+            "md5": "850048e7af95b6d7f844528cad0bd533"
+          },
+          "gene": {
+            "type": "character",
+            "n": 5586,
+            "n_na": 0,
+            "n_unique": 266,
+            "md5": "750346411cc52ef49eeb0a6d93be999a"
+          },
+          "mean_expr": {
+            "type": "numeric",
+            "n": 5586,
+            "n_na": 0,
+            "min": 0.00236212385745,
+            "max": 20.5507377296,
+            "sum": 3110.23526304,
+            "abs_sum": 3110.23526304,
+            "wsum": 8768958.99016
+          }
+        }
+      },
+      "Level1": {
+        "nrow": 3458,
+        "ncol": 3,
+        "columns": {
+          "cluster": {
+            "type": "character",
+            "n": 3458,
+            "n_na": 0,
+            "n_unique": 13,
+            "md5": "e3cf702d6cd5fe3fcd319a0593d42e01"
+          },
+          "gene": {
+            "type": "character",
+            "n": 3458,
+            "n_na": 0,
+            "n_unique": 266,
+            "md5": "4c022a63fd0abefa9b77b4736355601e"
+          },
+          "mean_expr": {
+            "type": "numeric",
+            "n": 3458,
+            "n_na": 0,
+            "min": 0.0038503850385,
+            "max": 24.32743195,
+            "sum": 1950.34973955,
+            "abs_sum": 1950.34973955,
+            "wsum": 3140018.81011
+          }
+        }
+      },
+      "Level2": {
+        "nrow": 6650,
+        "ncol": 3,
+        "columns": {
+          "cluster": {
+            "type": "character",
+            "n": 6650,
+            "n_na": 0,
+            "n_unique": 25,
+            "md5": "be24ae4ed2dd096b5c1ad0ec587f2216"
+          },
+          "gene": {
+            "type": "character",
+            "n": 6650,
+            "n_na": 0,
+            "n_unique": 266,
+            "md5": "5456ec80f6b7b357f241955fa94b5a9a"
+          },
+          "mean_expr": {
+            "type": "numeric",
+            "n": 6650,
+            "n_na": 0,
+            "min": 0.0031847133758,
+            "max": 27.7504686882,
+            "sum": 3719.21961593,
+            "abs_sum": 3719.21961593,
+            "wsum": 12244787.7242
+          }
+        }
+      },
+      "Level3": {
+        "nrow": 7182,
+        "ncol": 3,
+        "columns": {
+          "cluster": {
+            "type": "character",
+            "n": 7182,
+            "n_na": 0,
+            "n_unique": 27,
+            "md5": "acbc12fc1f3cf5f0349384df131642b9"
+          },
+          "gene": {
+            "type": "character",
+            "n": 7182,
+            "n_na": 0,
+            "n_unique": 266,
+            "md5": "d9e266e29dcad7498e591b2ad143f436"
+          },
+          "mean_expr": {
+            "type": "numeric",
+            "n": 7182,
+            "n_na": 0,
+            "min": 0.0031847133758,
+            "max": 29.6596619003,
+            "sum": 4088.37783857,
+            "abs_sum": 4088.37783857,
+            "wsum": 14557243.4051
+          }
+        }
+      }
+    },
+    "trajectories": [],
+    "immune_repertoire": [],
+    "spatial": {
+      "spatial [CTRL1]": {
+        "coordinates": {
+          "nrow": 95825,
+          "ncol": 2,
+          "columns": {
+            "x": {
+              "type": "numeric",
+              "n": 95825,
+              "n_na": 0,
+              "min": 797.863830566,
+              "max": 8404.76757812,
+              "sum": 454023119.149,
+              "abs_sum": 454023119.149,
+              "wsum": 2255952769158
+            },
+            "y": {
+              "type": "numeric",
+              "n": 95825,
+              "n_na": 0,
+              "min": -13450.6005859,
+              "max": -210.889053345,
+              "sum": -704048900.6,
+              "abs_sum": 704048900.6,
+              "wsum": -3562136573296
+            }
+          }
+        },
+        "cell_names": {
+          "n": 95825,
+          "n_na": 0,
+          "n_unique": 95825,
+          "md5": "a1c7e7ffdf33372b25be550fb5e9191a"
+        },
+        "n_images": 0
+      },
+      "spatial [CTRL2]": {
+        "coordinates": {
+          "nrow": 99682,
+          "ncol": 2,
+          "columns": {
+            "x": {
+              "type": "numeric",
+              "n": 99682,
+              "n_na": 0,
+              "min": 406.172851562,
+              "max": 9219.43554688,
+              "sum": 494131063.699,
+              "abs_sum": 494131063.699,
+              "wsum": 2375175099471
+            },
+            "y": {
+              "type": "numeric",
+              "n": 99682,
+              "n_na": 0,
+              "min": -16470.7832031,
+              "max": -196.205307007,
+              "sum": -823342743.391,
+              "abs_sum": 823342743.391,
+              "wsum": -4119321482557
+            }
+          }
+        },
+        "cell_names": {
+          "n": 99682,
+          "n_na": 0,
+          "n_unique": 99682,
+          "md5": "8c256a1c6c18a9874f33c808918ed981"
+        },
+        "n_images": 0
+      },
+      "spatial [MSa1]": {
+        "coordinates": {
+          "nrow": 133864,
+          "ncol": 2,
+          "columns": {
+            "x": {
+              "type": "numeric",
+              "n": 133864,
+              "n_na": 0,
+              "min": 574.720465088,
+              "max": 10505.3110352,
+              "sum": 795029812.865,
+              "abs_sum": 795029812.865,
+              "wsum": 4375041971252
+            },
+            "y": {
+              "type": "numeric",
+              "n": 133864,
+              "n_na": 0,
+              "min": -10959.7140625,
+              "max": -281.154075623,
+              "sum": -739549053.918,
+              "abs_sum": 739549053.918,
+              "wsum": -3612680550868
+            }
+          }
+        },
+        "cell_names": {
+          "n": 133864,
+          "n_na": 0,
+          "n_unique": 133864,
+          "md5": "90727e3b39724330833c8a2b2a1e2461"
+        },
+        "n_images": 0
+      },
+      "spatial [MSa2]": {
+        "coordinates": {
+          "nrow": 75598,
+          "ncol": 2,
+          "columns": {
+            "x": {
+              "type": "numeric",
+              "n": 75598,
+              "n_na": 0,
+              "min": 350.957000732,
+              "max": 9471.63378906,
+              "sum": 365211059.057,
+              "abs_sum": 365211059.057,
+              "wsum": 1781288288584
+            },
+            "y": {
+              "type": "numeric",
+              "n": 75598,
+              "n_na": 0,
+              "min": -11946.7460938,
+              "max": -558.985412598,
+              "sum": -475673574.442,
+              "abs_sum": 475673574.442,
+              "wsum": -2291556638330
+            }
+          }
+        },
+        "cell_names": {
+          "n": 75598,
+          "n_na": 0,
+          "n_unique": 75598,
+          "md5": "ed8410dff6baa49735ffee0533e4178b"
+        },
+        "n_images": 0
+      },
+      "spatial [MSi1]": {
+        "coordinates": {
+          "nrow": 152508,
+          "ncol": 2,
+          "columns": {
+            "x": {
+              "type": "numeric",
+              "n": 152508,
+              "n_na": 0,
+              "min": 211.802856445,
+              "max": 9170.60253906,
+              "sum": 797670206.368,
+              "abs_sum": 797670206.368,
+              "wsum": 3841271339727
+            },
+            "y": {
+              "type": "numeric",
+              "n": 152508,
+              "n_na": 0,
+              "min": -13535.7587891,
+              "max": -617.731628418,
+              "sum": -1001427614.58,
+              "abs_sum": 1001427614.58,
+              "wsum": -4810041910347
+            }
+          }
+        },
+        "cell_names": {
+          "n": 152508,
+          "n_na": 0,
+          "n_unique": 152508,
+          "md5": "475c34039f6d8ace2ca50c40403e1553"
+        },
+        "n_images": 0
+      },
+      "spatial [MSi2]": {
+        "coordinates": {
+          "nrow": 103324,
+          "ncol": 2,
+          "columns": {
+            "x": {
+              "type": "numeric",
+              "n": 103324,
+              "n_na": 0,
+              "min": 401.414627075,
+              "max": 7655.42373047,
+              "sum": 400005287.878,
+              "abs_sum": 400005287.878,
+              "wsum": 1971931745378
+            },
+            "y": {
+              "type": "numeric",
+              "n": 103324,
+              "n_na": 0,
+              "min": -13369.1909668,
+              "max": -132.030047607,
+              "sum": -715989960.776,
+              "abs_sum": 715989960.776,
+              "wsum": -3485383598426
+            }
+          }
+        },
+        "cell_names": {
+          "n": 103324,
+          "n_na": 0,
+          "n_unique": 103324,
+          "md5": "16e8d78135e1d238c38ea0a889619854"
+        },
+        "n_images": 0
+      }
+    },
+    "groups": {
+      "sample_id": ["CTRL1", "CTRL2", "MSa1", "MSa2", "MSi1", "MSi2"],
+      "type_spec": ["CNTRL", "MS_active", "MS_inactive"],
+      "sex": ["female", "male"],
+      "compartment_2": ["ac_GM_affected_A", "ac_GM_affected_B", "ac_vascular_affected", "ac_WM_affected_A", "ac_WM_affected_B", "ac_WM_lesion_A", "ac_WM_lesion_B", "ac_WM_lesion_C", "CCa", "DRGs", "GM", "in_GM_lesion", "in_WM_affected_A", "in_WM_affected_B", "in_WM_affected_C", "in_WM_affected_D", "in_WM_lesion_A", "in_WM_lesion_B", "unknown", "vascular_meninges", "WM"],
+      "Level1": ["Astrocytes", "Astrocytes_DA", "Endo/Vascular", "Ependymal", "Immature OLG", "Myeloid_1", "Myeloid_2", "Neurons", "OLG", "OLG_WM", "Schw", "Vascular", "Vascular/Immune"],
+      "Level2": ["Astro_GM", "Astro_GM_DA", "Astro_WM", "Astro_WM_DA", "COP", "Endo", "Ependymal", "MP/MiGl_1", "MP/MiGl_2", "Neurons", "NFOL/MFOL", "OLG_GM", "OLG_WM", "OLG_WM_DA", "OPC", "OPC_DA", "Schw", "T-cell", "unknown", "Vascular_1", "Vascular_2", "vascular_MP_1", "vascular_MP_2", "vascular_MP_3", "vascular_T-cell"],
+      "Level3": ["Astro_GM", "Astro_GM_DA", "Astro_WM", "Astro_WM_DA", "Astro_WM_interm", "COP", "Endo", "Ependymal", "MP/MiGl_1", "MP/MiGl_2", "Neurons", "NFOL/MFOL", "OLG_GM", "OLG_WM", "OLG_WM_DA", "OPC", "OPC_DA", "OPC_i", "Schw", "T-cell", "unknown", "Vascular_1", "Vascular_2", "vascular_MP_1", "vascular_MP_2", "vascular_MP_3", "vascular_T-cell"]
+    }
+  }
+}

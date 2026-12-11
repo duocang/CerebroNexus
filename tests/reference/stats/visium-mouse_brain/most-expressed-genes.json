@@ -1,0 +1,89 @@
+{
+  "selection": "none (stored table shown as is)",
+  "tables": {
+    "leiden": {
+      "nrow": 677985,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 21,
+          "md5": "e15e1889d8c50ae25fff225e3c44637a"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 32285,
+          "md5": "4f26c2cfbd3e63303e39f341d8bd2b99"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 10697706.3637,
+          "min": 0,
+          "max": 100
+        }
+      },
+      "head": {
+        "cluster": ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0"],
+        "gene": ["Cst3", "Rps21", "Rpl21", "Hbb-bs", "Bc1", "Rpl13", "Rplp1", "Ubb", "Rpl38", "Rps29"],
+        "pct": [100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+      }
+    },
+    "brain_region": {
+      "nrow": 64570,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 2,
+          "md5": "fad6598564d1d732fb5e1d79e4aaecd6"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 32285,
+          "md5": "1fea723d5f3e82d755c3f8bc7231966b"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 1015232.47375,
+          "min": 0,
+          "max": 100
+        }
+      },
+      "head": {
+        "cluster": ["anterior", "anterior", "anterior", "anterior", "anterior", "anterior", "anterior", "anterior", "anterior", "anterior"],
+        "gene": ["Bc1", "Fth1", "mt-Nd1", "mt-Nd2", "mt-Co1", "mt-Co2", "mt-Atp6", "mt-Co3", "mt-Nd4", "mt-Cytb"],
+        "pct": [100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+      }
+    },
+    "section": {
+      "nrow": 129140,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 4,
+          "md5": "9c9cc0f30affa2f8b1f1170944f8103e"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 32285,
+          "md5": "b5668ab44f05b82b37f02e21bf54fa52"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 2031955.02095,
+          "min": 0,
+          "max": 100
+        }
+      },
+      "head": {
+        "cluster": ["Anterior_1", "Anterior_1", "Anterior_1", "Anterior_1", "Anterior_1", "Anterior_1", "Anterior_1", "Anterior_1", "Anterior_1", "Anterior_1"],
+        "gene": ["Cst3", "Bc1", "Fth1", "mt-Nd1", "mt-Nd2", "mt-Co1", "mt-Co2", "mt-Atp6", "mt-Co3", "mt-Nd4"],
+        "pct": [100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+      }
+    }
+  }
+}

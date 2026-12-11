@@ -1,0 +1,22 @@
+{
+  "selection": "none",
+  "n_cells": 47681,
+  "n_genes": 33538,
+  "experiment": {
+    "experiment_name": "Human DLPFC (12 Visium sections)",
+    "organism": "Homo sapiens"
+  },
+  "parameters": {
+    "main_group": "leiden"
+  },
+  "n_meta_columns": 10,
+  "groups": {
+    "leiden": 6,
+    "donor": 3,
+    "library_id": 12
+  },
+  "projections": ["UMAP", "spatial"],
+  "spatial": ["spatial [Br5292_151507]", "spatial [Br5292_151508]", "spatial [Br5292_151509]", "spatial [Br5292_151510]", "spatial [Br5595_151669]", "spatial [Br5595_151670]", "spatial [Br5595_151671]", "spatial [Br5595_151672]", "spatial [Br8100_151673]", "spatial [Br8100_151674]", "spatial [Br8100_151675]", "spatial [Br8100_151676]"],
+  "has_immune": false,
+  "trajectories": null
+}

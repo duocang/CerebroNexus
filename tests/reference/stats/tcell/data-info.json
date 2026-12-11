@@ -1,0 +1,24 @@
+{
+  "selection": "none",
+  "n_cells": 397810,
+  "n_genes": 56060,
+  "experiment": {
+    "experiment_name": "Zheng et al. pan-cancer T cells (398K + TCR)",
+    "organism": "Homo sapiens"
+  },
+  "parameters": {
+    "main_group": "meta_cluster"
+  },
+  "n_meta_columns": 9,
+  "groups": {
+    "meta_cluster": 41,
+    "lineage": 2,
+    "cancer_type": 21,
+    "tissue": 4,
+    "dataset": 35
+  },
+  "projections": "UMAP",
+  "spatial": null,
+  "has_immune": true,
+  "trajectories": null
+}

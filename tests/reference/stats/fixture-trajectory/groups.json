@@ -1,0 +1,596 @@
+{
+  "selection": "none in the old page (all cells); `subset` is the reference for a selection-driven composition",
+  "groups": ["cell_type", "donor"],
+  "pair": ["cell_type", "donor"],
+  "composition": {
+    "all": {
+      "long_counts": {
+        "nrow": 9,
+        "ncol": 4,
+        "columns": ["cell_type", "donor", "count", "total_cell_count"],
+        "checksums": {
+          "cell_type": {
+            "n_na": 0,
+            "n_unique": 3,
+            "md5": "83416badb81672e2854fed7976ef13b7"
+          },
+          "donor": {
+            "n_na": 0,
+            "n_unique": 3,
+            "md5": "6b3bf4448d36de743172c537b21a7b7f"
+          },
+          "count": {
+            "n_na": 0,
+            "sum": 120,
+            "min": 13,
+            "max": 14
+          },
+          "total_cell_count": {
+            "n_na": 0,
+            "sum": 360,
+            "min": 40,
+            "max": 40
+          }
+        },
+        "data": {
+          "cell_type": ["B cell", "B cell", "B cell", "Monocyte", "Monocyte", "Monocyte", "T cell", "T cell", "T cell"],
+          "donor": ["d0", "d1", "d2", "d0", "d1", "d2", "d0", "d1", "d2"],
+          "count": [13, 14, 13, 13, 13, 14, 14, 13, 13],
+          "total_cell_count": [40, 40, 40, 40, 40, 40, 40, 40, 40]
+        }
+      },
+      "wide_counts": {
+        "nrow": 3,
+        "ncol": 5,
+        "columns": ["cell_type", "total_cell_count", "d0", "d1", "d2"],
+        "checksums": {
+          "cell_type": {
+            "n_na": 0,
+            "n_unique": 3,
+            "md5": "bfa3b2d0e8e3d25c91f5dbb697e1eb89"
+          },
+          "total_cell_count": {
+            "n_na": 0,
+            "sum": 120,
+            "min": 40,
+            "max": 40
+          },
+          "d0": {
+            "n_na": 0,
+            "sum": 40,
+            "min": 13,
+            "max": 14
+          },
+          "d1": {
+            "n_na": 0,
+            "sum": 40,
+            "min": 13,
+            "max": 14
+          },
+          "d2": {
+            "n_na": 0,
+            "sum": 40,
+            "min": 13,
+            "max": 14
+          }
+        },
+        "data": {
+          "cell_type": ["B cell", "Monocyte", "T cell"],
+          "total_cell_count": [40, 40, 40],
+          "d0": [13, 13, 14],
+          "d1": [14, 13, 13],
+          "d2": [13, 14, 13]
+        }
+      },
+      "wide_percent": {
+        "nrow": 3,
+        "ncol": 5,
+        "columns": ["cell_type", "total_cell_count", "d0", "d1", "d2"],
+        "checksums": {
+          "cell_type": {
+            "n_na": 0,
+            "n_unique": 3,
+            "md5": "bfa3b2d0e8e3d25c91f5dbb697e1eb89"
+          },
+          "total_cell_count": {
+            "n_na": 0,
+            "sum": 120,
+            "min": 40,
+            "max": 40
+          },
+          "d0": {
+            "n_na": 0,
+            "sum": 1,
+            "min": 0.325,
+            "max": 0.35
+          },
+          "d1": {
+            "n_na": 0,
+            "sum": 1,
+            "min": 0.325,
+            "max": 0.35
+          },
+          "d2": {
+            "n_na": 0,
+            "sum": 1,
+            "min": 0.325,
+            "max": 0.35
+          }
+        },
+        "data": {
+          "cell_type": ["B cell", "Monocyte", "T cell"],
+          "total_cell_count": [40, 40, 40],
+          "d0": [0.325, 0.325, 0.35],
+          "d1": [0.35, 0.325, 0.325],
+          "d2": [0.325, 0.35, 0.325]
+        }
+      }
+    },
+    "subset": {
+      "long_counts": {
+        "nrow": 9,
+        "ncol": 4,
+        "columns": ["cell_type", "donor", "count", "total_cell_count"],
+        "checksums": {
+          "cell_type": {
+            "n_na": 0,
+            "n_unique": 3,
+            "md5": "83416badb81672e2854fed7976ef13b7"
+          },
+          "donor": {
+            "n_na": 0,
+            "n_unique": 3,
+            "md5": "6b3bf4448d36de743172c537b21a7b7f"
+          },
+          "count": {
+            "n_na": 0,
+            "sum": 120,
+            "min": 13,
+            "max": 14
+          },
+          "total_cell_count": {
+            "n_na": 0,
+            "sum": 360,
+            "min": 40,
+            "max": 40
+          }
+        },
+        "data": {
+          "cell_type": ["B cell", "B cell", "B cell", "Monocyte", "Monocyte", "Monocyte", "T cell", "T cell", "T cell"],
+          "donor": ["d0", "d1", "d2", "d0", "d1", "d2", "d0", "d1", "d2"],
+          "count": [13, 14, 13, 13, 13, 14, 14, 13, 13],
+          "total_cell_count": [40, 40, 40, 40, 40, 40, 40, 40, 40]
+        }
+      },
+      "wide_counts": {
+        "nrow": 3,
+        "ncol": 5,
+        "columns": ["cell_type", "total_cell_count", "d0", "d1", "d2"],
+        "checksums": {
+          "cell_type": {
+            "n_na": 0,
+            "n_unique": 3,
+            "md5": "bfa3b2d0e8e3d25c91f5dbb697e1eb89"
+          },
+          "total_cell_count": {
+            "n_na": 0,
+            "sum": 120,
+            "min": 40,
+            "max": 40
+          },
+          "d0": {
+            "n_na": 0,
+            "sum": 40,
+            "min": 13,
+            "max": 14
+          },
+          "d1": {
+            "n_na": 0,
+            "sum": 40,
+            "min": 13,
+            "max": 14
+          },
+          "d2": {
+            "n_na": 0,
+            "sum": 40,
+            "min": 13,
+            "max": 14
+          }
+        },
+        "data": {
+          "cell_type": ["B cell", "Monocyte", "T cell"],
+          "total_cell_count": [40, 40, 40],
+          "d0": [13, 13, 14],
+          "d1": [14, 13, 13],
+          "d2": [13, 14, 13]
+        }
+      },
+      "wide_percent": {
+        "nrow": 3,
+        "ncol": 5,
+        "columns": ["cell_type", "total_cell_count", "d0", "d1", "d2"],
+        "checksums": {
+          "cell_type": {
+            "n_na": 0,
+            "n_unique": 3,
+            "md5": "bfa3b2d0e8e3d25c91f5dbb697e1eb89"
+          },
+          "total_cell_count": {
+            "n_na": 0,
+            "sum": 120,
+            "min": 40,
+            "max": 40
+          },
+          "d0": {
+            "n_na": 0,
+            "sum": 1,
+            "min": 0.325,
+            "max": 0.35
+          },
+          "d1": {
+            "n_na": 0,
+            "sum": 1,
+            "min": 0.325,
+            "max": 0.35
+          },
+          "d2": {
+            "n_na": 0,
+            "sum": 1,
+            "min": 0.325,
+            "max": 0.35
+          }
+        },
+        "data": {
+          "cell_type": ["B cell", "Monocyte", "T cell"],
+          "total_cell_count": [40, 40, 40],
+          "d0": [0.325, 0.325, 0.35],
+          "d1": [0.35, 0.325, 0.325],
+          "d2": [0.325, 0.35, 0.325]
+        }
+      }
+    }
+  },
+  "metric_group": "cell_type",
+  "metrics": {
+    "nUMI": {
+      "all": {
+        "nrow": 3,
+        "ncol": 11,
+        "columns": ["group", "n", "mean", "q1", "median", "q3", "lowerfence", "upperfence", "minimum", "maximum", "approximate"],
+        "checksums": {
+          "group": {
+            "n_na": 0,
+            "n_unique": 3,
+            "md5": "bfa3b2d0e8e3d25c91f5dbb697e1eb89"
+          },
+          "n": {
+            "n_na": 0,
+            "sum": 120,
+            "min": 40,
+            "max": 40
+          },
+          "mean": {
+            "n_na": 0,
+            "sum": 177.7,
+            "min": 57.95,
+            "max": 60.425
+          },
+          "q1": {
+            "n_na": 0,
+            "sum": 160.75,
+            "min": 51.75,
+            "max": 55
+          },
+          "median": {
+            "n_na": 0,
+            "sum": 173.5,
+            "min": 57,
+            "max": 59.5
+          },
+          "q3": {
+            "n_na": 0,
+            "sum": 195.5,
+            "min": 62.5,
+            "max": 67.5
+          },
+          "lowerfence": {
+            "n_na": 0,
+            "sum": 129,
+            "min": 43,
+            "max": 43
+          },
+          "upperfence": {
+            "n_na": 0,
+            "sum": 234,
+            "min": 73,
+            "max": 83
+          },
+          "minimum": {
+            "n_na": 0,
+            "sum": 127,
+            "min": 41,
+            "max": 43
+          },
+          "maximum": {
+            "n_na": 0,
+            "sum": 234,
+            "min": 73,
+            "max": 83
+          },
+          "approximate": {
+            "n_na": 0,
+            "n_unique": 1,
+            "md5": "3503dd99a83751b69e300f36d3f86df7"
+          }
+        },
+        "data": {
+          "group": ["B cell", "Monocyte", "T cell"],
+          "n": [40, 40, 40],
+          "mean": [59.325, 60.425, 57.95],
+          "q1": [51.75, 55, 54],
+          "median": [57, 59.5, 57],
+          "q3": [67.5, 65.5, 62.5],
+          "lowerfence": [43, 43, 43],
+          "upperfence": [83, 78, 73],
+          "minimum": [43, 43, 41],
+          "maximum": [83, 78, 73],
+          "approximate": [false, false, false]
+        }
+      },
+      "subset": {
+        "nrow": 3,
+        "ncol": 11,
+        "columns": ["group", "n", "mean", "q1", "median", "q3", "lowerfence", "upperfence", "minimum", "maximum", "approximate"],
+        "checksums": {
+          "group": {
+            "n_na": 0,
+            "n_unique": 3,
+            "md5": "bfa3b2d0e8e3d25c91f5dbb697e1eb89"
+          },
+          "n": {
+            "n_na": 0,
+            "sum": 120,
+            "min": 40,
+            "max": 40
+          },
+          "mean": {
+            "n_na": 0,
+            "sum": 177.7,
+            "min": 57.95,
+            "max": 60.425
+          },
+          "q1": {
+            "n_na": 0,
+            "sum": 160.75,
+            "min": 51.75,
+            "max": 55
+          },
+          "median": {
+            "n_na": 0,
+            "sum": 173.5,
+            "min": 57,
+            "max": 59.5
+          },
+          "q3": {
+            "n_na": 0,
+            "sum": 195.5,
+            "min": 62.5,
+            "max": 67.5
+          },
+          "lowerfence": {
+            "n_na": 0,
+            "sum": 129,
+            "min": 43,
+            "max": 43
+          },
+          "upperfence": {
+            "n_na": 0,
+            "sum": 234,
+            "min": 73,
+            "max": 83
+          },
+          "minimum": {
+            "n_na": 0,
+            "sum": 127,
+            "min": 41,
+            "max": 43
+          },
+          "maximum": {
+            "n_na": 0,
+            "sum": 234,
+            "min": 73,
+            "max": 83
+          },
+          "approximate": {
+            "n_na": 0,
+            "n_unique": 1,
+            "md5": "3503dd99a83751b69e300f36d3f86df7"
+          }
+        },
+        "data": {
+          "group": ["B cell", "Monocyte", "T cell"],
+          "n": [40, 40, 40],
+          "mean": [59.325, 60.425, 57.95],
+          "q1": [51.75, 55, 54],
+          "median": [57, 59.5, 57],
+          "q3": [67.5, 65.5, 62.5],
+          "lowerfence": [43, 43, 43],
+          "upperfence": [83, 78, 73],
+          "minimum": [43, 43, 41],
+          "maximum": [83, 78, 73],
+          "approximate": [false, false, false]
+        }
+      }
+    },
+    "nGene": {
+      "all": {
+        "nrow": 3,
+        "ncol": 11,
+        "columns": ["group", "n", "mean", "q1", "median", "q3", "lowerfence", "upperfence", "minimum", "maximum", "approximate"],
+        "checksums": {
+          "group": {
+            "n_na": 0,
+            "n_unique": 3,
+            "md5": "bfa3b2d0e8e3d25c91f5dbb697e1eb89"
+          },
+          "n": {
+            "n_na": 0,
+            "sum": 120,
+            "min": 40,
+            "max": 40
+          },
+          "mean": {
+            "n_na": 0,
+            "sum": 86.975,
+            "min": 28.3,
+            "max": 29.525
+          },
+          "q1": {
+            "n_na": 0,
+            "sum": 78.75,
+            "min": 25.75,
+            "max": 27
+          },
+          "median": {
+            "n_na": 0,
+            "sum": 86,
+            "min": 28,
+            "max": 29.5
+          },
+          "q3": {
+            "n_na": 0,
+            "sum": 93,
+            "min": 30,
+            "max": 32
+          },
+          "lowerfence": {
+            "n_na": 0,
+            "sum": 66,
+            "min": 21,
+            "max": 23
+          },
+          "upperfence": {
+            "n_na": 0,
+            "sum": 114,
+            "min": 36,
+            "max": 41
+          },
+          "minimum": {
+            "n_na": 0,
+            "sum": 62,
+            "min": 19,
+            "max": 22
+          },
+          "maximum": {
+            "n_na": 0,
+            "sum": 115,
+            "min": 36,
+            "max": 41
+          },
+          "approximate": {
+            "n_na": 0,
+            "n_unique": 1,
+            "md5": "3503dd99a83751b69e300f36d3f86df7"
+          }
+        },
+        "data": {
+          "group": ["B cell", "Monocyte", "T cell"],
+          "n": [40, 40, 40],
+          "mean": [29.15, 29.525, 28.3],
+          "q1": [26, 27, 25.75],
+          "median": [28, 29.5, 28.5],
+          "q3": [32, 31, 30],
+          "lowerfence": [21, 22, 23],
+          "upperfence": [41, 37, 36],
+          "minimum": [21, 22, 19],
+          "maximum": [41, 38, 36],
+          "approximate": [false, false, false]
+        }
+      },
+      "subset": {
+        "nrow": 3,
+        "ncol": 11,
+        "columns": ["group", "n", "mean", "q1", "median", "q3", "lowerfence", "upperfence", "minimum", "maximum", "approximate"],
+        "checksums": {
+          "group": {
+            "n_na": 0,
+            "n_unique": 3,
+            "md5": "bfa3b2d0e8e3d25c91f5dbb697e1eb89"
+          },
+          "n": {
+            "n_na": 0,
+            "sum": 120,
+            "min": 40,
+            "max": 40
+          },
+          "mean": {
+            "n_na": 0,
+            "sum": 86.975,
+            "min": 28.3,
+            "max": 29.525
+          },
+          "q1": {
+            "n_na": 0,
+            "sum": 78.75,
+            "min": 25.75,
+            "max": 27
+          },
+          "median": {
+            "n_na": 0,
+            "sum": 86,
+            "min": 28,
+            "max": 29.5
+          },
+          "q3": {
+            "n_na": 0,
+            "sum": 93,
+            "min": 30,
+            "max": 32
+          },
+          "lowerfence": {
+            "n_na": 0,
+            "sum": 66,
+            "min": 21,
+            "max": 23
+          },
+          "upperfence": {
+            "n_na": 0,
+            "sum": 114,
+            "min": 36,
+            "max": 41
+          },
+          "minimum": {
+            "n_na": 0,
+            "sum": 62,
+            "min": 19,
+            "max": 22
+          },
+          "maximum": {
+            "n_na": 0,
+            "sum": 115,
+            "min": 36,
+            "max": 41
+          },
+          "approximate": {
+            "n_na": 0,
+            "n_unique": 1,
+            "md5": "3503dd99a83751b69e300f36d3f86df7"
+          }
+        },
+        "data": {
+          "group": ["B cell", "Monocyte", "T cell"],
+          "n": [40, 40, 40],
+          "mean": [29.15, 29.525, 28.3],
+          "q1": [26, 27, 25.75],
+          "median": [28, 29.5, 28.5],
+          "q3": [32, 31, 30],
+          "lowerfence": [21, 22, 23],
+          "upperfence": [41, 37, 36],
+          "minimum": [21, 22, 19],
+          "maximum": [41, 38, 36],
+          "approximate": [false, false, false]
+        }
+      }
+    }
+  }
+}

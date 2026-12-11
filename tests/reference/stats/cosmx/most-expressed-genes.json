@@ -1,0 +1,61 @@
+{
+  "selection": "none (stored table shown as is)",
+  "tables": {
+    "sample": {
+      "nrow": 7680,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 8,
+          "md5": "0a8bedf17629eb03e2557c1de6028364"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 960,
+          "md5": "e12ebe4f4fe6b9ebcccd2e9ad59b6080"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 99921.8591685,
+          "min": 1.40040774067,
+          "max": 98.4162448592
+        }
+      },
+      "head": {
+        "cluster": ["Lung5_Rep1", "Lung5_Rep1", "Lung5_Rep1", "Lung5_Rep1", "Lung5_Rep1", "Lung5_Rep1", "Lung5_Rep1", "Lung5_Rep1", "Lung5_Rep1", "Lung5_Rep1"],
+        "gene": ["MZT2A", "DUSP5", "MALAT1", "COL9A2", "TYK2", "HLA-C", "B2M", "HLA-B", "NPPC", "HLA-A"],
+        "pct": [95.7862784451, 95.2980059711, 84.25745639, 84.0277985801, 83.1381241949, 77.8440124215, 75.8639626956, 75.0931112642, 71.4705089417, 70.3182258435]
+      }
+    },
+    "tissue": {
+      "nrow": 4800,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 5,
+          "md5": "42ac64007f09f01fb14069a42becb5a5"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 960,
+          "md5": "d2a23137864077dfa5178f18146dd146"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 62729.7194727,
+          "min": 1.40040774067,
+          "max": 96.5483617404
+        }
+      },
+      "head": {
+        "cluster": ["Lung5", "Lung5", "Lung5", "Lung5", "Lung5", "Lung5", "Lung5", "Lung5", "Lung5", "Lung5"],
+        "gene": ["MZT2A", "DUSP5", "MALAT1", "TYK2", "COL9A2", "B2M", "HLA-C", "HLA-B", "NEAT1", "HLA-A"],
+        "pct": [96.5483617404, 94.6751174923, 86.0355743941, 84.7623122361, 82.8864146676, 77.0156114743, 76.3662112905, 74.2797064101, 70.2894440962, 69.9209642167]
+      }
+    }
+  }
+}
