@@ -85,7 +85,10 @@ recipe_full <- function() {
         ),
         content = list(
           exclude = list("trekker", "hla"),
-          sources = list(immune_repertoire = "unified_misc", hla_tcr_motifs = "metadata")
+          sources = list(
+            immune_repertoire = "unified_misc",
+            hla_tcr_motifs = "metadata"
+          )
         ),
         analyses = list(
           percent_mt_ribo = TRUE,
