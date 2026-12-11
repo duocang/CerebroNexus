@@ -482,7 +482,7 @@
 | G-06 | `analyses.pathways`、`analyses.percent_mt_ribo`、`analyses.most_expressed` 的字段名 | 暂用这三个名字 |
 | G-07 | 空间：`{}` 占位。需要 section 子集、图片（文件/标签/范围方式/对齐）、变换、点外观、ROI、显示比例 | `d.spatial.{sections,images,transform,point,roi,percentage_cells}` |
 | G-08 | `attachments.tables`、`attachments.images` 的条目形状 | `tables: [{file, sheet, name}]` |
-| G-09 | `appearance` 里的字段与清单 `defaults` 的对应关系：显示默认（BI-L05）、免疫子页、点大小/透明度是否都进清单 | `d.appearance.{point_size,point_opacity,percentage_cells,display,immune_tabs}` |
+| G-09 | `appearance` 里的字段与清单 `defaults` 的对应关系：显示默认（BI-L05）、免疫子页、点大小/透明度是否都进清单（**已定，规格 4.14：都进，`percentage_cells` 取消**） | `d.appearance.{point_size,point_opacity,percentage_cells,display,immune_tabs}` |
 | G-10 | 新 Viewer 是否仍按"显示比例"抽样（旧 `overview_percentage_cells_to_show`） | 暂记，由 V 组定；若不抽样则 BI-L03、L04 删除 |
 | G-11 | 缺质控列是阻塞还是提醒（BI-C09 旧为阻塞） | 暂定提醒；`meta.roles` 里 nUMI/nGene 放哪 |
 | G-12 | 特征名重复、特征名为空、Ensembl 版本后缀等的处理（旧实现靠源对象自己保证唯一） | 暂不规定，E 组定 |

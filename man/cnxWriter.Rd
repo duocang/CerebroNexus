@@ -21,7 +21,7 @@ a data set. Fragments are what the build steps produce.}
 A writer: an environment with the methods `dataset()`, `note()`,
   `add_meta()`, `set_groups()`, `add_projection()`, `write_expression()`, `add_section()`,
   `set_spatial()`, `add_trajectory()`, `add_table()`,
-  `add_gene_lists()`, `add_immune()`, `add_hla()`, `add_trekker()`,
+  `add_gene_lists()`, `add_immune()`, `add_hla()`, `add_trekker()`, `set_defaults()`,
   `finalize()` and `abort()`, and the `add_*()` methods of the content
   types.
 }

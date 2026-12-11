@@ -324,7 +324,7 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 | `spatial` | `{"sections": […]}`，见 4.8 |
 | `trajectories`、`immune`、`hla`、`trekker` | 见 4.9 |
 | `tables` | 数组：`id`、`kind`、`key`（命名对象，字段由 `kind` 定，见 4.11）、`status`（默认 `ok`）、`metric`、`group_by`（结果表的分组变量名，可为 `null`）、`n_rows`、`columns`（数据框才有，否则 `null`）、`res` |
-| `defaults` | 作者预设：默认投影、默认着色列、点大小、透明度、各列颜色的覆盖 |
+| `defaults` | 作者预设，见 4.14；没有设置时为 `null` |
 | `pages` | 这个数据集能显示哪些页面，由写入器按内容算出，见 4.10 |
 
 `meta` 里一列的描述：
@@ -575,6 +575,7 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 | HLA 声明 | `hla.{lineage_column, tcr_selection, observation_unit}`：谱系列、TCR 选择方式（三个取值）、观察单位。页面可见条件是"有 TRA 或 TRB"，不要求 HLA 分型 |
 | 克隆扩增等级 | 5 档的边界和颜色是 `immune/` 的约定常量（写进 F-15 的格式文档），Clonal UMAP 与 Linked views 共用 |
 | 空间的 Sample 和 ROI 列 | `spatial.sections` 里显式声明哪一列是 sample、哪一列是 ROI，不再按列名猜 |
+| 作者预设（G-09） | `defaults` 是一个固定键的对象：`projection`（投影名）、`color_by`（元数据列名）、`point_size`（1–20）、`point_opacity`（0.1–1）、`variable_to_compare`（元数据列名）、`metrics`（上面那一行）、`display`（Builder 功能清单 BI-L05 的显示默认，键和范围见 `CNX_DISPLAY_KEYS`，只记给过的键）、`immune_tabs`（免疫子页 id 数组，按固定顺序）；没给的项是 `null`，Viewer 用自己的默认。`set_defaults()` 只能调用一次，任何一项越界或类型不对整个调用被拒绝（不做部分接受，同旧 Builder）。**各列的颜色不在 `defaults` 里**：颜色写在元数据列上（`add_meta(colors =)`），只有一个位置。旧的"默认显示细胞百分比"（BI-L03、BI-L04）随抽样显示取消（第 10 节），不进清单。 |
 | 基因编号转换参考 | 留在包里，不进 CNX |
 | Trekker 的 QC 与来源说明 | 由数据驱动，写在 `trekker/` 的元数据里，不写死 |
 
@@ -604,7 +605,7 @@ w$set_spatial(sample_column = NULL, roi_column = NULL)
 w$add_trajectory(method, name, rows, xy, pseudotime, state = NULL, edges = NULL)
 w$add_immune(repertoire); w$add_hla(repertoire, typing, metadata, ...); w$add_trekker(barcodes, xy, umap, cluster, cell_type, ...)
 w$add_table(kind, key, data)
-w$set_defaults(...)
+w$set_defaults(projection, color_by, point_size, point_opacity, variable_to_compare, metrics, display, immune_tabs)
 fingerprint <- w$finalize()   # 写清单、做 manifest 级校验、原子改名
 w$abort()                     # 删除临时目录
 ```
