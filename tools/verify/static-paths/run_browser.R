@@ -40,3 +40,18 @@ cat(res, "\n")
 cat("---- app log ----\n")
 cat(readLines(log), sep = "\n")
 b$close()
+# Session-end removal: a second page keeps its prefix (?keep=1), is closed, and the
+# prefix must be gone afterwards.
+b2 <- chromote::ChromoteSession$new()
+b2$Page$navigate(sprintf("http://127.0.0.1:%d/?keep=1", port))
+for (i in 1:120) {
+  if (isTRUE(b2$Runtime$evaluate("window.__done === true")$result$value)) break
+  Sys.sleep(0.5)
+}
+u <- b2$Runtime$evaluate("window.__results.filter(function(r){return r.url && /^s-/.test(r.url)})[0].url")$result$value
+b2$close()
+Sys.sleep(5)
+code <- function(u) tryCatch({con <- url(sprintf("http://127.0.0.1:%d/%s", port, u), "rb"); on.exit(close(con)); length(readBin(con, "raw", 200)); "200"}, error = function(e) conditionMessage(e), warning = function(w) conditionMessage(w))
+cat("after the page closed, ", u, " -> ", code(u), "\n", sep = "")
+cat("---- app log ----\n")
+cat(readLines(log), sep = "\n")

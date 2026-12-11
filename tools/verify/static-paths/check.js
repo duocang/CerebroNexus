@@ -66,11 +66,13 @@
     add("gz decoded length expected 1000000", { ok: gz.bytes === 1000000 });
     if (prefix) {
       await get("session prefix, registered", prefix + "/token.bin");
-      Shiny.setInputValue("unregister", Date.now());
-      await new Promise(function (res) {
-        var t = setInterval(function () { if (unregistered) { clearInterval(t); res(); } }, 50);
-      });
-      await get("session prefix, after removeStaticPath", prefix + "/token.bin?after=1", { cache: "no-store" });
+      if (location.search.indexOf("keep=1") < 0) {
+        Shiny.setInputValue("unregister", Date.now());
+        await new Promise(function (res) {
+          var t = setInterval(function () { if (unregistered) { clearInterval(t); res(); } }, 50);
+        });
+        await get("session prefix, after removeStaticPath", prefix + "/token.bin?after=1", { cache: "no-store" });
+      }
     } else {
       add("session prefix", { error: "no prefix message" });
     }
