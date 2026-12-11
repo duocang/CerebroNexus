@@ -3,6 +3,7 @@
 S3method(print,cnx_dataset)
 S3method(print,cnx_validation)
 S3method(print,cnx_writer)
+S3method(print,eng_source)
 export(Cerebro)
 export(addImmuneRepertoire)
 export(addPercentMtRibo)

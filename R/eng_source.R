@@ -18,9 +18,11 @@
 #   layers, logical, features)))`: the physical layers of each assay, and the
 #   logical names they can be joined to (a split layer `counts.1`, `counts.2`
 #   gives `counts`).
-# * `expression(assay, layer)`: a `dgCMatrix`, features x cells, with both
-#   dimnames, columns in the order of `cell_names()`; or a streaming source
-#   (spec 6.3). The layer actually read is the attribute `layer`.
+# * `expression(assay, layer, as)`: a `dgCMatrix`, features x cells, with both
+#   dimnames, columns in the order of `cell_names()`; or, for a file whose
+#   matrix is too large for memory, a streaming source (spec 6.3,
+#   `cnx_cell_source`). The layer actually read is the attribute `layer`. `as`
+#   ("auto", "memory", "stream") only matters to the h5ad adapter.
 # * `spatial()`: a list of sections, each `list(name, cells, xy, y_axis,
 #   images, boundaries, molecules, from)`, the arguments of the writer's
 #   `add_section()` (`xy` is an n x 2 matrix in the frame `y_axis` names; an
@@ -42,10 +44,6 @@ ENG_SOURCE_FORMATS <- c(
   "h5mu",
   "spatialdata"
 )
-
-# Adapters for the containers that are not R objects, filled in by the files
-# that read them (`R/eng_source_h5ad.R`, ...): container -> function(path).
-eng_openers <- new.env(parent = emptyenv())
 
 #' The kind of container a path is
 #'
@@ -132,18 +130,20 @@ eng_source <- function(x, format = NULL) {
     if (!is.null(state$adapter)) {
       return(state$adapter)
     }
-    adapter <- if (is_path && !container %in% c("rds", "qs2")) {
-      opener <- eng_openers[[container]]
-      if (is.null(opener)) {
+    adapter <- if (!is_path) {
+      eng_adapter(state$object)
+    } else {
+      switch(
+        container,
+        rds = ,
+        qs2 = eng_adapter(eng_read_object(x, container)),
+        h5ad = ,
+        h5mu = eng_h5_adapter(x, container),
         eng_abort(
           sprintf("reading .%s sources is not available yet", container),
           class = "eng_unsupported_source"
         )
-      }
-      opener(x)
-    } else {
-      object <- if (is_path) eng_read_object(x, container) else state$object
-      eng_adapter(object)
+      )
     }
     if (!is.null(format) && is_path) {
       want <- format
@@ -180,7 +180,13 @@ eng_source <- function(x, format = NULL) {
   src$meta <- function() open()$meta()
   src$embeddings <- function() open()$embeddings()
   src$layers <- function() open()$layers()
-  src$expression <- function(assay, layer) open()$expression(assay, layer)
+  src$expression <- function(assay, layer, as = NULL) {
+    if (is.null(as)) {
+      open()$expression(assay, layer)
+    } else {
+      open()$expression(assay, layer, as = as)
+    }
+  }
   src$spatial <- function(split_by = NULL) open()$spatial(split_by)
   src$misc <- function() open()$misc()
   src$trajectories <- function() eng_nonempty(src$misc()[["trajectories"]])

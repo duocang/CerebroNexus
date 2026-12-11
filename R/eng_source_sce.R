@@ -53,7 +53,7 @@ eng_sce_adapter <- function(object) {
       as.list(out)
     },
     layers = function() eng_sce_layers(object, main),
-    expression = function(assay, layer) {
+    expression = function(assay, layer, ...) {
       eng_sce_expression(object, cells, main, assay, layer)
     },
     spatial = function(split_by = NULL) {
