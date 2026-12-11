@@ -1,0 +1,6 @@
+library(shiny)
+a <- shiny::reactive(1)
+job <- list(epoch = 1, generation = 2, nonce = "n", token = "t")
+h <- tools::md5sum(path)
+d <- digest::digest(path, file = TRUE)
+src <- HDF5Array::TENxMatrix(path)
