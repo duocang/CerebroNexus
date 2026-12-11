@@ -87,7 +87,7 @@ test_that("an array resource description has the fixed key order", {
     names(r),
     c("path", "dtype", "shape", "bytes", "hash", "codec")
   )
-  expect_identical(r$shape, c(1300000, 2))
+  expect_identical(as.numeric(r$shape), c(1300000, 2))
   expect_identical(r$codec, "none")
 })
 

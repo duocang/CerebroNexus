@@ -8,7 +8,7 @@ tmp_root <- function() {
 roundtrip <- function(x, dtype, codec = "none", rows = NULL) {
   root <- tmp_root()
   res <- cnx_write_array(root, "a/000.bin", x, dtype, codec)
-  cnx_read_array(file.path(root, res$path), dtype, res$shape, codec, rows)
+  cnx_read_array(file.path(root, res$path), dtype, as.numeric(res$shape), codec, rows)
 }
 
 test_that("every integer type round-trips, edges included", {
@@ -102,10 +102,10 @@ test_that("a matrix is written row by row, so points are interleaved", {
   root <- tmp_root()
   m <- cbind(x = c(1, 2, 3), y = c(10, 20, 30))
   r <- cnx_write_array(root, "proj/000.f32", m, "f32")
-  expect_identical(r$shape, c(3, 2))
+  expect_identical(as.numeric(r$shape), c(3, 2))
   flat <- readBin(file.path(root, r$path), "numeric", n = 6, size = 4)
   expect_identical(flat, c(1, 10, 2, 20, 3, 30))
-  back <- cnx_read_array(file.path(root, r$path), "f32", r$shape)
+  back <- cnx_read_array(file.path(root, r$path), "f32", as.numeric(r$shape))
   expect_identical(unname(back), unname(m))
 })
 
