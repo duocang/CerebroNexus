@@ -3,7 +3,8 @@
 # and the schema only uses a few keywords, so the checker is here: `$ref`,
 # `allOf`, `oneOf`, `type`, `const`, `enum`, `properties`, `required`,
 # `additionalProperties` (false, or a schema), `minProperties`, `items`,
-# `minItems`, `maxItems`, `minimum`, `maximum`, `minLength`, `pattern`. A
+# `minItems`, `maxItems`, `minimum`, `maximum`, `exclusiveMinimum`,
+# `minLength`, `pattern`. A
 # property whose schema is `false` must be absent.
 #
 # The writer checks every manifest it builds against the schema before it
@@ -158,6 +159,15 @@ cnx_schema_errors <- function(x, schema, root, path = "") {
     }
     if (!is.null(schema[["maximum"]]) && x > schema[["maximum"]]) {
       out <- c(out, fail("%s is above %s", format(x), schema[["maximum"]]))
+    }
+    if (
+      !is.null(schema[["exclusiveMinimum"]]) &&
+        x <= schema[["exclusiveMinimum"]]
+    ) {
+      out <- c(
+        out,
+        fail("%s is not above %s", format(x), schema[["exclusiveMinimum"]])
+      )
     }
   }
   if (is.list(x) && "object" %in% types && !is.null(names(x))) {

@@ -824,6 +824,7 @@ cnxAssemble(path, fragments,
 - 每个可配置项都有默认值的来源：由暂存数据集的清单按固定规则推出（现有规则在 `inst/builder/inspect.R`、`inst/builder/recommend.R`、`inst/builder/plan/defaults.R`，取用）。配方里只记录用户**改过**的和默认值算出后固定下来的选择。
 - 源的身份用文件的字节数、修改时间和文件编号，**不做整文件哈希**。身份变了，这个数据集标为"源文件已变化"，由用户决定重新读入。
 - 配方有版本号。读到其他版本直接报错，没有迁移代码。
+- 字节固定：`eng_recipe_write()` 按 Schema 里的键序写（映射的键按字节序排序），UTF-8、LF、末尾换行，空的可选对象不写；同一配方写出的字节相同。`eng_recipe_edit(recipe, path, value)` 是纯函数：数据集用它的 `id` 寻址，数组整体替换，`value = NULL` 删除该键（默认值重新生效）；改完的配方必须通过检查，否则拒绝（`eng_bad_recipe`）。Schema 是 `inst/cnx/recipe.schema.json`，所有对象都封闭（`additionalProperties: false`），没有密码字段，也没有细胞数、列的取值这类从源推出来的字段（测试按键名核对）。
 - 配方的校验是一个纯函数：`(配方, 各数据集的暂存清单) → 问题列表`。每个问题有稳定的编号、级别（阻塞或提醒）、所属的数据集和字段。
 
 #### 6.5.1 配方字段的补充（S-06、S-19 的缺口，按"最少的状态"定）
@@ -833,18 +834,20 @@ cnxAssemble(path, fragments,
 | 路径（`d.` = `datasets[i]`） | 定法 |
 |---|---|
 | `d.meta.palette`、`d.meta.colors`、`d.meta.rename`、`d.meta.keep` | 调色板名；level 颜色覆盖 `{列: {level: 颜色}}`；列改名 `{旧名: 新名}`；`keep` 为强制保留的列（旧的"保留元数据列"开关实际不起作用，不再提供，只保留 `exclude`；`keep` 仅在 S-19 确认有意义时再加） |
-| `d.meta.roles` | 固定键：`nUMI`、`nGene`、`cell_cycle`、`sample`。其余角色不设；线粒体、核糖体比例由 `analyses.percent_mt_ribo` 生成的列承担 |
-| `d.projections.{exclude, default, linked}` | `default` 同时是"初始显示"（不另设 `initial`）；`linked` 是 Linked views 首次打开的投影 |
-| `d.trajectories.{exclude, default}` | 轨迹单独一组，不并入 `projections` |
-| `d.content.sources` | 免疫组库、HLA 有多个来源可选时记用户的选择；旧 Review 阶段的"处置"（preserved、generated…）整体取消，输出栏的只读摘要由配方加暂存清单现算 |
+| `d.meta.roles` | 固定键：`nUMI`、`nGene`、`sample`（各一个列名）、`cell_cycle`（列名的数组，可有多列）。其余角色不设；线粒体、核糖体比例由 `analyses.percent_mt_ribo` 生成的列承担 |
+| `d.projections.{exclude, default, linked}` | `default` 同时是"初始显示"（不另设 `initial`）；`linked` 是 Linked views 首次打开时同时显示的投影（名字的数组，非空） |
+| `d.trajectories.{exclude, default}` | 轨迹单独一组，不并入 `projections`；轨迹用 `"<方法>/<名字>"` 表示（与 `cnxAssemble()` 一致） |
+| `d.content.{exclude, sources}` | `exclude` 是不要的专科内容类别（`marker_genes`、`most_expressed_genes`、`mean_expression`、`enriched_pathways`、`trajectory`、`gene_lists`、`extra_material`、`immune_repertoire`、`hla`、`hla_tcr_motifs`、`spatial`、`trekker`），没列的全带入；`sources.immune_repertoire`、`sources.hla_tcr_motifs` 在有多个来源时记用户的选择（`unified_misc`、`metadata`、`legacy_bcr`、`legacy_tcr`、`attachment`）。旧 Review 阶段的"处置"（preserved、generated、converted、attached、filtered、stored_only）整体取消：带入或不带入只有 `exclude` 一种说法，"生成"和"导入"由 `analyses`、`attachments` 表达，"只存不显示"取消；输出栏的只读摘要由配方加暂存清单现算 |
 | `d.analyses.markers` | `{"mode": "none"｜"compute"｜"import", "file": 附件引用}`；`file` 仅 `import` 时有 |
 | `d.analyses.{percent_mt_ribo, most_expressed, pathways}` | 布尔 |
 | `d.expression.nomenclature` | 基因按名字还是编号 |
 | `d.spatial.{sections, images, transform, point, roi}` | `sections` 为要带入的 section 子集；`images` 为 `[{section, file, label, range, align}]`；`transform`、`point`、`roi` 的内部键由 B-13 与 F-11、F-12 一起定，写进 schema 时同步本表 |
-| `d.attachments.tables` / `.images` | `[{file, sheet, name}]` / `[{file, name}]` |
+| `d.attachments.{tables, images, immune, hla}` | `tables`：`[{file, sheet, name}]`；`images`：`[{file, name}]`；`immune`、`hla`：`[{file}]`（用户另外提供的免疫组库文件、HLA 分型表）。`file` 都是 `{path, identity}`，身份与源相同 |
 | `d.appearance` | `{point_size, point_opacity, variable_to_compare}`，并在清单 `defaults` 里有对应项（第 4.5 节）。旧的"显示细胞百分比"随抽样显示一并取消：新 Viewer 把全部点交给 GPU（第 10 节），不抽样 |
 | `d.acknowledged` | `[{"code": "BI-C07", "fact": "<依据的事实的短字符串>"}]`；依据的事实变了，同一编号作为新问题重新出现 |
-| `output.kind` | `"app"` 或 `"datasets"` |
+| `output.kind` | `"app"` 或 `"datasets"`；`output` 里的键全部可省（`dir`、`name` 没有默认值，缺它们是 E-15 的阻塞问题，不是 Schema 错误） |
+| `d.source` | `{kind:"file", path, format, identity}`、`{kind:"upload", path:"sources/<名>", format, identity}`、`{kind:"example", id}`；`format` 取 `seurat_rds`、`seurat_qs2`、`sce_rds`、`sce_qs2`、`h5ad`、`h5mu`、`spatialdata`；`identity` 是 `{bytes, mtime, file_id}`，目录形式的源另有 `files`（E-06 定义） |
+| `d.expression.nomenclature` 取值 | `name`（基因名）或 `id`（基因编号） |
 | `output.max_upload_mb`、`output.login_timeout_minutes` | 前者仅 `upload_ui` 为真时有意义（封闭 App 固定不接受上传）；后者默认 15，范围 1 至 1440 |
 | 取消的旧项 | `display_mode`、`spatial_image_storage`（图片是资源，只有一种存法）、`cell_barcode` 保留名、Review 阶段每项内容的状态、免疫组库标签页开关（由暂存清单有什么推出） |
 
