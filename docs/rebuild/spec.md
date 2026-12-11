@@ -402,11 +402,15 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 | `n` | 点数 |
 | `expr_id` | 用哪个特征空间 |
 | `rows`、`xy` | 资源 |
-| `bounds` | 坐标范围 |
-| `point_size` | 默认点大小（数据坐标下的直径） |
+| `bounds` | 坐标范围：`[[xmin, xmax], [ymin, ymax]]`，取值同投影的 `bounds` |
+| `point_size` | 默认点大小（数据坐标下的直径）。没有给时由写入器算：最多取 2,000 个均匀分布的点，找各自最近邻的距离，取中位数的 0.8 倍 |
 | `images` | 图片数组，见下 |
 | `boundaries`、`molecules` | 资源或 `null` |
-| `presets` | 作者预设的变换（旋转、翻转、ROI） |
+| `presets` | 作者预设的变换，没有则为 `null`；键固定顺序：`rotation_degrees`（数）、`flip_x`、`flip_y`（逻辑）。ROI 在图片的 `roi` 里 |
+
+清单顶层 `spatial` 是 `{sections, sample_column, roi_column}`：后两个是声明哪一列元数据是 Sample、哪一列是 ROI（分类列，可为 `null`），由 `w$set_spatial()` 设；没有 section 时 `spatial` 为 `null`。
+
+**一个 section 的细胞是整个数据集的子集**，一个细胞可以属于多个 section。`rows` 是写入器收到的细胞名或 1 起的行号，写成 0 起、升序、无重复的 u32，坐标按行号顺序重排。`expr` 写成特征空间的名字，`finalize()` 时换成它的 `expr_id`（没给就用第一个特征空间，没有特征空间则为 `null`；名字不存在报错）。坐标必须有限（没有位置的细胞不放进 section）。`y_axis = "up"` 表示源坐标 y 向上（旧代码的 `pixels_y_negated` 就是这一类），写入时取反成 y 向下。
 
 **坐标系**：写入器必须把所有 section 规范成同一种坐标系：x 向右、y 向下、单位是该 section 第 0 层图片的像素（没有图片时是源数据的坐标）。现有代码里的"y 取反"等约定（`R/spatial_image_frame.R:19-47`）在写入时一次性处理掉，Viewer 里不得再有坐标翻转的逻辑。
 
@@ -525,8 +529,9 @@ w$add_projection(name, coords, axes = NULL)
 w$write_expression(source, gene_names, name = "RNA", assay = NULL, layer = NULL,
                    group_columns = NULL)              # 见第 6.3 节
 w$add_gene_lists(lists)
-w$add_section(name, rows, xy, expr = "RNA", images = list(), boundaries = NULL,
-              molecules = NULL, presets = NULL, point_size = NULL)
+w$add_section(name, rows, xy, expr = NULL, y_axis = "down", images = list(),
+              boundaries = NULL, molecules = NULL, presets = NULL, point_size = NULL)
+w$set_spatial(sample_column = NULL, roi_column = NULL)
 w$add_trajectory(method, name, ...)
 w$add_immune(...); w$add_hla(...); w$add_trekker(...)
 w$add_table(kind, key, data)
