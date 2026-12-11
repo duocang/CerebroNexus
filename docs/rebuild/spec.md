@@ -302,7 +302,7 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
   traj/<tid>/…                     轨迹：rows.u32、xy.f32、pseudotime.f32、state 编码、edges.f32
   immune/<rid>/…                   免疫：按细胞的稀疏列（rows.u32 加编码）
   hla/<cid>/…                      HLA 与 TCR motif 网络：graph.bin、members.bin、nodes.tsv.gz
-  trekker/…                        Trekker 的点、向量场、图片
+  trekker/…                        Trekker：两套坐标、分类、字段、图片、info.json
   tables/<id>.qs2                  只给 R 用的表
 ```
 
@@ -452,7 +452,7 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 | 免疫组库 | 每个受体类型：稀疏列（四种克隆型定义下的克隆编号；克隆大小由浏览器数出，不存）；完整明细表进 `tables/` |
 | HLA 分型 | 表 |
 | TCR motif 网络 | 点是唯一的 CDR3（节点），自带布局坐标；边是 Hamming 距离 1 的两个 CDR3；点属性是文本表 `nodes.tsv.gz` |
-| Trekker | 点集（空间坐标）加第二套坐标（UMAP）、向量场数组、分类列；图片按 4.8 的图片规则 |
+| Trekker | 每个核有物理坐标和 UMAP 坐标两套（过渡视图在浏览器里逐点插值，不存向量场）、细胞类型和 cluster 两列分类、若干连续字段；图片按 4.8 的图片规则 |
 | 树 | 表（`phylo` 对象） |
 
 #### 轨迹（F-14 定稿）
@@ -505,7 +505,18 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 - 记入 `build.json`：`hla_rows_not_in_dataset`（条形码对不上细胞的行数）。
 - 实测：6 万个细胞、2,248 个独立 CDR3 的 TRB 网络，`add_hla()` 5.4 秒（WSL，未调优），`graph.bin` 53 KB、`members.bin` 249 KB、`nodes.tsv.gz` 34 KB。
 
-Trekker 的字段由 F-17 定稿，定稿时必须同步更新本节和清单的 JSON Schema。定稿的原则：浏览器要画的东西用数组，只有 R 统计页读的东西用表。
+#### Trekker（F-17 定稿）
+
+`w$add_trekker(barcodes, xy, umap, cluster, cell_type, fields = NULL, conf = NULL, qc = NULL, meta = NULL, moran = NULL, provenance = NULL, evidence = NULL, examples = NULL, image = NULL, preset = NULL)`。只能调用一次。原则：浏览器要画的东西用数组，要显示的文字和数字放 `trekker/info.json`，图片是文件。旧实现里没有向量场（核对过 TRK-004：过渡视图是两套坐标逐点插值），规格里原来写的"向量场数组"取消。
+
+- **核与坐标**：`barcodes` 是核的条形码，对不上数据集细胞名的核丢掉并记入 `build.json` 的 `trekker_nuclei_not_in_dataset`（全丢则报错）。`xy` 是物理坐标（原样存，不翻转 y），`umap` 是 UMAP 坐标，都是 n×2 的有限数。清单 `trekker` 里：`n`；`rows`（u32，核对应的细胞行号，0 起，按传入顺序）；`xy`、`umap`（f32 `[n,2]`）。
+- **分类**：`cluster` 和 `cell_type` 是每个核一个标签（调用方把"cluster 编号对应类型名表"解掉，对应不上时的按位置回退也在调用方，TRK-006）。各自按元数据分类列的规则写成编码加 levels（`trekker/cluster.u8`、`trekker/type.u8`；levels 按自然序，没有颜色字段）。
+- **字段**（`fields`）：具名列表，每项是数值向量或 `list(values, label, desc, min, max, by_type)`。每项写 `trekker/field.<id>.f32`（f32，缺失为 NaN，**存真实值，不存旧实现里 0 至 255 的量化值**），清单项 `{id, name, label, desc, min, max, by_type, res}`：`min`/`max` 缺省取数据范围，有限值全无时为 `null`；色标上下限用它们（TRK-009）。`by_type` 是该字段按类型的摘要（`type`、`n`、`median`、`dispersed`），原样存。
+- **定位数**（`conf`）：具名列表，每项一个核一个数（`prop_top`、`prop_noise`、`sb_total`、`sb_umi_top`），写进 `trekker/conf.bin`（packed，整数的存 i32，其余 f32）；检查器按行取（TRK-012）。没有则为 `null`。
+- **`trekker/info.json`**：`{meta, qc, moran, provenance}`，写入什么就读出什么。`qc` 是供应商的定位 QC 数字（总核数、各比例、位置个数的分布、挽救数等），`moran` 是上游的 Moran's I 表（`gene`、`I`，按给定顺序，名次就是行号），`provenance` 是 `{label, value}` 的列表，QC 页的"来源"栏逐条显示它。**页面不再写死"Pipeline version: missing"这类演示文案**；供应商的参考线（>95%、>60%、<20% 等）是 Viewer 里的常量，不进数据集。
+- **图片**：`image` 同 `add_section` 的图片（`file`、`label`、`affine`、`roi`），层级写在 `trekker/img/<iid>/l<k>.png|jpg`，`affine` 是图的像素到 `xy` 所在坐标系的变换；旧实现里的"外框 bounds"和"偏移、缩放"由读入的适配器折成 `affine`。`preset` 是 `rotation_degrees`、`flip_x`、`flip_y`（同 4.8）；不透明度不存，页面默认 0.5。没有图片时 `image` 为 `null`。
+- **证据图**：`evidence` 是 `list(barcode, image)` 的列表（缩略图，原始字节、data URI 或文件都可以，必须是 PNG 或 JPEG），写成 `trekker/evidence/<k>.jpg|png`，清单项 `{cell, res}`，`cell` 是核在本表里的行号（0 起）；条形码不在保留的核里的丢掉，记入 `trekker_evidence_not_in_dataset`。`examples`（QC 定位类别的示例图）同理，写到 `trekker/examples/`，清单项 `{class, n, res}`。
+- 实测：旧演示 `demo_trekker.crb`（1,000 个核、3 个字段、50 张证据图、3 张示例图）经 `add_trekker()` 写出后，坐标、证据行号、QC、Moran 条数、文件清单校验都与源一致（`test-cnx-trekker.R` 最后一个用例）。
 
 ### 4.10 页面可见性
 
@@ -591,7 +602,7 @@ w$add_section(name, rows, xy, expr = NULL, y_axis = "down",
               boundaries = NULL, molecules = NULL, presets = NULL, point_size = NULL)
 w$set_spatial(sample_column = NULL, roi_column = NULL)
 w$add_trajectory(method, name, rows, xy, pseudotime, state = NULL, edges = NULL)
-w$add_immune(repertoire); w$add_hla(repertoire, typing, metadata, ...); w$add_trekker(...)
+w$add_immune(repertoire); w$add_hla(repertoire, typing, metadata, ...); w$add_trekker(barcodes, xy, umap, cluster, cell_type, ...)
 w$add_table(kind, key, data)
 w$set_defaults(...)
 fingerprint <- w$finalize()   # 写清单、做 manifest 级校验、原子改名
