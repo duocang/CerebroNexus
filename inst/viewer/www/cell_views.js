@@ -2601,6 +2601,7 @@
       splitRef: !!(own && own._splitRef),
       continuous: mode === GENE_MODE || mode === RGB_MODE || !!fieldForMode(mode),
       groupValues: group && group.values,
+      groupRev: group && group._rev,
       pctMask: panelPctMask(p),
       dissolve: dissolveThresh,
       conf: D.trekker && D.trekker.conf,
@@ -12608,6 +12609,9 @@
         });
       }
       copy(group.values, codes);
+      // Written in place: the shown masks keyed by this array's identity
+      // (shownMaskKey()) were built before these cells had their groups.
+      group._rev = (group._rev || 0) + 1;
     }
     if (field && part.color && field.v) {
       var span = (field.max - field.min) || 1, scale = field.scale || 1000;

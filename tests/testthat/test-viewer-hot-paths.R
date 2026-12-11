@@ -292,6 +292,14 @@ test_that("the split reference panel keeps every cell while legend groups are hi
   )
 })
 
+test_that("a streamed grid batch's groups rebuild the shared shown mask", {
+  expect_node_fixture(
+    "shown-mask-grid-stream.js",
+    viewer_test_path("www", "cell_views.js"),
+    pass = "PASS a streamed batch rebuilds the shared shown mask"
+  )
+})
+
 test_that("recolouring by keys that are the view's cells skips the barcode Map", {
   expect_node_fixture(
     "single-keys-positional.js",
