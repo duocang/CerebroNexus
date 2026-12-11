@@ -369,7 +369,7 @@
   - 产物：`R/eng_source.R`（接口、格式识别、按格式分派）、`R/eng_source_seurat.R`；源可以是文件（rds、qs2）或内存里的对象
   - 验收：对样本数据集，适配器各方法返回的内容与数值参考一致；`probe()` 之外的方法才读入对象
 
-- [x] **E-03 SingleCellExperiment 适配器**（M） `HASH` — `R/eng_source_sce.R`；altExp 作为另一个 assay、特征行 `<实验>:<特征>`；`spatial(split_by)`；与 visium-breast（SpatialExperiment）数值参考一致；Windows R 验证
+- [x] **E-03 SingleCellExperiment 适配器**（M） `6a1ca9232` — `R/eng_source_sce.R`；altExp 作为另一个 assay、特征行 `<实验>:<特征>`；`spatial(split_by)`；与 visium-breast（SpatialExperiment）数值参考一致；Windows R 验证
   - 依赖：E-02
   - 参考：`R/exportFromSCE.R:121`、`R/convertSCEToCerebro.R:467`（附加模态）
   - 验收：与数值参考一致；多模态的特征行按 `<模态>:<特征>` 命名
