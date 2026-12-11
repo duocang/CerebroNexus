@@ -196,7 +196,9 @@ cnx_w_add_section <- function(st) {
     y_axis = c("down", "up"),
     point_size = NULL,
     presets = NULL,
-    images = list()
+    images = list(),
+    boundaries = NULL,
+    molecules = NULL
   ) {
     cnx_guard(st, sprintf("add_section(%s)", deparse(name)), {
       y_axis <- match.arg(y_axis)
@@ -237,6 +239,15 @@ cnx_w_add_section <- function(st) {
       if (!is.null(images$file)) {
         images <- list(images)
       }
+      boundary_entry <- cnx_section_boundaries(
+        st,
+        sid,
+        boundaries,
+        rows,
+        y_axis,
+        name
+      )
+      molecule_entry <- cnx_section_molecules(st, sid, molecules, y_axis, name)
       picture_entries <- unname(lapply(images, function(spec) {
         cnx_section_image(st, sid, spec)
       }))
@@ -263,8 +274,8 @@ cnx_w_add_section <- function(st) {
         bounds = cnx_projection_bounds(xy),
         point_size = signif(cnx_round_f32(point_size), 9),
         images = picture_entries,
-        boundaries = NULL,
-        molecules = NULL,
+        boundaries = boundary_entry,
+        molecules = molecule_entry,
         presets = presets
       )
       sp <- st$parts$spatial %||% list(sections = list())
