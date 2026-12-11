@@ -296,7 +296,7 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
   groupstats/<eid>/<列id>.pct.f32   各基因在各 level 上的表达细胞比例
   spatial/<sid>/rows.u32           本 section 的细胞在全数据集里的行号，升序
   spatial/<sid>/xy.f32             本 section 的坐标，逐点交错
-  spatial/<sid>/img/<iid>/L<k>.<png|jpg>   图片的各个分辨率层
+  spatial/<sid>/img/<iid>/l<k>.<png|jpg>   图片的各个分辨率层
   spatial/<sid>/bounds.bin         细胞边界多边形
   spatial/<sid>/mol.bin            分子点
   traj/<tid>/…                     轨迹：rows.u32、xy.f32、pseudotime.f32、state 编码、edges.f32
@@ -420,12 +420,14 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 |---|---|
 | `id`、`label` | 编号、显示名 |
 | `kind` | 固定 `"rgb"`。字段保留给以后的多通道图像 |
-| `affine` | 6 个数，把第 0 层图片的像素映到 section 坐标 |
+| `affine` | 6 个数 `[a, b, c, d, e, f]`：`x' = a·x + c·y + e`，`y' = b·x + d·y + f`，把第 0 层图片的像素（x 向右、y 向下，像素左上角为整数点）映到 section 坐标；没给时为单位变换 |
 | `levels` | 数组：每层的 `width`、`height`、`res`。第 0 层是原图；之后每层长宽减半，直到长边不超过 512 |
-| `roi` | 作者指定的关注区域，或 `null` |
+| `roi` | 作者指定的关注区域 `[xmin, xmax, ymin, ymax]`（section 坐标），或 `null` |
 
 - 源图片是 PNG 或 JPEG 时，第 0 层**直接拷贝原文件的字节**，不解码再编码。
-- 第 0 层长边超过 8,192 像素时，写入器把它缩到 8,192 以内并在 `build.json` 里记录（第一版不做瓦片）。
+- 第 0 层长边超过 8,192 像素时，写入器反复减半直到不超过 8,192（所以落在 4,097 到 8,192 之间），第 0 层不再是原文件；`affine` 的前四个数乘以 2^减半次数（第 0 层的一个像素是原图的 2^k 个像素），并在 `build.json` 的 `image_downscaled` 里记录原尺寸和减半次数（第一版不做瓦片）。
+- 减半：每个新像素是它盖住的 2×2 个像素各通道的四舍五入平均；边长是奇数时重复最后一行或一列，图片范围不变，所以新边长是原边长除以 2 向上取整。
+- 图片用 R 的 native 光栅（每像素一个整数）处理，内存是普通数值数组的四分之一；PNG 的 alpha 通道保留，JPEG 重新编码质量 0.9。同一个 section 里图片的 `label` 不能重复，`id` 在 section 内从 `000` 起。
 - 缩小的层用 `png` 或 `jpeg` 包生成（两者在 Suggests 里），格式与原图相同。
 
 **边界** `bounds.bin`：三个数组首尾相接：每个多边形所属细胞的行号（u32）、每个多边形的顶点起止（u32，长度为多边形数加 1）、顶点坐标（f32，逐点交错）。数组长度写在清单里。
@@ -529,7 +531,8 @@ w$add_projection(name, coords, axes = NULL)
 w$write_expression(source, gene_names, name = "RNA", assay = NULL, layer = NULL,
                    group_columns = NULL)              # 见第 6.3 节
 w$add_gene_lists(lists)
-w$add_section(name, rows, xy, expr = NULL, y_axis = "down", images = list(),
+w$add_section(name, rows, xy, expr = NULL, y_axis = "down",
+              images = list(list(file, label, affine, roi)),
               boundaries = NULL, molecules = NULL, presets = NULL, point_size = NULL)
 w$set_spatial(sample_column = NULL, roi_column = NULL)
 w$add_trajectory(method, name, ...)

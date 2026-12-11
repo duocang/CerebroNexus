@@ -202,12 +202,6 @@ cnx_w_add_section <- function(st) {
       y_axis <- match.arg(y_axis)
       cnx_claim_name(st, "section", name)
       sid <- cnx_next_id(st, "section")
-      if (length(images)) {
-        cnx_abort(
-          "section images are not written yet",
-          class = "cnx_not_implemented"
-        )
-      }
       if (
         !is.null(expr) &&
           (!is.character(expr) || length(expr) != 1L || is.na(expr))
@@ -240,6 +234,12 @@ cnx_w_add_section <- function(st) {
         )
       }
       presets <- cnx_section_presets(presets, name)
+      if (!is.null(images$file)) {
+        images <- list(images)
+      }
+      picture_entries <- unname(lapply(images, function(spec) {
+        cnx_section_image(st, sid, spec)
+      }))
       rows_res <- cnx_write_array(
         st$tmp,
         sprintf("spatial/%s/rows.u32", sid),
@@ -262,7 +262,7 @@ cnx_w_add_section <- function(st) {
         xy = xy_res,
         bounds = cnx_projection_bounds(xy),
         point_size = signif(cnx_round_f32(point_size), 9),
-        images = list(),
+        images = picture_entries,
         boundaries = NULL,
         molecules = NULL,
         presets = presets
