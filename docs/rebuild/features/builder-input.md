@@ -286,3 +286,220 @@
 - **BI-N01 确认一条提醒**：用户点"知道了"，把该提醒的编号记进 `d.acknowledged`。编号对应的事实变了（例如物种由识别不出变成识别出，又变回去），它重新出现。配方路径：`d.acknowledged`。
 
 ---
+
+## 3. 检查与问题清单
+
+问题列表是**持续校验**的结果（规格第 6.11 节）：每次编辑后重算，每条有稳定编号、级别、指向的数据集与字段。下表的"旧来源"列出旧实现里对应的检查（用函数名或旧诊断码），"处置"说明新设计里怎么办。**阻塞**条目只要存在，"构建"就不可用；**提醒**可由用户确认（BI-N01）。
+
+### 3.1 源与读入（S）
+
+| 编号 | 触发 | 级别 | 指向字段 | 旧来源 | 处置 |
+|---|---|---|---|---|---|
+| BI-S01 | 文件格式不认识（BI-F02） | 阻塞 | `source` | `builder_sniff_format` / `builder_match_format` | 阻塞，附转换办法 |
+| BI-S02 | 文件不存在、是目录、不可读 | 阻塞 | `source.path` | `builder_validate_source_file` | 阻塞 |
+| BI-S03 | 文件为空（0 字节）或被截断 | 阻塞 | `source.path` | 同上；读取错误里的 "error reading from connection" | 阻塞；说明可能是上传或拷贝没完成 |
+| BI-S04 | 读这个格式需要的包没装（`qs2`、`rhdf5`、`arrow`、`readxl`） | 阻塞 | `source` | `builder_require_reader` | 阻塞，说出包名与安装办法 |
+| BI-S05 | 文件里不是单个 Seurat/SingleCellExperiment 对象（对象列表、其他类型） | 阻塞 | `source` | 读入错误 | 阻塞（BI-F03） |
+| BI-S06 | 源文件自读入后变了（身份对不上） | 提醒（不进构建，状态"需要重新读入"） | `source.identity` | 无（旧实现把对象载入内存，没有这个问题） | 新增；规格决定 18 |
+| BI-S07 | 源文件找不到（Project 移动后） | 阻塞 | `source.path` | 无 | 新增；用户重新指向（BI-F16） |
+| BI-S08 | 数据集名为空，或与另一个数据集同名（忽略大小写和首尾空格） | 阻塞 | `name` | `builder_dataset_name_problem`、`invalid_dataset_name`、`duplicate_dataset_id` | 合并成一条：名字问题 |
+| BI-S09 | 数据集个数为 0 | 阻塞 | `datasets` | 旧 `builder_collect_checks` 的"没有数据集" | 阻塞 |
+| BI-S10 | 一个文件读入后细胞数为 0 | 阻塞 | `source` | 旧：`inspect` 时的 `ncol == 0` | 阻塞 |
+
+### 3.2 核心（C）
+
+| 编号 | 触发 | 级别 | 指向字段 | 旧来源 | 处置 |
+|---|---|---|---|---|---|
+| BI-C01 | 细胞名缺失、含空值、重复 | 阻塞 | 细胞身份 | 旧：核心条目 `dataset_identity` | 阻塞（规格第 6.6 节：多个数据集间不要求细胞名唯一，只在一个数据集内） |
+| BI-C02 | 没有可用表达矩阵（assay/layer 都没有） | 阻塞 | `expression` | 旧核心条目 `expression`；`missing_core_selection` | 阻塞 |
+| BI-C03 | 所选 assay 已不存在于源里 | 阻塞 | `expression.assay` | 旧 `missing_core_selection` | 只在源改变后才会发生；编辑时不可能选错 |
+| BI-C04 | 所选 layer 不在候选里（BI-E02） | 阻塞 | `expression.layer` | 旧 `missing_layer` | 阻塞 |
+| BI-C05 | 表达矩阵不是有限数值（含 NaN/Inf）、特征名重复或为空 | 阻塞 | `expression` | 旧：导出时的矩阵检查 | 阻塞；重复基因名的处理规则由 B-xx/E-xx 定，见规格缺口 G-12 |
+| BI-C06 | 物种未识别（BI-E03），且勾选了依赖物种的分析 | 阻塞 | `organism` | 旧：分析准备度 `needs_organism` | 阻塞，仅当依赖项被勾选 |
+| BI-C07 | 物种未识别，没有勾选依赖项 | 提醒 | `organism` | 无 | 新增（规格第 6.11 节：识别不出不阻塞） |
+| BI-C08 | 有名为 `cell_barcode` 的元数据列 | **删除** | — | `builder_reserved_metadata`（`cell_barcode_source`） | 新格式里细胞名独立存放，不占列名 |
+| BI-C09 | UMI 或基因数列候选存在但用户没选（BI-E04） | 提醒 | `meta.roles` | 旧 `missing_qc_selection` | 旧版是阻塞；新版只是少了质控图的输入，降级成提醒——**这是个改变**，见规格缺口 G-11 |
+
+### 3.3 元数据与分组（M）
+
+| 编号 | 触发 | 级别 | 旧来源 | 处置 |
+|---|---|---|---|---|
+| BI-M03 | 没有选任何分组变量 | 阻塞 | 旧核心条目 `groups` | 阻塞 |
+| BI-M05 | 被引用的列被排除（分组、默认着色、细胞周期、质控列） | 阻塞 | 旧 `.builder_metadata_required_columns` 与 `unsupported_required`、`invalid_included_groups` | 新设计里配方只记"排除"和"选中"两份清单，冲突在编辑时就拒绝；留作兜底的阻塞（比如源变了） |
+| BI-M06 | 列重命名后重名或为空 | 阻塞 | 无 | 新增 |
+| BI-M07 | 候选分组为空（没有任何列满足 BI-M01 的条件） | 阻塞 | 旧 `missing_core_selection` | 阻塞；说明这个数据集不能做分组，给出原因汇总 |
+| BI-M11 | 分组列里有 level 个数 > 100 的列被用户强行选中 | **删除** | — | 候选条件已限制，用户选不出来 |
+| BI-M12 | 元数据列不能写成 CNX（列表列、数据框列） | 说明（自动排除，不是问题） | `unsupported_metadata` | 说明；只有被依赖时才升级成 BI-M05 |
+| BI-M13 | 颜色值不合法 | 阻塞（编辑时拒绝，不会进配方） | `builder_normalize_color_overrides` | 编辑时拒绝 |
+| BI-M14 | 自带分组颜色不完整或有非法值 | 说明（该分组改用所选色板） | `builder_profile_group_colors` | 说明 |
+
+### 3.4 投影（J）
+
+| 编号 | 触发 | 级别 | 旧来源 | 处置 |
+|---|---|---|---|---|
+| BI-J04 | 只剩一个 PCA 投影（作后备） | 提醒 | 旧：`builder_recommend_projections` 的 fallback | 提醒 |
+| BI-J05 | 没有任何可用投影 | 提醒（数据集不带投影；Projection 页不出现） | 旧核心条目 `projection` 是**阻塞** | **改变**：见规格缺口 G-13（是否允许没有投影的数据集） |
+| BI-J06 | 默认投影不在保留的投影里（用户把默认投影排除了） | 阻塞（编辑时由控件避免，兜底） | `invalid_default_projection`、`invalid_initial_projection(s)` | 状态一致性由构造保证；兜底保留 |
+| BI-J07 | 某投影坐标含非有限值 | 说明（该投影不可选，原因写明） | 旧"不是完整的二维 Viewer 投影" | 说明 |
+
+### 3.5 空间与 Trekker（P）
+
+| 编号 | 触发 | 级别 | 旧来源 | 处置 |
+|---|---|---|---|---|
+| BI-P02 | section 无效（坐标含非有限值、细胞名与数据集无交集、同一 section 内细胞名重复等） | 阻塞（该 section 不可用；用户可选 BI-P01 的"不要空间内容"） | 旧诊断码：`non_finite_coordinates`、`no_canonical_barcode_overlap`、`duplicate_barcodes`、`missing_coordinates`、`empty_section` 等（`spatial_section_diagnostics`） | 阻塞 |
+| BI-P11 | 细胞坐标落在图片范围之外（对齐后） | 阻塞 | `spatial_alignment_outside` | 阻塞，说明哪个 section、多少细胞 |
+| BI-P12 | 同一 section 内图片标签重名、为空 | 阻塞 | `duplicate_spatial_image_label` | 阻塞 |
+| BI-P13 | 图片读不了（BI-X03 的各类原因） | 阻塞 | `invalid_external_spatial_image` 等 | 阻塞；旧版对"文件内容与记录的 md5 不符"也报错：新设计用身份核对取代（BI-S06） |
+| BI-P14 | 对齐参数非法（缩放、点大小 ≤ 0，不透明度越界，数值非有限） | 阻塞（编辑时拒绝，兜底） | `builder_spatial_alignment_validation` | 编辑时拒绝 |
+| BI-P15 | 变换/ROI 指向不存在的 section，或同名 | 阻塞 | `.spx_coordinate_transform_spec_normalize` 错误 | 编辑时拒绝 |
+| BI-P16 | 外置图片或 ROI 设置要求"必须在 App 里打开" | **删除** | `external_images_require_app`、`spatial_roi_settings_require_app` | 新格式没有"外置图片"概念，全部是 CNX 里的文件 |
+| BI-P17 | 图片过大（长边 > 8,192）被写入器缩小 | 说明（写入器行为，记进构建报告） | 旧：图片字节/像素上限选项 | 说明；不再有"超限拒绝"（规格第 4.8 节） |
+| BI-P20 | Trekker 内容缺必要部分（坐标、图、细胞对应）、条形码在数据集外 | 阻塞（处置可改为 `filtered`/`stored_only`） | 旧 Trekker 诊断（`missing_required_columns`、`barcodes_outside_dataset`、……） | 阻塞 |
+
+### 3.6 免疫与 HLA（I）
+
+| 编号 | 触发 | 级别 | 旧来源 | 处置 |
+|---|---|---|---|---|
+| BI-I02 | 免疫组库有多个候选来源，等价性没核实或有分歧 | 阻塞（用户必须选来源，BI-I01） | 旧：`immune_sources` 的 `divergent`/`unverified_equivalence` 状态 | 阻塞 |
+| BI-I03 | 所选来源无效（缺必需列、条形码在数据集外、无任何有效克隆型） | 阻塞（可改为 `filtered`/`stored_only`） | 旧诊断：`missing_required_columns`、`barcodes_outside_dataset`、`no_valid_*` | 阻塞 |
+| BI-I20 | HLA 分型缺必需列、条形码在数据集外，或没有任何有效等位基因（`no_valid_alleles`） | 阻塞（可改为 `filtered`/`stored_only`） | 旧 HLA 诊断 | 阻塞 |
+| BI-I21 | 样本数不足（<2）使 Compare/SizeDist 子页不可用 | 说明（子页自动不显示） | 旧 `immune_repertoire_tabs` 的 `min_samples` | 说明 |
+| BI-I22 | 一部分细胞没有 TCR/BCR 信息 | 说明（只在 Immune repertoire 页上标明覆盖率） | 无 | 新增，数字由 `pages` 之外的 `build.json` 里的统计给 |
+
+### 3.7 轨迹与表内容（T）
+
+| 编号 | 触发 | 级别 | 旧来源 | 处置 |
+|---|---|---|---|---|
+| BI-T10 | 轨迹方法不受支持（不是 `monocle2`） | 说明（不进可选列表） | `builder_trajectory_options` | 说明 |
+| BI-T11 | 轨迹未通过校验（细胞对不上、缺坐标等） | 说明（不进可选列表，写明原因） | `trajectory` 校验 | 说明；若是用户唯一想要的则用 `stored_only` |
+| BI-T12 | 表内容（marker 基因、最高表达、通路、基因列表、附加表）格式不合要求 | 阻塞（可改为 `filtered`/`stored_only`） | 旧：各内容的 `status = blocking` | 阻塞 |
+
+### 3.8 分析（A）
+
+| 编号 | 触发 | 级别 | 旧来源 | 处置 |
+|---|---|---|---|---|
+| BI-A10 | 勾选的分析依赖项不满足（物种、counts layer、先选 marker） | 阻塞（编辑时由控件避免：说明原因，不让勾） | 旧：分析的 `ready`/`reason` | 编辑时不可勾；兜底阻塞 |
+| BI-A11 | 分析失败（例如 Enrichr 网络错误） | 阻塞，错误全文可看；用户可重试或取消勾选 | 旧：构建时失败 | **改变**：分析在数据集页面上就开始算，失败即时可见 |
+| BI-A12 | 同一类内容既选"保留源里的"又选"生成" | **删除**（配方里一类内容只有一个处置，不可能冲突） | `analysis_disposition_conflict` | 删除 |
+
+### 3.9 已有 marker 导入（K）
+
+旧诊断码原样映射到新编号，**文本由 B 组决定**；能力是下面这些条件各自能被指出。
+
+| 编号 | 旧诊断码 | 级别 |
+|---|---|---|
+| BI-K10 | `empty_table`（表为空） | 阻塞（该来源不可用） |
+| BI-K11 | `too_many_rows`（> 1,000,000 行）、`file_too_large`（> 100 MiB） | 阻塞（该来源不可用） |
+| BI-K12 | `unreadable_table`、`unreadable_workbook`、`unreadable_sheet`、`unsupported_format`、`readxl_missing` | 阻塞（该来源不可用） |
+| BI-K13 | `missing_cluster`（来源没映射到 level）、`unknown_cluster`（level 不在分组里）、`unresolved_sources` | 阻塞 |
+| BI-K14 | `missing_cluster_column`（多 level 来源缺 level 列）、`mismatched_columns`（来源列名集合不一致） | 阻塞 |
+| BI-K15 | `missing_method`、`duplicate_method`（方法名为空/重名） | 阻塞 |
+| BI-K16 | `missing_group`（没选分组变量或不在数据集的分组里） | 阻塞 |
+| BI-K17 | `missing_sources`（方法下没有来源） | 阻塞 |
+| BI-K18 | `duplicate_cluster_assignment`（两个来源映射到同一 level） | 阻塞 |
+| BI-K19 | 警告 "No imported rows for: …"（分组里有 level 在导入里没有行） | 提醒 |
+
+### 3.10 附加表与图片（X）
+
+| 编号 | 触发 | 级别 | 旧来源 | 处置 |
+|---|---|---|---|---|
+| BI-X03 | 图片不可用：格式不是 PNG/JPEG、扩展名与内容不符、被截断、不能解码、尺寸超出解码上限 | 阻塞 | `builder_validate_image`、`builder_image_info`；TIFF/OME-TIFF 被明确拒绝 | 阻塞，TIFF 的提示附转换办法 |
+| BI-X04 | 表文件不可读（空表、未闭合引号、不支持的格式、没装 `readxl`） | 阻塞（该表不可用） | `builder_read_table` 的各错误 | 阻塞 |
+| BI-X05 | 表重名（同一数据集内显示名） | 阻塞 → 改为自动加后缀（见 BI-X01），不再是问题 | 旧：`.builder_unique_table_name` | 自动处理，不作问题 |
+
+**问题数合计**：本节共 **66** 条（含"删除"和"说明"类），其中阻塞或提醒进问题列表的约 **50** 条；其余是"说明"（在字段旁写明）和"删除"（新设计里不存在）。
+
+---
+
+## 4. 不要的项（旧 Builder 里有、新设计不保留）
+
+每条给出旧位置、去掉的理由，并说明引用了哪一条规格决定。**不要**不等于"悄悄丢"：下面每条都对应用户可见的行为变化，需要写进发行说明。
+
+| # | 旧功能 | 理由 |
+|---|---|---|
+| 1 | "保留元数据列"开关与"敏感列"标记（`include`、`attention`、`sensitive` 的推荐逻辑） | 旧代码里推荐函数的最后一个代码块把所有原子列一律设为保留，开关实际无效。新设计就是"全保留，用户可排除"（BI-M04） |
+| 2 | `expression_backend`（`embedded`/`h5`）、256 MB 阈值、"数据库式"选择 | CNX 只有一种表达存法（规格第 4.3 节） |
+| 3 | `spatial_image_storage`（外置/嵌入） | CNX 里图片就是文件（规格第 4.8 节）；BI-P16 同删 |
+| 4 | `.qs` 格式 | `qs` 包已退出 CRAN，只有 `qs2`（BI-F07）；旧文件用户自己转 |
+| 5 | h5ad ≥ 1 GiB 的"只读元数据"档、流式的四项前提条件、超大阻塞 | 新架构读入就是 `probe` + `ingest`（BI-F08） |
+| 6 | `nomenclature`（基因命名规范字段）及 `invalid_nomenclature` | 在 Viewer 里没有使用 |
+| 7 | `snapshot`、`closure_bytes`（把源对象打包进 Project 的机制） | 规格第 6.8 节：不转 Seurat、不快照；Project 只存配方和缓存 |
+| 8 | Review（审阅）阶段、`check` 标记、各阶段的"可前进"闸门 | 规格第 6.11 节：单一工作区，无闸门 |
+| 9 | Project 的"检查身份"（`check_identity`，比较"已审阅的状态"与"当前状态"） | 同上；新设计的问题列表是实时的，无"过期"概念 |
+| 10 | 旧别名 `groups`/`reductions` 与 `included_groups`/`included_projections`，schema 升级代码，`artifact_ready` 载入状态 | 不兼容旧 Project（规格第 3.2 节、不兼容规则） |
+| 11 | `NN-name-id.crb` 的文件命名 | 输出是 `<name>.cnx/`，目录名由用户定 |
+| 12 | 图片字节/像素上限选项（`cerebro.builder.image_max_bytes` 等） | 规格第 4.8 节：写入器按长边缩放，不再拒绝 |
+| 13 | 预览抽样（1000 个/5000 个细胞）用于旧预览 | 新 Viewer 不再有这种预览；Builder 里的预览是真 Viewer（B-xx）；抽样阈值若仍需要见规格缺口 G-10 |
+| 14 | `suggested_dir`（上次输出目录的推荐值） | 与 BI-F10 到 F12 一起由 B 组决定；不是输入能力 |
+| 15 | 状态一致性错误码（`invalid_included_groups`、`invalid_included_projections`、`invalid_default_group`、`invalid_default_projection`、`invalid_initial_projection(s)`） | 配方只记"排除"和"默认"，冲突在编辑时拒绝；留一条兜底（BI-J06、BI-M05） |
+| 16 | `builder_reserved_metadata`（`cell_barcode` 列名占用） | BI-C08 |
+| 17 | `external_images_require_app`、`spatial_roi_settings_require_app` | BI-P16 |
+| 18 | `analysis_disposition_conflict` | BI-A12 |
+| 19 | 示例数据中"不随包发布者下载到哪里"的多套路径 | 统一进用户缓存目录（规格第 6.13 节） |
+
+---
+
+## 5. 默认值的核对方式（每个样例数据集）
+
+默认值规则（第 2 节）要能**不运行旧 Builder** 就核对：写成一个纯函数 `eng_default_recipe(staging_manifest)`（由 E 组实现），输入是暂存清单，输出是配方；单元测试把它与 `tests/reference/defaults/<数据集>.json` 比较，后者由 S-07 选定的数据集用**官方 reader 读出的真实对象**生成（反馈：Builder 输入必须是真实对象），再用人眼核对一遍后入库。
+
+下表是**待填**的核对表，列对应 BI-D01、E01–E04、M01–M02、M08–M09、J01–J02、L03（数据集规格在 S-07 的 `datasets.md` 里确认，此处不填数字）：
+
+| 数据集 | 名字 | assay / layer | 物种 | UMI 列 / 基因数列 | 分组（选中 → 主分组） | 投影（保留 → 默认） | 细胞周期列 | 色板 | 投影页细胞比例 | 空间 section 数 | 专科内容 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1m | | | | | | | | | | | |
+| ren | | | | | | | | | | | |
+| tcell | | | | | | | | | | | |
+| allen | | | | | | | | | | | |
+| cosmx | | | | | | | | | | | |
+| eae | | | | | | | | | | | |
+| ms | | | | | | | | | | | |
+| xenium-prime | | | | | | | | | | | |
+| visium-dlpfc | | | | | | | | | | | |
+| visium-mouse_brain | | | | | | | | | | | |
+| visium-breast | | | | | | | | | | | |
+| visium-prostate | | | | | | | | | | | |
+
+核对规则：
+
+1. 表里每个数字由测试从参考文件读出，不手抄；文档里只留表头。
+2. 默认值有变动（比如把 BI-C09 改为提醒）时，**先改本文，再改测试**，在同一提交里。
+3. 测试覆盖"边界"数据集：无投影（BI-J05）、只有 PCA（BI-J04）、没识别出物种（BI-C07）、有多个免疫来源（BI-I02）、有 Visium 图（BI-P03）、v5 分层 layer（BI-E02）。这些是**构造出来的小对象**，不依赖大数据，可进单元测试；12 个样例数据集用于 E2E 与性能。
+
+---
+
+## 6. 规格缺口（本文发现、规格第 6.5 节配方里没有或不明确的）
+
+编号 G-xx。每条写明本文如何暂行处理、需要谁定。**不自行改规格**（规格第 14 节"改判"规则）；这些是规格里**缺项**，不是推翻决定，由主会话在 S-19 合并后决定是否补进规格第 6.5 节。
+
+| 编号 | 缺什么 | 暂行写法（上文用＊标出） |
+|---|---|---|
+| G-01 | 调色板、各 level 颜色覆盖、重命名列、细胞周期列在配方里的路径。规格第 6.5 节只有 `meta.{groups,main_group,exclude,roles}` | `d.meta.palette`、`d.meta.colors`、`d.meta.rename`、`d.meta.cell_cycle` |
+| G-02 | 投影的"保留/默认/初始显示"。规格只有 `projections.exclude/default` | 加 `d.projections.initial` |
+| G-03 | 轨迹的保留与默认 | `d.trajectories.{exclude,default}` |
+| G-04 | 专科内容的来源选择与处置（`preserved`/`generated`/`converted`/`attached`/`filtered`/`stored_only`）、免疫/HLA 的来源选择 | `d.content.dispositions`、`d.content.sources.*` |
+| G-05 | `analyses.markers` 除 `none` 之外的取值（`compute`、`import`）与导入的字段 | 见 BI-K 表 |
+| G-06 | `analyses.pathways`、`analyses.percent_mt_ribo`、`analyses.most_expressed` 的字段名 | 暂用这三个名字 |
+| G-07 | 空间：`{}` 占位。需要 section 子集、图片（文件/标签/范围方式/对齐）、变换、点外观、ROI、显示比例 | `d.spatial.{sections,images,transform,point,roi,percentage_cells}` |
+| G-08 | `attachments.tables`、`attachments.images` 的条目形状 | `tables: [{file, sheet, name}]` |
+| G-09 | `appearance` 里的字段与清单 `defaults` 的对应关系：显示默认（BI-L05）、免疫子页、点大小/透明度是否都进清单 | `d.appearance.{point_size,point_opacity,percentage_cells,display,immune_tabs}` |
+| G-10 | 新 Viewer 是否仍按"显示比例"抽样（旧 `overview_percentage_cells_to_show`） | 暂记，由 V 组定；若不抽样则 BI-L03、L04 删除 |
+| G-11 | 缺质控列是阻塞还是提醒（BI-C09 旧为阻塞） | 暂定提醒；`meta.roles` 里 nUMI/nGene 放哪 |
+| G-12 | 特征名重复、特征名为空、Ensembl 版本后缀等的处理（旧实现靠源对象自己保证唯一） | 暂不规定，E 组定 |
+| G-13 | 无投影的数据集是否允许（旧为阻塞） | BI-J05 暂记提醒 |
+| G-14 | `source.kind` 的取值与字段：`file`、`upload`、`example`，`identity` 的形状 | 如 BI-F10 至 F12 |
+| G-15 | 问题编号与 `acknowledged` 标记的方案：编号是否带参数（如 `BI-C07:<数据集>`）、提醒的"依据的事实"如何识别以便它重新出现 | 暂用裸编号；E 组定 |
+| G-16 | `cell_barcode` 保留名是否取消（BI-C08） | 暂按取消 |
+| G-17 | 读取范围限制（服务器路径浏览的根目录）是否进规格第 6.13 节"写出只发生在三处"那一类 | B-05 定 |
+| G-18 | `meta.roles` 的取值范围：除了 nUMI、nGene，还有没有别的角色（如样本列、批次列） | 暂定只有这两个 |
+
+---
+
+## 7. 条目统计
+
+- 能力条目：BI-F（格式与输入方式）约 14 条；BI-D/E/M/J/A/P/T/I/K/X/L/N 各域 约 80 条，合计 **约 94 条**。
+- 检查与问题条目：**66 条**（第 3 节）。
+- 不要的项：**19 条**（第 4 节）。
+- 规格缺口：**18 条**（第 6 节）。
+
+> 条目数是按表行数点的，不是凭印象；见提交说明。
