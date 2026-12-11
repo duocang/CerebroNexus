@@ -6682,6 +6682,9 @@
     if (!cardOpen() || !D || (cardRequest && cardRequest.sent)) return;
     var cell = Array.isArray(D.cells) && D.cells[cardCell];
     if (cell == null) { requestSingleAux(); return; }
+    // A grid's name still on its way (fetchDeferredFrameCellNames() asks
+    // again once it is in): the server answers no request for ''.
+    if (cell === '') return;
     var request = cardRequest = {
       request_id: ++cardRequestSerial, cell: String(cell), client_index: cardCell,
       view_id: singleActive || 'linked', dataset_context: D.dataset_context, sent: true
@@ -11231,6 +11234,8 @@
         }
       }
       singleIndexMap = null;
+      // A Details card opened before the names came asked for nothing.
+      if (singleActive === id && cardOpen()) requestCardMetadata();
     }).catch(function () {
       if (!current()) return;
       cellNamesResourceFailed(id, resource);

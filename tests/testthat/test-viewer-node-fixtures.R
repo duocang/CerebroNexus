@@ -135,6 +135,14 @@ test_that("a selection made before a grid's cell names arrive is kept by row", {
   )
 })
 
+test_that("a Details card opened before a grid's cell names asks once they arrive", {
+  expect_node_fixture(
+    "card-pending-cell-name.js",
+    viewer_test_path("www", "cell_views.js"),
+    pass = "PASS a Details card opened before the cell names asks once they arrive"
+  )
+})
+
 test_that("a page whose WebGPU gave no adapter says so", {
   expect_node_fixture(
     "webgpu-adapter-missing.js",
