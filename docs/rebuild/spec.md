@@ -970,10 +970,11 @@ buildCerebro(recipe, cache = NULL, workers = 1L, progress = interactive())
 
 ### 7.2 数据服务
 
-1. **提供目录**：把每个可用数据集的目录和派生量缓存目录注册成 httpuv 静态路径。响应头：`Cache-Control: public, max-age=31536000, immutable`（登录模式下用 `private`）；不压缩。机制参照 `inst/viewer/core/shared_resources.R:93-110` 和 `inst/viewer/core/early_server.R:107-114`。
+1. **提供目录**：把每个可用数据集的目录和派生量缓存目录注册成 httpuv 静态路径。响应头：`Cache-Control: public, max-age=31536000, immutable`（登录模式下用 `private`）；`Content-Encoding: identity`（S-12 实测：httpuv 默认会对静态文件再做 gzip，10 MB 不可压缩数据冷请求中位数 327 ms，声明 identity 后是 51 ms；`.gz` 资源由浏览器端自己解压，也可以改为声明 `gzip` 让浏览器解压，已验证可用，二选一，默认前者）。机制参照 `inst/viewer/core/shared_resources.R:93-110` 和 `inst/viewer/core/early_server.R:107-114`。
 2. **告知浏览器**：
    - 无登录：数据集列表直接写进页面 HTML（一段内联的 JSON），并为默认数据集的清单加 `<link rel="preload">`。浏览器不等 websocket 就开始取数。
    - 有登录：会话建立后经 `cnx_datasets` 消息下发，静态路径的前缀里带一段会话令牌，会话结束时注销。
+   实现要点（S-12 踩到的）：`removeStaticPath()` 的参数必须带前导斜杠（`"/s-xxx"`），不带时静默无效，所以注销后要有测试断言该前缀返回 404；`onStart` 里取不到 server 对象，用 `later::later(f, 0)` 到下一轮事件循环再加响应头。已验证：路径穿越返回 400，Range 请求返回 200 和完整文件，`If-Modified-Since` 返回 304，没有 ETag。
 3. **算派生量**：见第 9.3 节。请求进队列，每个事件循环回合只处理一个，同一个 key 只算一次。
 
 ### 7.3 统计页模块
@@ -994,7 +995,7 @@ buildCerebro(recipe, cache = NULL, workers = 1L, progress = interactive())
 |---|---|
 | 本地 `launchCerebro()` | 无登录；可带一次性网址令牌（现有 `R/viewer_access.R` 的功能保留） |
 | `createShinyApp(auth=)` | 继续用 shinymanager |
-| Shiny Server、Posit Connect、shinyapps.io | websocket 上只有 JSON；静态路径在这些环境下是否可用，由 TODO 的 S-12 验证。不可用时的后备方案是经 R 的处理函数发文件（占主线程），只在验证失败时实现 |
+| Shiny Server、Posit Connect、shinyapps.io | websocket 上只有 JSON；静态路径在本地（Windows R 4.6.1、Shiny 1.15.0、httpuv 1.6.17）已验证可用，包括自定义响应头、10 MB 文件、带令牌前缀的动态注册和注销；**托管环境（Shiny Server、Posit Connect、shinyapps.io）全部未测**，网页文档没有写静态路径是否可用，移交 TODO 的 A-02 用真实部署验证。不可用时的后备方案是经 R 的处理函数发文件（占主线程，估计 M 级工作量），只在验证失败时实现 |
 
 ---
 
@@ -1102,10 +1103,12 @@ type ViewState = {
 | 情况 | 行为 |
 |---|---|
 | 有集显或独显 | 正常 |
-| 浏览器用 CPU 模拟 WebGL2 | 同一套代码；检测到后自动限制同时画的点数并提示 |
+| 浏览器用 CPU 模拟 WebGL2 | 同一套代码；检测到后自动限制同时画的点数并提示。检测规则：`failIfMajorPerformanceCaveat` 建不出上下文，**或**渲染器名匹配 `SwiftShader|Basic Render Driver|llvmpipe|softpipe|Software|WARP`（S-13 实测只靠前者不够：显式 SwiftShader 和 Firefox 的 WARP 上它都不失败）。点数上限初值 10 万（仅点的绘制，实测 10 万点时 WARP 约 48 帧/秒、SwiftShader 约 77 帧/秒；P-05 用真实页面重测） |
 | 建不出 WebGL2 | 散点页显示说明；统计页照常可用 |
 
 这里的 GPU 指开浏览器的机器，与跑 R 的服务器无关。
+
+S-13 实测（Chrome 158、Edge 158、Firefox 162，RTX 4060 加 Intel UHD 770，100 万点，5 次取中位数；`docs/rebuild/verify-no-gpu.md`）：硬件 2.6 ms；`--disable-gpu` 下 Chrome 和 Edge **仍有 WebGL2**，静默退到 WARP，约 170 ms（5.9 帧/秒）；SwiftShader 92–127 ms；只有显式禁用（`--disable-3d-apis`、`--disable-gpu --disable-software-rasterizer`、Firefox `webgl.disabled`）才建不出 WebGL2。所以"建不出"这一档在真实用户里很少见，"软件渲染"才是常见的差情形。未测：虚拟机、Linux、macOS、有窗口模式；测量时系统负载 25%–88%，软件渲染的数字偏悲观。
 
 ---
 

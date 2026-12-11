@@ -122,13 +122,13 @@
   - 产物：`tools/perf/build/`；`docs/rebuild/baseline-build.md`：四档数据集上导出的耗时、峰值内存、产物总字节数、文件数；Builder 端到端构建一次的耗时
   - 验收：数字与 `NEWS.md` 里记录的同类数字在同一量级，差异有解释
 
-- [ ] **S-12 验证托管环境下的静态路径**（M）
+- [x] **S-12 验证托管环境下的静态路径**（M）— 合并于 `76a18d68e`；本地可用；Shiny Server、Posit Connect、shinyapps.io 全部未测，移交 A-02；`docs/rebuild/verify-static-paths.md`，工具在 `tools/verify/static-paths/`
   - 规格：第 7.4 节
   - 依赖：S-01
   - 产物：一个最小的 Shiny 应用（注册一个 httpuv 静态路径，页面里 `fetch` 一个 10 MB 文件）；`docs/rebuild/verify-static-paths.md`：本地、Shiny Server、Posit Connect 或 shinyapps.io（能拿到哪个测哪个）下的结果，包括自定义响应头是否生效、带会话令牌的前缀能否动态注册和注销
   - 验收：每个环境有"可用 / 不可用 / 未测"的结论；不可用的给出后备方案的工作量
 
-- [ ] **S-13 验证没有图形硬件时的浏览器行为**（S）
+- [x] **S-13 验证没有图形硬件时的浏览器行为**（S）— 合并于 `76a18d68e`；Chrome/Edge/Firefox 实测；`--disable-gpu` 仍有 WebGL2（WARP，约 170 ms/帧）；虚拟机、Linux、macOS 未测；`docs/rebuild/verify-no-gpu.md`，工具在 `tools/verify/webgl/`
   - 规格：第 8.7 节
   - 依赖：无
   - 产物：`docs/rebuild/verify-no-gpu.md`：在虚拟机或关闭硬件加速的浏览器里，Chrome、Edge、Firefox 当前版本能否建出 WebGL2、渲染器名称是什么、画 100 万个点的帧率
