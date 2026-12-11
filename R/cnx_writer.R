@@ -390,11 +390,14 @@ cnx_chunk_resources <- function(dir, manifest) {
     if (length(lines) != e$n_chunks) {
       problems <- c(
         problems,
-        sprintf(
-          "feature space %s lists %d chunks, the manifest says %d",
-          e$id,
-          length(lines),
-          e$n_chunks
+        stats::setNames(
+          sprintf(
+            "feature space %s lists %d chunks, the manifest says %d",
+            e$id,
+            length(lines),
+            e$n_chunks
+          ),
+          list_res$path
         )
       )
       next
@@ -403,7 +406,10 @@ cnx_chunk_resources <- function(dir, manifest) {
     if (!all(ok)) {
       problems <- c(
         problems,
-        sprintf("feature space %s: malformed chunk list", e$id)
+        stats::setNames(
+          sprintf("feature space %s: malformed chunk list", e$id),
+          list_res$path
+        )
       )
       next
     }
@@ -423,55 +429,14 @@ cnx_chunk_resources <- function(dir, manifest) {
 
 # Manifest-level check of a directory (spec 4.13): every listed file is there
 # with the size the manifest gives, and there is no other file. Returns a
-# character vector of problems; empty means fine.
+# character vector of problems; empty means fine. The table with the resource
+# of each problem is cnx_file_problems() in cnx_validate.R.
 cnx_check_files <- function(
   dir,
   manifest,
   extra_ok = c("manifest.json", "build.json", "fragment.json")
 ) {
-  res <- cnx_collect_resources(manifest)
-  problems <- character()
-  chunks <- cnx_chunk_resources(dir, manifest)
-  res <- c(res, chunks$resources)
-  problems <- c(problems, chunks$problems)
-  listed <- vapply(res, function(r) r$path, "")
-  if (anyDuplicated(listed)) {
-    problems <- c(
-      problems,
-      sprintf(
-        "resource listed twice: %s",
-        paste(unique(listed[duplicated(listed)]), collapse = ", ")
-      )
-    )
-  }
-  for (r in res) {
-    f <- file.path(dir, r$path)
-    if (!file.exists(f)) {
-      problems <- c(problems, sprintf("missing: %s", r$path))
-    } else if (file.size(f) != r$bytes) {
-      problems <- c(
-        problems,
-        sprintf(
-          "size differs: %s is %s bytes, manifest says %s",
-          r$path,
-          format(file.size(f)),
-          format(r$bytes)
-        )
-      )
-    }
-  }
-  on_disk <- list.files(dir, recursive = TRUE, all.files = TRUE)
-  extra <- setdiff(on_disk, c(listed, extra_ok))
-  if (length(extra)) {
-    problems <- c(
-      problems,
-      sprintf(
-        "not in the manifest: %s",
-        paste(utils::head(extra, 5), collapse = ", ")
-      )
-    )
-  }
-  problems
+  cnx_file_problems(dir, manifest, extra_ok)$message
 }
 
 cnx_write_build_json <- function(st) {

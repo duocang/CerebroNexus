@@ -558,6 +558,8 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 | `manifest` | 清单可解析、版本正确、每个资源存在且字节数相符、没有多余文件 | Viewer 打开数据集时；Builder 发布前 |
 | `full` | 另外核对每个资源的 MD5，并做语义检查：编码小于 level 数、行号升序且小于细胞数、基因索引与块一致、图片尺寸与声明一致 | 写入器的测试；`validateCerebro(level = "full")`；Builder 可选 |
 
+`validateCerebro()` 返回 `{ok, level, path, problems}`，`problems` 是一张表，每个问题一行：`resource`（问题所在的文件路径）、`check`（类别）、`message`。类别：`manifest`（清单读不了、格式或版本不对，此时只报这一条）、`missing`、`size`、`extra`、`listed-twice`、`chunk-list`（`chunks.txt.gz` 与清单不符）；`full` 级再有 `hash`、`shape`（数组大小与形状不符、长度不等于细胞数）、`codes`（编码不小于 level 数、克隆号越界）、`counts`（清单里的 `counts` 不是编码的计数）、`range`（数值列的 `min`/`max` 不是数据的）、`rows`（行号不升序、重复或出界）、`index`（基因索引与块不符：记录长度、最大值、均值、块号、基因名）、`image`（图片尺寸与清单不符、不是 PNG/JPEG）、`table`（表读不出或行数与清单不符）、`graph`（HLA 网络的边出界、成员起点与成员行号对不上、多边形起点与顶点对不上）、`text`（细胞名重复、level 读不出）。
+
 写入器在写每个资源时登记字节数和 MD5，并分片写出，不在内存里攒出整个资源。R 没有可增量的 MD5，所以 MD5 是资源写完后对刚写出的文件算一遍（文件还在系统缓存里）；F-02 实测：写 1 亿个 f32（381 MB）用 6.2 秒，算它的 MD5 用 0.6 秒，约十分之一，可接受。这是"不得写完再读回来算"的唯一例外；资源之外没有任何第二遍读取。gzip 文件头的操作系统字节固定写 255（未知），同样的输入在 Windows 和 Linux 上写出相同的字节。
 
 ### 4.14 功能清单带来的补充（S-04、S-03，按"最少的状态"定）
