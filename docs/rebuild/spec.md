@@ -937,6 +937,8 @@ src$spatial(); src$trajectories(); src$immune(); src$hla(); src$trekker(); src$e
 | SpatialData | 现有的 `readSpatialDataAsSCE()`，同上 |
 
 - 适配器只负责"把源里的东西取出来"。规范化（缺失值、level 顺序、坐标系、类型）在 CNX 写入器里。
+- 各方法的返回（E-02 定稿，`R/eng_source.R` 顶部有同样的说明）：`probe()` 只看路径（容器种类、字节数、修改时间，不打开对象，坏文件也能 probe）；`format()` 打开源后给出配方里的格式串（`seurat_rds` 等）；`cell_names()` 字符向量；`meta()` 数据框（一行一细胞，行名去掉）；`embeddings()` 以名字为键的矩阵列表，行名是细胞名，可以只覆盖部分细胞；`layers()` 给出每个 assay 的物理层和可以合并出的逻辑层（`counts.1`、`counts.2` 合并成 `counts`）；`expression(assay, layer)` 返回 `dgCMatrix`（基因 × 细胞，列顺序同 `cell_names()`），实际读的层记在属性 `layer`；`spatial()` 返回 section 列表，每个是 `list(name, cells, xy, y_axis, images, boundaries, molecules, from)`，字段就是写入器 `add_section()` 的参数（Visium 的点按"像素行向下"给 `y_axis = "down"`，图片是磁盘上的 PNG 加仿射；FOV 和降维坐标是 `"up"`）；`misc()` 是源里自由形式的结果，`trajectories()`、`immune()`（`unified`、`tcr`、`bcr`）、`hla()`、`trekker()`、`extra()`、`tables()`、`group_colors()` 从它里面取。没有的内容返回 `NULL`。
+- Seurat 的 rds、qs2 在 `probe()` 里分不出 Seurat 还是 SingleCellExperiment（要打开对象才知道），所以配方的 `format` 由第一次打开时写入；以后换文件时核对。
 - `ingest` 和 `expression` 做完后，工作进程就可以丢掉源对象。之后不再需要源，除非用户换 assay 或 layer，那时重新打开源文件（先核对身份）。
 - 浏览器上传的文件先落在会话的上传目录；有 Project 时移进 Project 的 `sources/`。本地选的文件只记路径，不拷贝。
 
