@@ -6766,6 +6766,8 @@ viewerFileVersion <- function(path) {
 
 ## Process-shared MD5 cache for external private images, keyed by
 ## (path, bytes, modified) so file edits automatically invalidate entries.
+## Shared because source_cache.R names it with the process helpers; this file
+## is otherwise evaluated once per session. Emptied at 4096 entries.
 .cerebro_private_image_md5_cache <- new.env(parent = emptyenv())
 .cerebro_private_image_md5_cache_max <- 4096L
 

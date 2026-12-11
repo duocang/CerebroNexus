@@ -5,6 +5,7 @@
 ## These helpers have no session-reactive state. Evaluate them once in a
 ## process-owned environment, then bind the same immutable function objects
 ## into each session. The remaining expressions are still evaluated locally.
+## A `new.env()` named here is a cache every session shares.
 .viewer_process_function_names <- c(
   "viewerUploadsEnabled",
   "viewerUploadPath",
@@ -71,7 +72,8 @@
   "morans_i",
   "spatialRoiPivots",
   "rotateSpatialCoordinatesByRoi",
-  "compute_group_hulls"
+  "compute_group_hulls",
+  ".cerebro_private_image_md5_cache"
 )
 
 .viewerSourceAssignment <- function(expression) {
@@ -81,7 +83,8 @@
       is.symbol(expression[[2L]]) &&
       is.call(expression[[3L]]) &&
       (identical(expression[[3L]][[1L]], as.name("function")) ||
-        identical(expression[[3L]][[1L]], as.name("c")))
+        identical(expression[[3L]][[1L]], as.name("c")) ||
+        identical(expression[[3L]][[1L]], as.name("new.env")))
   ) {
     return(as.character(expression[[2L]]))
   }

@@ -492,6 +492,13 @@ test_that("viewer source reuses process-safe utility functions", {
 
   expect_identical(first$read_cerebro_file, second$read_cerebro_file)
   expect_identical(first$.cloneCachedCrb, second$.cloneCachedCrb)
+  ## One image MD5 cache for every session of the process.
+  expect_true(is.environment(first$.cerebro_private_image_md5_cache))
+  ## identical(): expect_identical() compares environments by content.
+  expect_true(identical(
+    first$.cerebro_private_image_md5_cache,
+    second$.cerebro_private_image_md5_cache
+  ))
   expect_identical(
     get(
       ".cloneCachedCrb",
