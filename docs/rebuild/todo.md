@@ -292,7 +292,7 @@
   - 产物：`w$add_hla()`：分型表；构建期算好的 motif 网络（点、边、节点属性表）
   - 验收：网络的点数、边数、布局与数值参考一致
 
-- [ ] **F-17 Trekker**（M）
+- [x] **F-17 Trekker**（M）— 合并于 `fe762feec`；9 个测试；旧演示 demo_trekker（1,000 核、50 张证据图）经 add_trekker 往返一致（一次性核对，脚本在 catch/rebuild/trk-demo-roundtrip.R）；规格 4.9 定稿；取消"向量场数组"（旧实现没有）；字段存真实值不存 0-255 量化值
   - 依赖：F-11、F-12
   - 参考：`inst/viewer/trekker/server.R:57-272`
   - 产物：`w$add_trekker()`；清单字段定稿并写回规格
