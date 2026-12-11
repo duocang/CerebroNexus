@@ -1,0 +1,1735 @@
+{
+  "format": "cnx",
+  "version": 1,
+  "dataset": {
+    "name": "tiny",
+    "organism": "human",
+    "description": "Fixed sample of the protocol tests",
+    "date_of_analysis": "2026-12-11",
+    "observation_unit": "cell",
+    "source": "synthetic"
+  },
+  "n_cells": 300,
+  "cells": {
+    "names": {
+      "path": "cells/names.txt.gz",
+      "dtype": "text",
+      "bytes": 609,
+      "hash": "md5:bf5f91909b6aed5ce752eb6fbaae8313",
+      "codec": "gzip"
+    }
+  },
+  "meta": [
+    {
+      "id": "000",
+      "name": "cluster",
+      "kind": "categorical",
+      "dtype": "u8",
+      "levels": ["1", "2", "3", "4", "5", "6"],
+      "counts": [50, 50, 50, 50, 50, 50],
+      "colors": null,
+      "na_level": null,
+      "res": {
+        "path": "meta/000.u8",
+        "dtype": "u8",
+        "shape": [300],
+        "bytes": 300,
+        "hash": "md5:6d137cf44d817ddb7bf80f965643ede8",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "001",
+      "name": "sample",
+      "kind": "categorical",
+      "dtype": "u8",
+      "levels": ["s1", "s2", "s3"],
+      "counts": [100, 100, 100],
+      "colors": null,
+      "na_level": null,
+      "res": {
+        "path": "meta/001.u8",
+        "dtype": "u8",
+        "shape": [300],
+        "bytes": 300,
+        "hash": "md5:c885c8cdc57c28fc4cad34b4e6f4d8f5",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "002",
+      "name": "cell_type",
+      "kind": "categorical",
+      "dtype": "u8",
+      "levels": ["B cell", "Myeloid", "NK", "T cell"],
+      "counts": [75, 75, 75, 75],
+      "colors": ["#d95f02", "#7570b3", "#e7298a", "#1b9e77"],
+      "na_level": null,
+      "res": {
+        "path": "meta/002.u8",
+        "dtype": "u8",
+        "shape": [300],
+        "bytes": 300,
+        "hash": "md5:0506f50972c89c683fd60cd8efc10dff",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "003",
+      "name": "phase",
+      "kind": "categorical",
+      "dtype": "u8",
+      "levels": ["G1", "G2M", "S"],
+      "counts": [100, 100, 100],
+      "colors": null,
+      "na_level": null,
+      "res": {
+        "path": "meta/003.u8",
+        "dtype": "u8",
+        "shape": [300],
+        "bytes": 300,
+        "hash": "md5:71f786153e096e367b0692bbfa7e3e59",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "004",
+      "name": "roi",
+      "kind": "categorical",
+      "dtype": "u8",
+      "levels": ["r1", "r2", "r3"],
+      "counts": [100, 100, 100],
+      "colors": null,
+      "na_level": null,
+      "res": {
+        "path": "meta/004.u8",
+        "dtype": "u8",
+        "shape": [300],
+        "bytes": 300,
+        "hash": "md5:c885c8cdc57c28fc4cad34b4e6f4d8f5",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "005",
+      "name": "batch",
+      "kind": "categorical",
+      "dtype": "u8",
+      "levels": ["b1", "b2", "b3_unused"],
+      "counts": [150, 150, 0],
+      "colors": null,
+      "na_level": null,
+      "res": {
+        "path": "meta/005.u8",
+        "dtype": "u8",
+        "shape": [300],
+        "bytes": 300,
+        "hash": "md5:68a7bdfed4a85f650c1bb1775efc26ce",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "006",
+      "name": "stage",
+      "kind": "categorical",
+      "dtype": "u8",
+      "levels": ["early", "late", "N/A"],
+      "counts": [100, 100, 100],
+      "colors": null,
+      "na_level": 2,
+      "res": {
+        "path": "meta/006.u8",
+        "dtype": "u8",
+        "shape": [300],
+        "bytes": 300,
+        "hash": "md5:6636e6ff74c0bc4e13c660cf5b84d90b",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "007",
+      "name": "barcode_label",
+      "kind": "categorical",
+      "dtype": "u16",
+      "levels_res": {
+        "path": "meta/007.levels.json.gz",
+        "dtype": "json",
+        "bytes": 621,
+        "hash": "md5:fb7196e080d61e6d40b2b54a5bf76f4d",
+        "codec": "gzip"
+      },
+      "counts": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      "colors": null,
+      "na_level": null,
+      "res": {
+        "path": "meta/007.u16",
+        "dtype": "u16",
+        "shape": [300],
+        "bytes": 600,
+        "hash": "md5:e6af6d2c120ebdc33ce8b5066d3f4c0a",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "008",
+      "name": "nUMI",
+      "kind": "numeric",
+      "dtype": "i32",
+      "min": 942,
+      "max": 8425,
+      "res": {
+        "path": "meta/008.i32",
+        "dtype": "i32",
+        "shape": [300],
+        "bytes": 1200,
+        "hash": "md5:dcf8d8a875c8ff0a65648c52e6e758d2",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "009",
+      "name": "nGene",
+      "kind": "numeric",
+      "dtype": "i32",
+      "min": 502,
+      "max": 2974,
+      "res": {
+        "path": "meta/009.i32",
+        "dtype": "i32",
+        "shape": [300],
+        "bytes": 1200,
+        "hash": "md5:293ffa6e8aa50ba93ca833cdd856d24e",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "010",
+      "name": "percent_mt",
+      "kind": "numeric",
+      "dtype": "f32",
+      "min": 0.170000002,
+      "max": 14.96,
+      "res": {
+        "path": "meta/010.f32",
+        "dtype": "f32",
+        "shape": [300],
+        "bytes": 1200,
+        "hash": "md5:2bc8199047333cde84022d78a8a35c1b",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "011",
+      "name": "keep",
+      "kind": "categorical",
+      "dtype": "u8",
+      "levels": ["FALSE", "TRUE"],
+      "counts": [100, 200],
+      "colors": null,
+      "na_level": null,
+      "res": {
+        "path": "meta/011.u8",
+        "dtype": "u8",
+        "shape": [300],
+        "bytes": 300,
+        "hash": "md5:0a0e67a734f5a9e339d480f66da11732",
+        "codec": "none"
+      }
+    }
+  ],
+  "groups": {
+    "columns": ["cluster", "sample", "cell_type", "phase"],
+    "main_group": "cluster",
+    "cell_cycle": "phase"
+  },
+  "sample_column": null,
+  "projections": [
+    {
+      "id": "000",
+      "name": "umap",
+      "dims": 2,
+      "axes": ["UMAP_1", "UMAP_2"],
+      "bounds": [
+        [-2.99066758, 2.22536659],
+        [-2.39478374, 3.42809057]
+      ],
+      "res": {
+        "path": "proj/000.f32",
+        "dtype": "f32",
+        "shape": [300, 2],
+        "bytes": 2400,
+        "hash": "md5:f523869c825f0e290346a3446937c63a",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "001",
+      "name": "pca",
+      "dims": 3,
+      "axes": ["pca_1", "pca_2", "pca_3"],
+      "bounds": [
+        [-2.23407602, 2.53083181],
+        [-2.85967445, 2.36516333],
+        [-2.63712835, 2.68483996]
+      ],
+      "res": {
+        "path": "proj/001.f32",
+        "dtype": "f32",
+        "shape": [300, 3],
+        "bytes": 3600,
+        "hash": "md5:9ccfe8c6d093399c61ae4d0c1c615f4c",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "002",
+      "name": "tsne",
+      "dims": 2,
+      "axes": ["tSNE 1", "tSNE 2"],
+      "bounds": [
+        [2.11846399, 7.69659996],
+        [-8.21640778, -2.59614849]
+      ],
+      "res": {
+        "path": "proj/002.f32",
+        "dtype": "f32",
+        "shape": [300, 2],
+        "bytes": 2400,
+        "hash": "md5:5f8ab827d828c75eda2e0767ce6875b8",
+        "codec": "none"
+      }
+    }
+  ],
+  "expression": [
+    {
+      "id": "000",
+      "name": "RNA",
+      "assay": "RNA",
+      "layer": "data",
+      "n_genes": 120,
+      "value_dtype": "f32",
+      "codec": "gzip",
+      "n_chunks": 17,
+      "genes": {
+        "path": "expr/000/genes.txt.gz",
+        "dtype": "text",
+        "bytes": 207,
+        "hash": "md5:9b433f313bfbc7dec2530cbfdd1fc433",
+        "codec": "gzip"
+      },
+      "index": {
+        "path": "expr/000/index.bin",
+        "dtype": "packed",
+        "parts": [
+          {
+            "name": "chunk",
+            "dtype": "u32",
+            "n": 120
+          },
+          {
+            "name": "offset",
+            "dtype": "u32",
+            "n": 120
+          },
+          {
+            "name": "nnz",
+            "dtype": "u32",
+            "n": 120
+          },
+          {
+            "name": "max",
+            "dtype": "f32",
+            "n": 120
+          },
+          {
+            "name": "mean",
+            "dtype": "f32",
+            "n": 120
+          }
+        ],
+        "bytes": 2400,
+        "hash": "md5:f203f711d16c7621d20ab24b18be97c4",
+        "codec": "none"
+      },
+      "chunks": {
+        "path": "expr/000/chunks.txt.gz",
+        "dtype": "text",
+        "bytes": 386,
+        "hash": "md5:4b5dd95c7920fdf5d9a8e08cf1cd974a",
+        "codec": "gzip"
+      },
+      "chunk_path": "expr/000/c/{d}/{n}.bin.gz",
+      "groupstats": [
+        {
+          "id": "000",
+          "mean": {
+            "path": "groupstats/000/000.mean.f32",
+            "dtype": "f32",
+            "shape": [120, 6],
+            "bytes": 2880,
+            "hash": "md5:6370bf484a06101b149a356a2d11fabb",
+            "codec": "none"
+          },
+          "pct": {
+            "path": "groupstats/000/000.pct.f32",
+            "dtype": "f32",
+            "shape": [120, 6],
+            "bytes": 2880,
+            "hash": "md5:0c494a45e7f95100866d824300f91ff8",
+            "codec": "none"
+          }
+        },
+        {
+          "id": "001",
+          "mean": {
+            "path": "groupstats/000/001.mean.f32",
+            "dtype": "f32",
+            "shape": [120, 3],
+            "bytes": 1440,
+            "hash": "md5:ee2a4198d03df6ad07988675ca824aa8",
+            "codec": "none"
+          },
+          "pct": {
+            "path": "groupstats/000/001.pct.f32",
+            "dtype": "f32",
+            "shape": [120, 3],
+            "bytes": 1440,
+            "hash": "md5:112689af02e92ede579c43203ddb5301",
+            "codec": "none"
+          }
+        },
+        {
+          "id": "002",
+          "mean": {
+            "path": "groupstats/000/002.mean.f32",
+            "dtype": "f32",
+            "shape": [120, 4],
+            "bytes": 1920,
+            "hash": "md5:ac27f0aab1f1c9c57977361d37bf3cc4",
+            "codec": "none"
+          },
+          "pct": {
+            "path": "groupstats/000/002.pct.f32",
+            "dtype": "f32",
+            "shape": [120, 4],
+            "bytes": 1920,
+            "hash": "md5:ebe4346d4e371bbbc86b3b585581b012",
+            "codec": "none"
+          }
+        },
+        {
+          "id": "003",
+          "mean": {
+            "path": "groupstats/000/003.mean.f32",
+            "dtype": "f32",
+            "shape": [120, 3],
+            "bytes": 1440,
+            "hash": "md5:dacc74972083627bee0a020650779cbc",
+            "codec": "none"
+          },
+          "pct": {
+            "path": "groupstats/000/003.pct.f32",
+            "dtype": "f32",
+            "shape": [120, 3],
+            "bytes": 1440,
+            "hash": "md5:7b60dfa7e5fd951d8858ce24dd237ab8",
+            "codec": "none"
+          }
+        }
+      ]
+    },
+    {
+      "id": "001",
+      "name": "Spatial",
+      "assay": "Spatial",
+      "layer": "counts",
+      "n_genes": 40,
+      "value_dtype": "f32",
+      "codec": "gzip",
+      "n_chunks": 8,
+      "genes": {
+        "path": "expr/001/genes.txt.gz",
+        "dtype": "text",
+        "bytes": 92,
+        "hash": "md5:aed336d7bad984584b84842540ce039d",
+        "codec": "gzip"
+      },
+      "index": {
+        "path": "expr/001/index.bin",
+        "dtype": "packed",
+        "parts": [
+          {
+            "name": "chunk",
+            "dtype": "u32",
+            "n": 40
+          },
+          {
+            "name": "offset",
+            "dtype": "u32",
+            "n": 40
+          },
+          {
+            "name": "nnz",
+            "dtype": "u32",
+            "n": 40
+          },
+          {
+            "name": "max",
+            "dtype": "f32",
+            "n": 40
+          },
+          {
+            "name": "mean",
+            "dtype": "f32",
+            "n": 40
+          }
+        ],
+        "bytes": 800,
+        "hash": "md5:b5daf63148c85a0f5013f5e685384bfb",
+        "codec": "none"
+      },
+      "chunks": {
+        "path": "expr/001/chunks.txt.gz",
+        "dtype": "text",
+        "bytes": 202,
+        "hash": "md5:cb298d84d2171e652c3b023cea6abd53",
+        "codec": "gzip"
+      },
+      "chunk_path": "expr/001/c/{d}/{n}.bin.gz",
+      "groupstats": [
+        {
+          "id": "000",
+          "mean": {
+            "path": "groupstats/001/000.mean.f32",
+            "dtype": "f32",
+            "shape": [40, 6],
+            "bytes": 960,
+            "hash": "md5:ce8482dd74a9b65aaf53752f30640210",
+            "codec": "none"
+          },
+          "pct": {
+            "path": "groupstats/001/000.pct.f32",
+            "dtype": "f32",
+            "shape": [40, 6],
+            "bytes": 960,
+            "hash": "md5:0c0373c383a079fd27faaa76c529cf25",
+            "codec": "none"
+          }
+        },
+        {
+          "id": "001",
+          "mean": {
+            "path": "groupstats/001/001.mean.f32",
+            "dtype": "f32",
+            "shape": [40, 3],
+            "bytes": 480,
+            "hash": "md5:ebb3010ef6ffaa595a9d8e8168fa4298",
+            "codec": "none"
+          },
+          "pct": {
+            "path": "groupstats/001/001.pct.f32",
+            "dtype": "f32",
+            "shape": [40, 3],
+            "bytes": 480,
+            "hash": "md5:452251de2c88931b65197c2a63154ec9",
+            "codec": "none"
+          }
+        },
+        {
+          "id": "002",
+          "mean": {
+            "path": "groupstats/001/002.mean.f32",
+            "dtype": "f32",
+            "shape": [40, 4],
+            "bytes": 640,
+            "hash": "md5:4d3e46cd67c3a1a359c1b09640163039",
+            "codec": "none"
+          },
+          "pct": {
+            "path": "groupstats/001/002.pct.f32",
+            "dtype": "f32",
+            "shape": [40, 4],
+            "bytes": 640,
+            "hash": "md5:24cea387c3e8252b608b8a81aed1bd9f",
+            "codec": "none"
+          }
+        },
+        {
+          "id": "003",
+          "mean": {
+            "path": "groupstats/001/003.mean.f32",
+            "dtype": "f32",
+            "shape": [40, 3],
+            "bytes": 480,
+            "hash": "md5:21f745ce4c6321528c7128c79c6f83c9",
+            "codec": "none"
+          },
+          "pct": {
+            "path": "groupstats/001/003.pct.f32",
+            "dtype": "f32",
+            "shape": [40, 3],
+            "bytes": 480,
+            "hash": "md5:3584423ea9a6cd1d8bea6d7a9fc4e696",
+            "codec": "none"
+          }
+        }
+      ]
+    }
+  ],
+  "gene_lists": {
+    "path": "gene_lists.json",
+    "dtype": "json",
+    "bytes": 55,
+    "hash": "md5:7c02f905df5471f69ed37687db4f2006",
+    "codec": "none"
+  },
+  "spatial": {
+    "sections": [
+      {
+        "id": "000",
+        "name": "s_a",
+        "n": 150,
+        "expr_id": "000",
+        "rows": {
+          "path": "spatial/000/rows.u32",
+          "dtype": "u32",
+          "shape": [150],
+          "bytes": 600,
+          "hash": "md5:062ddc113946d38f698afd843957e6cc",
+          "codec": "none"
+        },
+        "xy": {
+          "path": "spatial/000/xy.f32",
+          "dtype": "f32",
+          "shape": [150, 2],
+          "bytes": 1200,
+          "hash": "md5:d6851e00c2cf49e25c56ec515b341e3b",
+          "codec": "none"
+        },
+        "bounds": [
+          [2.06883597, 1020.26483],
+          [0.135201097, 699.688904]
+        ],
+        "point_size": 6,
+        "images": [
+          {
+            "id": "000",
+            "label": "he",
+            "kind": "rgb",
+            "affine": [1, 0, 0, 1, 0, 0],
+            "levels": [
+              {
+                "width": 1030,
+                "height": 700,
+                "res": {
+                  "path": "spatial/000/img/000/l0.png",
+                  "dtype": "png",
+                  "bytes": 29286,
+                  "hash": "md5:e9127fee67cf53329ce78ff088838b71",
+                  "codec": "none"
+                }
+              },
+              {
+                "width": 515,
+                "height": 350,
+                "res": {
+                  "path": "spatial/000/img/000/l1.png",
+                  "dtype": "png",
+                  "bytes": 34673,
+                  "hash": "md5:e123c6eb31a922976995b91fd8bdfb37",
+                  "codec": "none"
+                }
+              },
+              {
+                "width": 258,
+                "height": 175,
+                "res": {
+                  "path": "spatial/000/img/000/l2.png",
+                  "dtype": "png",
+                  "bytes": 18865,
+                  "hash": "md5:dff857d53d6a8dd6185a4eb0e99a203d",
+                  "codec": "none"
+                }
+              }
+            ],
+            "roi": [100, 900, 50, 600]
+          },
+          {
+            "id": "001",
+            "label": "mask",
+            "kind": "rgb",
+            "affine": [10, 0, 0, 10, 20, 10],
+            "levels": [
+              {
+                "width": 40,
+                "height": 40,
+                "res": {
+                  "path": "spatial/000/img/001/l0.png",
+                  "dtype": "png",
+                  "bytes": 323,
+                  "hash": "md5:2f0d19e0a659045c9fa3788dff940a24",
+                  "codec": "none"
+                }
+              }
+            ],
+            "roi": null
+          }
+        ],
+        "boundaries": {
+          "res": {
+            "path": "spatial/000/bounds.bin",
+            "dtype": "packed",
+            "parts": [
+              {
+                "name": "cell",
+                "dtype": "u32",
+                "n": 21
+              },
+              {
+                "name": "start",
+                "dtype": "u32",
+                "n": 22
+              },
+              {
+                "name": "xy",
+                "dtype": "f32",
+                "n": 126
+              }
+            ],
+            "bytes": 676,
+            "hash": "md5:92cba7548eb7b824fca01f8509598e73",
+            "codec": "none"
+          },
+          "n_polygons": 21,
+          "n_vertices": 63
+        },
+        "molecules": {
+          "res": {
+            "path": "spatial/000/mol.bin",
+            "dtype": "packed",
+            "parts": [
+              {
+                "name": "gene",
+                "dtype": "u32",
+                "n": 400
+              },
+              {
+                "name": "start",
+                "dtype": "u32",
+                "n": 11
+              },
+              {
+                "name": "xy",
+                "dtype": "f32",
+                "n": 800
+              }
+            ],
+            "bytes": 4844,
+            "hash": "md5:3dd6745a2f79e28cf1c379a6ddd49c37",
+            "codec": "none"
+          },
+          "genes": {
+            "path": "spatial/000/mol.genes.txt.gz",
+            "dtype": "text",
+            "bytes": 52,
+            "hash": "md5:b8362b01f0c6412314f2f1bae3e84d3f",
+            "codec": "gzip"
+          },
+          "n": 400,
+          "total_count": 5000,
+          "truncated": true
+        },
+        "presets": {
+          "rotation_degrees": 90,
+          "flip_x": true
+        }
+      },
+      {
+        "id": "001",
+        "name": "s_b",
+        "n": 150,
+        "expr_id": "001",
+        "rows": {
+          "path": "spatial/001/rows.u32",
+          "dtype": "u32",
+          "shape": [150],
+          "bytes": 600,
+          "hash": "md5:e141b2103db069ffa18b70f03bb63ea8",
+          "codec": "none"
+        },
+        "xy": {
+          "path": "spatial/001/xy.f32",
+          "dtype": "f32",
+          "shape": [150, 2],
+          "bytes": 1200,
+          "hash": "md5:dfb24008e6028bb99883e769a6b15ec1",
+          "codec": "none"
+        },
+        "bounds": [
+          [1.07616329, 79.690094],
+          [-59.7189941, -0.145963296]
+        ],
+        "point_size": 2.0762794,
+        "images": [],
+        "boundaries": null,
+        "molecules": null,
+        "presets": null
+      }
+    ],
+    "sample_column": "sample",
+    "roi_column": "roi"
+  },
+  "trajectories": [
+    {
+      "id": "000",
+      "method": "paga",
+      "name": "paga_1",
+      "n": 100,
+      "rows": {
+        "path": "traj/000/rows.u32",
+        "dtype": "u32",
+        "shape": [100],
+        "bytes": 400,
+        "hash": "md5:c0174e50f1b913bccecc3892bd89ef60",
+        "codec": "none"
+      },
+      "xy": {
+        "path": "traj/000/xy.f32",
+        "dtype": "f32",
+        "shape": [100, 2],
+        "bytes": 800,
+        "hash": "md5:36a8d58fe1a0269c8173098c76edf61d",
+        "codec": "none"
+      },
+      "bounds": [
+        [-2.41596842, 2.24437261],
+        [-2.38987327, 1.92536783]
+      ],
+      "pseudotime": {
+        "min": 0,
+        "max": 1,
+        "res": {
+          "path": "traj/000/pseudotime.f32",
+          "dtype": "f32",
+          "shape": [100],
+          "bytes": 400,
+          "hash": "md5:9d4a147847cc0e86057543e1bd1135ef",
+          "codec": "none"
+        }
+      },
+      "state": {
+        "dtype": "u8",
+        "levels": ["a", "b", "c"],
+        "counts": [34, 33, 33],
+        "na_level": null,
+        "res": {
+          "path": "traj/000/state.u8",
+          "dtype": "u8",
+          "shape": [100],
+          "bytes": 100,
+          "hash": "md5:6dce7e850afb3facb823a3aefb0d2371",
+          "codec": "none"
+        }
+      },
+      "edges": {
+        "n": 4,
+        "res": {
+          "path": "traj/000/edges.f32",
+          "dtype": "f32",
+          "shape": [4, 4],
+          "bytes": 64,
+          "hash": "md5:6aaffb70cfda9e19b0c5a0482c9e84d1",
+          "codec": "none"
+        }
+      }
+    },
+    {
+      "id": "001",
+      "method": "monocle2",
+      "name": "mono",
+      "n": 80,
+      "rows": {
+        "path": "traj/001/rows.u32",
+        "dtype": "u32",
+        "shape": [80],
+        "bytes": 320,
+        "hash": "md5:7742a8576493df3d3644a4705c0197e6",
+        "codec": "none"
+      },
+      "xy": {
+        "path": "traj/001/xy.f32",
+        "dtype": "f32",
+        "shape": [80, 2],
+        "bytes": 640,
+        "hash": "md5:1791673362e0ca8cb2c1af3956c9551c",
+        "codec": "none"
+      },
+      "bounds": [
+        [-1.88345575, 2.6158185],
+        [-1.99488366, 2.27142882]
+      ],
+      "pseudotime": {
+        "min": 0.308665782,
+        "max": 11.8556156,
+        "res": {
+          "path": "traj/001/pseudotime.f32",
+          "dtype": "f32",
+          "shape": [80],
+          "bytes": 320,
+          "hash": "md5:80514cd68de8a06bfbc3723415de4b4c",
+          "codec": "none"
+        }
+      },
+      "state": {
+        "dtype": "u8",
+        "levels": ["1", "2", "3"],
+        "counts": [27, 27, 26],
+        "na_level": null,
+        "res": {
+          "path": "traj/001/state.u8",
+          "dtype": "u8",
+          "shape": [80],
+          "bytes": 80,
+          "hash": "md5:97df16179b6df7d5a466075f604315d6",
+          "codec": "none"
+        }
+      },
+      "edges": null
+    },
+    {
+      "id": "002",
+      "method": "custom_method",
+      "name": "unsupported",
+      "n": 41,
+      "rows": {
+        "path": "traj/002/rows.u32",
+        "dtype": "u32",
+        "shape": [41],
+        "bytes": 164,
+        "hash": "md5:8bffed7c22c4f42470b6d29fafffd00c",
+        "codec": "none"
+      },
+      "xy": {
+        "path": "traj/002/xy.f32",
+        "dtype": "f32",
+        "shape": [41, 2],
+        "bytes": 328,
+        "hash": "md5:325e1a4eea57b8a32dd26f080a8c1d69",
+        "codec": "none"
+      },
+      "bounds": [
+        [-2.10682106, 1.88817322],
+        [-2.58857059, 2.84899306]
+      ],
+      "pseudotime": {
+        "min": 0,
+        "max": 5,
+        "res": {
+          "path": "traj/002/pseudotime.f32",
+          "dtype": "f32",
+          "shape": [41],
+          "bytes": 164,
+          "hash": "md5:044ffaa2e0e041b8c042c674eb957534",
+          "codec": "none"
+        }
+      },
+      "state": {
+        "dtype": "u8",
+        "levels": ["cells"],
+        "counts": [41],
+        "na_level": null,
+        "res": {
+          "path": "traj/002/state.u8",
+          "dtype": "u8",
+          "shape": [41],
+          "bytes": 41,
+          "hash": "md5:f5cfd73023c1eedb6b9569736073f1dd",
+          "codec": "none"
+        }
+      },
+      "edges": null
+    }
+  ],
+  "immune": {
+    "samples": ["s1", "s2", "s3"],
+    "receptors": [
+      {
+        "id": "000",
+        "receptor": "TCR",
+        "n": 120,
+        "chains": ["TRA", "TRB"],
+        "n_clones": {
+          "gene": 1,
+          "nt": 8,
+          "aa": 6,
+          "strict": 8
+        },
+        "rows": {
+          "path": "immune/000/rows.u32",
+          "dtype": "u32",
+          "shape": [120],
+          "bytes": 480,
+          "hash": "md5:677ac915ab29ca3ed9b73b3da0103d88",
+          "codec": "none"
+        },
+        "clones": {
+          "gene": {
+            "path": "immune/000/clone_gene.i32",
+            "dtype": "i32",
+            "shape": [120],
+            "bytes": 480,
+            "hash": "md5:90947e3479154523f3bdf3ea242538c8",
+            "codec": "none"
+          },
+          "nt": {
+            "path": "immune/000/clone_nt.i32",
+            "dtype": "i32",
+            "shape": [120],
+            "bytes": 480,
+            "hash": "md5:f94a762ab980f475c6262120662a7e62",
+            "codec": "none"
+          },
+          "aa": {
+            "path": "immune/000/clone_aa.i32",
+            "dtype": "i32",
+            "shape": [120],
+            "bytes": 480,
+            "hash": "md5:f4c577ebaa57034d1fea64e892663027",
+            "codec": "none"
+          },
+          "strict": {
+            "path": "immune/000/clone_strict.i32",
+            "dtype": "i32",
+            "shape": [120],
+            "bytes": 480,
+            "hash": "md5:f94a762ab980f475c6262120662a7e62",
+            "codec": "none"
+          }
+        }
+      },
+      {
+        "id": "001",
+        "receptor": "BCR",
+        "n": 60,
+        "chains": ["IGH", "IGK"],
+        "n_clones": {
+          "gene": 1,
+          "nt": 5,
+          "aa": 3,
+          "strict": 5
+        },
+        "rows": {
+          "path": "immune/001/rows.u32",
+          "dtype": "u32",
+          "shape": [60],
+          "bytes": 240,
+          "hash": "md5:c39ae002b5eded7c1e4ab763ce49c106",
+          "codec": "none"
+        },
+        "clones": {
+          "gene": {
+            "path": "immune/001/clone_gene.i32",
+            "dtype": "i32",
+            "shape": [60],
+            "bytes": 240,
+            "hash": "md5:cea67ffae620e6410ed0590dc6ec9b92",
+            "codec": "none"
+          },
+          "nt": {
+            "path": "immune/001/clone_nt.i32",
+            "dtype": "i32",
+            "shape": [60],
+            "bytes": 240,
+            "hash": "md5:24a30c606aea0ac9340ea207dfeb69ad",
+            "codec": "none"
+          },
+          "aa": {
+            "path": "immune/001/clone_aa.i32",
+            "dtype": "i32",
+            "shape": [60],
+            "bytes": 240,
+            "hash": "md5:83e361b120bbba1958136db562749519",
+            "codec": "none"
+          },
+          "strict": {
+            "path": "immune/001/clone_strict.i32",
+            "dtype": "i32",
+            "shape": [60],
+            "bytes": 240,
+            "hash": "md5:24a30c606aea0ac9340ea207dfeb69ad",
+            "codec": "none"
+          }
+        }
+      }
+    ]
+  },
+  "hla": {
+    "chains": [
+      {
+        "id": "000",
+        "chain": "TRA",
+        "status": "ok",
+        "message": null,
+        "n_cells": 120,
+        "n_segments": 120,
+        "n_nodes": 1,
+        "n_edges": 0,
+        "n_components": 1,
+        "n_motifs": 0,
+        "n_shown": 0,
+        "default_min_nodes": 2,
+        "graph": {
+          "path": "hla/000/graph.bin",
+          "dtype": "packed",
+          "parts": [
+            {
+              "name": "xy",
+              "dtype": "f32",
+              "n": 2
+            },
+            {
+              "name": "count",
+              "dtype": "u32",
+              "n": 1
+            },
+            {
+              "name": "comp",
+              "dtype": "u32",
+              "n": 1
+            },
+            {
+              "name": "cluster",
+              "dtype": "i32",
+              "n": 1
+            },
+            {
+              "name": "edges",
+              "dtype": "u32",
+              "n": 0
+            }
+          ],
+          "bytes": 20,
+          "hash": "md5:a3e57874ad08e8196c7675e6a3e5f712",
+          "codec": "none"
+        },
+        "members": {
+          "path": "hla/000/members.bin",
+          "dtype": "packed",
+          "parts": [
+            {
+              "name": "start",
+              "dtype": "u32",
+              "n": 2
+            },
+            {
+              "name": "rows",
+              "dtype": "u32",
+              "n": 120
+            }
+          ],
+          "bytes": 488,
+          "hash": "md5:8649c76431f4c0d6491bdc97ea2bfab4",
+          "codec": "none"
+        },
+        "nodes": {
+          "path": "hla/000/nodes.tsv.gz",
+          "dtype": "text",
+          "bytes": 233,
+          "hash": "md5:8888127ea1894edc62f711bda4ad3f01",
+          "codec": "gzip"
+        },
+        "node_columns": ["node_id", "cdr3", "v_gene", "j_gene", "v_gene_dist", "j_gene_dist", "samples_all", "sample", "sample_dist", "cell_type", "cell_type_dist", "sample_origin", "cdr3_length", "motif_group", "motif_size", "motif_max_mismatch", "motif_consensus"]
+      },
+      {
+        "id": "001",
+        "chain": "TRB",
+        "status": "ok",
+        "message": null,
+        "n_cells": 120,
+        "n_segments": 120,
+        "n_nodes": 6,
+        "n_edges": 3,
+        "n_components": 3,
+        "n_motifs": 2,
+        "n_shown": 5,
+        "default_min_nodes": 2,
+        "graph": {
+          "path": "hla/001/graph.bin",
+          "dtype": "packed",
+          "parts": [
+            {
+              "name": "xy",
+              "dtype": "f32",
+              "n": 12
+            },
+            {
+              "name": "count",
+              "dtype": "u32",
+              "n": 6
+            },
+            {
+              "name": "comp",
+              "dtype": "u32",
+              "n": 6
+            },
+            {
+              "name": "cluster",
+              "dtype": "i32",
+              "n": 6
+            },
+            {
+              "name": "edges",
+              "dtype": "u32",
+              "n": 6
+            }
+          ],
+          "bytes": 144,
+          "hash": "md5:665a2511436a31dad9e299527d2aa39b",
+          "codec": "none"
+        },
+        "members": {
+          "path": "hla/001/members.bin",
+          "dtype": "packed",
+          "parts": [
+            {
+              "name": "start",
+              "dtype": "u32",
+              "n": 7
+            },
+            {
+              "name": "rows",
+              "dtype": "u32",
+              "n": 120
+            }
+          ],
+          "bytes": 508,
+          "hash": "md5:47ab8be099d26bf5bece041e18d61986",
+          "codec": "none"
+        },
+        "nodes": {
+          "path": "hla/001/nodes.tsv.gz",
+          "dtype": "text",
+          "bytes": 317,
+          "hash": "md5:2e16b9b7cc73f5cbe79a76d77e3c69cb",
+          "codec": "gzip"
+        },
+        "node_columns": ["node_id", "cdr3", "v_gene", "j_gene", "v_gene_dist", "j_gene_dist", "samples_all", "sample", "sample_dist", "cell_type", "cell_type_dist", "sample_origin", "cdr3_length", "motif_group", "motif_size", "motif_max_mismatch", "motif_consensus"]
+      }
+    ],
+    "initial_samples": ["s1", "s2"],
+    "filters": {
+      "sample": ["s1", "s2"],
+      "cell_type": ["B cell", "Myeloid", "NK", "T cell"]
+    },
+    "color_levels": {
+      "cell_type": 4
+    },
+    "lineage_column": null,
+    "lineage_declared": false,
+    "tcr_selection": "synthetic",
+    "tcr_selection_detail": null,
+    "observation_unit": "cell",
+    "receptor_key": "cdr3",
+    "typing": true
+  },
+  "trekker": {
+    "n": 60,
+    "rows": {
+      "path": "trekker/rows.u32",
+      "dtype": "u32",
+      "shape": [60],
+      "bytes": 240,
+      "hash": "md5:32857a5c11936640df34e4b9f51821bf",
+      "codec": "none"
+    },
+    "xy": {
+      "path": "trekker/xy.f32",
+      "dtype": "f32",
+      "shape": [60, 2],
+      "bytes": 480,
+      "hash": "md5:9ce0b0e5d0fb3c60d281a0e4bbb94a68",
+      "codec": "none"
+    },
+    "umap": {
+      "path": "trekker/umap.f32",
+      "dtype": "f32",
+      "shape": [60, 2],
+      "bytes": 480,
+      "hash": "md5:b63ae6865bf797806a5614d5da5abcd9",
+      "codec": "none"
+    },
+    "cluster": {
+      "dtype": "u8",
+      "levels": ["0", "1", "2"],
+      "counts": [20, 20, 20],
+      "na_level": null,
+      "res": {
+        "path": "trekker/cluster.u8",
+        "dtype": "u8",
+        "shape": [60],
+        "bytes": 60,
+        "hash": "md5:2f9a99c33f9999c92a9380c0774d031f",
+        "codec": "none"
+      }
+    },
+    "type": {
+      "dtype": "u8",
+      "levels": ["ExN", "InN", "Oligo"],
+      "counts": [20, 20, 20],
+      "na_level": null,
+      "res": {
+        "path": "trekker/type.u8",
+        "dtype": "u8",
+        "shape": [60],
+        "bytes": 60,
+        "hash": "md5:2f9a99c33f9999c92a9380c0774d031f",
+        "codec": "none"
+      }
+    },
+    "fields": [
+      {
+        "id": "000",
+        "name": "purity",
+        "label": "Purity",
+        "desc": "share of neighbours of the same type",
+        "min": 0.00624519959,
+        "max": 0.991639674,
+        "by_type": [
+          {
+            "type": "ExN",
+            "n": 20,
+            "median": 0.5,
+            "dispersed": 0.1
+          },
+          {
+            "type": "InN",
+            "n": 20,
+            "median": 0.4,
+            "dispersed": 0.2
+          },
+          {
+            "type": "Oligo",
+            "n": 20,
+            "median": 0.6,
+            "dispersed": null
+          }
+        ],
+        "res": {
+          "path": "trekker/field.000.f32",
+          "dtype": "f32",
+          "shape": [60],
+          "bytes": 240,
+          "hash": "md5:a863f85b2610e161972c5ceb0b5c4912",
+          "codec": "none"
+        }
+      },
+      {
+        "id": "001",
+        "name": "depth",
+        "label": "depth",
+        "desc": null,
+        "min": 0,
+        "max": 4.44837618,
+        "res": {
+          "path": "trekker/field.001.f32",
+          "dtype": "f32",
+          "shape": [60],
+          "bytes": 240,
+          "hash": "md5:656a512e07853e4b8d8f34a6e182f9bf",
+          "codec": "none"
+        }
+      }
+    ],
+    "conf": {
+      "path": "trekker/conf.bin",
+      "dtype": "packed",
+      "parts": [
+        {
+          "name": "prop_top",
+          "dtype": "f32",
+          "n": 60
+        },
+        {
+          "name": "sb_total",
+          "dtype": "i32",
+          "n": 60
+        }
+      ],
+      "bytes": 480,
+      "hash": "md5:27b345c9f899eef5f959a889675b06fa",
+      "codec": "none"
+    },
+    "image": {
+      "id": "000",
+      "label": "he",
+      "kind": "rgb",
+      "affine": [90, 0, 0, 90, 0, -9000],
+      "levels": [
+        {
+          "width": 100,
+          "height": 80,
+          "res": {
+            "path": "trekker/img/000/l0.png",
+            "dtype": "png",
+            "bytes": 816,
+            "hash": "md5:20f3690e26c0bd4ef0914a5a23c6bb28",
+            "codec": "none"
+          }
+        }
+      ],
+      "roi": null
+    },
+    "preset": {
+      "rotation_degrees": 180,
+      "flip_y": true
+    },
+    "evidence": [
+      {
+        "cell": 4,
+        "res": {
+          "path": "trekker/evidence/000.png",
+          "dtype": "png",
+          "bytes": 222,
+          "hash": "md5:b01493e091784d7e149b6e9f17dc5472",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 8,
+        "res": {
+          "path": "trekker/evidence/001.jpg",
+          "dtype": "jpeg",
+          "bytes": 967,
+          "hash": "md5:23f7f314993c0ad748e039fbfbe9921b",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 11,
+        "res": {
+          "path": "trekker/evidence/002.jpg",
+          "dtype": "jpeg",
+          "bytes": 940,
+          "hash": "md5:71bdd6159774aaabfebb81c65ac4a59e",
+          "codec": "none"
+        }
+      }
+    ],
+    "examples": [
+      {
+        "class": "0",
+        "n": 40,
+        "res": {
+          "path": "trekker/examples/000.png",
+          "dtype": "png",
+          "bytes": 211,
+          "hash": "md5:e9c366618fd11e8e538a980f4bbc6cae",
+          "codec": "none"
+        }
+      },
+      {
+        "class": "1",
+        "n": 20,
+        "res": {
+          "path": "trekker/examples/001.jpg",
+          "dtype": "jpeg",
+          "bytes": 902,
+          "hash": "md5:aaa599c4304c6f48e520e2174d936d7f",
+          "codec": "none"
+        }
+      }
+    ],
+    "info": {
+      "path": "trekker/info.json",
+      "dtype": "json",
+      "bytes": 306,
+      "hash": "md5:0f5be6cec034c72119ea76064f672e93",
+      "codec": "none"
+    }
+  },
+  "tables": [
+    {
+      "id": "000",
+      "kind": "immune_repertoire",
+      "key": {
+        "sample": "s1"
+      },
+      "status": "ok",
+      "metric": null,
+      "group_by": null,
+      "n_rows": 60,
+      "columns": ["barcode", "CTgene", "CTnt", "CTaa", "CTstrict", "sample"],
+      "res": {
+        "path": "tables/000.qs2",
+        "dtype": "qs2",
+        "bytes": 596,
+        "hash": "md5:0c1d860ff16c328a73e49be13f41d481",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "001",
+      "kind": "immune_repertoire",
+      "key": {
+        "sample": "s2"
+      },
+      "status": "ok",
+      "metric": null,
+      "group_by": null,
+      "n_rows": 60,
+      "columns": ["barcode", "CTgene", "CTnt", "CTaa", "CTstrict", "sample"],
+      "res": {
+        "path": "tables/001.qs2",
+        "dtype": "qs2",
+        "bytes": 604,
+        "hash": "md5:133643d9335b108485c67cd4baf7abeb",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "002",
+      "kind": "immune_repertoire",
+      "key": {
+        "sample": "s3"
+      },
+      "status": "ok",
+      "metric": null,
+      "group_by": null,
+      "n_rows": 60,
+      "columns": ["barcode", "CTgene", "CTnt", "CTaa", "CTstrict", "sample"],
+      "res": {
+        "path": "tables/002.qs2",
+        "dtype": "qs2",
+        "bytes": 600,
+        "hash": "md5:9dc4103620a35f16ae4fec2b1769a7d9",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "003",
+      "kind": "hla_typing",
+      "key": null,
+      "status": "ok",
+      "metric": null,
+      "group_by": null,
+      "n_rows": 3,
+      "columns": ["sample", "donor_id", "locus", "copy", "allele", "resolution", "source_type", "typing_method", "source_reference", "confidence"],
+      "res": {
+        "path": "tables/003.qs2",
+        "dtype": "qs2",
+        "bytes": 476,
+        "hash": "md5:632846a59cceb75a5338c7561c41493d",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "004",
+      "kind": "marker_genes",
+      "key": {
+        "method": "seurat",
+        "group": "cluster"
+      },
+      "status": "ok",
+      "metric": "avg_log2FC",
+      "group_by": "cluster",
+      "n_rows": 12,
+      "columns": ["group", "gene", "avg_log2FC"],
+      "res": {
+        "path": "tables/004.qs2",
+        "dtype": "qs2",
+        "bytes": 333,
+        "hash": "md5:8d53b867c9258c20eba64a84891248e3",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "005",
+      "kind": "marker_genes",
+      "key": {
+        "method": "seurat",
+        "group": "cell_type"
+      },
+      "status": "ok",
+      "metric": "avg_log2FC",
+      "group_by": "cell_type",
+      "n_rows": 8,
+      "columns": ["group", "gene", "avg_log2FC"],
+      "res": {
+        "path": "tables/005.qs2",
+        "dtype": "qs2",
+        "bytes": 321,
+        "hash": "md5:1f1f7826c8a505cee766a832d49a90f4",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "006",
+      "kind": "enriched_pathways",
+      "key": {
+        "method": "enrichr",
+        "group": "cluster"
+      },
+      "status": "ok",
+      "metric": "p_adj",
+      "group_by": "cluster",
+      "n_rows": 3,
+      "columns": ["group", "pathway", "p_adj"],
+      "res": {
+        "path": "tables/006.qs2",
+        "dtype": "qs2",
+        "bytes": 248,
+        "hash": "md5:0d0d958746d6fe1de5667c8407bc51bf",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "007",
+      "kind": "enriched_pathways",
+      "key": {
+        "method": "enrichr",
+        "group": "cell_type"
+      },
+      "status": "no_pathways_found",
+      "metric": "p_adj",
+      "group_by": "cell_type",
+      "n_rows": 0,
+      "columns": ["group", "pathway", "p_adj"],
+      "res": {
+        "path": "tables/007.qs2",
+        "dtype": "qs2",
+        "bytes": 173,
+        "hash": "md5:05d03dd5879ff39fe073387d09626fe5",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "008",
+      "kind": "most_expressed_genes",
+      "key": {
+        "group": "cluster"
+      },
+      "status": "ok",
+      "metric": "mean",
+      "group_by": "cluster",
+      "n_rows": 12,
+      "columns": ["group", "gene", "mean"],
+      "res": {
+        "path": "tables/008.qs2",
+        "dtype": "qs2",
+        "bytes": 329,
+        "hash": "md5:a288f1d0b07f4b62a962ffe2628d456b",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "009",
+      "kind": "extra_table",
+      "key": {
+        "name": "qc summary"
+      },
+      "status": "ok",
+      "metric": null,
+      "group_by": null,
+      "n_rows": 2,
+      "columns": ["metric", "value"],
+      "res": {
+        "path": "tables/009.qs2",
+        "dtype": "qs2",
+        "bytes": 177,
+        "hash": "md5:1429354bebdbe1a920deb55ec0c39705",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "010",
+      "kind": "experiment",
+      "key": null,
+      "status": "ok",
+      "metric": null,
+      "group_by": null,
+      "n_rows": null,
+      "columns": null,
+      "res": {
+        "path": "tables/010.qs2",
+        "dtype": "qs2",
+        "bytes": 166,
+        "hash": "md5:f4f0b68fd15c31817491ef870dce2f81",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "011",
+      "kind": "parameters",
+      "key": null,
+      "status": "ok",
+      "metric": null,
+      "group_by": null,
+      "n_rows": null,
+      "columns": null,
+      "res": {
+        "path": "tables/011.qs2",
+        "dtype": "qs2",
+        "bytes": 139,
+        "hash": "md5:e7c3da196215b4f0a581e96407182b2f",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "012",
+      "kind": "technical_info",
+      "key": null,
+      "status": "ok",
+      "metric": null,
+      "group_by": null,
+      "n_rows": null,
+      "columns": null,
+      "res": {
+        "path": "tables/012.qs2",
+        "dtype": "qs2",
+        "bytes": 146,
+        "hash": "md5:686cce3d7e37af5575e8019756b67df2",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "013",
+      "kind": "samples",
+      "key": null,
+      "status": "ok",
+      "metric": null,
+      "group_by": null,
+      "n_rows": 3,
+      "columns": ["sample", "n_cells"],
+      "res": {
+        "path": "tables/013.qs2",
+        "dtype": "qs2",
+        "bytes": 183,
+        "hash": "md5:33cd3c2d840382353f4613b238d1bd73",
+        "codec": "none"
+      }
+    }
+  ],
+  "defaults": {
+    "projection": "umap",
+    "color_by": "cell_type",
+    "point_size": 4,
+    "point_opacity": 0.8,
+    "variable_to_compare": "sample",
+    "metrics": {
+      "nUMI": "nUMI",
+      "nGene": "nGene",
+      "mito": "percent_mt",
+      "ribo": null,
+      "ery": null
+    },
+    "display": {
+      "group_labels": true,
+      "label_size": 12,
+      "gene_palette": "viridis",
+      "spatial_layout": "grid",
+      "hla_legend_mode": "auto"
+    },
+    "immune_tabs": ["Clonal UMAP", "Abundance", "Diversity"]
+  },
+  "pages": ["projection", "expression", "linked_views", "spatial", "trajectory", "immune", "hla", "trekker", "markers", "most_expressed", "pathways", "extra"]
+}

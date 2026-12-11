@@ -3,3 +3,6 @@ inst/viewer/start-linux.sh text eol=lf
 
 # Zarr fixtures are directories of binary chunks and JSON; never rewrite their line endings.
 tests/testthat/fixtures/anndata/*.zarr/** -text
+
+# The protocol sample is compared byte by byte (and its manifest hash is its fingerprint): never rewrite line endings.
+tests/protocol-samples/** -text
