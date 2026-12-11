@@ -316,7 +316,7 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 | `cells` | `{"names": 资源}` |
 | `meta` | 列的数组，见下 |
 | `groups` | 对象，一直存在：`columns`（作为分组变量的列名数组，可为空）、`main_group`（默认是第一个分组列，没有分组列时为 `null`）、`cell_cycle`（`null` 或一个分组列名） |
-| `projections` | 数组：`id`、`name`、`dims`（2 或 3）、`axes`（轴标题）、`bounds`（各轴最小最大）、`res` |
+| `projections` | 数组：`id`、`name`、`dims`（2 或 3）、`axes`（轴标题）、`bounds`（每轴一个 `[最小, 最大]`，忽略缺失；整轴缺失为 `null`；取值同 meta 的 `min`/`max`，是 f32 值、9 位有效数字）、`res`。坐标缺失（NA）写成 f32 NaN；行带行名时按细胞名对齐，对不上就报错；不接受无穷 |
 | `expression` | 数组，每个元素是一个特征空间，见 4.6 |
 | `gene_lists` | 资源（JSON，名字到基因名数组），没有则为 `null` |
 | `spatial` | `{"sections": […]}`，见 4.8 |
