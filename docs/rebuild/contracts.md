@@ -118,3 +118,110 @@
 
 ---
 
+## 2. 各散点页的契约
+
+每页 5 至 10 条，只写这一页特有的、通用契约没覆盖的行为。括号里是功能清单的条目。
+
+### 2.1 Projection（PRJ-C）
+
+| 编号 | 前置 | 操作 | 可观察结果 |
+|---|---|---|---|
+| PRJ-C-01 | 数据集 A 没有作者预设；打开 Projection 页 | 稳定 | （PRJ-002）`panels[0].space` = 第一个投影；`colorBy.column` = `main_group`，其次 `cell_type`，其次第一个分组变量；`nPoints` = 细胞数；`legend` 的 `count` 之和 = 细胞数；每项 `color` 等于清单里该列该 level 的颜色 |
+| PRJ-C-02 | 数据集 A 有 2 个以上投影，已有选区 n、隐藏了一个 level | 切换投影 | （PRJ-001、PRJ-123）`panels[0].space` 变；`coords` 与新投影的参考坐标校验和一致；`selection.rows`、`filters.hidden` 不变；`camera` 回到全貌 |
+| PRJ-C-03 | 数据集 A，显示比例 100% | 把显示比例依次设为 10%、50%、10%；整页刷新；再设 10% | （PRJ-105、规格第 8.4 节）`nVisible` 约为 `nPoints` 的 10%、50%（差不超过 1 个百分点）；10% 画出的行是 50% 画出的行的子集；两次 10% 画出的行号完全相同（种子由指纹决定，刷新不变）；整个过程不产生新的 `requests` |
+| PRJ-C-04 | 数据集 A，选了一个框，`selection.n` = N | 隐藏框内一个 level（框内有 h 个该 level 的细胞） | （PRJ-102、PRJ-124）`selection.rows` 不变，`selection.visibleN` = N − h，选区状态栏和组成卡的总数写 N − h；组成卡各行 `count` 之和 = `selection.visibleN`；再点一次图例显示该 level 后恢复 N |
+| PRJ-C-05 | 数据集 A，设置里把分组过滤调到 0 个细胞（对一个列同时去掉全部 level） | 稳定 | （PRJ-117、PRJ-127）`panels[0].state` = `empty`，原因文字含 "No cells match these filters"；`statusLine.shown` = 0；`nVisible` = 0；恢复一个 level 后 `state` 回到 `ready` |
+| PRJ-C-06 | 数据集 A 有一个三维投影 | 选三维投影；尝试套索；用旋转工具拖动；点复位 | （PRJ-121、PRJ-114）套索无效，`selection.n` 不变；旋转后 `camera.rot` 变化、`coords` 不变；复位后 `camera.rot` 回到初始值 |
+| PRJ-C-07 | 数据集 A，选区 N 个细胞 | 点"按 Z 拆分"（Z 有 k 个 level，k ≤ 100）；打开同步缩放；在一个面板里放大 | （PRJ-125）`panels.length` = k；每个面板 `nPoints` = 该 level 的细胞数（参考值）；放大后所有面板 `camera` 一起变；`selection.rows` 不变；k > 100 时只画前 100 个并有提示 |
+| PRJ-C-08 | 数据集 A | 悬停一个细胞；点击它；点"关闭"；再点"详情" | （PRJ-111 至 PRJ-113）悬停卡含该行的条码和着色列取值（与参考值相同）；点击后卡片固定；"关闭"后卡片消失但 `selection.rows` 仍含该行；详情卡里元数据值与参考值逐项相等；这一串操作不发 `derive` 请求（元数据从 `meta/` 取） |
+| PRJ-C-09 | 数据集 A；Projection 页 | 打开选中细胞图的"要比较的变量"选一个分类列和一个数值列 | （PRJ-005）分类：各 level 的计数条之和 = `selection.visibleN`；数值：选中与未选中的两个分布的点数分别为 `selection.visibleN` 和其余可见细胞数 |
+| PRJ-C-10 | 数据集 A | 用工具栏下载 PNG | （PRJ-133）下载的图宽高与画布一致，图例随图一起存（`lastExport.kind` = `png`） |
+
+### 2.2 Gene expression（EXP-C）
+
+| 编号 | 前置 | 操作 | 可观察结果 |
+|---|---|---|---|
+| EXP-C-01 | 数据集 A，Gene expression 页，没选基因 | 稳定；然后选一个基因；再清空 | （EXP-006）`colorBy.kind` = `none`、图例写"未选基因"；选基因后 `gene`；清空后回到 `none`，没有造"假表达列"（`requests` 里没有对应的 `expr/` 请求） |
+| EXP-C-02 | 选 3 个基因，均值模式（≤ 9 个） | 稳定，随后读 3 个固定细胞 | （EXP-011、规格第 9.3 节）`colorOf(rows)` 等于这 3 个基因在这些细胞上参考值的均值按色带映射的颜色；**没有** `cnx_derive` 请求（≤ 9 个基因在浏览器里算） |
+| EXP-C-03 | 同上，改成 10 个基因 | 稳定 | （规格第 9.3 节）出现**且只出现一次** `kind = expr_mean` 的 `derive` 请求；结果与 EXP-C-02 的口径一致（参考值的 10 基因均值）；改回 9 个基因后不再发 `derive` 请求 |
+| EXP-C-04 | 选 4 个基因，分面板；然后共享色阶／各自配色 | 稳定后切换"面板颜色" | （EXP-012、EXP-013）`panels.length` = 4，按基因名标注；共享色阶时 4 个面板 `color.range` 完全相同；各自配色时每个面板 `color.range` = 自己基因的范围；缩放一个面板，其余同步 |
+| EXP-C-05 | 选 10 个基因后点分面板；或底图是三维投影时选 4 个基因分面板 | 稳定 | （EXP-012）页面提示"分面板只支持二维投影下的 2–9 个基因"，`panels.length` = 1，退回均值着色 |
+| EXP-C-06 | 输入一个真实基因名（大小写与数据集不同）和一个不存在的基因名 | 稳定 | （EXP-003、EXP-004）真实基因被识别、显示数据集里的拼写；提示"数据集中未找到：…"含假基因；图只画真实基因 |
+| EXP-C-07 | RGB 模式：通道 R、G、B 各选一个基因；取参考值里 3 个细胞（分别在 R、G、B 基因上最高） | 稳定 | （EXP-014）这 3 个细胞的 `colorOf` 分别以红、绿、蓝通道为主；每个通道按**自己基因的最大值**归一（把某通道基因换成放大 10 倍的值，该通道颜色不变，这里用另一个固定基因对检查）；布局选"分开通道"后 `panels.length` = 设了基因的通道数 |
+| EXP-C-08 | 基因列表 `A,B,C,D`；然后进入 RGB；手动把 G 通道清空；离开 RGB | 稳定 | （EXP-016）进入 RGB 时 `controls.rgb` = [A,B,C]；清空后 G 通道保持空；离开时通道里的基因追加进 `controls.genes`，不重排、不丢原有项 |
+| EXP-C-09 | 单基因着色，开"表达最高的在最上面"；取参考值里一对位置相同的细胞（一个高表达，一个低表达） | 稳定；再关开关 | （EXP-017）`drawOrder` 里高表达细胞排在低表达之后（盖在上面）；关开关后 `drawOrder` 回到数据集顺序；偏好设置里的同名开关同步变化（`controls`） |
+| EXP-C-10 | 单基因着色，块已在缓存里；再换另一个基因 | 换基因 | （规格第 10.5 节）换基因后 `drawCount` 在 100 毫秒内增加；该基因的块在缓存里时不产生新的 `resource` 请求 |
+
+### 2.3 Spatial（SPT-C）
+
+| 编号 | 前置 | 操作 | 可观察结果 |
+|---|---|---|---|
+| SPT-C-01 | 单 section 数据集 S，Spatial 页 | 稳定 | （SPT-001）`panels.length` = 1，`nPoints` = 该 section 的细胞数；`coords` 与参考坐标一致，**y 向下**（参考坐标里 y 最小的细胞在画面最上方，即其面板坐标 y 也最小） |
+| SPT-C-02 | 流式网格 G，选 m 个 section，选一个整体 UMAP 面板 | 在一个 section 面板里框选 | （SPT-002、SPT-004、LNK-041）所有含这些细胞的面板 `nSelected` 一致于"这些细胞在该面板里的个数"；`selection.rows` 是细胞（行号），不是面板里的坐标；在 UMAP 面板里框选同样使各 section 面板高亮 |
+| SPT-C-03 | 流式网格 G | 在 Sections 里依次改选、改顺序、改列数、开关同步缩放 | （SPT-005、SPT-006）`requests` 里**没有** `derive` 请求，也没有重复取已缓存的 section 坐标；面板顺序等于选择顺序；列数设 2 时每行 2 个面板 |
+| SPT-C-04 | 有 Sample 列且 Sample 多于 1 个的数据集，有 ROI 列的数据集 | 选一个 Sample；ROI 选"分开的 ROI" | （SPT-007、SPT-008）选 Sample 后面板里只有该样本的细胞（`nPoints` = 参考值）；"分开的 ROI"后 `panels.length` = ROI 个数，各自 `nPoints` = 该 ROI 的细胞数；列名来自清单里 `spatial.sections` 的声明 |
+| SPT-C-05 | 带底图的 section | 选一张图；再选"无"；再选另一张 | （SPT-021、SPT-022）未选图时 `requests` 里没有图片资源；选中后才出现对该图的请求，且按面板的像素大小选图片层；每个 section 最多一张（`panels[i].image` 至多一项） |
+| SPT-C-06 | 带底图的 section，选一张图 | 把 X 缩放调到 1.5、水平平移调到 0.1、旋转 30°；点"重置为预设" | （SPT-023、SPT-024）`panels[i].image.transform` 对应改变，**没有新的请求**；重置后与预设一致；改动不写回数据集（重新打开页面后恢复预设） |
+| SPT-C-07 | 单 section，基因表达着色，基因 g | 稳定 | （SPT-015、规格第 9.3 节）出现一个 `derive` 请求（`morans_i`，参数为 section 与基因）；画布角上的 Moran's I = 参考值（1e-6 内）；细胞数 > 2000 时注明抽样；多 section 网格里不出现该值 |
+| SPT-C-08 | 单 section，按分类列着色，打开"按组轮廓" | 稳定 | （SPT-016）`panels[0].overlays.hulls` = 该列中至少有 3 个不共线点的 level 的个数（参考值）；点数不足或共线的 level 没有轮廓 |
+| SPT-C-09 | 多 section 数据集，选 2 个 section，其中一个 section 面板里隐藏一个 level | 稳定 | （SPT-012）两个面板共用同一着色列和隐藏状态：两面板 `nVisible` 都按该 level 扣除；`legend` 总数按细胞去重（CT-19） |
+| SPT-C-10 | Spatial 页；在该页改点大小；再切到 Projection 页 | 稳定 | （PRJ-110、SPT-019）Spatial 的点大小/透明度**不与**其他散点页共享：Projection 页的值不变；反之在 Projection 改点大小，Gene expression 页的值随之变，Spatial 不变（`controls`） |
+
+### 2.4 Linked views（LNK-C）
+
+| 编号 | 前置 | 操作 | 可观察结果 |
+|---|---|---|---|
+| LNK-C-01 | 带免疫数据和 Trekker 数据的数据集各一个（T、K），以及一个两者都没有的数据集 A | 打开 Linked views | （LNK-003）T 有克隆面板，K 有 Trekker 面板，A 两者都没有；`panels[i].space` 里能看到 `clonal`、`trekker:space` |
+| LNK-C-02 | 选 2 个投影、2 个 section | 稳定 | （LNK-001、LNK-002）`panels.length` = 4，各面板 `space` 与选择一一对应；`nPoints` = 参考值；三维投影的条目带 "3-D" 标记 |
+| LNK-C-03 | 同上 | 在其中一个投影面板里套索一批细胞 | （LNK-041、LNK-043）所有面板 `nSelected` 一致于"选区里在该面板里有位置的细胞数"；覆盖统计 `selectionSummary.coverage[i]` = 该数；没有 TCR 的细胞不在克隆面板、不在某 section 的细胞不在该面板，所以这些数可以小于 `selection.n`；三维面板上不能套索 |
+| LNK-C-04 | 同上，已有选区 | 点放大某个面板，再点"回到总览" | （LNK-005）放大后其余面板变缩略条但仍联动：在放大的面板里改选区，缩略条的 `nSelected` 同步；`selection.rows` 在放大和回到总览前后不变 |
+| LNK-C-05 | 连续数值着色列；有 1%–99% 截取 | 切换颜色范围：全范围、1–99%、2–98%、5–95% | （LNK-032）`color.range` 依次等于参考值里该列相应分位数；`legend` 色带两端标 ≤/≥（非全范围时）；没有新的请求 |
+| LNK-C-06 | 同上，开"交叉视图高亮"；关悬停提示开关 | 指向一个面板里的一个细胞 | （LNK-033）其他面板里同一个细胞高亮（`panels[i].overlays.highlight` 含该行）；悬停提示关着时仍高亮；关高亮开关后不高亮 |
+| LNK-C-07 | 已有选区 | 点"聚焦选区"；再点一次 | （LNK-044）每个面板 `camera` 刚好包住选区在该面板里的点；再点一次恢复聚焦前的 `camera`；清除选区也恢复 |
+| LNK-C-08 | 工作区在载入中（数据没画完） | 观察"分享视图"按钮；画完后导出再导入 | （LNK-084、LNK-081、LNK-082）载入中按钮不可用并有提示；画完后导出的 JSON 导入后 `selection.rows`、面板组合、基因着色、背景对齐与导出时相同；基因在数据集里不存在时给出错误且状态不变 |
+| LNK-C-09 | 无 GPU；或分面板基因数 × 空间数 > 12 | 稳定 | （LNK-006）无 GPU 时 `panels.length` ≤ 2；基因分面板的总面板数被限制到 12 并有提示；拆分与分面板同时使用时总数受同一上限 |
+| LNK-C-10 | 数据集有 Trekker，选区非空；设置里"Niche 半径"250 | 点一个细胞核，再把半径改成 100 | （LNK-061）邻域条形图各项之和 = 半径内的细胞数（由参考坐标算得）；改半径后重算；有套索选区时邻域高亮让位于选区 |
+
+### 2.5 Trajectory（TRJ-C）
+
+| 编号 | 前置 | 操作 | 可观察结果 |
+|---|---|---|---|
+| TRJ-C-01 | 三个数据集：有受支持方法的轨迹的 T、只有不受支持方法轨迹的、没有轨迹的 | 看页面列表 | （TRJ-001、TRJ-003）只有第一个有 Trajectory 页；第二个没有页面（或显示"没有可显示的轨迹"，二选一，以功能清单为准） |
+| TRJ-C-02 | 数据集 T，Trajectory 页 | 选一个方法和一条轨迹 | （TRJ-002、TRJ-004）默认第一个受支持方法和第一条轨迹；`nPoints` = 该轨迹的 `rows` 长度（只含有 pseudotime 的细胞）；`coords` 与轨迹坐标一致；边条数（`overlays.edges`）= 边集的长度 |
+| TRJ-C-03 | 同上 | 着色依次选 State、Pseudotime、一个分组变量 | （TRJ-005）State 与分组变量是分类图例（可隐藏），Pseudotime 是连续色带 `{min, max}`；默认是全局默认着色分组，没有则 `state` |
+| TRJ-C-04 | 同上 | 框选 N 个点；打开选中细胞表 | （TRJ-016、TRJ-009）`selection.rows` 是**全数据集**行号（`rows.u32` 映射后）；`table.nRows` = N；`table.names` 与主投影里同名细胞一致；表里有 `DR_1`、`DR_2`、`pseudotime`、`state` 列 |
+| TRJ-C-05 | 首次打开 Trajectory 页，尚未向下滚动 | 记录 `requests`；再滚动到下方三个区块 | （TRJ-015）首次打开只发投影需要的请求；滚动后才出现"分布""状态与分组""表达指标"所需的请求；不可见时不请求 |
+| TRJ-C-06 | 页面稳定，选了方法 M2 和轨迹 R2；数据集内有 M1、M2 | 切到另一个数据集 B（B 没有 M2） | （TRJ-017、PRJ-116）选择回到 B 的默认；`errors` 为空，不出现"方法不可用"之类的错误；旧选择不残留 |
+| TRJ-C-07 | 作者设了 `variable_to_compare = TRUE` 的数据集 | 打开"沿 pseudotime 的分布"的变量下拉 | （TRJ-020、TRJ-011）`controls.variableChoices` 只含分组变量；缺省设置时含 `state` 和全部元数据列（不含细胞条码） |
+| TRJ-C-08 | 作者在构建时预设了组标签、点边框、保持方形 | 打开页面 | （TRJ-019）`controls` 初始值等于预设；没有预设的用内置默认 |
+
+### 2.6 免疫克隆投影（CLN-C）
+
+"克隆投影"指免疫组库页的 Clonal UMAP 选项卡（IMR-007 至 IMR-013）和 Linked views 里的克隆面板（LNK-051 至 LNK-053）。
+
+| 编号 | 前置 | 操作 | 可观察结果 |
+|---|---|---|---|
+| CLN-C-01 | 数据集 T，免疫组库页 | 打开页面（不点任何按钮） | （IMR-003、IMR-007）默认落在 Clonal UMAP；首次进入就画；`panels[0].nPoints` = 默认投影的细胞数，其中画成灰色背景的是"Other cells"，有受体的细胞按扩增等级着色 |
+| CLN-C-02 | 同上 | 稳定后读图例 | （IMR-008）图例只列实际出现的档位，顺序固定 Single、Small、Medium、Large、Hyperexpanded；每档 `color` 等于 `#c7dcf0`、`#8bb8de`、`#5e9bc7`、`#2f6fd6`、`#1d4ea0`；灰色为 `#D9D9D9`；各档 `count` 与参考值相等 |
+| CLN-C-03 | 同上 | 把克隆型定义由 gene 改成 aa | （IMR-009）各档细胞数按新定义重算（参考值：每种定义下各档计数）；图例随之变化；是否发 `derive` 请求以功能清单为准（`immune/` 里存四种定义的克隆型编码时不发） |
+| CLN-C-04 | 同上，Split by 选一个分组列（k 个 level；列里有 NA） | 稳定 | （IMR-010）`panels.length` = k + 2：前两个是全局视图（标题 "All cells · N cells with receptor"，一个按分组列着色、一个按扩增等级着色），其余每个 level 一个面板，标题 "<组名> · N cells with receptor"；有 NA 时提示 "N cells have no value in `col` and are not drawn."；面板数有上限，超出截断并提示。**在 Clonal UMAP 里隐藏一个扩增等级时，k 个分组面板和两个全局面板的 `nVisible` 如何变，以此条为准**（CT-14 的"参考面板"待确认就在这里解决） |
+| CLN-C-05 | 同上 | 悬停一个有受体的细胞 | （IMR-013）悬停卡只含细胞名和扩增等级两项 |
+| CLN-C-06 | 同上 | 开关组标签、点描边、保持正方形 | （IMR-012）`requests` 长度不变；`drawCount` 增加 |
+| CLN-C-07 | 同上 | 在 Clonal UMAP 里套索 | （IMR-011、LNK-052）状态条 `selection.n` = 落在框内且有受体的细胞数；选区读数 `selectionSummary.clonotypes` 最多 8 行，每行有序号、克隆型、选区内细胞数、克隆总大小，且按选区内细胞数降序 |
+| CLN-C-08 | Linked views 里的克隆面板，选区读数里有若干行 | 点读数表的一行 | （LNK-053）`selection.n` = 该克隆型的全部细胞数（跨所有面板）；`selection.source` = "Clonotype table"；各面板 `nSelected` 一致；没有 TCR 的细胞不在克隆面板，所以克隆面板的 `nSelected` ≤ `selection.n`（覆盖统计显示） |
+
+### 2.7 Trekker（TRK-C）
+
+| 编号 | 前置 | 操作 | 可观察结果 |
+|---|---|---|---|
+| TRK-C-01 | 数据集 K（带 Trekker）和 A（没有） | 看页面列表 | （TRK-001）只有 K 有 Trekker 页 |
+| TRK-C-02 | K，Trekker 页，视图选"并排" | 稳定 | （TRK-002、TRK-003）`panels.length` = 2，`space` 为 `trekker:space` 和 `trekker:umap`，两者 `nPoints` 相等且都等于核数；在一个面板里框选 N 个核，两个面板 `nSelected` 都是 N，`selection.rows` 一致 |
+| TRK-C-03 | 同上，视图选"过渡"；滑块在 0 | 把滑块拖到 0.5、1、再回 0 | （TRK-004）`coords` 在 0 时等于 UMAP 参考坐标，在 1 时等于物理空间参考坐标，0.5 时是两者的线性插值（误差 ≤ 1e-6）；**拖动期间没有新的请求** |
+| TRK-C-04 | 同上 | 着色依次选：细胞类型（默认）、基因 g、一个 Trekker 连续字段 | （TRK-005、TRK-007、TRK-009）细胞类型数 = 类型名数；基因着色 `color.range` = 参考值的最小最大；Trekker 字段着色 `color.range` = 该字段在清单里声明的 `min`、`max` |
+| TRK-C-05 | 同上 | 点一个核，打开"细胞检查器" | （TRK-012）卡里的条码、位置、元数据值与参考值逐项相同；`requests` 里**没有** `derive` 请求（元数据从 `meta/` 取） |
+| TRK-C-06 | 同上 | 展开"数据与 QC"；展开"Moran's I"并点第一行的"在图中显示" | （TRK-014、TRK-015）六张统计卡的数值等于参考值（总核数、各比例）；Moran's I 表行数 = 数据里的 `moran` 记录数，按排名升序；点击后 `panels[i].colorBy.genes` = 该基因 |
+| TRK-C-07 | 同上；设置里"Dissolve least-confident"20% | 稳定 | （LNK-062）最不可信的 20% 的核在 `panels[i].color` 里被淡化（`colorOf` 的 alpha 低于其余）；开"Mark positioning evidence"后出现标记和图例；这些操作不发新请求 |
+| TRK-C-08 | 同上；带历史图片 | 开关背景图，改不透明度和对齐 | （TRK-010、TRK-011）`panels[i].image` 随之变化，**没有新的请求**（图本身只在首次选用时取一次）；没有图片时只画点 |
+
+---
+
