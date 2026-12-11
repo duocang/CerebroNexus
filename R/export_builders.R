@@ -298,7 +298,7 @@
     )
   }
   if (explicit) {
-    if (verbose && length(available) > 0) {
+    if (verbose) {
       .logStep(
         'Will export the following dimensional reductions: ',
         paste(available, collapse = ', ')
@@ -310,11 +310,14 @@
     return(invisible())
   }
   is_pca <- grepl('pca', available, ignore.case = TRUE)
-  embeddings <- stats::setNames(
-    lapply(available, function(name) as.data.frame(embedding(name))),
-    available
+  ## Only the reductions exported become data frames: a copy of each, which
+  ## for 1M cells and a 50-dimensional PCA is 0.4 GB.
+  frame <- function(name) as.data.frame(embedding(name))
+  dims <- vapply(
+    stats::setNames(available, available),
+    function(name) NCOL(embedding(name)),
+    integer(1)
   )
-  dims <- vapply(embeddings, ncol, integer(1))
   visual <- dims >= 2L & dims <= 3L
   chosen <- available[!is_pca & visual]
   if (length(chosen) > 0) {
@@ -333,10 +336,10 @@
       )
     }
     for (projection in chosen) {
-      export$addProjection(projection, embeddings[[projection]])
+      export$addProjection(projection, frame(projection))
     }
   } else if (length(available) == 1 && is_pca) {
-    export$addProjection(available, embeddings[[available]])
+    export$addProjection(available, frame(available))
     warning(
       'Warning: Only PCA as dimensional reduction found, will export ',
       'first and second principal components. Consider using tSNE and/or ',
@@ -349,7 +352,7 @@
       fallback <- available[1L]
     }
     for (projection in fallback) {
-      export$addProjection(projection, embeddings[[projection]])
+      export$addProjection(projection, frame(projection))
     }
     warning(
       'Warning: No dimensional reduction with 2 or 3 dimensions found, will ',
