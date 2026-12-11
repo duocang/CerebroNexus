@@ -104,4 +104,5 @@ Rplots\.pdf$
 ^docs/rebuild$
 ^srcts$
 ^tests/e2e$
+^tests/reference$
 ^tools$

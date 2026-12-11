@@ -1,0 +1,61 @@
+{
+  "selection": "none (stored table shown as is)",
+  "tables": {
+    "cluster": {
+      "nrow": 130156,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 26,
+          "md5": "9b5c6c32ce239ab7777690aba7b52f1d"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 5006,
+          "md5": "edaa03d9851690b5e91846111215a47c"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 1790378.59994,
+          "min": 0,
+          "max": 100
+        }
+      },
+      "head": {
+        "cluster": ["Cluster 14", "Cluster 14", "Cluster 14", "Cluster 14", "Cluster 14", "Cluster 14", "Cluster 14", "Cluster 14", "Cluster 14", "Cluster 14"],
+        "gene": ["Col1a2", "Lrp1", "Igf2", "Ckb", "Pdia3", "Cd81", "Atp1b2", "Aldoa", "Nedd4", "Rab7"],
+        "pct": [95.8002270148, 93.8138479001, 93.7570942111, 93.5300794552, 90.2951191827, 90.1248581158, 89.6140749149, 88.76276958, 88.0249716232, 87.5709421112]
+      }
+    },
+    "sample": {
+      "nrow": 5006,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 1,
+          "md5": "5899a071f2714f34ffdc7391dbed5f66"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 5006,
+          "md5": "d5069d14e570e05214800b4920925419"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 69653.8884139,
+          "min": 0.0126658433868,
+          "max": 93.1715271841
+        }
+      },
+      "head": {
+        "cluster": ["coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal", "coronal"],
+        "gene": ["Ckb", "Aldoa", "Rtn3", "Gnao1", "Atp2a2", "Rab7", "App", "Gabbr1", "Rsrp1", "Ywhaz"],
+        "pct": [93.1715271841, 88.6308223299, 85.4722776353, 85.0780532599, 84.4035970995, 84.0600360977, 82.9486083405, 82.5733827301, 80.8809094076, 79.5557455432]
+      }
+    }
+  }
+}

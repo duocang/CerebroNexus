@@ -1,0 +1,145 @@
+{
+  "selection": "none (stored table shown as is)",
+  "tables": {
+    "meta_cluster": {
+      "nrow": 2298460,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 41,
+          "md5": "953e2a7cf25531657ec3649350159e2d"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 56060,
+          "md5": "251fe44d240022edd4b163a894b770fb"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 7358036.93777,
+          "min": 0,
+          "max": 64.8610622582
+        }
+      },
+      "head": {
+        "cluster": ["CD8.c12.Tex.CXCL13", "CD8.c12.Tex.CXCL13", "CD8.c12.Tex.CXCL13", "CD8.c12.Tex.CXCL13", "CD8.c12.Tex.CXCL13", "CD8.c12.Tex.CXCL13", "CD8.c12.Tex.CXCL13", "CD8.c12.Tex.CXCL13", "CD8.c12.Tex.CXCL13", "CD8.c12.Tex.CXCL13"],
+        "gene": ["ENSG00000166710", "ENSG00000251562", "ENSG00000075624", "ENSG00000205542", "ENSG00000147403", "ENSG00000206503", "ENSG00000234745", "ENSG00000137818", "ENSG00000204525", "ENSG00000198804"],
+        "pct": [51.7185980637, 51.7185980637, 51.7101424766, 51.7059146831, 51.6974590961, 51.6974590961, 51.6932313026, 51.6847757156, 51.655181161, 51.6424977804]
+      }
+    },
+    "lineage": {
+      "nrow": 112120,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 2,
+          "md5": "b963653ad70aca2775969bb2ba80e458"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 56060,
+          "md5": "f0f323ad7706657a7fe8fe247c87a53e"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 344948.833913,
+          "min": 0,
+          "max": 52.7456832232
+        }
+      },
+      "head": {
+        "cluster": ["CD8", "CD8", "CD8", "CD8", "CD8", "CD8", "CD8", "CD8", "CD8", "CD8"],
+        "gene": ["ENSG00000166710", "ENSG00000251562", "ENSG00000205542", "ENSG00000147403", "ENSG00000137818", "ENSG00000234745", "ENSG00000167526", "ENSG00000206503", "ENSG00000075624", "ENSG00000108107"],
+        "pct": [52.7456832232, 52.73886165, 52.7256448518, 52.7201023236, 52.7034747389, 52.6881261991, 52.6697932211, 52.6646770411, 52.6565764229, 52.6557237263]
+      }
+    },
+    "cancer_type": {
+      "nrow": 1177260,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 21,
+          "md5": "8e528f8ac984e70998f7ff328567614a"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 56060,
+          "md5": "9a9032775527b9cc7a844ea84a450f89"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 3702647.65892,
+          "min": 0,
+          "max": 100
+        }
+      },
+      "head": {
+        "cluster": ["BRCA", "BRCA", "BRCA", "BRCA", "BRCA", "BRCA", "BRCA", "BRCA", "BRCA", "BRCA"],
+        "gene": ["B2M", "TMSB4X", "MALAT1", "RPLP1", "HLA-B", "RPS27", "RPS29", "RPLP2", "MT-CO1", "RPL13"],
+        "pct": [80.7369964905, 80.6348541197, 80.5850924519, 80.5169975381, 80.4593787649, 80.4567597297, 80.4462835891, 80.4253313079, 80.391283851, 80.372950605]
+      }
+    },
+    "tissue": {
+      "nrow": 224240,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 4,
+          "md5": "4c2c52ccccc6e1f790b5767eafd8c165"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 56060,
+          "md5": "4ac9de6958ad76a242e752b727d36c18"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 567855.43736,
+          "min": 0,
+          "max": 100
+        }
+      },
+      "head": {
+        "cluster": ["T", "T", "T", "T", "T", "T", "T", "T", "T", "T"],
+        "gene": ["B2M", "TMSB4X", "HLA-B", "RPLP1", "ACTB", "HLA-A", "RPL13", "TPT1", "HLA-C", "RPS19"],
+        "pct": [56.2040525477, 56.1670123749, 56.0132074673, 55.9518266097, 55.8336508205, 55.77297549, 55.7006589623, 55.6749072232, 55.6392781047, 55.5606118331]
+      }
+    },
+    "dataset": {
+      "nrow": 1962100,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 35,
+          "md5": "66041ebc7f455889458f8eed54f41de5"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 56060,
+          "md5": "7a38c27baaad564332957ff23603a10e"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 6446134.37134,
+          "min": 0,
+          "max": 100
+        }
+      },
+      "head": {
+        "cluster": ["BRCA.ElhamAzizi2018.10X", "BRCA.ElhamAzizi2018.10X", "BRCA.ElhamAzizi2018.10X", "BRCA.ElhamAzizi2018.10X", "BRCA.ElhamAzizi2018.10X", "BRCA.ElhamAzizi2018.10X", "BRCA.ElhamAzizi2018.10X", "BRCA.ElhamAzizi2018.10X", "BRCA.ElhamAzizi2018.10X", "BRCA.ElhamAzizi2018.10X"],
+        "gene": ["B2M", "EEF1A1", "RPL19", "RPL28", "RPL32", "RPS27", "RPS28", "RPL10", "RPLP1", "RPS12"],
+        "pct": [100, 100, 100, 100, 100, 100, 100, 99.9954356657, 99.9954356657, 99.9954356657]
+      }
+    }
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "selection": "none (stored table shown as is)",
+  "tables": {
+    "cell_type": {
+      "nrow": 180,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 3,
+          "md5": "11c6867e43f9befa930fac0d2a82de25"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 60,
+          "md5": "64bf0a441a104ad163e1bd78cbcc6328"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 8697.5,
+          "min": 22.5,
+          "max": 100
+        }
+      },
+      "data": {
+        "cluster": ["T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "T cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "B cell", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte", "Monocyte"],
+        "gene": ["CD3D", "CD3E", "GENE010", "GENE015", "GENE016", "GENE008", "GENE002", "GENE021", "CD79A", "GENE014", "S100A8", "GENE040", "GENE044", "GENE003", "GENE017", "GENE028", "GENE032", "GENE037", "GENE042", "GENE047", "MS4A1", "GENE000", "GENE007", "GENE019", "GENE024", "GENE031", "GENE039", "GENE045", "GENE051", "GENE052", "GENE005", "GENE033", "GENE036", "GENE038", "GENE041", "GENE011", "GENE023", "GENE026", "GENE030", "GENE034", "GENE001", "GENE004", "GENE025", "GENE035", "GENE043", "GENE049", "GENE053", "GENE006", "GENE012", "GENE013", "GENE018", "GENE020", "LYZ", "GENE022", "GENE046", "GENE048", "GENE050", "GENE027", "GENE009", "GENE029", "MS4A1", "CD79A", "GENE002", "GENE039", "GENE014", "GENE018", "GENE031", "GENE017", "GENE035", "CD3E", "GENE004", "GENE011", "GENE021", "GENE038", "GENE049", "S100A8", "GENE029", "GENE036", "GENE001", "GENE015", "GENE030", "GENE052", "GENE053", "GENE009", "GENE016", "GENE025", "GENE026", "GENE045", "GENE007", "GENE013", "GENE019", "GENE022", "GENE027", "GENE028", "GENE032", "GENE037", "GENE040", "GENE050", "GENE005", "GENE020", "GENE023", "GENE024", "GENE033", "GENE043", "LYZ", "GENE000", "GENE008", "GENE012", "GENE041", "GENE042", "GENE044", "GENE046", "GENE048", "CD3D", "GENE010", "GENE051", "GENE003", "GENE006", "GENE047", "GENE034", "LYZ", "S100A8", "GENE046", "GENE018", "GENE024", "GENE011", "GENE017", "GENE021", "GENE049", "GENE012", "GENE039", "GENE044", "GENE047", "CD3D", "GENE000", "GENE022", "GENE023", "GENE048", "GENE003", "GENE019", "GENE026", "GENE002", "GENE016", "GENE025", "GENE033", "GENE037", "GENE042", "MS4A1", "GENE004", "GENE005", "GENE006", "GENE008", "GENE030", "GENE031", "GENE032", "GENE040", "GENE053", "CD79A", "GENE014", "GENE029", "GENE001", "GENE009", "GENE013", "GENE015", "GENE034", "GENE038", "GENE052", "CD3E", "GENE043", "GENE045", "GENE007", "GENE010", "GENE036", "GENE041", "GENE020", "GENE028", "GENE050", "GENE027", "GENE035", "GENE051"],
+        "pct": [100, 100, 65, 62.5, 62.5, 60, 57.5, 57.5, 55, 55, 52.5, 52.5, 52.5, 50, 50, 50, 50, 50, 50, 50, 47.5, 47.5, 47.5, 47.5, 47.5, 47.5, 47.5, 47.5, 47.5, 47.5, 45, 45, 45, 45, 45, 42.5, 42.5, 42.5, 42.5, 42.5, 40, 40, 40, 40, 40, 40, 40, 37.5, 37.5, 37.5, 37.5, 37.5, 35, 35, 35, 35, 35, 32.5, 30, 30, 100, 100, 67.5, 62.5, 60, 60, 60, 57.5, 57.5, 55, 55, 55, 55, 55, 55, 52.5, 52.5, 52.5, 50, 50, 50, 50, 50, 47.5, 47.5, 47.5, 47.5, 47.5, 45, 45, 45, 45, 45, 45, 45, 45, 45, 45, 42.5, 42.5, 42.5, 42.5, 42.5, 42.5, 40, 40, 40, 40, 40, 40, 40, 40, 40, 37.5, 37.5, 37.5, 35, 35, 35, 32.5, 100, 100, 70, 65, 62.5, 60, 60, 60, 60, 57.5, 57.5, 57.5, 57.5, 55, 55, 55, 55, 55, 52.5, 52.5, 52.5, 50, 50, 50, 50, 50, 50, 47.5, 47.5, 47.5, 47.5, 47.5, 47.5, 47.5, 47.5, 47.5, 47.5, 45, 45, 45, 42.5, 42.5, 42.5, 42.5, 42.5, 42.5, 42.5, 40, 40, 40, 37.5, 37.5, 37.5, 37.5, 32.5, 32.5, 32.5, 27.5, 27.5, 22.5]
+      }
+    },
+    "donor": {
+      "nrow": 180,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 3,
+          "md5": "0b99af57bb51456d30e2e8a903412908"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 60,
+          "md5": "9b6f2623c0227eb5a6f954cfd4986dfb"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 8697.5,
+          "min": 17.5,
+          "max": 77.5
+        }
+      },
+      "data": {
+        "cluster": ["d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d0", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d1", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2", "d2"],
+        "gene": ["CD3E", "MS4A1", "GENE021", "CD3D", "S100A8", "GENE014", "GENE039", "CD79A", "GENE016", "GENE008", "GENE017", "GENE022", "GENE047", "GENE010", "GENE045", "GENE053", "GENE018", "GENE024", "GENE026", "GENE032", "GENE038", "GENE002", "GENE003", "GENE049", "LYZ", "GENE004", "GENE006", "GENE007", "GENE015", "GENE020", "GENE036", "GENE037", "GENE041", "GENE044", "GENE046", "GENE030", "GENE040", "GENE050", "GENE052", "GENE012", "GENE048", "GENE000", "GENE005", "GENE013", "GENE019", "GENE023", "GENE028", "GENE031", "GENE042", "GENE043", "GENE051", "GENE001", "GENE009", "GENE011", "GENE027", "GENE033", "GENE034", "GENE035", "GENE029", "GENE025", "CD79A", "CD3E", "GENE002", "GENE018", "MS4A1", "S100A8", "GENE031", "GENE014", "GENE042", "CD3D", "GENE024", "GENE047", "LYZ", "GENE003", "GENE004", "GENE016", "GENE029", "GENE039", "GENE011", "GENE013", "GENE017", "GENE019", "GENE023", "GENE025", "GENE028", "GENE033", "GENE038", "GENE044", "GENE015", "GENE021", "GENE032", "GENE040", "GENE008", "GENE035", "GENE037", "GENE052", "GENE000", "GENE001", "GENE005", "GENE026", "GENE036", "GENE041", "GENE049", "GENE012", "GENE046", "GENE048", "GENE007", "GENE009", "GENE010", "GENE034", "GENE043", "GENE045", "GENE050", "GENE022", "GENE030", "GENE053", "GENE020", "GENE051", "GENE027", "GENE006", "S100A8", "LYZ", "GENE011", "CD3D", "CD79A", "MS4A1", "GENE002", "GENE030", "GENE049", "CD3E", "GENE000", "GENE015", "GENE006", "GENE017", "GENE025", "GENE046", "GENE019", "GENE031", "GENE001", "GENE005", "GENE012", "GENE021", "GENE037", "GENE040", "GENE044", "GENE023", "GENE033", "GENE039", "GENE052", "GENE053", "GENE010", "GENE018", "GENE026", "GENE048", "GENE007", "GENE009", "GENE016", "GENE022", "GENE024", "GENE036", "GENE043", "GENE004", "GENE008", "GENE029", "GENE032", "GENE034", "GENE035", "GENE042", "GENE045", "GENE027", "GENE038", "GENE028", "GENE051", "GENE003", "GENE013", "GENE014", "GENE020", "GENE041", "GENE050", "GENE047"],
+        "pct": [70, 70, 70, 67.5, 65, 65, 62.5, 60, 60, 57.5, 57.5, 55, 55, 52.5, 52.5, 52.5, 50, 50, 50, 50, 50, 47.5, 47.5, 47.5, 45, 45, 45, 45, 45, 45, 45, 45, 45, 45, 45, 42.5, 42.5, 42.5, 42.5, 40, 40, 37.5, 37.5, 37.5, 37.5, 37.5, 37.5, 37.5, 37.5, 37.5, 37.5, 35, 35, 35, 35, 35, 35, 35, 30, 27.5, 72.5, 65, 65, 65, 62.5, 62.5, 62.5, 60, 60, 57.5, 57.5, 57.5, 55, 55, 55, 55, 55, 55, 52.5, 52.5, 52.5, 52.5, 52.5, 52.5, 52.5, 52.5, 52.5, 52.5, 50, 50, 50, 50, 47.5, 47.5, 47.5, 47.5, 45, 45, 45, 45, 45, 45, 45, 42.5, 42.5, 42.5, 40, 40, 40, 40, 40, 40, 37.5, 35, 35, 35, 32.5, 32.5, 30, 17.5, 77.5, 75, 70, 67.5, 67.5, 62.5, 62.5, 62.5, 62.5, 60, 60, 60, 57.5, 57.5, 57.5, 57.5, 55, 55, 52.5, 52.5, 52.5, 52.5, 52.5, 52.5, 52.5, 50, 50, 50, 50, 50, 47.5, 47.5, 47.5, 47.5, 45, 45, 45, 45, 45, 45, 45, 42.5, 42.5, 42.5, 42.5, 42.5, 42.5, 42.5, 42.5, 40, 40, 37.5, 37.5, 35, 35, 35, 35, 32.5, 32.5, 30]
+      }
+    }
+  }
+}

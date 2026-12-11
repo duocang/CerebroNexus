@@ -1,0 +1,61 @@
+{
+  "selection": "none (stored table shown as is)",
+  "tables": {
+    "cluster": {
+      "nrow": 475813,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 13,
+          "md5": "886b7c69f113b3fbc99434b86646528a"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 36601,
+          "md5": "6467584a2ae199ed46a53a88b0ce1830"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 6909931.49506,
+          "min": 0,
+          "max": 100
+        }
+      },
+      "head": {
+        "cluster": ["1", "1", "1", "1", "1", "1", "1", "1", "1", "1"],
+        "gene": ["ENSG00000187608", "ENSG00000142676", "ENSG00000142937", "ENSG00000163191", "ENSG00000197956", "ENSG00000177954", "ENSG00000185499", "ENSG00000185630", "ENSG00000034510", "ENSG00000211592"],
+        "pct": [100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+      }
+    },
+    "sample_id": {
+      "nrow": 73202,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 2,
+          "md5": "1d8d7690200f69a917599f45d4a7c842"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 36601,
+          "md5": "a9dd83886daf941662bcfd16084af716"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 1108003.47771,
+          "min": 0,
+          "max": 100
+        }
+      },
+      "head": {
+        "cluster": ["Block_A_1", "Block_A_1", "Block_A_1", "Block_A_1", "Block_A_1", "Block_A_1", "Block_A_1", "Block_A_1", "Block_A_1", "Block_A_1"],
+        "gene": ["ENSG00000034510", "ENSG00000211592", "ENSG00000156508", "ENSG00000164919", "ENSG00000170421", "ENSG00000229117", "ENSG00000140264", "ENSG00000167526", "ENSG00000130255", "ENSG00000198804"],
+        "pct": [100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+      }
+    }
+  }
+}

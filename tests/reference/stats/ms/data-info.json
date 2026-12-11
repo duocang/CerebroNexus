@@ -1,0 +1,26 @@
+{
+  "selection": "none",
+  "n_cells": 660801,
+  "n_genes": 266,
+  "experiment": {
+    "experiment_name": "Kukanja et al. 2024, human MS spinal cord (Xenium)",
+    "organism": "Homo sapiens"
+  },
+  "parameters": {
+    "main_group": "Level2"
+  },
+  "n_meta_columns": 42,
+  "groups": {
+    "sample_id": 6,
+    "type_spec": 3,
+    "sex": 2,
+    "compartment_2": 21,
+    "Level1": 13,
+    "Level2": 25,
+    "Level3": 27
+  },
+  "projections": ["spatial", "UMAP", "spatial_hires", "xy_loc"],
+  "spatial": ["spatial [CTRL1]", "spatial [CTRL2]", "spatial [MSa1]", "spatial [MSa2]", "spatial [MSi1]", "spatial [MSi2]"],
+  "has_immune": false,
+  "trajectories": null
+}

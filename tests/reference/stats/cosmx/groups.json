@@ -1,0 +1,652 @@
+{
+  "selection": "none in the old page (all cells); `subset` is the reference for a selection-driven composition",
+  "groups": ["sample", "tissue"],
+  "pair": ["sample", "tissue"],
+  "composition": {
+    "all": {
+      "long_counts": {
+        "nrow": 8,
+        "ncol": 4,
+        "columns": ["sample", "tissue", "count", "total_cell_count"],
+        "checksums": {
+          "sample": {
+            "n_na": 0,
+            "n_unique": 8,
+            "md5": "beb0d2ccc7678546e76378eea78a5645"
+          },
+          "tissue": {
+            "n_na": 0,
+            "n_unique": 5,
+            "md5": "3a54ce8e42e77d2bf61a3dc492d47b09"
+          },
+          "count": {
+            "n_na": 0,
+            "sum": 793744,
+            "min": 73842,
+            "max": 150101
+          },
+          "total_cell_count": {
+            "n_na": 0,
+            "sum": 793744,
+            "min": 73842,
+            "max": 150101
+          }
+        },
+        "data": {
+          "sample": ["Lung5_Rep1", "Lung5_Rep2", "Lung5_Rep3", "Lung6", "Lung9_Rep1", "Lung9_Rep2", "Lung12", "Lung13"],
+          "tissue": ["Lung5", "Lung5", "Lung5", "Lung6", "Lung9", "Lung9", "Lung12", "Lung13"],
+          "count": [100149, 101152, 100208, 93687, 91805, 150101, 73842, 82800],
+          "total_cell_count": [100149, 101152, 100208, 93687, 91805, 150101, 73842, 82800]
+        }
+      },
+      "wide_counts": {
+        "nrow": 8,
+        "ncol": 7,
+        "columns": ["sample", "total_cell_count", "Lung5", "Lung6", "Lung9", "Lung12", "Lung13"],
+        "checksums": {
+          "sample": {
+            "n_na": 0,
+            "n_unique": 8,
+            "md5": "beb0d2ccc7678546e76378eea78a5645"
+          },
+          "total_cell_count": {
+            "n_na": 0,
+            "sum": 793744,
+            "min": 73842,
+            "max": 150101
+          },
+          "Lung5": {
+            "n_na": 0,
+            "sum": 301509,
+            "min": 0,
+            "max": 101152
+          },
+          "Lung6": {
+            "n_na": 0,
+            "sum": 93687,
+            "min": 0,
+            "max": 93687
+          },
+          "Lung9": {
+            "n_na": 0,
+            "sum": 241906,
+            "min": 0,
+            "max": 150101
+          },
+          "Lung12": {
+            "n_na": 0,
+            "sum": 73842,
+            "min": 0,
+            "max": 73842
+          },
+          "Lung13": {
+            "n_na": 0,
+            "sum": 82800,
+            "min": 0,
+            "max": 82800
+          }
+        },
+        "data": {
+          "sample": ["Lung5_Rep1", "Lung5_Rep2", "Lung5_Rep3", "Lung6", "Lung9_Rep1", "Lung9_Rep2", "Lung12", "Lung13"],
+          "total_cell_count": [100149, 101152, 100208, 93687, 91805, 150101, 73842, 82800],
+          "Lung5": [100149, 101152, 100208, 0, 0, 0, 0, 0],
+          "Lung6": [0, 0, 0, 93687, 0, 0, 0, 0],
+          "Lung9": [0, 0, 0, 0, 91805, 150101, 0, 0],
+          "Lung12": [0, 0, 0, 0, 0, 0, 73842, 0],
+          "Lung13": [0, 0, 0, 0, 0, 0, 0, 82800]
+        }
+      },
+      "wide_percent": {
+        "nrow": 8,
+        "ncol": 7,
+        "columns": ["sample", "total_cell_count", "Lung5", "Lung6", "Lung9", "Lung12", "Lung13"],
+        "checksums": {
+          "sample": {
+            "n_na": 0,
+            "n_unique": 8,
+            "md5": "beb0d2ccc7678546e76378eea78a5645"
+          },
+          "total_cell_count": {
+            "n_na": 0,
+            "sum": 793744,
+            "min": 73842,
+            "max": 150101
+          },
+          "Lung5": {
+            "n_na": 0,
+            "sum": 3,
+            "min": 0,
+            "max": 1
+          },
+          "Lung6": {
+            "n_na": 0,
+            "sum": 1,
+            "min": 0,
+            "max": 1
+          },
+          "Lung9": {
+            "n_na": 0,
+            "sum": 2,
+            "min": 0,
+            "max": 1
+          },
+          "Lung12": {
+            "n_na": 0,
+            "sum": 1,
+            "min": 0,
+            "max": 1
+          },
+          "Lung13": {
+            "n_na": 0,
+            "sum": 1,
+            "min": 0,
+            "max": 1
+          }
+        },
+        "data": {
+          "sample": ["Lung5_Rep1", "Lung5_Rep2", "Lung5_Rep3", "Lung6", "Lung9_Rep1", "Lung9_Rep2", "Lung12", "Lung13"],
+          "total_cell_count": [100149, 101152, 100208, 93687, 91805, 150101, 73842, 82800],
+          "Lung5": [1, 1, 1, 0, 0, 0, 0, 0],
+          "Lung6": [0, 0, 0, 1, 0, 0, 0, 0],
+          "Lung9": [0, 0, 0, 0, 1, 1, 0, 0],
+          "Lung12": [0, 0, 0, 0, 0, 0, 1, 0],
+          "Lung13": [0, 0, 0, 0, 0, 0, 0, 1]
+        }
+      }
+    },
+    "subset": {
+      "long_counts": {
+        "nrow": 8,
+        "ncol": 4,
+        "columns": ["sample", "tissue", "count", "total_cell_count"],
+        "checksums": {
+          "sample": {
+            "n_na": 0,
+            "n_unique": 8,
+            "md5": "beb0d2ccc7678546e76378eea78a5645"
+          },
+          "tissue": {
+            "n_na": 0,
+            "n_unique": 5,
+            "md5": "3a54ce8e42e77d2bf61a3dc492d47b09"
+          },
+          "count": {
+            "n_na": 0,
+            "sum": 1000,
+            "min": 93,
+            "max": 189
+          },
+          "total_cell_count": {
+            "n_na": 0,
+            "sum": 1000,
+            "min": 93,
+            "max": 189
+          }
+        },
+        "data": {
+          "sample": ["Lung5_Rep1", "Lung5_Rep2", "Lung5_Rep3", "Lung6", "Lung9_Rep1", "Lung9_Rep2", "Lung12", "Lung13"],
+          "tissue": ["Lung5", "Lung5", "Lung5", "Lung6", "Lung9", "Lung9", "Lung12", "Lung13"],
+          "count": [127, 127, 126, 118, 115, 189, 93, 105],
+          "total_cell_count": [127, 127, 126, 118, 115, 189, 93, 105]
+        }
+      },
+      "wide_counts": {
+        "nrow": 8,
+        "ncol": 7,
+        "columns": ["sample", "total_cell_count", "Lung5", "Lung6", "Lung9", "Lung12", "Lung13"],
+        "checksums": {
+          "sample": {
+            "n_na": 0,
+            "n_unique": 8,
+            "md5": "beb0d2ccc7678546e76378eea78a5645"
+          },
+          "total_cell_count": {
+            "n_na": 0,
+            "sum": 1000,
+            "min": 93,
+            "max": 189
+          },
+          "Lung5": {
+            "n_na": 0,
+            "sum": 380,
+            "min": 0,
+            "max": 127
+          },
+          "Lung6": {
+            "n_na": 0,
+            "sum": 118,
+            "min": 0,
+            "max": 118
+          },
+          "Lung9": {
+            "n_na": 0,
+            "sum": 304,
+            "min": 0,
+            "max": 189
+          },
+          "Lung12": {
+            "n_na": 0,
+            "sum": 93,
+            "min": 0,
+            "max": 93
+          },
+          "Lung13": {
+            "n_na": 0,
+            "sum": 105,
+            "min": 0,
+            "max": 105
+          }
+        },
+        "data": {
+          "sample": ["Lung5_Rep1", "Lung5_Rep2", "Lung5_Rep3", "Lung6", "Lung9_Rep1", "Lung9_Rep2", "Lung12", "Lung13"],
+          "total_cell_count": [127, 127, 126, 118, 115, 189, 93, 105],
+          "Lung5": [127, 127, 126, 0, 0, 0, 0, 0],
+          "Lung6": [0, 0, 0, 118, 0, 0, 0, 0],
+          "Lung9": [0, 0, 0, 0, 115, 189, 0, 0],
+          "Lung12": [0, 0, 0, 0, 0, 0, 93, 0],
+          "Lung13": [0, 0, 0, 0, 0, 0, 0, 105]
+        }
+      },
+      "wide_percent": {
+        "nrow": 8,
+        "ncol": 7,
+        "columns": ["sample", "total_cell_count", "Lung5", "Lung6", "Lung9", "Lung12", "Lung13"],
+        "checksums": {
+          "sample": {
+            "n_na": 0,
+            "n_unique": 8,
+            "md5": "beb0d2ccc7678546e76378eea78a5645"
+          },
+          "total_cell_count": {
+            "n_na": 0,
+            "sum": 1000,
+            "min": 93,
+            "max": 189
+          },
+          "Lung5": {
+            "n_na": 0,
+            "sum": 3,
+            "min": 0,
+            "max": 1
+          },
+          "Lung6": {
+            "n_na": 0,
+            "sum": 1,
+            "min": 0,
+            "max": 1
+          },
+          "Lung9": {
+            "n_na": 0,
+            "sum": 2,
+            "min": 0,
+            "max": 1
+          },
+          "Lung12": {
+            "n_na": 0,
+            "sum": 1,
+            "min": 0,
+            "max": 1
+          },
+          "Lung13": {
+            "n_na": 0,
+            "sum": 1,
+            "min": 0,
+            "max": 1
+          }
+        },
+        "data": {
+          "sample": ["Lung5_Rep1", "Lung5_Rep2", "Lung5_Rep3", "Lung6", "Lung9_Rep1", "Lung9_Rep2", "Lung12", "Lung13"],
+          "total_cell_count": [127, 127, 126, 118, 115, 189, 93, 105],
+          "Lung5": [1, 1, 1, 0, 0, 0, 0, 0],
+          "Lung6": [0, 0, 0, 1, 0, 0, 0, 0],
+          "Lung9": [0, 0, 0, 0, 1, 1, 0, 0],
+          "Lung12": [0, 0, 0, 0, 0, 0, 1, 0],
+          "Lung13": [0, 0, 0, 0, 0, 0, 0, 1]
+        }
+      }
+    }
+  },
+  "metric_group": "sample",
+  "metrics": {
+    "nUMI": {
+      "all": {
+        "nrow": 8,
+        "ncol": 11,
+        "columns": ["group", "n", "mean", "q1", "median", "q3", "lowerfence", "upperfence", "minimum", "maximum", "approximate"],
+        "checksums": {
+          "group": {
+            "n_na": 0,
+            "n_unique": 8,
+            "md5": "beb0d2ccc7678546e76378eea78a5645"
+          },
+          "n": {
+            "n_na": 0,
+            "sum": 793744,
+            "min": 73842,
+            "max": 150101
+          },
+          "mean": {
+            "n_na": 0,
+            "sum": 2122.59390812,
+            "min": 157.784744938,
+            "max": 329.157663714
+          },
+          "q1": {
+            "n_na": 0,
+            "sum": 869,
+            "min": 54,
+            "max": 160
+          },
+          "median": {
+            "n_na": 0,
+            "sum": 1648,
+            "min": 114,
+            "max": 274
+          },
+          "q3": {
+            "n_na": 0,
+            "sum": 2869,
+            "min": 224,
+            "max": 436
+          },
+          "lowerfence": {
+            "n_na": 0,
+            "sum": 3,
+            "min": 0,
+            "max": 1
+          },
+          "upperfence": {
+            "n_na": 0,
+            "sum": 5868,
+            "min": 479,
+            "max": 910
+          },
+          "minimum": {
+            "n_na": 0,
+            "sum": 3,
+            "min": 0,
+            "max": 1
+          },
+          "maximum": {
+            "n_na": 0,
+            "sum": 22839,
+            "min": 1760,
+            "max": 3556
+          },
+          "approximate": {
+            "n_na": 0,
+            "n_unique": 1,
+            "md5": "56397f40e51bc5acfe212cfcbfc97cd1"
+          }
+        },
+        "data": {
+          "group": ["Lung5_Rep1", "Lung5_Rep2", "Lung5_Rep3", "Lung6", "Lung9_Rep1", "Lung9_Rep2", "Lung12", "Lung13"],
+          "n": [100149, 101152, 100208, 93687, 91805, 150101, 73842, 82800],
+          "mean": [302.593685409, 329.157663714, 257.332957449, 308.414657316, 244.477882468, 157.784744938, 242.254055957, 280.57826087],
+          "q1": [135, 160, 111, 120, 73, 54, 101, 115],
+          "median": [248, 274, 203, 256, 154, 114, 185, 214],
+          "q3": [408, 434, 343, 436, 335, 224, 313, 376],
+          "lowerfence": [0, 1, 1, 0, 0, 0, 0, 1],
+          "upperfence": [817, 845, 691, 910, 728, 479, 631, 767],
+          "minimum": [0, 1, 1, 0, 0, 0, 0, 1],
+          "maximum": [2474, 3349, 3556, 3369, 2442, 1760, 3262, 2627],
+          "approximate": [true, true, true, true, true, true, true, true]
+        }
+      },
+      "subset": {
+        "nrow": 8,
+        "ncol": 11,
+        "columns": ["group", "n", "mean", "q1", "median", "q3", "lowerfence", "upperfence", "minimum", "maximum", "approximate"],
+        "checksums": {
+          "group": {
+            "n_na": 0,
+            "n_unique": 8,
+            "md5": "beb0d2ccc7678546e76378eea78a5645"
+          },
+          "n": {
+            "n_na": 0,
+            "sum": 1000,
+            "min": 93,
+            "max": 189
+          },
+          "mean": {
+            "n_na": 0,
+            "sum": 1995.64572545,
+            "min": 152.026455026,
+            "max": 308.508474576
+          },
+          "q1": {
+            "n_na": 0,
+            "sum": 780.5,
+            "min": 54.5,
+            "max": 126.25
+          },
+          "median": {
+            "n_na": 0,
+            "sum": 1571.5,
+            "min": 119,
+            "max": 245.5
+          },
+          "q3": {
+            "n_na": 0,
+            "sum": 2719.25,
+            "min": 228,
+            "max": 425
+          },
+          "lowerfence": {
+            "n_na": 0,
+            "sum": 60,
+            "min": 1,
+            "max": 25
+          },
+          "upperfence": {
+            "n_na": 0,
+            "sum": 5279,
+            "min": 454,
+            "max": 855
+          },
+          "minimum": {
+            "n_na": 0,
+            "sum": 60,
+            "min": 1,
+            "max": 25
+          },
+          "maximum": {
+            "n_na": 0,
+            "sum": 9203,
+            "min": 812,
+            "max": 1481
+          },
+          "approximate": {
+            "n_na": 0,
+            "n_unique": 1,
+            "md5": "fda7ca746cd23b3966bd9baaa8d6b697"
+          }
+        },
+        "data": {
+          "group": ["Lung5_Rep1", "Lung5_Rep2", "Lung5_Rep3", "Lung6", "Lung9_Rep1", "Lung9_Rep2", "Lung12", "Lung13"],
+          "n": [127, 127, 126, 118, 115, 189, 93, 105],
+          "mean": [292.393700787, 293.007874016, 243.515873016, 308.508474576, 209.495652174, 152.026455026, 229.021505376, 267.676190476],
+          "q1": [105.5, 119, 118.25, 126.25, 54.5, 64, 107, 86],
+          "median": [245, 245, 212, 245.5, 121, 119, 183, 201],
+          "q3": [416, 388.5, 320.75, 425, 309, 228, 277, 355],
+          "lowerfence": [6, 25, 7, 3, 7, 1, 6, 5],
+          "upperfence": [855, 686, 597, 826, 673, 454, 529, 659],
+          "minimum": [6, 25, 7, 3, 7, 1, 6, 5],
+          "maximum": [1393, 1123, 812, 1481, 909, 845, 1320, 1320],
+          "approximate": [false, false, false, false, false, false, false, false]
+        }
+      }
+    },
+    "nGene": {
+      "all": {
+        "nrow": 8,
+        "ncol": 11,
+        "columns": ["group", "n", "mean", "q1", "median", "q3", "lowerfence", "upperfence", "minimum", "maximum", "approximate"],
+        "checksums": {
+          "group": {
+            "n_na": 0,
+            "n_unique": 8,
+            "md5": "beb0d2ccc7678546e76378eea78a5645"
+          },
+          "n": {
+            "n_na": 0,
+            "sum": 793744,
+            "min": 73842,
+            "max": 150101
+          },
+          "mean": {
+            "n_na": 0,
+            "sum": 999.218591685,
+            "min": 98.290957422,
+            "max": 147.428444321
+          },
+          "q1": {
+            "n_na": 0,
+            "sum": 538,
+            "min": 42,
+            "max": 92
+          },
+          "median": {
+            "n_na": 0,
+            "sum": 899,
+            "min": 84,
+            "max": 139
+          },
+          "q3": {
+            "n_na": 0,
+            "sum": 1366,
+            "min": 143,
+            "max": 193
+          },
+          "lowerfence": {
+            "n_na": 0,
+            "sum": 3,
+            "min": 0,
+            "max": 1
+          },
+          "upperfence": {
+            "n_na": 0,
+            "sum": 2606,
+            "min": 280,
+            "max": 368
+          },
+          "minimum": {
+            "n_na": 0,
+            "sum": 3,
+            "min": 0,
+            "max": 1
+          },
+          "maximum": {
+            "n_na": 0,
+            "sum": 4640,
+            "min": 495,
+            "max": 716
+          },
+          "approximate": {
+            "n_na": 0,
+            "n_unique": 1,
+            "md5": "56397f40e51bc5acfe212cfcbfc97cd1"
+          }
+        },
+        "data": {
+          "group": ["Lung5_Rep1", "Lung5_Rep2", "Lung5_Rep3", "Lung6", "Lung9_Rep1", "Lung9_Rep2", "Lung12", "Lung13"],
+          "n": [100149, 101152, 100208, 93687, 91805, 150101, 73842, 82800],
+          "mean": [126.673686208, 147.428444321, 112.97678828, 129.90609156, 123.490114917, 98.290957422, 129.546856802, 130.905652174],
+          "q1": [74, 92, 65, 74, 53, 42, 67, 71],
+          "median": [119, 139, 103, 126, 98, 84, 113, 117],
+          "q3": [170, 193, 151, 179, 179, 143, 173, 178],
+          "lowerfence": [0, 1, 1, 0, 0, 0, 0, 1],
+          "upperfence": [314, 344, 280, 336, 368, 294, 332, 338],
+          "minimum": [0, 1, 1, 0, 0, 0, 0, 1],
+          "maximum": [495, 629, 536, 581, 577, 521, 716, 585],
+          "approximate": [true, true, true, true, true, true, true, true]
+        }
+      },
+      "subset": {
+        "nrow": 8,
+        "ncol": 11,
+        "columns": ["group", "n", "mean", "q1", "median", "q3", "lowerfence", "upperfence", "minimum", "maximum", "approximate"],
+        "checksums": {
+          "group": {
+            "n_na": 0,
+            "n_unique": 8,
+            "md5": "beb0d2ccc7678546e76378eea78a5645"
+          },
+          "n": {
+            "n_na": 0,
+            "sum": 1000,
+            "min": 93,
+            "max": 189
+          },
+          "mean": {
+            "n_na": 0,
+            "sum": 947.119863458,
+            "min": 97.2169312169,
+            "max": 130.88976378
+          },
+          "q1": {
+            "n_na": 0,
+            "sum": 492.75,
+            "min": 43,
+            "max": 74
+          },
+          "median": {
+            "n_na": 0,
+            "sum": 857.5,
+            "min": 82,
+            "max": 122
+          },
+          "q3": {
+            "n_na": 0,
+            "sum": 1324.5,
+            "min": 140,
+            "max": 182.75
+          },
+          "lowerfence": {
+            "n_na": 0,
+            "sum": 47,
+            "min": 1,
+            "max": 17
+          },
+          "upperfence": {
+            "n_na": 0,
+            "sum": 2467,
+            "min": 260,
+            "max": 360
+          },
+          "minimum": {
+            "n_na": 0,
+            "sum": 47,
+            "min": 1,
+            "max": 17
+          },
+          "maximum": {
+            "n_na": 0,
+            "sum": 2929,
+            "min": 260,
+            "max": 475
+          },
+          "approximate": {
+            "n_na": 0,
+            "n_unique": 1,
+            "md5": "fda7ca746cd23b3966bd9baaa8d6b697"
+          }
+        },
+        "data": {
+          "group": ["Lung5_Rep1", "Lung5_Rep2", "Lung5_Rep3", "Lung6", "Lung9_Rep1", "Lung9_Rep2", "Lung12", "Lung13"],
+          "n": [127, 127, 126, 118, 115, 189, 93, 105],
+          "mean": [120.5511811024, 130.8897637795, 111.2222222222, 128.8305084746, 110.6608695652, 97.2169312169, 123.5483870968, 124.2],
+          "q1": [59.5, 72, 67.25, 74, 43, 46, 71, 60],
+          "median": [112, 122, 105, 121.5, 82, 88, 112, 115],
+          "q3": [173.5, 172.5, 145.75, 182.75, 173, 140, 163, 174],
+          "lowerfence": [6, 17, 6, 3, 3, 1, 6, 5],
+          "upperfence": [322, 323, 260, 329, 360, 277, 269, 327],
+          "minimum": [6, 17, 6, 3, 3, 1, 6, 5],
+          "maximum": [373, 348, 260, 371, 360, 350, 475, 392],
+          "approximate": [false, false, false, false, false, false, false, false]
+        }
+      }
+    }
+  }
+}

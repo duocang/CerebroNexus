@@ -1,0 +1,201 @@
+{
+  "selection": "none (stored table shown as is)",
+  "tables": {
+    "sample_id": {
+      "nrow": 1596,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 6,
+          "md5": "bd89da42b621ad8e549eefe435cffc20"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 266,
+          "md5": "60827694a0beec750377fc7b56d97e05"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 27651.8556478,
+          "min": 0.588639911109,
+          "max": 85.3627350696
+        }
+      },
+      "head": {
+        "cluster": ["MSa1", "MSa1", "MSa1", "MSa1", "MSa1", "MSa1", "MSa1", "MSa1", "MSa1", "MSa1"],
+        "gene": ["APP", "APOE", "AQP4", "GJA1", "IFITM3", "MOBP", "STAT3", "ANXA1", "RNASET2", "SERPINA3"],
+        "pct": [81.2854837746, 81.2189983864, 81.1248730054, 79.7600549812, 69.8873483536, 61.2576943764, 61.1157592781, 58.5071415765, 58.2255124604, 57.6600131477]
+      }
+    },
+    "type_spec": {
+      "nrow": 798,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 3,
+          "md5": "07c38060ad18ec8decfdf7f8e2982bf3"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 266,
+          "md5": "0d99a6b7739ab696e4da2b37e8a5f0f0"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 14033.5820135,
+          "min": 0.707495543951,
+          "max": 84.2349666969
+        }
+      },
+      "head": {
+        "cluster": ["MS_active", "MS_active", "MS_active", "MS_active", "MS_active", "MS_active", "MS_active", "MS_active", "MS_active", "MS_active"],
+        "gene": ["APP", "AQP4", "GJA1", "APOE", "IFITM3", "MOBP", "EFHD1", "STAT3", "SERPINA3", "ERMN"],
+        "pct": [80.1906789776, 79.1628075737, 77.5625173062, 75.1410757082, 63.5518614355, 62.5330608893, 60.0786777554, 57.0953203922, 53.4812997107, 50.264009701]
+      }
+    },
+    "sex": {
+      "nrow": 532,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 2,
+          "md5": "ae655b245faabe8b242a4bdae95b00b1"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 266,
+          "md5": "a538dd9585e0f751542a4ccba7f6062c"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 9335.9242911,
+          "min": 0.746146555902,
+          "max": 82.6749191083
+        }
+      },
+      "head": {
+        "cluster": ["female", "female", "female", "female", "female", "female", "female", "female", "female", "female"],
+        "gene": ["APP", "AQP4", "APOE", "GJA1", "IFITM3", "SERPINA3", "EFHD1", "STAT3", "MOBP", "IDH2"],
+        "pct": [82.6749191083, 78.6208329623, 75.546650043, 73.7563451777, 72.5069017722, 64.4123845994, 62.4855285422, 62.0046308665, 57.7546234452, 54.453349957]
+      }
+    },
+    "compartment_2": {
+      "nrow": 5586,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 21,
+          "md5": "850048e7af95b6d7f844528cad0bd533"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 266,
+          "md5": "b51ce82854ad81553ae70de247d3e84e"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 101797.574459,
+          "min": 0.231193313178,
+          "max": 98.2105217878
+        }
+      },
+      "head": {
+        "cluster": ["ac_WM_affected_B", "ac_WM_affected_B", "ac_WM_affected_B", "ac_WM_affected_B", "ac_WM_affected_B", "ac_WM_affected_B", "ac_WM_affected_B", "ac_WM_affected_B", "ac_WM_affected_B", "ac_WM_affected_B"],
+        "gene": ["AQP4", "GJA1", "APOE", "APP", "IFITM3", "SERPINA3", "ANXA1", "STAT3", "RNASET2", "IGFBP5"],
+        "pct": [92.1752587291, 90.8695231647, 90.0570654802, 82.2613405552, 77.8992165587, 73.3436502563, 70.4420156688, 65.0836637973, 64.8805493761, 64.6290743786]
+      }
+    },
+    "Level1": {
+      "nrow": 3458,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 13,
+          "md5": "e3cf702d6cd5fe3fcd319a0593d42e01"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 266,
+          "md5": "d50e4f643d787ec9326ff94efa3b3deb"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 62956.4469929,
+          "min": 0.38503850385,
+          "max": 99.8761713521
+        }
+      },
+      "head": {
+        "cluster": ["Vascular/Immune", "Vascular/Immune", "Vascular/Immune", "Vascular/Immune", "Vascular/Immune", "Vascular/Immune", "Vascular/Immune", "Vascular/Immune", "Vascular/Immune", "Vascular/Immune"],
+        "gene": ["IFITM3", "PTPRC", "TGFB1", "APOE", "ANXA1", "RNASET2", "ITGB2", "DCN", "APP", "CXCR4"],
+        "pct": [85.9744504853, 77.1888862947, 76.8086454755, 75.7346319336, 72.1523631633, 72.1290150429, 71.6753944165, 67.7362329475, 66.6488776225, 66.2619659117]
+      }
+    },
+    "Level2": {
+      "nrow": 6650,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 25,
+          "md5": "be24ae4ed2dd096b5c1ad0ec587f2216"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 266,
+          "md5": "1e53f43c6c60adc98e8107a4bff383ce"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 123232.139394,
+          "min": 0.31847133758,
+          "max": 99.9862403467
+        }
+      },
+      "head": {
+        "cluster": ["T-cell", "T-cell", "T-cell", "T-cell", "T-cell", "T-cell", "T-cell", "T-cell", "T-cell", "T-cell"],
+        "gene": ["PTPRC", "TRAC", "CCL5", "CD48", "AQP4", "CD2", "CYTIP", "S100A4", "ANXA1", "APOE"],
+        "pct": [93.1965243113, 88.1863560732, 88.0939175448, 86.3006100943, 86.1342207432, 86.0232945092, 85.8753928637, 85.0249584027, 83.4350157145, 80.4769828064]
+      }
+    },
+    "Level3": {
+      "nrow": 7182,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 27,
+          "md5": "acbc12fc1f3cf5f0349384df131642b9"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 266,
+          "md5": "eeeb86dc9d8d013b64e7ebf5a4dfa1fc"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 134963.021348,
+          "min": 0.31847133758,
+          "max": 99.9966590939
+        }
+      },
+      "head": {
+        "cluster": ["T-cell", "T-cell", "T-cell", "T-cell", "T-cell", "T-cell", "T-cell", "T-cell", "T-cell", "T-cell"],
+        "gene": ["PTPRC", "TRAC", "CCL5", "CD48", "AQP4", "CD2", "CYTIP", "S100A4", "ANXA1", "APOE"],
+        "pct": [93.1965243113, 88.1863560732, 88.0939175448, 86.3006100943, 86.1342207432, 86.0232945092, 85.8753928637, 85.0249584027, 83.4350157145, 80.4769828064]
+      }
+    }
+  }
+}

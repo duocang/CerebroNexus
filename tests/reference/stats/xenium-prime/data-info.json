@@ -1,0 +1,19 @@
+{
+  "selection": "none",
+  "n_cells": 63162,
+  "n_genes": 5006,
+  "experiment": {
+    "experiment_name": "Mouse brain (Xenium Prime 5K)",
+    "organism": "Mus musculus"
+  },
+  "parameters": [],
+  "n_meta_columns": 15,
+  "groups": {
+    "cluster": 26,
+    "sample": 1
+  },
+  "projections": "umap",
+  "spatial": "fov",
+  "has_immune": false,
+  "trajectories": null
+}

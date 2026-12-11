@@ -1,0 +1,29 @@
+{
+  "selection": "none",
+  "n_cells": 592421,
+  "n_genes": 239,
+  "experiment": {
+    "experiment_name": "Kukanja et al. 2024, mouse EAE spinal cord (ISS)",
+    "organism": "Mus musculus"
+  },
+  "parameters": {
+    "main_group": "Annotation 3 (medium with DA)"
+  },
+  "n_meta_columns": 47,
+  "groups": {
+    "sample_id": 52,
+    "condition": 2,
+    "time": 4,
+    "region": 4,
+    "SEX": 2,
+    "compartment": 17,
+    "Annotation 1 (broad)": 8,
+    "Annotation 3 (medium with DA)": 23,
+    "Annotation 4 (high)": 41,
+    "DA": 2
+  },
+  "projections": ["N_15_umap", "UMAP", "rep", "spatial", "spatial_hires", "xy_loc"],
+  "spatial": ["spatial [R00_L_EAE_EARLY]", "spatial [R01_B_CNTRL_PEAK]", "spatial [R01_B_EAE_PEAK]", "spatial [R01_C_CNTRL_PEAK]", "spatial [R01_C_EAE_PEAK]", "spatial [R01_L_CNTRL_PEAK]", "spatial [R01_L_EAE_EARLY]", "spatial [R01_L_EAE_PEAK]", "spatial [R01_T_CNTRL_PEAK]", "spatial [R01_T_EAE_PEAK]", "spatial [R02_B_CNTRL_PEAK]", "spatial [R02_B_EAE_PEAK]", "spatial [R02_C_CNTRL_PEAK]", "spatial [R02_C_EAE_PEAK]", "spatial [R02_L_CNTRL_PEAK]", "spatial [R02_L_EAE_EARLY]", "spatial [R02_L_EAE_PEAK]", "spatial [R02_T_CNTRL_PEAK]", "spatial [R02_T_EAE_PEAK]", "spatial [R03_B_CNTRL_PEAK]", "spatial [R03_B_EAE_PEAK]", "spatial [R03_C_CNTRL_PEAK]", "spatial [R03_C_EAE_PEAK]", "spatial [R03_L_CNTRL_PEAK]", "spatial [R03_L_EAE_EARLY]", "spatial [R03_L_EAE_PEAK]", "spatial [R03_T_CNTRL_PEAK]", "spatial [R03_T_EAE_PEAK]", "spatial [R04_B_CNTRL_PEAK]", "spatial [R04_B_EAE_PEAK]", "spatial [R04_C_CNTRL_PEAK]", "spatial [R04_C_EAE_PEAK]", "spatial [R04_L_CNTRL_PEAK]", "spatial [R04_L_EAE_EARLY]", "spatial [R04_L_EAE_PEAK]", "spatial [R04_T_CNTRL_PEAK]", "spatial [R04_T_EAE_PEAK]", "spatial [R05_L_CNTRL_LATE]", "spatial [R05_L_EAE_EARLY]", "spatial [R05_L_EAE_LATE]", "spatial [R06_L_CNTRL_LATE]", "spatial [R06_L_EAE_EARLY]", "spatial [R06_L_EAE_LATE]", "spatial [R07_L_CNTRL_LATE]", "spatial [R07_L_EAE_EARLY]", "spatial [R07_L_EAE_LATE]", "spatial [R08_C_CNTRL_LATE]", "spatial [R08_C_EAE_LATE]", "spatial [R09_C_CNTRL_LATE]", "spatial [R09_C_EAE_LATE]", "spatial [R10_C_CNTRL_LATE]", "spatial [R10_C_EAE_LATE]"],
+  "has_immune": false,
+  "trajectories": null
+}

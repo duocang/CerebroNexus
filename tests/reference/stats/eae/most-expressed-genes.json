@@ -1,0 +1,285 @@
+{
+  "selection": "none (stored table shown as is)",
+  "tables": {
+    "sample_id": {
+      "nrow": 12428,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 52,
+          "md5": "f6826717d892d18d7aefe218e26d396e"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 239,
+          "md5": "6855e92bbcf5738c2436e0f699d94696"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 96304.2011724,
+          "min": 0,
+          "max": 87.0655737705
+        }
+      },
+      "head": {
+        "cluster": ["R01_C_CNTRL_PEAK", "R01_C_CNTRL_PEAK", "R01_C_CNTRL_PEAK", "R01_C_CNTRL_PEAK", "R01_C_CNTRL_PEAK", "R01_C_CNTRL_PEAK", "R01_C_CNTRL_PEAK", "R01_C_CNTRL_PEAK", "R01_C_CNTRL_PEAK", "R01_C_CNTRL_PEAK"],
+        "gene": ["Glul", "Mt1", "Mbp", "Selenop", "Sgk1", "Qdpr", "Rph3a", "Ttyh1", "Car2", "Stmn2"],
+        "pct": [66.1296097386, 65.0912996778, 59.380594343, 52.6136770498, 37.3612602936, 37.2896527032, 36.895810956, 35.7142857143, 33.6018617974, 33.4944504117]
+      }
+    },
+    "condition": {
+      "nrow": 478,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 2,
+          "md5": "34a6c1ab3e3bdc1236682078c0a4e3e6"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 239,
+          "md5": "b1c4688b0d1401357c2651d89c0e8417"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 3234.5205852,
+          "min": 0.00799010908602,
+          "max": 57.0594716435
+        }
+      },
+      "head": {
+        "cluster": ["CNTRL", "CNTRL", "CNTRL", "CNTRL", "CNTRL", "CNTRL", "CNTRL", "CNTRL", "CNTRL", "CNTRL"],
+        "gene": ["Glul", "Mt1", "Ttyh1", "Selenop", "Meg3", "Mbp", "Rph3a", "Stmn2", "Serpine2", "Sgk1"],
+        "pct": [57.0594716435, 47.976820273, 39.4034332237, 36.1867835185, 33.8532511333, 31.2636147254, 29.6420431129, 29.5583572336, 29.4044425007, 29.3426242882]
+      }
+    },
+    "time": {
+      "nrow": 956,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 4,
+          "md5": "765944c843758138d294a4fc5880e6cc"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 239,
+          "md5": "1c015526b66ab7307250094116abd2b1"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 9592.88505682,
+          "min": 0.00235268955192,
+          "max": 79.8578680203
+        }
+      },
+      "head": {
+        "cluster": ["PEAK", "PEAK", "PEAK", "PEAK", "PEAK", "PEAK", "PEAK", "PEAK", "PEAK", "PEAK"],
+        "gene": ["Glul", "Mt1", "Ttyh1", "Selenop", "Meg3", "Sgk1", "Serpine2", "Egr1", "Kcnip3", "Stmn2"],
+        "pct": [53.1414821944, 48.0201048016, 35.9550850176, 33.0090899369, 32.2970805261, 26.9077104053, 26.6936156561, 26.099026842, 25.845578013, 25.0584964175]
+      }
+    },
+    "region": {
+      "nrow": 956,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 4,
+          "md5": "504fcde34289afc0732897ba1af12495"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 239,
+          "md5": "9724f184efc8bc4f8960e39606bfd776"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 6934.85383933,
+          "min": 0.000311000394971,
+          "max": 70.1922076841
+        }
+      },
+      "head": {
+        "cluster": ["C", "C", "C", "C", "C", "C", "C", "C", "C", "C"],
+        "gene": ["Mt1", "Glul", "Mbp", "Selenop", "Sgk1", "Gfap", "H2-D1", "Qdpr", "Cldn11", "Ptgds"],
+        "pct": [70.1922076841, 57.1381024692, 54.7448671812, 50.4097934391, 39.2600836228, 38.1295113681, 33.8807646704, 33.6363447257, 33.4210471574, 31.6237805005]
+      }
+    },
+    "SEX": {
+      "nrow": 478,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 2,
+          "md5": "05552cb89f0f45a9a9026af833b3fc4d"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 239,
+          "md5": "4d5850a70fd13bae9a6e816b860afab0"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 3112.71148199,
+          "min": 0.0743893958232,
+          "max": 56.0470360146
+        }
+      },
+      "head": {
+        "cluster": ["F", "F", "F", "F", "F", "F", "F", "F", "F", "F"],
+        "gene": ["Glul", "Mt1", "Selenop", "Ttyh1", "Mbp", "Sgk1", "Meg3", "Serpine2", "Stmn2", "Rph3a"],
+        "pct": [56.0470360146, 53.8964870503, 40.04404358, 35.6213516532, 33.5749056962, 30.621035551, 30.4486544581, 28.1349967336, 25.8487345373, 25.0761806419]
+      }
+    },
+    "compartment": {
+      "nrow": 4063,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 17,
+          "md5": "770a1332af51b445ed4aedea6627b95c"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 239,
+          "md5": "3fa8ce91c980b2046b8df7340e387044"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 25633.0819947,
+          "min": 0,
+          "max": 79.6947178148
+        }
+      },
+      "head": {
+        "cluster": ["WM", "WM", "WM", "WM", "WM", "WM", "WM", "WM", "WM", "WM"],
+        "gene": ["Mt1", "Mbp", "Selenop", "Glul", "Cldn11", "Gfap", "Sgk1", "Apod", "H2-K1", "Ptgds"],
+        "pct": [64.2208442589, 62.9300352243, 54.2274839915, 50.5958878673, 44.1069559639, 40.3774519182, 39.0236216928, 33.1727793471, 32.3568800009, 32.312990243]
+      }
+    },
+    "Annotation 1 (broad)": {
+      "nrow": 1912,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 8,
+          "md5": "07ff3e6f67504d2b7c7545b85b7b62c0"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 239,
+          "md5": "129e2d6764b2ae3365a107314c95421a"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 12557.0775824,
+          "min": 0.00947508053818,
+          "max": 95.3685092127
+        }
+      },
+      "head": {
+        "cluster": ["Oligodendroglia", "Oligodendroglia", "Oligodendroglia", "Oligodendroglia", "Oligodendroglia", "Oligodendroglia", "Oligodendroglia", "Oligodendroglia", "Oligodendroglia", "Oligodendroglia"],
+        "gene": ["Cldn11", "Glul", "Mbp", "Ptgds", "Sgk1", "Mal", "Mt1", "Selenop", "Qdpr", "Car2"],
+        "pct": [64.1737774108, 63.3452610331, 57.4025139921, 55.8840260574, 55.3894852739, 50.4092118543, 47.1226718048, 45.0536746491, 44.0168822828, 43.4938985228]
+      }
+    },
+    "Annotation 3 (medium with DA)": {
+      "nrow": 5497,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 23,
+          "md5": "d20a0f8f7f34c1b049c420c038f70b10"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 239,
+          "md5": "6890b5377631bb66a51e92bccbfe983b"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 37737.5430401,
+          "min": 0,
+          "max": 95.3685092127
+        }
+      },
+      "head": {
+        "cluster": ["MOL", "MOL", "MOL", "MOL", "MOL", "MOL", "MOL", "MOL", "MOL", "MOL"],
+        "gene": ["Cldn11", "Glul", "Ptgds", "Mbp", "Sgk1", "Mal", "Qdpr", "Car2", "Selenop", "Mt1"],
+        "pct": [74.9671122427, 69.3005163024, 68.009052974, 64.2973336162, 64.0257443949, 63.662210906, 54.6884503855, 54.1141523446, 49.3853879341, 44.3425984865]
+      }
+    },
+    "Annotation 4 (high)": {
+      "nrow": 9799,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 41,
+          "md5": "2772857f2d7643857f992c74b0c83b27"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 239,
+          "md5": "6bcd02a322804483473de4f5cc23d603"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 67667.5184002,
+          "min": 0,
+          "max": 95.3685092127
+        }
+      },
+      "head": {
+        "cluster": ["MOL2", "MOL2", "MOL2", "MOL2", "MOL2", "MOL2", "MOL2", "MOL2", "MOL2", "MOL2"],
+        "gene": ["Cldn11", "Mbp", "Selenop", "Glul", "Mal", "Sgk1", "Car2", "Qdpr", "Apod", "Mt1"],
+        "pct": [79.2423456149, 77.0508163347, 67.8615624127, 64.7758572512, 58.5844876452, 57.1673785478, 54.7523052972, 47.6587760968, 47.4671669794, 45.6388966508]
+      }
+    },
+    "DA": {
+      "nrow": 478,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 2,
+          "md5": "62b061fe5db5a341fe929a0cce6f5f0d"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 239,
+          "md5": "50e011dddca74333bbe91247cdb5a946"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 3387.82729334,
+          "min": 0.0715021647703,
+          "max": 71.2791673661
+        }
+      },
+      "head": {
+        "cluster": ["NON-DA", "NON-DA", "NON-DA", "NON-DA", "NON-DA", "NON-DA", "NON-DA", "NON-DA", "NON-DA", "NON-DA"],
+        "gene": ["Glul", "Mt1", "Selenop", "Ttyh1", "Meg3", "Mbp", "Sgk1", "Serpine2", "Stmn2", "Rph3a"],
+        "pct": [55.6534565948, 50.5107431533, 37.6624985221, 36.6990021601, 33.034563133, 30.4963301186, 29.5647376096, 28.3550185699, 27.1832088145, 26.6459103952]
+      }
+    }
+  }
+}

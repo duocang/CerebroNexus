@@ -1,0 +1,34 @@
+{
+  "selection": "none",
+  "n_cells": 1462702,
+  "n_genes": 27943,
+  "experiment": {
+    "experiment_name": "Ren et al. COVID-19 atlas (1.46M + TCR/BCR)",
+    "organism": "Homo sapiens"
+  },
+  "parameters": {
+    "main_group": "majorType"
+  },
+  "n_meta_columns": 35,
+  "groups": {
+    "sampleID": 284,
+    "majorType": 12,
+    "celltype": 64,
+    "geo_accession": 284,
+    "patient": 196,
+    "dataset": 16,
+    "age": 65,
+    "sex": 3,
+    "tissue": 10,
+    "severity": 3,
+    "stage": 3,
+    "days_after_symptom_onset": 75,
+    "sars_cov_2": 2,
+    "outcome": 3,
+    "comorbidities": 46
+  },
+  "projections": ["TSNE", "har_emb"],
+  "spatial": null,
+  "has_immune": true,
+  "trajectories": null
+}

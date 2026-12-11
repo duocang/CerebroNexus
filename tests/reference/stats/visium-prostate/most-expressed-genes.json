@@ -1,0 +1,89 @@
+{
+  "selection": "none (stored table shown as is)",
+  "tables": {
+    "seurat_clusters": {
+      "nrow": 233259,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 13,
+          "md5": "7c7f81c7285924cb13c24f10f7a54e23"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 17943,
+          "md5": "5d1c7066eec3a3324199b9f25d004614"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 5172577.69857,
+          "min": 0,
+          "max": 100
+        }
+      },
+      "head": {
+        "cluster": ["8", "8", "8", "8", "8", "8", "8", "8", "8", "8"],
+        "gene": ["PLA2G2A", "BTG2", "ARF1", "RHOB", "ACTG2", "IGFBP5", "DES", "FSTL1", "MYLK", "ACPP"],
+        "pct": [100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+      }
+    },
+    "tissue": {
+      "nrow": 35886,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 2,
+          "md5": "f90d4aabdd8e1e5bf30fc89cf8774f9d"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 17943,
+          "md5": "6f8ad50bc17f96d9ea9a25e56df92e84"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 761707.188551,
+          "min": 0,
+          "max": 100
+        }
+      },
+      "head": {
+        "cluster": ["adenocarcinoma", "adenocarcinoma", "adenocarcinoma", "adenocarcinoma", "adenocarcinoma", "adenocarcinoma", "adenocarcinoma", "adenocarcinoma", "adenocarcinoma", "adenocarcinoma"],
+        "gene": ["ACTB", "UBC", "KLK3", "EEF2", "KLK2", "ACTA2", "TPM1", "MYL9", "TMSB4X", "PABPC1"],
+        "pct": [100, 100, 100, 99.9771219401, 99.9771219401, 99.9542438801, 99.9313658202, 99.9313658202, 99.9313658202, 99.9084877602]
+      }
+    },
+    "section": {
+      "nrow": 35886,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 2,
+          "md5": "306fc7928756df7d7290a018c4e56d99"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 17943,
+          "md5": "6f8ad50bc17f96d9ea9a25e56df92e84"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 761707.188551,
+          "min": 0,
+          "max": 100
+        }
+      },
+      "head": {
+        "cluster": ["Adenocarcinoma", "Adenocarcinoma", "Adenocarcinoma", "Adenocarcinoma", "Adenocarcinoma", "Adenocarcinoma", "Adenocarcinoma", "Adenocarcinoma", "Adenocarcinoma", "Adenocarcinoma"],
+        "gene": ["ACTB", "UBC", "KLK3", "EEF2", "KLK2", "ACTA2", "TPM1", "MYL9", "TMSB4X", "PABPC1"],
+        "pct": [100, 100, 100, 99.9771219401, 99.9771219401, 99.9542438801, 99.9313658202, 99.9313658202, 99.9313658202, 99.9084877602]
+      }
+    }
+  }
+}

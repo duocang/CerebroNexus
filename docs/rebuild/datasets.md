@@ -63,7 +63,7 @@ h5ad 只读 HDF5 元数据（不读矩阵），每个不到 1 秒；Seurat/SPE �
 | Seurat / SCE / SpatialExperiment / h5ad / SpatialData 五种输入 | 是 | Seurat：prostate、xenium-prime、cosmx；SPE：breast；h5ad：dlpfc、ms、eae、allen、tcell、1m、ren；SpatialData：mouse_brain；SCE：pbmc_SCE |
 | 单 section 与多 section 空间 | 是 | xenium-prime；eae、allen |
 | 免疫组库 | 是 | tcell、ren |
-| 轨迹 | 是 | tcell |
+| 轨迹 | 部分 | tcell 的源有 CD8 拟时序文件，但现有的 `.crb` 不含轨迹；数值参考（S-08/S-09）的轨迹由 `tests/testthat/fixtures/anndata/small_trajectory.h5ad`（120 个细胞，两条轨迹）经旧转换器生成的 `.crb` 覆盖（数据集名 `fixture-trajectory`）。大数据上的轨迹参考要等 E 组从 tcell 源重新构建后才有 |
 | Trekker | 是（夹具） | 小夹具 |
 | HLA | **否（未取得源对象）** | 见上 |
 | 显微图外置 / 内嵌 | 是 | eae、ms（外置）；xenium-prime（单图）；Visium 四套（H&E） |
@@ -74,6 +74,61 @@ h5ad 只读 HDF5 元数据（不读矩阵），每个不到 1 秒；Seurat/SPE �
 - `allen` 作者没有发布嵌入，UMAP 是脚本自己算的。
 - `ren` 的 `.h5ad` 是 61.4 GB，在 `/mnt/c` 上 9P 读很慢；只在需要时用。
 
-## 数值参考的存放（S-08 补）
+## 数值参考的存放（S-08、S-09）
 
-每个数据集的数值参考（`tests/reference/<数据集>.json`）由 `tools/reference/capture.R` 生成；大数据集的参考文件可以不进仓库，生成命令和存放位置写在这里（S-08 完成时填）。
+参考值从**旧实现**读出：用 `pkgload::load_all` 加载旧包，读每个数据集现成的 `.crb`（旁边的 H5 一起），把新实现必须复现的数字写成 JSON。旧代码只在这里用，新代码不读这些脚本。
+
+| 内容 | 脚本 | 存放 |
+|---|---|---|
+| S-08 数值参考：细胞/基因数、每个投影每一维的校验和、每个元数据列的签名（分类列的水平计数，数值列的校验和）、20 个固定基因（均匀取自排序后的基因名）的非零数/和/最大值/10 个固定细胞的值、各分析表和空间坐标的行数与列校验和 | `tools/reference/capture.R` | `tests/reference/<数据集>.json` |
+| S-09 统计页输出：groups（构成表长/宽、计数/百分比、nUMI/nGene/percent_mt/percent_ribo 的 violin 汇总，`all` 和 1,000 个均匀选取细胞的 `subset` 各一份）、marker-genes、enriched-pathways、most-expressed-genes（存储的表）、extra-material、trajectory、immune-repertoire（逐样本克隆型统计 + scRepertoire 的 clonalAbundance/clonalHomeostasis/clonalDiversity，固定种子，`cloneCall = "aa"`）、data-info | `tools/reference/capture_stats.R` | `tests/reference/stats/<数据集>/<页>.json` |
+| 轨迹夹具（见下） | `tools/reference/make_trajectory_fixture.R` | 生成的 `.crb` 不进仓库 |
+| 在 WSL 里跑两遍并比对 | `tools/reference/run_batch.sh` | 输出目录由环境变量给 |
+
+所有选取都是固定的（均匀间隔，不用随机数；scRepertoire 用 `set.seed(1)`），数值用 12 位有效数字写出。**同一个数据集连跑两遍，输出字节相同**，`run_batch.sh` 每次都比对并打印 `IDENTICAL` / `DIFFERENT`。
+
+页面里的统计函数（`calculateTableAB`、`formatTableAB`、`compactViolinData`）从 `inst/viewer/` 按名字取出来用，不整个 source。
+
+全部参考文件合计 1.9 MB（S-08 约 1.0 MB，S-09 约 0.9 MB），所以**都进了仓库**，没有放到仓库外的；`tests/reference` 已加进 `.Rbuildignore`，不进 R 包。
+
+### 重新生成
+
+```bash
+# WSL 里（路径照 Git Bash 里的写法，不要用 wslpath 转反斜杠路径）
+export CNX_REF_SRC=/mnt/c/Users/wangx/Projects/worktrees/CerebroNexus/<检出>
+export CNX_REF_DATA=/mnt/c/Users/wangx/Projects/data/large-examples
+export CNX_REF_OUT=/mnt/c/Users/wangx/Projects/catch/reference/out
+export CNX_REF_WORK=$HOME/tmp_cerebro/<YYYYMMDD_HHMM_reference>
+export CNX_REF_NIX=$HOME/ci/CerebroNexus
+bash $CNX_REF_SRC/tools/reference/run_batch.sh capture visium-prostate:visium-prostate/viewer/h5/cerebro_prostate_seurat.crb
+bash $CNX_REF_SRC/tools/reference/run_batch.sh stats   visium-prostate:visium-prostate/viewer/h5/cerebro_prostate_seurat.crb
+```
+
+输出是 `<输出>/<名>.{a,b}.json` 和 `<输出>/stats-<名>.{a,b}/`，两遍相同后拷到 `tests/reference/`。每个数据集的 `.crb` 路径见上面表格的 `viewer/h5/` 目录，都在 `large-examples\<名>\viewer\h5\` 下。
+
+### 状态（2026-12-11，R 4.6.2，nix 环境，scRepertoire 2.10.0）
+
+| 数据集 | S-08 JSON | S-09 页 | 两遍相同 |
+|---|---:|---:|---|
+| `visium-prostate`（小） | 17,382 B | 23,333 B | 是 |
+| `xenium-prime`（中） | 17,055 B | 27,660 B | 是 |
+| `1m`（大） | 11,484 B | 31,467 B | 是 |
+| `eae`（多 section） | 118,338 B | 55,874 B | 是 |
+| `visium-breast` | 15,782 B | 23,377 B | 是 |
+| `visium-dlpfc` | 27,058 B | 21,842 B | 是 |
+| `visium-mouse_brain` | 20,425 B | 27,257 B | 是 |
+| `cosmx` | 20,975 B | 21,832 B | 是 |
+| `ms` | 57,568 B | 38,450 B | 是 |
+| `allen` | 123,673 B | 136,509 B | 是 |
+| `tcell`（免疫） | 227,283 B | 103,523 B | 是 |
+| `ren`（免疫 TCR+BCR） | 294,848 B | 277,008 B | 是 |
+| `fixture-trajectory`（轨迹，小夹具） | 34,250 B | 155,479 B | 是 |
+
+### 没有覆盖的和要注意的
+
+- **HLA / motif 网络**：没有源对象（要下载约 1.6 GB），没有 HLA 页的参考。X-04 前取得后再补。
+- **轨迹**：现有的样本 `.crb` 都不含轨迹，所以轨迹参考只有 `fixture-trajectory`（`small_trajectory.h5ad`，120 个细胞，`paga` 和 `scvelo` 两个方法各 3 条）。大数据的轨迹参考要等 E 组从 tcell 源（`cd8_pseudotime.txt.gz`）重新构建出轨迹后才能抓。
+- **来源是现成的 `.crb`，不是源对象**：参考值描述的是旧实现导出的结果。新实现从源对象重新导出，两边的差异里包含旧导出已经丢掉的东西（`xenium-prime`、`cosmx` 的细胞数差见上面“已知差异”）。
+- **数据集的页不存在就写 `available: false`**（例如没有免疫组库、没有轨迹）；页面出错时脚本以非零状态退出，不会把 `{"error": ...}` 当参考留下。
+- **scRepertoire 版本**：参考用 2.10.0 生成；`baseline.md` 里写的是 2.9.3，两个版本的 `clonalDiversity` 抽样结果可能不同，换版本后要重新生成并比较。
+- `fixture-trajectory` 的 `.crb` 要在 WSL 本地文件系统生成（旧转换器要对暂存目录 chmod，`/mnt/c` 上不行）：`Rscript tools/reference/make_trajectory_fixture.R <检出> <WSL 本地目录>`，再把 `.crb` 拷到 `catch\reference\fixtures\trajectory\`。

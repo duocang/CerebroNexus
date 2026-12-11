@@ -1,0 +1,19 @@
+{
+  "selection": "none",
+  "n_cells": 793744,
+  "n_genes": 960,
+  "experiment": {
+    "experiment_name": "CosMx SMI NSCLC (8 sections)",
+    "organism": "Homo sapiens"
+  },
+  "parameters": [],
+  "n_meta_columns": 6,
+  "groups": {
+    "sample": 8,
+    "tissue": 5
+  },
+  "projections": "umap",
+  "spatial": ["Lung5_Rep1", "Lung5_Rep2", "Lung5_Rep3", "Lung6", "Lung9_Rep1", "Lung9_Rep2", "Lung12", "Lung13"],
+  "has_immune": false,
+  "trajectories": null
+}

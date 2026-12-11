@@ -1,0 +1,61 @@
+{
+  "selection": "none (stored table shown as is)",
+  "tables": {
+    "sample": {
+      "nrow": 27998,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 1,
+          "md5": "6e1c2718c5e1fd4850b3ee952d7a5e29"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 27998,
+          "md5": "fb7e964256e29580c72c8f6414d0b8df"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 200962.717102,
+          "min": 0,
+          "max": 99.8236006146
+        }
+      },
+      "head": {
+        "cluster": ["E18_mouse_brain", "E18_mouse_brain", "E18_mouse_brain", "E18_mouse_brain", "E18_mouse_brain", "E18_mouse_brain", "E18_mouse_brain", "E18_mouse_brain", "E18_mouse_brain", "E18_mouse_brain"],
+        "gene": ["Ftl1", "mt-Atp6", "mt-Co3", "Tpt1", "Rpl41", "Rps29", "Tmsb4x", "Rpl18a", "Ubb", "mt-Co1"],
+        "pct": [99.8236006146, 99.7276681364, 99.6429903065, 99.5330469395, 99.5232469737, 99.506939218, 99.4560253329, 99.3974552245, 99.318825811, 99.3127773945]
+      }
+    },
+    "seurat_clusters": {
+      "nrow": 615956,
+      "ncol": 3,
+      "columns": ["cluster", "gene", "pct"],
+      "checksums": {
+        "cluster": {
+          "n_na": 0,
+          "n_unique": 22,
+          "md5": "1207584ce7d61c1496d2889fdb1ef11f"
+        },
+        "gene": {
+          "n_na": 0,
+          "n_unique": 27998,
+          "md5": "097d63a58609c44e6ac8a87c5dd8dcef"
+        },
+        "pct": {
+          "n_na": 0,
+          "sum": 4499371.8044,
+          "min": 0,
+          "max": 100
+        }
+      },
+      "head": {
+        "cluster": ["10", "10", "10", "10", "10", "10", "10", "10", "10", "10"],
+        "gene": ["Ptma", "Tmsb4x", "Stmn1", "Tuba1a", "H3f3b", "mt-Atp6", "mt-Co3", "mt-Co1", "H3f3a", "mt-Cytb"],
+        "pct": [99.9980308371, 99.9980308371, 99.9960616742, 99.9921233484, 99.9901541855, 99.9901541855, 99.9881850225, 99.9724317193, 99.9684933935, 99.9665242305]
+      }
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "selection": "none",
+  "n_cells": 3938808,
+  "n_genes": 550,
+  "experiment": {
+    "experiment_name": "Allen whole mouse brain MERFISH (59 sections, 3.9M)",
+    "organism": "Mus musculus"
+  },
+  "parameters": {
+    "main_group": "class"
+  },
+  "n_meta_columns": 10,
+  "groups": {
+    "section": 59,
+    "class": 34,
+    "subclass": 338,
+    "supertype": 1201,
+    "neurotransmitter": 10
+  },
+  "projections": ["UMAP", "spatial"],
+  "spatial": ["spatial [Section 01]", "spatial [Section 02]", "spatial [Section 03]", "spatial [Section 04]", "spatial [Section 05]", "spatial [Section 06]", "spatial [Section 08]", "spatial [Section 09]", "spatial [Section 10]", "spatial [Section 11]", "spatial [Section 12]", "spatial [Section 13]", "spatial [Section 14]", "spatial [Section 15]", "spatial [Section 16]", "spatial [Section 17]", "spatial [Section 18]", "spatial [Section 19]", "spatial [Section 24]", "spatial [Section 25]", "spatial [Section 26]", "spatial [Section 27]", "spatial [Section 28]", "spatial [Section 29]", "spatial [Section 30]", "spatial [Section 31]", "spatial [Section 32]", "spatial [Section 33]", "spatial [Section 35]", "spatial [Section 36]", "spatial [Section 37]", "spatial [Section 38]", "spatial [Section 39]", "spatial [Section 40]", "spatial [Section 42]", "spatial [Section 43]", "spatial [Section 44]", "spatial [Section 45]", "spatial [Section 46]", "spatial [Section 47]", "spatial [Section 48]", "spatial [Section 49]", "spatial [Section 50]", "spatial [Section 51]", "spatial [Section 52]", "spatial [Section 54]", "spatial [Section 55]", "spatial [Section 56]", "spatial [Section 57]", "spatial [Section 58]", "spatial [Section 59]", "spatial [Section 60]", "spatial [Section 61]", "spatial [Section 62]", "spatial [Section 64]", "spatial [Section 66]", "spatial [Section 67]", "spatial [Section 68]", "spatial [Section 69]"],
+  "has_immune": false,
+  "trajectories": null
+}
