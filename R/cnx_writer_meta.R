@@ -223,6 +223,50 @@ cnx_meta_numeric <- function(values) {
   list(x = x, dtype = dtype, min = rng[1], max = rng[2])
 }
 
+# Write a categorical column or trajectory state under `stem` ("meta/000"):
+# the codes as `<stem>.<u8|u16|u32>`, the levels inline or, past 256 of them, as
+# `<stem>.levels.json.gz`. Returns the manifest fields, in their fixed order.
+# `colors` is only for a metadata column (NULL there means none, and the field
+# is `colors: null`); a state has no colors field.
+cnx_write_categorical <- function(
+  st,
+  stem,
+  values,
+  kind,
+  name,
+  colors = NULL,
+  with_colors = grepl("^meta/", stem)
+) {
+  cat <- cnx_meta_levels(values, kind)
+  n_lv <- length(cat$levels)
+  dtype <- cnx_code_dtype(n_lv)
+  res <- cnx_write_array(
+    st$tmp,
+    sprintf("%s.%s", stem, dtype),
+    cat$codes,
+    dtype
+  )
+  out <- list(dtype = dtype)
+  if (n_lv <= 256) {
+    out$levels <- I(cat$levels)
+  } else {
+    out$levels_res <- cnx_write_json(
+      st$tmp,
+      sprintf("%s.levels.json.gz", stem),
+      I(cat$levels),
+      codec = "gzip"
+    )
+  }
+  out$counts <- I(tabulate(cat$codes + 1L, nbins = n_lv))
+  if (with_colors) {
+    cols <- cnx_meta_colors(colors, cat$levels, name)
+    out["colors"] <- list(if (is.null(cols)) NULL else I(unname(cols)))
+  }
+  out["na_level"] <- list(cat$na_level)
+  out$res <- res
+  out
+}
+
 cnx_w_add_meta <- function(st) {
   function(name, values, group = FALSE, colors = NULL) {
     cnx_guard(st, sprintf("add_meta(%s)", deparse(name)), {
@@ -279,31 +323,17 @@ cnx_w_add_meta <- function(st) {
           res = res
         )
       } else {
-        cat <- cnx_meta_levels(values, kind)
-        n_lv <- length(cat$levels)
-        dtype <- cnx_code_dtype(n_lv)
-        res <- cnx_write_array(
-          st$tmp,
-          sprintf("meta/%s.%s", id, dtype),
-          cat$codes,
-          dtype
-        )
-        entry <- list(id = id, name = name, kind = "categorical", dtype = dtype)
-        if (n_lv <= 256) {
-          entry$levels <- I(cat$levels)
-        } else {
-          entry$levels_res <- cnx_write_json(
-            st$tmp,
-            sprintf("meta/%s.levels.json.gz", id),
-            I(cat$levels),
-            codec = "gzip"
+        entry <- c(
+          list(id = id, name = name, kind = "categorical"),
+          cnx_write_categorical(
+            st,
+            sprintf("meta/%s", id),
+            values,
+            kind,
+            name,
+            colors = colors
           )
-        }
-        entry$counts <- I(tabulate(cat$codes + 1L, nbins = n_lv))
-        cols <- cnx_meta_colors(colors, cat$levels, name)
-        entry["colors"] <- list(if (is.null(cols)) NULL else I(unname(cols)))
-        entry["na_level"] <- list(cat$na_level)
-        entry$res <- res
+        )
       }
       st$parts$meta[[length(st$parts$meta) + 1L]] <- entry
       if (isTRUE(group)) {
