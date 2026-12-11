@@ -264,6 +264,9 @@ cnx_write_categorical <- function(
   }
   out["na_level"] <- list(cat$na_level)
   out$res <- res
+  # in memory only: the writer keeps the codes of a grouping column
+  attr(out, "codes") <- cat$codes
+  attr(out, "n_levels") <- n_lv
   out
 }
 
@@ -323,25 +326,23 @@ cnx_w_add_meta <- function(st) {
           res = res
         )
       } else {
-        entry <- c(
-          list(id = id, name = name, kind = "categorical"),
-          cnx_write_categorical(
-            st,
-            sprintf("meta/%s", id),
-            values,
-            kind,
-            name,
-            colors = colors
-          )
+        written <- cnx_write_categorical(
+          st,
+          sprintf("meta/%s", id),
+          values,
+          kind,
+          name,
+          colors = colors
         )
+        entry <- c(list(id = id, name = name, kind = "categorical"), written)
       }
       st$parts$meta[[length(st$parts$meta) + 1L]] <- entry
       if (isTRUE(group)) {
         # kept for the statistics of an expression matrix written later
         st$group_codes[[name]] <- list(
           id = id,
-          codes = cat$codes,
-          n_levels = n_lv
+          codes = attr(written, "codes"),
+          n_levels = attr(written, "n_levels")
         )
       }
       if (isTRUE(group)) {
