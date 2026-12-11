@@ -315,7 +315,7 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 | `n_cells` | 细胞数 |
 | `cells` | `{"names": 资源}` |
 | `meta` | 列的数组，见下 |
-| `groups` | 作为分组变量的列名数组；`main_group`；`cell_cycle` |
+| `groups` | 对象，一直存在：`columns`（作为分组变量的列名数组，可为空）、`main_group`（默认是第一个分组列，没有分组列时为 `null`）、`cell_cycle`（`null` 或一个分组列名） |
 | `projections` | 数组：`id`、`name`、`dims`（2 或 3）、`axes`（轴标题）、`bounds`（各轴最小最大）、`res` |
 | `expression` | 数组，每个元素是一个特征空间，见 4.6 |
 | `gene_lists` | 资源（JSON，名字到基因名数组），没有则为 `null` |
@@ -336,12 +336,16 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 | `counts` | 每个 level 的细胞数 | 无 |
 | `colors` | 每个 level 的默认颜色，或 `null` | 无 |
 | `na_level` | 表示缺失的 level 的序号，没有缺失则为 `null` | 无 |
-| `min`、`max` | 无 | 有（忽略缺失） |
+| `min`、`max` | 无 | 有（忽略缺失和无穷；全是缺失时为 `null`；`f32` 列取舍入成 f32 后的值，写成 9 位有效数字，读端按 f32 比较） |
 | `res` | 编码数组 | 数值数组 |
 
 - 分类列的编码是 level 的序号，从 0 开始。源数据里的缺失值由写入器追加一个名为 `N/A` 的 level 表示。
 - level 的顺序沿用现有导出逻辑（自然排序，`R/export_builders.R:130-190`）。
 - 逻辑列写成分类列，levels 为 `["FALSE","TRUE"]`。
+- 因子列保留自己的 level 顺序（包括没用到的 level，`counts` 为 0）。已经有名为 `N/A` 的 level 时，缺失值并入它，不再追加。
+- 自然排序比较时，同键的字符串按 C locale 的字节序（`order(method = "radix")`）排，所以结果不随平台和 locale 变化；和旧导出相比，只有大小写、标点的相对顺序可能不同（旧的随 locale）。
+- `levels` 和 `levels_res` 二选一，只出现一个。读清单的代码必须用 `[["levels"]]` 精确取值，不能用 `$levels`（R 的 `$` 会部分匹配到 `levels_res`）。
+- 分类列的颜色在写入时统一成小写 `#rrggbb`；按 level 名给（命名向量，没给的为 `null`）或按 level 顺序给。
 - 整数列在全部取值的绝对值不超过 2^31−2 时写成 `i32`，否则写成 `f32`。
 
 ### 4.6 表达矩阵
@@ -508,6 +512,7 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 w <- cnxWriter(path, cell_names, overwrite = FALSE)   # 在 path 旁边建临时目录
 w$dataset(name, organism, description = NULL, ...)
 w$add_meta(name, values, group = FALSE, colors = NULL)
+w$set_groups(main_group = NULL, cell_cycle = NULL)   # 两者都必须是已加的分组列
 w$add_projection(name, coords, axes = NULL)
 w$write_expression(source, gene_names, name = "RNA", assay = NULL, layer = NULL,
                    group_columns = NULL)              # 见第 6.3 节

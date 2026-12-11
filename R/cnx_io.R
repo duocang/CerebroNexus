@@ -74,7 +74,7 @@ cnx_prepare_slice <- function(x, dtype, what) {
   }
   lo <- switch(dtype, u8 = 0, u16 = 0, u32 = 0, i32 = -2147483647)
   hi <- switch(dtype, u8 = 255, u16 = 65535, u32 = 2147483647, i32 = 2147483647)
-  if (length(x)) {
+  if (length(x) && !all(is.na(x))) {
     rng <- range(x, na.rm = TRUE)
     if (is.finite(rng[1]) && (rng[1] < lo || rng[2] > hi)) {
       cnx_abort(
