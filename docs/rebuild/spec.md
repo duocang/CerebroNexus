@@ -564,6 +564,7 @@ ds$resource_path(res)          # 给数据服务用，返回绝对路径
 - 句柄只读，不持有表达矩阵。小的东西（清单、基因名、基因索引）读一次后缓存在句柄里。
 - `rows` 一律是 0 起的行号整数向量，不接受细胞名。需要按名字找行号时用 `ds$rows_of(names)`。
 - 读取器不做任何"没有就回退"的事：清单里没有的东西，调用即报错。
+- 表达的读取约定（F-10，`R/cnx_expr_read.R`）：`expression(genes, rows, form)` 返回**基因×细胞**（与源矩阵同向），行按 `genes` 给的顺序（可重复），列按 `rows` 给的顺序（`rows` 为空则是文件里的全部细胞）；`rows` 必须不重复。`expression_mean(genes, rows)` 返回每个细胞（或每个 `rows`）的基因均值，是一个长度等于细胞数的向量，一次只解一个基因加进去，不展开成基因×细胞的矩阵；重复的基因按重复次数计权。`gene_stats()` 返回 `gene`、`nnz`、`max`、`mean` 四列。`group_stats(group, what)` 返回带基因名和 level 名的基因×level 矩阵；该分组列在写表达时没有算过统计就报错（`cnx_missing_stats`），要用的话由派生量（第 9.3 节）读表达块算。读一个块只解压到所需的最后一条记录为止；块比索引说的短报 `cnx_corrupt`，块不存在报 `cnx_missing_file`。
 
 ### 5.3 其他公开函数
 
