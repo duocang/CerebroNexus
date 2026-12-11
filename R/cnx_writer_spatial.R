@@ -1,0 +1,356 @@
+# Writer methods for spatial sections (spec 4.8): add_section() and
+# set_spatial(). A section is a set of cells with positions. The positions are
+# written in one frame for every section: x to the right, y downwards, so the
+# Viewer never flips anything.
+
+# Keys an author preset may hold (spec 4.8 `presets`). The Viewer applies them
+# when the section is first shown; the user can change them without touching
+# the data set.
+CNX_SECTION_PRESET_KEYS <- c("rotation_degrees", "flip_x", "flip_y")
+
+# Rows of the section as 0-based row numbers of the data set. `rows` is either
+# cell names or 1-based row numbers.
+cnx_section_rows <- function(rows, cell_names, name) {
+  bad <- function(why) {
+    cnx_abort(
+      sprintf("section %s: %s", deparse(name), why),
+      class = "cnx_bad_section"
+    )
+  }
+  if (is.character(rows)) {
+    at <- match(rows, cell_names)
+    if (anyNA(at)) {
+      bad(
+        sprintf(
+          "%d of %d cells are not in the data set (%s ...)",
+          sum(is.na(at)),
+          length(rows),
+          deparse(rows[is.na(at)][1])
+        )
+      )
+    }
+    rows <- at
+  } else if (is.numeric(rows)) {
+    if (
+      anyNA(rows) ||
+        any(rows != floor(rows)) ||
+        any(rows < 1) ||
+        any(rows > length(cell_names))
+    ) {
+      bad(
+        sprintf(
+          "row numbers must be whole numbers from 1 to %d",
+          length(cell_names)
+        )
+      )
+    }
+    rows <- as.integer(rows)
+  } else {
+    bad("`rows` must be cell names or row numbers")
+  }
+  if (!length(rows)) {
+    bad("a section needs at least one cell")
+  }
+  if (anyDuplicated(rows)) {
+    bad("a cell appears twice in the section")
+  }
+  rows
+}
+
+# Positions as an n x 2 matrix in the standard frame (y downwards).
+cnx_section_xy <- function(xy, n, y_axis, name) {
+  bad <- function(why) {
+    cnx_abort(
+      sprintf("section %s: %s", deparse(name), why),
+      class = "cnx_bad_section"
+    )
+  }
+  if (is.data.frame(xy)) {
+    xy <- as.matrix(xy)
+  }
+  if (!is.matrix(xy) || !is.numeric(xy) || ncol(xy) != 2L) {
+    bad("`xy` must be a numeric matrix or data frame with 2 columns")
+  }
+  if (nrow(xy) != n) {
+    bad(sprintf("there are %d positions for %d cells", nrow(xy), n))
+  }
+  if (!all(is.finite(xy))) {
+    bad("positions must be finite; drop the cells that have none")
+  }
+  storage.mode(xy) <- "double"
+  xy <- unname(xy)
+  if (identical(y_axis, "up")) {
+    xy[, 2L] <- -xy[, 2L]
+  }
+  xy
+}
+
+# The diameter points should have so that neighbours nearly touch: 0.8 times
+# the median distance to the nearest neighbour, from up to 2,000 points spread
+# evenly through the section. Points are binned in a grid of about one point per
+# bin, so each look-up is nine bins, whatever the number of points.
+cnx_default_point_size <- function(xy) {
+  n <- nrow(xy)
+  if (n < 2L) {
+    return(1)
+  }
+  w <- diff(range(xy[, 1L]))
+  h <- diff(range(xy[, 2L]))
+  area <- w * h
+  if (!is.finite(area) || area <= 0) {
+    span <- max(w, h)
+    return(if (span > 0) span / n else 1)
+  }
+  cell <- 2 * sqrt(area / n)
+  bx <- floor((xy[, 1L] - min(xy[, 1L])) / cell)
+  by <- floor((xy[, 2L] - min(xy[, 2L])) / cell)
+  stride <- max(by) + 3
+  key <- (bx + 1) * stride + (by + 1)
+  ord <- order(key)
+  sorted <- key[ord]
+  pick <- unique(round(seq(1, n, length.out = min(n, 2000L))))
+  nn <- vapply(
+    pick,
+    function(i) {
+      best <- Inf
+      for (dx in -1:1) {
+        for (dy in -1:1) {
+          k <- key[i] + dx * stride + dy
+          lo <- findInterval(k - 0.5, sorted) + 1L
+          hi <- findInterval(k + 0.5, sorted)
+          if (hi >= lo) {
+            j <- ord[lo:hi]
+            j <- j[j != i]
+            if (length(j)) {
+              d <- sqrt((xy[j, 1L] - xy[i, 1L])^2 + (xy[j, 2L] - xy[i, 2L])^2)
+              best <- min(best, d)
+            }
+          }
+        }
+      }
+      best
+    },
+    0
+  )
+  nn <- nn[is.finite(nn) & nn > 0]
+  if (!length(nn)) {
+    return(sqrt(area / n))
+  }
+  0.8 * stats::median(nn)
+}
+
+cnx_section_presets <- function(presets, name) {
+  if (is.null(presets)) {
+    return(NULL)
+  }
+  bad <- function(why) {
+    cnx_abort(
+      sprintf("section %s: presets: %s", deparse(name), why),
+      class = "cnx_bad_section"
+    )
+  }
+  if (
+    !is.list(presets) ||
+      is.null(names(presets)) ||
+      anyDuplicated(names(presets))
+  ) {
+    bad("must be a named list")
+  }
+  unknown <- setdiff(names(presets), CNX_SECTION_PRESET_KEYS)
+  if (length(unknown)) {
+    bad(
+      sprintf(
+        "unknown %s; the keys are %s",
+        paste(unknown, collapse = ", "),
+        paste(CNX_SECTION_PRESET_KEYS, collapse = ", ")
+      )
+    )
+  }
+  out <- list()
+  for (key in CNX_SECTION_PRESET_KEYS) {
+    v <- presets[[key]]
+    if (is.null(v)) {
+      next
+    }
+    if (key == "rotation_degrees") {
+      if (!is.numeric(v) || length(v) != 1L || !is.finite(v)) {
+        bad("rotation_degrees must be one finite number")
+      }
+      out[[key]] <- as.numeric(v)
+    } else {
+      if (!is.logical(v) || length(v) != 1L || is.na(v)) {
+        bad(sprintf("%s must be TRUE or FALSE", key))
+      }
+      out[[key]] <- v
+    }
+  }
+  if (!length(out)) NULL else out
+}
+
+cnx_w_add_section <- function(st) {
+  function(
+    name,
+    rows,
+    xy,
+    expr = NULL,
+    y_axis = c("down", "up"),
+    point_size = NULL,
+    presets = NULL,
+    images = list()
+  ) {
+    cnx_guard(st, sprintf("add_section(%s)", deparse(name)), {
+      y_axis <- match.arg(y_axis)
+      cnx_claim_name(st, "section", name)
+      sid <- cnx_next_id(st, "section")
+      if (length(images)) {
+        cnx_abort(
+          "section images are not written yet",
+          class = "cnx_not_implemented"
+        )
+      }
+      if (
+        !is.null(expr) &&
+          (!is.character(expr) || length(expr) != 1L || is.na(expr))
+      ) {
+        cnx_abort(
+          "`expr` must be the name of a feature space",
+          class = "cnx_bad_section"
+        )
+      }
+      rows <- cnx_section_rows(rows, st$cell_names, name)
+      xy <- cnx_section_xy(xy, length(rows), y_axis, name)
+      # rows ascend in the file (spec 4.8); the positions follow them
+      ord <- order(rows)
+      rows <- rows[ord]
+      xy <- xy[ord, , drop = FALSE]
+      if (is.null(point_size)) {
+        point_size <- cnx_default_point_size(xy)
+      } else if (
+        !is.numeric(point_size) ||
+          length(point_size) != 1L ||
+          !is.finite(point_size) ||
+          point_size <= 0
+      ) {
+        cnx_abort(
+          sprintf(
+            "section %s: point_size must be one positive number",
+            deparse(name)
+          ),
+          class = "cnx_bad_section"
+        )
+      }
+      presets <- cnx_section_presets(presets, name)
+      rows_res <- cnx_write_array(
+        st$tmp,
+        sprintf("spatial/%s/rows.u32", sid),
+        rows - 1L,
+        "u32"
+      )
+      xy_res <- cnx_write_array(
+        st$tmp,
+        sprintf("spatial/%s/xy.f32", sid),
+        xy,
+        "f32"
+      )
+      entry <- list(
+        id = sid,
+        name = name,
+        n = length(rows),
+        expr = expr,
+        expr_id = NULL,
+        rows = rows_res,
+        xy = xy_res,
+        bounds = cnx_projection_bounds(xy),
+        point_size = signif(cnx_round_f32(point_size), 9),
+        images = list(),
+        boundaries = NULL,
+        molecules = NULL,
+        presets = presets
+      )
+      sp <- st$parts$spatial %||% list(sections = list())
+      sp$sections[[length(sp$sections) + 1L]] <- entry
+      st$parts$spatial <- sp
+      invisible(sid)
+    })
+  }
+}
+
+# Which metadata columns say which sample and which region of interest a cell
+# belongs to (spec 4.14). Both must be categorical columns already added.
+cnx_w_set_spatial <- function(st) {
+  function(sample_column = NULL, roi_column = NULL) {
+    cnx_guard(st, "set_spatial()", {
+      cols <- vapply(st$parts$meta, function(e) e$name, "")
+      kinds <- vapply(st$parts$meta, function(e) e$kind, "")
+      for (what in c("sample_column", "roi_column")) {
+        v <- switch(
+          what,
+          sample_column = sample_column,
+          roi_column = roi_column
+        )
+        if (is.null(v)) {
+          next
+        }
+        if (!is.character(v) || length(v) != 1L || is.na(v)) {
+          cnx_abort(
+            sprintf("%s must be the name of one column", what),
+            class = "cnx_bad_section"
+          )
+        }
+        at <- match(v, cols)
+        if (is.na(at) || kinds[at] != "categorical") {
+          cnx_abort(
+            sprintf(
+              "%s %s is not a categorical column that was added",
+              what,
+              deparse(v)
+            ),
+            class = "cnx_bad_section"
+          )
+        }
+      }
+      sp <- st$parts$spatial %||% list(sections = list())
+      sp["sample_column"] <- list(sample_column)
+      sp["roi_column"] <- list(roi_column)
+      st$parts$spatial <- sp
+      invisible(NULL)
+    })
+  }
+}
+
+# The manifest's `spatial` object, with each section's feature space resolved
+# to its id (the first feature space when none was named). NULL when the data
+# set has no section.
+cnx_spatial_entry <- function(spatial, expression) {
+  if (is.null(spatial) || !length(spatial$sections)) {
+    return(NULL)
+  }
+  ids <- vapply(expression, function(e) e$id, "")
+  names_ <- vapply(expression, function(e) e$name, "")
+  sections <- lapply(spatial$sections, function(s) {
+    want <- s[["expr"]]
+    id <- if (is.null(want)) {
+      if (length(ids)) ids[[1L]] else NULL
+    } else {
+      at <- match(want, names_)
+      if (is.na(at)) {
+        cnx_abort(
+          sprintf(
+            "section %s uses the feature space %s, which was never written",
+            deparse(s$name),
+            deparse(want)
+          ),
+          class = "cnx_bad_section"
+        )
+      }
+      ids[[at]]
+    }
+    s[["expr"]] <- NULL
+    s["expr_id"] <- list(id)
+    s
+  })
+  out <- list(sections = sections)
+  out["sample_column"] <- list(spatial$sample_column)
+  out["roi_column"] <- list(spatial$roi_column)
+  out
+}

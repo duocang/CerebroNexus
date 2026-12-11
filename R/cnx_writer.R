@@ -20,7 +20,8 @@
 #' @param fragment Write a fragment (resources plus `fragment.json`) instead of
 #'   a data set. Fragments are what the build steps produce.
 #' @return A writer: an environment with the methods `dataset()`, `note()`,
-#'   `add_meta()`, `set_groups()`, `add_projection()`, `write_expression()`,
+#'   `add_meta()`, `set_groups()`, `add_projection()`, `write_expression()`, `add_section()`,
+#'   `set_spatial()`,
 #'   `finalize()` and `abort()`, and the `add_*()` methods of the content
 #'   types.
 #' @export
@@ -70,6 +71,8 @@ cnxWriter <- function(path, cell_names, overwrite = FALSE, fragment = FALSE) {
   w$set_groups <- cnx_w_set_groups(st)
   w$add_projection <- cnx_w_add_projection(st)
   w$write_expression <- cnx_w_write_expression(st)
+  w$add_section <- cnx_w_add_section(st)
+  w$set_spatial <- cnx_w_set_spatial(st)
   w$finalize <- cnx_w_finalize(st)
   w$abort <- cnx_w_abort(st)
   w$n_cells <- st$n_cells
@@ -296,6 +299,9 @@ cnx_build_manifest <- function(st) {
     val <- parts[[key]]
     if (key == "groups") {
       val <- cnx_groups_entry(val)
+    }
+    if (key == "spatial") {
+      val <- cnx_spatial_entry(val, parts$expression)
     }
     if (is.null(val) && key %in% cnx_manifest_array_keys()) {
       val <- list()

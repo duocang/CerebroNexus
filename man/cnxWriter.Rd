@@ -19,7 +19,8 @@ a data set. Fragments are what the build steps produce.}
 }
 \value{
 A writer: an environment with the methods `dataset()`, `note()`,
-  `add_meta()`, `set_groups()`, `add_projection()`, `write_expression()`,
+  `add_meta()`, `set_groups()`, `add_projection()`, `write_expression()`, `add_section()`,
+  `set_spatial()`,
   `finalize()` and `abort()`, and the `add_*()` methods of the content
   types.
 }
