@@ -173,7 +173,7 @@ cnx_resource <- function(
     out <- list(
       path = path,
       dtype = dtype,
-      shape = cnx_check_shape(shape),
+      shape = I(cnx_check_shape(shape)),
       bytes = as.numeric(bytes),
       hash = hash,
       codec = codec
