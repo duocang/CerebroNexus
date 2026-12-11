@@ -11160,31 +11160,18 @@
   function deferFrameCellNames(message) {
     var data = message && message.data;
     if (!frameNeedsCellNames(message) || !data.grid_stream) return null;
+    // Plain rows only: a Viewer Pack subset mark ({kind: 'frame_subset'})
+    // needs the subset the frame's resources bring, read after this.
     var rows = expandRowRange(data.selection_index);
-    var subsetLength = null;
-    var selectionRows = null;
-    var placeholderLength = 0;
-    if (rows && String(rows.kind) === 'frame_subset') {
-      if (!data.canonical_subset || data.canonical_subset.kind === 'identity' ||
-          !data.canonical_subset.indices) {
-        return null;
-      }
-      subsetLength = Number(rows.length);
-      if (!Number.isFinite(subsetLength) || subsetLength < 0) return null;
-      placeholderLength = subsetLength;
-    } else if (rows && (typeof rows.kind !== 'string') &&
-        !(Array.isArray(rows) && rows.length && typeof rows[0] !== 'number')) {
-      selectionRows = rows;
-      placeholderLength = rows.length;
-    } else {
+    if (!rows || typeof rows.kind === 'string' ||
+        (Array.isArray(rows) && rows.length && typeof rows[0] !== 'number')) {
       return null;
     }
     var resolved = Object.assign({}, data, {
-      selection_key: new Array(placeholderLength).fill(''),
-      selection_rows: selectionRows,
+      selection_key: new Array(rows.length).fill(''),
+      selection_rows: rows,
       _pendingNamesResource: data.cell_names_resource,
-      _pendingNamesIdentity: message.dataset_identity,
-      _pendingNamesSubsetLength: subsetLength
+      _pendingNamesIdentity: message.dataset_identity
     });
     if (data.grid_stream) {
       resolved.grid_stream = Object.assign({}, data.grid_stream);
@@ -11199,10 +11186,8 @@
     if (!resource || data._fetchingNames) return;
     data._fetchingNames = true;
     var identity = data._pendingNamesIdentity;
-    var subsetLength = data._pendingNamesSubsetLength;
     delete data._pendingNamesResource;
     delete data._pendingNamesIdentity;
-    delete data._pendingNamesSubsetLength;
     // A recolour replaces `view.data` with a copy that keeps these arrays: the
     // names still belong to the frame as long as its placeholder keys do.
     var placeholders = data.selection_key;
@@ -11219,13 +11204,6 @@
       if (!names) return;
       if (data.grid_stream) data.grid_stream.names = names;
       var rows = data.selection_rows;
-      if (rows == null && subsetLength != null) {
-        rows = frameSubsetRows(latest, names.length, subsetLength);
-        data.selection_rows = rows;
-        if (singleActive === id && D && D.cells === data.selection_key) {
-          D.rows = rows;
-        }
-      }
       var keys = data.selection_key;
       if (rows && Array.isArray(keys)) {
         var len = Math.min(rows.length, keys.length);
