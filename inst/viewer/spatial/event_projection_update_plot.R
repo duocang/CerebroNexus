@@ -246,6 +246,10 @@ observe(
     current_context <- viewer_loaded_dataset_context()
     req(identical(input[["sidebar"]], "spatial"))
     req(!is.null(isolate(input[["spatial_projection_render_request"]])))
+    ## Its request could not be adopted once the cell names file failed (see
+    ## *_adopt_request()), so the frame would be drawn twice: the request
+    ## draws it.
+    req(is.null(isolate(input[["cell_view_names_resource_failed"]])))
     token <- viewerDatasetContextToken(current_context)
     req(!identical(token, isolate(spatial_projection_render_context())))
     data <- spatial_projection_data_to_plot_raw()

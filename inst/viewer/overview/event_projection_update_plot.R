@@ -176,6 +176,10 @@ observe(
     req(identical(isolate(input[["sidebar"]]), "overview"))
     req(!is.null(isolate(input[["overview_projection_render_request"]])))
     req(!length(isolate(input[["coordviews_shared_base"]])))
+    ## Its request could not be adopted once the cell names file failed (see
+    ## *_adopt_request()), so the frame would be drawn twice: the request
+    ## draws it.
+    req(is.null(isolate(input[["cell_view_names_resource_failed"]])))
     if (
       is.list(overview_projection_last_render) &&
         viewerDatasetContextEqual(

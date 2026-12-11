@@ -170,6 +170,10 @@ observe(
     current_context <- viewer_loaded_dataset_context()
     req(identical(isolate(input[["sidebar"]]), "geneExpression"))
     req(!is.null(isolate(input[["expression_projection_render_request"]])))
+    ## Its request could not be adopted once the cell names file failed (see
+    ## *_adopt_request()), so the frame would be drawn twice: the request
+    ## draws it.
+    req(is.null(isolate(input[["cell_view_names_resource_failed"]])))
     if (
       is.list(expression_projection_last_drawn) &&
         viewerDatasetContextEqual(

@@ -432,6 +432,11 @@ test_that("a Spatial frame draws the current region-outline switch", {
     }
     ## The frame is sent in its own turn of the event loop; here at once.
     spatial_projection_defer <- function(task) task()
+    ## The real helper: it reads this session's input.
+    eval(viewer_r_assignment(
+      viewer_test_path("utility_functions.R"),
+      "viewerConnectionNonce"
+    ))
     sys.source(
       viewer_test_path("spatial", "event_projection_update_plot.R"),
       envir = environment()
@@ -491,6 +496,11 @@ test_that("a Spatial frame is sent in a turn of its own, and a newer one replace
     spatial_projection_defer <- function(task) {
       waiting[[length(waiting) + 1L]] <<- task
     }
+    ## The real helper: it reads this session's input.
+    eval(viewer_r_assignment(
+      viewer_test_path("utility_functions.R"),
+      "viewerConnectionNonce"
+    ))
     sys.source(
       viewer_test_path("spatial", "event_projection_update_plot.R"),
       envir = environment()
@@ -577,6 +587,11 @@ test_that("a Spatial switch frame pushed at once replaces a whole frame still wa
     spatial_projection_defer <- function(task) {
       waiting[[length(waiting) + 1L]] <<- task
     }
+    ## The real helper: it reads this session's input.
+    eval(viewer_r_assignment(
+      viewer_test_path("utility_functions.R"),
+      "viewerConnectionNonce"
+    ))
     sys.source(
       viewer_test_path("spatial", "event_projection_update_plot.R"),
       envir = environment()
@@ -619,6 +634,16 @@ test_that("a Spatial switch frame pushed at once replaces a whole frame still wa
     session$setInputs(spatial_projection_render_request = request(2, "B", 2L))
     session$userData$turn()
     expect_identical(session$userData$drawn(), "B")
+    ## Once the cell names file failed, a switch frame could not answer the
+    ## request: none is pushed, and the request draws C once.
+    session$setInputs(cell_view_names_resource_failed = "names.bin")
+    session$userData$context(
+      list(epoch = "test", dataset_key = "C", generation = 3L)
+    )
+    session$flushReact()
+    session$setInputs(spatial_projection_render_request = request(3, "C", 3L))
+    session$userData$turn()
+    expect_identical(session$userData$drawn(), c("B", "C"))
   })
 })
 
