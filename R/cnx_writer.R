@@ -20,6 +20,7 @@
 #' @param fragment Write a fragment (resources plus `fragment.json`) instead of
 #'   a data set. Fragments are what the build steps produce.
 #' @return A writer: an environment with the methods `dataset()`, `note()`,
+#'   `add_meta()`, `set_groups()`,
 #'   `finalize()` and `abort()`, and the `add_*()` methods of the content
 #'   types.
 #' @export
@@ -64,6 +65,8 @@ cnxWriter <- function(path, cell_names, overwrite = FALSE, fragment = FALSE) {
   class(w) <- "cnx_writer"
   w$dataset <- cnx_w_dataset(st)
   w$note <- cnx_w_note(st)
+  w$add_meta <- cnx_w_add_meta(st)
+  w$set_groups <- cnx_w_set_groups(st)
   w$finalize <- cnx_w_finalize(st)
   w$abort <- cnx_w_abort(st)
   w$n_cells <- st$n_cells
@@ -288,6 +291,9 @@ cnx_build_manifest <- function(st) {
       next
     }
     val <- parts[[key]]
+    if (key == "groups") {
+      val <- cnx_groups_entry(val)
+    }
     if (is.null(val) && key %in% cnx_manifest_array_keys()) {
       val <- list()
     }
