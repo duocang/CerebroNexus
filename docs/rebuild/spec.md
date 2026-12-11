@@ -666,7 +666,7 @@ w <- cnxWriter(path, cell_names, fragment = TRUE)
 w$finalize()     # 写 fragment.json；不算指纹
 ```
 
-- 片段是一个目录：若干资源文件加一份 `fragment.json`。`fragment.json` 与清单**同构**（同样的键和资源描述），只含这个步骤写出的部分。
+- 片段是一个目录：若干资源文件加一份 `fragment.json`。`fragment.json` 与清单**同构**（同样的键和资源描述，`format` 为 `cnx-fragment`，没有 `pages`），只含这个步骤写出的部分。片段里不能调用 `dataset()` 和 `set_defaults()`（它们属于组装，`cnx_bad_fragment`）。片段里的 section 不解析特征空间：`expr_id` 为 `null`，`expr_name` 记下它要的名字，由组装解析（特征空间可以在另一个片段里）。
 - `ingest` 步骤的片段（暂存数据集）含细胞名、全部元数据列、全部投影、空间内容。浏览器可以把它当作一个没有表达矩阵的数据集直接显示，Builder 的预览靠它。
 - 组装：
 
@@ -678,13 +678,18 @@ cnxAssemble(path, fragments,
             link = TRUE, overwrite = FALSE)
 ```
 
+`select`、`rename`、`levels`、`colors` 里的名字是片段里的名字，`defaults` 里的名字是最终的名字；`dataset` 和 `defaults` 是写入器同名方法的参数（列表）。`select` 是按名字的列表（`meta`、`projections`、`expression`、`sections`、`trajectories`（`"<方法>/<名字>"`）、`tables`（按 `kind`）用名字向量，`immune`、`hla`、`trekker`、`gene_lists` 用 `TRUE`/`FALSE`），没提到的全留；只取不排序，各部分的顺序是片段的顺序、片段内的写入顺序。`levels` 是按列名的列表，每项是"新 level 名到它取走的旧 level 的向量"的有序列表（如 `list(B = "A", A = c("B", "C"))`；每个旧 level 恰好出现一次；缺失值的 level `N/A` 可以移动，不能改名或合并）。
+
 规则：
 
 - `cnxAssemble()` 从各片段里按 `select` 挑资源，重新编号路径，把文件放进新目录（`link = TRUE` 且同一个卷时用硬链接，否则拷贝），写清单，做 manifest 级校验，原子改名，返回指纹。
 - 资源描述里的字节数和 MD5 直接沿用片段里的，**不重新读文件**。
 - 只存在于清单里的内容（显示名、level 的显示名、颜色、默认值、数据集信息）由参数给出，不重写任何数组。
-- 改 level 的顺序或合并 level 会改变编码：`cnxAssemble()` 重写这一列的编码数组和它对应的分组统计矩阵（都很小），其他资源不动。
-- 片段之间的一致性（细胞数相同、表达片段的分组统计对应的列存在且内容哈希一致）由 `cnxAssemble()` 检查，不一致即报错。
+- 改 level 的顺序、改名或合并 level 会改变编码：`cnxAssemble()` 重写这一列的编码数组和它对应的分组统计矩阵（都很小），其他资源不动。分组统计的新列：只取一个旧 level 的，是旧列的拷贝；合并的，是各旧列按细胞数加权的平均（所以合并后的统计与从数据直接算相差 f32 的舍入）。level 的修改只落在这一列和它的分组统计上，不传到免疫、HLA、表里。
+- 片段之间的一致性由 `cnxAssemble()` 检查，不一致即报错（`cnx_inconsistent`）：细胞数和细胞名必须相同；同名的元数据列在几个片段里时（表达步骤为算分组统计必须带上分组列）内容和 level 必须相同，取一份；投影、特征空间、section、轨迹的名字不能重复，免疫、HLA、Trekker、基因列表只能由一个片段带来；两个片段对样本列、主分组、细胞周期列给出不同的值也是不一致。
+- 顶层的 `sample_column` 由写入器的 `set_sample_column(列名)` 设（分类列，只能一次），可以放在任何一个片段里。
+- 组装时 `build.json` 记 `assembled_files: {linked, copied}`；各片段 `build.json` 里的说明（`trekker_nuclei_not_in_dataset` 等）合并：数相加，其余连接。
+- 组装只读片段的 `fragment.json`、`build.json`、`chunks.txt.gz`（核对块文件在不在，算 manifest 级校验），不读任何数组；读字节数记在 `cnx_io_counter`（按 array、packed、text、json），测试用它核对，改 level 的那一列和它的统计矩阵是仅有的数组读。
 - 同样的片段加同样的参数，产物逐字节相同。不经片段直接用 5.1 的写入器写出的数据集，与"先写片段再组装"的结果也必须逐字节相同（测试守住）。
 
 公开函数的去留见附录 B。

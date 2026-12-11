@@ -1,0 +1,496 @@
+# Assembly of the parts that are rewritten from the fragments: metadata
+# (with level recoding), expression, spatial and the group list. Called by
+# cnx_asm_run() in cnx_assemble.R.
+
+cnx_asm_meta <- function(asm, select, rename, levels, colors) {
+  st <- asm$st
+  items <- cnx_asm_items(asm, "meta", "meta", select)
+  labels <- vapply(items, function(i) i$label, "")
+  for (what in c("levels", "colors")) {
+    bad <- setdiff(
+      names(list(levels = levels, colors = colors)[[what]]),
+      labels
+    )
+    if (length(bad)) {
+      cnx_abort(
+        sprintf(
+          "`%s`: no metadata column %s",
+          what,
+          paste(deparse(bad), collapse = "")
+        ),
+        class = "cnx_bad_assemble"
+      )
+    }
+  }
+  r <- rename$meta
+  bad <- setdiff(names(r), labels)
+  if (length(bad)) {
+    cnx_abort(
+      sprintf(
+        "`rename$meta`: no column %s",
+        paste(deparse(bad), collapse = "")
+      ),
+      class = "cnx_bad_assemble"
+    )
+  }
+  recoded <- list()
+  entries <- list()
+  for (i in seq_along(items)) {
+    it <- items[[i]]
+    id <- cnx_id(i - 1L)
+    final <- if (it$label %in% names(r)) unname(r[[it$label]]) else it$label
+    cnx_asm_register_meta(asm, it, id, final)
+    old <- it$entry
+    e <- if (old$kind == "categorical" && !is.null(levels[[it$label]])) {
+      out <- cnx_asm_recode(asm, it, id, levels[[it$label]], colors[[it$label]])
+      recoded[[id]] <- out$recode
+      out$entry
+    } else {
+      e <- cnx_asm_rewrite(
+        asm,
+        it$frag,
+        old,
+        cnx_asm_prefix(sprintf("meta/%s.", old$id), sprintf("meta/%s.", id))
+      )
+      if (!is.null(colors[[it$label]])) {
+        if (old$kind != "categorical") {
+          cnx_abort(
+            sprintf(
+              "column %s is numeric and takes no colors",
+              deparse(it$label)
+            ),
+            class = "cnx_bad_assemble"
+          )
+        }
+        lv <- cnx_asm_levels(it$frag, old)
+        e["colors"] <- list(cnx_asm_new_colors(
+          lv,
+          cnx_asm_old_colors(old),
+          colors[[it$label]],
+          it$label
+        ))
+      }
+      e$id <- id
+      e
+    }
+    e$name <- final
+    entries[[i]] <- e
+  }
+  cnx_asm_unique(entries, "metadata column")
+  list(entries = entries, recoded = recoded, items = items)
+}
+
+cnx_asm_check_recoded <- function(levels, colors, meta) {
+  for (nm in c(names(levels), names(colors))) {
+    kind <- meta$items[[match(
+      nm,
+      vapply(meta$items, function(i) i$label, "")
+    )]]$entry$kind
+    if (kind != "categorical") {
+      cnx_abort(
+        sprintf(
+          "column %s is numeric: it has no levels or colors",
+          deparse(nm)
+        ),
+        class = "cnx_bad_assemble"
+      )
+    }
+  }
+  invisible(NULL)
+}
+
+# The levels of a categorical entry (read from the levels file past 256).
+cnx_asm_levels <- function(frag, entry) {
+  if (!is.null(entry[["levels"]])) {
+    return(as.character(unlist(entry[["levels"]])))
+  }
+  r <- entry[["levels_res"]]
+  as.character(unlist(cnx_read_json(file.path(frag$dir, r$path), r$codec)))
+}
+
+cnx_asm_old_colors <- function(entry) {
+  cols <- entry[["colors"]]
+  if (is.null(cols)) {
+    return(NULL)
+  }
+  vapply(cols, function(x) if (is.null(x)) NA_character_ else x, "")
+}
+
+# The colours of a column once the author's are laid over the old ones; NULL
+# when no level has one. `new` is by level name, or one per level.
+cnx_asm_new_colors <- function(lv, old, new, name) {
+  base <- if (is.null(old)) rep(NA_character_, length(lv)) else old
+  user <- cnx_meta_colors(new, lv, name)
+  out <- ifelse(is.na(user), base, user)
+  if (all(is.na(out))) NULL else I(unname(out))
+}
+
+# A categorical column whose levels the author reordered, renamed or merged:
+# its codes are rewritten (the only array this reads) and so are its group
+# statistics (see cnx_asm_expression()).
+cnx_asm_recode <- function(asm, item, id, spec, colors) {
+  st <- asm$st
+  old <- item$entry
+  frag <- item$frag
+  name <- item$label
+  bad <- function(why) {
+    cnx_abort(
+      sprintf("`levels` of column %s: %s", deparse(name), why),
+      class = "cnx_bad_assemble"
+    )
+  }
+  lv <- cnx_asm_levels(frag, old)
+  if (
+    !is.list(spec) ||
+      !length(spec) ||
+      is.null(names(spec)) ||
+      anyNA(names(spec)) ||
+      any(!nzchar(names(spec))) ||
+      anyDuplicated(names(spec))
+  ) {
+    bad(
+      "give a named list of the new levels, each with the old levels it takes"
+    )
+  }
+  taken <- lapply(spec, function(v) {
+    if (!is.character(v) || !length(v) || anyNA(v)) {
+      bad("each new level takes one or more old levels (text)")
+    }
+    v
+  })
+  all_taken <- unlist(taken, use.names = FALSE)
+  if (anyDuplicated(all_taken)) {
+    bad(sprintf(
+      "the old level %s is taken twice",
+      deparse(all_taken[anyDuplicated(all_taken)])
+    ))
+  }
+  if (!setequal(all_taken, lv)) {
+    left <- setdiff(lv, all_taken)
+    extra <- setdiff(all_taken, lv)
+    bad(
+      if (length(extra)) {
+        sprintf("%s is not a level of the column", deparse(extra[[1L]]))
+      } else {
+        sprintf(
+          "the old level %s is not taken by any new level",
+          deparse(left[[1L]])
+        )
+      }
+    )
+  }
+  na_old <- old[["na_level"]]
+  if (!is.null(na_old)) {
+    na_name <- lv[[na_old + 1L]]
+    at <- which(vapply(taken, function(v) na_name %in% v, NA))
+    if (length(taken[[at]]) != 1L || names(taken)[[at]] != na_name) {
+      bad(sprintf(
+        "the level of missing values (%s) cannot be renamed or merged",
+        deparse(na_name)
+      ))
+    }
+  }
+  new_levels <- names(taken)
+  to_new <- integer(length(lv))
+  for (j in seq_along(taken)) {
+    to_new[match(taken[[j]], lv)] <- j - 1L
+  }
+  res <- old$res
+  codes <- cnx_read_array(
+    file.path(frag$dir, res$path),
+    res$dtype,
+    unlist(res$shape),
+    res$codec
+  )
+  new_codes <- to_new[codes + 1L]
+  values <- factor(new_levels[new_codes + 1L], levels = new_levels)
+  if (!is.null(na_old)) {
+    values[codes == na_old] <- NA
+  }
+  old_colors <- cnx_asm_old_colors(old)
+  carried <- if (is.null(old_colors)) {
+    rep(NA_character_, length(new_levels))
+  } else {
+    vapply(
+      taken,
+      function(v) {
+        have <- old_colors[match(v, lv)]
+        have <- have[!is.na(have)]
+        if (length(have)) have[[1L]] else NA_character_
+      },
+      ""
+    )
+  }
+  user <- if (is.null(colors)) {
+    rep(NA_character_, length(new_levels))
+  } else {
+    cnx_meta_colors(colors, new_levels, name)
+  }
+  final <- ifelse(is.na(user), carried, user)
+  col_arg <- if (all(is.na(final))) {
+    NULL
+  } else {
+    stats::setNames(final[!is.na(final)], new_levels[!is.na(final)])
+  }
+  written <- cnx_write_categorical(
+    st,
+    sprintf("meta/%s", id),
+    values,
+    "categorical-factor",
+    name,
+    colors = col_arg
+  )
+  list(
+    entry = c(list(id = id, name = name, kind = "categorical"), written),
+    recode = list(
+      to_new = to_new,
+      old_counts = as.numeric(unlist(old[["counts"]])),
+      n_new = length(new_levels)
+    )
+  )
+}
+
+# -- expression --------------------------------------------------------------
+
+cnx_asm_expression <- function(asm, select, rename, meta, new_name) {
+  st <- asm$st
+  items <- cnx_asm_items(asm, "expression", "expression", select)
+  entries <- lapply(seq_along(items), function(i) {
+    it <- items[[i]]
+    id <- cnx_id(i - 1L)
+    old <- it$entry
+    frag <- it$frag
+    stats <- list()
+    for (g in old$groupstats) {
+      hit <- asm$meta_key[[sprintf("f%d:%s", frag$index, g$id)]]
+      if (is.null(hit)) {
+        next # its column was left out
+      }
+      stats[[length(stats) + 1L]] <- cnx_asm_groupstat(
+        asm,
+        frag,
+        id,
+        g,
+        hit$id,
+        meta$recoded[[hit$id]]
+      )
+    }
+    body <- old
+    body$groupstats <- NULL
+    e <- cnx_asm_rewrite(
+      asm,
+      frag,
+      body,
+      cnx_asm_prefix(sprintf("expr/%s/", old$id), sprintf("expr/%s/", id))
+    )
+    # the chunks are not listed one by one in the manifest
+    chunk_dir <- file.path(frag$dir, "expr", old$id, "c")
+    for (rel in list.files(chunk_dir, recursive = TRUE, all.files = TRUE)) {
+      cnx_asm_file(
+        asm,
+        frag,
+        sprintf("expr/%s/c/%s", old$id, rel),
+        sprintf("expr/%s/c/%s", id, rel)
+      )
+    }
+    e$id <- id
+    e$name <- new_name("expression", it$label)
+    e["groupstats"] <- list(unname(stats))
+    e
+  })
+  cnx_asm_unique(entries, "feature space")
+  entries
+}
+
+# One group statistics entry, as it goes into expression `id`: the two files
+# renamed, or rewritten when the column's levels were edited.
+cnx_asm_groupstat <- function(asm, frag, id, g, col_id, recode) {
+  st <- asm$st
+  to_path <- function(what) {
+    sprintf("groupstats/%s/%s.%s.f32", id, col_id, what)
+  }
+  out <- list(id = col_id)
+  for (what in c("mean", "pct")) {
+    res <- g[[what]]
+    if (is.null(recode)) {
+      cnx_asm_file(asm, frag, res$path, to_path(what))
+      res$path <- to_path(what)
+      out[[what]] <- res
+      next
+    }
+    m <- cnx_read_array(
+      file.path(frag$dir, res$path),
+      res$dtype,
+      unlist(res$shape),
+      res$codec
+    )
+    out[[what]] <- cnx_write_array(
+      st$tmp,
+      to_path(what),
+      cnx_asm_merge_columns(m, recode),
+      "f32"
+    )
+  }
+  out
+}
+
+# Columns of a [genes, old levels] matrix as the new levels: a new level that
+# takes one old level is a copy of its column; one that takes several is the
+# mean of theirs weighted by the number of cells of each.
+cnx_asm_merge_columns <- function(m, recode) {
+  out <- matrix(0, nrow(m), recode$n_new)
+  for (j in seq_len(recode$n_new)) {
+    from <- which(recode$to_new == j - 1L)
+    if (length(from) == 1L) {
+      out[, j] <- m[, from]
+    } else {
+      w <- recode$old_counts[from]
+      if (sum(w) > 0) {
+        out[, j] <- (m[, from, drop = FALSE] %*% w) / sum(w)
+      }
+    }
+  }
+  out
+}
+
+# -- spatial -----------------------------------------------------------------
+
+cnx_asm_spatial <- function(asm, select, rename, new_name) {
+  st <- asm$st
+  items <- list()
+  for (f in asm$frags) {
+    for (e in f$m$spatial$sections) {
+      items[[length(items) + 1L]] <- list(
+        frag = f,
+        entry = e,
+        label = e$name,
+        also = list()
+      )
+    }
+  }
+  want <- select$sections
+  if (!is.null(want)) {
+    have <- vapply(items, function(i) i$label, "")
+    miss <- setdiff(want, have)
+    if (length(miss)) {
+      cnx_abort(
+        sprintf(
+          "`select$sections`: no section %s",
+          paste(deparse(miss), collapse = "")
+        ),
+        class = "cnx_bad_assemble"
+      )
+    }
+    items <- items[have %in% want]
+  }
+  labels <- vapply(items, function(i) i$label, "")
+  if (anyDuplicated(labels)) {
+    cnx_abort(
+      sprintf(
+        "two fragments have a section %s",
+        deparse(labels[anyDuplicated(labels)])
+      ),
+      class = "cnx_inconsistent"
+    )
+  }
+  expr_new <- function(old) {
+    r <- rename$expression
+    if (!is.null(r) && old %in% names(r)) unname(r[[old]]) else old
+  }
+  sections <- lapply(seq_along(items), function(i) {
+    it <- items[[i]]
+    id <- cnx_id(i - 1L)
+    e <- cnx_asm_rewrite(
+      asm,
+      it$frag,
+      it$entry,
+      cnx_asm_prefix(
+        sprintf("spatial/%s/", it$entry$id),
+        sprintf("spatial/%s/", id)
+      )
+    )
+    want_expr <- e[["expr_name"]]
+    e[["expr_name"]] <- NULL
+    e["expr"] <- list(if (is.null(want_expr)) NULL else expr_new(want_expr))
+    e$id <- id
+    e$name <- new_name("sections", it$label)
+    # the writer's order: id, name, n, expr, expr_id, rows, ...
+    first <- c("id", "name", "n", "expr", "expr_id")
+    c(e[first], e[setdiff(names(e), first)])
+  })
+  cnx_asm_unique(sections, "section")
+  if (!length(sections)) {
+    return(invisible(NULL))
+  }
+  sp <- list(sections = sections)
+  for (what in c("sample_column", "roi_column")) {
+    sp[what] <- list(cnx_asm_first(asm, function(f) f$m$spatial[[what]], what))
+  }
+  st$parts$spatial <- sp
+  invisible(NULL)
+}
+
+# The first non-null value of a setting over the fragments; two different
+# ones are a conflict.
+cnx_asm_first <- function(asm, get, what) {
+  vals <- Filter(Negate(is.null), lapply(asm$frags, get))
+  if (!length(vals)) {
+    return(NULL)
+  }
+  if (length(unique(unlist(vals))) > 1L) {
+    cnx_abort(
+      sprintf("the fragments give different values for %s", what),
+      class = "cnx_inconsistent"
+    )
+  }
+  vals[[1L]]
+}
+
+# -- groups and the sample column -------------------------------------------
+
+cnx_asm_groups <- function(asm, meta) {
+  st <- asm$st
+  labels <- vapply(meta$items, function(i) i$label, "")
+  finals <- vapply(meta$entries, function(e) e$name, "")
+  # a column's final name, or NULL when it was left out
+  final_of <- function(label) {
+    at <- match(label, labels)
+    if (is.na(at)) NULL else finals[[at]]
+  }
+  cols <- character()
+  main <- NULL
+  cycle <- NULL
+  for (f in asm$frags) {
+    g <- f$m$groups
+    for (label in unlist(g$columns)) {
+      final <- final_of(label)
+      if (!is.null(final) && !(final %in% cols)) {
+        cols <- c(cols, final)
+      }
+    }
+    if (is.null(main) && !is.null(g$main_group)) {
+      main <- final_of(g$main_group)
+    }
+    if (is.null(cycle) && !is.null(g$cell_cycle)) {
+      cycle <- final_of(g$cell_cycle)
+    }
+  }
+  groups <- list(columns = cols)
+  groups["main_group"] <- list(if (!is.null(main) && main %in% cols) main)
+  groups["cell_cycle"] <- list(if (!is.null(cycle) && cycle %in% cols) cycle)
+  st$parts$groups <- groups
+  col <- cnx_asm_first(asm, function(f) f$m[["sample_column"]], "sample_column")
+  if (!is.null(col)) {
+    st$parts$sample_column <- final_of(col)
+  }
+  # the spatial sample and ROI columns are metadata names too
+  if (!is.null(st$parts$spatial)) {
+    for (what in c("sample_column", "roi_column")) {
+      v <- st$parts$spatial[[what]]
+      if (!is.null(v)) {
+        st$parts$spatial[what] <- list(final_of(v))
+      }
+    }
+  }
+  invisible(NULL)
+}

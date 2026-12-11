@@ -174,6 +174,7 @@ cnx_w_set_defaults <- function(st) {
     immune_tabs = NULL
   ) {
     cnx_guard(st, "set_defaults()", {
+      cnx_not_in_fragment(st, "the author's defaults")
       if (!is.null(st$parts$defaults)) {
         cnx_defaults_bad("the defaults were already set")
       }

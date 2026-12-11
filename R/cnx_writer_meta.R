@@ -392,6 +392,40 @@ cnx_w_set_groups <- function(st) {
   }
 }
 
+# The column that says which sample a cell is from (spec 4.14): a categorical
+# column that was added. Can be set once.
+cnx_w_set_sample_column <- function(st) {
+  function(column) {
+    cnx_guard(st, "set_sample_column()", {
+      if (!is.null(st$parts$sample_column)) {
+        cnx_abort(
+          "the sample column was already set",
+          class = "cnx_bad_meta"
+        )
+      }
+      cols <- vapply(st$parts$meta, function(e) e$name, "")
+      kinds <- vapply(st$parts$meta, function(e) e$kind, "")
+      at <- match(column, cols)
+      if (
+        !is.character(column) ||
+          length(column) != 1L ||
+          is.na(at) ||
+          kinds[at] != "categorical"
+      ) {
+        cnx_abort(
+          sprintf(
+            "the sample column %s is not a categorical column that was added",
+            deparse(column)
+          ),
+          class = "cnx_bad_meta"
+        )
+      }
+      st$parts$sample_column <- column
+      invisible(NULL)
+    })
+  }
+}
+
 # The manifest's `groups` object: always there, with the columns that were
 # marked as groups, and the main group (the first one unless set).
 cnx_groups_entry <- function(groups) {

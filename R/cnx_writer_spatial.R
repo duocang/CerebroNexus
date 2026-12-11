@@ -332,7 +332,7 @@ cnx_w_set_spatial <- function(st) {
 # The manifest's `spatial` object, with each section's feature space resolved
 # to its id (the first feature space when none was named). NULL when the data
 # set has no section.
-cnx_spatial_entry <- function(spatial, expression) {
+cnx_spatial_entry <- function(spatial, expression, fragment = FALSE) {
   if (is.null(spatial) || !length(spatial$sections)) {
     return(NULL)
   }
@@ -340,6 +340,11 @@ cnx_spatial_entry <- function(spatial, expression) {
   names_ <- vapply(expression, function(e) e$name, "")
   sections <- lapply(spatial$sections, function(s) {
     want <- s[["expr"]]
+    if (fragment) {
+      # the feature space may be in another fragment: the assembly resolves it
+      names(s)[names(s) == "expr"] <- "expr_name"
+      return(s)
+    }
     id <- if (is.null(want)) {
       if (length(ids)) ids[[1L]] else NULL
     } else {

@@ -202,6 +202,22 @@ cnx_read_elements <- function(con, dtype, n, what) {
   x
 }
 
+# What the readers below have read since the last reset, in bytes on disk, by
+# kind of resource. A test of "this step reads no array" looks here.
+cnx_io_counter <- new.env(parent = emptyenv())
+
+cnx_io_counter_reset <- function() {
+  for (kind in c("array", "packed", "text", "json")) {
+    cnx_io_counter[[kind]] <- 0
+  }
+  invisible(NULL)
+}
+
+cnx_count_read <- function(kind, file) {
+  cnx_io_counter[[kind]] <- (cnx_io_counter[[kind]] %||% 0) + file.size(file)
+  invisible(NULL)
+}
+
 #' Read one array resource.
 #'
 #' @param file Full path of the file.
@@ -219,6 +235,7 @@ cnx_read_array <- function(file, dtype, shape, codec = "none", rows = NULL) {
   if (!file.exists(file)) {
     cnx_abort(sprintf("%s does not exist", file), class = "cnx_missing_file")
   }
+  cnx_count_read("array", file)
   n <- shape[1]
   d <- if (length(shape) == 2L) shape[2] else 1
   con <- if (identical(codec, "gzip")) {
@@ -295,6 +312,7 @@ cnx_read_packed <- function(file, parts, codec = "none") {
   if (!file.exists(file)) {
     cnx_abort(sprintf("%s does not exist", file), class = "cnx_missing_file")
   }
+  cnx_count_read("packed", file)
   con <- if (identical(codec, "gzip")) {
     gzfile(file, "rb")
   } else {
@@ -384,6 +402,7 @@ cnx_read_text <- function(file, codec = "gzip") {
   if (!file.exists(file)) {
     cnx_abort(sprintf("%s does not exist", file), class = "cnx_missing_file")
   }
+  cnx_count_read("text", file)
   con <- if (identical(codec, "gzip")) {
     gzfile(file, "rb")
   } else {
@@ -452,6 +471,7 @@ cnx_read_json <- function(file, codec = "none") {
   if (!file.exists(file)) {
     cnx_abort(sprintf("%s does not exist", file), class = "cnx_missing_file")
   }
+  cnx_count_read("json", file)
   con <- if (identical(codec, "gzip")) {
     gzfile(file, "rb")
   } else {
