@@ -253,7 +253,7 @@
   - 产物：`R/cnx_expr_read.R`：`ds$gene_names()`、`ds$gene_stats()`、`ds$expression()`、`ds$expression_mean()`、`ds$group_stats()`
   - 验收：取 1 个、9 个、200 个基因，在全部细胞和一个行号子集上，结果与源矩阵一致；200 个基因的均值不在内存里展开成稠密矩阵
 
-- [ ] **F-11 空间 section**（M）
+- [x] **F-11 空间 section**（M）— 合并于 `55539ef50`；12 个测试 66 个断言；坐标约定在写入器里只有 `y_axis = "up"` 一种要处理，别的约定（Visium 像素列行、各种列名）属于导入端（E 组）
   - 规格：第 4.8 节
   - 依赖：F-03
   - 参考：`R/spatial_image_frame.R`、`R/spatial_coordinate_contract.R`、`R/spatial_coordinate_transform.R`、`R/seurat_utils.R:1935-1943`
