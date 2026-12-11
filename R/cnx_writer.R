@@ -20,7 +20,7 @@
 #' @param fragment Write a fragment (resources plus `fragment.json`) instead of
 #'   a data set. Fragments are what the build steps produce.
 #' @return A writer: an environment with the methods `dataset()`, `note()`,
-#'   `add_meta()`, `set_groups()`, `add_projection()`,
+#'   `add_meta()`, `set_groups()`, `add_projection()`, `write_expression()`,
 #'   `finalize()` and `abort()`, and the `add_*()` methods of the content
 #'   types.
 #' @export
@@ -69,6 +69,7 @@ cnxWriter <- function(path, cell_names, overwrite = FALSE, fragment = FALSE) {
   w$add_meta <- cnx_w_add_meta(st)
   w$set_groups <- cnx_w_set_groups(st)
   w$add_projection <- cnx_w_add_projection(st)
+  w$write_expression <- cnx_w_write_expression(st)
   w$finalize <- cnx_w_finalize(st)
   w$abort <- cnx_w_abort(st)
   w$n_cells <- st$n_cells
@@ -350,6 +351,56 @@ cnx_collect_resources <- function(x) {
   out
 }
 
+# The expression chunks. The manifest does not list them one by one; each
+# feature space has a text resource with one line per chunk, "<bytes> <md5>".
+# Returns them as resources, plus the problems found reading the lists.
+cnx_chunk_resources <- function(dir, manifest) {
+  resources <- list()
+  problems <- character()
+  for (e in manifest$expression) {
+    list_res <- e[["chunks"]]
+    if (is.null(list_res)) {
+      next
+    }
+    f <- file.path(dir, list_res$path)
+    if (!file.exists(f)) {
+      next # reported as a missing resource by the caller
+    }
+    lines <- cnx_read_text(f, list_res$codec)
+    if (length(lines) != e$n_chunks) {
+      problems <- c(
+        problems,
+        sprintf(
+          "feature space %s lists %d chunks, the manifest says %d",
+          e$id,
+          length(lines),
+          e$n_chunks
+        )
+      )
+      next
+    }
+    ok <- grepl("^[0-9]+ [0-9a-f]{32}$", lines)
+    if (!all(ok)) {
+      problems <- c(
+        problems,
+        sprintf("feature space %s: malformed chunk list", e$id)
+      )
+      next
+    }
+    k <- seq_along(lines) - 1
+    sizes <- as.numeric(sub(" .*$", "", lines))
+    hashes <- paste0("md5:", sub("^[0-9]+ ", "", lines))
+    paths <- cnx_chunk_path(e$id, k)
+    resources <- c(
+      resources,
+      lapply(seq_along(lines), function(i) {
+        list(path = paths[i], bytes = sizes[i], hash = hashes[i])
+      })
+    )
+  }
+  list(resources = resources, problems = problems)
+}
+
 # Manifest-level check of a directory (spec 4.13): every listed file is there
 # with the size the manifest gives, and there is no other file. Returns a
 # character vector of problems; empty means fine.
@@ -360,6 +411,9 @@ cnx_check_files <- function(
 ) {
   res <- cnx_collect_resources(manifest)
   problems <- character()
+  chunks <- cnx_chunk_resources(dir, manifest)
+  res <- c(res, chunks$resources)
+  problems <- c(problems, chunks$problems)
   listed <- vapply(res, function(r) r$path, "")
   if (anyDuplicated(listed)) {
     problems <- c(

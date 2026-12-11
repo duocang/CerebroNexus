@@ -105,6 +105,26 @@ cnx_write_slice <- function(con, x, dtype) {
   writeBin(x, con, size = info$bytes, endian = "little")
 }
 
+# Write a vector or matrix to an open connection in slices.
+cnx_write_slices <- function(con, x, dtype, what) {
+  is_matrix <- is.matrix(x)
+  n <- if (is_matrix) nrow(x) else length(x)
+  d <- if (is_matrix) ncol(x) else 1L
+  step <- max(1, floor(CNX_SLICE / d))
+  from <- 1
+  while (from <= n) {
+    to <- min(n, from + step - 1)
+    slice <- if (is_matrix) {
+      as.vector(t(x[from:to, , drop = FALSE]))
+    } else {
+      x[from:to]
+    }
+    cnx_write_slice(con, cnx_prepare_slice(slice, dtype, what), dtype)
+    from <- to + 1
+  }
+  invisible(NULL)
+}
+
 #' Write one array resource.
 #'
 #' @param root Directory of the data set (or its temporary twin).
@@ -133,18 +153,7 @@ cnx_write_array <- function(root, path, x, dtype, codec = "none") {
   con <- cnx_open_write(file, codec)
   ok <- FALSE
   on.exit(if (!ok) try(close(con), silent = TRUE), add = TRUE)
-  step <- max(1, floor(CNX_SLICE / d))
-  from <- 1
-  while (from <= n) {
-    to <- min(n, from + step - 1)
-    slice <- if (is_matrix) {
-      as.vector(t(x[from:to, , drop = FALSE]))
-    } else {
-      x[from:to]
-    }
-    cnx_write_slice(con, cnx_prepare_slice(slice, dtype, path), dtype)
-    from <- to + 1
-  }
+  cnx_write_slices(con, x, dtype, path)
   ok <- TRUE
   cnx_finish_write(con, file, codec)
   cnx_resource(
@@ -242,6 +251,89 @@ cnx_check_rows <- function(rows, n) {
     )
   }
   rows
+}
+
+#' Write several arrays one after the other into one file (spec 4.3, `packed`).
+#' @param parts A named list; each element is `list(x = values, dtype = type)`.
+#' @noRd
+cnx_write_packed <- function(root, path, parts, codec = "none") {
+  cnx_check_path(path)
+  cnx_check_codec(codec)
+  described <- lapply(names(parts), function(nm) {
+    list(name = nm, dtype = parts[[nm]]$dtype, n = length(parts[[nm]]$x))
+  })
+  cnx_check_parts(described)
+  file <- cnx_full_path(root, path)
+  con <- cnx_open_write(file, codec)
+  ok <- FALSE
+  on.exit(if (!ok) try(close(con), silent = TRUE), add = TRUE)
+  for (nm in names(parts)) {
+    cnx_write_slices(
+      con,
+      parts[[nm]]$x,
+      parts[[nm]]$dtype,
+      sprintf("%s (%s)", path, nm)
+    )
+  }
+  ok <- TRUE
+  cnx_finish_write(con, file, codec)
+  cnx_resource(
+    path,
+    "packed",
+    bytes = file.size(file),
+    hash = cnx_md5(file),
+    codec = codec,
+    parts = described
+  )
+}
+
+#' Read a packed file back as a named list of arrays.
+#' @param parts The `parts` of its resource description (as read from JSON).
+#' @noRd
+cnx_read_packed <- function(file, parts, codec = "none") {
+  cnx_check_codec(codec)
+  if (!file.exists(file)) {
+    cnx_abort(sprintf("%s does not exist", file), class = "cnx_missing_file")
+  }
+  con <- if (identical(codec, "gzip")) {
+    gzfile(file, "rb")
+  } else {
+    base::file(file, "rb")
+  }
+  on.exit(close(con), add = TRUE)
+  out <- list()
+  for (p in parts) {
+    out[[p$name]] <- cnx_read_elements(con, p$dtype, p$n, basename(file))
+  }
+  out
+}
+
+#' Write raw bytes as one file (a block that is already encoded).
+#' @param dtype The file type, or `NULL` for a file that is not listed in the
+#'   manifest by itself (an expression chunk): then only path, size and hash
+#'   come back.
+#' @return The resource description of a file of type `dtype`.
+#' @noRd
+cnx_write_bytes <- function(root, path, bytes, dtype, codec = "none") {
+  cnx_check_path(path)
+  cnx_check_codec(codec)
+  file <- cnx_full_path(root, path)
+  con <- cnx_open_write(file, codec)
+  ok <- FALSE
+  on.exit(if (!ok) try(close(con), silent = TRUE), add = TRUE)
+  writeBin(bytes, con)
+  ok <- TRUE
+  cnx_finish_write(con, file, codec)
+  if (is.null(dtype)) {
+    return(list(path = path, bytes = file.size(file), hash = cnx_md5(file)))
+  }
+  cnx_resource(
+    path,
+    dtype,
+    bytes = file.size(file),
+    hash = cnx_md5(file),
+    codec = codec
+  )
 }
 
 #' Write lines of text: UTF-8, LF, one line per element.
