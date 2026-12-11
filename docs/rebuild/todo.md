@@ -280,7 +280,7 @@
   - 产物：`w$add_trajectory()`；清单里 `trajectories` 的字段定稿并写回规格
   - 验收：现有的每种轨迹方法（monocle2、paga、scvelo、pseudotime）往返一致
 
-- [ ] **F-15 免疫组库**（L）
+- [x] **F-15 免疫组库**（L）— 合并于 `fc9f69417`；11 个测试；100 万行 add_immune 5.5 s（WSL）；字段写回规格 4.9；克隆大小不存、名字不进数组；"统计页需要的量只靠表"由 ST-07 至 ST-09 验证
   - 依赖：F-03
   - 参考：`R/addImmuneRepertoire.R:277-282`、`R/h5ad_airr.R`、`R/viewer_pack.R` 里的免疫部分、`inst/viewer/immune_repertoire/`
   - 产物：`w$add_immune()`：浏览器用的按细胞稀疏列，加给 R 的明细表；清单字段定稿并写回规格
