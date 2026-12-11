@@ -1,0 +1,25 @@
+{
+  "meta": {
+    "pipeline": "synthetic"
+  },
+  "qc": {
+    "total_nuclei": 60,
+    "saved": 4
+  },
+  "moran": [
+    {
+      "gene": "G001",
+      "I": 0.4
+    },
+    {
+      "gene": "G002",
+      "I": 0.1
+    }
+  ],
+  "provenance": [
+    {
+      "label": "Source",
+      "value": "synthetic"
+    }
+  ]
+}

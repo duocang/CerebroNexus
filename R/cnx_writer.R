@@ -445,6 +445,7 @@ cnx_write_build_json <- function(st) {
       tool = "CerebroNexus",
       tool_version = as.character(utils::packageVersion("CerebroNexus")),
       r_version = paste(R.version$major, R.version$minor, sep = "."),
+      qs2_version = as.character(utils::packageVersion("qs2")),
       platform = R.version$platform,
       created = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
       fragment = st$fragment

@@ -327,7 +327,7 @@
   - 产物：`inst/cnx/manifest.schema.json`；写入器的测试用它校验每个产出的清单；随 F-14 至 F-18 逐步补全
   - 验收：所有测试产出的清单通过 Schema；Schema 里没有"任意附加字段"
 
-- [ ] **F-23 测试数据生成器与固定样本**（M）
+- [x] **F-23 测试数据生成器与固定样本**（M）— 固定样本 136 个文件、477 KB，覆盖每类内容；Windows（R 4.6.1，qs2 0.3.1）与 WSL（R 4.6.2，qs2 0.5.0）写出的字节只在 qs2 表文件上不同；`tests/protocol-samples/`、`tools/make_protocol_sample.R`
   - 规格：第 11 节
   - 依赖：F-04、F-05、F-06
   - 产物：`tests/testthat/helper-cnx.R`（按参数造一个小数据集）；`tests/protocol-samples/tiny.cnx/`（几百个细胞，含每一类内容，提交进仓库）
