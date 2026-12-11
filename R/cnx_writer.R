@@ -21,7 +21,8 @@
 #'   a data set. Fragments are what the build steps produce.
 #' @return A writer: an environment with the methods `dataset()`, `note()`,
 #'   `add_meta()`, `set_groups()`, `add_projection()`, `write_expression()`, `add_section()`,
-#'   `set_spatial()`, `add_trajectory()`,
+#'   `set_spatial()`, `add_trajectory()`, `add_table()`,
+#'   `add_gene_lists()`,
 #'   `finalize()` and `abort()`, and the `add_*()` methods of the content
 #'   types.
 #' @export
@@ -74,6 +75,8 @@ cnxWriter <- function(path, cell_names, overwrite = FALSE, fragment = FALSE) {
   w$add_section <- cnx_w_add_section(st)
   w$set_spatial <- cnx_w_set_spatial(st)
   w$add_trajectory <- cnx_w_add_trajectory(st)
+  w$add_table <- cnx_w_add_table(st)
+  w$add_gene_lists <- cnx_w_add_gene_lists(st)
   w$finalize <- cnx_w_finalize(st)
   w$abort <- cnx_w_abort(st)
   w$n_cells <- st$n_cells

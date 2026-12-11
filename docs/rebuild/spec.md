@@ -323,7 +323,7 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 | `gene_lists` | 资源（JSON，名字到基因名数组），没有则为 `null` |
 | `spatial` | `{"sections": […]}`，见 4.8 |
 | `trajectories`、`immune`、`hla`、`trekker` | 见 4.9 |
-| `tables` | 数组：`id`、`kind`、`key`（如方法名和分组名）、`n_rows`、`columns`、`res` |
+| `tables` | 数组：`id`、`kind`、`key`（命名对象，字段由 `kind` 定，见 4.11）、`status`（默认 `ok`）、`metric`、`group_by`（结果表的分组变量名，可为 `null`）、`n_rows`、`columns`（数据框才有，否则 `null`）、`res` |
 | `defaults` | 作者预设：默认投影、默认着色列、点大小、透明度、各列颜色的覆盖 |
 | `pages` | 这个数据集能显示哪些页面，由写入器按内容算出，见 4.10 |
 
@@ -491,6 +491,11 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 | `tree` | 分组名 | `trees` |
 | `extra_table`、`extra_plot` | 名字 | `extra_material` |
 | `experiment`、`parameters`、`technical_info` | — | 同名字段里不属于清单的剩余内容 |
+| `samples` | — | 样本表（4.14），每个样本一行 |
+
+`key` 的字段固定：`marker_genes`、`enriched_pathways` 是 `{method, group}`，`most_expressed_genes`、`tree` 是 `{group}`，`immune_repertoire` 是 `{sample}`，`extra_table`、`extra_plot` 是 `{name}`，其余为 `null`；同一 `kind` 加 `key` 不能出现两次。写入器检查这些字段，字段顺序按这里的写，与传入顺序无关。表文件是 `tables/<三位编号>.qs2`，用单线程写（`qs2::qs_save(nthreads = 1)`），同样的内容得到同样的字节。检查内容时，递归看列表、属性和 S4 槽，里面有环境、函数、R6 对象就拒绝，只有 `extra_plot`（ggplot）和 `tree`（phylo）可以带这些。
+
+**基因列表**：`w$add_gene_lists(lists)` 写 `gene_lists.json`（根目录，不压缩，名字到基因名数组），清单的 `gene_lists` 指向它；只能调用一次，空列表等于没有。
 
 分组均值不再是长表（现状是"全部基因 × 全部 level"的长表，`R/convert_core.R:602`），改成 `groupstats/` 下的稠密矩阵。
 
