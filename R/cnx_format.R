@@ -20,8 +20,10 @@ CNX_DTYPES <- list(
   f64 = list(bytes = 8L, r = "double", signed = TRUE)
 )
 
-# Resource types that are not arrays (spec 4.3). They have no shape.
-CNX_FILE_TYPES <- c("text", "json", "png", "jpeg", "svg", "qs2")
+# Resource types that are not plain arrays (spec 4.3). They have no shape.
+# `packed` is several arrays one after the other in one file; its `parts` say
+# which (see cnx_check_parts()).
+CNX_FILE_TYPES <- c("text", "json", "png", "jpeg", "svg", "qs2", "packed")
 
 CNX_CODECS <- c("none", "gzip")
 
@@ -137,6 +139,49 @@ cnx_check_shape <- function(shape) {
   as.numeric(shape)
 }
 
+#' The parts of a packed file: a list of `list(name, dtype, n)`. Every part
+#' must start at a multiple of its element size, so a reader can view the
+#' bytes as a typed array without copying; put the wider types first.
+#' @noRd
+cnx_check_parts <- function(parts) {
+  bad <- function(why) {
+    cnx_abort(paste("packed parts:", why), class = "cnx_bad_resource")
+  }
+  if (!is.list(parts) || !length(parts)) {
+    bad("a packed resource needs at least one part")
+  }
+  at <- 0
+  seen <- character()
+  for (p in parts) {
+    if (
+      !is.list(p) ||
+        !identical(names(p), c("name", "dtype", "n")) ||
+        !is.character(p$name) ||
+        length(p$name) != 1L ||
+        is.na(p$name) ||
+        !nzchar(p$name)
+    ) {
+      bad("each part is list(name, dtype, n)")
+    }
+    if (p$name %in% seen) {
+      bad(sprintf("part %s appears twice", deparse(p$name)))
+    }
+    seen <- c(seen, p$name)
+    size <- cnx_dtype_info(p$dtype)$bytes
+    cnx_check_shape(p$n)
+    if (at %% size != 0) {
+      bad(sprintf(
+        "part %s would start at byte %s, not a multiple of %d",
+        deparse(p$name),
+        format(at),
+        size
+      ))
+    }
+    at <- at + size * p$n
+  }
+  invisible(parts)
+}
+
 #' Build a resource description (spec 4.3). Keys are in a fixed order so the
 #' manifest is the same bytes every time.
 #' @noRd
@@ -146,7 +191,8 @@ cnx_resource <- function(
   shape = NULL,
   bytes,
   hash,
-  codec = "none"
+  codec = "none",
+  parts = NULL
 ) {
   cnx_check_path(path)
   cnx_check_codec(codec)
@@ -174,6 +220,21 @@ cnx_resource <- function(
       path = path,
       dtype = dtype,
       shape = I(cnx_check_shape(shape)),
+      bytes = as.numeric(bytes),
+      hash = hash,
+      codec = codec
+    )
+  } else if (identical(dtype, "packed")) {
+    if (!is.null(shape)) {
+      cnx_abort("a packed resource has no shape", class = "cnx_bad_resource")
+    }
+    cnx_check_parts(parts)
+    out <- list(
+      path = path,
+      dtype = dtype,
+      parts = unname(lapply(parts, function(p) {
+        list(name = p$name, dtype = p$dtype, n = as.numeric(p$n))
+      })),
       bytes = as.numeric(bytes),
       hash = hash,
       codec = codec

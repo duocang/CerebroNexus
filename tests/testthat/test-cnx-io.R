@@ -8,7 +8,13 @@ tmp_root <- function() {
 roundtrip <- function(x, dtype, codec = "none", rows = NULL) {
   root <- tmp_root()
   res <- cnx_write_array(root, "a/000.bin", x, dtype, codec)
-  cnx_read_array(file.path(root, res$path), dtype, as.numeric(res$shape), codec, rows)
+  cnx_read_array(
+    file.path(root, res$path),
+    dtype,
+    as.numeric(res$shape),
+    codec,
+    rows
+  )
 }
 
 test_that("every integer type round-trips, edges included", {
@@ -267,15 +273,106 @@ test_that("an existing file can be described without copying", {
 
 test_that("writing a large array does not copy it", {
   skip_on_cran()
+  pkg <- normalizePath(testthat::test_path("..", ".."), mustWork = FALSE)
+  skip_if_not(file.exists(file.path(pkg, "DESCRIPTION")), "no source tree")
+  skip_if_not_installed("pkgload")
+  # R lets the heap grow before it collects, so a peak measured inside a test
+  # run depends on what ran before. A session of its own gives the same number
+  # every time: 208 MB above the baseline for 5e7 values (381 MB as f32 input),
+  # 161 MB for 1e8. A copy of the array as doubles would add 100% of its size.
   n <- 5e7
-  x <- runif(n)
-  root <- tmp_root()
+  script <- tempfile(fileext = ".R")
+  on.exit(unlink(script), add = TRUE)
+  writeLines(
+    c(
+      sprintf(
+        "suppressMessages(pkgload::load_all(%s, quiet = TRUE))",
+        deparse(pkg)
+      ),
+      sprintf("n <- %s", format(n, scientific = FALSE)),
+      "x <- runif(n)",
+      "root <- tempfile(); dir.create(root)",
+      "invisible(gc(reset = TRUE))",
+      "before <- sum(gc(reset = TRUE)[, 6])",
+      "r <- cnx_write_array(root, 'big.f32', x, 'f32')",
+      "cat('PEAK', sum(gc()[, 6]) - before, r$bytes, '\n')",
+      "unlink(root, recursive = TRUE)"
+    ),
+    script
+  )
+  out <- suppressWarnings(system2(
+    file.path(R.home("bin"), "Rscript"),
+    c("--vanilla", shQuote(script)),
+    stdout = TRUE,
+    stderr = TRUE
+  ))
+  hit <- grep("^PEAK ", out, value = TRUE)
+  expect_length(hit, 1L)
+  nums <- as.numeric(strsplit(hit, " ")[[1]][-1])
+  expect_equal(nums[2], n * 4)
   size_mb <- n * 8 / 1024^2
-  gc(reset = TRUE)
-  before <- sum(gc(reset = TRUE)[, 6])
-  r <- cnx_write_array(root, "big.f32", x, "f32")
-  peak <- sum(gc()[, 6]) - before
-  expect_equal(r$bytes, n * 4)
-  # R lets the heap grow before it collects, so this measures slices plus uncollected garbage (it grows with the heap: 129 MB for 2e7 values, 208 MB for 5e7, 161 MB for 1e8 from a sequence). A copy of the array as doubles would add 100% of its size
-  expect_lt(peak, size_mb * 0.7)
+  expect_lt(nums[1], size_mb * 0.7)
+})
+
+test_that("packed arrays go one after the other and read back", {
+  dir <- tempfile("cnx-pk-")
+  dir.create(dir)
+  on.exit(unlink(dir, recursive = TRUE))
+  res <- cnx_write_packed(
+    dir,
+    "x/index.bin",
+    list(
+      a = list(x = c(1L, 2L, 3L), dtype = "u32"),
+      b = list(x = c(0.5, NA), dtype = "f32"),
+      c = list(x = c(7L, 8L, 9L, 10L), dtype = "u8")
+    )
+  )
+  expect_identical(res$dtype, "packed")
+  expect_identical(res$bytes, 12 + 8 + 4)
+  expect_identical(
+    vapply(res$parts, function(p) p$name, ""),
+    c("a", "b", "c")
+  )
+  expect_identical(res$parts[[2]]$n, 2)
+  back <- cnx_read_packed(file.path(dir, "x/index.bin"), res$parts)
+  expect_identical(back$a, 1:3)
+  expect_identical(back$b, c(0.5, NA))
+  expect_identical(back$c, 7:10)
+})
+
+test_that("a packed part that would start mid-element is refused", {
+  dir <- tempfile("cnx-pk-")
+  dir.create(dir)
+  on.exit(unlink(dir, recursive = TRUE))
+  expect_error(
+    cnx_write_packed(
+      dir,
+      "x.bin",
+      list(a = list(x = 1:3, dtype = "u8"), b = list(x = 1L, dtype = "u32"))
+    ),
+    class = "cnx_bad_resource"
+  )
+})
+
+test_that("a packed resource needs parts and has no shape", {
+  expect_error(
+    cnx_resource(
+      "a.bin",
+      "packed",
+      bytes = 1,
+      hash = paste0("md5:", strrep("0", 32))
+    ),
+    class = "cnx_bad_resource"
+  )
+  expect_error(
+    cnx_resource(
+      "a.bin",
+      "packed",
+      shape = 3,
+      bytes = 1,
+      hash = paste0("md5:", strrep("0", 32)),
+      parts = list(list(name = "a", dtype = "u8", n = 1))
+    ),
+    class = "cnx_bad_resource"
+  )
 })

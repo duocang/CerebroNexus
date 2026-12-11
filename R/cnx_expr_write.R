@@ -1,0 +1,309 @@
+# Writing an expression matrix (spec 4.6, 6.3): per-gene records gathered into
+# gzip chunks, a gene index with each gene's non-zero count, maximum and mean,
+# and the list of chunk sizes and checksums.
+#
+# Every source feeds the same chunker, one gene at a time in gene order, so the
+# bytes do not depend on where the values came from (spec 6.3).
+
+# Decides which chunk each gene goes into and writes the chunks. Genes arrive
+# in order through `add()`; `finish()` seals the last chunk and returns the
+# gene index.
+cnx_expr_chunker <- function(
+  root,
+  eid,
+  n_genes,
+  n_cells,
+  target = cnx_chunk_bytes(),
+  write_chunk = NULL
+) {
+  st <- new.env(parent = emptyenv())
+  st$chunk <- integer(n_genes)
+  st$offset <- numeric(n_genes)
+  st$nnz <- numeric(n_genes)
+  st$max <- numeric(n_genes)
+  st$mean <- numeric(n_genes)
+  st$k <- 0
+  st$pieces <- list()
+  st$used <- 0
+  st$sizes <- numeric()
+  st$hashes <- character()
+  st$next_gene <- 1L
+
+  if (is.null(write_chunk)) {
+    write_chunk <- function(path, bytes) {
+      cnx_write_bytes(root, path, bytes, NULL, "gzip")
+    }
+  }
+
+  seal <- function() {
+    if (!length(st$pieces)) {
+      return(invisible(NULL))
+    }
+    bytes <- if (length(st$pieces) == 1L) {
+      st$pieces[[1L]]
+    } else {
+      unlist(st$pieces, use.names = FALSE)
+    }
+    res <- write_chunk(cnx_chunk_path(eid, st$k), bytes)
+    st$sizes <- c(st$sizes, res$bytes)
+    st$hashes <- c(st$hashes, sub("^md5:", "", res$hash))
+    st$k <- st$k + 1
+    st$pieces <- list()
+    st$used <- 0
+    invisible(NULL)
+  }
+
+  add <- function(g, rows, vals) {
+    if (g != st$next_gene || g > n_genes) {
+      cnx_abort(
+        sprintf("gene %s arrived out of order", format(g)),
+        class = "cnx_bad_expression"
+      )
+    }
+    st$next_gene <- g + 1L
+    n <- length(rows)
+    st$nnz[g] <- n
+    if (!n) {
+      return(invisible(NULL))
+    }
+    st$max[g] <- if (n < n_cells) max(0, max(vals)) else max(vals)
+    st$mean[g] <- sum(vals) / n_cells
+    size <- 8 * n
+    if (size >= target && st$used > 0) {
+      seal()
+    }
+    st$chunk[g] <- st$k
+    st$offset[g] <- st$used
+    st$pieces[[length(st$pieces) + 1L]] <- cnx_expr_encode_record(rows, vals)
+    st$used <- st$used + size
+    if (st$used >= target) {
+      seal()
+    }
+    invisible(NULL)
+  }
+
+  finish <- function() {
+    if (st$next_gene != n_genes + 1L) {
+      cnx_abort(
+        sprintf(
+          "the expression ended after %d of %d genes",
+          st$next_gene - 1L,
+          n_genes
+        ),
+        class = "cnx_bad_expression"
+      )
+    }
+    seal()
+    list(
+      chunk = st$chunk,
+      offset = st$offset,
+      nnz = st$nnz,
+      max = st$max,
+      mean = st$mean,
+      n_chunks = st$k,
+      chunk_sizes = st$sizes,
+      chunk_hashes = st$hashes
+    )
+  }
+
+  list(add = add, finish = finish)
+}
+
+# The matrix as a gene-major sparse structure (row pointers, cell rows, values)
+# with the cells in the writer's order, values rounded to f32 and zeros
+# dropped. Matrix keeps the cell rows of a gene ascending and free of repeats
+# (a dgRMatrix that is not is invalid), so they are not checked again.
+cnx_expr_from_matrix <- function(mat, cell_names, what = "expression") {
+  bad <- function(why) {
+    cnx_abort(paste0(what, ": ", why), class = "cnx_bad_expression")
+  }
+  if (is.data.frame(mat)) {
+    mat <- as.matrix(mat)
+  }
+  if (length(dim(mat)) != 2L) {
+    bad("the source must be a genes by cells matrix")
+  }
+  if (ncol(mat) != length(cell_names)) {
+    bad(
+      sprintf(
+        "the matrix has %d columns but the data set has %d cells",
+        ncol(mat),
+        length(cell_names)
+      )
+    )
+  }
+  cn <- colnames(mat)
+  if (!is.null(cn) && !identical(cn, cell_names)) {
+    at <- match(cell_names, cn)
+    if (anyNA(at)) {
+      bad(
+        sprintf(
+          "the column names do not match the cells (%d cells have no column)",
+          sum(is.na(at))
+        )
+      )
+    }
+    mat <- mat[, at, drop = FALSE]
+  }
+  if (!inherits(mat, "Matrix")) {
+    mat <- Matrix::Matrix(as.matrix(mat), sparse = TRUE)
+  }
+  csr <- methods::as(
+    methods::as(methods::as(mat, "dMatrix"), "generalMatrix"),
+    "RsparseMatrix"
+  )
+  x <- csr@x
+  if (!all(is.finite(x))) {
+    bad("the values contain NA, NaN or Inf")
+  }
+  x <- cnx_round_f32(x)
+  if (!all(is.finite(x))) {
+    bad("a value is too large for an f32")
+  }
+  p <- csr@p
+  j <- csr@j
+  n_genes <- nrow(csr)
+  keep <- x != 0
+  if (!all(keep)) {
+    row_of <- rep.int(seq_len(n_genes), diff(p))
+    p <- c(0L, cumsum(tabulate(row_of[keep], nbins = n_genes)))
+    j <- j[keep]
+    x <- x[keep]
+  }
+  list(p = p, j = j, x = x, n_genes = n_genes)
+}
+
+# Feed the chunker from a gene-major structure made by cnx_expr_from_matrix().
+cnx_expr_feed_matrix <- function(chunker, m) {
+  for (g in seq_len(m$n_genes)) {
+    a <- m$p[g]
+    b <- m$p[g + 1L]
+    if (b > a) {
+      at <- (a + 1L):b
+      chunker$add(g, m$j[at], m$x[at])
+    } else {
+      chunker$add(g, integer(), double())
+    }
+  }
+  invisible(NULL)
+}
+
+# Gene names: one per gene, not empty, not repeated.
+cnx_check_gene_names <- function(genes, n_genes) {
+  if (!is.character(genes)) {
+    genes <- as.character(genes)
+  }
+  if (length(genes) != n_genes) {
+    cnx_abort(
+      sprintf(
+        "there are %d gene names for %d genes",
+        length(genes),
+        n_genes
+      ),
+      class = "cnx_bad_expression"
+    )
+  }
+  if (anyNA(genes) || any(!nzchar(genes))) {
+    cnx_abort("gene names cannot be NA or empty", class = "cnx_bad_expression")
+  }
+  if (anyDuplicated(genes)) {
+    cnx_abort(
+      sprintf(
+        "gene names must be unique; %s is repeated",
+        deparse(genes[anyDuplicated(genes)])
+      ),
+      class = "cnx_bad_expression"
+    )
+  }
+  genes
+}
+
+# Write the gene list, the index and the chunk list, and describe the feature
+# space for the manifest.
+cnx_expr_publish <- function(
+  root,
+  eid,
+  genes,
+  result,
+  name,
+  assay,
+  layer
+) {
+  genes_res <- cnx_write_text(root, sprintf("expr/%s/genes.txt.gz", eid), genes)
+  index_res <- cnx_write_packed(
+    root,
+    sprintf("expr/%s/index.bin", eid),
+    list(
+      chunk = list(x = result$chunk, dtype = "u32"),
+      offset = list(x = result$offset, dtype = "u32"),
+      nnz = list(x = result$nnz, dtype = "u32"),
+      max = list(x = result$max, dtype = "f32"),
+      mean = list(x = result$mean, dtype = "f32")
+    )
+  )
+  chunks_res <- cnx_write_text(
+    root,
+    sprintf("expr/%s/chunks.txt.gz", eid),
+    sprintf("%.0f %s", result$chunk_sizes, result$chunk_hashes)
+  )
+  entry <- list(
+    id = eid,
+    name = name,
+    assay = assay,
+    layer = layer,
+    n_genes = length(genes),
+    value_dtype = "f32",
+    codec = "gzip",
+    n_chunks = result$n_chunks,
+    genes = genes_res,
+    index = index_res,
+    chunks = chunks_res,
+    chunk_path = cnx_chunk_template(eid)
+  )
+  entry
+}
+
+cnx_w_write_expression <- function(st) {
+  function(
+    source,
+    gene_names = NULL,
+    name = "RNA",
+    assay = NULL,
+    layer = NULL,
+    group_columns = NULL
+  ) {
+    cnx_guard(st, sprintf("write_expression(%s)", deparse(name)), {
+      cnx_claim_name(st, "expression", name)
+      eid <- cnx_next_id(st, "expression")
+      if (!is.null(group_columns)) {
+        cnx_abort(
+          "group statistics are not written yet",
+          class = "cnx_not_implemented"
+        )
+      }
+      what <- sprintf("expression %s", deparse(name))
+      m <- cnx_expr_from_matrix(source, st$cell_names, what)
+      genes <- gene_names %||% rownames(source)
+      if (is.null(genes)) {
+        cnx_abort(
+          paste0(what, ": the genes have no names; give `gene_names`"),
+          class = "cnx_bad_expression"
+        )
+      }
+      genes <- cnx_check_gene_names(genes, m$n_genes)
+      chunker <- cnx_expr_chunker(st$tmp, eid, m$n_genes, st$n_cells)
+      cnx_expr_feed_matrix(chunker, m)
+      entry <- cnx_expr_publish(
+        st$tmp,
+        eid,
+        genes,
+        chunker$finish(),
+        name,
+        assay,
+        layer
+      )
+      st$parts$expression[[length(st$parts$expression) + 1L]] <- entry
+      invisible(eid)
+    })
+  }
+}
