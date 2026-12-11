@@ -104,6 +104,14 @@
   one holding many (it kept a 220 px floor), and the chip of a field that must keep
   its last item has even padding without the cross.
 
+- **`expression_matrix_mode = "auto"` can also go by non-zero values.**
+  It writes the matrix to an h5 file above `cerebro.h5_cell_threshold` cells
+  (200,000). `options(cerebro.h5_nnz_threshold = 1e7)` sends a matrix with more
+  non-zero values there too, for dense data sets such as Visium with few spots
+  and many values. It is off by default, so a small data set still exports
+  without HDF5Array or a .crb name. When the h5 file cannot be written, the
+  matrix stays in the file with a warning.
+
 # CerebroNexus 8.5.17
 
 - **The Windows and macOS checks use the current Bioconductor release.** pak

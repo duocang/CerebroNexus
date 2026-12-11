@@ -40,9 +40,15 @@
     paste0(
       " (expression_matrix_mode = \"auto\" chose \"h5\" for more than ",
       format(.h5CellThreshold(), big.mark = ",", scientific = FALSE),
-      " cells or ",
-      format(.h5NnzThreshold(), big.mark = ",", scientific = FALSE),
-      " non-zero expression values; pass expression_matrix_mode = \"embedded\" to keep the matrix ",
+      " cells",
+      if (is.finite(.h5NnzThreshold())) {
+        paste0(
+          " or ",
+          format(.h5NnzThreshold(), big.mark = ",", scientific = FALSE),
+          " non-zero expression values"
+        )
+      },
+      "; pass expression_matrix_mode = \"embedded\" to keep the matrix ",
       "in the file)"
     )
   } else {
@@ -151,14 +157,15 @@
 }
 
 #' The number of non-zero expression values above which
-#' `expression_matrix_mode = "auto"` writes the matrix to an H5 file
-#' (`cerebro.h5_nnz_threshold`, 10,000,000 by default). Dense spatial datasets
-#' (e.g. Visium) can have fewer than `.h5CellThreshold()` spots yet hundreds of
-#' megabytes of non-zero counts.
+#' `expression_matrix_mode = "auto"` also writes the matrix to an H5 file
+#' (`cerebro.h5_nnz_threshold`). Off (`Inf`) by default, so "auto" decides by
+#' the cell count alone, as before this option; set it for dense spatial data
+#' sets (e.g. Visium) with fewer than `.h5CellThreshold()` spots yet hundreds
+#' of megabytes of non-zero counts.
 #' @keywords internal
 #' @noRd
 .h5NnzThreshold <- function() {
-  threshold <- getOption("cerebro.h5_nnz_threshold", 10000000L)
+  threshold <- getOption("cerebro.h5_nnz_threshold", Inf)
   if (!is.numeric(threshold) || length(threshold) != 1L || is.na(threshold)) {
     stop("`cerebro.h5_nnz_threshold` must be one number.", call. = FALSE)
   }
@@ -184,7 +191,7 @@
 }
 
 #' `"auto"` as the mode it stands for: `"h5"` for more than `.h5CellThreshold()`
-#' cells or more than `.h5NnzThreshold()` non-zero values, `"embedded"`
+#' cells or more than `.h5NnzThreshold()` non-zero values (off by default), `"embedded"`
 #' otherwise. The other modes are returned as they are.
 #' @keywords internal
 #' @noRd

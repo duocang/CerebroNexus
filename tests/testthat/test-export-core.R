@@ -511,6 +511,32 @@ test_that("auto expression_matrix_mode upgrades to h5 on dense matrices exceedin
     3
   )
 
+  ## Off by default: "auto" decides by the cell count alone.
+  withr::local_options(list(
+    cerebro.h5_cell_threshold = 200000L,
+    cerebro.h5_nnz_threshold = NULL
+  ))
+  expect_identical(
+    .resolveExpressionMatrixMode("auto", ncol(fx$counts), nnz = 1e12),
+    "embedded"
+  )
+  expect_identical(
+    .upgradeAutoExpressionMode(
+      auto_mode = TRUE,
+      expression_matrix_mode = "embedded",
+      expression_data = fx$counts,
+      n_cells = ncol(fx$counts),
+      file = "out.rds",
+      use_delayed_array = FALSE,
+      verbose = FALSE
+    ),
+    "embedded"
+  )
+  expect_error(
+    .exportCheckOutputArgs("out.rds", "h5", FALSE, FALSE, auto = TRUE),
+    "chose \"h5\" for more than 200,000 cells;"
+  )
+
   withr::local_options(list(
     cerebro.h5_cell_threshold = 200000L,
     cerebro.h5_nnz_threshold = nnz - 1
