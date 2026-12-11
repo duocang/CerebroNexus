@@ -139,19 +139,11 @@
   if (n_cells < min_cells || !(is.character(values) || is.factor(values))) {
     return(NULL)
   }
-  cell_names <- unname(as.character(cells))
+  ## as.character() drops names; a factor of barcodes has one level per cell.
   if (
-    is.character(values) &&
-      length(values) == n_cells &&
-      identical(unname(values), cell_names)
-  ) {
-    return("duplicate cell_barcode")
-  }
-  if (
-    is.factor(values) &&
-      length(values) == n_cells &&
-      nlevels(values) == n_cells &&
-      identical(as.character(values), cell_names)
+    length(values) == n_cells &&
+      (!is.factor(values) || nlevels(values) == n_cells) &&
+      identical(as.character(values), unname(as.character(cells)))
   ) {
     return("duplicate cell_barcode")
   }
