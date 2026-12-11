@@ -94,7 +94,7 @@
   - 产物：`docs/rebuild/features/builder-output.md`：每个输出选项（App 还是只要数据集、初始数据集和初始页、欢迎语、主机和端口、上传界面、登录）、登录材料的内容和权限、构建报告的字段、构建完成后的每个动作
   - 验收：每个输出选项标明它在配方里的字段路径；计划（`builder_build_plan`）里每个与产物有关的字段都标明"进配方 / 由引擎推出 / 删除"
 
-- [ ] **S-07 样本数据集清单**（S）
+- [x] **S-07 样本数据集清单**（S）— 合并于 `35f22fe44`；HLA 源对象本机没有（要下载约 1.6 GB），该类内容未覆盖，见 datasets.md
   - 依赖：S-01
   - 参考：`C:\Users\wangx\Projects\data\large-examples\README.md`
   - 产物：`docs/rebuild/datasets.md`：每个样本数据集的源对象位置、细胞数、基因数、非零值数、有哪些内容（空间、免疫、轨迹、HLA、Trekker）；选出四档做日常回归：小（几千细胞）、中（约 10 万）、大（100 万以上）、多 section 空间
