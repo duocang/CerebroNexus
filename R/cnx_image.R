@@ -130,12 +130,13 @@ cnx_image_encode <- function(img, format) {
   }
 }
 
-# Write the levels of one picture; returns the manifest's `levels` and how many
+# Write the levels of one picture under `dir` ("spatial/s000/img/000", or
+# "trekker/img/000"); returns the manifest's `levels` and how many
 # times level 0 had to be halved to fit the size limit.
-cnx_image_levels <- function(root, sid, iid, file) {
+cnx_image_levels <- function(root, dir, file) {
   info <- cnx_image_info(file)
   ext <- if (info$format == "png") "png" else "jpg"
-  path <- function(k) sprintf("spatial/%s/img/%s/l%d.%s", sid, iid, k, ext)
+  path <- function(k) sprintf("%s/l%d.%s", dir, k, ext)
   width <- info$width
   height <- info$height
   if (width < 1 || height < 1) {
@@ -236,7 +237,12 @@ cnx_image_roi <- function(roi, name) {
 
 # One entry of the `images` argument of add_section(): list(file, label,
 # affine, roi). Returns the manifest entry.
-cnx_section_image <- function(st, sid, spec) {
+cnx_section_image <- function(
+  st,
+  sid,
+  spec,
+  root = sprintf("spatial/%s/img", sid)
+) {
   if (!is.list(spec) || is.null(spec$file)) {
     cnx_abort(
       "each picture is list(file = , label = , affine = , roi = )",
@@ -248,7 +254,11 @@ cnx_section_image <- function(st, sid, spec) {
   iid <- cnx_next_id(st, paste0("image:", sid))
   affine <- cnx_image_affine(spec$affine, label)
   roi <- cnx_image_roi(spec$roi, label)
-  made <- cnx_image_levels(st$tmp, sid, iid, spec$file)
+  made <- cnx_image_levels(
+    st$tmp,
+    sprintf("%s/%s", root, iid),
+    spec$file
+  )
   if (made$halvings > 0L) {
     # level 0 is smaller than the source: its pixels are 2^k source pixels
     f <- 2^made$halvings
