@@ -306,7 +306,8 @@ test_that(".convertComputeGroupSummaries caps rows per level via cerebro.most_ex
   withr::local_options(list(cerebro.most_expressed_top_n = 4L))
   capped <- .convertComputeGroupSummaries(list(), meta, counts, "grp", FALSE)
   expect_identical(nrow(capped$most_expressed_genes$grp), 12L)
-  expect_identical(nrow(capped$mean_expression$grp), 12L)
+  ## The mean expression keeps every gene of every level.
+  expect_identical(nrow(capped$mean_expression$grp), 36L)
   expect_identical(
     as.integer(table(capped$most_expressed_genes$grp$cluster)),
     c(4L, 4L, 4L)
@@ -315,6 +316,7 @@ test_that(".convertComputeGroupSummaries caps rows per level via cerebro.most_ex
   withr::local_options(list(cerebro.most_expressed_top_n = Inf))
   full <- .convertComputeGroupSummaries(list(), meta, counts, "grp", FALSE)
   expect_identical(nrow(full$most_expressed_genes$grp), 36L)
+  expect_identical(capped$mean_expression, full$mean_expression)
   for (lvl in c("x", "y", "z")) {
     expect_identical(
       capped$most_expressed_genes$grp[

@@ -112,6 +112,11 @@
   without HDF5Array or a .crb name. When the h5 file cannot be written, the
   matrix stays in the file with a warning.
 
+- **Most expressed genes keep the top 500 genes of each group level.** Large
+  data sets wrote every gene for every level, millions of rows mostly at zero.
+  `options(cerebro.most_expressed_top_n = Inf)` keeps all of them. The mean
+  expression per group still keeps every gene.
+
 # CerebroNexus 8.5.17
 
 - **The Windows and macOS checks use the current Bioconductor release.** pak

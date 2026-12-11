@@ -430,9 +430,10 @@
   )
 }
 
-#' Maximum number of top genes kept per group level by
+#' Maximum number of most expressed genes kept per group level by
 #' `.convertComputeGroupSummaries()` (`cerebro.most_expressed_top_n`, 500 by
-#' default; set to `Inf` to retain every gene).
+#' default; set to `Inf` to retain every gene). The mean expression keeps
+#' every gene.
 #' @keywords internal
 #' @noRd
 .mostExpressedTopN <- function() {
@@ -570,11 +571,13 @@
 
     # Per level, the top `keep` genes sorted by the statistic (ties keep the
     # gene order). Retaining all genes per level bloats large CRBs with
-    # millions of zero-expression rows.
+    # millions of zero-expression rows, so the most expressed genes are cut
+    # to `top_n`; the mean expression keeps every gene, as readers of a gene
+    # outside the top would otherwise find it missing rather than zero.
     ## Compared before as.integer(): a top_n past the integer range (1e10)
     ## would be NA.
-    keep <- if (top_n >= length(genes)) length(genes) else as.integer(top_n)
-    stack <- function(statistic, column) {
+    top_keep <- if (top_n >= length(genes)) length(genes) else as.integer(top_n)
+    stack <- function(statistic, column, keep) {
       ordered <- lapply(seq_along(present), function(j) {
         value <- statistic[, j]
         ord <- order(-value)
@@ -593,11 +596,13 @@
     n <- size[present]
     misc$most_expressed_genes[[group_name]] <- stack(
       sweep(pct, 2L, n, "/") * 100,
-      "pct"
+      "pct",
+      top_keep
     )
     misc$mean_expression[[group_name]] <- stack(
       sweep(mean_expr, 2L, n, "/"),
-      "mean_expr"
+      "mean_expr",
+      length(genes)
     )
   }
 

@@ -118,7 +118,10 @@ to identify marker genes (will be used as a label in Cerebro); default:
 \code{"Diff. Expression"}.}
 
 \item{add_most_expressed_genes}{Logical indicating whether to calculate the
-most expressed genes for each group; default: \code{TRUE}.}
+most expressed genes for each group; default: \code{TRUE}. The top 500
+genes of each group level are kept
+(\code{options(cerebro.most_expressed_top_n = Inf)} keeps all); the mean
+expression keeps every gene.}
 
 \item{most_expressed_genes}{Optional pre-calculated most expressed genes data.
 Can be either a data.frame (will be converted to list(unknown = ...)) or a

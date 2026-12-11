@@ -81,7 +81,10 @@ genes per cell. When a column is missing it is computed from the
 \code{"Diff. Expression"}.}
 
 \item{add_most_expressed_genes}{Compute the most expressed genes and mean
-expression per group; default \code{TRUE}.}
+expression per group; default \code{TRUE}. The most expressed genes keep
+the top 500 genes of each group level
+(\code{options(cerebro.most_expressed_top_n = Inf)} keeps all); the mean
+expression keeps every gene.}
 
 \item{most_expressed_genes}{Optional pre-computed most-expressed-genes
 table(s); see \code{\link{convertSeuratToCerebro}}.}
