@@ -1,0 +1,338 @@
+# 行为契约清单（S-16）
+
+规格第 11 节：端到端测试（Playwright）只测行为契约，观察点只来自只读的调试接口 `window.__cnxProbe`（Builder 是 `window.__bldProbe`）。本文是这些契约的清单，供 P-04、G-08、SP-08、L-06、T-05、B-22 写测试用。
+
+- 契约写的是"用户做什么、能观察到什么"，不涉及旧实现的内部结构（旧的 ready 事件、渲染序号、占位帧、服务器端的帧协议一概不出现）。
+- 一条契约一个编号，不复用、不改号。测试文件名里带编号。
+- 本文是**清单**，不是设计：probe 的字段名是暂定的（第 0.2 节），W-13 定稿时以契约需要的量为准，缺的量列在第 5 节。
+
+---
+
+## 0. 约定
+
+### 0.1 写法
+
+| 项 | 含义 |
+|---|---|
+| 前置 | 测试开始前的状态。数据集用代号：**A**、**B** 是两个不同的固定小样本数据集（F-23；细胞数、列名、level 都不同）；**G** 是多 section 的流式网格数据集（日常回归用 `eae`，见 `datasets.md`）；**S** 是单 section 空间数据集（`xenium-prime`）；**T** 是带 TCR 和轨迹的数据集（`tcell`）；**K** 是带 Trekker 的小夹具 |
+| 参考值 | 期望值只从数值参考取（`tests/reference/<数据集>.json`，S-08）：细胞数、每列每个 level 的细胞数、坐标校验和、固定基因在固定细胞上的表达值、section 的细胞数。测试里不得用"被测代码算出的值"当期望 |
+| 等待 | "稳定"指：每个面板 `loaded` 为真，`requests` 里没有未完成的项。契约里的毫秒数是操作之间的间隔，不是等待上限 |
+| 无请求 | 指 `probe.requests` 的长度在操作前后不变（HTTP 取数和 `cnx_derive` 都算请求） |
+| 面板的"点数" | `panels[i].nPoints` 是该面板里的点的个数（不受显示比例、隐藏影响）；`panels[i].nVisible` 是此刻画出来的点数（扣掉隐藏的 level、被过滤的细胞、显示比例之外的细胞） |
+
+### 0.2 `window.__cnxProbe`（契约用到的形状）
+
+规格第 11 节列出的只有：每个面板的点数、数据集指纹、选中的行号、图例条目、已发出的请求列表。契约需要更多量。下表标"规格"的是规格已列的，标"补"的是本文要求 W-13 增加的（汇总在第 5 节）。全部只读，不暴露可写的东西。
+
+| 路径 | 内容 | 来源 |
+|---|---|---|
+| `dataset.fingerprint` | 当前数据集的指纹 | 规格 |
+| `page` | 当前页面名 | 补 |
+| `panels[]` | 每个面板一项 | 规格（点数）、其余补 |
+| `panels[i].id`、`.space` | 面板编号；它显示的空间（`proj:<名>`、`section:<编号>`、`traj:<方法>/<名>`、`clonal`、`trekker:space`、`trekker:umap`） | 补 |
+| `panels[i].loaded` | 该面板需要的资源是否都已到手并画出 | 补 |
+| `panels[i].state` | `loading`、`ready`、`empty`、`error` 之一；`empty` 时附原因文字 | 补 |
+| `panels[i].nPoints`、`.nVisible`、`.nSelected` | 点数；此刻画出的点数；其中被选中的点数 | 规格（nPoints）、其余补 |
+| `panels[i].drawCount` | 该面板累计重画的次数（只增不减） | 补 |
+| `panels[i].colorBy` | `{kind: "category"｜"number"｜"gene"｜"rgb"｜"none", column?, genes?}` | 补 |
+| `panels[i].color` | `{ramp, range: [min, max], clip}`（连续着色）；`colorOf(rows)` 返回这些行实际画的颜色 | 补 |
+| `panels[i].camera` | 可见范围 `{x0, x1, y0, y1}`；三维时另有 `rot` | 补 |
+| `panels[i].coords(rows)` | 这些行在该面板里的坐标（不经渲染的"已上传坐标"） | 补 |
+| `panels[i].drawOrder(k)` | 绘制顺序的前 k 个行号 | 补 |
+| `panels[i].image` | 底图 `{id, transform: {opacity, dx, dy, sx, sy, rot, flipX, flipY}}` | 补 |
+| `panels[i].overlays` | `{hulls: n, labels: n, outlines: n}` 等叠加层数量 | 补 |
+| `legend[]` | 图例条目：`{label, color, count, hidden}`；连续着色时是色带 `{min, max}` | 规格（条目）、字段补 |
+| `selection` | `{n, rows, visibleN, source}`：选区的细胞数、选中的行号（升序）、其中当前未被隐藏或过滤的个数、选区来自哪个面板 | 规格（rows）、其余补 |
+| `selectionSummary` | 选区下的组成卡与读数：`{total, composition: [{level, count}], clonotypes: [...]}` | 补 |
+| `table` | 选中细胞表：`{nRows, columns, names(rows)}`（`names` 取表里某些行的细胞名） | 补 |
+| `lastExport` | 最近一次导出（CSV、Excel、分享 JSON）的内容摘要：`{kind, nRows, names, json}` | 补 |
+| `filters` | `{hidden: {列: [level…]}, groups: {列: [level…]}, pct}` | 补 |
+| `controls` | 控件的当前值：`{gene, genes, rgb, layout, split, columns, …}` | 补 |
+| `statusLine` | 页面状态行 `{shown, total}` | 补 |
+| `requests[]` | 已发出的请求：`{kind: "resource"｜"derive"｜"ws", url｜derive, t0, t1, status}` | 规格 |
+| `errors[]` | 页面上显示的错误和控制台错误 | 补 |
+| `connection` | `{ws: "open"｜"closed", reconnects}` | 补 |
+| `gpu` | `{webgl2: bool, software: bool}` | 补 |
+
+### 0.3 编号
+
+| 前缀 | 范围 |
+|---|---|
+| `CT-` | 通用契约：审计报告第 7.2 节的 18 条（CT-01 至 CT-18）加后来补的（CT-19 起） |
+| `PRJ-C-`、`EXP-C-`、`SPT-C-`、`LNK-C-`、`TRJ-C-`、`CLN-C-`、`TRK-C-` | 各散点页（Projection、Gene expression、Spatial、Linked views、Trajectory、免疫克隆投影、Trekker） |
+| `BC-` | Builder 的流程契约（供 B-22） |
+
+---
+
+## 1. 通用契约（审计报告第 7.2 节的 18 条，改写）
+
+旧实现里这 18 条是围绕"服务器推帧、浏览器认领"的竞态写的。新设计里视图状态只在浏览器，数据走 HTTP，迟到的响应只是往 `store` 填了一个键（规格第 8.3 节），所以条目的意思保留（最终状态正确、没有错数据画到屏幕上），观察点改成 probe 里的量。
+
+### 1.1 切换与竞态（审计 1 至 6）
+
+| 编号 | 前置 | 操作 | 可观察结果 | 审计原条 |
+|---|---|---|---|---|
+| CT-01 | Projection 页，数据集 A 已稳定 | 切到数据集 B；**100 毫秒内**改着色列（B 的另一个分组变量） | 稳定后：`dataset.fingerprint` = B 的指纹；`legend` 的 label 集合 = B 该列的 level 集合，`count` 等于参考值；每个面板 `nPoints` = B 的细胞数；之后 2 秒内每个面板的 `drawCount` 不再增加；`errors` 为空 | 1 |
+| CT-02 | 同上 | A→B→A，间隔依次取 0、50、200 毫秒，来回 10 次 | 稳定后 `dataset.fingerprint` = A；`legend` 里没有 B 的 level 文字；`nPoints` = A 的细胞数；`errors` 为空 | 2 |
+| CT-03 | Projection 页，数据集 A | 连续改着色列 5 次（间隔 0 毫秒） | 稳定后 `panels[0].colorBy.column` = 第 5 次选的列，`legend` 等于该列的参考值；`drawCount` 单调不减，且稳定后 2 秒内不再增加 | 3 |
+| CT-04 | 数据集 A，在 Spatial 页 | 离开 Spatial，到 Data info 页换成数据集 B，再回到 Spatial | `dataset.fingerprint` = B；所有面板 `nPoints` 之和对应 B 的 section 细胞数（参考值）；页面上没有 A 的 section 名 | 4 |
+| CT-05 | Spatial 页和 Gene expression 页，各打开一次后稳定；有选区、有隐藏的 level、缩放过 | 切断 websocket（测试里用 Shiny 连接中断），等待 3 秒后恢复 | **断开期间**散点页仍可平移、缩放、框选、改着色（散点页的数据走 HTTP，不依赖 R）；`connection.ws` 依次为 `closed`、`open`；恢复后 `dataset.fingerprint`、各面板 `nPoints`、`selection.rows`、`filters.hidden`、`camera` 都不变；断开期间发起的派生量请求（例如 10 个以上基因的均值）在 `requests` 里以失败结束，面板显示错误和"重试"，重试成功后恢复；`errors` 里没有未处理的异常 | 5 |
+| CT-06 | Projection 页，A 的坐标请求被测试故意拖慢（`loaded` 为假） | 在 `loaded` 为假时拖一个框选或套索；然后等 `loaded` 变真，在同一屏幕位置再拖同一个框 | 第一次：`selection.n` 保持 0，`errors` 为空（没有坐标就没有可选的点；工具照常响应，不抛错）；第二次：`selection.n` = 参考坐标里落在框内的细胞数 | 6 |
+
+> CT-06 是改写：旧实现的"首帧完成前套索"依赖占位帧；新设计没有占位值（规格第 8.3 节"未加载就是未决的 Promise"），所以不存在"帧完成前的选区"。契约改成"没有坐标时不报错、不产生选区"。
+
+### 1.2 细胞名延迟（审计 7 至 11）
+
+新设计里选区是行号位图，细胞名只在导出和详情卡片时才取（规格第 8.3 节）；名字资源 `cells/names.txt.gz` 是一个普通资源，按需取。"占位名"这个中间状态不存在，所以审计里"名字到达前"的各条改成"名字尚未取回时做同样的操作，结果与名字已取回时相同"。测试里用拖慢 `cells/names` 请求的办法制造"尚未取回"。
+
+| 编号 | 前置 | 操作 | 可观察结果 | 审计原条 |
+|---|---|---|---|---|
+| CT-07 | 流式网格数据集 G，Spatial 页，第一批 section 刚画出；`cells/names` 请求被拖慢 | 立刻套索一个框；打开选中细胞表；导出 CSV | `selection.n` = 参考坐标里落在框内的细胞数；`table.nRows` = `selection.n`；`lastExport.nRows` = `selection.n`；表里和 CSV 里的 `names` 全部属于该数据集的真实条码集合，没有空串、没有行号当名字；表在名字取回之前显示加载状态而不是错的名字 | 7 |
+| CT-08 | Projection 页，`cells/names` 请求被拖慢 | 悬停一个细胞，再点击它并打开详情卡 | 名字取回后：卡的标题 = 该行的真实条码（与参考值相同）；`requests` 里对 `cells/names` 的请求在一个数据集指纹下**只有 1 次**，不因悬停、点击、详情而重复 | 8 |
+| CT-09 | 同 CT-07 的拖慢，已选中 N 个细胞 | 切到 Linked views（选区保持），再回来打开选中细胞表 | Linked views 里 `selection.n` = N；`table.nRows` = N；名字取回后 `table.names` 的集合 = 选区行号对应的条码集合（参考值） | 9 |
+| CT-10 | 同 CT-07 的拖慢，已选中 N 个细胞 | 改着色列；再改一个分组过滤再改回 | 每一步之后 `selection.rows` 与操作前逐项相同（选区是行号位图，改着色和过滤不改它）；`selection.visibleN` 等于 `selection.rows` 里仍通过过滤的个数 | 10 |
+| CT-11 | Linked views 页，已选中 N 个细胞 | 分别在名字取回前后导出分享视图（JSON） | 两次 `lastExport.json` 的选区部分逐字节相同；其中的细胞名全部是真实条码，个数 = N，没有空串。名字尚未取回时"分享"按钮不可用（LNK-084：工作区没画好不能导出），取回后才可用 | 11 |
+
+### 1.3 隐藏、过滤与显示掩码（审计 12 至 16）
+
+"显示掩码"在新设计里是浏览器里的派生量（规格第 8.2 节的 `derive`），按输入对象的身份记忆化；隐藏状态在视图状态里按列名记（`hidden: 列名 → 隐藏的 level 序号`，规格第 8.3 节）。
+
+| 编号 | 前置 | 操作 | 可观察结果 | 审计原条 |
+|---|---|---|---|---|
+| CT-12 | Projection 页，按分类列 X 着色，稳定 | 点图例里一个 level（计数为 c）隐藏；再把着色列换成另一个分类列 Y；再换回 X | 隐藏后：`panels[0].nVisible` = `nPoints` − c；`legend` 里该项 `hidden` 为真，其余项 `count` 不变。换到 Y：`nVisible` = `nPoints`（隐藏记在列 X 名下，Y 没有隐藏）；换回 X：该 level 仍隐藏，`nVisible` = `nPoints` − c。三步都不产生新的 `requests` | 12 |
+| CT-13 | 同上，已隐藏一个 level | 切到数据集 B，再切回 A | 回到 A 后 `filters.hidden` 为空，`nVisible` = `nPoints`，所有 level 可见（数据集切换时页面状态按新数据集重置，PRJ-116） | 13 |
+| CT-14 | Projection 页，按分类列 X 着色并按列 Z 拆分（每个 level 一个面板）；Z 与 X 是两个不同的列 | 隐藏 X 的一个 level | 各拆分面板的 `nVisible` 之和 = `nPoints` 之和 − c；拆分面板各自的点数不变（`nPoints`）。**待确认**：旧审计原条写的是"参考面板仍显示全部细胞"，功能清单里只有免疫克隆的拆分有"全局面板"（IMR-010）；这一条对 Projection 页的拆分先按上面写，对克隆页见 CLN-C-04 | 14 |
+| CT-15 | 流式网格 G，Spatial 页，各 section 面板按到达顺序逐个画出 | 在第一批 section 画出后、其余 section 还在加载时隐藏一个 level；等所有 section 画完 | 全部面板（包括后到的）`nVisible` = 该 section 里不属于该 level 的细胞数（参考值：每个 section 每个 level 的细胞数）；图例里 `count` 的总和 = 全部 section 的可见细胞数（按细胞去重，见 CT-19） | 15 |
+| CT-16 | Projection 页，按列 X 着色；对分组变量 Z 设了过滤，只留一个 level | 在画布上套索一个框 | `selection.rows` = 参考坐标里落在框内、且 Z 取值通过过滤的细胞的行号；它是"通过过滤的细胞"的子集，没有被过滤掉的细胞 | 16 |
+
+### 1.4 通用（审计 17、18）与后补
+
+| 编号 | 前置 | 操作 | 可观察结果 | 审计原条 |
+|---|---|---|---|---|
+| CT-17 | Gene expression 页，数据集 A，单基因着色，稳定 | 选参考值里的一个基因 g；读参考值里 3 个固定细胞 r1、r2、r3 | `panels[0].color.range` = 画出的细胞中 g 的最小最大（按当前截取规则）；对这 3 个细胞，`panels[0].colorOf([r1,r2,r3])` 等于"参考值 → 按当前色带和范围映射"算出的颜色，逐通道误差 ≤ 1/255 | 17 |
+| CT-18 | 流式网格 G，Spatial 页，选 m 个 section | 稳定 | `panels` 里 section 面板的个数 = m；每个面板的 `nPoints` = 参考值里该 section 的细胞数（逐面板相等，不是总和相等） | 18 |
+| CT-19 | 一个细胞被多个 section 包含的数据集（`Xenium` 小夹具里 fov 与它的着色副本；见 `open-questions.md` Q-006 的 `fix/spatial-legend-unique-cells`），Spatial 页，选这两个 section | 按分类列着色，读图例 | `legend` 各项 `count` 之和 = 这些 section 的**不同行号**的个数（一个细胞只算一次）；与 Linked views 里同一选择的图例计数相同；选区计数同样按细胞计 | 后补（Q-006） |
+| CT-20 | 任一散点页，稳定 | 改颜色（色板里改一个 level 的颜色）、隐藏一个 level、拖动显示比例滑块 | 每一步：`requests` 长度不变；对应面板 `drawCount` 在下一个动画帧内（≤ 100 毫秒）增加；规格第 10.5 节"一帧内完成，不发任何请求" | 规格 10.5 |
+| CT-21 | 任一散点页，没有可用 GPU（浏览器关硬件加速，`gpu.software` 为真）；选 3 个面板 | 稳定 | `panels.length` ≤ 2 并有提示；打开设置里的"显示全部面板"后 `panels.length` = 3；`gpu.webgl2` 为假（建不出 WebGL2）时散点页显示说明且统计页照常可用（PRJ-118、规格第 8.7 节） | 规格 8.7 |
+| CT-22 | 任一散点页 | 导出分享 JSON；在一个新的会话里打开它 | `selection.rows`、`filters`、`panels[i].colorBy`、`camera` 与导出时相同；JSON 里没有表达值、图片像素、文件路径；JSON 超过 5 MB、嵌套深度超限、含未知字段、基因名或条码不存在时给出明确错误，`errors` 非空且页面状态不变（PRJ-134、LNK-082） | PRJ-134 |
+
+---
+
+## 2. 各散点页的契约
+
+每页 5 至 10 条，只写这一页特有的、通用契约没覆盖的行为。括号里是功能清单的条目。
+
+### 2.1 Projection（PRJ-C）
+
+| 编号 | 前置 | 操作 | 可观察结果 |
+|---|---|---|---|
+| PRJ-C-01 | 数据集 A 没有作者预设；打开 Projection 页 | 稳定 | （PRJ-002）`panels[0].space` = 第一个投影；`colorBy.column` = `main_group`，其次 `cell_type`，其次第一个分组变量；`nPoints` = 细胞数；`legend` 的 `count` 之和 = 细胞数；每项 `color` 等于清单里该列该 level 的颜色 |
+| PRJ-C-02 | 数据集 A 有 2 个以上投影，已有选区 n、隐藏了一个 level | 切换投影 | （PRJ-001、PRJ-123）`panels[0].space` 变；`coords` 与新投影的参考坐标校验和一致；`selection.rows`、`filters.hidden` 不变；`camera` 回到全貌 |
+| PRJ-C-03 | 数据集 A，显示比例 100% | 把显示比例依次设为 10%、50%、10%；整页刷新；再设 10% | （PRJ-105、规格第 8.4 节）`nVisible` 约为 `nPoints` 的 10%、50%（差不超过 1 个百分点）；10% 画出的行是 50% 画出的行的子集；两次 10% 画出的行号完全相同（种子由指纹决定，刷新不变）；整个过程不产生新的 `requests` |
+| PRJ-C-04 | 数据集 A，选了一个框，`selection.n` = N | 隐藏框内一个 level（框内有 h 个该 level 的细胞） | （PRJ-102、PRJ-124）`selection.rows` 不变，`selection.visibleN` = N − h，选区状态栏和组成卡的总数写 N − h；组成卡各行 `count` 之和 = `selection.visibleN`；再点一次图例显示该 level 后恢复 N |
+| PRJ-C-05 | 数据集 A，设置里把分组过滤调到 0 个细胞（对一个列同时去掉全部 level） | 稳定 | （PRJ-117、PRJ-127）`panels[0].state` = `empty`，原因文字含 "No cells match these filters"；`statusLine.shown` = 0；`nVisible` = 0；恢复一个 level 后 `state` 回到 `ready` |
+| PRJ-C-06 | 数据集 A 有一个三维投影 | 选三维投影；尝试套索；用旋转工具拖动；点复位 | （PRJ-121、PRJ-114）套索无效，`selection.n` 不变；旋转后 `camera.rot` 变化、`coords` 不变；复位后 `camera.rot` 回到初始值 |
+| PRJ-C-07 | 数据集 A，选区 N 个细胞 | 点"按 Z 拆分"（Z 有 k 个 level，k ≤ 100）；打开同步缩放；在一个面板里放大 | （PRJ-125）`panels.length` = k；每个面板 `nPoints` = 该 level 的细胞数（参考值）；放大后所有面板 `camera` 一起变；`selection.rows` 不变；k > 100 时只画前 100 个并有提示 |
+| PRJ-C-08 | 数据集 A | 悬停一个细胞；点击它；点"关闭"；再点"详情" | （PRJ-111 至 PRJ-113）悬停卡含该行的条码和着色列取值（与参考值相同）；点击后卡片固定；"关闭"后卡片消失但 `selection.rows` 仍含该行；详情卡里元数据值与参考值逐项相等；这一串操作不发 `derive` 请求（元数据从 `meta/` 取） |
+| PRJ-C-09 | 数据集 A；Projection 页 | 打开选中细胞图的"要比较的变量"选一个分类列和一个数值列 | （PRJ-005）分类：各 level 的计数条之和 = `selection.visibleN`；数值：选中与未选中的两个分布的点数分别为 `selection.visibleN` 和其余可见细胞数 |
+| PRJ-C-10 | 数据集 A | 用工具栏下载 PNG | （PRJ-133）下载的图宽高与画布一致，图例随图一起存（`lastExport.kind` = `png`） |
+
+### 2.2 Gene expression（EXP-C）
+
+| 编号 | 前置 | 操作 | 可观察结果 |
+|---|---|---|---|
+| EXP-C-01 | 数据集 A，Gene expression 页，没选基因 | 稳定；然后选一个基因；再清空 | （EXP-006）`colorBy.kind` = `none`、图例写"未选基因"；选基因后 `gene`；清空后回到 `none`，没有造"假表达列"（`requests` 里没有对应的 `expr/` 请求） |
+| EXP-C-02 | 选 3 个基因，均值模式（≤ 9 个） | 稳定，随后读 3 个固定细胞 | （EXP-011、规格第 9.3 节）`colorOf(rows)` 等于这 3 个基因在这些细胞上参考值的均值按色带映射的颜色；**没有** `cnx_derive` 请求（≤ 9 个基因在浏览器里算） |
+| EXP-C-03 | 同上，改成 10 个基因 | 稳定 | （规格第 9.3 节）出现**且只出现一次** `kind = expr_mean` 的 `derive` 请求；结果与 EXP-C-02 的口径一致（参考值的 10 基因均值）；改回 9 个基因后不再发 `derive` 请求 |
+| EXP-C-04 | 选 4 个基因，分面板；然后共享色阶／各自配色 | 稳定后切换"面板颜色" | （EXP-012、EXP-013）`panels.length` = 4，按基因名标注；共享色阶时 4 个面板 `color.range` 完全相同；各自配色时每个面板 `color.range` = 自己基因的范围；缩放一个面板，其余同步 |
+| EXP-C-05 | 选 10 个基因后点分面板；或底图是三维投影时选 4 个基因分面板 | 稳定 | （EXP-012）页面提示"分面板只支持二维投影下的 2–9 个基因"，`panels.length` = 1，退回均值着色 |
+| EXP-C-06 | 输入一个真实基因名（大小写与数据集不同）和一个不存在的基因名 | 稳定 | （EXP-003、EXP-004）真实基因被识别、显示数据集里的拼写；提示"数据集中未找到：…"含假基因；图只画真实基因 |
+| EXP-C-07 | RGB 模式：通道 R、G、B 各选一个基因；取参考值里 3 个细胞（分别在 R、G、B 基因上最高） | 稳定 | （EXP-014）这 3 个细胞的 `colorOf` 分别以红、绿、蓝通道为主；每个通道按**自己基因的最大值**归一（把某通道基因换成放大 10 倍的值，该通道颜色不变，这里用另一个固定基因对检查）；布局选"分开通道"后 `panels.length` = 设了基因的通道数 |
+| EXP-C-08 | 基因列表 `A,B,C,D`；然后进入 RGB；手动把 G 通道清空；离开 RGB | 稳定 | （EXP-016）进入 RGB 时 `controls.rgb` = [A,B,C]；清空后 G 通道保持空；离开时通道里的基因追加进 `controls.genes`，不重排、不丢原有项 |
+| EXP-C-09 | 单基因着色，开"表达最高的在最上面"；取参考值里一对位置相同的细胞（一个高表达，一个低表达） | 稳定；再关开关 | （EXP-017）`drawOrder` 里高表达细胞排在低表达之后（盖在上面）；关开关后 `drawOrder` 回到数据集顺序；偏好设置里的同名开关同步变化（`controls`） |
+| EXP-C-10 | 单基因着色，块已在缓存里；再换另一个基因 | 换基因 | （规格第 10.5 节）换基因后 `drawCount` 在 100 毫秒内增加；该基因的块在缓存里时不产生新的 `resource` 请求 |
+
+### 2.3 Spatial（SPT-C）
+
+| 编号 | 前置 | 操作 | 可观察结果 |
+|---|---|---|---|
+| SPT-C-01 | 单 section 数据集 S，Spatial 页 | 稳定 | （SPT-001）`panels.length` = 1，`nPoints` = 该 section 的细胞数；`coords` 与参考坐标一致，**y 向下**（参考坐标里 y 最小的细胞在画面最上方，即其面板坐标 y 也最小） |
+| SPT-C-02 | 流式网格 G，选 m 个 section，选一个整体 UMAP 面板 | 在一个 section 面板里框选 | （SPT-002、SPT-004、LNK-041）所有含这些细胞的面板 `nSelected` 一致于"这些细胞在该面板里的个数"；`selection.rows` 是细胞（行号），不是面板里的坐标；在 UMAP 面板里框选同样使各 section 面板高亮 |
+| SPT-C-03 | 流式网格 G | 在 Sections 里依次改选、改顺序、改列数、开关同步缩放 | （SPT-005、SPT-006）`requests` 里**没有** `derive` 请求，也没有重复取已缓存的 section 坐标；面板顺序等于选择顺序；列数设 2 时每行 2 个面板 |
+| SPT-C-04 | 有 Sample 列且 Sample 多于 1 个的数据集，有 ROI 列的数据集 | 选一个 Sample；ROI 选"分开的 ROI" | （SPT-007、SPT-008）选 Sample 后面板里只有该样本的细胞（`nPoints` = 参考值）；"分开的 ROI"后 `panels.length` = ROI 个数，各自 `nPoints` = 该 ROI 的细胞数；列名来自清单里 `spatial.sections` 的声明 |
+| SPT-C-05 | 带底图的 section | 选一张图；再选"无"；再选另一张 | （SPT-021、SPT-022）未选图时 `requests` 里没有图片资源；选中后才出现对该图的请求，且按面板的像素大小选图片层；每个 section 最多一张（`panels[i].image` 至多一项） |
+| SPT-C-06 | 带底图的 section，选一张图 | 把 X 缩放调到 1.5、水平平移调到 0.1、旋转 30°；点"重置为预设" | （SPT-023、SPT-024）`panels[i].image.transform` 对应改变，**没有新的请求**；重置后与预设一致；改动不写回数据集（重新打开页面后恢复预设） |
+| SPT-C-07 | 单 section，基因表达着色，基因 g | 稳定 | （SPT-015、规格第 9.3 节）出现一个 `derive` 请求（`morans_i`，参数为 section 与基因）；画布角上的 Moran's I = 参考值（1e-6 内）；细胞数 > 2000 时注明抽样；多 section 网格里不出现该值 |
+| SPT-C-08 | 单 section，按分类列着色，打开"按组轮廓" | 稳定 | （SPT-016）`panels[0].overlays.hulls` = 该列中至少有 3 个不共线点的 level 的个数（参考值）；点数不足或共线的 level 没有轮廓 |
+| SPT-C-09 | 多 section 数据集，选 2 个 section，其中一个 section 面板里隐藏一个 level | 稳定 | （SPT-012）两个面板共用同一着色列和隐藏状态：两面板 `nVisible` 都按该 level 扣除；`legend` 总数按细胞去重（CT-19） |
+| SPT-C-10 | Spatial 页；在该页改点大小；再切到 Projection 页 | 稳定 | （PRJ-110、SPT-019）Spatial 的点大小/透明度**不与**其他散点页共享：Projection 页的值不变；反之在 Projection 改点大小，Gene expression 页的值随之变，Spatial 不变（`controls`） |
+
+### 2.4 Linked views（LNK-C）
+
+| 编号 | 前置 | 操作 | 可观察结果 |
+|---|---|---|---|
+| LNK-C-01 | 带免疫数据和 Trekker 数据的数据集各一个（T、K），以及一个两者都没有的数据集 A | 打开 Linked views | （LNK-003）T 有克隆面板，K 有 Trekker 面板，A 两者都没有；`panels[i].space` 里能看到 `clonal`、`trekker:space` |
+| LNK-C-02 | 选 2 个投影、2 个 section | 稳定 | （LNK-001、LNK-002）`panels.length` = 4，各面板 `space` 与选择一一对应；`nPoints` = 参考值；三维投影的条目带 "3-D" 标记 |
+| LNK-C-03 | 同上 | 在其中一个投影面板里套索一批细胞 | （LNK-041、LNK-043）所有面板 `nSelected` 一致于"选区里在该面板里有位置的细胞数"；覆盖统计 `selectionSummary.coverage[i]` = 该数；没有 TCR 的细胞不在克隆面板、不在某 section 的细胞不在该面板，所以这些数可以小于 `selection.n`；三维面板上不能套索 |
+| LNK-C-04 | 同上，已有选区 | 点放大某个面板，再点"回到总览" | （LNK-005）放大后其余面板变缩略条但仍联动：在放大的面板里改选区，缩略条的 `nSelected` 同步；`selection.rows` 在放大和回到总览前后不变 |
+| LNK-C-05 | 连续数值着色列；有 1%–99% 截取 | 切换颜色范围：全范围、1–99%、2–98%、5–95% | （LNK-032）`color.range` 依次等于参考值里该列相应分位数；`legend` 色带两端标 ≤/≥（非全范围时）；没有新的请求 |
+| LNK-C-06 | 同上，开"交叉视图高亮"；关悬停提示开关 | 指向一个面板里的一个细胞 | （LNK-033）其他面板里同一个细胞高亮（`panels[i].overlays.highlight` 含该行）；悬停提示关着时仍高亮；关高亮开关后不高亮 |
+| LNK-C-07 | 已有选区 | 点"聚焦选区"；再点一次 | （LNK-044）每个面板 `camera` 刚好包住选区在该面板里的点；再点一次恢复聚焦前的 `camera`；清除选区也恢复 |
+| LNK-C-08 | 工作区在载入中（数据没画完） | 观察"分享视图"按钮；画完后导出再导入 | （LNK-084、LNK-081、LNK-082）载入中按钮不可用并有提示；画完后导出的 JSON 导入后 `selection.rows`、面板组合、基因着色、背景对齐与导出时相同；基因在数据集里不存在时给出错误且状态不变 |
+| LNK-C-09 | 无 GPU；或分面板基因数 × 空间数 > 12 | 稳定 | （LNK-006）无 GPU 时 `panels.length` ≤ 2；基因分面板的总面板数被限制到 12 并有提示；拆分与分面板同时使用时总数受同一上限 |
+| LNK-C-10 | 数据集有 Trekker，选区非空；设置里"Niche 半径"250 | 点一个细胞核，再把半径改成 100 | （LNK-061）邻域条形图各项之和 = 半径内的细胞数（由参考坐标算得）；改半径后重算；有套索选区时邻域高亮让位于选区 |
+
+### 2.5 Trajectory（TRJ-C）
+
+| 编号 | 前置 | 操作 | 可观察结果 |
+|---|---|---|---|
+| TRJ-C-01 | 三个数据集：有受支持方法的轨迹的 T、只有不受支持方法轨迹的、没有轨迹的 | 看页面列表 | （TRJ-001、TRJ-003）只有第一个有 Trajectory 页；第二个没有页面（或显示"没有可显示的轨迹"，二选一，以功能清单为准） |
+| TRJ-C-02 | 数据集 T，Trajectory 页 | 选一个方法和一条轨迹 | （TRJ-002、TRJ-004）默认第一个受支持方法和第一条轨迹；`nPoints` = 该轨迹的 `rows` 长度（只含有 pseudotime 的细胞）；`coords` 与轨迹坐标一致；边条数（`overlays.edges`）= 边集的长度 |
+| TRJ-C-03 | 同上 | 着色依次选 State、Pseudotime、一个分组变量 | （TRJ-005）State 与分组变量是分类图例（可隐藏），Pseudotime 是连续色带 `{min, max}`；默认是全局默认着色分组，没有则 `state` |
+| TRJ-C-04 | 同上 | 框选 N 个点；打开选中细胞表 | （TRJ-016、TRJ-009）`selection.rows` 是**全数据集**行号（`rows.u32` 映射后）；`table.nRows` = N；`table.names` 与主投影里同名细胞一致；表里有 `DR_1`、`DR_2`、`pseudotime`、`state` 列 |
+| TRJ-C-05 | 首次打开 Trajectory 页，尚未向下滚动 | 记录 `requests`；再滚动到下方三个区块 | （TRJ-015）首次打开只发投影需要的请求；滚动后才出现"分布""状态与分组""表达指标"所需的请求；不可见时不请求 |
+| TRJ-C-06 | 页面稳定，选了方法 M2 和轨迹 R2；数据集内有 M1、M2 | 切到另一个数据集 B（B 没有 M2） | （TRJ-017、PRJ-116）选择回到 B 的默认；`errors` 为空，不出现"方法不可用"之类的错误；旧选择不残留 |
+| TRJ-C-07 | 作者设了 `variable_to_compare = TRUE` 的数据集 | 打开"沿 pseudotime 的分布"的变量下拉 | （TRJ-020、TRJ-011）`controls.variableChoices` 只含分组变量；缺省设置时含 `state` 和全部元数据列（不含细胞条码） |
+| TRJ-C-08 | 作者在构建时预设了组标签、点边框、保持方形 | 打开页面 | （TRJ-019）`controls` 初始值等于预设；没有预设的用内置默认 |
+
+### 2.6 免疫克隆投影（CLN-C）
+
+"克隆投影"指免疫组库页的 Clonal UMAP 选项卡（IMR-007 至 IMR-013）和 Linked views 里的克隆面板（LNK-051 至 LNK-053）。
+
+| 编号 | 前置 | 操作 | 可观察结果 |
+|---|---|---|---|
+| CLN-C-01 | 数据集 T，免疫组库页 | 打开页面（不点任何按钮） | （IMR-003、IMR-007）默认落在 Clonal UMAP；首次进入就画；`panels[0].nPoints` = 默认投影的细胞数，其中画成灰色背景的是"Other cells"，有受体的细胞按扩增等级着色 |
+| CLN-C-02 | 同上 | 稳定后读图例 | （IMR-008）图例只列实际出现的档位，顺序固定 Single、Small、Medium、Large、Hyperexpanded；每档 `color` 等于 `#c7dcf0`、`#8bb8de`、`#5e9bc7`、`#2f6fd6`、`#1d4ea0`；灰色为 `#D9D9D9`；各档 `count` 与参考值相等 |
+| CLN-C-03 | 同上 | 把克隆型定义由 gene 改成 aa | （IMR-009）各档细胞数按新定义重算（参考值：每种定义下各档计数）；图例随之变化；是否发 `derive` 请求以功能清单为准（`immune/` 里存四种定义的克隆型编码时不发） |
+| CLN-C-04 | 同上，Split by 选一个分组列（k 个 level；列里有 NA） | 稳定 | （IMR-010）`panels.length` = k + 2：前两个是全局视图（标题 "All cells · N cells with receptor"，一个按分组列着色、一个按扩增等级着色），其余每个 level 一个面板，标题 "<组名> · N cells with receptor"；有 NA 时提示 "N cells have no value in `col` and are not drawn."；面板数有上限，超出截断并提示。**在 Clonal UMAP 里隐藏一个扩增等级时，k 个分组面板和两个全局面板的 `nVisible` 如何变，以此条为准**（CT-14 的"参考面板"待确认就在这里解决） |
+| CLN-C-05 | 同上 | 悬停一个有受体的细胞 | （IMR-013）悬停卡只含细胞名和扩增等级两项 |
+| CLN-C-06 | 同上 | 开关组标签、点描边、保持正方形 | （IMR-012）`requests` 长度不变；`drawCount` 增加 |
+| CLN-C-07 | 同上 | 在 Clonal UMAP 里套索 | （IMR-011、LNK-052）状态条 `selection.n` = 落在框内且有受体的细胞数；选区读数 `selectionSummary.clonotypes` 最多 8 行，每行有序号、克隆型、选区内细胞数、克隆总大小，且按选区内细胞数降序 |
+| CLN-C-08 | Linked views 里的克隆面板，选区读数里有若干行 | 点读数表的一行 | （LNK-053）`selection.n` = 该克隆型的全部细胞数（跨所有面板）；`selection.source` = "Clonotype table"；各面板 `nSelected` 一致；没有 TCR 的细胞不在克隆面板，所以克隆面板的 `nSelected` ≤ `selection.n`（覆盖统计显示） |
+
+### 2.7 Trekker（TRK-C）
+
+| 编号 | 前置 | 操作 | 可观察结果 |
+|---|---|---|---|
+| TRK-C-01 | 数据集 K（带 Trekker）和 A（没有） | 看页面列表 | （TRK-001）只有 K 有 Trekker 页 |
+| TRK-C-02 | K，Trekker 页，视图选"并排" | 稳定 | （TRK-002、TRK-003）`panels.length` = 2，`space` 为 `trekker:space` 和 `trekker:umap`，两者 `nPoints` 相等且都等于核数；在一个面板里框选 N 个核，两个面板 `nSelected` 都是 N，`selection.rows` 一致 |
+| TRK-C-03 | 同上，视图选"过渡"；滑块在 0 | 把滑块拖到 0.5、1、再回 0 | （TRK-004）`coords` 在 0 时等于 UMAP 参考坐标，在 1 时等于物理空间参考坐标，0.5 时是两者的线性插值（误差 ≤ 1e-6）；**拖动期间没有新的请求** |
+| TRK-C-04 | 同上 | 着色依次选：细胞类型（默认）、基因 g、一个 Trekker 连续字段 | （TRK-005、TRK-007、TRK-009）细胞类型数 = 类型名数；基因着色 `color.range` = 参考值的最小最大；Trekker 字段着色 `color.range` = 该字段在清单里声明的 `min`、`max` |
+| TRK-C-05 | 同上 | 点一个核，打开"细胞检查器" | （TRK-012）卡里的条码、位置、元数据值与参考值逐项相同；`requests` 里**没有** `derive` 请求（元数据从 `meta/` 取） |
+| TRK-C-06 | 同上 | 展开"数据与 QC"；展开"Moran's I"并点第一行的"在图中显示" | （TRK-014、TRK-015）六张统计卡的数值等于参考值（总核数、各比例）；Moran's I 表行数 = 数据里的 `moran` 记录数，按排名升序；点击后 `panels[i].colorBy.genes` = 该基因 |
+| TRK-C-07 | 同上；设置里"Dissolve least-confident"20% | 稳定 | （LNK-062）最不可信的 20% 的核在 `panels[i].color` 里被淡化（`colorOf` 的 alpha 低于其余）；开"Mark positioning evidence"后出现标记和图例；这些操作不发新请求 |
+| TRK-C-08 | 同上；带组织学图片 | 开关背景图，改不透明度和对齐 | （TRK-010、TRK-011）`panels[i].image` 随之变化，**没有新的请求**（图本身只在首次选用时取一次）；没有图片时只画点 |
+
+---
+
+## 3. Builder 的流程契约（草稿，供 B-22）
+
+依据：规格第 6.11、10.5 节和闸门 B 的五项，问题编号取自 `features/builder-input.md` 第 3 节。观察点是 `window.__bldProbe`（规格第 11 节：配方版本、问题列表、各数据集状态、任务列表）加两类外部计数：点击数（测试驱动方自己数）和文件访问计数（按进程统计读写字节数，S-20 的做法）。这一节只列契约，不展开步骤；B-22 写测试时逐条细化。
+
+### 3.1 `window.__bldProbe` 暂定形状
+
+| 路径 | 内容 | 来源 |
+|---|---|---|
+| `recipe.version`、`recipe.json` | 配方版本；当前配方的 JSON（只读副本） | 规格 |
+| `problems[]` | `{code, level: "block"｜"warn", dataset, field, acknowledged}` | 规格 |
+| `datasets[i]` | `{id, name, status, statusHistory[]}`；`status` 取值见规格第 6.11 节末尾的九种 | 规格 |
+| `jobs[]` | `{id, step, dataset, state: "queued"｜"running"｜"done"｜"failed"｜"cancelled", cached: bool, progress}` | 规格 |
+| `buildState` | `{enabled: bool, blocking: n, running: bool}` | 补 |
+| `output` | 输出栏的只读摘要和位置 | 补 |
+| `clicks`（测试侧） | 测试驱动方记录的点击次数和系统对话框次数 | 外部 |
+| `io`（测试侧） | 各进程对源文件、缓存、输出的读写字节数、整文件哈希次数 | 外部（S-20 的计数器） |
+
+### 3.2 契约
+
+| 编号 | 前置 | 操作 | 可观察结果 | 依据 |
+|---|---|---|---|---|
+| BC-01 | 一个 Seurat 文件，全部默认值，Builder 刚启动 | 添加文件（1 次点击加 1 次系统对话框）；等 `datasets[0].status` = `ready`；点"构建"（第一次加 1 次选目录的对话框）；构建完点"打开 App" | 点击总数 ≤ 3，没有任何确认对话框；`problems` 里没有阻塞项；产物目录里有 `app.R`、`config.json`、`datasets/<名>.cnx/` | 规格 6.11、10.5；闸门 B-1 |
+| BC-02 | 同上，小、中、大三档各一个（`visium-prostate`、`xenium-prime`、`1m`） | 同 BC-01 | 源文件被完整读取的遍数 = 1；**没有**对源文件的整文件哈希（`io.hashCount` = 0）；产物字节不被读回内存（读回字节数 = 0，只读清单）；缓存与输出同卷时产物字节只写 1 遍 | 规格 10.5；闸门 B-2 |
+| BC-03 | 大 h5ad（`1m`） | 添加文件 | `datasets[0].statusHistory` 依次经过 排队→读取文件头→读入内容→可配置→就绪（可以跳过排队）；从选好文件到 `status` = `可配置`（后台还在写表达矩阵）的时间 ≤ 只读元数据所需时间的 1.5 倍（实测，规格 10.5）；此时配置控件可用，不必等表达矩阵写完 | 规格 6.11、10.5；闸门 B-3 |
+| BC-04 | 同时添加 3 个不同大小的文件 | 一次选多个 | 三个数据集并行读入，受工作进程数和内存预算限制；排队只出现在 `jobs[]` 里（服务端），界面没有额外的排队控件；一个读入失败不影响另外两个（失败的数据集 `status` = 出错，`problems` 有对应编号，如 BI-S01 至 BI-S05） | 规格 6.9、6.11 |
+| BC-05 | 读入完成的数据集 | 看默认值 | 默认值与 S-19 的"默认值核对表"一致（每个样本数据集一份参考）；物种自动识别；识别不出时 `problems` 里是 BI-C07（提醒），**不是**阻塞，除非勾选了依赖物种的分析（那时是 BI-C06 阻塞） | 规格 6.11；BI-C06、BI-C07 |
+| BC-06 | 默认值已填好，`problems` 里有一条提醒 | 任意编辑一个字段（改名、改颜色、勾选分析）；再点"知道了"确认提醒；再编辑别的字段；再改变提醒所依据的事实 | 每次编辑后 `problems` 在下一次状态更新里重算，没有"检查"动作；"知道了"后 `recipe.json.datasets[i].acknowledged` 含该编号（及依据的事实），该提醒的 `acknowledged` 为真；编辑别的字段不让它再出现；依据的事实变了它才重新出现；`buildState.enabled` 当且仅当 `blocking` = 0 | 规格 6.5、6.11 |
+| BC-07 | 数据集已就绪，已构建过一次 | 只改一个分组的颜色（或名字、默认投影），再点构建 | `jobs[]` 里 `ingest`、`expression`、`groupstats` 等昂贵步骤全部 `cached` 为真，只有 `assemble`、`package` 重新跑；耗时与细胞数基本无关，且不慢于旧基线 7 秒；改颜色到**预览更新**在一帧内、不发请求（预览用 Viewer 的渲染模块） | 规格 6.6、10.5 |
+| BC-08 | 数据集已就绪 | 勾选"线粒体比例"和"marker 基因" | 勾选后立即在后台开始（`jobs[]` 里出现对应分析步骤，`state` 依次 queued→running→done），状态在该数据集页面上可见；失败时（例如断网时的富集）错误全文可见，用户可重试或取消勾选（BI-A11）；不等到点"构建" | 规格 6.11；BI-A10、BI-A11 |
+| BC-09 | 配置没有变化，已构建过 | 再点一次构建 | 5 秒内完成（缓存全命中，推测值，实测后改）；产物指纹与上一次相同（逐字节相同的 `manifest.json`） | 规格 10.5 |
+| BC-10 | 一次 Builder 构建成功 | 取 Builder 保存的 `recipe.json`，用同一份调 `buildCerebro()`（无界面入口） | 两个产物目录的每个文件逐字节相同（`build.json` 除外：它不参与指纹，规格 4.1） | 规格 3.1、6.14；闸门 B-4 |
+| BC-11 | 读入或分析正在运行（大文件、marker 计算） | 点取消 | `jobs[]` 里该任务 `state` = `cancelled`；输出目录没有半成品，目标路径要么不存在、要么保持原样；再次添加或重试可以成功；没有残留的临时目录（下次启动时按规格 6.13 清理） | 规格 6.9、6.13 |
+| BC-12 | 一个已构建的 Project，源文件在构建之后被修改（字节数或修改时间变了） | 打开 Project | 该数据集 `status` = "源文件已变化"，`problems` 有 BI-S06（提醒，不进构建）；用户可选重新读入；不读源文件内容就能显示配置 | 规格 6.5、6.11 |
+| BC-13 | 一个已保存的 Project | 关掉再打开 | 打开到可以编辑 ≤ 3 秒（推测，S-20 实测后改），**不读源文件**；源文件已被移动时 `problems` 有 BI-S07（阻塞），用户重新指向后恢复；配方写盘 ≤ 50 毫秒，自动保存在每次编辑后发生 | 规格 6.10、10.5 |
+| BC-14 | 一次发布到已存在的目标 | 在"目标改名为 `.previous`"与"临时目录改名为目标"之间强行终止进程；再启动 | 启动时发现目标不存在而 `.previous` 存在，把 `.previous` 改回来；目标位置不会处于既没有旧版也没有新版的状态；输出位置被另一个活着的构建占用时拒绝并说明 | 规格 6.7 |
+| BC-15 | 启用登录，设了账户 | 构建；然后在同一会话里重建；再把 Builder 关掉重开 | 同一会话里重建不必重输账户；账户没变时沿用上次的登录数据库；`recipe.json`、Project 目录、产物里的任何文本文件**不含**密码明文（以文件内容检查，不是看源码）；登录数据库文件权限为 0600 | 规格 6.7、6.13 |
+| BC-16 | 公开演示模式 | 尝试上传文件、浏览服务器路径、读示例数据以外的文件 | 上传被拒；服务器路径浏览被拒；只能读示例数据；同时使用人数超限时拒绝；限制清单逐条见 `builder-trust.md` 的 D1 至 D11 | 规格 6.13 |
+| BC-17 | 本地模式，页面没有访问令牌 | 直接访问 Builder 的网址 | 被拒绝；带令牌可以访问；启动器默认只绑 127.0.0.1，绑其他地址有警告 | 规格 6.13 |
+| BC-18 | 构建完成 | 点"打开 App"、"打开所在目录"、"复制路径"、"复制报告" | 打开的 App 能启动并显示该数据集（`dataset.fingerprint` = 产物指纹）；复制出的报告字段齐全且**不含**本机绝对路径（E-25） | 规格 6.11、6.7 |
+
+---
+
+## 4. 契约与功能清单的对应
+
+| 契约 | 覆盖的功能清单条目 |
+|---|---|
+| CT-01 至 CT-06 | PRJ-116、PRJ-117 |
+| CT-07 至 CT-11 | PRJ-111 至 PRJ-113、PRJ-134、LNK-081、LNK-084 |
+| CT-12 至 CT-16 | PRJ-101、PRJ-102、PRJ-121、PRJ-125、PRJ-126 |
+| CT-17、CT-18、CT-19 | EXP-011、SPT-001、SPT-002 与 Q-006 |
+| CT-20 | 规格 10.5 |
+| CT-21 | PRJ-118、规格 8.7 |
+| CT-22 | PRJ-134、LNK-081、LNK-082 |
+| PRJ-C-* | PRJ-001 至 PRJ-007、PRJ-101 至 PRJ-135 |
+| EXP-C-* | EXP-001 至 EXP-018 |
+| SPT-C-* | SPT-001 至 SPT-025 |
+| LNK-C-* | LNK-001 至 LNK-084 |
+| TRJ-C-* | TRJ-001 至 TRJ-020 |
+| CLN-C-* | IMR-003、IMR-007 至 IMR-013、LNK-051 至 LNK-053 |
+| TRK-C-* | TRK-001 至 TRK-017、LNK-061 至 LNK-063 |
+| BC-* | 规格 6.11、10.5、6.13；`builder-input.md` 的问题编号 |
+
+没有契约覆盖的功能清单条目（留给单元和模块测试，不进端到端）：纯静态文案（页面说明、Info 弹窗）、统计页的数值输出（S-09 的参考抓取和模块测试覆盖，不走 `__cnxProbe`）。
+
+---
+
+## 5. probe 需要的量（W-13、B-03 的输入）
+
+规格第 11 节只列了五类（面板点数、指纹、选中的行号、图例条目、请求列表）。契约另外需要下列量；它们都是**只读**的，不暴露可写的东西。
+
+| 量 | 用在 | 说明 |
+|---|---|---|
+| `page`、`panels[i].id`、`.space` | 全部页面契约 | 面板显示的是什么空间 |
+| `panels[i].loaded`、`.state`（`loading`/`ready`/`empty`/`error`） | CT-01、CT-06、PRJ-C-05 | "稳定"的定义；空状态的原因文字 |
+| `panels[i].nVisible`、`.nSelected` | CT-12 至 CT-16、LNK-C-03、TRK-C-02 | 扣掉隐藏、过滤、显示比例后画出的点数；其中被选中的数 |
+| `panels[i].drawCount` | CT-01、CT-03、CT-20 | 累计重画次数；用来断言"没有迟到的重画"和"一帧内完成" |
+| `panels[i].colorBy`、`.color{ramp,range,clip}`、`.colorOf(rows)` | CT-17、EXP-C-*、LNK-C-05、TRK-C-04 | 实际画出的颜色（与渲染一致），不是控件的值 |
+| `panels[i].camera{x0,x1,y0,y1,rot}` | PRJ-C-02、PRJ-C-06、LNK-C-07 | 可见范围与三维旋转 |
+| `panels[i].coords(rows)` | PRJ-C-02、SPT-C-01、TRJ-C-02、TRK-C-03 | 这些行**已上传**的坐标，用来核对坐标与参考一致、y 向下、过渡插值 |
+| `panels[i].drawOrder(k)` | EXP-C-09 | 绘制顺序的前 k 个行号 |
+| `panels[i].image`（`id`、`transform`） | SPT-C-05、SPT-C-06、TRK-C-08 | 底图与对齐参数 |
+| `panels[i].overlays`（`hulls`、`edges`、`labels`、`highlight`） | SPT-C-08、TRJ-C-02、LNK-C-06 | 叠加层的数量与内容 |
+| 图例条目的 `{label, color, count, hidden}` 和连续着色的 `{min, max}` | CT-01、CT-12、CT-19 | 规格只说"图例条目"，字段要定 |
+| `selection{n, rows, visibleN, source}` | CT-06 至 CT-16 | `rows` 升序；`visibleN` 把隐藏和过滤考虑在内；`source` 是来源面板或 "Clonotype table" |
+| `selectionSummary{total, composition[], clonotypes[], coverage[]}` | PRJ-C-04、PRJ-C-09、LNK-C-03、CLN-C-07 | 组成卡、克隆型读数、覆盖统计 |
+| `table{nRows, columns, names(rows)}` | CT-07、CT-09、TRJ-C-04 | 选中细胞表的内容；`names` 取指定行 |
+| `lastExport{kind, nRows, names, json}` | CT-07、CT-11、CT-22、PRJ-C-10 | 最近一次导出（CSV、Excel、PNG、分享 JSON）的摘要；CSV/Excel 给行数和名字，JSON 给内容 |
+| `filters{hidden, groups, pct}` | CT-05、CT-12、CT-13 | 隐藏的 level（按列名）、分组过滤、显示比例 |
+| `controls`（基因、RGB 通道、拆分列、列数、变量候选、点大小等的当前值） | EXP-C-08、SPT-C-10、TRJ-C-07、TRJ-C-08 | 控件的值；不暴露内部状态对象 |
+| `statusLine{shown, total}` | PRJ-C-05 | 页面状态行 |
+| `errors[]` | 几乎所有契约 | 页面显示的错误加控制台错误 |
+| `connection{ws, reconnects}` | CT-05 | websocket 状态 |
+| `gpu{webgl2, software}` | CT-21 | 渲染环境（测试里要能强制关硬件加速） |
+| `requests[]` 的字段：`kind`（`resource`/`derive`/`ws`）、`url` 或 `derive` 的 `kind`、起止时间、状态 | CT-05、CT-08、CT-20、SPT-C-03、EXP-C-03 | 规格只说"已发出的请求列表"；要能按 kind 过滤、按 URL 数 `cells/names` 的次数 |
+| 测试侧开关：能拖慢指定资源（`cells/names`、坐标）的请求 | CT-06 至 CT-11 | 不属于 probe，是测试夹具（Playwright 的路由拦截） |
+| `__bldProbe.buildState`、`.output` | BC-01、BC-06 | 见第 3.1 节 |
+
+---
+
+## 6. 发现的规格问题与待确认
+
+这些**没有改规格**；由主会话判断。
+
+1. **选区在隐藏和过滤下的定义前后不一致。** PRJ-123 说"选区在改变…分组过滤后保持不变"，PRJ-102 说"隐藏的 level 也从选区里排除"，PRJ-126 说过滤作用于选区。规格第 8.3 节选区是行号位图、与可见性无关。本文按"存的选区 = 行号位图，不受着色和过滤影响；有效选区 = 选区 ∩ 可见"写（`selection.rows` 与 `selection.visibleN`），但这是**契约层面的决定**，需要规格第 8.3 节明确写一句。
+2. **审计第 14 条的"参考面板"没有对应物。** 功能清单里只有免疫克隆的拆分有"全局面板"（IMR-010）；Projection 的拆分（PRJ-125）没有。CT-14 按"拆分不改变各面板的点数，隐藏扣掉可见数"写，CLN-C-04 的括号里记了待确认。
+3. **数据集切换时页面状态重置，与规格"每页每数据集一个视图状态"并存。** PRJ-116 说切换后重置；规格第 8.3 节说视图状态每页每数据集一个对象（切回页面恢复，L-05）。CT-13 按"切换数据集再切回，隐藏的 level 全部可见"写，即数据集切换重置；"切回页面"（同数据集换页再回来）恢复。若要在切回数据集时恢复，要改 CT-13 和 PRJ-116。
+4. **无坐标时的套索。** 旧实现的"首帧完成前套索"依赖占位帧；新设计没有占位值，CT-06 改成"没有坐标就没有可选的点，不报错"。
+5. **`panels[i].colorOf(rows)` 是 probe 里最敏感的量**：它必须读渲染实际用的缓冲和色带，不能从控件值反推，否则 CT-17、EXP-C-07 变成自说自话。W-13 实现时要读 GPU 侧的数据（或渲染器保留的 CPU 副本）。
+6. **旧的"ready 事件"和"renderKey"在新设计里不存在**，审计第 1、3 条里"2 秒内 ready 事件不再增加"改成了 `drawCount` 稳定。如果 W-07 不提供 `drawCount`，这两条要另想观察办法。
+7. **`cnx_derive` 的失败路径在 CT-05 里依赖"断线时 R 不可用"**：规格第 9.4 节说资源或派生量失败时 Promise 被拒绝、面板显示错误和"重试"。CT-05 把这一条当作契约的一部分，P-04 要有对应的实现。
+8. **Linked views 里"拆分 + 分面板 + 多 section"的面板数上限 12 与 100 并存**（LNK-006 和 PRJ-125）：契约 LNK-C-09 只测 12 的一条，100 的由 PRJ-C-07 测；两者怎么合并写进规格没有明说。
