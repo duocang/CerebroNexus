@@ -181,10 +181,11 @@ spatial_projection_coexpression_columns <- function(
 ## `spatial_grid_geometry_min` cells that streams (spatial_grid_stream_split())
 ## takes each whole, unrotated section's positions from its file
 ## (viewerSpatialGeometryAsset()), which the browser fetches and keeps, so
-## neither R nor the websocket carries them. Smaller grids, the Allen atlas's
-## frame of up to `spatial_grid_frame_budget` cells included, send them in the
-## frame. A section with a background image without bounds keeps its positions
-## in the frame, where they place the image. Once the browser could not read
+## neither R nor the websocket carries them: the Allen atlas with all its
+## sections chosen (3.9 million cells). Smaller grids send them in the frame,
+## the Allen atlas's frame cut to `spatial_grid_frame_budget` cells for a few
+## chosen sections included. A section with a background image without bounds
+## keeps its positions in the frame, where they place the image. Once the browser could not read
 ## such a file, the session's grids send their positions again.
 spatial_grid_geometry_files <- function(plot_parameters, cells, rotation_of) {
   none <- function(section, rows) NULL

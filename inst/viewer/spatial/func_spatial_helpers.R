@@ -1618,8 +1618,8 @@ spatial_grid_frame_budget <- 1e6
 ## the Viewer Pack files (spatial_grid_geometry_files()). A frame is cut to
 ## `spatial_grid_frame_budget` cells unless the chosen sections alone hold
 ## more, so the files serve only such frames; smaller streaming grids send
-## their positions in the frame. Lowering it needs the files' fetch timed
-## against the frame in a browser on a real GPU.
+## their positions in the frame. At 4e5 the EAE grid (592,421 cells) took 52
+## files, three times the bytes, and drew no sooner on a real GPU.
 spatial_grid_geometry_min <- 1e6
 spatial_grid_frame_sections <- function(
   all,
