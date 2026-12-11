@@ -304,7 +304,7 @@
   - 产物：`w$add_table()`、`w$add_gene_lists()`；拒绝含 R6 对象、环境、闭包的内容（两个例外除外）
   - 验收：规格第 4.11 节表里的每个 `kind` 往返一致
 
-- [ ] **F-19 读取器句柄**（M）
+- [x] **F-19 读取器句柄**（M）— 合并于 `d9607019c`；10 个测试；100 万细胞数据集 7 次打开 0 至 1 ms、一次 66 ms（GC），预算 100 ms；开发期函数叫 cnx_open_dataset()（旧 readCerebro 还在读 .crb），REL-05 改名；helper-cnx.R 的 cnx_test_dataset() 一并提交（F-23 用）
   - 规格：第 5.2 节
   - 依赖：F-04、F-05、F-10、F-11、F-18
   - 产物：`R/cnx_reader.R`：`readCerebro()` 和句柄的全部方法；小东西的缓存
