@@ -620,7 +620,7 @@ w$abort()                     # 删除临时目录
 ### 5.2 读取器
 
 ```r
-ds <- readCerebro(path)        # 目录或 .cnx.tar；只读清单，毫秒级
+ds <- readCerebro(path)        # 目录或 .cnx.tar；只读清单，毫秒级。开发期间叫 cnx_open_dataset()，包里旧的 readCerebro() 还在读 .crb，REL-05 改名
 ds$fingerprint; ds$manifest; ds$n_cells; ds$pages
 ds$cell_names()
 ds$meta_names(kind = NULL); ds$meta(name, rows = NULL); ds$meta_table(names, rows = NULL)
@@ -631,14 +631,17 @@ ds$expression_mean(genes, rows = NULL, expr = NULL)
 ds$group_stats(group, what = c("mean", "pct"), expr = NULL)
 ds$table(kind, key = NULL); ds$tables()
 ds$section_names(); ds$section(name)
-ds$resource_path(res)          # 给数据服务用，返回绝对路径
+ds$read(res, rows = NULL)      # 任何清单里列出的资源：数组、packed、文本、JSON、qs2
+ds$resource_path(res)          # 给数据服务用，返回绝对路径；路径不合规或文件不在则报错
 ```
 
 规则：
 
 - 句柄只读，不持有表达矩阵。小的东西（清单、基因名、基因索引）读一次后缓存在句柄里。
 - `rows` 一律是 0 起的行号整数向量，不接受细胞名。需要按名字找行号时用 `ds$rows_of(names)`。
-- 读取器不做任何"没有就回退"的事：清单里没有的东西，调用即报错。
+- 读取器不做任何"没有就回退"的事：清单里没有的东西，调用即报错（`cnx_missing_entry`、`cnx_no_expression`）。
+- 返回值：`meta()` 的分类列是 `factor`（levels 按清单顺序，缺失 level `N/A` 保持为一个 level）、数值列是数值向量（缺失为 `NA`）；`projection()` 是 n×维数的矩阵，列名是轴标题；`section()` 是 `{id, name, n, expr_id, point_size, presets, entry, rows, xy}`；`tables()` 是 `{id, kind, key, status, n_rows}` 的表，`key` 写成 `字段=值,…`。
+- 实测（WSL）：100 万细胞、含 7 列元数据、2 个投影、表达和表的数据集，清单 9 KB，`cnx_open_dataset()` 7 次耗时 0 至 1 毫秒，一次 66 毫秒（垃圾回收），都在 100 毫秒预算内；首次 `cell_names()` 545 毫秒，`meta("cluster")` 27 毫秒，`projection()` 44 毫秒。
 - 表达的读取约定（F-10，`R/cnx_expr_read.R`）：`expression(genes, rows, form)` 返回**基因×细胞**（与源矩阵同向），行按 `genes` 给的顺序（可重复），列按 `rows` 给的顺序（`rows` 为空则是文件里的全部细胞）；`rows` 必须不重复。`expression_mean(genes, rows)` 返回每个细胞（或每个 `rows`）的基因均值，是一个长度等于细胞数的向量，一次只解一个基因加进去，不展开成基因×细胞的矩阵；重复的基因按重复次数计权。`gene_stats()` 返回 `gene`、`nnz`、`max`、`mean` 四列。`group_stats(group, what)` 返回带基因名和 level 名的基因×level 矩阵；该分组列在写表达时没有算过统计就报错（`cnx_missing_stats`），要用的话由派生量（第 9.3 节）读表达块算。读一个块只解压到所需的最后一条记录为止；块比索引说的短报 `cnx_corrupt`，块不存在报 `cnx_missing_file`。
 
 ### 5.3 其他公开函数

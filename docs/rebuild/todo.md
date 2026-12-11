@@ -1148,7 +1148,7 @@
 - [ ] **REL-05 公开接口整理**（M）
   - 规格：附录 B
   - 依赖：REL-04
-  - 产物：`NAMESPACE`、roxygen 文档、`launchCerebro()` 与 `createShinyApp()` 的参数表（按 S-05 的结论）；`DESCRIPTION` 的依赖整理（`rhdf5`、`HDF5Array` 只在读 h5ad 时需要）
+  - 产物：`NAMESPACE`、roxygen 文档、`launchCerebro()` 与 `createShinyApp()` 的参数表（按 S-05 的结论）；把 `cnx_open_dataset()` 改名为 `readCerebro()`（旧函数在 REL-04 已删）；`DESCRIPTION` 的依赖整理（`rhdf5`、`HDF5Array` 只在读 h5ad 时需要）
   - 验收：附录 B 的每一行都已落实
 
 - [ ] **REL-06 文档与发布说明**（M）
