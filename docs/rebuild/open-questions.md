@@ -49,3 +49,35 @@
 - Enriched pathways 的 Info 文案与代码不一致（GSVA 列的隐藏）。
 - 附加材料的公式中性化（`=`、`+`、`-`、`@` 开头加 `'`）旧实现只对外部表做，新实现对所有可下载表做。
 - Trekker 页的"向量场"：旧实现里没有对应物，只有 UMAP 到空间的过渡动画。T-04 按后者实现。
+
+## Q-005 样本数据集里 section 的表达矩阵是否与主矩阵不一致（2026-12-11，S-15 (1)）
+
+结论：**没有这种情况。** 对 `datasets.md` 里 12 套数据集读到的每个源对象，全部细胞只有一个表达矩阵，section 只是细胞的一个分组（行号区间），没有哪个 section 带自己的矩阵或自己的基因集：
+
+- h5ad（`1m`、`ren`、`tcell`、`allen`、`eae`、`ms`、`visium-dlpfc`）：一个 `X`，形状 = 细胞数 × 基因数；`eae`、`ms`、`visium-dlpfc` 另有 `layers`（`raw`、`normalized`、`scaled`、`transformed`、`counts`），形状与 `X` 相同，是同一批细胞的不同处理，不是 section 专属。
+- Seurat（`cosmx`、`xenium-prime`、`visium-prostate`）和 SpatialExperiment（`visium-breast`）：一个默认 assay，所有 section 共用。**唯一的多 assay 例子是 `xenium-prime`**：除默认的 `Xenium`（5,006 个特征）外还有 4 个对照 assay（`BlankCodeword`、`ControlCodeword`、`ControlProbe`、`GenomicControl`）。它们是同一批细胞的另一类特征，不属于某个 section。引擎默认只取配方里选的 assay（`expression.assay`），对照 assay 不进暂存数据集的表达矩阵。
+- `visium-mouse_brain`（SpatialData 4 个 Visium 切片）由 `readSpatialDataAsSCE()` 合并成一个 SCE；`tables/table/X` 是一个 12,164 × 32,285 的 CSR。
+
+对规格第 4.6、4.8 节的影响：无需为"section 专属矩阵"设计资源；表达矩阵全数据集一份，按行号取子集（现有设计成立）。如果将来遇到每个 section 基因面板不同的合并数据，那是源适配器合并（取并集、缺的记 0）的问题，不是格式的问题。
+
+## Q-006 当前分支之外尚未并入的 Viewer 与 Builder 功能（2026-12-11，S-15 (2)）
+
+基线 `cc06cf5e8` 是 `perf/spatial-dataset-switch`，比 `mihem/master`（8.5.18）多 70 个提交。除此之外，下列分支上有基线没有的功能。**功能清单（S-03、S-04、S-05、S-19）一律以基线为准，下列都不在清单里**；要不要纳入由项目所有者定。
+
+| 分支 | 提交数 | 内容 | 与规格的关系 |
+|---|---:|---|---|
+| `8.7.0` | 3 | 金字塔 OME-TIFF 作为分块的空间背景（Viewer）；Builder 能按本机路径挂 OME-TIFF | **与规格决定 15（不做瓦片和多通道图像）冲突**；决定 15 的理由"现状没有这些功能"对基线成立 |
+| `8.8.0`（含 8.7.0） | 24 | Viv 相关：Z/T 轴、概览、拆分、轮廓；剪切配准；一个参考属于一个 section 的某个区域（CosMx fov）；远程图像在后台进程里读取 | 同上；其中"区域参考"和"剪切配准"是空间对齐的能力 |
+| `feat/builder-region-subset`（`backup/region-subset-merge-1211`） | 5–6 | Builder：只保留空间 section 里画出的一个区域 | Builder 新能力；规格第 3.2 节"不给 Builder 增加新的数据处理能力" |
+| `origin/feat/viewer-ui-refresh` | 15 | Viewer 界面刷新：Cmd+K 页面与基因面板、手机布局、淡入淡出等 | 页面形态，不是能力（第 3.3 节）；只有 Cmd+K 是新能力 |
+| `feat/spatial-object-readers`、`tmp/visium-857-rebased`、`origin/feat/visium-image-frame` | 13–18 | Visium/Seurat/SPE 读取器按官方方法读、按缩放系数放置 Visium 图、Seurat fov 的朝向 | 源适配器相关；E-02 至 E-05 的参考，但不是新能力 |
+| `ahuiting/issue-281`（`pr305-review`） | 3 | 组织图按标定放置并跨导入保留 | 空间对齐 |
+| `wip/bg-editor` | 3 | Spatial 与 Linked views 共用背景图编辑器 | 页面形态 |
+| `fix/spatial-legend-unique-cells`（worktree `legend-unique-cells`） | 1 | 一个细胞属于多个 section 时 Spatial 图例只计一次 | **缺陷修复**，已写成契约线索：S-16 要把"图例计数按细胞去重"列为契约 |
+| `paper/hla-tcr-reproducible-cases`、`paper/builder-publication-evaluation` | 20、5 | 论文复现与测试 | 与产品功能无关 |
+| `feat/large-demo-inputs`、`origin/tmp/应急`、`archive/*`、`backup/*` | — | 演示数据脚本、历史性能工作、备份 | 与功能清单无关 |
+
+建议：
+1. 只有 `8.7.0`/`8.8.0` 与规格冲突。若所有者要把"瓦片和多通道图像"放进 9.0.0，需要改决定 15 并新开 M 里程碑；**默认不纳入**。
+2. `fix/spatial-legend-unique-cells` 的行为直接放进 S-16（见 SPT 契约）。
+3. 区域子集（`builder-region-subset`）若要纳入，需要在 S-19 的清单里补能力并扩 `spatial` 配方；**默认不纳入**。
