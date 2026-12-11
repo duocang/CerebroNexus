@@ -273,7 +273,7 @@
   - 产物：`bounds.bin`、`mol.bin` 的写入和读取
   - 验收：往返一致；截断标记正确
 
-- [ ] **F-14 轨迹**（M）
+- [x] **F-14 轨迹**（M）— 合并于 `b2b743510`；9 个测试（含 7 种方法往返）；字段写回规格 4.9；边的名字和权重不存
   - 规格：第 4.9 节
   - 依赖：F-03
   - 参考：`R/h5ad_trajectory.R:4-114`、`R/extractMonocleTrajectory.R`、`R/viewer_pack.R:515-714`
