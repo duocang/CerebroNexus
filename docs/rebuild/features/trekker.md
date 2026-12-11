@@ -33,5 +33,5 @@
 ## 给规格的反馈
 
 - **洞察区的文案里有写死的演示内容**：`trekkerProvenance()` 里"Pipeline version: missing (metric absent)""Coordinate source: Location CSV (canonical)""Coordinate unit: µm (per manual; not declared in file)""Histology image: none (not provided in bundle)"以及 `trekkerSalvageFlag()` 里"The label must be `vendor_confidently_positioned`"都是固定字符串，不随数据集变化；`trekkerRangeFlag()` 把"2+ 位置比例是否超过 20%"写成"The vendor's own demo crosses the vendor's own reference line"。这是为某个演示数据写的。新实现要全部数据驱动：QC 字段里有什么就显示什么，没有的显示"未提供"，不写死来源。F-17 要把 QC 记录的字段集定下来（现状至少 `total_nuclei`、`pct_in_lib`、`in_lib`、`pct_valid_sb`、`pct_positioned`、`positioned`、`pct_conf`、`conf`、`pct_2plus`、`n_0`、`n_1`、`n_2`、`n_3`、`n_4p`、`o_1`、`salv_2`、`salv_3`、`assay`、`sample_id`、`tile_id`、`eps`、`min_sb`）。
-- 规格 4.9 说 Trekker 存"点集、第二套坐标（UMAP）、向量场数组、分类列、图片"。**旧实现没有向量场**：Trekker 页没有任何向量场显示（grep `vector`/`field` 只找到"字段"= 连续着色字段）。TODO 的 T-04 也写了"向量场"，需要核对：是不是把 `fields` 误当成了向量场，还是要新增功能？按"需要的功能不在功能清单里：不做，记到 open-questions"的规则，我在这里记下，建议 T-04 去掉向量场，除非项目所有者要求。
+- 规格 4.9 和 T-04 写 Trekker 有"向量场数组"。旧实现里没有任何向量场的显示或数据：grep 旧 Viewer 和 Trekker 相关 R 代码没有 vector field、quiver 之类的功能。唯一与"向量"相近的是 TRK-004 的过渡视图——每个核从 UMAP 位置到物理位置的位移，由已有的两套坐标（`ux,uy` 与 `x,y`）逐点插值得到，不需要额外的数组。建议 F-17 不存向量场，T-04 去掉这个词；若规格作者另有所指，请明确它的使用方并补进本清单。
 - TRK-012 的元数据行在旧实现里是点击后经 R 取一行，新格式应由浏览器从 `meta/` 取（9.0.0 的"行号对齐"保证了这点）；因此检查器不需要 R。
