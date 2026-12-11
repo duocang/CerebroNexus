@@ -77,11 +77,12 @@ observe(
     req(length(spatial_names) > 0L)
 
     defaults <- current_spatial_scatter_defaults()
+    ## A switch counts until the new data set's controls are published (the end
+    ## of this observer): a run stopped on the way (a req() below) leaves it to
+    ## the next run, which would otherwise wait on the old data set's emptied
+    ## Sections field.
     current_dataset <- viewer_current_dataset_key()
     dataset_changed <- !identical(current_dataset, spatial_controls_dataset)
-    if (dataset_changed) {
-      spatial_controls_dataset <<- current_dataset
-    }
     ## The Sections field: one section is the single view, several the grid.
     chosen <- spatial_projection_chosen_sections(input, spatial_names)
     if (
@@ -207,6 +208,7 @@ observe(
       ))
     )
     viewerPublishChanged(spatial_projection_controls, controls)
+    spatial_controls_dataset <<- current_dataset
   },
   priority = 1000
 )
