@@ -430,9 +430,9 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 - 图片用 R 的 native 光栅（每像素一个整数）处理，内存是普通数值数组的四分之一；PNG 的 alpha 通道保留，JPEG 重新编码质量 0.9。同一个 section 里图片的 `label` 不能重复，`id` 在 section 内从 `000` 起。
 - 缩小的层用 `png` 或 `jpeg` 包生成（两者在 Suggests 里），格式与原图相同。
 
-**边界** `bounds.bin`：三个数组首尾相接：每个多边形所属细胞的行号（u32）、每个多边形的顶点起止（u32，长度为多边形数加 1）、顶点坐标（f32，逐点交错）。数组长度写在清单里。
+**边界** `bounds.bin`：`packed` 资源，三个数组首尾相接：`cell`（每个多边形所属细胞的行号，u32，0 起）、`start`（每个多边形的顶点起止，u32，长度为多边形数加 1）、`xy`（顶点坐标，f32，逐点交错）。清单里 `boundaries` 是 `{res, n_polygons, n_vertices}`，没有边界时为 `null`。写入器收到的是 `cell`（名字或 1 起行号）、`x`、`y`、可选 `part` 的数据框：多边形按（细胞行号, 细胞内的片段出现顺序）排序，每个多边形内顶点保持给定的顺序；顶点少于 3 个的多边形丢掉，个数记进 `build.json` 的 `boundaries_dropped`；坐标和 section 一样受 `y_axis` 影响；属于不在该 section 里的细胞报错。
 
-**分子点** `mol.bin`：基因编码（u32）加坐标（f32 交错），按基因编码排序；基因字典和"是否被截断"写在清单里。上限沿用现状的每 section 200,000 个。
+**分子点** `mol.bin`：`packed` 资源：`gene`（基因编码，u32，按编码升序）、`start`（每个基因在上面数组里的起点，u32，长度为基因数加 1）、`xy`（坐标，f32 交错）。基因字典是同目录的 `mol.genes.txt.gz`（每行一个，按字节序排）。清单里 `molecules` 是 `{res, genes, n, total_count, truncated}`。上限沿用现状的每 section 200,000 个：超过时在表里均匀取 `round(seq(1, n, length.out = 200000))` 位置的点，`truncated` 为真；调用方已经自己抽过样时可以传 `list(data = , total_count = )` 说明原来有多少。同基因内保持原来的先后顺序。
 
 ### 4.9 专科数据
 
