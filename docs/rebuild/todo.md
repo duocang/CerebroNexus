@@ -374,7 +374,7 @@
   - 参考：`R/exportFromSCE.R:121`、`R/convertSCEToCerebro.R:467`（附加模态）
   - 验收：与数值参考一致；多模态的特征行按 `<模态>:<特征>` 命名
 
-- [x] **E-04 h5ad、h5mu 适配器**（L） `HASH` — `R/eng_source_h5ad.R`；打开+元数据+降维 1m 1.9 s（只读 obs 和 var 1.5 s），allen 7.6 s，ms 6.7 s，eae 8.9 s；1m 的 R 堆峰值 1.2 GB（矩阵 26 亿个值）；与 visium-dlpfc 数值参考一致；`.deferred_facts`；记录见 `measure-source-open.md`；rhdf5 只在 Windows R 里有，那里验证
+- [x] **E-04 h5ad、h5mu 适配器**（L） `7fad17ac9` — `R/eng_source_h5ad.R`；打开+元数据+降维 1m 1.9 s（只读 obs 和 var 1.5 s），allen 7.6 s，ms 6.7 s，eae 8.9 s；1m 的 R 堆峰值 1.2 GB（矩阵 26 亿个值）；与 visium-dlpfc 数值参考一致；`.deferred_facts`；记录见 `measure-source-open.md`；rhdf5 只在 Windows R 里有，那里验证
   - 规格：第 6.8 节、决定 19
   - 依赖：E-03、F-07
   - 参考：`R/h5ad.R:862,1010-1045`、`R/h5ad_stream.R`、`R/convertH5adToCerebro.R:109`、`inst/builder/io.R:1926-1946`（现状在这里转成 Seurat，新设计不转）
