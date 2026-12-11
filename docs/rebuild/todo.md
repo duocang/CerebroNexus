@@ -362,7 +362,7 @@
   - 产物：`inst/cnx/recipe.schema.json`；`R/eng_recipe.R`：读、写（键的顺序固定，同一配方写出的字节相同）、版本检查、`eng_recipe_edit(recipe, path, value)`（纯函数，返回新配方）、空配方和单数据集配方的生成
   - 验收：S-06、S-19 列出的每个配置项都能在配方里表达；读到其他版本报错；Schema 里没有密码字段；配方里不出现从源数据推出来的信息（细胞数、列的取值）
 
-- [x] **E-02 源适配器接口与 Seurat 适配器**（L） `HASH` — `R/eng_source.R`、`R/eng_source_seurat.R`；`helper-reference.R`（数值参考的校验函数，后续适配器共用）；与 visium-prostate、xenium-prime 的数值参考一致（元数据、投影、20 个基因的表达、section 的坐标和细胞名）；probe 不打开对象；Seurat 只在 Windows R 里有，所以在那里验证
+- [x] **E-02 源适配器接口与 Seurat 适配器**（L） `d30d5df5d` — `R/eng_source.R`、`R/eng_source_seurat.R`；`helper-reference.R`（数值参考的校验函数，后续适配器共用）；与 visium-prostate、xenium-prime 的数值参考一致（元数据、投影、20 个基因的表达、section 的坐标和细胞名）；probe 不打开对象；Seurat 只在 Windows R 里有，所以在那里验证
   - 规格：第 6.8 节
   - 依赖：F-04、F-05
   - 参考：`R/seurat_utils.R`、`R/export_builders.R`、`R/exportFromSeurat.R:874`、`inst/builder/io.R`（文件格式识别）
