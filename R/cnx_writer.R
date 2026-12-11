@@ -22,7 +22,7 @@
 #' @return A writer: an environment with the methods `dataset()`, `note()`,
 #'   `add_meta()`, `set_groups()`, `add_projection()`, `write_expression()`, `add_section()`,
 #'   `set_spatial()`, `add_trajectory()`, `add_table()`,
-#'   `add_gene_lists()`, `add_immune()`,
+#'   `add_gene_lists()`, `add_immune()`, `add_hla()`,
 #'   `finalize()` and `abort()`, and the `add_*()` methods of the content
 #'   types.
 #' @export
@@ -77,6 +77,7 @@ cnxWriter <- function(path, cell_names, overwrite = FALSE, fragment = FALSE) {
   w$add_trajectory <- cnx_w_add_trajectory(st)
   w$add_table <- cnx_w_add_table(st)
   w$add_immune <- cnx_w_add_immune(st)
+  w$add_hla <- cnx_w_add_hla(st)
   w$add_gene_lists <- cnx_w_add_gene_lists(st)
   w$finalize <- cnx_w_finalize(st)
   w$abort <- cnx_w_abort(st)
