@@ -322,7 +322,7 @@
   - 产物：`R/cnx_tar.R`：`packCerebro()`、`unpackCerebro()`；`readCerebro()` 接受 tar 并解到按指纹命名的缓存目录
   - 验收：打包再解包后 `full` 级校验通过；第二次打开同一个 tar 不再解包
 
-- [x] **F-22 清单的 JSON Schema**（M）
+- [x] **F-22 清单的 JSON Schema**（M）— 合并于 `6f40ad280`；写入器发布前用它检查每份清单（270 个 cnx 测试、1455 个断言全过），`validateCerebro()` 报类别 `schema`；检查器自带（环境里没有 jsonvalidate）；顺带修了 4 处写入器与规格不符（单样本 HLA filters 写成字符串、dataset() 缺省键、Trekker 示例 class、by_type 形状）
   - 依赖：F-04、F-05、F-06、F-11
   - 产物：`inst/cnx/manifest.schema.json`；写入器的测试用它校验每个产出的清单；随 F-14 至 F-18 逐步补全
   - 验收：所有测试产出的清单通过 Schema；Schema 里没有"任意附加字段"
