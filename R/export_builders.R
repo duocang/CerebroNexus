@@ -126,12 +126,14 @@
 ## exact duplicate of `cell_barcode` or a massive per-cell string blob (e.g.,
 ## serialized polygon coordinates `x_exterior`/`y_exterior`) bloat `.crb` files
 ## and trigger multi-second CHARSXP deserialization + GC stalls on load.
+## `uniq`: the unique values of a character `values`, when already known.
 .exportShouldSkipExtraMetaColumn <- function(
   values,
   cells,
   min_cells = 1000L,
   max_bytes = 16 * 1024^2,
-  max_unique = 2000L
+  max_unique = 2000L,
+  uniq = NULL
 ) {
   n_cells <- length(cells)
   if (n_cells < min_cells || !(is.character(values) || is.factor(values))) {
@@ -157,7 +159,7 @@
     n_uniq <- if (is.factor(values)) {
       nlevels(values)
     } else {
-      length(unique(values))
+      length(uniq %||% unique(values))
     }
     if (n_uniq > max(as.integer(max_unique), as.integer(n_cells * 0.1))) {
       return("oversized high-cardinality string column")
@@ -175,17 +177,19 @@
   values,
   n_cells,
   min_cells = 1000L,
-  max_unique = 2000L
+  max_unique = 2000L,
+  uniq = NULL
 ) {
   if (n_cells < min_cells || !is.character(values)) {
     return(values)
   }
-  uniq <- unique(values)
+  uniq <- uniq %||% unique(values)
   if (
     length(uniq) <= min(as.integer(max_unique), as.integer(n_cells * 0.1)) &&
       !("" %in% uniq)
   ) {
-    return(factor(values))
+    ## The levels factor() would sort from its own unique() of the column.
+    return(factor(values, levels = sort(uniq)))
   }
   values
 }
@@ -236,14 +240,20 @@
     skipped <- character()
     for (column in other) {
       values <- meta[[column]]
-      reason <- .exportShouldSkipExtraMetaColumn(values, cells)
+      ## Both helpers look at the distinct values of a large text column:
+      ## found once (0.1 to 0.2 s each for the Allen atlas's 3.9M cells).
+      uniq <- if (is.character(values) && length(cells) >= 1000L) {
+        unique(values)
+      }
+      reason <- .exportShouldSkipExtraMetaColumn(values, cells, uniq = uniq)
       if (!is.null(reason)) {
         skipped <- c(skipped, paste0(column, " (", reason, ")"))
         next
       }
       meta_data[[column]] <- .exportCompactExtraMetaColumn(
         values,
-        length(cells)
+        length(cells),
+        uniq = uniq
       )
     }
     if (length(skipped)) {
