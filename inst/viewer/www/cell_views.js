@@ -14310,7 +14310,7 @@
   function stashSingleState() {
     var view = singleActive && singleView(singleActive);
     if (!view) return;
-    view.selection = selectedCellIds();
+    stashSelection(view);
     var group = catOf(singleSpaceModes[singleLeadId()]);
     view.hiddenGroups = group ? Array.from(hidden).map(function (index) {
       return group.levels[index];
@@ -14585,14 +14585,10 @@
     });
     // A restored selection may name cells this view does not draw (a trajectory
     // holds only some of the data set's cells): the report says how many it kept.
-    var restoreReport = null;
-    if (Array.isArray(payload.selection) && payload.selection.length) {
-      var cells = singleIndex(), restored = new Set();
-      payload.selection.forEach(function (cell) {
-        var at = cells.get(String(cell)); if (at != null) restored.add(at);
-      });
-      sel = restored.size ? restored : null;
-      restoreReport = { requested: payload.selection.length, restored: restored.size };
+    var restoreReport = null, kept = restoreSelection(payload);
+    if (kept) {
+      sel = kept.sel.size ? kept.sel : null;
+      restoreReport = { requested: kept.requested, restored: kept.sel.size };
     }
     // A reused surface keeps its panels, but the restored lenses may carry a
     // Focus state of their own: the toggle follows it either way.
@@ -14938,7 +14934,8 @@
 
   function clearSingleSelection(id) {
     var view = registerSingle(id); if (!view) return;
-    view.selection = []; view.lenses = (view.lenses || []).map(function (lens) {
+    view.selection = []; view.selectionRows = null;
+    view.lenses = (view.lenses || []).map(function (lens) {
       return Object.assign({}, lens, { lassoData: null });
     });
     if (singleActive === id) clearSelection();
@@ -15143,6 +15140,7 @@
     var viewport = view.zoomed === false ? null : view.viewport;
     var panel = selection.geometry && Number(selection.geometry.panel) || 0;
     target.selection = (selection.cells || []).map(String);
+    target.selectionRows = null;
     target.hiddenGroups = (view.hidden_groups || []).map(String);
     target.mode = view.mode || 'lasso';
     target.lenses = [];
@@ -16167,6 +16165,45 @@
       sel.forEach(function (index) { out.push(D.cells[index]); });
     }
     return out;
+  }
+  // The selection a view keeps while another page is shown: its cell names,
+  // or, while a grid's names are still placeholders (''), its canonical rows.
+  function stashSelection(view) {
+    var names = selectedCellIds(), rows = D && D.rows;
+    var pending = names.some(function (name) { return name === ''; });
+    if (pending && rows && (rows === 'all' || rows.length === D.n)) {
+      view.selection = [];
+      view.selectionRows = Array.from(sel, function (index) {
+        return rows === 'all' ? index : rows[index];
+      });
+    } else {
+      view.selection = names;
+      view.selectionRows = null;
+    }
+  }
+  // The cells of the current frame a kept selection names (stashSelection()),
+  // and how many it asked for, or null without one.
+  function restoreSelection(payload) {
+    var rows = payload.selectionRows, wanted = rows && rows.length ? rows : null;
+    var restored = new Set();
+    if (wanted) {
+      var at = null;
+      if (D.rows !== 'all') {
+        at = new Map();
+        for (var i = 0; D.rows && i < D.rows.length; i++) at.set(D.rows[i], i);
+      }
+      wanted.forEach(function (row) {
+        var index = at ? at.get(row) : (row >= 0 && row < D.n ? row : null);
+        if (index != null) restored.add(index);
+      });
+    } else if (Array.isArray(payload.selection) && payload.selection.length) {
+      wanted = payload.selection;
+      var cells = singleIndex();
+      wanted.forEach(function (cell) {
+        var index = cells.get(String(cell)); if (index != null) restored.add(index);
+      });
+    }
+    return wanted ? { sel: restored, requested: wanted.length } : null;
   }
 
   function selectedCellIndices() {

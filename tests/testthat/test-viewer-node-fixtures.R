@@ -127,6 +127,14 @@ test_that("a deferred grid picture is asked for before the panel's point size is
   )
 })
 
+test_that("a selection made before a grid's cell names arrive is kept by row", {
+  expect_node_fixture(
+    "selection-stash-pending-names.js",
+    viewer_test_path("www", "cell_views.js"),
+    pass = "PASS a selection made before the cell names arrive is kept by row"
+  )
+})
+
 test_that("a page whose WebGPU gave no adapter says so", {
   expect_node_fixture(
     "webgpu-adapter-missing.js",
