@@ -549,7 +549,8 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 
 - `<名字>.cnx.tar`：同一个目录的**不压缩** tar 包，内容逐字节相同。用 R 自带的 `utils::tar` / `utils::untar`。
 - 用途：拷贝、分发、Load data 页上传。
-- Viewer 打开时解到缓存目录（以指纹命名，已存在就不再解），之后与目录无异。
+- Viewer 打开时解到缓存目录（以指纹命名，已存在就不再解），之后与目录无异。缓存目录是选项 `cerebro.cnx_cache`，默认 `tools::R_user_dir("CerebroNexus", "cache")/cnx`；指纹由 tar 里 `manifest.json` 的 MD5 得到，所以内容相同的两个 tar 解到同一个目录。解包先解到同目录下的临时目录，再改名，两个进程同时解不会互相破坏。
+- tar 里的路径就是资源路径（没有外层目录），只有文件、按路径排序；`packCerebro()` 不覆盖已有文件，`unpackCerebro()` 不解到已存在的目录。解包前检查每个条目：绝对路径、盘符、`..`、反斜杠一律拒绝（`cnx_bad_tar`），没有 `manifest.json` 的不是数据集。用 `utils::tar(tar = "internal")`，不依赖系统的 tar 程序。
 
 ### 4.13 校验
 

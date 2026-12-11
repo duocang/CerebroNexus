@@ -320,20 +320,3 @@ print.cnx_dataset <- function(x, ...) {
   )
   invisible(x)
 }
-
-# The directory a path stands for. A directory is used as it is.
-cnx_resolve_dataset <- function(path) {
-  if (!is.character(path) || length(path) != 1L || is.na(path)) {
-    cnx_abort("`path` must be one path", class = "cnx_bad_path")
-  }
-  if (!dir.exists(path)) {
-    cnx_abort(
-      sprintf(
-        "%s is not a directory (packed data sets come with packCerebro)",
-        path
-      ),
-      class = "cnx_not_a_dataset"
-    )
-  }
-  normalizePath(path, winslash = "/", mustWork = TRUE)
-}
