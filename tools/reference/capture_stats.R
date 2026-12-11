@@ -293,7 +293,10 @@ page_data_info <- function(cb) {
 # the cell selection (it works on samples), so only "all" is recorded, plus a
 # "subset" of the same statistics on the fixed 1,000-cell selection.
 immune_stats <- function(ir) {
-  ir <- ir[lengths(lapply(ir, nrow)) > 0L]
+  ir <- ir[vapply(ir, nrow, 1L) > 0L]
+  if (!length(ir)) {
+    return(data.frame(sample = character(), n_cells = integer()))
+  }
   per <- lapply(names(ir), function(nm) {
     d <- ir[[nm]]
     aa <- d$CTaa[!is.na(d$CTaa) & d$CTaa != "NA"]
@@ -325,7 +328,7 @@ page_immune <- function(cb) {
   keep_cells <- cells[fixed_subset(length(cells))]
   restrict <- function(x) {
     out <- lapply(x, function(d) d[d$barcode %in% keep_cells, , drop = FALSE])
-    out[lengths(lapply(out, nrow)) > 0L]
+    out[vapply(out, nrow, 1L) > 0L]
   }
   chains <- list(all = ir, subset = restrict(ir))
   res <- list(
@@ -500,6 +503,22 @@ main <- function() {
   write_page(out, "immune-repertoire", safely(page_immune(cb), "immune"))
   write_page(out, "data-info", safely(page_data_info(cb), "data info"))
   cat(sprintf("%s: %d files\n", out, length(list.files(out))))
+  # A page that failed is written as {"error": ...}; that must not pass as a
+  # reference, so the run fails (the files stay for inspection).
+  failed <- Filter(
+    function(p) {
+      any(grepl(
+        "\"error\"",
+        readLines(file.path(out, p), warn = FALSE),
+        fixed = TRUE
+      ))
+    },
+    list.files(out)
+  )
+  if (length(failed)) {
+    cat("FAILED pages:", failed, "\n", file = stderr())
+    quit(status = 1L)
+  }
 }
 
 if (
