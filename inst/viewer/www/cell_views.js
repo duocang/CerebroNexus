@@ -11236,7 +11236,9 @@
       singleIndexMap = null;
       // A Details card opened before the names came asked for nothing.
       if (singleActive === id && cardOpen()) requestCardMetadata();
-    }).catch(function () {
+    }, function () {
+      // Only the download itself: a fault in the code above must not turn the
+      // session's cell-name file off (cellNamesResourceFailed()).
       if (!current()) return;
       cellNamesResourceFailed(id, resource);
     });

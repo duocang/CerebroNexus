@@ -46,5 +46,17 @@ function recolour(view) { view.data = Object.assign({}, view.data, { color: [1, 
   pendingFetch.resolve({ names: ['a', 'b', 'c'] });
   await new Promise(setImmediate);
   assert.deepStrictEqual(views.v.data.selection_key, ['', '', '']);
+
+  // A fault while filling the names in is not a failed download: the session
+  // keeps its cell-name file, and the fault surfaces as it is.
+  var surfaced = [];
+  process.on('unhandledRejection', function (error) { surfaced.push(error.message); });
+  view = views.v = frame();
+  fetchDeferredFrameCellNames('v', view);
+  pendingFetch.resolve({ get names() { throw new Error('fault'); } });
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  assert.deepStrictEqual(failures, [['v', 'names']]);
+  assert.deepStrictEqual(surfaced, ['fault']);
   console.log('PASS deferred cell names reach a recoloured grid');
 })().catch(function (error) { console.error(error); process.exit(1); });
