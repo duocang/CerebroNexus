@@ -476,6 +476,26 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 
 写入器在写每个资源时同步算出字节数和 MD5，不得写完再读回来算。
 
+### 4.14 功能清单带来的补充（S-04、S-03，按"最少的状态"定）
+
+下列是功能清单发现、第 4 节没有位置的东西。字段名在 F-22 的 `manifest.schema.json` 里写死，与本节冲突时同步修改。
+
+| 内容 | 定法 |
+|---|---|
+| 样本列 | 清单顶层 `sample_column`（元数据列名，可无）。Data info、免疫组库配对散点、HLA 的分析单位映射都用它 |
+| 质控指标列 | `defaults.metrics`：`{nUMI, nGene, mito, ribo, ery}`，每项是元数据列名或无。Groups 页和 Trajectory 页不再写死列名或用正则找 |
+| 样本表 | `tables/` 里 `kind` 为 `samples` 的一张表，每个样本一行 |
+| 结果表的状态 | `tables/` 每项加可选 `status`：`ok`（默认）、`no_markers_found`、`no_pathways_found`、`no_gene_sets_enriched`。无结果时表为零行，页面按 `status` 显示说明文字 |
+| 最高表达基因的指标 | 每张表声明 `metric`（例如 `mean`、`pct`），页面据此写列名 |
+| 结果表的第一列 | 一律叫 `group`，分组变量名写在表的描述里（旧实现里是 `cluster` 或分组变量名，不一致） |
+| HLA 声明 | `hla.{lineage_column, tcr_selection, observation_unit}`：谱系列、TCR 选择方式（三个取值）、观察单位。页面可见条件是"有 TRA 或 TRB"，不要求 HLA 分型 |
+| 克隆扩增等级 | 5 档的边界和颜色是 `immune/` 的约定常量（写进 F-15 的格式文档），Clonal UMAP 与 Linked views 共用 |
+| 空间的 Sample 和 ROI 列 | `spatial.sections` 里显式声明哪一列是 sample、哪一列是 ROI，不再按列名猜 |
+| 基因编号转换参考 | 留在包里，不进 CNX |
+| Trekker 的 QC 与来源说明 | 由数据驱动，写在 `trekker/` 的元数据里，不写死 |
+
+免疫组库和 HLA 的统计与网络构建在 R 端现算（第 7 节）：这是设计，不是缺口。清单里标"需要 R"的条目就是这个范围。
+
 ---
 
 ## 5. CNX 读写库（R 接口）
@@ -698,6 +718,30 @@ cnxAssemble(path, fragments,
 - 配方有版本号。读到其他版本直接报错，没有迁移代码。
 - 配方的校验是一个纯函数：`(配方, 各数据集的暂存清单) → 问题列表`。每个问题有稳定的编号、级别（阻塞或提醒）、所属的数据集和字段。
 
+#### 6.5.1 配方字段的补充（S-06、S-19 的缺口，按"最少的状态"定）
+
+功能清单（`features/builder-input.md`、`features/builder-output.md`）里每条能力都标了配方路径；上面的示例没有的字段，按下表定。字段的类型和取值范围在 E-01 的 `recipe.schema.json` 里写死；下表与它冲突时以先改的为准并同步另一处。
+
+| 路径（`d.` = `datasets[i]`） | 定法 |
+|---|---|
+| `d.meta.palette`、`d.meta.colors`、`d.meta.rename`、`d.meta.keep` | 调色板名；level 颜色覆盖 `{列: {level: 颜色}}`；列改名 `{旧名: 新名}`；`keep` 为强制保留的列（旧的"保留元数据列"开关实际不起作用，不再提供，只保留 `exclude`；`keep` 仅在 S-19 确认有意义时再加） |
+| `d.meta.roles` | 固定键：`nUMI`、`nGene`、`cell_cycle`、`sample`。其余角色不设；线粒体、核糖体比例由 `analyses.percent_mt_ribo` 生成的列承担 |
+| `d.projections.{exclude, default, linked}` | `default` 同时是"初始显示"（不另设 `initial`）；`linked` 是 Linked views 首次打开的投影 |
+| `d.trajectories.{exclude, default}` | 轨迹单独一组，不并入 `projections` |
+| `d.content.sources` | 免疫组库、HLA 有多个来源可选时记用户的选择；旧 Review 阶段的"处置"（preserved、generated…）整体取消，输出栏的只读摘要由配方加暂存清单现算 |
+| `d.analyses.markers` | `{"mode": "none"｜"compute"｜"import", "file": 附件引用}`；`file` 仅 `import` 时有 |
+| `d.analyses.{percent_mt_ribo, most_expressed, pathways}` | 布尔 |
+| `d.expression.nomenclature` | 基因按名字还是编号 |
+| `d.spatial.{sections, images, transform, point, roi}` | `sections` 为要带入的 section 子集；`images` 为 `[{section, file, label, range, align}]`；`transform`、`point`、`roi` 的内部键由 B-13 与 F-11、F-12 一起定，写进 schema 时同步本表 |
+| `d.attachments.tables` / `.images` | `[{file, sheet, name}]` / `[{file, name}]` |
+| `d.appearance` | `{point_size, point_opacity, variable_to_compare}`，并在清单 `defaults` 里有对应项（第 4.5 节）。旧的"显示细胞百分比"随抽样显示一并取消：新 Viewer 把全部点交给 GPU（第 10 节），不抽样 |
+| `d.acknowledged` | `[{"code": "BI-C07", "fact": "<依据的事实的短字符串>"}]`；依据的事实变了，同一编号作为新问题重新出现 |
+| `output.kind` | `"app"` 或 `"datasets"` |
+| `output.max_upload_mb`、`output.login_timeout_minutes` | 前者仅 `upload_ui` 为真时有意义（封闭 App 固定不接受上传）；后者默认 15，范围 1 至 1440 |
+| 取消的旧项 | `display_mode`、`spatial_image_storage`（图片是资源，只有一种存法）、`cell_barcode` 保留名、Review 阶段每项内容的状态、免疫组库标签页开关（由暂存清单有什么推出） |
+
+校验级别的两处改判（旧为阻塞，新为提醒）：缺质控列（nUMI/nGene）、没有任何投影。特征名重复时第二个起加 `.1`、`.2` 并提醒；空特征名丢弃并提醒；Ensembl 版本后缀原样保留。
+
 ### 6.6 步骤、缓存与复用
 
 每个数据集的构建是下面这些步骤。每一步的结果是若干 CNX 资源，放在缓存里，以这一步的**输入键**命名。
@@ -749,7 +793,10 @@ cnxAssemble(path, fragments,
 只要数据集、不要 App 时，产物是 `<输出目录>/<名字>.cnx/`（多个数据集就是多个目录）。
 
 - 没有 `private-data/`、`spatial-assets/`、`extdata/`、`cerebro_config.rds`。
-- 现状把整份 Viewer 源码拷进 App（`R/createShinyApp.R:3320`）。新设计默认不拷贝，`app.R` 调用已安装的包；是否有必须拷贝的理由由 TODO 的 S-14 查清。
+- 现状把整份 Viewer 源码拷进 App（`R/createShinyApp.R:3320`）。S-14 的结论（`open-questions.md` Q-002）：拷贝是旧布局（运行时 `source()` 的脚本不在包命名空间里）加"目标主机不必装本包"的产品承诺的产物，没有任何提交说明"为什么不能调用已安装的包"，而这条承诺有至少七次缺陷的代价。**新 App 不自带 Viewer 代码**，`app.R` 只调用已安装的包的入口。
+  - `config.json` 记录出包时的包版本和 CNX 格式版本；`app.R` 启动时包版本低于它就报错，并说明要装哪个版本。
+  - 前提"目标主机能装本包"未测，由 S-12、A-02 验证。**后备做法**（仅当某托管环境不能装本包才启用，不预先实现）：App 目录里放本包的源码压缩包（纯 R 包，装它不需要编译器），`app.R` 首次启动时装进 App 内部的库。第 12.3 节"不得 `source()` 包内的 R 文件"不受影响。
+  - A-01 的验收因此是"在装了本包的干净 R 库里能启动，且生成目录里除 `app.R` 外没有 Viewer 源码"。
 - **输出位置记在配方里**，选一次即可。再次构建默认写到同一个位置。
 - **发布步骤**：在目标旁边的临时目录里组装好 → manifest 级校验 → 把现有的目标改名为 `<名字>.previous`（删除更早的 `.previous`）→ 把临时目录改名为目标。启动时如果发现目标不存在而 `.previous` 存在，说明上次在两次改名之间中断了，把 `.previous` 改回来。没有日志文件、控制目录和多阶段恢复状态机。
 - 输出位置被另一个正在运行的构建占用时（目标旁边有带进程号的临时目录且进程还活着），拒绝并说明。
@@ -874,8 +921,12 @@ Project 是一个目录：
 - 页面和会话需要本次启动的访问令牌（现有 `inst/builder/access.R` 的功能）。
 - 写出只发生在三个地方：用户选的输出位置、Project 目录、会话临时目录。路径规范化后必须在这三处之内；不跟随指向外面的符号链接。
 - 密码不落盘到配方和 Project；登录数据库和口令文件的权限按现状设置。
-- 发布前由界面进程对产物做 manifest 级校验（它直接看磁盘上的文件，不采信工作进程的报告）。公开演示模式下做 `full` 级校验。
-- 上传大小上限保留。
+- 发布前由界面进程对产物做 manifest 级校验（它直接看磁盘上的文件）。目的是发现写入不完整或文件损坏，不是防工作进程撒谎：旧实现里所有"父进程复核子进程"的机制出自一次整体导入，没有任何一次"复核抓到子进程错误"的记录，复核自己制造的缺陷倒有五次（S-21，`builder-trust.md`）。
+- 读取侧也有限制：服务器路径浏览默认只允许 `~` 之下（可配置根目录）；公开演示模式只允许示例数据。
+- 启动器默认只绑定 `127.0.0.1`，绑定其他地址要警告（访问令牌的防护以此为前提）。
+- 上传：本地不设上限，源文件按路径引用；公开演示模式不接受上传。公开演示模式的限制清单以 `builder-trust.md` 的 D1 至 D11 为验收清单。
+- 启动时清理进程已死的临时目录；发布名被符号链接占用时不跟随。登录凭据文件权限 0600，发布后的目录权限跟随 umask。
+- 构建报告不含本机绝对路径（E-25 的验收）。
 
 如果以后要把 Builder 作为多人共用、接受任意上传的托管服务，需要另行设计隔离，本规格不覆盖。
 
