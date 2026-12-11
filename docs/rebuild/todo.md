@@ -63,7 +63,7 @@
   - 产物：分支 `rebuild/main`；`docs/rebuild/baseline.md` 记录基线提交号、包版本、R 版本、依赖包版本
   - 验收：`rebuild/main` 上 `R CMD check` 与基线提交结果相同
 
-- [ ] **S-02 把规格和任务清单放进仓库**（S）
+- [x] **S-02 把规格和任务清单放进仓库**（S）— 完成于 `fdcbf5fdd`
   - 依赖：S-01
   - 产物：`docs/rebuild/spec.md`（规格）、`docs/rebuild/todo.md`（本文）、`docs/rebuild/open-questions.md`（空）；`.Rbuildignore` 加上 `docs/rebuild`、`srcts`、`tests/e2e`、`tools`
   - 验收：包的构建产物里不含这些目录
