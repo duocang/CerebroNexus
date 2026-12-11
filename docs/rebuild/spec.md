@@ -301,7 +301,7 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
   spatial/<sid>/mol.bin            分子点
   traj/<tid>/…                     轨迹：rows.u32、xy.f32、pseudotime.f32、state 编码、edges.f32
   immune/<rid>/…                   免疫：按细胞的稀疏列（rows.u32 加编码）
-  hla/…                            HLA 与 TCR motif 网络的点、边
+  hla/<cid>/…                      HLA 与 TCR motif 网络：graph.bin、members.bin、nodes.tsv.gz
   trekker/…                        Trekker 的点、向量场、图片
   tables/<id>.qs2                  只给 R 用的表
 ```
@@ -451,7 +451,7 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 | 轨迹（每个方法、每条） | 点集（降维坐标）加稀疏列 `pseudotime.f32`、`state` 编码；边集（起点、终点坐标和权重） |
 | 免疫组库 | 每个受体类型：稀疏列（四种克隆型定义下的克隆编号；克隆大小由浏览器数出，不存）；完整明细表进 `tables/` |
 | HLA 分型 | 表 |
-| TCR motif 网络 | 点集（点是 motif，不是细胞，自带坐标）加边集；节点属性表进 `tables/` |
+| TCR motif 网络 | 点是唯一的 CDR3（节点），自带布局坐标；边是 Hamming 距离 1 的两个 CDR3；点属性是文本表 `nodes.tsv.gz` |
 | Trekker | 点集（空间坐标）加第二套坐标（UMAP）、向量场数组、分类列；图片按 4.8 的图片规则 |
 | 树 | 表（`phylo` 对象） |
 
@@ -490,7 +490,22 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 - **扩增等级**是 `immune/` 的约定常量，Clonal UMAP 和 Linked views 的克隆面板共用：Single（大小 ≤ 1）`#c7dcf0`、Small（≤ 5）`#8bb8de`、Medium（≤ 20）`#5e9bc7`、Large（≤ 100）`#2f6fd6`、Hyperexpanded（> 100）`#1d4ea0`；没有受体的细胞（背景）`#D9D9D9`。R 里是 `CNX_CLONE_BINS` 和 `CNX_CLONE_OTHER_COLOR`，前端从同一份定义生成。
 - 实测：100 万行表（四个定义各 1,000 级别以内的克隆）`add_immune()` 5.5 秒（WSL，未调优）。
 
-其余各项在清单里的具体字段由 TODO 的 F-16 至 F-17 定稿，定稿时必须同步更新本节和清单的 JSON Schema。定稿的原则：浏览器要画的东西用数组，只有 R 统计页读的东西用表。
+#### HLA 与 motif 网络（F-16 定稿）
+
+`w$add_hla(repertoire, typing = NULL, metadata = NULL, lineage_column = NULL, tcr_selection = NULL, tcr_selection_detail = NULL, observation_unit = "cell", receptor_key = "cdr3")`。只能调用一次。需要 `igraph` 和 `stringdist`（没有就报错，不静默跳过）。`repertoire` 同 `add_immune`，但每个样本表必须有 `CTgene` 和 `CTaa`。`metadata` 是行数等于细胞数的表（行序同细胞），给出点属性里要汇总的分组列；只有 `set_groups` 声明过的列才被汇总。数据里要有 TRA 或 TRB 链，否则报错（页面可见条件，HLA-001）。
+
+- **写什么**：数据里出现的每条 TCR 链（TRA、TRB、TRG、TRD，按这个顺序）各一个网络，编号 `000` 起。网络是"All cells"范围、默认过滤下的那一张：先用 `hla_choose_initial_samples` 取首批样本（能放进规模保护的全部样本，否则按独立 CDR3 数从大到小加入），在这批样本的细胞上建图。节点是唯一 CDR3（`receptor_key = "v_gene+cdr3"` 时是 V 基因加 CDR3），同长度、Hamming 距离恰为 1 的两个节点连边。布局坐标写入时算好（含孤立点，孤立点排在连通部分下方的网格上），浏览器不做物理模拟。
+- **规模保护**：单个长度箱里独立 CDR3 超过 2,500，或总数超过 20,000，不建图。该链仍有清单项，`status` 为 `guard`、`message` 是保护的原文；没有可建的节点时 `status` 为 `empty`。这两种情况没有文件。
+- **清单 `hla`**：`{chains, initial_samples, filters, color_levels, lineage_column, lineage_declared, tcr_selection, tcr_selection_detail, observation_unit, receptor_key, typing}`。`filters` 是每个可过滤分组列（含 `sample`）的全部取值，`color_levels` 是每个分组列的取值个数（页面据此决定哪些列可以着色，上限 24，HLA-010）。`lineage_column` 是声明的谱系列，没声明时按取值像不像 T 细胞谱系推一个，`lineage_declared` 为假（页面据此显示"inferred"警告，HLA-035）；都没有则为 `null`。`tcr_selection` 取 `association-conditioned`、`synthetic`、`antigen-selected` 或 `null`（HLA-023 的警示）。`observation_unit` 取 `cell` 或 `analysis_unit`。`typing` 表示 `tables/` 里有没有 `hla_typing` 表。
+- **每条链**：`{id, chain, status, message, n_cells, n_segments}`；`ok` 时再加 `n_nodes`、`n_edges`、`n_components`、`n_motifs`（大小不小于 2 的分量个数）、`n_shown`（默认视图里的节点数）、`default_min_nodes`（节点数大于 2,000 取 6，大于 500 取 4，否则 2，HLA-004）、`node_columns` 和三个文件：
+  - `graph.bin`（packed，4 字节的数全放在一起）：`xy` f32 `[2n]`（布局，x 和 y 交错）、`count` u32 `[n]`（节点的观察数，单细胞是细胞数）、`comp` u32 `[n]`（全图连通分量编号，从 0 起）、`cluster` i32 `[n]`（默认视图里的 motif 编号，不在默认视图里为缺失）、`edges` u32 `[2m]`（节点下标对，从 0 起）。"最小 motif 大小"和"显示孤立点"两个控件在浏览器里只是对 `comp` 的大小做筛选，不用建图。
+  - `members.bin`（packed）：`start` u32 `[n+1]` 和 `rows` u32：节点 `i` 的细胞行号是 `rows[start[i] .. start[i+1])`，升序。框选节点得到细胞靠它，不再按细胞名匹配。
+  - `nodes.tsv.gz`：表头加 `n` 行，tab 分隔，缺失为空串。列是 `node_id`、`cdr3`、`v_gene`、`j_gene`、`*_dist`（"2 types: A (5), B (2)" 样的分布）、`samples_all`、`sample_origin`、`cdr3_length`、`motif_group`、`motif_size`、`motif_max_mismatch`、`motif_consensus`，以及汇总过的分组列和它们的 `_dist`；有谱系列时再加 `mhc_context` 和 `mhc_context_dist`。`node_columns` 列出实际的列名。
+- **不存的**："One HLA allele"和"Class I × Class II pair"两种范围、队列过滤、关联表（HLA-008、007、026 至 029）都要按条件重建图或重算，只在有 R 的 Viewer 里可用（页面据此在无 R 时隐藏这些控件）。HLA 分型进 `tables/` 的 `hla_typing` 表（规范化后的长表，`qc` 属性随表保存）。
+- 记入 `build.json`：`hla_rows_not_in_dataset`（条形码对不上细胞的行数）。
+- 实测：6 万个细胞、2,248 个独立 CDR3 的 TRB 网络，`add_hla()` 5.4 秒（WSL，未调优），`graph.bin` 53 KB、`members.bin` 249 KB、`nodes.tsv.gz` 34 KB。
+
+Trekker 的字段由 F-17 定稿，定稿时必须同步更新本节和清单的 JSON Schema。定稿的原则：浏览器要画的东西用数组，只有 R 统计页读的东西用表。
 
 ### 4.10 页面可见性
 
@@ -576,7 +591,7 @@ w$add_section(name, rows, xy, expr = NULL, y_axis = "down",
               boundaries = NULL, molecules = NULL, presets = NULL, point_size = NULL)
 w$set_spatial(sample_column = NULL, roi_column = NULL)
 w$add_trajectory(method, name, rows, xy, pseudotime, state = NULL, edges = NULL)
-w$add_immune(repertoire); w$add_hla(...); w$add_trekker(...)
+w$add_immune(repertoire); w$add_hla(repertoire, typing, metadata, ...); w$add_trekker(...)
 w$add_table(kind, key, data)
 w$set_defaults(...)
 fingerprint <- w$finalize()   # 写清单、做 manifest 级校验、原子改名
