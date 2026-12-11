@@ -308,6 +308,8 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 
 ### 4.5 清单结构
 
+清单的完整形式由 `inst/cnx/manifest.schema.json`（JSON Schema draft-07）定义：每个对象的键都列全、不允许其他键（`additionalProperties: false`），可空的项写成显式的 `null`。写入器在发布前用它检查自己生成的每一份清单（`R/cnx_schema.R` 里有一个只实现该 Schema 用到的关键字的小检查器，不依赖 JSON Schema 的 R 包），所以写入器与 Schema 不一致时测试和构建都会失败；`validateCerebro()` 也用它（类别 `schema`）。本节和 4.8 至 4.14 的表是它的说明，两者不一致时以 Schema 为准并同步改正文。
+
 顶层键（顺序固定）：
 
 | 键 | 内容 |
@@ -511,11 +513,11 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 
 - **核与坐标**：`barcodes` 是核的条形码，对不上数据集细胞名的核丢掉并记入 `build.json` 的 `trekker_nuclei_not_in_dataset`（全丢则报错）。`xy` 是物理坐标（原样存，不翻转 y），`umap` 是 UMAP 坐标，都是 n×2 的有限数。清单 `trekker` 里：`n`；`rows`（u32，核对应的细胞行号，0 起，按传入顺序）；`xy`、`umap`（f32 `[n,2]`）。
 - **分类**：`cluster` 和 `cell_type` 是每个核一个标签（调用方把"cluster 编号对应类型名表"解掉，对应不上时的按位置回退也在调用方，TRK-006）。各自按元数据分类列的规则写成编码加 levels（`trekker/cluster.u8`、`trekker/type.u8`；levels 按自然序，没有颜色字段）。
-- **字段**（`fields`）：具名列表，每项是数值向量或 `list(values, label, desc, min, max, by_type)`。每项写 `trekker/field.<id>.f32`（f32，缺失为 NaN，**存真实值，不存旧实现里 0 至 255 的量化值**），清单项 `{id, name, label, desc, min, max, by_type, res}`：`min`/`max` 缺省取数据范围，有限值全无时为 `null`；色标上下限用它们（TRK-009）。`by_type` 是该字段按类型的摘要（`type`、`n`、`median`、`dispersed`），原样存。
+- **字段**（`fields`）：具名列表，每项是数值向量或 `list(values, label, desc, min, max, by_type)`。每项写 `trekker/field.<id>.f32`（f32，缺失为 NaN，**存真实值，不存旧实现里 0 至 255 的量化值**），清单项 `{id, name, label, desc, min, max, by_type, res}`：`min`/`max` 缺省取数据范围，有限值全无时为 `null`；色标上下限用它们（TRK-009）。`by_type` 是该字段按类型的摘要，一张恰有 `type`（文本）、`n`、`median`、`dispersed`（数，可缺失）四列的表，写成每行一个对象的数组；形状不对在 `add_trekker()` 时就拒绝。没给时清单项没有 `by_type` 键（与 `display` 里没给的键一样，是少数可缺的键）。
 - **定位数**（`conf`）：具名列表，每项一个核一个数（`prop_top`、`prop_noise`、`sb_total`、`sb_umi_top`），写进 `trekker/conf.bin`（packed，整数的存 i32，其余 f32）；检查器按行取（TRK-012）。没有则为 `null`。
 - **`trekker/info.json`**：`{meta, qc, moran, provenance}`，写入什么就读出什么。`qc` 是供应商的定位 QC 数字（总核数、各比例、位置个数的分布、挽救数等），`moran` 是上游的 Moran's I 表（`gene`、`I`，按给定顺序，名次就是行号），`provenance` 是 `{label, value}` 的列表，QC 页的"来源"栏逐条显示它。**页面不再写死"Pipeline version: missing"这类演示文案**；供应商的参考线（>95%、>60%、<20% 等）是 Viewer 里的常量，不进数据集。
 - **图片**：`image` 同 `add_section` 的图片（`file`、`label`、`affine`、`roi`），层级写在 `trekker/img/<iid>/l<k>.png|jpg`，`affine` 是图的像素到 `xy` 所在坐标系的变换；旧实现里的"外框 bounds"和"偏移、缩放"由读入的适配器折成 `affine`。`preset` 是 `rotation_degrees`、`flip_x`、`flip_y`（同 4.8）；不透明度不存，页面默认 0.5。没有图片时 `image` 为 `null`。
-- **证据图**：`evidence` 是 `list(barcode, image)` 的列表（缩略图，原始字节、data URI 或文件都可以，必须是 PNG 或 JPEG），写成 `trekker/evidence/<k>.jpg|png`，清单项 `{cell, res}`，`cell` 是核在本表里的行号（0 起）；条形码不在保留的核里的丢掉，记入 `trekker_evidence_not_in_dataset`。`examples`（QC 定位类别的示例图）同理，写到 `trekker/examples/`，清单项 `{class, n, res}`。
+- **证据图**：`evidence` 是 `list(barcode, image)` 的列表（缩略图，原始字节、data URI 或文件都可以，必须是 PNG 或 JPEG），写成 `trekker/evidence/<k>.jpg|png`，清单项 `{cell, res}`，`cell` 是核在本表里的行号（0 起）；条形码不在保留的核里的丢掉，记入 `trekker_evidence_not_in_dataset`。`examples`（QC 定位类别的示例图）同理，写到 `trekker/examples/`，清单项 `{class, n, res}`；`class` 一律写成文本（传入 `0L` 得到 `"0"`），`n` 是数或 `null`。
 - 实测：旧演示 `demo_trekker.crb`（1,000 个核、3 个字段、50 张证据图、3 张示例图）经 `add_trekker()` 写出后，坐标、证据行号、QC、Moran 条数、文件清单校验都与源一致（`test-cnx-trekker.R` 最后一个用例）。
 
 ### 4.10 页面可见性
@@ -559,7 +561,7 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 | `manifest` | 清单可解析、版本正确、每个资源存在且字节数相符、没有多余文件 | Viewer 打开数据集时；Builder 发布前 |
 | `full` | 另外核对每个资源的 MD5，并做语义检查：编码小于 level 数、行号升序且小于细胞数、基因索引与块一致、图片尺寸与声明一致 | 写入器的测试；`validateCerebro(level = "full")`；Builder 可选 |
 
-`validateCerebro()` 返回 `{ok, level, path, problems}`，`problems` 是一张表，每个问题一行：`resource`（问题所在的文件路径）、`check`（类别）、`message`。类别：`manifest`（清单读不了、格式或版本不对，此时只报这一条）、`missing`、`size`、`extra`、`listed-twice`、`chunk-list`（`chunks.txt.gz` 与清单不符）；`full` 级再有 `hash`、`shape`（数组大小与形状不符、长度不等于细胞数）、`codes`（编码不小于 level 数、克隆号越界）、`counts`（清单里的 `counts` 不是编码的计数）、`range`（数值列的 `min`/`max` 不是数据的）、`rows`（行号不升序、重复或出界）、`index`（基因索引与块不符：记录长度、最大值、均值、块号、基因名）、`image`（图片尺寸与清单不符、不是 PNG/JPEG）、`table`（表读不出或行数与清单不符）、`graph`（HLA 网络的边出界、成员起点与成员行号对不上、多边形起点与顶点对不上）、`text`（细胞名重复、level 读不出）。
+`validateCerebro()` 返回 `{ok, level, path, problems}`，`problems` 是一张表，每个问题一行：`resource`（问题所在的文件路径）、`check`（类别）、`message`。类别：`manifest`（清单读不了、格式或版本不对，此时只报这一条）、`schema`（清单不符合 `manifest.schema.json`，每处不符一行，路径写在 `message` 里，如 `meta[3].res.hash: …`；此时不再检查文件）、`missing`、`size`、`extra`、`listed-twice`、`chunk-list`（`chunks.txt.gz` 与清单不符）；`full` 级再有 `hash`、`shape`（数组大小与形状不符、长度不等于细胞数）、`codes`（编码不小于 level 数、克隆号越界）、`counts`（清单里的 `counts` 不是编码的计数）、`range`（数值列的 `min`/`max` 不是数据的）、`rows`（行号不升序、重复或出界）、`index`（基因索引与块不符：记录长度、最大值、均值、块号、基因名）、`image`（图片尺寸与清单不符、不是 PNG/JPEG）、`table`（表读不出或行数与清单不符）、`graph`（HLA 网络的边出界、成员起点与成员行号对不上、多边形起点与顶点对不上）、`text`（细胞名重复、level 读不出）。
 
 写入器在写每个资源时登记字节数和 MD5，并分片写出，不在内存里攒出整个资源。R 没有可增量的 MD5，所以 MD5 是资源写完后对刚写出的文件算一遍（文件还在系统缓存里）；F-02 实测：写 1 亿个 f32（381 MB）用 6.2 秒，算它的 MD5 用 0.6 秒，约十分之一，可接受。这是"不得写完再读回来算"的唯一例外；资源之外没有任何第二遍读取。gzip 文件头的操作系统字节固定写 255（未知），同样的输入在 Windows 和 Linux 上写出相同的字节。
 

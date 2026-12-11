@@ -12,6 +12,7 @@
 
 CNX_CHECKS <- c(
   "manifest",
+  "schema",
   "missing",
   "size",
   "extra",
@@ -820,6 +821,15 @@ validateCerebro <- function(path, level = c("manifest", "full")) {
           CNX_VERSION
         )
       )
+      manifest <- NULL
+    }
+  }
+  if (!is.null(manifest)) {
+    schema_problems <- cnx_schema_check(manifest)
+    for (msg in schema_problems) {
+      acc$add("manifest.json", "schema", msg)
+    }
+    if (length(schema_problems)) {
       manifest <- NULL
     }
   }

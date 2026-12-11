@@ -93,6 +93,37 @@ cnx_trekker_picture <- function(x, what) {
   cnx_trekker_bad(sprintf("%s: is neither a PNG nor a JPEG picture", what))
 }
 
+# The summary of a field by cell type: a table with `type`, `n`, `median` and
+# `dispersed` (numbers may be missing).
+cnx_trekker_by_type <- function(x, field) {
+  want <- c("type", "n", "median", "dispersed")
+  if (!is.data.frame(x) || !setequal(names(x), want)) {
+    cnx_trekker_bad(sprintf(
+      "field %s: `by_type` is a table with the columns %s",
+      deparse(field),
+      paste(want, collapse = ", ")
+    ))
+  }
+  num <- c("n", "median", "dispersed")
+  ok <- is.character(x$type) || is.factor(x$type)
+  ok <- ok &&
+    all(vapply(x[num], is.numeric, NA)) &&
+    all(vapply(x[num], function(v) !any(is.infinite(v)), NA))
+  if (!ok) {
+    cnx_trekker_bad(sprintf(
+      "field %s: in `by_type` `type` is text and the rest are finite numbers",
+      deparse(field)
+    ))
+  }
+  data.frame(
+    type = as.character(x$type),
+    n = as.numeric(x$n),
+    median = as.numeric(x$median),
+    dispersed = as.numeric(x$dispersed),
+    stringsAsFactors = FALSE
+  )
+}
+
 # fields: a named list; each is list(values, label, desc, min, max, by_type).
 cnx_trekker_fields <- function(st, fields, keep, n) {
   if (is.null(fields)) {
@@ -141,7 +172,7 @@ cnx_trekker_fields <- function(st, fields, keep, n) {
     entry["min"] <- list(if (is.na(lo)) NULL else signif(cnx_round_f32(lo), 9))
     entry["max"] <- list(if (is.na(hi)) NULL else signif(cnx_round_f32(hi), 9))
     if (is.list(f) && !is.null(f$by_type)) {
-      entry$by_type <- f$by_type
+      entry$by_type <- cnx_trekker_by_type(f$by_type, nm)
     }
     entry$res <- cnx_write_array(
       st$tmp,
@@ -207,6 +238,24 @@ cnx_trekker_pictures <- function(st, items, dir, extra, what) {
     names(out[[i]]) <- c(extra, "res")
   }
   out
+}
+
+# Each example is list(class = , n = , image = ): the class is written as
+# text, the count as a number.
+cnx_trekker_examples <- function(examples) {
+  lapply(examples, function(e) {
+    if (
+      !is.list(e) ||
+        length(e$class) != 1L ||
+        is.na(e$class) ||
+        !(is.null(e$n) || (is.numeric(e$n) && length(e$n) == 1L))
+    ) {
+      cnx_trekker_bad(
+        "each example is list(class = one label, n = one number, image = )"
+      )
+    }
+    list(class = as.character(e$class), n = e$n, image = e$image)
+  })
 }
 
 cnx_w_add_trekker <- function(st) {
@@ -308,7 +357,7 @@ cnx_w_add_trekker <- function(st) {
       )
       entry$examples <- cnx_trekker_pictures(
         st,
-        examples,
+        cnx_trekker_examples(examples),
         "examples",
         c("class", "n"),
         "examples"

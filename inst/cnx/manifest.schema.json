@@ -1,0 +1,652 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "CNX manifest, version 1",
+  "description": "The manifest.json of a .cnx data set (spec 4.5). Every object lists all its keys; nothing else is allowed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "dataset", "n_cells", "cells", "meta", "groups", "sample_column", "projections", "expression", "gene_lists", "spatial", "trajectories", "immune", "hla", "trekker", "tables", "defaults", "pages"],
+  "properties": {
+    "format": {"const": "cnx"},
+    "version": {"const": 1},
+    "dataset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "organism", "description", "date_of_analysis", "observation_unit", "source"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "organism": {"type": ["string", "null"]},
+        "description": {"type": ["string", "null"]},
+        "date_of_analysis": {"type": ["string", "null"]},
+        "observation_unit": {"type": "string", "minLength": 1},
+        "source": {"type": ["string", "null"]}
+      }
+    },
+    "n_cells": {"type": "integer", "minimum": 1},
+    "cells": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["names"],
+      "properties": {"names": {"$ref": "#/$defs/text"}}
+    },
+    "meta": {"type": "array", "items": {"$ref": "#/$defs/meta_column"}},
+    "groups": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["columns", "main_group", "cell_cycle"],
+      "properties": {
+        "columns": {"type": "array", "items": {"type": "string"}},
+        "main_group": {"type": ["string", "null"]},
+        "cell_cycle": {"type": ["string", "null"]}
+      }
+    },
+    "sample_column": {"type": ["string", "null"]},
+    "projections": {"type": "array", "items": {"$ref": "#/$defs/projection"}},
+    "expression": {"type": "array", "items": {"$ref": "#/$defs/expression_space"}},
+    "gene_lists": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/json"}]},
+    "spatial": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sections", "sample_column", "roi_column"],
+          "properties": {
+            "sections": {"type": "array", "items": {"$ref": "#/$defs/section"}},
+            "sample_column": {"type": ["string", "null"]},
+            "roi_column": {"type": ["string", "null"]}
+          }
+        }
+      ]
+    },
+    "trajectories": {"type": "array", "items": {"$ref": "#/$defs/trajectory"}},
+    "immune": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["samples", "receptors"],
+          "properties": {
+            "samples": {"type": "array", "items": {"type": "string"}},
+            "receptors": {"type": "array", "items": {"$ref": "#/$defs/receptor"}}
+          }
+        }
+      ]
+    },
+    "hla": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["chains", "initial_samples", "filters", "color_levels", "lineage_column", "lineage_declared", "tcr_selection", "tcr_selection_detail", "observation_unit", "receptor_key", "typing"],
+          "properties": {
+            "chains": {"type": "array", "items": {"$ref": "#/$defs/hla_chain"}},
+            "initial_samples": {"type": "array", "items": {"type": "string"}},
+            "filters": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}},
+            "color_levels": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+            "lineage_column": {"type": ["string", "null"]},
+            "lineage_declared": {"type": "boolean"},
+            "tcr_selection": {"enum": ["association-conditioned", "synthetic", "antigen-selected", null]},
+            "tcr_selection_detail": {"type": ["string", "null"]},
+            "observation_unit": {"enum": ["cell", "analysis_unit"]},
+            "receptor_key": {"enum": ["cdr3", "v_gene+cdr3"]},
+            "typing": {"type": "boolean"}
+          }
+        }
+      ]
+    },
+    "trekker": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/trekker"}]},
+    "tables": {"type": "array", "items": {"$ref": "#/$defs/table"}},
+    "defaults": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/defaults"}]},
+    "pages": {
+      "type": "array",
+      "items": {"enum": ["projection", "expression", "linked_views", "spatial", "trajectory", "immune", "hla", "trekker", "markers", "most_expressed", "pathways", "extra"]}
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[0-9]{3}$"},
+    "count": {"type": "integer", "minimum": 0},
+    "nullable_number": {"type": ["number", "null"]},
+    "bounds": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 3,
+      "items": {
+        "oneOf": [
+          {"type": "null"},
+          {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": ["number", "null"]}}
+        ]
+      }
+    },
+    "affine": {"type": "array", "minItems": 6, "maxItems": 6, "items": {"type": "number"}},
+
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "dtype", "bytes", "hash", "codec"],
+      "properties": {
+        "path": {"type": "string", "pattern": "^[a-z0-9][a-z0-9/._-]*$"},
+        "dtype": {"enum": ["u8", "u16", "u32", "i32", "f32", "f64", "packed", "text", "json", "png", "jpeg", "svg", "qs2"]},
+        "shape": {"type": "array", "minItems": 1, "maxItems": 2, "items": {"type": "integer", "minimum": 0}},
+        "parts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "dtype", "n"],
+            "properties": {
+              "name": {"type": "string", "minLength": 1},
+              "dtype": {"enum": ["u8", "u16", "u32", "i32", "f32", "f64"]},
+              "n": {"$ref": "#/$defs/count"}
+            }
+          }
+        },
+        "bytes": {"$ref": "#/$defs/count"},
+        "hash": {"type": "string", "pattern": "^md5:[0-9a-f]{32}$"},
+        "codec": {"enum": ["none", "gzip"]}
+      }
+    },
+    "array": {
+      "allOf": [
+        {"$ref": "#/$defs/resource"},
+        {"required": ["shape"], "properties": {"dtype": {"enum": ["u8", "u16", "u32", "i32", "f32", "f64"]}, "parts": false}}
+      ]
+    },
+    "f32_1d": {"allOf": [{"$ref": "#/$defs/array"}, {"properties": {"dtype": {"const": "f32"}, "shape": {"minItems": 1, "maxItems": 1}}}]},
+    "f32_2d": {"allOf": [{"$ref": "#/$defs/array"}, {"properties": {"dtype": {"const": "f32"}, "shape": {"minItems": 2, "maxItems": 2}}}]},
+    "u32_1d": {"allOf": [{"$ref": "#/$defs/array"}, {"properties": {"dtype": {"const": "u32"}, "shape": {"minItems": 1, "maxItems": 1}}}]},
+    "i32_1d": {"allOf": [{"$ref": "#/$defs/array"}, {"properties": {"dtype": {"const": "i32"}, "shape": {"minItems": 1, "maxItems": 1}}}]},
+    "code_1d": {"allOf": [{"$ref": "#/$defs/array"}, {"properties": {"dtype": {"enum": ["u8", "u16", "u32"]}, "shape": {"minItems": 1, "maxItems": 1}}}]},
+    "number_1d": {"allOf": [{"$ref": "#/$defs/array"}, {"properties": {"dtype": {"enum": ["f32", "i32"]}, "shape": {"minItems": 1, "maxItems": 1}}}]},
+    "packed": {"allOf": [{"$ref": "#/$defs/resource"}, {"required": ["parts"], "properties": {"dtype": {"const": "packed"}, "shape": false}}]},
+    "text": {"allOf": [{"$ref": "#/$defs/resource"}, {"properties": {"dtype": {"const": "text"}, "shape": false, "parts": false}}]},
+    "json": {"allOf": [{"$ref": "#/$defs/resource"}, {"properties": {"dtype": {"const": "json"}, "shape": false, "parts": false}}]},
+    "qs2": {"allOf": [{"$ref": "#/$defs/resource"}, {"properties": {"dtype": {"const": "qs2"}, "shape": false, "parts": false}}]},
+    "picture": {"allOf": [{"$ref": "#/$defs/resource"}, {"properties": {"dtype": {"enum": ["png", "jpeg"]}, "shape": false, "parts": false}}]},
+
+    "levels_choice": {
+      "oneOf": [
+        {"required": ["levels"]},
+        {"required": ["levels_res"]}
+      ]
+    },
+    "meta_column": {
+      "oneOf": [{"$ref": "#/$defs/meta_categorical"}, {"$ref": "#/$defs/meta_numeric"}]
+    },
+    "meta_categorical": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "kind", "dtype", "counts", "colors", "na_level", "res"],
+      "allOf": [{"$ref": "#/$defs/levels_choice"}],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "name": {"type": "string", "minLength": 1},
+        "kind": {"const": "categorical"},
+        "dtype": {"enum": ["u8", "u16", "u32"]},
+        "levels": {"type": "array", "maxItems": 256, "items": {"type": "string"}},
+        "levels_res": {"$ref": "#/$defs/json"},
+        "counts": {"type": "array", "items": {"$ref": "#/$defs/count"}},
+        "colors": {"oneOf": [{"type": "null"}, {"type": "array", "items": {"type": ["string", "null"], "pattern": "^#[0-9a-f]{6}$"}}]},
+        "na_level": {"type": ["integer", "null"], "minimum": 0},
+        "res": {"$ref": "#/$defs/code_1d"}
+      }
+    },
+    "meta_numeric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "kind", "dtype", "min", "max", "res"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "name": {"type": "string", "minLength": 1},
+        "kind": {"const": "numeric"},
+        "dtype": {"enum": ["f32", "i32"]},
+        "min": {"$ref": "#/$defs/nullable_number"},
+        "max": {"$ref": "#/$defs/nullable_number"},
+        "res": {"$ref": "#/$defs/number_1d"}
+      }
+    },
+    "category_field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dtype", "counts", "na_level", "res"],
+      "allOf": [{"$ref": "#/$defs/levels_choice"}],
+      "properties": {
+        "dtype": {"enum": ["u8", "u16", "u32"]},
+        "levels": {"type": "array", "maxItems": 256, "items": {"type": "string"}},
+        "levels_res": {"$ref": "#/$defs/json"},
+        "counts": {"type": "array", "items": {"$ref": "#/$defs/count"}},
+        "na_level": {"type": ["integer", "null"], "minimum": 0},
+        "res": {"$ref": "#/$defs/code_1d"}
+      }
+    },
+
+    "projection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "dims", "axes", "bounds", "res"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "name": {"type": "string", "minLength": 1},
+        "dims": {"enum": [2, 3]},
+        "axes": {"type": "array", "minItems": 2, "maxItems": 3, "items": {"type": "string"}},
+        "bounds": {"$ref": "#/$defs/bounds"},
+        "res": {"$ref": "#/$defs/f32_2d"}
+      }
+    },
+
+    "expression_space": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "assay", "layer", "n_genes", "value_dtype", "codec", "n_chunks", "genes", "index", "chunks", "chunk_path", "groupstats"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "name": {"type": "string", "minLength": 1},
+        "assay": {"type": ["string", "null"]},
+        "layer": {"type": ["string", "null"]},
+        "n_genes": {"$ref": "#/$defs/count"},
+        "value_dtype": {"const": "f32"},
+        "codec": {"enum": ["none", "gzip"]},
+        "n_chunks": {"$ref": "#/$defs/count"},
+        "genes": {"$ref": "#/$defs/text"},
+        "index": {"$ref": "#/$defs/packed"},
+        "chunks": {"$ref": "#/$defs/text"},
+        "chunk_path": {"type": "string", "pattern": "^[a-z0-9/._{}-]+$"},
+        "groupstats": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "mean", "pct"],
+            "properties": {
+              "id": {"$ref": "#/$defs/id"},
+              "mean": {"$ref": "#/$defs/f32_2d"},
+              "pct": {"$ref": "#/$defs/f32_2d"}
+            }
+          }
+        }
+      }
+    },
+
+    "presets": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rotation_degrees": {"type": "number"},
+        "flip_x": {"type": "boolean"},
+        "flip_y": {"type": "boolean"}
+      }
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "kind", "affine", "levels", "roi"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "label": {"type": "string", "minLength": 1},
+        "kind": {"const": "rgb"},
+        "affine": {"$ref": "#/$defs/affine"},
+        "levels": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["width", "height", "res"],
+            "properties": {
+              "width": {"type": "integer", "minimum": 1},
+              "height": {"type": "integer", "minimum": 1},
+              "res": {"$ref": "#/$defs/picture"}
+            }
+          }
+        },
+        "roi": {"oneOf": [{"type": "null"}, {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}}]}
+      }
+    },
+    "section": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "n", "expr_id", "rows", "xy", "bounds", "point_size", "images", "boundaries", "molecules", "presets"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "name": {"type": "string", "minLength": 1},
+        "n": {"type": "integer", "minimum": 1},
+        "expr_id": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/id"}]},
+        "rows": {"$ref": "#/$defs/u32_1d"},
+        "xy": {"$ref": "#/$defs/f32_2d"},
+        "bounds": {"$ref": "#/$defs/bounds"},
+        "point_size": {"type": "number", "minimum": 0},
+        "images": {"type": "array", "items": {"$ref": "#/$defs/image"}},
+        "boundaries": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["res", "n_polygons", "n_vertices"],
+              "properties": {
+                "res": {"$ref": "#/$defs/packed"},
+                "n_polygons": {"$ref": "#/$defs/count"},
+                "n_vertices": {"$ref": "#/$defs/count"}
+              }
+            }
+          ]
+        },
+        "molecules": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["res", "genes", "n", "total_count", "truncated"],
+              "properties": {
+                "res": {"$ref": "#/$defs/packed"},
+                "genes": {"$ref": "#/$defs/text"},
+                "n": {"$ref": "#/$defs/count"},
+                "total_count": {"type": "number", "minimum": 0},
+                "truncated": {"type": "boolean"}
+              }
+            }
+          ]
+        },
+        "presets": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/presets"}]}
+      }
+    },
+
+    "trajectory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "method", "name", "n", "rows", "xy", "bounds", "pseudotime", "state", "edges"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "method": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "n": {"type": "integer", "minimum": 1},
+        "rows": {"$ref": "#/$defs/u32_1d"},
+        "xy": {"$ref": "#/$defs/f32_2d"},
+        "bounds": {"$ref": "#/$defs/bounds"},
+        "pseudotime": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min", "max", "res"],
+          "properties": {
+            "min": {"$ref": "#/$defs/nullable_number"},
+            "max": {"$ref": "#/$defs/nullable_number"},
+            "res": {"$ref": "#/$defs/f32_1d"}
+          }
+        },
+        "state": {"$ref": "#/$defs/category_field"},
+        "edges": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["n", "res"],
+              "properties": {"n": {"type": "integer", "minimum": 1}, "res": {"$ref": "#/$defs/f32_2d"}}
+            }
+          ]
+        }
+      }
+    },
+
+    "receptor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "receptor", "n", "chains", "n_clones", "rows", "clones"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "receptor": {"enum": ["TCR", "BCR"]},
+        "n": {"type": "integer", "minimum": 1},
+        "chains": {"type": "array", "items": {"enum": ["TRA", "TRB", "TRG", "TRD", "IGH", "IGK", "IGL"]}},
+        "n_clones": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["gene", "nt", "aa", "strict"],
+          "properties": {
+            "gene": {"$ref": "#/$defs/count"},
+            "nt": {"$ref": "#/$defs/count"},
+            "aa": {"$ref": "#/$defs/count"},
+            "strict": {"$ref": "#/$defs/count"}
+          }
+        },
+        "rows": {"$ref": "#/$defs/u32_1d"},
+        "clones": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["gene", "nt", "aa", "strict"],
+          "properties": {
+            "gene": {"$ref": "#/$defs/i32_1d"},
+            "nt": {"$ref": "#/$defs/i32_1d"},
+            "aa": {"$ref": "#/$defs/i32_1d"},
+            "strict": {"$ref": "#/$defs/i32_1d"}
+          }
+        }
+      }
+    },
+
+    "hla_chain": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "chain", "status", "message", "n_cells", "n_segments", "n_nodes", "n_edges", "n_components", "n_motifs", "n_shown", "default_min_nodes", "graph", "members", "nodes", "node_columns"],
+          "properties": {
+            "id": {"$ref": "#/$defs/id"},
+            "chain": {"enum": ["TRA", "TRB", "TRG", "TRD"]},
+            "status": {"const": "ok"},
+            "message": {"type": "null"},
+            "n_cells": {"$ref": "#/$defs/count"},
+            "n_segments": {"$ref": "#/$defs/count"},
+            "n_nodes": {"$ref": "#/$defs/count"},
+            "n_edges": {"$ref": "#/$defs/count"},
+            "n_components": {"$ref": "#/$defs/count"},
+            "n_motifs": {"$ref": "#/$defs/count"},
+            "n_shown": {"$ref": "#/$defs/count"},
+            "default_min_nodes": {"enum": [2, 4, 6]},
+            "graph": {"$ref": "#/$defs/packed"},
+            "members": {"$ref": "#/$defs/packed"},
+            "nodes": {"$ref": "#/$defs/text"},
+            "node_columns": {"type": "array", "minItems": 1, "items": {"type": "string"}}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "chain", "status", "message", "n_cells", "n_segments"],
+          "properties": {
+            "id": {"$ref": "#/$defs/id"},
+            "chain": {"enum": ["TRA", "TRB", "TRG", "TRD"]},
+            "status": {"enum": ["guard", "empty"]},
+            "message": {"type": ["string", "null"]},
+            "n_cells": {"$ref": "#/$defs/count"},
+            "n_segments": {"$ref": "#/$defs/count"}
+          }
+        }
+      ]
+    },
+
+    "trekker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["n", "rows", "xy", "umap", "cluster", "type", "fields", "conf", "image", "preset", "evidence", "examples", "info"],
+      "properties": {
+        "n": {"type": "integer", "minimum": 1},
+        "rows": {"$ref": "#/$defs/u32_1d"},
+        "xy": {"$ref": "#/$defs/f32_2d"},
+        "umap": {"$ref": "#/$defs/f32_2d"},
+        "cluster": {"$ref": "#/$defs/category_field"},
+        "type": {"$ref": "#/$defs/category_field"},
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "name", "label", "desc", "min", "max", "res"],
+            "properties": {
+              "id": {"$ref": "#/$defs/id"},
+              "name": {"type": "string", "minLength": 1},
+              "label": {"type": "string"},
+              "desc": {"type": ["string", "null"]},
+              "min": {"$ref": "#/$defs/nullable_number"},
+              "max": {"$ref": "#/$defs/nullable_number"},
+              "by_type": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["type", "n", "median", "dispersed"],
+                  "properties": {
+                    "type": {"type": "string"},
+                    "n": {"type": "number"},
+                    "median": {"$ref": "#/$defs/nullable_number"},
+                    "dispersed": {"$ref": "#/$defs/nullable_number"}
+                  }
+                }
+              },
+              "res": {"$ref": "#/$defs/f32_1d"}
+            }
+          }
+        },
+        "conf": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/packed"}]},
+        "image": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/image"}]},
+        "preset": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/presets"}]},
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["cell", "res"],
+            "properties": {"cell": {"$ref": "#/$defs/count"}, "res": {"$ref": "#/$defs/picture"}}
+          }
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["class", "n", "res"],
+            "properties": {"class": {"type": "string"}, "n": {"type": ["number", "null"]}, "res": {"$ref": "#/$defs/picture"}}
+          }
+        },
+        "info": {"$ref": "#/$defs/json"}
+      }
+    },
+
+    "table": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "key", "status", "metric", "group_by", "n_rows", "columns", "res"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "kind": {"enum": ["marker_genes", "enriched_pathways", "most_expressed_genes", "immune_repertoire", "hla_typing", "tree", "extra_table", "extra_plot", "experiment", "parameters", "technical_info", "samples"]},
+        "key": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "method": {"type": "string"},
+                "group": {"type": "string"},
+                "sample": {"type": "string"},
+                "name": {"type": "string"}
+              }
+            }
+          ]
+        },
+        "status": {"enum": ["ok", "no_markers_found", "no_pathways_found", "no_gene_sets_enriched"]},
+        "metric": {"type": ["string", "null"]},
+        "group_by": {"type": ["string", "null"]},
+        "n_rows": {"type": ["integer", "null"], "minimum": 0},
+        "columns": {"oneOf": [{"type": "null"}, {"type": "array", "items": {"type": "string"}}]},
+        "res": {"$ref": "#/$defs/qs2"}
+      }
+    },
+
+    "defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["projection", "color_by", "point_size", "point_opacity", "variable_to_compare", "metrics", "display", "immune_tabs"],
+      "properties": {
+        "projection": {"type": ["string", "null"]},
+        "color_by": {"type": ["string", "null"]},
+        "point_size": {"type": ["number", "null"], "minimum": 1, "maximum": 20},
+        "point_opacity": {"type": ["number", "null"], "minimum": 0.1, "maximum": 1},
+        "variable_to_compare": {"type": ["string", "null"]},
+        "metrics": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["nUMI", "nGene", "mito", "ribo", "ery"],
+              "properties": {
+                "nUMI": {"type": ["string", "null"]},
+                "nGene": {"type": ["string", "null"]},
+                "mito": {"type": ["string", "null"]},
+                "ribo": {"type": ["string", "null"]},
+                "ery": {"type": ["string", "null"]}
+              }
+            }
+          ]
+        },
+        "display": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "group_labels": {"type": "boolean"},
+                "draw_border": {"type": "boolean"},
+                "keep_square": {"type": "boolean"},
+                "label_size": {"type": "number", "minimum": 8, "maximum": 24},
+                "font_family": {"enum": ["system-ui", "Arial", "Georgia"]},
+                "color_clip": {"enum": [0, 0.01, 0.02, 0.05]},
+                "gene_palette": {"enum": ["cerebro_orange", "blues", "greens", "viridis"]},
+                "gene_panel_mode": {"enum": ["shared", "distinct"]},
+                "gene_panel_palette": {"enum": ["default", "soft"]},
+                "projection_group_labels": {"type": "boolean"},
+                "projection_draw_border": {"type": "boolean"},
+                "projection_keep_square": {"type": "boolean"},
+                "gene_draw_border": {"type": "boolean"},
+                "gene_keep_square": {"type": "boolean"},
+                "gene_plotting_order": {"enum": ["Input order", "Highest expression on top"]},
+                "gene_show_trend_line": {"type": "boolean"},
+                "gene_trend_line_width": {"type": "number", "minimum": 1, "maximum": 10},
+                "spatial_group_labels": {"type": "boolean"},
+                "spatial_draw_border": {"type": "boolean"},
+                "spatial_keep_square": {"type": "boolean"},
+                "spatial_region_outlines": {"type": "boolean"},
+                "spatial_picture_outline": {"type": "boolean"},
+                "spatial_layout": {"enum": ["single", "grid"]},
+                "trajectory_group_labels": {"type": "boolean"},
+                "trajectory_keep_square": {"type": "boolean"},
+                "trajectory_draw_border": {"type": "boolean"},
+                "trajectory_density_opacity": {"type": "number", "minimum": 0, "maximum": 1},
+                "trajectory_show_trend_line": {"type": "boolean"},
+                "trajectory_trend_line_width": {"type": "number", "minimum": 1, "maximum": 10},
+                "ir_group_labels": {"type": "boolean"},
+                "ir_draw_border": {"type": "boolean"},
+                "ir_keep_square": {"type": "boolean"},
+                "ir_scatter_point_size": {"type": "number", "minimum": 0.1, "maximum": 6},
+                "ir_scatter_opacity": {"type": "number", "minimum": 0.1, "maximum": 1},
+                "hla_legend_mode": {"enum": ["auto", "always", "never"]},
+                "hla_node_scale": {"type": "number", "minimum": 0.3, "maximum": 2.5}
+              }
+            }
+          ]
+        },
+        "immune_tabs": {
+          "oneOf": [
+            {"type": "null"},
+            {"type": "array", "minItems": 1, "items": {"enum": ["Clonal UMAP", "Abundance", "Diversity", "Homeostasis", "Isotype", "Paired Scatter", "Clone Sharing", "Compare", "SizeDist"]}}
+          ]
+        }
+      }
+    }
+  }
+}
