@@ -1,0 +1,22 @@
+name: Rebuild rules
+
+## Hard rules of the rebuild (docs/rebuild/spec.md, section 12.3). The checker
+## uses base R only, so no package dependencies are installed.
+on:
+  pull_request:
+  push:
+    branches: [master, 'rebuild/**']
+  workflow_dispatch:
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - name: Rule checker tests
+        run: Rscript tools/test_check_rebuild_rules.R
+      - name: Check the rules on the repository
+        run: Rscript tools/check_rebuild_rules.R
