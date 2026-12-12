@@ -186,3 +186,61 @@ describe("the page's session", () => {
     expect(session.error.value).toMatch(/not_a_column/);
   });
 });
+
+describe("the legend and hiding a level (P-02)", () => {
+  const counts = (s: ProjectionSession) => s.legend.value.map((i) => i.count);
+
+  it("counts the cells of each level, as the manifest does", async () => {
+    const { session } = await opened();
+    expect(session.legend.value.map((i) => i.label)).toEqual(["B cell", "Myeloid", "NK", "T cell"]);
+    expect(counts(session)).toEqual([75, 75, 75, 75]);
+    expect(session.legend.value.map((i) => i.color)).toEqual(["#d95f02", "#7570b3", "#e7298a", "#1b9e77"]);
+    expect(session.shown.value).toBe(300);
+  });
+
+  it("hides a level: its points and its count go, the rest stay, and coordinates are not uploaded again", async () => {
+    const { session, calls } = await opened();
+    const uploads = calls.spaces.length;
+    session.toggleLevel(1);
+    expect(counts(session)).toEqual([75, 0, 75, 75]);
+    expect(session.shown.value).toBe(225);
+    expect(session.legend.value[1]?.hidden).toBe(true);
+    // the flags of the hidden level's cells say hidden, nothing else does
+    const codes = (session.group("cell_type") as { column: { codes: Uint8Array } }).column.codes;
+    const flags = calls.flags.at(-1) as Uint8Array;
+    for (let i = 0; i < 300; i++) expect(flags[i]).toBe(codes[i] === 1 ? 1 : 0);
+    session.toggleLevel(1);
+    expect(counts(session)).toEqual([75, 75, 75, 75]);
+    expect(calls.spaces).toHaveLength(uploads);
+  });
+
+  it("isolates a level, and shows all again when it is already the only one", async () => {
+    const { session } = await opened();
+    session.isolateLevel(2);
+    expect(counts(session)).toEqual([0, 0, 75, 0]);
+    expect(session.shown.value).toBe(75);
+    session.isolateLevel(2);
+    expect(counts(session)).toEqual([75, 75, 75, 75]);
+  });
+
+  it("counts only the cells drawn when a share is shown", async () => {
+    const { session } = await opened();
+    session.setAppearance({ pct: 50 });
+    expect(session.shown.value).toBe(150);
+    expect(counts(session).reduce((a, b) => a + b, 0)).toBe(150);
+    // the same cells stay when the share grows
+    const small = [...counts(session)];
+    session.setAppearance({ pct: 100 });
+    expect(counts(session).every((c, i) => c >= (small[i] as number))).toBe(true);
+  });
+
+  it("keeps what is hidden of one column when another column is coloured, and the legend follows the colour column", async () => {
+    const { session } = await opened();
+    session.toggleLevel(0);
+    await session.setColumn("sample");
+    // the hidden B cells (a quarter of each sample) stay hidden: they are not drawn under any colouring
+    expect(counts(session)).toEqual([75, 75, 75]);
+    expect(session.shown.value).toBe(225);
+    expect(session.legend.value.map((i) => i.hidden)).toEqual([false, false, false]);
+  });
+});

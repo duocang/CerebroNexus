@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { createRenderer } from "@cnx/render";
 import type { Renderer } from "@cnx/render";
-import { Select, Slider } from "@cnx/ui";
+import { Legend, Select, Slider } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { ProjectionSession } from "./session";
 
@@ -85,8 +85,23 @@ export function ProjectionPage({ dataset }: PageProps) {
           </>
         )}
       </div>
+      {session !== null && state !== undefined && (
+        <p class="cnx-status" role="status">
+          {session.shown.value === session.n ? "" : `Showing ${session.shown.value.toLocaleString("en-US")} of ${session.n.toLocaleString("en-US")} cells`}
+        </p>
+      )}
       <div class="cnx-canvas-frame" ref={frame}>
         <canvas ref={canvas} />
+        {session !== null && session.legend.value.length > 0 && panel?.colorBy.kind === "meta" && (
+          <div class="cnx-legend-box">
+            <Legend
+              title={panel.colorBy.column}
+              items={session.legend.value}
+              onToggle={(i) => session.toggleLevel(i)}
+              onIsolate={(i) => session.isolateLevel(i)}
+            />
+          </div>
+        )}
         {status === "loading" && <p class="cnx-loading">Loading…</p>}
         {(failure ?? session?.error.value) !== null && (failure ?? session?.error.value) !== undefined && (
           <p class="cnx-error" role="alert">
