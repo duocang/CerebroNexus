@@ -260,26 +260,6 @@
   written
 }
 
-#' The expression matrix as a genes x cells dgCMatrix, whatever backend holds it.
-#' @keywords internal
-#' @noRd
-.crbExpressionAsCsparse <- function(x) {
-  if (inherits(x, "dgCMatrix")) {
-    return(x)
-  }
-  if (is.matrix(x)) {
-    storage.mode(x) <- "double"
-  }
-  ## BPCells matrices only know the direct coercion; other Matrix classes
-  ## (triplet, row-compressed, delayed) go through CsparseMatrix.
-  tryCatch(
-    methods::as(x, "dgCMatrix"),
-    error = function(e) {
-      methods::as(methods::as(x, "CsparseMatrix"), "dgCMatrix")
-    }
-  )
-}
-
 #' @keywords internal
 #' @noRd
 .h5adProjectionName <- function(name) {
@@ -307,72 +287,51 @@
   invisible(NULL)
 }
 
-## The bytes of an image of a spatial entry: its data URI, or the file of the
-## `images/` folder next to the CRB (NULL when there is none to read).
-.h5adImageBytes <- function(entry, crb_dir = NULL) {
-  if (!is.null(entry$histology_image)) {
-    return(jsonlite::base64_dec(sub(
-      "^data:image/png;base64,",
-      "",
-      entry$histology_image
-    )))
+#' The picture file of a section's picture as an array of the first three
+#' channels (height x width x channel, values 0 to 1), or `NULL` when it cannot
+#' be read.
+#' @keywords internal
+#' @noRd
+.h5adReadPicture <- function(file) {
+  head <- readBin(file, "raw", 4L)
+  array <- if (identical(head[1:2], as.raw(c(0xff, 0xd8)))) {
+    if (requireNamespace("jpeg", quietly = TRUE)) jpeg::readJPEG(file)
+  } else if (requireNamespace("png", quietly = TRUE)) {
+    png::readPNG(file)
   }
-  file <- if (!is.null(crb_dir)) {
-    file.path(crb_dir, entry$histology_image_file)
+  if (is.null(array) || length(dim(array)) < 2L) {
+    return(NULL)
   }
-  if (!is.null(file) && file.exists(file)) {
-    readBin(file, "raw", file.size(file))
+  if (length(dim(array)) == 2L) {
+    array <- array(array, c(dim(array), 3L))
   }
+  array[,, seq_len(min(3L, dim(array)[[3L]])), drop = FALSE]
 }
 
-#' Spatial coordinates into obsm["spatial"] and tissue images into
+#' Spatial coordinates into obsm["spatial"] and tissue pictures into
 #' uns["spatial"][<library>], as scanpy and squidpy keep them.
 #'
-#' Sections become libraries (the part of "spatial [name]" in brackets); cells
-#' outside every section get NaN coordinates. Sections kept in the negated
-#' pixel frame (`coordinate_frame`, see R/spatial_image_frame.R) are written as
-#' full-resolution pixels again (y = pixel row). An image is written with the
-#' scale factor that maps full-resolution pixels onto it (width divided by the
-#' right edge of its bounds). scanpy also wants the spot diameter; Cerebro does
-#' not record it, so it is estimated as 55/100 of the median distance to the
-#' nearest neighbouring spot, the Visium geometry.
+#' Each section is a library; cells outside every section get NaN coordinates.
+#' The file keeps coordinates with y counting downwards, which is how scanpy
+#' keeps Visium pixel rows, so they are written as they are. A picture is
+#' written with the scale factor that maps its pixels onto the coordinates (the
+#' inverse of the width of a pixel in the affine). scanpy also wants the spot
+#' diameter; the file does not record it, so it is estimated as 55/100 of the
+#' median distance to the nearest neighbouring spot, the Visium geometry.
 #' @return Character vector of what could not be written.
 #' @keywords internal
 #' @noRd
-.h5adPutSpatial <- function(stage, object, cells, crb_dir = NULL) {
+.h5adPutSpatial <- function(stage, ds, cells) {
   notes <- character()
   coordinates <- matrix(NA_real_, nrow = length(cells), ncol = 2L)
   libraries <- list()
-  for (name in names(object$spatial)) {
-    section <- tryCatch(
-      .spatialRecordWithoutExpression(object, name),
-      error = function(e) NULL
-    )
-    frame <- section$coordinates
-    if (
-      !is.data.frame(frame) ||
-        !all(c("x", "y") %in% names(frame)) ||
-        is.null(rownames(frame))
-    ) {
-      notes <- c(notes, paste0("spatial section ", name))
-      next
-    }
-    index <- match(rownames(frame), cells)
-    keep <- !is.na(index)
-    xy <- as.matrix(frame[keep, c("x", "y"), drop = FALSE])
-    ## scanpy keeps Visium spots as pixel rows counting downwards
-    if (.isSpatialPixelFrame(section$coordinate_frame)) {
-      xy <- .spatialPixelFlipY(xy)
-    }
-    coordinates[index[keep], ] <- xy
-    library <- if (startsWith(name, "spatial [") && endsWith(name, "]")) {
-      substr(name, nchar("spatial [") + 1L, nchar(name) - 1L)
-    } else {
-      name
-    }
-    libraries[[library]] <- list(
-      coordinates = coordinates[index[keep], , drop = FALSE],
-      images = section$histology_images
+  for (name in ds$section_names()) {
+    section <- ds$section(name)
+    index <- as.integer(section$rows) + 1L
+    coordinates[index, ] <- section$xy
+    libraries[[name]] <- list(
+      xy = section$xy,
+      pictures = section$entry$images
     )
   }
   if (!length(libraries)) {
@@ -386,7 +345,7 @@
     .h5adPutGroup(stage, base, "dict", "0.1.0")
     .h5adPutGroup(stage, paste0(base, "/images"), "dict", "0.1.0")
     .h5adPutGroup(stage, paste0(base, "/scalefactors"), "dict", "0.1.0")
-    spots <- libraries[[library]]$coordinates
+    spots <- libraries[[library]]$xy
     if (nrow(spots) > 1L) {
       nearest <- vapply(
         seq_len(min(nrow(spots), 2000L)),
@@ -404,30 +363,17 @@
         0.55 * stats::median(nearest)
       )
     }
-    images <- libraries[[library]]$images
-    if (
-      !length(images) ||
-        !requireNamespace("png", quietly = TRUE)
-    ) {
-      next
-    }
-    for (label in intersect(c("hires", "lowres"), names(images))) {
-      entry <- images[[label]]
+    for (picture in libraries[[library]]$pictures) {
+      label <- gsub("/", "_", picture$label, fixed = TRUE)
       array <- tryCatch(
-        png::readPNG(.h5adImageBytes(entry, crb_dir)),
+        .h5adReadPicture(ds$resource_path(picture$levels[[1L]]$res)),
         error = function(e) NULL
       )
-      right <- entry$histology_image_bounds[["xmax"]]
-      if (
-        is.null(array) ||
-          length(dim(array)) != 3L ||
-          !is.finite(right) ||
-          right <= 0
-      ) {
-        notes <- c(notes, paste0("tissue image ", library, "/", label))
+      width <- as.numeric(unlist(picture$affine))[[1L]]
+      if (is.null(array) || !is.finite(width) || width <= 0) {
+        notes <- c(notes, paste0("picture ", library, "/", label))
         next
       }
-      array <- array[,, seq_len(min(3L, dim(array)[[3L]])), drop = FALSE]
       ## HDF5 holds (height, width, channel) row-major; rhdf5 reverses dimensions
       path <- paste0(base, "/images/", label)
       stored <- aperm(array, c(3L, 2L, 1L))
@@ -450,78 +396,70 @@
       .h5adPutScalar(
         stage,
         paste0(base, "/scalefactors/tissue_", label, "_scalef"),
-        dim(array)[[2L]] / right
+        1 / width
       )
     }
   }
   notes
 }
 
-#' Export a Cerebro file to AnnData (h5ad)
+#' The marker tables of a data set, as `method -> grouping column -> table`
+#' (the table has one row per gene and group level, with the group's column).
+#' @keywords internal
+#' @noRd
+.h5adMarkerTables <- function(ds) {
+  out <- list()
+  for (t in ds$manifest$tables) {
+    if (!identical(t$kind, "marker_genes")) {
+      next
+    }
+    table <- ds$read(t$res)
+    if (is.data.frame(table)) {
+      out[[as.character(t$key$method)]][[as.character(t$key$group)]] <- table
+    }
+  }
+  out
+}
+
+#' Export a CNX data set to AnnData (h5ad)
 #'
 #' @description
-#' Writes the contents of a \code{.crb} file (or a Cerebro object) as an
-#' \code{.h5ad} file that anndata and scanpy open directly, closing the loop
-#' with \code{\link{convertH5adToCerebro}}. It is written natively with
-#' \pkg{rhdf5}, without Python. Together with \code{\link{readH5adAsSCE}} this
-#' makes \code{.crb} the hub between Seurat, SingleCellExperiment and AnnData:
-#' \code{exportFromSeurat()} / \code{exportFromSCE()} /
-#' \code{convertH5adToCerebro()} go in, \code{exportToH5ad()} comes out.
+#' Writes the contents of a `.cnx` data set as an `.h5ad` file that anndata and
+#' scanpy open directly, closing the loop with [convertH5adToCerebro()]. It is
+#' written natively with rhdf5, without Python.
 #'
 #' @details
 #' The mapping is:
 #' \itemize{
-#'   \item the expression matrix becomes \code{X}, stored as a CSR matrix of
-#'     cells x genes. Cerebro keeps genes x cells, and the CSC of genes x cells
-#'     is the CSR of cells x genes as it is, so no data are rearranged. It is
-#'     whatever matrix the \code{.crb} was exported with (typically
-#'     log-normalised), under any backend (embedded, h5, BPCells), and is
-#'     loaded into memory as a sparse matrix.
-#'   \item cell meta data becomes \code{obs}: factors and repeated strings as
-#'     categoricals, logical, integer and numeric columns in their own types
-#'     (missing values as nullable arrays or \code{NaN}).
-#'   \item projections become \code{obsm}: \code{UMAP} is \code{X_umap},
-#'     \code{TSNE} is \code{X_tsne}, \code{PCA} is \code{X_pca}, others
-#'     \code{X_<name>}.
-#'   \item spatial coordinates and tissue images become \code{obsm["spatial"]}
-#'     and \code{uns["spatial"]}.
+#'   \item the expression becomes `X`, stored as a CSR matrix of cells x genes.
+#'     The file keeps genes x cells blocks; the CSC of genes x cells is the CSR
+#'     of cells x genes as it is, so no data are rearranged. It is loaded into
+#'     memory as a sparse matrix.
+#'   \item the cell metadata becomes `obs`: categories as categoricals (with the
+#'     colours in `uns["<column>_colors"]`), the other columns in their own
+#'     types (missing values as nullable arrays or `NaN`).
+#'   \item projections become `obsm`: `UMAP` is `X_umap`, `TSNE` is `X_tsne`,
+#'     `PCA` is `X_pca`, others `X_<name>`.
+#'   \item spatial sections become `obsm["spatial"]` (`NaN` for cells outside
+#'     every section) and, per section, `uns["spatial"][<library>]` with its
+#'     pictures and scale factors, so scanpy and squidpy can draw them; the spot
+#'     diameter scanpy wants is estimated from the spot spacing.
 #'   \item marker gene tables are stored as data frames under
-#'     \code{uns["cerebro"]["marker_genes"]}, which \code{\link{readH5adAsSCE}}
-#'     reads back.
+#'     `uns["cerebro"]["marker_genes"]`, which [readH5adAsSCE()] reads back.
 #' }
-#' Missing values in a grouping variable are the explicit \code{"N/A"} level
-#' that Cerebro gives them on export, so they arrive in \code{obs} as that
-#' category rather than as \code{NaN}.
-#' Spatial sections become \code{obsm["spatial"]} (full-resolution pixel
-#' coordinates, \code{NaN} for cells outside every section) and, per section,
-#' \code{uns["spatial"][<library>]} with its tissue images and scale factors, so
-#' scanpy and squidpy can draw them; the spot diameter scanpy wants is estimated
-#' from the spot spacing.
-#' Immune receptors become scirpy's \code{obsm["airr"]} (one record per chain, as
-#' an awkward array; scirpy and \code{readH5adAsSCE()} read it), and the
-#' pseudotime of each trajectory becomes an \code{obs} column.
-#' HLA typing, trees, trajectory layouts and edges, enriched
-#' pathways and extra material have no AnnData counterpart and are not
-#' exported; a message names what was left out. The file is written to a
-#' private temporary file and moved into place only when complete.
+#' Immune repertoires, trajectories, HLA typing, trees, enriched pathways and
+#' extra material have no AnnData counterpart here and are not exported; a
+#' message names what was left out. The file is written to a private temporary
+#' file and moved into place only when complete.
 #'
-#' @param input Path to a \code{.crb} file, or a \code{Cerebro} object.
-#' @param file Output \code{.h5ad} path.
-#' @param overwrite Replace an existing \code{file}; default \code{FALSE}.
-#' @param verbose Report what was skipped.
+#' @param input The path of a `.cnx` data set.
+#' @param file Output `.h5ad` path.
+#' @param overwrite Replace an existing `file`; default `FALSE`.
+#' @param verbose Report what was left out.
 #'
-#' @return \code{file}, invisibly.
+#' @return `file`, invisibly.
 #'
-#' @examplesIf nzchar(system.file(package = "rhdf5"))
-#' \donttest{
-#' crb <- system.file("extdata/examples/example.crb", package = "CerebroNexus")
-#' h5ad <- tempfile(fileext = ".h5ad")
-#' exportToH5ad(crb, h5ad)
-#' # then, in Python: adata = anndata.read_h5ad("example.h5ad")
-#' }
-#'
-#' @seealso \code{\link{convertH5adToCerebro}}, \code{\link{readH5adAsSCE}},
-#'   \code{\link{readCerebro}}
+#' @seealso [convertH5adToCerebro()], [readH5adAsSCE()]
 #'
 #' @export
 exportToH5ad <- function(input, file, overwrite = FALSE, verbose = FALSE) {
@@ -544,46 +482,22 @@ exportToH5ad <- function(input, file, overwrite = FALSE, verbose = FALSE) {
   if (file.exists(file) && !isTRUE(overwrite)) {
     stop("`file` already exists; use overwrite = TRUE: ", file, call. = FALSE)
   }
-  object <- if (is.character(input)) {
-    if (length(input) != 1L || !file.exists(input)) {
-      stop(
-        "Cerebro file not found: ",
-        paste(input, collapse = ", "),
-        call. = FALSE
-      )
-    }
-    readCerebro(input)
-  } else {
-    input
+  if (!is.character(input) || length(input) != 1L || !dir.exists(input)) {
+    stop("`input` must be the path of a .cnx data set.", call. = FALSE)
   }
-  if (!inherits(object, "Cerebro")) {
-    stop("`input` must be a .crb path or a Cerebro object.", call. = FALSE)
+  ds <- cnx_open_dataset(input)
+  cells <- ds$cell_names()
+  genes <- ds$gene_names()
+  if (!length(genes)) {
+    stop("The data set has no expression to export.", call. = FALSE)
   }
-
-  expression <- object$expression
-  if (is.null(expression)) {
-    stop(
-      "The Cerebro object has no expression matrix to export.",
-      call. = FALSE
-    )
-  }
-  cells <- colnames(expression)
-  genes <- rownames(expression)
-  if (is.null(cells) || is.null(genes)) {
-    stop("The expression matrix needs cell and gene names.", call. = FALSE)
-  }
-  matrix <- .crbExpressionAsCsparse(expression)
+  matrix <- ds$expression(genes, form = "sparse")
   n_cells <- ncol(matrix)
   n_genes <- nrow(matrix)
 
-  meta <- object$getMetaData()
-  if (
-    !is.null(meta$cell_barcode) &&
-      !identical(as.character(meta$cell_barcode), cells)
-  ) {
-    meta <- meta[match(cells, meta$cell_barcode), , drop = FALSE]
-  }
-  columns <- as.list(meta[setdiff(names(meta), "cell_barcode")])
+  names_meta <- ds$meta_names()
+  columns <- as.list(ds$meta_table(names_meta))
+  names(columns) <- names_meta
 
   dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
   stage <- tempfile(
@@ -602,17 +516,14 @@ exportToH5ad <- function(input, file, overwrite = FALSE, verbose = FALSE) {
   ## X: the CSC of genes x cells is the CSR of cells x genes, slot for slot
   .h5adPutGroup(stage, "X", "csr_matrix", "0.1.0")
   .h5adPutAttrs(stage, "X", arrays = list(shape = c(n_cells, n_genes)))
-  if (length(matrix@x)) {
-    .h5adPutVector(stage, "X/data", as.double(matrix@x), "double")
-    .h5adPutVector(stage, "X/indices", as.integer(matrix@i), "integer")
-  } else {
+  if (!length(matrix@x)) {
     stop("The expression matrix has no non-zero values.", call. = FALSE)
   }
+  .h5adPutVector(stage, "X/data", as.double(matrix@x), "double")
+  .h5adPutVector(stage, "X/indices", as.integer(matrix@i), "integer")
   rhdf5::h5write(as.integer(matrix@p), stage, "X/indptr")
 
   skipped <- character()
-  pseudotime <- .crbPseudotimeColumns(object, cells, names(columns))
-  columns <- c(columns, pseudotime)
   obs_written <- .h5adPutDataFrame(stage, "obs", cells, columns)
   dropped <- setdiff(gsub("/", "_", names(columns), fixed = TRUE), obs_written)
   if (length(dropped)) {
@@ -629,37 +540,9 @@ exportToH5ad <- function(input, file, overwrite = FALSE, verbose = FALSE) {
   ## one, so var carries scanpy's conventional gene_symbols column.
   .h5adPutDataFrame(stage, "var", genes, list(gene_symbols = genes))
 
-  ## obsm
   .h5adPutGroup(stage, "obsm", "dict", "0.1.0")
-  ## The spot coordinates kept as a projection share the sections' frame;
-  ## write them as pixel rows too, like obsm["spatial"].
-  pixel_frame <- any(vapply(
-    names(object$spatial),
-    function(name) {
-      .isSpatialPixelFrame(object$spatial[[name]][["coordinate_frame"]])
-    },
-    logical(1)
-  ))
-  for (projection in object$availableProjections()) {
-    embedding <- object$getProjection(projection)
-    if (!is.null(rownames(embedding)) && all(cells %in% rownames(embedding))) {
-      embedding <- embedding[cells, , drop = FALSE]
-    }
-    embedding <- as.matrix(embedding)
-    if (
-      pixel_frame &&
-        tolower(projection) %in% c("spatial", "spatial_xy") &&
-        ncol(embedding) >= 2L
-    ) {
-      embedding <- .spatialPixelFlipY(embedding)
-    }
-    if (nrow(embedding) != n_cells || !is.numeric(embedding)) {
-      skipped <- c(
-        skipped,
-        paste0("projection ", projection, " (does not match the cells)")
-      )
-      next
-    }
+  for (projection in ds$projection_names()) {
+    embedding <- as.matrix(ds$projection(projection))
     .h5adPutArray(
       stage,
       paste0("obsm/", .h5adProjectionName(projection)),
@@ -667,70 +550,39 @@ exportToH5ad <- function(input, file, overwrite = FALSE, verbose = FALSE) {
     )
   }
 
-  ## uns: marker tables, readable by readH5adAsSCE()
   .h5adPutGroup(stage, "uns", "dict", "0.1.0")
 
   ## category colours, as scanpy keeps them: uns[<column>_colors], one per level
   ## in the order of the categories written to obs
-  stored_colors <- tryCatch(
-    object$getTechnicalInfo()$group_colors,
-    error = function(e) NULL
-  )
-  for (group in intersect(names(stored_colors), names(columns))) {
-    values <- columns[[group]]
-    is_categorical <- is.factor(values) ||
-      (is.character(values) &&
-        (anyNA(values) || length(unique(values)) <= length(values) / 2))
-    if (!is_categorical || !group %in% obs_written) {
+  for (entry in ds$manifest$meta) {
+    name <- entry$name
+    colors <- unlist(entry$colors)
+    if (
+      !identical(entry$kind, "categorical") ||
+        !length(colors) ||
+        !gsub("/", "_", name, fixed = TRUE) %in% obs_written
+    ) {
       next
     }
-    group_levels <- if (is.factor(values)) {
-      levels(values)
-    } else {
-      levels(factor(as.character(values)))
-    }
-    colors <- unname(stored_colors[[group]][group_levels])
     colors[is.na(colors)] <- "#898989"
-    .h5adPutStrings(stage, paste0("uns/", group, "_colors"), colors)
+    .h5adPutStrings(stage, paste0("uns/", name, "_colors"), unname(colors))
   }
-  spatial_notes <- if (length(object$spatial)) {
-    .h5adPutSpatial(
-      stage,
-      object,
-      cells,
-      if (is.character(input)) dirname(input)
-    )
-  } else {
-    character()
-  }
-  airr_notes <- character()
-  repertoire_chains <- .crbRepertoireChains(
-    tryCatch(object$getImmuneRepertoire(), error = function(e) NULL),
-    cells
-  )
-  airr_written <- FALSE
-  if (!is.null(repertoire_chains)) {
-    airr_written <- tryCatch(
-      .h5adPutAirr(stage, repertoire_chains, n_cells),
-      error = function(e) {
-        airr_notes <<- paste0("immune repertoire (", conditionMessage(e), ")")
-        FALSE
-      }
-    )
-  }
-  methods_with_markers <- object$getMethodsForMarkerGenes()
-  if (length(methods_with_markers)) {
+
+  spatial_notes <- .h5adPutSpatial(stage, ds, cells)
+
+  markers <- .h5adMarkerTables(ds)
+  if (length(markers)) {
     .h5adPutGroup(stage, "uns/cerebro", "dict", "0.1.0")
     .h5adPutGroup(stage, "uns/cerebro/marker_genes", "dict", "0.1.0")
-    for (method in methods_with_markers) {
+    for (method in names(markers)) {
       method_path <- paste0(
         "uns/cerebro/marker_genes/",
         gsub("/", "_", method, fixed = TRUE)
       )
       .h5adPutGroup(stage, method_path, "dict", "0.1.0")
-      for (group in object$getGroupsWithMarkerGenes(method)) {
-        table <- object$getMarkerGenes(method, group)
-        if (is.data.frame(table) && nrow(table)) {
+      for (group in names(markers[[method]])) {
+        table <- markers[[method]][[group]]
+        if (nrow(table)) {
           .h5adPutDataFrame(
             stage,
             paste0(method_path, "/", gsub("/", "_", group, fixed = TRUE)),
@@ -742,26 +594,31 @@ exportToH5ad <- function(input, file, overwrite = FALSE, verbose = FALSE) {
     }
   }
 
-  ## what AnnData has no place for
-  has <- function(value) !is.null(value) && length(value) > 0L
+  ## what AnnData has no place for here
+  m <- ds$manifest
+  has <- function(x) !is.null(x) && length(x) > 0L
   left_out <- c(
-    if (
-      has(tryCatch(object$getImmuneRepertoire(), error = function(e) NULL)) &&
-        !airr_written &&
-        !length(airr_notes)
-    ) {
-      "immune repertoire (no chains found for the cells)"
+    if (has(m$immune)) "immune repertoire",
+    if (has(m$hla)) "HLA typing",
+    if (has(m$trajectories)) "trajectories",
+    if (has(m$trekker)) "Trekker",
+    if (has(m$expression) && length(m$expression) > 1L) {
+      "expression spaces other than the first"
     },
-    if (has(object$hla_typing)) "HLA typing",
-    if (length(object$trees)) "trees",
-    if (length(object$trajectories)) {
-      "trajectory layouts and edges (pseudotime is in obs)"
-    },
-    if (length(object$enriched_pathways)) "enriched pathways",
-    if (length(object$extra_material)) "extra material"
+    skipped,
+    spatial_notes
   )
-  left_out <- c(left_out, skipped, spatial_notes, airr_notes)
-  if (length(left_out)) {
+  other_tables <- setdiff(
+    unique(vapply(m$tables %||% list(), function(t) t$kind, "")),
+    "marker_genes"
+  )
+  if (length(other_tables)) {
+    left_out <- c(
+      left_out,
+      paste0("tables: ", paste(other_tables, collapse = ", "))
+    )
+  }
+  if (length(left_out) && isTRUE(verbose)) {
     message(
       "[INFO] Not exported to h5ad: ",
       paste(left_out, collapse = "; "),
