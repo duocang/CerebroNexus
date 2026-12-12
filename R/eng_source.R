@@ -139,10 +139,7 @@ eng_source <- function(x, format = NULL) {
         qs2 = eng_adapter(eng_read_object(x, container)),
         h5ad = ,
         h5mu = eng_h5_adapter(x, container),
-        eng_abort(
-          sprintf("reading .%s sources is not available yet", container),
-          class = "eng_unsupported_source"
-        )
+        spatialdata = eng_spatialdata_adapter(x)
       )
     }
     if (!is.null(format) && is_path) {
