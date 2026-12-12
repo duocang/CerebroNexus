@@ -666,7 +666,7 @@
   - 产物：`gate-a.md` 的结论一节；需要时修改规格（决定 2、4、8 的改判）
   - 验收：四项全过才能开始下面的任务组；任何一项不过，停下来改设计并重测
 
-- [ ] **VP-01 Viewer 样式重构**（M）
+- [x] **VP-01 Viewer 样式重构**（M） `484b987a8` — 53 个 CSS 变量，style.css 只引用变量，深色只改变量（data-theme）；八个控件都有样式；规格 8.8 样式约定；npm run check-style 检查约定；画布缺省值由 readTokens 读。单元 233 过，e2e 12/12 过，改前改后各测（小/中档 5 个会话，大档 11 个）：只有大档首帧 +58 毫秒（改前加 50 毫秒的自查预算超 8 毫秒），分布重叠，未能归因，见 baseline-viewer.md
   - 规格：先在规格里补一小节"样式约定"（变量命名、在哪里定义、控件怎么用），再改代码
   - 依赖：GATE-A
   - 范围：现在只有一个样式文件 `srcts/src/pages/style.css`（打包成 `inst/web/dist/viewer.css`），`srcts/src/ui` 下的八个控件（card、colorpicker、drawer、legend、multiselect、select、slider、virtualtable）没有各自的样式约定。颜色、字号、间距、圆角、点的默认大小和透明度抽成一组 CSS 变量，所有控件从变量取值，不写死数值；深色和浅色只切换变量，不复制样式规则。变量取值按 Genome Biology 规范：色盲友好配色，Arial / Helvetica，文字不小于 6 pt，图内不放标题。不改结构和交互
