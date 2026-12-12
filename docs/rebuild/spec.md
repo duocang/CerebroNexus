@@ -1612,7 +1612,7 @@ S-13 实测（Chrome 158、Edge 158、Firefox 162，RTX 4060 加 Intel UHD 770�
 | `selection_table` | 选区、列名数组、格式（csv 或 xlsx） | 文件下载地址 | 大表导出 |
 | `morans_i` | section、基因 | 一个数 | 现有的统计（`inst/viewer/spatial/out_morans_i.R`） |
 
-- `cnx_derived` 的 `res`：`expr_mean` 是 `{url, dtype: "f32", length}`；`selection_table` 是 `{url, name}`；`morans_i` 是 `{value}`。`rid` 由浏览器按会话内递增编号；断线时所有未答的请求被拒绝，重连后的请求用新编号，旧编号的迟到回答被忽略（`srcts/src/bridge/`，样本 `tests/protocol-samples/messages.json`）。
+- `cnx_derived` 的 `res`：`expr_mean` 是 `{url, dtype: "f32", length}`；`selection_table` 是 `{url, name}`；`morans_i` 是 `{value, n, of}`（`value` 为 null 表示细胞数不足；`n` 是算用的细胞数，`of` 是 section 的细胞数，`n < of` 即抽样；超过 2000 个细胞时用固定种子 42 抽 2000 个，每个细胞取空间上最近的 6 个邻居）。`rid` 由浏览器按会话内递增编号；断线时所有未答的请求被拒绝，重连后的请求用新编号，旧编号的迟到回答被忽略（`srcts/src/bridge/`，样本 `tests/protocol-samples/messages.json`）。
 - `selection_table` 的参数是 `{selection, columns, format}`：`selection` 是第 9.2 节的编码（R 解码后验证：`n` 等于细胞数、行号升序且在范围内、不为空），`columns` 是列名数组（`@cell` 代表条码列，文件里表头写 `barcode`；其余是元数据列名，按给定顺序、去重），`format` 是 `csv` 或 `xlsx`（xlsx 超过 1,048,575 行时拒绝，请用 csv）。key 里选区只取行号的哈希。结果文件是 `derived/<指纹>/<哈希>.csv|xlsx`，CSV 用 UTF-8、`\n` 换行、缺失值为空；`res` 是 `{url, name}`，`name` 为 `selection_<行数>_cells.<扩展名>`，页面用 `<a download>` 交给浏览器保存。页面上的表（`srcts/src/pages/projection/table.ts`）列的是"选中且被画出的细胞"（扣掉隐藏和过滤），发给 R 的选区也是这一份，所以表的行数、文件的行数、`selection.visibleN` 相等。
 - 9 个及以下基因的均值在浏览器里算（阈值沿用现状）。
 - 派生量的 key = `指纹 / kind / 规范化参数的哈希`。会话、控件值、颜色不进 key。

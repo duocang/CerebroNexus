@@ -1,0 +1,21 @@
+{
+  "dataset": "cosmx",
+  "moran": [
+    {
+      "section": "000",
+      "section_name": "Lung5_Rep1",
+      "gene": "GPX1",
+      "of": 100149,
+      "n": 2000,
+      "value": 0.0335909555322005
+    },
+    {
+      "section": "007",
+      "section_name": "Lung13",
+      "gene": "GPX1",
+      "of": 82800,
+      "n": 2000,
+      "value": 0.0527096817291703
+    }
+  ]
+}
