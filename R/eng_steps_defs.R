@@ -44,12 +44,14 @@ eng_steps <- function() {
       "analysis:percent_mt_ribo",
       deps = "expression",
       fields = c("organism", "expression.nomenclature"),
+      run = eng_run_percent_mt_ribo,
       when = function(dataset, inputs) isTRUE(dataset$analyses$percent_mt_ribo)
     ),
     eng_step(
       "analysis:most_expressed",
-      deps = "expression",
+      deps = c("ingest", "expression"),
       fields = "meta.main_group",
+      run = eng_run_most_expressed,
       when = function(dataset, inputs) isTRUE(dataset$analyses$most_expressed)
     ),
     eng_step(

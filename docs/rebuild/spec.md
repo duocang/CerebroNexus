@@ -922,6 +922,18 @@ cnxAssemble(path, fragments,
 - `cnxAssemble()` 不把只含统计的条目当成特征空间，而是把它的统计并入同名特征空间的 `groupstats`（同一列已有统计时，先出现的片段为准）；如果没有任何片段带这个特征空间，装配以 `cnx_inconsistent` 失败。
 - 与"表达步骤里同时算"的结果逐字节相同（测试删掉源后跑，再与同时算的结果比较）。列不是分组列（如数值列）时步骤以 `eng_step_failed` 失败，原因里写列名。
 
+#### 6.6.5 两个只读表达块的分析（E-11，`R/eng_steps_analysis.R`）
+
+两步都不打开源：把依赖步骤的片段装成暂存数据集（`eng_staged_open()`，放在步骤目录的 `scratch/`，用完删掉），从表达块算。结果各是一个片段。
+
+- **`analysis:percent_mt_ribo`**（读 `expression`）：每个细胞里线粒体基因、核糖体基因的计数和占该细胞全部计数的比例，写成数值列 `percent_mt`、`percent_ribo`（0–1），旧 `addPercentMtRibo()` 的同一个量（测试用同一个 Seurat 对象对照，容差 1e-5，差来自 f32）。基因表是 `inst/extdata/genes_<mt|ribo>_<hg|mm>_<name|ensembl>.tsv.gz`；`expression.nomenclature` 是 `id` 时用 Ensembl 那张，数据里的标识符去掉 `.<数字>` 版本后缀再比，基因表里有而数据里没有的不算。找到的基因按基因表的顺序写成基因列表 `mitochondrial_genes`、`ribosomal_genes`（`add_gene_lists`）。
+  - 物种只支持 `hg`、`mm`；别的（含没有）以 `eng_bad_recipe` 失败。
+  - **只对原始计数有意义**：暂存的那一层只要有负数或非整数，步骤以 `eng_bad_recipe` 失败，原因里写层名并提示改 `expression.layer` 或关掉这个分析。这是旧 `.getValidatedExpression(…, "counts")` 的对应：新引擎只存一层表达，所以勾选这个分析时配方的 `expression.layer` 必须是计数层（默认值推断 E-14 与 Builder 要据此选层或提醒）。
+  - 某一类基因在数据里一个都没有时，不写那一列和那个基因列表，原因记在 `analysis.json` 的 `left_out`（旧实现写全 0 的列和一句"没有找到"的文字，不沿用）。总计数为 0 的细胞该列为 NA。
+  - 基因列表在装配里只能由一个片段带（4.11），所以以后 `attach`（E-13）和装配（E-16）要把各片段的基因列表合并，而不是让它们互相冲突。
+- **`analysis:most_expressed`**（读 `ingest`、`expression`）：只对 `meta.main_group` 这一列（旧 Builder 对勾选的每个分组都做，新规格只留主分组）。每个有细胞的 level 取前 100 个基因（不足就全部；并列保持基因顺序），值是该基因在这个 level 的平均表达除以全部基因平均表达之和，写成表 `most_expressed_genes`，键 `{group: <列>}`，列是 `<列>`、`gene`、`pct`，`metric` 是 `share_of_expression`，`group_by` 是列名。对计数层这就是旧 `getMostExpressedGenes()` 的"占该组全部转录本的比例"；对别的层是占该层表达总和的比例。平均值取表达步骤已经算好的分组统计，没有（这一列是之后才选的主分组）就从表达块算（取 f32 舍入值，两条路径的表一致）。
+  - 没有主分组、列不存在、列是数值列，都以 `eng_bad_recipe` 失败。
+
 #### 6.6.1 步骤的登记与输入键（E-07，`R/eng_steps*.R`）
 
 每个步骤登记：名字、依赖的步骤、读配方的哪些字段（`fields`，路径相对数据集，`.` 是整个数据集；`except` 扣掉的路径）、版本号、常量参数。**输入键**是这些东西的哈希（`rlang::hash()` 的前 24 个十六进制字符，96 位）：字段的取值（键按字节序排序）、依赖步骤的键、步骤名、版本号、参数、以及从配方之外传入的一个值（`groupstats` 用列内容的哈希）。没有登记的字段改了，任何键都不变。键不含数据集的 `id`，所以两个数据集用同样的源和同样的设置时共用缓存。键的哈希值在 Windows 和 WSL 下相同（测试里钉死了一个值；这个值变了，所有缓存作废，要改的是步骤的版本号）。
@@ -937,7 +949,7 @@ cnxAssemble(path, fragments,
 | `expression` | — | `source`、`expression.assay`、`expression.layer` | 块大小、CNX 版本 |
 | `groupstats:<列>` | `ingest`、`expression` | —（列内容的哈希由外部传入） | — |
 | `analysis:percent_mt_ribo` | `expression` | `organism`、`expression.nomenclature` | — |
-| `analysis:most_expressed` | `expression` | `meta.main_group` | — |
+| `analysis:most_expressed` | `ingest`、`expression` | `meta.main_group` | 前几名的个数（100） |
 | `analysis:markers` | `expression` | `analyses.markers`、`meta.groups`、`organism` | — |
 | `analysis:pathways` | `analysis:markers` | `analyses.pathways`、`organism` | — |
 | `attach` | — | `attachments` | — |

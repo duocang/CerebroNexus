@@ -14,19 +14,9 @@ eng_groupstats_column <- function(name) {
 
 eng_run_groupstats <- function(ctx) {
   column <- eng_groupstats_column(ctx$name)
-  scratch <- file.path(ctx$dir, "scratch")
-  on.exit(unlink(scratch, recursive = TRUE), add = TRUE)
-  dir.create(scratch)
-  staged <- file.path(scratch, "staged.cnx")
-  cnxAssemble(
-    staged,
-    list(
-      file.path(ctx$deps$ingest, "fragment"),
-      file.path(ctx$deps$expression, "fragment")
-    ),
-    dataset = list(name = "staged")
-  )
-  ds <- cnx_open_dataset(staged)
+  staged <- eng_staged_open(ctx)
+  on.exit(unlink(staged$scratch, recursive = TRUE), add = TRUE)
+  ds <- staged$ds
   if (!(column %in% ds$meta_names())) {
     eng_abort(
       sprintf("the staged data has no column %s", column),
@@ -40,17 +30,10 @@ eng_run_groupstats <- function(ctx) {
       class = "eng_bad_recipe"
     )
   }
-  expression <- cnx_read_json(file.path(staged, "manifest.json"))$expression[[
-    1L
-  ]]$name
+  expression <- staged$expression$name
   stats <- eng_groupstats_compute(ds, values)
 
-  w <- cnxWriter(
-    file.path(ctx$dir, "fragment"),
-    ds$cell_names(),
-    fragment = TRUE,
-    overwrite = TRUE
-  )
+  w <- eng_fragment_writer(ctx, ds)
   ok <- FALSE
   on.exit(if (!ok) try(w$abort(), silent = TRUE), add = TRUE, after = FALSE)
   w$add_meta(column, values, group = TRUE)
