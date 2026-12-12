@@ -7,7 +7,7 @@ import { BufferCache, compileProgram, makeTexture, newStats, rendererName, SOFTW
 import type { UploadStats } from "./gl";
 import { paletteBytes, parseColor, RAMPS, rampBytes, RenderError } from "./palette";
 import type { RampName } from "./palette";
-import { fragmentSource, vertexSource } from "./shaders";
+import { fragmentSource, imageFragment, imageVertex, vertexSource } from "./shaders";
 import type { Mode } from "./shaders";
 import { viewMatrix, viewMatrix3 } from "./view";
 import type { Bounds, Rect } from "./view";
@@ -58,6 +58,17 @@ export interface PanelSpec {
   dimUnselected?: boolean;
   /** `#rrggbb[aa]`; default transparent. */
   background?: string;
+  /** A picture drawn behind the points. */
+  image?: ImageLayer;
+}
+
+/** A picture added with `addImage`, placed in the coordinates of the space. */
+export interface ImageLayer {
+  id: string;
+  /** `[a, b, c, d, e, f]`: a pixel `(x, y)` of the picture lands at `(a x + c y + e, b x + d y + f)` of the space. */
+  matrix: readonly [number, number, number, number, number, number];
+  /** 0 to 1. */
+  opacity: number;
 }
 
 /** Flag bits of the per-point byte. */
@@ -105,6 +116,10 @@ export interface Renderer {
   setFlags(spaceId: string, flags: Uint8Array): void;
   /** The order the points are drawn in (the last are on top); `null` for the stored order. */
   setOrder(spaceId: string, order: Uint32Array | null): void;
+  /** Keeps a picture as a texture until it is removed. */
+  addImage(id: string, source: TexImageSource, width: number, height: number): void;
+  removeImage(id: string): void;
+  hasImage(id: string): boolean;
   setPanel(id: string, spec: PanelSpec): void;
   removePanel(id: string): void;
   /** Redraw `id`, or every panel. Frames are merged: this only marks. */
@@ -139,6 +154,8 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
   const panels = new Map<string, PanelSpec>();
   const gpu = new Map<string, PanelGpu>();
   const ramps = new Map<string, WebGLTexture>();
+  const images = new Map<string, { texture: WebGLTexture; width: number; height: number }>();
+  let imageProgram: { program: WebGLProgram; loc: Record<string, WebGLUniformLocation | null> } | null = null;
   const dirty = new Set<string>();
   let dpr = 1;
   let handle: number | null = null;
@@ -187,6 +204,32 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     return c.kind;
   }
 
+  function drawImage(spec: PanelSpec, space: Space): void {
+    const layer = spec.image;
+    const camera = spec.camera;
+    if (layer === undefined || camera.kind !== "2d") return;
+    const img = images.get(layer.id);
+    if (img === undefined) return;
+    const g = gl as WebGL2RenderingContext;
+    if (imageProgram === null) {
+      const program = compileProgram(g, imageVertex(), imageFragment());
+      const loc: Record<string, WebGLUniformLocation | null> = {};
+      for (const u of ["uView", "uModel", "uPixels", "uImage", "uAlpha"]) loc[u] = g.getUniformLocation(program, u);
+      imageProgram = { program, loc };
+    }
+    const { program, loc } = imageProgram;
+    g.useProgram(program);
+    g.uniformMatrix3fv(loc.uView ?? null, false, viewMatrix(camera, space.bounds, spec.rect, space.yDown).matrix);
+    const [a, b, c, d, e, f] = layer.matrix;
+    g.uniformMatrix3fv(loc.uModel ?? null, false, new Float32Array([a, b, 0, c, d, 0, e, f, 1]));
+    g.uniform2f(loc.uPixels ?? null, img.width, img.height);
+    g.uniform1f(loc.uAlpha ?? null, layer.opacity);
+    g.activeTexture(g.TEXTURE0);
+    g.bindTexture(g.TEXTURE_2D, img.texture);
+    g.uniform1i(loc.uImage ?? null, 0);
+    g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+  }
+
   function drawPanel(id: string, spec: PanelSpec): void {
     const g = gl as WebGL2RenderingContext;
     const space = spaces.get(spec.space);
@@ -202,6 +245,7 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     g.clearColor((bg[0] * bg[3]) / 65025, (bg[1] * bg[3]) / 65025, (bg[2] * bg[3]) / 65025, bg[3] / 255);
     g.clear(g.COLOR_BUFFER_BIT);
 
+    drawImage(spec, space);
     const c = spec.coloring;
     const camera = spec.camera;
     if ((camera.kind === "3d") !== (space.sphere !== null)) {
@@ -365,6 +409,30 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       s.order = order;
       invalidateSpace(spaceId);
     },
+    addImage(id, source, width, height) {
+      const g = gl as WebGL2RenderingContext;
+      const old = images.get(id);
+      if (old !== undefined) g.deleteTexture(old.texture);
+      const texture = makeTexture(g, true);
+      g.bindTexture(g.TEXTURE_2D, texture);
+      g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 1);
+      g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, 0);
+      g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, source);
+      g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
+      stats.textureUploads += 1;
+      images.set(id, { texture, width, height });
+      for (const [pid, p] of panels) if (p.image?.id === id) dirty.add(pid);
+      if (dirty.size > 0) schedule();
+    },
+    removeImage(id) {
+      const old = images.get(id);
+      if (old === undefined) return;
+      (gl as WebGL2RenderingContext).deleteTexture(old.texture);
+      images.delete(id);
+    },
+    hasImage(id) {
+      return images.has(id);
+    },
     setPanel(id, spec) {
       panels.set(id, spec);
       dirty.add(id);
@@ -400,6 +468,10 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       buffers.dispose();
       for (const info of programs.values()) (gl as WebGL2RenderingContext).deleteProgram(info.program);
       for (const t of ramps.values()) (gl as WebGL2RenderingContext).deleteTexture(t);
+      for (const i of images.values()) (gl as WebGL2RenderingContext).deleteTexture(i.texture);
+      images.clear();
+      if (imageProgram !== null) (gl as WebGL2RenderingContext).deleteProgram(imageProgram.program);
+      imageProgram = null;
       for (const slot of gpu.values()) if (slot.palette) (gl as WebGL2RenderingContext).deleteTexture(slot.palette);
       programs.clear();
       spaces.clear();

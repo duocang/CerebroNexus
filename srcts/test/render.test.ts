@@ -47,6 +47,65 @@ describe("render (pixels)", () => {
     expect(got.empty).toEqual([255, 255, 255, 255]);
   });
 
+  maybe("draws a picture behind the points where its affine says, upright, with opacity", async () => {
+    const got = await page().evaluate(() => {
+      const r = L.mount(100, 100);
+      // a 2 x 2 picture: red, green on the top row; blue, white below
+      const c = document.createElement("canvas");
+      c.width = 2;
+      c.height = 2;
+      const g = c.getContext("2d") as CanvasRenderingContext2D;
+      const cell = (x: number, y: number, col: string) => {
+        g.fillStyle = col;
+        g.fillRect(x, y, 1, 1);
+      };
+      cell(0, 0, "#ff0000");
+      cell(1, 0, "#00ff00");
+      cell(0, 1, "#0000ff");
+      cell(1, 1, "#ffffff");
+      r.addImage("pic", c, 2, 2);
+      const xy = new Float32Array([5, 5]);
+      r.addSpace("s", { xy, rank: new Uint32Array([0]), bounds: [[0, 10], [0, 10]], yDown: true });
+      const spec = {
+        space: "s",
+        rect: { x: 0, y: 0, width: 100, height: 100 },
+        camera: { kind: "2d" as const, cx: 5, cy: 5, zoom: 1, rotation_degrees: 0, flip_x: false, flip_y: false },
+        coloring: { kind: "none" as const, color: "#000000" },
+        size: 1,
+        opacity: 0,
+        share: 1,
+        background: "#ffffff",
+        // one picture pixel is 2 section units: the picture covers (1, 1) to (5, 5) of the section
+        image: { id: "pic", matrix: [2, 0, 0, 2, 1, 1] as [number, number, number, number, number, number], opacity: 1 },
+      };
+      r.setPanel("p", spec);
+      r.flush();
+      const space = { bounds: [[0, 10], [0, 10]] as [[number, number], [number, number]], yDown: true };
+      const at = (x: number, y: number) => {
+        const [px, py] = L.where(spec, space, x, y);
+        return L.pixel(r, px, py);
+      };
+      const out = { tl: at(2, 2), tr: at(4, 2), bl: at(2, 4), br: at(4, 4), outside: at(8, 8), has: r.hasImage("pic") };
+      r.setPanel("p", { ...spec, image: { ...spec.image, opacity: 0.5 } });
+      r.flush();
+      const half = at(2, 2);
+      r.removeImage("pic");
+      return { ...out, half, gone: r.hasImage("pic") };
+    });
+    // the picture is filtered linearly, so a pixel next to the middle of a texel is a few steps off its colour
+    const near = (px: number[], want: number[]) => px.forEach((v, i) => expect(Math.abs(v - (want[i] as number))).toBeLessThanOrEqual(25));
+    near(got.tl, [255, 0, 0, 255]);
+    near(got.tr, [0, 255, 0, 255]);
+    near(got.bl, [0, 0, 255, 255]);
+    near(got.br, [255, 255, 255, 255]);
+    expect(got.outside).toEqual([255, 255, 255, 255]);
+    expect(got.has).toBe(true);
+    // half of red over a white background: red stays full, the others come up
+    expect(got.half[0]).toBeGreaterThan(230);
+    expect(got.half[1]).toBeGreaterThan(100);
+    expect(got.gone).toBe(false);
+  });
+
   maybe("draws y-down sections with the first row at the top", async () => {
     const got = await page().evaluate(() => {
       const r = L.mount(100, 100);
