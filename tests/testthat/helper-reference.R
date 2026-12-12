@@ -73,6 +73,10 @@ ref_text_sig <- function(x) {
 ref_expect_column <- function(x, ref, info = "", tolerance = 1e-9) {
   numeric_ref <- ref$type %in% c("numeric", "integer", "logical")
   if (numeric_ref) {
+    # a truth value is a column with the levels False and True
+    if (is.factor(x) && all(levels(x) %in% c("False", "True"))) {
+      x <- as.numeric(as.character(x) == "True")
+    }
     got <- ref_num_sig(x)
     for (key in c("n", "n_na", "min", "max", "sum", "abs_sum", "wsum")) {
       testthat::expect_equal(
@@ -83,6 +87,10 @@ ref_expect_column <- function(x, ref, info = "", tolerance = 1e-9) {
       )
     }
   } else {
+    # the writer keeps a missing value as the level "N/A"
+    if (is.factor(x) && "N/A" %in% levels(x) && ref$n_na > 0) {
+      x <- factor(ifelse(x == "N/A", NA_character_, as.character(x)))
+    }
     got <- ref_text_sig(x)
     for (key in c("n", "n_na", "n_unique", "md5")) {
       testthat::expect_identical(
@@ -130,10 +138,16 @@ ref_expect_projection <- function(m, ref, tolerance = 1e-9) {
     }
     # A sum that cancels (centred coordinates) is compared against the size of
     # the values, not against itself.
+    # A sum weighted by the row number is added up from 32-bit values, so its
+    # rounding grows with the square root of the number of rows.
     for (key in c("sum", "wsum")) {
+      scale <- max(want$abs_sum, 1)
+      if (key == "wsum") {
+        scale <- scale * max(1, 1e-2 * sqrt(want$n))
+      }
       testthat::expect_lte(
         abs(got[[key]] - want[[key]]),
-        tolerance * max(want$abs_sum, 1)
+        tolerance * scale
       )
     }
   }
@@ -204,6 +218,78 @@ ref_expect_section <- function(section, ref) {
   for (key in c("n", "n_unique", "md5")) {
     testthat::expect_identical(got[[key]], ref$cell_names[[key]], info = key)
   }
+}
+
+# A section as the file keeps it against the reference: the file keeps y down,
+# the reference keeps y up, so the reference y is the negated stored y. The
+# file keeps 32-bit floats, so the sums agree to about 1e-6 of their scale.
+ref_expect_section_stored <- function(ds, name, ref, more_images = FALSE) {
+  s <- ds$section(name)
+  expect_identical(
+    as.integer(s$n),
+    as.integer(ref$coordinates$nrow),
+    info = name
+  )
+  expect_identical(nrow(s$xy), as.integer(ref$coordinates$nrow), info = name)
+  for (axis in c("x", "y")) {
+    v <- if (axis == "x") s$xy[, 1L] else -s$xy[, 2L]
+    got <- ref_num_sig(v)
+    want <- ref$coordinates$columns[[axis]]
+    scale <- max(want$abs_sum, 1)
+    expect_lt(
+      abs(got$min - want$min),
+      1e-5 * max(abs(want$min), 1),
+      label = paste(name, axis, "min")
+    )
+    expect_lt(
+      abs(got$max - want$max),
+      1e-5 * max(abs(want$max), 1),
+      label = paste(name, axis, "max")
+    )
+    expect_lt(
+      abs(got$sum - want$sum),
+      1e-5 * scale,
+      label = paste(name, axis, "sum")
+    )
+    expect_lt(
+      abs(got$abs_sum - want$abs_sum),
+      1e-5 * scale,
+      label = paste(name, axis, "abs_sum")
+    )
+  }
+  cells <- ds$cell_names()[s$rows + 1L]
+  got <- ref_text_sig(cells)
+  for (key in c("n", "n_unique", "md5")) {
+    expect_identical(got[[key]], ref$cell_names[[key]], info = paste(name, key))
+  }
+  if (more_images) {
+    # the old export left out the pictures a source file carries
+    expect_gte(length(s$entry$images), ref$n_images)
+  } else {
+    expect_length(s$entry$images, ref$n_images)
+  }
+}
+
+# Every section of a data set against the reference, matched by the cells it
+# holds (the cell names, in order) instead of by its name: the name of a
+# section comes from the column the writer split by, and a source with several
+# such columns may not use the one the reference was taken with.
+ref_expect_sections <- function(ds, ref_spatial, more_images = FALSE) {
+  want <- ref_spatial
+  names(want) <- sub("^spatial \\[(.*)\\]$", "\\1", names(want))
+  testthat::expect_identical(length(ds$section_names()), length(want))
+  by_cells <- vapply(want, function(w) w$cell_names$md5, "")
+  seen <- character()
+  for (nm in ds$section_names()) {
+    cells <- ds$cell_names()[ds$section(nm)$rows + 1L]
+    hit <- match(ref_text_sig(cells)$md5, by_cells)
+    testthat::expect_false(is.na(hit), info = nm)
+    if (!is.na(hit)) {
+      seen <- c(seen, names(want)[[hit]])
+      ref_expect_section_stored(ds, nm, want[[hit]], more_images)
+    }
+  }
+  testthat::expect_setequal(seen, names(want))
 }
 
 # A built data set against its numeric reference: the cells, the metadata
