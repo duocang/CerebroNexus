@@ -27,18 +27,72 @@ export class RequestLog {
   }
 }
 
+export type ProbeColorBy = { kind: "category" | "number" | "gene" | "rgb" | "none"; column?: string };
+
 export interface ProbePanel {
   index: number;
+  id: string;
   /** `projection:<id>` or `section:<id>`. */
   space: string;
-  /** Points drawn: after filters and the share of cells shown. */
-  points: number;
-  colorBy: string;
+  /** Everything the panel needs has arrived and been drawn. */
+  loaded: boolean;
+  state: "loading" | "ready" | "empty" | "error";
+  /** Why the panel is empty or failed. */
+  reason?: string;
+  /** Points the panel has. */
+  nPoints: number;
+  /** Points drawn: after hidden levels, filters and the share of cells shown. */
+  nVisible: number;
+  /** Selected points among those drawn. */
+  nSelected: number;
+  /** Times the panel was drawn; only grows. */
+  drawCount: number;
+  colorBy: ProbeColorBy;
+  /** The part of the data the panel shows; a 3D panel has `rot` (yaw, pitch in degrees). */
+  camera: { x0: number; x1: number; y0: number; y1: number; rot?: [number, number] };
 }
 
 export interface ProbeLegend {
   panel: number;
   items: Array<{ label: string; color: string; count: number; hidden: boolean }>;
+}
+
+export interface ProbeSelection {
+  /** Cells selected. */
+  n: number;
+  /** The rows, ascending. */
+  rows: number[];
+  /** Those of them that are drawn: not hidden or filtered away. */
+  visibleN: number;
+}
+
+/** The composition card under a selection: cells selected and drawn, by level, biggest first. */
+export interface ProbeSummary {
+  total: number;
+  composition: Array<{ level: string; count: number }>;
+}
+
+export interface ProbeFilters {
+  /** Column name to the labels of the levels that are hidden. */
+  hidden: Record<string, string[]>;
+  /** Share of the cells shown, 0 to 100. */
+  pct: number;
+}
+
+/** What the open page tells the probe about itself. */
+export interface PageReport {
+  page: string;
+  panels(): ProbePanel[];
+  legend(): ProbeLegend[];
+  selection(): ProbeSelection;
+  filters(): ProbeFilters;
+  statusLine(): { shown: number; total: number } | null;
+  errors(): string[];
+  gpu(): { webgl2: boolean; software: boolean };
+  coords(panel: number, rows: readonly number[]): number[][];
+  /** The rows a panel draws, ascending. */
+  drawnRows(panel: number): number[];
+  summary(): ProbeSummary;
 }
 
 /** What the page tells the probe; the probe asks again at every call. */
@@ -48,6 +102,18 @@ export interface ProbeSource {
   selectedRows(): ArrayLike<number>;
   legend(): readonly ProbeLegend[];
   requests(): readonly RequestRecord[];
+  /** The page that is open. */
+  page?(): string | null;
+  selection?(): ProbeSelection;
+  filters?(): ProbeFilters;
+  /** What the page says about the cells it shows. */
+  statusLine?(): { shown: number; total: number } | null;
+  errors?(): readonly string[];
+  gpu?(): { webgl2: boolean; software: boolean };
+  /** The uploaded coordinates of these rows in a panel (`x, y` or `x, y, z` each). */
+  coords?(panel: number, rows: readonly number[]): number[][];
+  drawnRows?(panel: number): number[];
+  summary?(): ProbeSummary;
 }
 
 export interface Probe {
@@ -57,6 +123,15 @@ export interface Probe {
   selectedRows(): number[];
   legend(): ProbeLegend[];
   requests(): RequestRecord[];
+  page(): string | null;
+  selection(): ProbeSelection;
+  filters(): ProbeFilters;
+  statusLine(): { shown: number; total: number } | null;
+  errors(): string[];
+  gpu(): { webgl2: boolean; software: boolean };
+  coords(panel: number, rows: readonly number[]): number[][];
+  drawnRows(panel: number): number[];
+  summary(): ProbeSummary;
 }
 
 const copy = <T>(v: T): T => structuredClone(v);
@@ -71,6 +146,15 @@ export function installProbe(source: ProbeSource, target: object = globalThis): 
     selectedRows: () => Array.from(source.selectedRows()),
     legend: () => copy([...source.legend()]),
     requests: () => copy([...source.requests()]),
+    page: () => source.page?.() ?? null,
+    selection: () => copy(source.selection?.() ?? { n: 0, rows: [], visibleN: 0 }),
+    filters: () => copy(source.filters?.() ?? { hidden: {}, pct: 100 }),
+    statusLine: () => copy(source.statusLine?.() ?? null),
+    errors: () => [...(source.errors?.() ?? [])],
+    gpu: () => copy(source.gpu?.() ?? { webgl2: false, software: false }),
+    coords: (panel: number, rows: readonly number[]) => copy(source.coords?.(panel, rows) ?? []),
+    drawnRows: (panel: number) => [...(source.drawnRows?.(panel) ?? [])],
+    summary: () => copy(source.summary?.() ?? { total: 0, composition: [] }),
   });
   Object.defineProperty(target, "__cnxProbe", { value: probe, writable: false, configurable: false, enumerable: true });
   return probe;

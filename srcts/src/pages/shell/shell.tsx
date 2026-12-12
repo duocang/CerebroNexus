@@ -3,7 +3,7 @@
 // SHL-303). The pages themselves are given in `components`.
 import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Bridge } from "@cnx/bridge";
+import type { Bridge, PageReport } from "@cnx/bridge";
 import type { Dataset } from "@cnx/dataset";
 import { Select } from "@cnx/ui";
 import type { Shell } from "./state";
@@ -14,6 +14,8 @@ export interface PageProps {
   dataset: Dataset;
   /** The way to R; `null` where there is none (a test). */
   bridge: Bridge | null;
+  /** The page tells the probe about itself here (`null` when it goes away). */
+  report: (report: PageReport | null) => void;
 }
 
 export type PageComponent = (props: PageProps) => VNode | null;
@@ -27,6 +29,7 @@ export interface ShellViewProps {
   /** The datasets' current open one; the shell does not hold the handle itself. */
   open: () => Dataset | null;
   bridge?: Bridge | null;
+  report?: (report: PageReport | null) => void;
   /** R's file input, when the app lets visitors upload; the Load data page shows it. */
   uploadSlot?: HTMLElement | null;
 }
@@ -68,7 +71,7 @@ function Drawer({ children, openNav, onClose }: { children: ComponentChildren; o
   );
 }
 
-export function ShellView({ shell, title, version, components, open, uploadSlot, bridge = null }: ShellViewProps): VNode {
+export function ShellView({ shell, title, version, components, open, uploadSlot, bridge = null, report = () => undefined }: ShellViewProps): VNode {
   const [nav, setNav] = useState(false);
   const entries = shell.entries.value;
   const pages = shell.pages.value;
@@ -90,7 +93,7 @@ export function ShellView({ shell, title, version, components, open, uploadSlot,
     body = <p class="cnx-loading">Loading the data set…</p>;
   } else {
     const Page = components[page];
-    body = Page !== undefined ? <Page shell={shell} dataset={ds} bridge={bridge} /> : <Placeholder label={info?.label ?? page} />;
+    body = Page !== undefined ? <Page shell={shell} dataset={ds} bridge={bridge} report={report} /> : <Placeholder label={info?.label ?? page} />;
   }
   return (
     <div class="cnx-shell">

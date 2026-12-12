@@ -246,14 +246,17 @@ describe("the legend and hiding a level (P-02)", () => {
     expect(counts(session).every((c, i) => c >= (small[i] as number))).toBe(true);
   });
 
-  it("keeps what is hidden of one column when another column is coloured, and the legend follows the colour column", async () => {
+  it("a hidden level counts only while its column is the colour, and is still there when it comes back (CT-12)", async () => {
     const { session } = await opened();
     session.toggleLevel(0);
-    await session.setColumn("sample");
-    // the hidden B cells (a quarter of each sample) stay hidden: they are not drawn under any colouring
-    expect(counts(session)).toEqual([75, 75, 75]);
     expect(session.shown.value).toBe(225);
+    await session.setColumn("sample");
+    expect(counts(session)).toEqual([100, 100, 100]);
+    expect(session.shown.value).toBe(300);
     expect(session.legend.value.map((i) => i.hidden)).toEqual([false, false, false]);
+    await session.setColumn("cell_type");
+    expect(session.shown.value).toBe(225);
+    expect(session.legend.value[0]?.hidden).toBe(true);
   });
 });
 

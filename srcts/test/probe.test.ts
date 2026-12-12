@@ -1,10 +1,24 @@
 // W-13: the probe is a read-only window; what it returns is a copy.
 import { describe, expect, it } from "vitest";
 import { BridgeError, createBridge, installProbe, RequestLog } from "@cnx/bridge";
-import type { ProbeSource, ShinyPort } from "@cnx/bridge";
+import type { ProbePanel, ProbeSource, ShinyPort } from "@cnx/bridge";
 
-function source(): { src: ProbeSource; state: { rows: number[]; panels: Array<{ index: number; space: string; points: number; colorBy: string }> } } {
-  const state = { rows: [4, 9, 12], panels: [{ index: 0, space: "projection:umap", points: 2700, colorBy: "cell_type" }] };
+const PANEL: ProbePanel = {
+  index: 0,
+  id: "main",
+  space: "projection:umap",
+  loaded: true,
+  state: "ready",
+  nPoints: 2700,
+  nVisible: 2700,
+  nSelected: 3,
+  drawCount: 2,
+  colorBy: { kind: "category", column: "cell_type" },
+  camera: { x0: 0, x1: 1, y0: 0, y1: 1 },
+};
+
+function source(): { src: ProbeSource; state: { rows: number[]; panels: ProbePanel[] } } {
+  const state = { rows: [4, 9, 12], panels: [PANEL] };
   const log = new RequestLog(3);
   for (let i = 0; i < 5; i++) log.add({ kind: "array", url: `/f/${i}`, ok: true, bytes: i, ms: 1 });
   return {
@@ -15,6 +29,15 @@ function source(): { src: ProbeSource; state: { rows: number[]; panels: Array<{ 
       selectedRows: () => Uint32Array.from(state.rows),
       legend: () => [{ panel: 0, items: [{ label: "T", color: "#e41a1c", count: 1000, hidden: false }] }],
       requests: () => log.all(),
+      page: () => "projection",
+      selection: () => ({ n: state.rows.length, rows: state.rows, visibleN: state.rows.length }),
+      filters: () => ({ hidden: { cell_type: ["NK"] }, pct: 100 }),
+      statusLine: () => ({ shown: 2700, total: 2700 }),
+      errors: () => [],
+      gpu: () => ({ webgl2: true, software: false }),
+      coords: (_panel, rows) => rows.map((r) => [r, r * 2]),
+      drawnRows: () => [0, 1, 2],
+      summary: () => ({ total: 3, composition: [{ level: "T", count: 3 }] }),
     },
   };
 }
@@ -26,18 +49,26 @@ const flat = (v: unknown): boolean => {
 };
 
 describe("the probe", () => {
-  it("answers the five questions of the spec with plain data", () => {
+  it("answers the questions of the spec and of the contracts with plain data", () => {
     const { src } = source();
     const target = {};
     const p = installProbe(src, target);
     expect((target as { __cnxProbe: unknown }).__cnxProbe).toBe(p);
-    expect(Object.keys(p).sort()).toEqual(["fingerprint", "legend", "panels", "requests", "selectedRows", "version"]);
+    expect(Object.keys(p).sort()).toEqual(["coords", "drawnRows", "errors", "filters", "fingerprint", "gpu", "legend", "page", "panels", "requests", "selectedRows", "selection", "statusLine", "summary", "version"]);
     expect(p.fingerprint()).toBe("f3a9c1d27b");
-    expect(p.panels()).toEqual([{ index: 0, space: "projection:umap", points: 2700, colorBy: "cell_type" }]);
+    expect(p.panels()).toEqual([PANEL]);
+    expect(p.page()).toBe("projection");
+    expect(p.selection()).toEqual({ n: 3, rows: [4, 9, 12], visibleN: 3 });
+    expect(p.filters()).toEqual({ hidden: { cell_type: ["NK"] }, pct: 100 });
+    expect(p.statusLine()).toEqual({ shown: 2700, total: 2700 });
+    expect(p.gpu()).toEqual({ webgl2: true, software: false });
+    expect(p.coords(0, [1, 2])).toEqual([[1, 2], [2, 4]]);
+    expect(p.drawnRows(0)).toEqual([0, 1, 2]);
+    expect(p.summary()).toEqual({ total: 3, composition: [{ level: "T", count: 3 }] });
     expect(p.selectedRows()).toEqual([4, 9, 12]);
     expect(p.legend()[0]?.items[0]?.label).toBe("T");
     expect(p.requests().map((r) => r.url)).toEqual(["/f/2", "/f/3", "/f/4"]);
-    for (const v of [p.panels(), p.selectedRows(), p.legend(), p.requests()]) expect(flat(v)).toBe(true);
+    for (const v of [p.panels(), p.selectedRows(), p.legend(), p.requests(), p.selection(), p.filters(), p.coords(0, [1])]) expect(flat(v)).toBe(true);
     expect(JSON.stringify(p)).not.toContain("function");
   });
 
@@ -45,11 +76,11 @@ describe("the probe", () => {
     const { src, state } = source();
     const p = installProbe(src, {});
     const panels = p.panels();
-    (panels[0] as { points: number }).points = -1;
+    (panels[0] as { nPoints: number }).nPoints = -1;
     p.selectedRows().push(99);
     p.requests()[0]!.ok = false;
     p.legend()[0]!.items.length = 0;
-    expect(p.panels()[0]?.points).toBe(2700);
+    expect(p.panels()[0]?.nPoints).toBe(2700);
     expect(p.selectedRows()).toEqual([4, 9, 12]);
     expect(p.requests()[0]?.ok).toBe(true);
     expect(p.legend()[0]?.items).toHaveLength(1);
