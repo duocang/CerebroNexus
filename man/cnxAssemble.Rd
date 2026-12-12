@@ -13,6 +13,8 @@ cnxAssemble(
   colors = NULL,
   dataset = NULL,
   defaults = NULL,
+  groups = NULL,
+  sample_column = NULL,
   link = TRUE,
   overwrite = FALSE
 )
@@ -44,6 +46,15 @@ Rewrites the column's codes and its group statistics.}
 \item{dataset}{Arguments of the writer's `dataset()` method, as a list.}
 
 \item{defaults}{Arguments of the writer's `set_defaults()` method, as a list.}
+
+\item{groups}{What the data set says about its grouping columns, by the
+names in the fragments: `list(columns, main_group, cell_cycle)`. Without
+it the fragments' own declarations are used. With it, these are the
+grouping columns, in this order, and the group statistics of any other
+column are left out.}
+
+\item{sample_column}{The column that says which sample a cell is from, by
+its name in the fragments; without it a fragment's own is used.}
 
 \item{link}{Use hard links where the target is on the same volume; copy
 when it is not (or when `FALSE`).}

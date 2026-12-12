@@ -1251,6 +1251,19 @@ buildCerebro(recipe, cache = NULL, workers = 1L, progress = interactive())
 - `cache = NULL` 时用临时目录，结束后删除。
 - 这是引擎测试、命令行批处理和 Builder 端到端测试的共同入口。Builder 的"构建"按钮做的事情，必须能用 Project 里的 `recipe.json` 调这个函数复现出逐字节相同的产物。
 
+实现（E-17，`R/eng_build.R`）的顺序：
+1. 每个源先查状态（`eng_source_state()`）：不存在、不可读、身份变了都不开工（`eng_build_blocked`；身份变了是 `eng_source_changed`）。
+2. `probe`；配方没写的 assay 和 layer 由它的结果补上（`expression` 的键里是真正读的那一层）。
+3. `ingest`、`expression`；随后按 6.5.2 补全默认值（物种要用基因名，所以在这一步之后）。
+4. `eng_issues()`：有阻塞问题就以 `eng_build_blocked` 拒绝，消息列出每一条，`err$issues` 是数据框；未确认的提醒随结果返回。
+5. 配方里的分组列，`expression` 片段没有统计的，排 `groupstats:<列>`（输入是该列内容的哈希，取自 `ingest` 片段）；然后各数据集的 `assemble`，最后发布。
+- 返回 `cerebro_build`：`datasets`（每个数据集的 `id`、`name`、`fingerprint`、`path`、`n_cells`、`steps`——每一步的键，以及它在这次构建中是新算的还是缓存里已有的，按"第一次遇到"算，所以第一次构建全是新算的）、`issues`、`cache`。
+- `cache = NULL` 且配方没有输出目录是错（什么都留不下，`eng_bad_recipe`）。
+- **只做到数据集**：`output.kind = "datasets"` 时发布成 `<输出目录>/<名字>.cnx`（一个数据集用 `output.name`，多个用各自的名字；文件名里不能有的字符换成 `_`），临时目录里组好、清单级校验、旧的改名为 `.previous` 再换上；`kind = "app"` 在 E-23（package 步骤）之前报 `eng_build_unimplemented`。没写输出目录时只放在缓存里。
+- `workers`、`progress`：进程内顺序执行（`workers` 暂时不起作用，E-19 起才并行）；`progress = TRUE` 每步一行消息。
+- 不依赖 Shiny：代码规则 `no-shiny-in-engine` 守着，另有测试在一个新进程里跑完整构建后核对 shiny 没有被加载到搜索路径。DESCRIPTION 里 shiny 仍在 Imports（旧 Viewer 的依赖，发布整理时去掉）。
+- 与数值参考一致：visium-prostate（6,914 个细胞）和 xenium-prime（63,162 个细胞）只给源文件的配方，构建出的数据集在元数据校验和、投影、20 个固定基因的表达上与参考一致（`tests/testthat/test-eng-build.R`）。
+
 ---
 
 ## 7. Viewer 服务端（R）

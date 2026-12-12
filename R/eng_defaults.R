@@ -415,17 +415,11 @@ eng_recipe_resolve <- function(recipe, defaults) {
   recipe
 }
 
-#' What a data set's defaults are made from, read from the cache of the steps:
-#' the `ingest` fragment's manifest, the probe's layers, and the feature names
-#' of the `expression` fragment.
+#' What the staging holds of a data set, read from the cache of the steps: the
+#' `ingest` fragment's manifest, the probe's layers, and the feature names of
+#' the `expression` fragment (without them the species is not guessed).
 #' @noRd
-eng_defaults_from_cache <- function(
-  dataset,
-  ingest,
-  probe,
-  expression = NULL,
-  taken = character()
-) {
+eng_staged_from_cache <- function(dataset, ingest, probe, expression = NULL) {
   manifest <- cnx_read_json(file.path(ingest, "fragment", "fragment.json"))
   layers <- cnx_read_json(file.path(probe, "probe.json"))$layers
   features <- NULL
@@ -438,5 +432,27 @@ eng_defaults_from_cache <- function(
       entry$genes$codec
     )
   }
-  eng_default_dataset(manifest, layers, features, dataset$source, taken)
+  list(manifest = manifest, layers = layers, features = features)
+}
+
+#' What a data set's defaults are made from (`eng_staged_from_cache()`), and
+#' the defaults.
+#' @noRd
+eng_defaults_from_cache <- function(
+  dataset,
+  ingest,
+  probe,
+  expression = NULL,
+  taken = character()
+) {
+  staged <- eng_staged_from_cache(dataset, ingest, probe, expression)
+  eng_default_dataset(
+    staged$manifest,
+    staged$layers,
+    staged$features,
+    dataset$source,
+    taken,
+    exclude_meta = unlist(dataset$meta$exclude),
+    exclude_projections = unlist(dataset$projections$exclude)
+  )
 }

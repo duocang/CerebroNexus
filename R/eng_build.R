@@ -1,0 +1,371 @@
+# `buildCerebro()`: the whole build of a recipe, in this process, without a user
+# interface (spec 6.14). The Builder's "Build" button does the same steps; with
+# the recipe it saved, this function gives the same data sets.
+#
+# The order is the one the engine's design asks for (spec 6.6, 6.11):
+#
+# 1. `probe` reads each source's head; the assay and layer the recipe leaves
+#    open are chosen from it, so the `expression` key holds what is read.
+# 2. `ingest` and `expression` run. Only then is the rest known that the
+#    defaults need (columns, projections, the species from the gene names), so
+#    the recipe is completed with the defaults of 6.5.2.
+# 3. The problems of the completed recipe are listed; a blocking one stops the
+#    build before anything else is computed.
+# 4. The other steps run up to `assemble`, and the data sets are published.
+
+#' Build the data sets of a recipe
+#'
+#' Runs the steps of the build engine for a recipe: reads each source once,
+#' writes the expression matrix, the analyses the recipe asks for, and the
+#' CNX data set. Steps whose inputs did not change are taken from `cache`.
+#'
+#' @param recipe A recipe: a list, or the path of a recipe JSON file.
+#' @param cache A directory that keeps the results of the steps between builds,
+#'   or `NULL` for a temporary one that is deleted at the end (then the recipe
+#'   must name an output directory, or nothing is kept).
+#' @param workers The number of worker processes. Steps run one after the other
+#'   in this process for now; the value is accepted and not used yet.
+#' @param progress Print a line for every step.
+#' @return A `cerebro_build`: a list with `datasets` (for each data set `id`,
+#'   `name`, `fingerprint`, `path`, `n_cells`, and `steps`, a data frame of
+#'   the steps with their key and whether the cache had them), `issues` (the
+#'   problems of the recipe that do not block the build) and `cache`.
+#' @export
+buildCerebro <- function(
+  recipe,
+  cache = NULL,
+  workers = 1L,
+  progress = interactive()
+) {
+  if (is.character(recipe) && length(recipe) == 1L) {
+    recipe <- eng_recipe_read(recipe)
+  } else {
+    recipe <- eng_recipe_canon(recipe)
+    eng_recipe_stop_on_problems(recipe)
+  }
+  if (!length(recipe$datasets)) {
+    eng_abort("the recipe has no data set", class = "eng_build_blocked")
+  }
+  output <- recipe$output
+  if (is.null(cache) && is.null(output$dir)) {
+    eng_abort(
+      "nothing would be kept: give a cache directory, or an output directory in the recipe",
+      class = "eng_bad_recipe"
+    )
+  }
+  if (!is.null(output$dir) && !identical(output$kind %||% "app", "datasets")) {
+    eng_abort(
+      "only output.kind = \"datasets\" is built here; the app package comes with the publishing step (E-23)",
+      class = "eng_build_unimplemented"
+    )
+  }
+  keep_cache <- !is.null(cache)
+  if (!keep_cache) {
+    cache <- tempfile("cerebro-cache-")
+    dir.create(cache, recursive = TRUE)
+    on.exit(unlink(cache, recursive = TRUE), add = TRUE)
+  }
+  notify <- if (isTRUE(progress)) eng_build_notify else NULL
+  ids <- vapply(recipe$datasets, function(d) d$id, "")
+
+  eng_build_check_sources(recipe)
+
+  # 1. the heads of the sources
+  head <- eng_run(
+    eng_plan(recipe),
+    cache,
+    targets = paste0(ids, "/probe"),
+    progress = notify
+  )
+  for (i in seq_along(ids)) {
+    layers <- cnx_read_json(
+      file.path(head[[paste0(ids[[i]], "/probe")]]$dir, "probe.json")
+    )$layers
+    if (length(layers$assays)) {
+      recipe$datasets[[i]] <- eng_fill_defaults(
+        recipe$datasets[[i]],
+        list(expression = eng_default_expression(layers))
+      )
+    }
+  }
+
+  # 2. the content, and the defaults it makes possible
+  plan <- eng_plan(recipe)
+  staged <- eng_run(
+    plan,
+    cache,
+    targets = c(paste0(ids, "/ingest"), paste0(ids, "/expression")),
+    progress = notify
+  )
+  facts <- list()
+  for (i in seq_along(ids)) {
+    id <- ids[[i]]
+    facts[[id]] <- eng_staged_from_cache(
+      recipe$datasets[[i]],
+      staged[[paste0(id, "/ingest")]]$dir,
+      head[[paste0(id, "/probe")]]$dir,
+      staged[[paste0(id, "/expression")]]$dir
+    )
+    facts[[id]]$source <- eng_source_state(recipe$datasets[[i]]$source)
+  }
+  defaults <- lapply(ids, function(id) {
+    i <- match(id, ids)
+    d <- recipe$datasets[[i]]
+    out <- eng_default_dataset(
+      facts[[id]]$manifest,
+      facts[[id]]$layers,
+      facts[[id]]$features,
+      exclude_meta = unlist(d$meta$exclude),
+      exclude_projections = unlist(d$projections$exclude)
+    )
+    out
+  })
+  names(defaults) <- ids
+  recipe <- eng_recipe_resolve(recipe, defaults)
+
+  # 3. the problems
+  issues <- eng_issues(recipe, facts)
+  blocking <- issues[issues$level == "blocking", , drop = FALSE]
+  if (nrow(blocking)) {
+    eng_abort(
+      paste(
+        c(
+          "the recipe cannot be built:",
+          sprintf(
+            "  - %s (%s) %s: %s",
+            blocking$code,
+            blocking$dataset,
+            blocking$field,
+            blocking$message
+          )
+        ),
+        collapse = "\n"
+      ),
+      class = "eng_build_blocked",
+      issues = blocking
+    )
+  }
+  open <- issues[!issues$acknowledged, , drop = FALSE]
+
+  # 4. the rest
+  inputs <- eng_build_inputs(recipe, staged)
+  plan <- eng_plan(recipe, inputs = inputs)
+  done <- eng_run(
+    plan,
+    cache,
+    targets = paste0(ids, "/assemble"),
+    progress = notify
+  )
+  # a step is reported the way it was met first: run by the first call that
+  # needed it, however many later calls found it in the cache
+  all_results <- c(head, staged, done)
+  all_results <- all_results[!duplicated(names(all_results))]
+  out <- lapply(seq_along(ids), function(i) {
+    eng_build_report(
+      recipe$datasets[[i]],
+      plan,
+      all_results,
+      facts[[ids[[i]]]]
+    )
+  })
+  names(out) <- ids
+  if (!is.null(output$dir)) {
+    out <- eng_build_publish(out, output)
+  }
+  structure(
+    list(
+      datasets = unname(out),
+      issues = open,
+      cache = if (keep_cache) normalizePath(cache, winslash = "/")
+    ),
+    class = "cerebro_build"
+  )
+}
+
+eng_build_notify <- function(event) {
+  message(sprintf("[%s] %s", event$status, event$id))
+}
+
+# A source that changed since the recipe recorded it, or cannot be read, stops
+# the build before a step is run.
+eng_build_check_sources <- function(recipe) {
+  for (d in recipe$datasets) {
+    state <- eng_source_state(d$source)$state
+    if (!identical(state, "ok")) {
+      eng_abort(
+        sprintf(
+          "the source of %s is not usable (%s): %s",
+          d$id,
+          state,
+          if (state == "changed") {
+            "it changed since the recipe was made; read it again"
+          } else {
+            "see the problems list of eng_issues()"
+          }
+        ),
+        class = if (state == "changed") {
+          "eng_source_changed"
+        } else {
+          "eng_build_blocked"
+        },
+        state = state
+      )
+    }
+  }
+  invisible(NULL)
+}
+
+# What the plan needs from outside: for each grouping column the expression
+# fragment holds no statistics of, the hash of the column (so the statistics are
+# made again when the column's content changes).
+eng_build_inputs <- function(recipe, staged) {
+  out <- list()
+  for (d in recipe$datasets) {
+    groups <- unlist(d$meta$groups)
+    expr <- cnx_read_json(
+      file.path(
+        staged[[paste0(d$id, "/expression")]]$dir,
+        "fragment",
+        "fragment.json"
+      )
+    )
+    ids <- vapply(expr$expression[[1L]]$groupstats, function(g) g$id, "")
+    have <- vapply(
+      Filter(function(m) m$id %in% ids, expr$meta),
+      function(m) m$name,
+      ""
+    )
+    ingest <- cnx_read_json(
+      file.path(
+        staged[[paste0(d$id, "/ingest")]]$dir,
+        "fragment",
+        "fragment.json"
+      )
+    )
+    need <- setdiff(groups, have)
+    hashes <- list()
+    for (g in need) {
+      entry <- Find(function(m) identical(m$name, g), ingest$meta)
+      if (is.null(entry)) {
+        next # the step that needs it reports the missing column
+      }
+      hashes[[paste0("groupstats:", g)]] <- entry$res$hash
+    }
+    out[[d$id]] <- hashes
+  }
+  out
+}
+
+eng_build_report <- function(dataset, plan, done, facts) {
+  id <- dataset$id
+  mine <- Filter(function(r) startsWith(r$id, paste0(id, "/")), done)
+  steps <- data.frame(
+    step = vapply(mine, function(r) plan$nodes[[r$id]]$name, ""),
+    key = vapply(mine, function(r) r$key, ""),
+    reused = vapply(mine, function(r) r$reused, NA),
+    row.names = NULL,
+    stringsAsFactors = FALSE
+  )
+  dir <- done[[paste0(id, "/assemble")]]$dir
+  info <- cnx_read_json(file.path(dir, "assemble.json"))
+  list(
+    id = id,
+    name = dataset$name,
+    fingerprint = info$fingerprint,
+    path = file.path(dir, "dataset.cnx"),
+    n_cells = facts$manifest$n_cells,
+    steps = steps
+  )
+}
+
+# -- publishing ----------------------------------------------------------------
+
+# Where a data set goes: `<dir>/<name>.cnx`. One data set takes the output's
+# name if the recipe has one.
+eng_build_targets <- function(reports, output) {
+  names <- vapply(reports, function(r) r$name, "")
+  if (length(reports) == 1L && !is.null(output$name)) {
+    names <- output$name
+  }
+  safe <- gsub("[\\\\/:*?\"<>|]", "_", names)
+  safe <- sub("[. ]+$", "", safe)
+  if (any(!nzchar(safe)) || anyDuplicated(tolower(safe))) {
+    eng_abort(
+      "the data sets cannot all have their own file name (names are the same ignoring case, or empty)",
+      class = "eng_bad_recipe"
+    )
+  }
+  file.path(output$dir, paste0(safe, ".cnx"))
+}
+
+eng_build_publish <- function(reports, output) {
+  targets <- eng_build_targets(unname(reports), output)
+  dir.create(output$dir, recursive = TRUE, showWarnings = FALSE)
+  for (i in seq_along(reports)) {
+    eng_publish_dataset(reports[[i]]$path, targets[[i]])
+    reports[[i]]$path <- normalizePath(targets[[i]], winslash = "/")
+  }
+  reports
+}
+
+# `from` as a new directory `target`: next to it first, checked, then moved
+# into place; an old `target` is kept as `<target>.previous` until the new one
+# is in place.
+eng_publish_dataset <- function(from, target) {
+  tmp <- paste0(target, ".tmp-", Sys.getpid())
+  unlink(tmp, recursive = TRUE)
+  ok <- FALSE
+  on.exit(if (!ok) unlink(tmp, recursive = TRUE), add = TRUE)
+  eng_link_tree(from, tmp)
+  check <- validateCerebro(tmp)
+  if (!isTRUE(check$ok)) {
+    eng_abort(
+      sprintf("the data set to publish is not valid: %s", target),
+      class = "eng_write_failed"
+    )
+  }
+  old <- paste0(target, ".previous")
+  if (file.exists(target)) {
+    unlink(old, recursive = TRUE)
+    if (!file.rename(target, old)) {
+      eng_abort(
+        sprintf("cannot move the existing %s out of the way", target),
+        class = "eng_write_failed"
+      )
+    }
+  }
+  if (!file.rename(tmp, target)) {
+    if (file.exists(old)) {
+      file.rename(old, target)
+    }
+    eng_abort(
+      sprintf("cannot publish %s", target),
+      class = "eng_write_failed"
+    )
+  }
+  ok <- TRUE
+  unlink(old, recursive = TRUE)
+  invisible(target)
+}
+
+# A copy of a directory tree whose files are hard links where the volume
+# allows, else copies.
+eng_link_tree <- function(from, to) {
+  files <- list.files(from, recursive = TRUE, all.files = TRUE)
+  dir.create(to, recursive = TRUE)
+  for (f in files) {
+    dest <- file.path(to, f)
+    dir.create(dirname(dest), recursive = TRUE, showWarnings = FALSE)
+    linked <- isTRUE(suppressWarnings(tryCatch(
+      file.link(file.path(from, f), dest),
+      error = function(e) FALSE
+    )))
+    if (!linked && !file.copy(file.path(from, f), dest, copy.date = FALSE)) {
+      eng_abort(
+        sprintf("cannot copy %s", file.path(from, f)),
+        class = "eng_write_failed"
+      )
+    }
+  }
+  invisible(to)
+}
