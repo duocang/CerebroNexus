@@ -97,9 +97,7 @@ eng_percent_compute <- function(ds, rows, layer) {
   n_cells <- length(ds$cell_names())
   total <- numeric(n_cells)
   part <- lapply(rows, function(r) numeric(n_cells))
-  step <- ENG_GROUPSTATS_BLOCK
-  for (from in seq(1L, length(genes), by = step)) {
-    at <- from:min(from + step - 1L, length(genes))
+  for (at in eng_groupstats_runs(ds$gene_stats()$nnz)) {
     x <- ds$expression(genes[at])
     v <- if (methods::is(x, "sparseMatrix")) {
       methods::as(methods::as(x, "generalMatrix"), "CsparseMatrix")@x
