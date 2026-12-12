@@ -106,6 +106,29 @@ describe("render (pixels)", () => {
     expect(got.gone).toBe(false);
   });
 
+  maybe("draws the picture of a panel that comes after a panel with points", async () => {
+    const got = await page().evaluate(() => {
+      const r = L.mount(200, 100);
+      const c = document.createElement("canvas");
+      c.width = 2;
+      c.height = 2;
+      const g = c.getContext("2d") as CanvasRenderingContext2D;
+      g.fillStyle = "#ff0000";
+      g.fillRect(0, 0, 2, 2);
+      r.addImage("pic", c, 2, 2);
+      const xy = new Float32Array([5, 5]);
+      r.addSpace("s", { xy, rank: new Uint32Array([0]), bounds: [[0, 10], [0, 10]], yDown: true });
+      const cam = { kind: "2d" as const, cx: 5, cy: 5, zoom: 1, rotation_degrees: 0, flip_x: false, flip_y: false };
+      const base = { space: "s", camera: cam, coloring: { kind: "none" as const, color: "#000000" }, size: 1, opacity: 0, share: 1, background: "#ffffff" };
+      // the left panel has points and no picture, the right one has a picture: drawn in this order
+      r.setPanel("a", { ...base, rect: { x: 0, y: 0, width: 100, height: 100 }, opacity: 1 });
+      r.setPanel("b", { ...base, rect: { x: 100, y: 0, width: 100, height: 100 }, image: { id: "pic", matrix: [5, 0, 0, 5, 0, 0], opacity: 1 } });
+      r.flush();
+      return { right: L.pixel(r, 125, 25) };
+    });
+    expect(got.right).toEqual([255, 0, 0, 255]);
+  });
+
   maybe("draws y-down sections with the first row at the top", async () => {
     const got = await page().evaluate(() => {
       const r = L.mount(100, 100);

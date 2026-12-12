@@ -219,6 +219,8 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     }
     const { program, loc } = imageProgram;
     g.useProgram(program);
+    // the points of an earlier panel left their attributes enabled; this draw has none
+    for (let k = 0; k < ATTRIBUTES.length; k++) g.disableVertexAttribArray(k);
     g.uniformMatrix3fv(loc.uView ?? null, false, viewMatrix(camera, space.bounds, spec.rect, space.yDown).matrix);
     const [a, b, c, d, e, f] = layer.matrix;
     g.uniformMatrix3fv(loc.uModel ?? null, false, new Float32Array([a, b, 0, c, d, 0, e, f, 1]));
