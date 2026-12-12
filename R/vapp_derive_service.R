@@ -65,6 +65,9 @@ vapp_derive_canonical <- function(kind, params, dataset) {
   if (identical(kind, "selection_table")) {
     return(vapp_table_canonical(params, dataset))
   }
+  if (identical(kind, "morans_i")) {
+    return(vapp_moran_canonical(params, dataset))
+  }
   vapp_derive_error(
     sprintf("the derived value %s is not available yet", kind),
     "vapp_derive_unsupported"
@@ -169,7 +172,13 @@ vapp_queue <- function() {
 
 # The file a result is kept in, and the end of its name.
 vapp_derive_ext <- function(kind, canonical) {
-  if (identical(kind, "selection_table")) canonical$format else "f32"
+  if (identical(kind, "selection_table")) {
+    canonical$format
+  } else if (identical(kind, "morans_i")) {
+    "json"
+  } else {
+    "f32"
+  }
 }
 
 vapp_derive_file <- function(dir, key, canonical) {
@@ -185,6 +194,9 @@ vapp_derive_compute <- function(registry, key, canonical, dir) {
   dataset <- registry$open_fingerprint(key$fingerprint)
   file <- vapp_derive_file(dir, key, canonical)
   table <- identical(key$kind, "selection_table")
+  if (identical(key$kind, "morans_i")) {
+    return(vapp_moran_result(dataset, file, canonical))
+  }
   if (!file.exists(file)) {
     dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
     tmp <- paste0(file, ".tmp")
@@ -336,8 +348,10 @@ vapp_derive_handle <- function(service, owner, value, prefix, send) {
   base <- prefix()
   reply <- function(rid, res = NULL, error = NULL) {
     if (is.null(error)) {
-      res$url <- paste0(base, "/", res$rel)
-      res$rel <- NULL
+      if (!is.null(res$rel)) {
+        res$url <- paste0(base, "/", res$rel)
+        res$rel <- NULL
+      }
       send("cnx_derived", list(rid = rid, res = res))
     } else {
       send("cnx_derived", list(rid = rid, error = error))

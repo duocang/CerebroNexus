@@ -3,8 +3,10 @@
 import type { PageReport, ProbePanel } from "@cnx/bridge";
 import { computeMask } from "@cnx/derive";
 import { countSelected, panelToData, selectedRows } from "@cnx/state";
+import { rampColor } from "@cnx/render";
 import { OTHER_COLOR } from "@cnx/ui";
 import { panelId, pointOf } from "./data";
+import { RAMP } from "./genes";
 import type { SectionData } from "./data";
 import type { SpatialSession } from "./session";
 
@@ -45,20 +47,30 @@ export function spatialReport(me: SpatialSession): PageReport {
     lastExport: () => me.lastExport.value,
     table: () => me.table.report(),
     tableCells: (rows) => me.table.cells(rows),
-    colorOf: (_panel, rows) => {
+    colorOf: (panel, rows) => {
+      const sec = sectionOf(panel);
+      const c = sec === undefined ? null : me.genes.coloring(sec, me.tokens.pointNone);
+      if (sec !== undefined && c !== null) return rows.map((r) => colourOfPoint(c, pointOf(sec.rows, r), me.tokens.pointNone));
       const column = me.colorColumn();
       const g = column === null ? undefined : me.groupData.get(column);
       return rows.map((r) => (g === undefined ? me.tokens.pointNone : (g.colors[g.column.codes[r] as number] ?? OTHER_COLOR)));
     },
     drawOrder: (panel, k) => {
       const sec = sectionOf(panel);
-      return sec === undefined ? [] : Array.from(sec.rows.subarray(0, Math.min(k, sec.n)));
+      if (sec === undefined) return [];
+      const order = me.genes.order(sec);
+      return order === null ? Array.from(sec.rows.subarray(0, Math.min(k, sec.n))) : Array.from(order.subarray(0, Math.min(k, sec.n)), (i) => sec.rows[i] as number);
     },
     controls: () => ({
       sections: [...me.chosen.value],
       columns: me.columns.value,
       sync: me.sync.value,
       colorBy: me.colorColumn(),
+      mode: me.genes.mode.value,
+      gene: me.genes.gene.value,
+      channels: [...me.genes.channels.value],
+      topFirst: me.genes.topFirst.value,
+      moran: me.moran.text.value,
       pointSize: s().appearance.pointSize,
       opacity: s().appearance.opacity,
       pct: s().appearance.pct,
@@ -80,6 +92,29 @@ export function spatialReport(me: SpatialSession): PageReport {
       });
     },
   };
+}
+
+/** How a point of a section is coloured, as the colour the renderer gives it. */
+function colourOfPoint(c: NonNullable<ReturnType<SpatialSession["genes"]["coloring"]>>, i: number, plain: string): string {
+  if (i < 0 || c.kind === "none" || c.kind === "cat") return plain;
+  if (c.kind === "num") return rampColor(c.ramp, c.values[i] as number, c.min, c.max);
+  const hex = (k: 0 | 1 | 2): string => Math.round(Math.min(1, Math.max(0, (c.values[k][i] as number) / Math.max(c.max[k], 1e-30))) * 255).toString(16).padStart(2, "0");
+  return `#${hex(0)}${hex(1)}${hex(2)}`;
+}
+
+/** What a panel is coloured by, and the range of the colour when it is continuous. */
+function geneColor(me: SpatialSession, sec: SectionData | undefined): Pick<ProbePanel, "colorBy" | "color"> {
+  const g = me.genes;
+  const mode = g.mode.value;
+  if (mode === "gene" && g.gene.value !== null) {
+    return { colorBy: { kind: "gene", genes: [g.gene.value] }, ...(sec === undefined ? {} : { color: { ramp: RAMP, range: [0, g.max(sec, g.gene.value)] as [number, number] } }) };
+  }
+  if (mode === "rgb") {
+    const genes = g.channels.value.filter((x): x is string => x !== null);
+    if (genes.length > 0) return { colorBy: { kind: "rgb", genes }, ...(sec === undefined ? {} : { color: { ramp: "rgb", range: [0, Math.max(...genes.map((x) => g.max(sec, x)))] as [number, number] } }) };
+  }
+  const by = me.state.value.panels[0]?.colorBy;
+  return { colorBy: mode === "groups" && by?.kind === "meta" ? { kind: "category", column: by.column } : { kind: "none" } };
 }
 
 function probePanels(me: SpatialSession): ProbePanel[] {
@@ -128,7 +163,7 @@ function probePanels(me: SpatialSession): ProbePanel[] {
       nVisible,
       nSelected,
       drawCount: me.renderer.stats?.panelDraws ?? 0,
-      colorBy: panel?.colorBy.kind === "meta" ? { kind: "category", column: panel.colorBy.column } : { kind: "none" },
+      ...geneColor(me, sec),
       camera,
       ...(img !== null && al !== null && al.shown
         ? { image: { id: img.id, level: levels[0] ?? -1, transform: { opacity: al.opacity, dx: al.dx, dy: al.dy, sx: al.sx, sy: al.sy, rot: al.rotation, flipX: al.flipX, flipY: al.flipY } } }

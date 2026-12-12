@@ -15,6 +15,7 @@ import { TableView } from "../projection/tableview";
 import type { Tool } from "../projection/session";
 import { SpatialSession } from "./session";
 import { Alignment } from "./alignment";
+import { GeneOverlay, GenePanel, ModeSelect } from "./genecontrols";
 
 const CLICK_SLOP = 3;
 const TOOL_LABEL: Record<Tool, string> = { lasso: "Lasso", box: "Box", pan: "Pan", rotate: "Rotate" };
@@ -64,7 +65,7 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
     };
     void dataset.manifest().then(async (m) => {
       if (!live) return;
-      made = new SpatialSession(dataset, m, renderer, picker, readTokens());
+      made = new SpatialSession(dataset, m, renderer, picker, readTokens(), bridge);
       made.usePalette(shell.palette.value);
       fit();
       setSession(made);
@@ -196,7 +197,10 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
             {session.sections.length > 1 && (
               <MultiSelect label="Sections" options={session.sections.map((s) => ({ value: s.id, label: s.name }))} values={ids} onChange={(v) => void session.setSections(v)} />
             )}
-            <Select label="Colour by" value={colorBy?.kind === "meta" ? colorBy.column : null} options={session.groups.map((g) => ({ value: g, label: g }))} onChange={(g) => void session.setColumn(g)} />
+            <ModeSelect session={session} />
+            {session.genes.mode.value === "groups" && (
+              <Select label="Colour by" value={colorBy?.kind === "meta" ? colorBy.column : null} options={session.groups.map((g) => ({ value: g, label: g }))} onChange={(g) => void session.setColumn(g)} />
+            )}
             {ids.length > 1 && (
               <>
                 <Select label="Columns" value={String(session.columns.value)} options={COLUMN_OPTIONS} onChange={(v) => session.setColumns(v === "auto" ? "auto" : Number(v))} />
@@ -211,6 +215,7 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
           </>
         )}
       </div>
+      {session !== null && state !== undefined && <GenePanel session={session} />}
       {session !== null && state !== undefined && (
         <Drawer open={settings} title="Settings" movable onClose={() => setSettings(false)}>
           <Section title="Appearance" info="How the cells are drawn: the size of a point (1 is the size the data set suggests) and how see-through it is. These are the Spatial page's own settings.">
@@ -301,6 +306,7 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
             </ul>
           </div>
         )}
+        {session !== null && <GeneOverlay session={session} />}
         {session !== null && <CellCardView session={session} frame={frame.current} />}
         {status === "loading" && <p class="cnx-loading">Loading…</p>}
         {(failure ?? session?.error.value) !== null && (failure ?? session?.error.value) !== undefined && (

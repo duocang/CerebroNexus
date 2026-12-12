@@ -1,7 +1,8 @@
 // SP-01 to SP-03, SP-07: the sections of a data set drawn as panels on their pictures. The gathering of cell values
 // onto the points of a section, the placement of a picture, and the session that reads a section only when it is in
 // view, draws the cells and tells the renderer.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { Bridge } from "@cnx/bridge";
 import { Catalog } from "@cnx/dataset";
 import type { Dataset } from "@cnx/dataset";
 import type { PanelSpec, SpaceInput } from "@cnx/render";
@@ -14,6 +15,8 @@ import { chooseLevel, gatherCodes, gatherFlags, gatherFloats, imageMatrix, NO_AL
 import type { SectionImage } from "../src/pages/spatial/data";
 import { SpatialSession } from "../src/pages/spatial/session";
 import type { SpatialRenderer } from "../src/pages/spatial/session";
+import { sectionValues } from "../src/pages/spatial/genes";
+import { words } from "../src/pages/spatial/moran";
 import { pickWorkerFactory } from "./helpers/pick-harness";
 import { nodeWorkerFactory, startServer } from "./helpers/store-harness";
 import type { Server } from "./helpers/store-harness";
@@ -133,7 +136,7 @@ function fakeRenderer(): { port: SpatialRenderer; calls: Calls } {
 const open: Picker[] = [];
 afterAll(() => open.forEach((p) => p.close()));
 
-async function opened(): Promise<{ ds: Dataset; session: SpatialSession; calls: Calls }> {
+async function opened(bridge: Bridge | null = null): Promise<{ ds: Dataset; session: SpatialSession; calls: Calls }> {
   const catalog = new Catalog(store);
   catalog.setEntries([{ key: "tiny", label: "Tiny", fingerprint: "cnx1-aaaa", base_url: `${server.url}/tiny.cnx` }]);
   const ds = catalog.select("tiny");
@@ -142,7 +145,7 @@ async function opened(): Promise<{ ds: Dataset; session: SpatialSession; calls: 
   const { port, calls } = fakeRenderer();
   const picker = createPicker(pickers.create());
   open.push(picker);
-  const session = new SpatialSession(ds, await ds.manifest(), port, picker);
+  const session = new SpatialSession(ds, await ds.manifest(), port, picker, undefined, bridge);
   session.resize({ width: 600, height: 400 });
   await session.open();
   return { ds, session, calls };
@@ -292,5 +295,120 @@ describe("the session of the Spatial page", () => {
     session.setSync(true);
     session.zoom("001", 2);
     expect([zoomOf(0), zoomOf(1)]).toEqual([4, 2]);
+  });
+});
+
+describe("the values of a gene on the points of a section", () => {
+  it("are the record's values on the cells the section has, and 0 on the rest", () => {
+    const rows = Uint32Array.from([0, 1, 3, 5, 7]);
+    const record = { rows: Uint32Array.from([1, 4, 7, 9]), values: Float32Array.from([1.5, 2.5, 3.5, 4.5]) };
+    expect(Array.from(sectionValues(record, rows))).toEqual([0, 1.5, 0, 0, 3.5]);
+    // a record that is not in order gives the same
+    const shuffled = { rows: Uint32Array.from([9, 1, 7, 4]), values: Float32Array.from([4.5, 1.5, 3.5, 2.5]) };
+    expect(Array.from(sectionValues(shuffled, rows))).toEqual([0, 1.5, 0, 0, 3.5]);
+    expect(Array.from(sectionValues({ rows: new Uint32Array(0), values: new Float32Array(0) }, rows))).toEqual([0, 0, 0, 0, 0]);
+  });
+});
+
+describe("colouring the sections by genes (SP-04)", () => {
+  const chunkReads = () => [...server.hits.keys()].filter((k) => k.includes("/expr/") && !/genes\.txt|index\.bin|chunks\.txt/.test(k)).length;
+
+  it("colours a section by the values of the gene on its own cells, on the scale of the whole space", async () => {
+    const { session, calls, ds } = await opened();
+    await settle();
+    const before = chunkReads();
+    await session.setMode("gene");
+    session.genes.pickGene("g002");
+    await settle();
+    expect(session.genes.gene.value).toBe("G002");
+    const a = session.section("000");
+    const record = await ds.geneRecord("000", 1);
+    const dense = new Float32Array(300);
+    record.rows.forEach((r, i) => (dense[r] = record.values[i] as number));
+    const spec = calls.panels["sec:000"] as PanelSpec;
+    expect(spec.coloring.kind).toBe("num");
+    if (spec.coloring.kind !== "num" || a === undefined) throw new Error("not a number colouring");
+    expect(Array.from(spec.coloring.values)).toEqual(Array.from(a.rows, (r) => dense[r] as number));
+    expect(spec.coloring.min).toBe(0);
+    expect(spec.coloring.max).toBeCloseTo((await ds.geneIndex("000")).max[1] as number, 6);
+    expect(chunkReads()).toBeGreaterThan(before);
+    // what the probe says
+    const panel = session.report().panels()[0];
+    expect(panel?.colorBy).toEqual({ kind: "gene", genes: ["G002"] });
+    expect(panel?.color?.ramp).toBe("viridis");
+    expect(session.report().controls()).toMatchObject({ mode: "gene", gene: "G002" });
+    // no group legend while a gene colours the points
+    expect(session.report().legend()).toEqual([]);
+    // the colour of a cell is read from the same values
+    const row = a.rows[3] as number;
+    expect(session.report().colorOf(0, [row])[0]).toMatch(/^#[0-9a-f]{6}$/);
+  });
+
+  it("puts the highest values last, and nothing in the group mode", async () => {
+    const { session } = await opened();
+    await settle();
+    await session.setMode("gene");
+    session.genes.pickGene("G002");
+    await settle();
+    const first = session.report().drawOrder(0, 300);
+    const a = session.section("000");
+    expect(first).toHaveLength(150);
+    session.genes.setTopFirst(false);
+    expect(session.report().drawOrder(0, 300)).toEqual(Array.from(a?.rows ?? []));
+    session.genes.setTopFirst(true);
+    expect(session.report().drawOrder(0, 300)).toEqual(first);
+  });
+
+  it("takes three genes as the channels, and a name the data set lacks is told and changes nothing", async () => {
+    const { session, calls } = await opened();
+    await settle();
+    await session.setMode("rgb");
+    session.genes.pickChannel(0, "G001");
+    session.genes.pickChannel(1, "NOT_A_GENE");
+    expect(session.genes.missing.value).toEqual(["NOT_A_GENE"]);
+    expect(session.genes.channels.value).toEqual(["G001", null, null]);
+    session.genes.pickChannel(1, "G002");
+    session.genes.pickChannel(2, "G003");
+    await settle();
+    const spec = calls.panels["sec:000"] as PanelSpec;
+    expect(spec.coloring.kind).toBe("rgb");
+    expect(session.report().panels()[0]?.colorBy).toEqual({ kind: "rgb", genes: ["G001", "G002", "G003"] });
+    expect(session.state.value.panels[0]?.colorBy.kind).toBe("rgb");
+    // back to the groups: the column of before colours again, with no more reading of genes
+    const reads = chunkReads();
+    await session.setMode("groups");
+    expect((calls.panels["sec:000"] as PanelSpec).coloring.kind).toBe("cat");
+    expect(chunkReads()).toBe(reads);
+  });
+
+  it("asks R for the Moran's I of the one section in view, once, and for none in a grid", async () => {
+    const derive = vi.fn(() => Promise.resolve({ value: 0.123456, n: 2000, of: 5000 }));
+    const { session } = await opened({ derive } as unknown as Bridge);
+    await settle();
+    await session.setMode("gene");
+    session.genes.pickGene("G002");
+    await settle();
+    // two panels: a grid has no value
+    expect(derive).not.toHaveBeenCalled();
+    expect(session.moran.text.value).toBeNull();
+    await session.setSections(["000"]);
+    await settle();
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(derive).toHaveBeenCalledWith({ fingerprint: "cnx1-aaaa", kind: "morans_i", params: { section: "000", gene: "G002" } });
+    expect(session.moran.text.value).toBe("0.123 (2000-cell subsample)");
+    expect(session.report().controls()).toMatchObject({ moran: "0.123 (2000-cell subsample)" });
+    // the grid again, and the section again: the answer is kept
+    await session.setSections(["000", "001"]);
+    expect(session.moran.text.value).toBeNull();
+    await session.setSections(["000"]);
+    await settle();
+    expect(session.moran.text.value).toBe("0.123 (2000-cell subsample)");
+    expect(derive).toHaveBeenCalledTimes(1);
+  });
+
+  it("says what a Moran's I answer is in words", () => {
+    expect(words({ value: -0.0004, n: 150, of: 150 })).toBe("-0.000");
+    expect(words({ value: null, n: 4, of: 4 })).toBe("not enough cells");
+    expect(words({ value: 0.5, n: 2000, of: 2001 })).toBe("0.500 (2000-cell subsample)");
   });
 });

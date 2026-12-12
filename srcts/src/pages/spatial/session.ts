@@ -9,7 +9,7 @@ import type { Dataset } from "@cnx/dataset";
 import { computeMask, countShown, legendCounts, levelColors, randomRank, selectionLevelCounts } from "@cnx/derive";
 import type { Column, Columns, NumericColumn } from "@cnx/derive";
 import type { Manifest } from "@cnx/protocol";
-import type { PageReport, ProbeExport } from "@cnx/bridge";
+import type { Bridge, PageReport, ProbeExport } from "@cnx/bridge";
 import { SUPERSEDED } from "@cnx/interact";
 import type { Box } from "@cnx/interact";
 import { capPanels, layoutPanels } from "@cnx/layout";
@@ -34,7 +34,7 @@ import {
   toggleHidden,
   zoomAt,
 } from "@cnx/state";
-import type { Appearance, Camera, Camera2D, Filter, Selection, ViewState } from "@cnx/state";
+import type { Appearance, Camera, Camera2D, ColorBy, Filter, Selection, ViewState } from "@cnx/state";
 import { DEFAULT_TOKENS, OTHER_COLOR } from "@cnx/ui";
 import type { LegendItem, Tokens } from "@cnx/ui";
 import { CellCard } from "../projection/card";
@@ -46,8 +46,11 @@ import type { PickerPort, RendererPort, Size, Tool } from "../projection/session
 import { spatialReport } from "./report";
 import { gatherCodes, gatherFlags, loadSection, panelId, pointOf, sectionsOf } from "./data";
 import type { SectionData } from "./data";
+import { SectionGenes } from "./genes";
+import type { Mode } from "./genes";
 import { SectionImages } from "./images";
 import type { ImagePort } from "./images";
+import { MoranShown } from "./moran";
 
 const HOVER_RADIUS = 8;
 const MIN_POINT = 2;
@@ -87,6 +90,10 @@ export class SpatialSession {
   readonly effective = signal<Selection | null>(null);
   readonly table: SelectionTable;
   readonly images: SectionImages;
+  /** Colouring by genes, and the values it reads. */
+  readonly genes: SectionGenes;
+  /** The Moran's I of the gene on the one section in view. */
+  readonly moran: MoranShown;
   /** Said when panels are left out for want of graphics hardware or too many (SPT-006). */
   readonly notice = signal<string | null>(null);
   /** The preferences ask to draw all panels, whatever the hardware. */
@@ -109,6 +116,8 @@ export class SpatialSession {
   private latest = 0;
   private disposed = false;
   private cardSection: SectionData | null = null;
+  /** The column the points are coloured by in the group mode. */
+  private lastColumn: string | null = null;
   /** Panels the renderer has now, so the ones that left can be taken away. */
   private drawn = new Set<string>();
 
@@ -118,6 +127,7 @@ export class SpatialSession {
     readonly renderer: SpatialRenderer,
     private readonly picker: PickerPort | null = null,
     public tokens: Tokens = DEFAULT_TOKENS,
+    bridge: Bridge | null = null,
   ) {
     this.sections = sectionsOf(manifest).map((s) => ({ id: s.id, name: s.name, n: s.n, images: s.images.map((i) => ({ id: i.id, label: i.label })) }));
     this.groups = groupNames(manifest);
@@ -128,6 +138,17 @@ export class SpatialSession {
     this.rank = randomRank(manifest.n_cells, dataset.fingerprint);
     this.pointSize = computed(() => this.state.value.appearance.pointSize);
     this.images = new SectionImages(dataset, renderer, () => this.push());
+    this.genes = new SectionGenes(dataset, sectionsOf(manifest).find((s) => s.expr_id != null)?.expr_id ?? "", {
+      changed: () => this.recolor(),
+      redraw: () => this.push(),
+      failed: (e) => {
+        this.status.value = "error";
+        this.error.value = e instanceof Error ? e.message : String(e);
+      },
+      live: () => !this.disposed && !this.dataset.closed,
+      inView: () => this.inView(),
+    });
+    this.moran = new MoranShown(bridge, dataset.fingerprint);
     const reader = new ColumnReader(dataset, manifest);
     this.table = new SelectionTable({ dataset, manifest, reader, selection: () => this.effective.value, exported: (e) => (this.lastExport.value = e) });
     this.card = new CellCard({
@@ -166,11 +187,13 @@ export class SpatialSession {
     const grid = this.manifest.defaults?.display?.spatial_layout === "grid";
     const first = this.sections[0];
     const ids = first === undefined ? [] : grid ? this.sections.map((s) => s.id) : [first.id];
+    this.lastColumn = choice.group;
     const color = choice.group === null ? ({ kind: "none" } as const) : ({ kind: "meta", column: choice.group } as const);
     const panels = ids.map((id) => newPanel({ kind: "section", id }, color));
     const s0 = initialState(this.dataset.fingerprint, "spatial", panels);
     this.state.value = { ...setAppearance(s0, { opacity: this.base.opacity }), palette: this.state.value.palette };
     this.chosen.value = ids;
+    this.genes.open().catch((e: unknown) => this.genes.fail(e));
     await this.refresh();
   }
 
@@ -284,6 +307,7 @@ export class SpatialSession {
         ),
       );
     }
+    this.genes.fetch();
   }
 
   /** The full view of a section, turned and flipped as the author preset (SPT-001). */
@@ -301,10 +325,55 @@ export class SpatialSession {
   // ---- colour, hidden levels, filters (the same as on the Projection page) ----
 
   async setColumn(name: string): Promise<void> {
-    let s = this.state.value;
-    for (let i = 0; i < s.panels.length; i++) s = setColorBy(s, i, { kind: "meta", column: name });
-    this.state.value = s;
+    this.lastColumn = name;
+    this.genes.mode.value = "groups";
+    this.applyColor();
     await this.refresh();
+  }
+
+  /** What the panels are coloured by, as the view state records it. */
+  private colorBy(): ColorBy {
+    const g = this.genes;
+    const expr = g.firstSpace;
+    if (g.mode.value === "gene" && g.gene.value !== null) return { kind: "gene", gene: g.gene.value, expr };
+    const c = g.channels.value;
+    if (g.mode.value === "rgb" && c[0] !== null && c[1] !== null && c[2] !== null) return { kind: "rgb", genes: [c[0], c[1], c[2]], expr };
+    if (g.mode.value === "groups" && this.lastColumn !== null) return { kind: "meta", column: this.lastColumn };
+    return { kind: "none" };
+  }
+
+  private applyColor(): void {
+    const by = this.colorBy();
+    let s = this.state.value;
+    for (let i = 0; i < s.panels.length; i++) s = setColorBy(s, i, by);
+    this.state.value = s;
+  }
+
+  // ---- colouring by genes (SPT-011, SPT-013, SPT-014) ----
+
+  async setMode(mode: Mode): Promise<void> {
+    if (mode === this.genes.mode.value) return;
+    this.genes.mode.value = mode;
+    this.applyColor();
+    if (mode === "groups") await this.refresh();
+    else this.recolor();
+  }
+
+  /** The sections that have a panel in view and are read. */
+  private inView(): SectionData[] {
+    const ids = this.panelSections();
+    const out: SectionData[] = [];
+    for (const b of this.layout().boxes) {
+      const sec = this.loaded.get(ids[b.index] ?? "");
+      if (sec !== undefined && b.visible) out.push(sec);
+    }
+    return out;
+  }
+
+  private recolor(): void {
+    this.applyColor();
+    this.load();
+    this.push();
   }
 
   toggleLevel(index: number): void {
@@ -574,17 +643,22 @@ export class SpatialSession {
     const group = by !== undefined && by.kind === "meta" ? this.groupData.get(by.column) : undefined;
     const now = new Set<string>();
     const present = new Uint8Array(n);
+    let firstSec: SectionData | undefined;
     for (const b of this.layout().boxes) {
       const id = ids[b.index];
       const sec = id === undefined ? undefined : this.loaded.get(id);
       const panel = id === undefined ? undefined : s.panels[this.index(id)];
       if (id === undefined || sec === undefined || panel === undefined || !b.visible) continue;
       const key = this.spaceKey(id);
+      firstSec ??= sec;
       for (let i = 0; i < sec.n; i++) present[sec.rows[i] as number] = 1;
       this.renderer.setFlags(key, gatherFlags(mask, s.selection === null ? null : s.selection.words, sec.rows, FLAG_HIDDEN, FLAG_SELECTED));
-      const coloring = group === undefined
-        ? ({ kind: "none", color: this.tokens.pointNone } as const)
-        : ({ kind: "cat", codes: this.codesOf(sec, group), colors: group.colors, hidden: s.hidden[group.name] ?? [] } as const);
+      const coloring =
+        this.genes.coloring(sec, this.tokens.pointNone) ??
+        (group === undefined
+          ? ({ kind: "none", color: this.tokens.pointNone } as const)
+          : ({ kind: "cat", codes: this.codesOf(sec, group), colors: group.colors, hidden: s.hidden[group.name] ?? [] } as const));
+      this.renderer.setOrder(key, this.genes.order(sec));
       const rect = { x: b.rect.x, y: b.rect.y - this.scrollTop, width: b.rect.width, height: b.rect.height };
       const cam = panel.camera;
       const scale = cam.kind === "2d" ? fitScale(sec.bounds, rect) * cam.zoom : 1;
@@ -622,6 +696,9 @@ export class SpatialSession {
       }
     }
     this.summarise(s.selection, inView);
+    this.genes.mark(firstSec);
+    const one = ids.length === 1 && this.genes.mode.value === "gene" ? (ids[0] ?? null) : null;
+    this.moran.show(one, this.genes.gene.value);
     this.legend.value =
       group === undefined
         ? []
