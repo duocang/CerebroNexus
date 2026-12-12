@@ -727,6 +727,15 @@ cnxAssemble(path, fragments,
 
 `exportFromSCE()`（X-02）：`object, assay = "logcounts", file, experiment_name, organism, groups, cell_cycle = NULL, nUMI = "nUMI", nGene = "nGene", add_all_meta_data = TRUE, verbose = FALSE, main_group = NULL, projections = NULL, spatial_reductions = NULL, spatial_split_by = NULL`，同样走 `eng_export_build()`。`assay` 是主实验里的 assay 名，对应配方的 `expression.layer`；`expression.assay` 取主实验的名字（`mainExpName()`，没有就是 `main`）；`spatial_reductions`、`spatial_split_by` → `spatial.reductions`、`spatial.split_by`。
 
+**`convert*` 函数**（X-05、X-06）：`convertH5adToCerebro()`、`convertSeuratToCerebro()`、`convertSCEToCerebro()`、`convertSpatialDataToCerebro()` 也走 `eng_export_build()`，区别是源可以是一个文件路径（配方里的 `{kind:"file", path, format, identity}`，引擎自己读，大文件走分段路径），也可以是对象（Seurat、SCE），并且名字、物种、分组都可以不给：`experiment_name` 取文件名（对象取 `Dataset`），`organism` 由基因名推断（`"Human"`、`"Mouse"` 当作 `"hg"`、`"mm"`），`groups`、`nUMI`、`nGene` 由引擎的默认推断。`result_dir` 改为 `file`（`.cnx` 目录）。签名：
+
+- `convertH5adToCerebro(h5ad_file, file, assay = "X", modality = NULL, experiment_name, organism, groups, main_group, cell_cycle, nUMI, nGene, add_all_meta_data = TRUE, projections, spatial_split_by, verbose = TRUE)`：`assay` 是 `X` 或 `layers` 里的名字（配方的 `expression.layer`），`modality` 是 h5mu 的模态（`expression.assay`）。
+- `convertSeuratToCerebro(seurat_file, file, assay = NULL, slot = "data", …, spatial_images, spatial_coordinate_transforms)`：`seurat_file` 是对象或 `.rds`、`.qs2` 路径。
+- `convertSCEToCerebro(sce_file, file, assay = "logcounts", …, spatial_reductions, spatial_split_by)`。
+- `convertSpatialDataToCerebro(path, file, assay = "X", …)`。
+
+除了上面“删除的参数”，下面这些也不再有，因为引擎一律自己决定或由配方表达：`use_raw`、`gene_names`、`airr`、`airr_sample`、`extra_modalities`、`groups_naming`、`max_group_levels`、`marker_file`、`marker_method`、`most_expressed_genes`、`add_most_expressed_genes`、`bcr_file`、`tcr_file`、`extra_features`、`table`、`spatial_images`（h5ad、SpatialData 的图片永远取源里自带的）。要导入标记基因表、免疫组库文件，写配方（`analyses.markers`、`attachments.immune`）。
+
 ### 6.3 表达矩阵的写入
 
 `w$write_expression(source, …)` 接受两种源：

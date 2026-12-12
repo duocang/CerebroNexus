@@ -649,74 +649,54 @@ readSpatialDataAsSCE <- function(
   sce
 }
 
-#' Convert a SpatialData store to a Cerebro object
+#' Convert a SpatialData store to a CNX data set
 #'
-#' Reads the store with \code{\link{readSpatialDataAsSCE}} and exports it with
-#' \code{\link{convertSCEToCerebro}}: one spatial section per region (with its
-#' tissue picture, where the store has one), expression, cell data and any
-#' embeddings, markers and colours the table carries.
+#' @description
+#' One-step route from a SpatialData store (a `.zarr` directory or a `.zip` of
+#' one) to a `.cnx` data set. Like [exportFromSCE()] it is a short entry of the
+#' build engine: the engine reads the store (the cell-by-gene table, its
+#' regions as sections, and the pictures of the store), without Python.
 #'
-#' @param path A SpatialData \code{.zarr} directory.
-#' @param result_dir Directory the \code{.crb} is written to.
-#' @param table,spatial_images See \code{\link{readSpatialDataAsSCE}}.
-#' @param assay Which matrix to export; default \code{"X"}.
-#' @param ... Further arguments of \code{\link{convertSCEToCerebro}} (for example
-#'   \code{groups}, \code{organism}, \code{expression_matrix_mode}).
-#' @return The path of the \code{.crb}, invisibly.
-#' @seealso \code{\link{readSpatialDataAsSCE}}
-#' @examplesIf nzchar(system.file(package = "SingleCellExperiment")) && nzchar(system.file(package = "arrow"))
-#' \donttest{
-#' dir <- tempfile("cerebro-")
-#' dir.create(dir)
-#' convertSpatialDataToCerebro(
-#'   system.file("extdata/examples/small_spatialdata.zip", package = "CerebroNexus"),
-#'   result_dir = dir,
-#'   groups = "cell_type",
-#'   verbose = FALSE
-#' )
-#' list.files(dir)
-#' unlink(dir, recursive = TRUE)
-#' }
+#' @param path A SpatialData `.zarr` directory or `.zip` file.
+#' @param file The path of the data set: a directory whose name ends in
+#'   `.cnx`.
+#' @param assay Which matrix of the table to read; `"X"` by default.
+#' @inheritParams convertH5adToCerebro
+#'
+#' @return The path of the data set, invisibly.
+#'
+#' @seealso [readSpatialDataAsSCE()], [convertH5adToCerebro()]
+#'
 #' @export
 convertSpatialDataToCerebro <- function(
   path,
-  result_dir,
-  table = NULL,
-  spatial_images = "auto",
+  file,
   assay = "X",
-  ...
+  experiment_name = NULL,
+  organism = NULL,
+  groups = NULL,
+  main_group = NULL,
+  cell_cycle = NULL,
+  nUMI = NULL,
+  nGene = NULL,
+  add_all_meta_data = TRUE,
+  projections = NULL,
+  verbose = TRUE
 ) {
-  sce <- readSpatialDataAsSCE(
-    path,
-    table = table,
-    spatial_images = spatial_images
-  )
-  arguments <- list(...)
-  if (is.null(arguments$nUMI) || is.null(arguments$nGene)) {
-    columns <- names(SummarizedExperiment::colData(sce))
-    arguments$nUMI <- arguments$nUMI %||%
-      .h5adQcColumn(
-        columns,
-        c("total_counts", "n_counts", "nCount_RNA", "nUMI"),
-        "nUMI"
-      )
-    arguments$nGene <- arguments$nGene %||%
-      .h5adQcColumn(
-        columns,
-        c("n_genes_by_counts", "n_genes", "nFeature_RNA", "nGene"),
-        "nGene"
-      )
-  }
-  do.call(
-    convertSCEToCerebro,
-    c(
-      list(
-        sce_file = sce,
-        result_dir = result_dir,
-        assay = assay,
-        .source_name = basename(normalizePath(path, winslash = "/"))
-      ),
-      arguments
-    )
+  eng_export_build(
+    eng_export_input(path, "path", "SpatialData"),
+    file = file,
+    experiment_name = experiment_name,
+    organism = eng_export_organism(organism),
+    groups = groups,
+    main_group = main_group,
+    cell_cycle = cell_cycle,
+    nUMI = nUMI,
+    nGene = nGene,
+    add_all_meta_data = add_all_meta_data,
+    layer = eng_export_text(assay, "assay"),
+    projections = projections,
+    verbose = verbose,
+    lenient = TRUE
   )
 }

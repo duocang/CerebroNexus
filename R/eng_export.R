@@ -144,8 +144,9 @@ eng_export_transforms <- function(transforms) {
 #' The recipe of an export, and the build of it
 #'
 #' @param object A Seurat or SingleCellExperiment object, or the path of a file
-#'   the engine reads (an h5ad file). For a file, the name, the organism and the
-#'   groups may be left out: the engine's defaults take over.
+#'   the engine reads.
+#' @param lenient The name, the organism and the groups may be left out: the
+#'   engine's defaults take over. Always so for a file.
 #' @param file The `.cnx` directory to write.
 #' @param ... The choices of the export (see `exportFromSeurat()`).
 #' @return The path of the data set, invisibly.
@@ -170,13 +171,15 @@ eng_export_build <- function(
   spatial_coordinate_transforms = NULL,
   spatial_reductions = NULL,
   spatial_split_by = NULL,
-  verbose = FALSE
+  verbose = FALSE,
+  lenient = FALSE
 ) {
   target <- eng_export_target(file)
   from_file <- is.character(object) && length(object) == 1L
-  name <- eng_export_text(experiment_name, "experiment_name", from_file)
+  lenient <- lenient || from_file
+  name <- eng_export_text(experiment_name, "experiment_name", lenient)
   if (
-    !(is.null(organism) && from_file) &&
+    !(is.null(organism) && lenient) &&
       (!is.character(organism) ||
         length(organism) != 1L ||
         !organism %in% c("hg", "mm", "other"))
@@ -218,7 +221,7 @@ eng_export_build <- function(
       class = "eng_bad_args"
     )
   }
-  if (!length(groups) && !from_file) {
+  if (!length(groups) && !lenient) {
     eng_abort("`groups` needs at least one column", class = "eng_bad_args")
   }
   if (!is.null(main_group) && !main_group %in% groups) {
@@ -291,5 +294,24 @@ eng_export_organism <- function(organism) {
     human = "hg",
     mouse = "mm",
     organism
+  )
+}
+
+# What a convert function was given as its source: an object of the class, or
+# the path of one file. Anything else is a bad call.
+eng_export_input <- function(x, what, class) {
+  if (inherits(x, class)) {
+    return(x)
+  }
+  if (is.character(x) && length(x) == 1L && !is.na(x) && file.exists(x)) {
+    return(x)
+  }
+  eng_abort(
+    sprintf(
+      "`%s` must be a %s object or the path of an existing file",
+      what,
+      class
+    ),
+    class = "eng_bad_args"
   )
 }
