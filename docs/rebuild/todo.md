@@ -700,7 +700,7 @@
   - 参考：`inst/viewer/core/cell_inspection.R`
   - 验收：悬停或点击一个点显示它的各列值，与数值参考一致
 
-- [ ] **C-04 导出图片**（M）
+- [x] **C-04 导出图片**（M） `4f27af32f` — 工具栏 Download PNG：画布（设备像素，同尺寸）加图例和数据范围一行，主题色；render/export.ts 在 render 模块里画，页面只给数据。单元 249 过；e2e 16/16（PRJ-C-10：PNG 宽高等于画布，lastExport 的图例与屏幕图例相同，图例每个颜色的实心点在图里找得到）。标题和坐标轴刻度没画（图里只有数据范围一行），Linked views 的整个工作区导出等那一页
   - 依赖：GATE-A
   - 参考：`inst/viewer/www/cell_views.js:4589-4701`
   - 产物：把画布和叠加层（图例、标题、坐标轴）合成 PNG
