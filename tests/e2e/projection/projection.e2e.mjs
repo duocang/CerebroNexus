@@ -498,3 +498,157 @@ describe("PRJ-C-10 the picture of the panel", () => {
     await page.close();
   });
 });
+
+describe("PRJ-C-11 the table of the selected cells", () => {
+  const names = () => gunzipSync(readFileSync(path.join(app.a.dir, app.a.manifest.cells.names.path))).toString("utf8").split("\n");
+  /** CSV with the quotes R writes, as rows of fields. */
+  const parseCsv = (text) =>
+    text
+      .trimEnd()
+      .split("\n")
+      .map((line) => [...line.matchAll(/"((?:[^"]|"")*)"|([^,]+)|(?<=,)(?=,|$)/g)].map((m) => (m[1] !== undefined ? m[1].replaceAll('""', '"') : (m[2] ?? ""))));
+
+  test("the rows are the selected cells, the cells are the files' values, and the CSV from R has the same rows and columns", async () => {
+    const page = await open("a");
+    await useTool(page, "Box");
+    await drag(page, [0.3, 0.3], [0.6, 0.6]);
+    await settled(page);
+    const selected = (await probe(page)).selection;
+    assert.ok(selected.n > 5);
+    await page.locator(".cnx-selection-bar button", { hasText: "Table" }).click();
+    await page.waitForFunction(() => window.__cnxProbe.table().open && !window.__cnxProbe.table().loading);
+    let t = await page.evaluate(() => window.__cnxProbe.table());
+    assert.equal(t.nRows, selected.visibleN);
+    assert.deepEqual(t.columns[0], "@cell");
+    const rows = selected.rows;
+    assert.equal(rows.length, selected.n);
+    const first = await page.evaluate(() => window.__cnxProbe.tableCells([0, 1, 2]));
+    for (let r = 0; r < 3; r++) {
+      assert.equal(first[r][0], names()[rows[r]]);
+      t.columns.slice(1).forEach((c, k) => assert.equal(first[r][k + 1], A.columns[c].levels[A.columns[c].codes[rows[r]]], c));
+    }
+    // another column is read when it is chosen
+    await page.locator(".cnx-table-columns summary").click();
+    await page.locator(".cnx-table-panel label", { hasText: /^\s*phase\s*$/ }).locator("input").check();
+    await page.waitForFunction(() => window.__cnxProbe.table().columns.includes("phase") && !window.__cnxProbe.table().loading);
+    t = await page.evaluate(() => window.__cnxProbe.table());
+    const at = t.columns.indexOf("phase");
+    const cells = await page.evaluate(() => window.__cnxProbe.tableCells([0]));
+    assert.equal(cells[0][at], A.columns.phase.levels[A.columns.phase.codes[rows[0]]]);
+    // the file R makes
+    const [download] = await Promise.all([page.waitForEvent("download"), page.locator(".cnx-tools button", { hasText: "Download PNG" }).click()]);
+    assert.match(download.suggestedFilename(), /^projection-umap-\d{8}-\d{6}\.png$/);
+    const bytes = readFileSync(await download.path());
+    assert.equal(bytes.subarray(1, 4).toString("latin1"), "PNG");
+    const canvas = await page.$eval(".cnx-canvas-frame canvas", (c) => ({ w: c.width, h: c.height }));
+    assert.equal(bytes.readUInt32BE(16), canvas.w, "width of the picture");
+    assert.equal(bytes.readUInt32BE(20), canvas.h, "height of the picture");
+    const s = await probe(page);
+    const out = await page.evaluate(() => window.__cnxProbe.lastExport());
+    assert.equal(out.kind, "png");
+    assert.equal(out.width, canvas.w);
+    assert.equal(out.height, canvas.h);
+    assert.deepEqual(out.legend.items, legendOf(s).map(({ label, color, count, hidden }) => ({ label, color, count, hidden })));
+    assert.equal(out.legend.title, "cell_type");
+    assert.match(out.note, /UMAP_1 .* to .*UMAP_2 .* to /);
+    // the legend is on the picture: each colour of it, as a solid dot, in the corner where the box is
+    const found = await page.evaluate(async ({ b64, colors }) => {
+      const blob = await (await fetch(`data:image/png;base64,${b64}`)).blob();
+      const bmp = await createImageBitmap(blob);
+      const c = document.createElement("canvas");
+      c.width = bmp.width;
+      c.height = bmp.height;
+      const g = c.getContext("2d");
+      g.drawImage(bmp, 0, 0);
+      const x0 = bmp.width - 240;
+      const data = g.getImageData(x0, 0, 240, 160).data;
+      const want = colors.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+      const n = want.map(() => 0);
+      for (let i = 0; i < data.length; i += 4) want.forEach((w, k) => { if (Math.abs(data[i] - w[0]) + Math.abs(data[i + 1] - w[1]) + Math.abs(data[i + 2] - w[2]) < 6 && data[i + 3] === 255) n[k]++; });
+      return n;
+    }, { b64: bytes.toString("base64"), colors: legendOf(s).map((i) => i.color) });
+    for (const n of found) assert.ok(n >= 40, `a legend dot has ${n} solid pixels`);
+    clean(page);
+    await page.close();
+  });
+});
+
+describe("PRJ-C-11 the table of the selected cells", () => {
+  const names = () => gunzipSync(readFileSync(path.join(app.a.dir, app.a.manifest.cells.names.path))).toString("utf8").split("\n");
+  /** CSV with the quotes R writes, as rows of fields. */
+  const parseCsv = (text) =>
+    text
+      .trimEnd()
+      .split("\n")
+      .map((line) => [...line.matchAll(/"((?:[^"]|"")*)"|([^,]+)|(?<=,)(?=,|$)/g)].map((m) => (m[1] !== undefined ? m[1].replaceAll('""', '"') : (m[2] ?? ""))));
+
+  test("the rows are the selected cells, the cells are the files' values, and the CSV from R has the same rows and columns", async () => {
+    const page = await open("a");
+    await useTool(page, "Box");
+    await drag(page, [0.3, 0.3], [0.6, 0.6]);
+    await settled(page);
+    const selected = (await probe(page)).selection;
+    assert.ok(selected.n > 5);
+    await page.locator(".cnx-selection-bar button", { hasText: "Table" }).click();
+    await page.waitForFunction(() => window.__cnxProbe.table().open && !window.__cnxProbe.table().loading);
+    let t = await page.evaluate(() => window.__cnxProbe.table());
+    assert.equal(t.nRows, selected.visibleN);
+    assert.deepEqual(t.columns[0], "@cell");
+    const rows = selected.rows;
+    assert.equal(rows.length, selected.n);
+    const first = await page.evaluate(() => window.__cnxProbe.tableCells([0, 1, 2]));
+    for (let r = 0; r < 3; r++) {
+      assert.equal(first[r][0], names()[rows[r]]);
+      t.columns.slice(1).forEach((c, k) => assert.equal(first[r][k + 1], A.columns[c].levels[A.columns[c].codes[rows[r]]], c));
+    }
+    // another column is read when it is chosen
+    await page.locator(".cnx-table-columns summary").click();
+    await page.locator(".cnx-table-panel label", { hasText: /^\s*phase\s*$/ }).locator("input").check();
+    await page.waitForFunction(() => window.__cnxProbe.table().columns.includes("phase") && !window.__cnxProbe.table().loading);
+    t = await page.evaluate(() => window.__cnxProbe.table());
+    const at = t.columns.indexOf("phase");
+    const cells = await page.evaluate(() => window.__cnxProbe.tableCells([0]));
+    assert.equal(cells[0][at], A.columns.phase.levels[A.columns.phase.codes[rows[0]]]);
+    // the file R makes
+    await page.locator(".cnx-table-head button", { hasText: "Download CSV" }).click();
+    await new Promise((r) => setTimeout(r, 4000));
+    const [download] = await Promise.all([page.waitForEvent("download"), page.locator(".cnx-table-head button", { hasText: "Download CSV" }).click()]);
+    assert.match(download.suggestedFilename(), /^selection_\d+_cells\.csv$/);
+    const lines = parseCsv(readFileSync(await download.path(), "utf8"));
+    assert.deepEqual(lines[0], t.columns.map((c) => (c === "@cell" ? "barcode" : c)));
+    assert.equal(lines.length - 1, selected.n, "one row per selected cell");
+    lines.slice(1).forEach((line, i) => {
+      assert.equal(line[0], names()[rows[i]]);
+      t.columns.slice(1).forEach((c, k) => assert.equal(line[k + 1], A.columns[c].levels[A.columns[c].codes[rows[i]]], `${c} of row ${rows[i]}`));
+    });
+    const out = await page.evaluate(() => window.__cnxProbe.lastExport());
+    assert.equal(out.kind, "csv");
+    assert.equal(out.nRows, selected.n);
+    assert.deepEqual(out.columns, t.columns);
+    // Excel: a zip with the same number of rows
+    const [book] = await Promise.all([page.waitForEvent("download"), page.locator(".cnx-table-head button", { hasText: "Download Excel" }).click()]);
+    assert.match(book.suggestedFilename(), /\.xlsx$/);
+    const bytes = readFileSync(await book.path());
+    assert.equal(bytes.subarray(0, 2).toString("latin1"), "PK");
+    assert.equal((await page.evaluate(() => window.__cnxProbe.lastExport())).kind, "xlsx");
+    assert.deepEqual((await probe(page)).requests.filter((r) => r.kind === "derive" && !r.ok), []);
+    clean(page);
+    await page.close();
+  });
+
+  test("clearing the selection takes the table away (PRJ-007)", async () => {
+    const page = await open("a");
+    await useTool(page, "Box");
+    await drag(page, [0.2, 0.2], [0.8, 0.8]);
+    await settled(page);
+    await page.locator(".cnx-selection-bar button", { hasText: "Table" }).click();
+    await page.waitForFunction(() => window.__cnxProbe.table().open);
+    const all = (await page.evaluate(() => window.__cnxProbe.table())).nRows;
+    await page.locator(".cnx-selection-bar button", { hasText: "Clear" }).click();
+    await page.waitForFunction(() => window.__cnxProbe.table().nRows === 0);
+    assert.equal(await page.locator(".cnx-table-panel").count(), 0, "no selection, no table");
+    assert.ok(all > 0);
+    clean(page);
+    await page.close();
+  });
+});

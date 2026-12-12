@@ -62,6 +62,9 @@ vapp_derive_canonical <- function(kind, params, dataset) {
     space <- ids[[(at - 1L) %% length(ids) + 1L]]
     return(list(genes = sort(unique(genes)), space = space))
   }
+  if (identical(kind, "selection_table")) {
+    return(vapp_table_canonical(params, dataset))
+  }
   vapp_derive_error(
     sprintf("the derived value %s is not available yet", kind),
     "vapp_derive_unsupported"
@@ -70,8 +73,13 @@ vapp_derive_canonical <- function(kind, params, dataset) {
 
 # `<fingerprint>/<kind>/<hash of the parameters>`, as the parts and as text.
 vapp_derive_key <- function(fingerprint, kind, canonical) {
+  parts <- if (identical(kind, "selection_table")) {
+    vapp_table_key_parts(canonical)
+  } else {
+    canonical
+  }
   json <- as.character(jsonlite::toJSON(
-    canonical,
+    parts,
     auto_unbox = TRUE,
     null = "null"
   ))
@@ -159,25 +167,57 @@ vapp_queue <- function() {
 
 # ---- the work ----------------------------------------------------------------
 
+# The file a result is kept in, and the end of its name.
+vapp_derive_ext <- function(kind, canonical) {
+  if (identical(kind, "selection_table")) canonical$format else "f32"
+}
+
+vapp_derive_file <- function(dir, key, canonical) {
+  file.path(
+    dir,
+    key$fingerprint,
+    paste0(key$hash, ".", vapp_derive_ext(key$kind, canonical))
+  )
+}
+
 # Makes the file of one result and returns what the page needs to know of it.
 vapp_derive_compute <- function(registry, key, canonical, dir) {
   dataset <- registry$open_fingerprint(key$fingerprint)
-  file <- file.path(dir, key$fingerprint, paste0(key$hash, ".f32"))
+  file <- vapp_derive_file(dir, key, canonical)
+  table <- identical(key$kind, "selection_table")
   if (!file.exists(file)) {
     dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
-    values <- dataset$expression_mean(canonical$genes, expr = canonical$space)
     tmp <- paste0(file, ".tmp")
     on.exit(unlink(tmp), add = TRUE)
-    writeBin(as.numeric(values), tmp, size = 4L, endian = "little")
+    if (table) {
+      vapp_table_write(
+        vapp_table_frame(dataset, canonical),
+        tmp,
+        canonical$format
+      )
+    } else {
+      values <- dataset$expression_mean(
+        canonical$genes,
+        expr = canonical$space
+      )
+      writeBin(as.numeric(values), tmp, size = 4L, endian = "little")
+    }
     if (!file.rename(tmp, file)) {
       vapp_derive_error("cannot write the result")
     }
   }
-  list(
-    rel = paste0("derived/", key$fingerprint, "/", key$hash, ".f32"),
-    dtype = "f32",
-    length = dataset$n_cells
-  )
+  rel <- paste0("derived/", key$fingerprint, "/", basename(file))
+  if (table) {
+    return(list(
+      rel = rel,
+      name = sprintf(
+        "selection_%s_cells.%s",
+        length(canonical$rows),
+        canonical$format
+      )
+    ))
+  }
+  list(rel = rel, dtype = "f32", length = dataset$n_cells)
 }
 
 # The service of the process: `submit()` puts a request in, `pump()` does one.
@@ -256,7 +296,7 @@ vapp_derive_service <- function(
       return(answer(waiter, error = prepared))
     }
     key <- prepared$key
-    file <- file.path(dir, key$fingerprint, paste0(key$hash, ".f32"))
+    file <- vapp_derive_file(dir, key, prepared$canonical)
     if (file.exists(file)) {
       return(answer(
         waiter,
@@ -291,9 +331,12 @@ vapp_derive_service <- function(
 # the service and sends the answer. `prefix()` is the session's address prefix
 # (`NULL` before it has signed in); `send(type, message)` sends a message.
 vapp_derive_handle <- function(service, owner, value, prefix, send) {
+  # read now, in the session's reactive context: the answer comes later, from
+  # the event loop, where a reactive value cannot be read
+  base <- prefix()
   reply <- function(rid, res = NULL, error = NULL) {
     if (is.null(error)) {
-      res$url <- paste0(prefix(), "/", res$rel)
+      res$url <- paste0(base, "/", res$rel)
       res$rel <- NULL
       send("cnx_derived", list(rid = rid, res = res))
     } else {
@@ -304,7 +347,7 @@ vapp_derive_handle <- function(service, owner, value, prefix, send) {
   if (!is.numeric(rid) || length(rid) != 1L || is.na(rid)) {
     return(invisible(FALSE))
   }
-  if (is.null(prefix())) {
+  if (is.null(base)) {
     reply(rid, error = "sign in first")
     return(invisible(FALSE))
   }

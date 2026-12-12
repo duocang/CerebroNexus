@@ -44,6 +44,8 @@ import type { Appearance, Camera, Filter, Selection, ViewState } from "@cnx/stat
 import { DEFAULT_TOKENS, OTHER_COLOR } from "@cnx/ui";
 import type { LegendItem, Tokens } from "@cnx/ui";
 import { CellCard } from "./card";
+import { ColumnReader } from "./columnreader";
+import { SelectionTable } from "./table";
 import { filterColumns, groupNames, initialChoice, loadGroup, loadNumeric, loadSpace } from "./data";
 import type { FilterColumn, GroupData, SpaceData } from "./data";
 
@@ -106,6 +108,10 @@ export class ProjectionSession {
   readonly card: CellCard;
   /** The last file the page made. */
   readonly lastExport = signal<ProbeExport | null>(null);
+  /** The selection restricted to the cells that are drawn; what the table lists and R writes. */
+  readonly effective = signal<Selection | null>(null);
+  /** The table of the selected cells (PRJ-006, PRJ-007). */
+  readonly table: SelectionTable;
   private rank: Uint32Array;
   private size: Size = { width: 600, height: 400 };
   private latest = 0;
@@ -121,9 +127,12 @@ export class ProjectionSession {
     this.projections = manifest.projections.map((p) => ({ id: p.id, name: p.name, dims: p.dims }));
     this.groups = groupNames(manifest);
     this.filterable = filterColumns(manifest);
+    const reader = new ColumnReader(dataset, manifest);
+    this.table = new SelectionTable({ dataset, manifest, reader, selection: () => this.effective.value, exported: (e) => (this.lastExport.value = e) });
     this.card = new CellCard({
       dataset,
       manifest,
+      reader,
       colorColumn: () => this.colorColumn(),
       position: (row) => {
         const sp = this.space();
@@ -372,6 +381,8 @@ export class ProjectionSession {
       },
       card: () => this.card.report(),
       lastExport: () => this.lastExport.value,
+      table: () => this.table.report(),
+      tableCells: (rows) => this.table.cells(rows),
       summary: () => ({ total: this.selected.value, composition: this.composition.value.map((r) => ({ level: r.label, count: r.count })) }),
       coords: (_panel, rows) => {
         const sp = this.space();
@@ -531,13 +542,17 @@ export class ProjectionSession {
     if (selection === null) {
       this.selected.value = 0;
       this.composition.value = [];
+      this.effective.value = null;
       return;
     }
     const words = new Uint32Array(selection.words.length);
     for (let i = 0; i < selection.n; i++) {
       if (((selection.words[i >>> 5] as number) >>> (i & 31)) & 1 && shown[i] === 1) words[i >>> 5] = ((words[i >>> 5] as number) | (1 << (i & 31))) >>> 0;
     }
-    const effective: Selection = { n: selection.n, words };
+    const before = this.effective.peek();
+    const same = before !== null && before.n === selection.n && before.words.every((w, i) => w === words[i]);
+    const effective: Selection = same ? before : { n: selection.n, words };
+    if (!same) this.effective.value = effective;
     const count = countSelected(effective);
     this.selected.value = count;
     const name = this.compositionColumn ?? this.colorColumn();
