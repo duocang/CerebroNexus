@@ -96,14 +96,37 @@ export interface ProbeCard {
   details: Record<string, string> | null;
 }
 
-/** The last file the page made (PRJ-133): a PNG with its size and what it says. */
-export interface ProbeExport {
+/** A PNG the page made (PRJ-133), with its size and what it says. */
+export interface ProbePngExport {
   kind: "png";
   file: string;
   width: number;
   height: number;
   legend: { title: string; items: Array<{ label: string; color: string; count: number; hidden: boolean }> } | null;
   note: string | null;
+}
+
+/** A table file R made of the selected cells (PRJ-006): where it is, how many rows and which columns it was asked for. */
+export interface ProbeFileExport {
+  kind: "csv" | "xlsx";
+  file: string;
+  url: string;
+  nRows: number;
+  columns: string[];
+}
+
+/** The last file the page made. */
+export type ProbeExport = ProbePngExport | ProbeFileExport;
+
+/** The table of the selected cells (PRJ-006): the rows are the selected cells that are drawn. */
+export interface ProbeTable {
+  open: boolean;
+  nRows: number;
+  /** The chosen columns; `@cell` stands for the barcodes. */
+  columns: string[];
+  /** Some column asked for is still being read; the cells of it show nothing yet. */
+  loading: boolean;
+  error: string | null;
 }
 
 /** What the open page tells the probe about itself. */
@@ -122,6 +145,8 @@ export interface PageReport {
   summary(): ProbeSummary;
   card(): ProbeCard;
   lastExport(): ProbeExport | null;
+  table(): ProbeTable;
+  tableCells(rows: readonly number[]): string[][];
 }
 
 /** What the page tells the probe; the probe asks again at every call. */
@@ -145,6 +170,8 @@ export interface ProbeSource {
   summary?(): ProbeSummary;
   card?(): ProbeCard;
   lastExport?(): ProbeExport | null;
+  table?(): ProbeTable;
+  tableCells?(rows: readonly number[]): string[][];
 }
 
 export interface Probe {
@@ -165,6 +192,9 @@ export interface Probe {
   summary(): ProbeSummary;
   card(): ProbeCard;
   lastExport(): ProbeExport | null;
+  table(): ProbeTable;
+  /** The text of the cells of these rows of the table, a list of the chosen columns each. */
+  tableCells(rows: readonly number[]): string[][];
 }
 
 const copy = <T>(v: T): T => structuredClone(v);
@@ -190,6 +220,8 @@ export function installProbe(source: ProbeSource, target: object = globalThis): 
     summary: () => copy(source.summary?.() ?? { total: 0, composition: [] }),
     card: () => copy(source.card?.() ?? { stage: "none" as const, row: -1, title: null, values: {}, details: null }),
     lastExport: () => copy(source.lastExport?.() ?? null),
+    table: () => copy(source.table?.() ?? { open: false, nRows: 0, columns: [], loading: false, error: null }),
+    tableCells: (rows: readonly number[]) => copy(source.tableCells?.(rows) ?? []),
   });
   Object.defineProperty(target, "__cnxProbe", { value: probe, writable: false, configurable: false, enumerable: true });
   return probe;

@@ -44,8 +44,8 @@
 | `legend[]` | 图例条目：`{label, color, count, hidden}`；连续着色时是色带 `{min, max}` | 规格（条目）、字段补 |
 | `selection` | `{n, rows, visibleN, source}`：选区的细胞数、选中的行号（升序）、其中当前未被隐藏或过滤的个数、选区来自哪个面板 | 规格（rows）、其余补 |
 | `selectionSummary` | 选区下的组成卡与读数：`{total, composition: [{level, count}], clonotypes: [...]}` | 补 |
-| `table` | 选中细胞表：`{nRows, columns, names(rows)}`（`names` 取表里某些行的细胞名） | 补 |
-| `lastExport` | 最近一次导出（CSV、Excel、分享 JSON、PNG）的内容摘要：`{kind, nRows, names, json}`；PNG 是 `{kind: "png", file, width, height, legend: {title, items}｜null, note}`（C-04 增加，`legend` 和图上画的是同一份数据） | 补（PNG：C-04） |
+| `table` | 选中细胞表：`{open, nRows, columns, loading, error}`；`columns` 里 `@cell` 是条码列。`names(rows)` 实现为另一个成员 `tableCells(rows)`（取表里某几行的每一列文字：`string[][]`，列顺序同 `columns`），因为探针成员返回的是纯数据（C-02 起） | 补（C-02） |
+| `lastExport` | 最近一次导出（CSV、Excel、分享 JSON、PNG）的内容摘要：`{kind, nRows, names, json}`；PNG 是 `{kind: "png", file, width, height, legend: {title, items}｜null, note}`（C-04 增加，`legend` 和图上画的是同一份数据）；CSV 和 Excel 是 `{kind: "csv"｜"xlsx", file, url, nRows, columns}`（C-02 增加：页面只知道向 R 要了什么和 R 回的地址，**文件里的条码不在探针里，测试自己去取 `url`**，所以 CT-07 里"CSV 里的 names"是读下载的文件，不是读探针） | 补（PNG：C-04） |
 | `filters` | `{hidden: {列: [level…]}, active: [过滤], pct}`；`active` 按加入顺序，一项是 `{kind: "categorical", column, levels: [label…]}` 或 `{kind: "numeric", column, min, max}`（`null` 为不设界）。C-01 把 `groups` 定为 `active` | 补（C-01） |
 | `drawnRows(panel)` | 面板此刻画出的行号，升序（扣掉隐藏、过滤、显示比例）。P-04 增加，用于 PRJ-C-03 的"子集"和"刷新不变" | 补（P-04） |
 | `summary()` | `{total, composition: [{level, count}]}`：选区的组成卡，只计可见的细胞。即上表的 `selectionSummary`，P-04 定名为 `summary` | 补（P-04） |
@@ -138,6 +138,7 @@
 | PRJ-C-07 | 数据集 A，选区 N 个细胞 | 点"按 Z 拆分"（Z 有 k 个 level，k ≤ 100）；打开同步缩放；在一个面板里放大 | （PRJ-125）`panels.length` = k；每个面板 `nPoints` = 该 level 的细胞数（参考值）；放大后所有面板 `camera` 一起变；`selection.rows` 不变；k > 100 时只画前 100 个并有提示 |
 | PRJ-C-08 | 数据集 A | 悬停一个细胞；点击它；点"关闭"；再点"详情" | （PRJ-111 至 PRJ-113）悬停卡含该行的条码和着色列取值（与参考值相同）；点击后卡片固定；"关闭"后卡片消失但 `selection.rows` 仍含该行；详情卡里元数据值与参考值逐项相等；这一串操作不发 `derive` 请求（元数据从 `meta/` 取） |
 | PRJ-C-09 | 数据集 A；Projection 页 | 打开选中细胞图的"要比较的变量"选一个分类列和一个数值列 | （PRJ-005）分类：各 level 的计数条之和 = `selection.visibleN`；数值：选中与未选中的两个分布的点数分别为 `selection.visibleN` 和其余可见细胞数 |
+| PRJ-C-11 | 数据集 A | 框选一批细胞；打开"Table"；再选一个原来没显示的列；下载 CSV；下载 Excel；清空选区 | （PRJ-006、PRJ-007）`table.nRows` = `selection.visibleN`；表的前几行（`tableCells`）与文件里的条码和分类值逐项相同；新选的列读到后才有值；CSV 表头 = 所选列（条码列叫 `barcode`），行数 = `selection.n`，每行的条码与分类值与参考值相同；`lastExport` 是 `{kind: "csv", nRows: selection.n, columns}`；Excel 文件有内容（zip）；清空选区后表消失（PRJ-007） |
 | PRJ-C-10 | 数据集 A | 用工具栏下载 PNG | （PRJ-133）下载的图宽高与画布一致，图例随图一起存（`lastExport.kind` = `png`） |
 
 ### 2.2 Gene expression（EXP-C）
@@ -313,7 +314,7 @@
 | 图例条目的 `{label, color, count, hidden}` 和连续着色的 `{min, max}` | CT-01、CT-12、CT-19 | 规格只说"图例条目"，字段要定 |
 | `selection{n, rows, visibleN, source}` | CT-06 至 CT-16 | `rows` 升序；`visibleN` 把隐藏和过滤考虑在内；`source` 是来源面板或 "Clonotype table" |
 | `selectionSummary{total, composition[], clonotypes[], coverage[]}` | PRJ-C-04、PRJ-C-09、LNK-C-03、CLN-C-07 | 组成卡、克隆型读数、覆盖统计 |
-| `table{nRows, columns, names(rows)}` | CT-07、CT-09、TRJ-C-04 | 选中细胞表的内容；`names` 取指定行 |
+| `table{open, nRows, columns, loading, error}` + `tableCells(rows)` | CT-07、CT-09、TRJ-C-04、PRJ-C-11 | 选中细胞表的内容；`tableCells` 取指定行的文字 |
 | `lastExport{kind, nRows, names, json}` | CT-07、CT-11、CT-22、PRJ-C-10 | 最近一次导出（CSV、Excel、PNG、分享 JSON）的摘要；CSV/Excel 给行数和名字，JSON 给内容 |
 | `filters{hidden, groups, pct}` | CT-05、CT-12、CT-13 | 隐藏的 level（按列名）、分组过滤、显示比例 |
 | `controls`（基因、RGB 通道、拆分列、列数、变量候选、点大小等的当前值） | EXP-C-08、SPT-C-10、TRJ-C-07、TRJ-C-08 | 控件的值；不暴露内部状态对象 |
@@ -346,7 +347,7 @@
 
 测试在 `tests/e2e/projection/`（`npm run e2e`，在 `srcts/` 下；需要系统 Chrome 和 R）：`harness.mjs` 用 `tests/protocol-samples/tiny.cnx` 做数据集 A，复制一份改掉作者预设和 `cell_type` 的 level 名（加后缀 " (B)"，指纹因此不同）做数据集 B；起 R 的 Viewer，用 Playwright 开页面，只通过 `window.__cnxProbe` 观察。期望值读自样例文件本身（level、计数、编码、坐标），不取被测代码的结果。
 
-**M2 覆盖**：PRJ-C-01、02、03、04、06；CT-01、02、03、06、12、13。C-04 之后另有 PRJ-C-10（下载的 PNG 宽高与画布的设备像素一致，`lastExport.kind` = `png`，图上的图例与屏幕上的一致：标签、颜色、计数相同，颜色的实心点在图里能找到）。C-03 之后另有 PRJ-C-08（悬停卡、点击钉住并选中该细胞、关闭保留选区、详情含每一列，不发 derive 请求；免疫组库和 Trekker 的附加内容等那些页面做了再补）。C-01 之后另有 PRJ-C-05（分类过滤和数值过滤叠加；一个列全去掉得到空面板和原因文字，留一个 level 就恢复）。
+**M2 覆盖**：PRJ-C-01、02、03、04、06；CT-01、02、03、06、12、13。C-02 之后另有 PRJ-C-11（选中细胞表：行与列、按需取列、R 生成的 CSV/Excel；这一条同时第一次在真实 Shiny 会话里走通了派生量，发现并修了"答复在事件循环里读 reactiveVal 而失败"的错，R 单元测试补了一条）。CT-07/CT-09 里的"流式网格、`cells/names` 被拖慢"部分要等 Spatial 页和测试夹具，未测。C-04 之后另有 PRJ-C-10（下载的 PNG 宽高与画布的设备像素一致，`lastExport.kind` = `png`，图上的图例与屏幕上的一致：标签、颜色、计数相同，颜色的实心点在图里能找到）。C-03 之后另有 PRJ-C-08（悬停卡、点击钉住并选中该细胞、关闭保留选区、详情含每一列，不发 derive 请求；免疫组库和 Trekker 的附加内容等那些页面做了再补）。C-01 之后另有 PRJ-C-05（分类过滤和数值过滤叠加；一个列全去掉得到空面板和原因文字，留一个 level 就恢复）。
 
 **M2 不覆盖**（依赖 GATE-A 之后才有的功能，不能现在写出会通过的测试）：
 

@@ -11,6 +11,7 @@ import type { Renderer } from "@cnx/render";
 import { CellCardView } from "./cardview";
 import { downloadPng } from "./exportpng";
 import { Filters } from "./filters";
+import { TableView } from "./tableview";
 import { Legend, readTokens, Select, Slider, THEME_EVENT } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { ProjectionSession } from "./session";
@@ -234,6 +235,9 @@ export function ProjectionPage({ dataset, bridge, report }: PageProps) {
           {selection !== null && (
             <div class="cnx-selection-bar">
               <span>{session.selected.value.toLocaleString("en-US")} cells selected</span>
+              <button type="button" aria-pressed={session.table.open.value} onClick={() => (session.table.open.value ? session.table.hide() : void session.table.show())}>
+                Table
+              </button>
               <button type="button" disabled={threeD} onClick={() => session.focusSelection()}>
                 Focus
               </button>
@@ -280,6 +284,7 @@ export function ProjectionPage({ dataset, bridge, report }: PageProps) {
           </p>
         )}
       </div>
+      {session !== null && <TableView session={session} bridge={bridge} />}
     </section>
   );
 }

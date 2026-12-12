@@ -1,6 +1,6 @@
 // "Download PNG" (PRJ-133): the panel as it is on the screen, with its legend and
 // the extent of the data, as a file.
-import type { ProbeExport } from "@cnx/bridge";
+import type { ProbePngExport } from "@cnx/bridge";
 import { composeImage, pngOf } from "@cnx/render";
 import type { ExportStyle } from "@cnx/render";
 import type { ProjectionSession } from "./session";
@@ -22,7 +22,7 @@ export function exportStyle(root: Element = document.documentElement): ExportSty
 const stamp = (d: Date): string => d.toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
 
 /** What the picture says: the legend of the colour column, and the extent of the axes. */
-export function exportContent(session: ProjectionSession): { title: string; legend: ProbeExport["legend"]; note: string | null; name: string } {
+export function exportContent(session: ProjectionSession): { title: string; legend: ProbePngExport["legend"]; note: string | null; name: string } {
   const panel = session.state.value.panels[0];
   const sp = panel === undefined ? undefined : session.spaceOf(panel.space.id);
   const title = panel?.colorBy.kind === "meta" ? panel.colorBy.column : "";

@@ -91,6 +91,8 @@ async function serve(tmp, a, b) {
   });
   return {
     url: `http://127.0.0.1:${port}/`,
+    /** What the R process has printed so far. */
+    log: () => log,
     a: { dir: a, fingerprint: config.datasets[0].fingerprint, manifest: JSON.parse(readFileSync(path.join(a, "manifest.json"), "utf8")) },
     b: b === null ? null : { dir: b, fingerprint: config.datasets[1].fingerprint, manifest: JSON.parse(readFileSync(path.join(b, "manifest.json"), "utf8")) },
     async stop() {

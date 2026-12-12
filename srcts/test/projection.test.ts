@@ -13,6 +13,8 @@ import { createPicker, pointInPolygon } from "@cnx/interact";
 import type { Picker } from "@cnx/interact";
 import { createStore } from "@cnx/store";
 import { dataToPanel, selectedRows } from "@cnx/state";
+import { decodeSelection } from "@cnx/bridge";
+import type { Bridge, EncodedSelection } from "@cnx/bridge";
 import type { Store } from "@cnx/store";
 import { groupNames, initialChoice } from "../src/pages/projection/data";
 import { ProjectionSession } from "../src/pages/projection/session";
@@ -550,5 +552,88 @@ describe("the card of a cell (PRJ-111 to PRJ-113)", () => {
     await session.clickAt(x, y);
     await session.card.openDetails();
     expect(hits((manifest.cells.names as { path: string }).path) - before).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("the table of the selected cells (PRJ-006, PRJ-007)", () => {
+  const root = path.resolve(import.meta.dirname, "../../tests/protocol-samples/tiny.cnx");
+  let manifest: Manifest;
+  beforeAll(async () => {
+    manifest = await (await opened()).ds.manifest();
+  });
+  const fileOf = (name: string) => (manifest.meta.find((c) => c.name === name) as { res: { path: string } }).res.path;
+  const around = [100, 80, 500, 80, 500, 320, 100, 320];
+
+  it("lists the selected cells and the chosen columns with the values the files hold, reading a column only when it is chosen", async () => {
+    const { session, ds } = await opened();
+    await session.lasso(Float32Array.from(around));
+    const rows = selectedRows(session.state.value.selection as NonNullable<typeof session.state.value.selection>);
+    expect(rows.length).toBeGreaterThan(5);
+    const before = hits(fileOf("nUMI"));
+    await session.table.show();
+    expect(session.table.rows()).toEqual(Uint32Array.from(rows));
+    expect(hits(fileOf("nUMI"))).toBe(before);
+    await session.table.choose(["@cell", "cell_type", "nUMI"]);
+    expect(session.table.cell(0, 2)).not.toBe("");
+    const buf = readFileSync(path.join(root, fileOf("nUMI")));
+    const umi = new Int32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4);
+    const types = new Uint8Array(readFileSync(path.join(root, fileOf("cell_type"))));
+    const levels = (manifest.meta.find((c) => c.name === "cell_type") as { levels: string[] }).levels;
+    const names = await ds.cellNames();
+    rows.forEach((row, r) => {
+      expect(session.table.cell(r, 0)).toBe(names[row]);
+      expect(session.table.cell(r, 1)).toBe(levels[types[row] as number]);
+      expect(session.table.cell(r, 2)).toBe(String(umi[row]));
+    });
+    const probe = session.table.report();
+    expect(probe.nRows).toBe(rows.length);
+    expect(probe.columns).toEqual(["@cell", "cell_type", "nUMI"]);
+    expect(probe.loading).toBe(false);
+    expect(session.report().tableCells?.([0])[0]).toEqual([names[rows[0] as number], levels[types[rows[0] as number] as number], String(umi[rows[0] as number])]);
+  });
+
+  it("is the cells that are drawn: a filter takes cells out of the table and out of the file", async () => {
+    const { session } = await opened();
+    await session.lasso(Float32Array.from(around));
+    const all = selectedRows(session.state.value.selection as NonNullable<typeof session.state.value.selection>).length;
+    await session.addFilter("sample");
+    const keep = session.levelsOf("sample")[0] as string;
+    await session.changeFilter({ kind: "categorical", column: "sample", levels: [session.levelsOf("sample").indexOf(keep)] });
+    expect(session.table.rows().length).toBe(session.selected.value);
+    expect(session.table.rows().length).toBeLessThan(all);
+  });
+
+  it("asks R for a file of the same cells and columns, and hands the answer to the browser", async () => {
+    const { session } = await opened();
+    await session.lasso(Float32Array.from(around));
+    const asked: Array<{ fingerprint: string; kind: string; params: Record<string, unknown> }> = [];
+    const saved: string[][] = [];
+    session.table.saver = (url, name) => saved.push([url, name]);
+    const bridge = {
+      derive: async (r: (typeof asked)[number]) => {
+        asked.push(r);
+        return { url: "cnx-x/derived/f/h.csv", name: "selection_n_cells.csv" };
+      },
+    } as unknown as Bridge;
+    await session.table.choose(["@cell", "cluster"]);
+    await session.table.download("csv", bridge);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]?.kind).toBe("selection_table");
+    expect(asked[0]?.params.columns).toEqual(["@cell", "cluster"]);
+    expect(asked[0]?.params.format).toBe("csv");
+    const sent = decodeSelection(asked[0]?.params.selection as EncodedSelection);
+    expect(selectedRows(sent)).toEqual(Array.from(session.table.rows()));
+    expect(saved).toEqual([["cnx-x/derived/f/h.csv", "selection_n_cells.csv"]]);
+    expect(session.lastExport.value).toEqual({ kind: "csv", file: "selection_n_cells.csv", url: "cnx-x/derived/f/h.csv", nRows: session.table.rows().length, columns: ["@cell", "cluster"] });
+  });
+
+  it("says so when R is away or nothing is selected, and asks nothing", async () => {
+    const { session } = await opened();
+    await session.table.download("csv", null);
+    expect(session.table.error.value).toBe("R is not connected");
+    const bridge = { derive: async () => ({}) } as unknown as Bridge;
+    await session.table.download("csv", bridge);
+    expect(session.table.error.value).toBe("nothing is selected");
+    expect(session.lastExport.value).toBeNull();
   });
 });

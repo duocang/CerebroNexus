@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
-import { openPage, ROOT, settled, startAppOn, startBrowser } from "./harness.mjs";
+import { drag, openPage, ROOT, settled, startAppOn, startBrowser, useTool } from "./harness.mjs";
 
 const folder = process.env.CNX_E2E_CNX;
 if (folder === undefined) throw new Error("set CNX_E2E_CNX to the folder with the .cnx data sets");
@@ -97,6 +97,52 @@ for (const name of names) {
           await settled(page, 500);
           const shown = await page.evaluate(() => window.__cnxProbe.statusLine());
           assert.equal(shown.shown, want, `cells left by the filter on ${col} = ${level}`);
+        }
+        await page.close();
+      } finally {
+        await app.stop();
+      }
+    });
+
+    test("the table of every cell the page can place, and the file R makes of it, have the reference's cells and counts", async () => {
+      const ref = JSON.parse(readFileSync(path.join(ROOT, "tests", "reference", `${name}.json`), "utf8"));
+      const app = await startAppOn(path.join(folder, `${name}.cnx`));
+      try {
+        const page = await openPage(browser, app);
+        await settled(page, 500);
+        await useTool(page, "Box");
+        await drag(page, [0.001, 0.001], [0.999, 0.999]);
+        await settled(page, 500);
+        const sel = await page.evaluate(() => ({ n: window.__cnxProbe.selection().n, visibleN: window.__cnxProbe.selection().visibleN }));
+        assert.ok(sel.visibleN > 0, "the box selected nothing");
+        await page.locator(".cnx-selection-bar button", { hasText: "Table" }).click();
+        await page.waitForFunction(() => window.__cnxProbe.table().open && !window.__cnxProbe.table().loading, null, { timeout: 120_000 });
+        const t = await page.evaluate(() => window.__cnxProbe.table());
+        assert.equal(t.nRows, sel.visibleN);
+        const [download] = await Promise.all([page.waitForEvent("download", { timeout: 1_800_000 }), page.locator(".cnx-table-head button", { hasText: "Download CSV" }).click()]);
+        const lines = readFileSync(await download.path(), "utf8").split("\n");
+        if (lines[lines.length - 1] === "") lines.pop();
+        assert.equal(lines.length - 1, sel.visibleN, "one row per selected cell");
+        const header = lines[0].split(",").map((h) => h.replaceAll('"', ""));
+        assert.deepEqual(header, t.columns.map((c) => (c === "@cell" ? "barcode" : c)));
+        const out = await page.evaluate(() => window.__cnxProbe.lastExport());
+        assert.equal(out.nRows, sel.visibleN);
+        // every cell is selected when the page can place all of them: the file then has the reference's counts
+        if (sel.visibleN === ref.n_cells) {
+          const col = app.a.manifest.groups.main_group ?? app.a.manifest.groups.columns[0];
+          const refCol = Object.entries(ref.meta).find(([k]) => k.toLowerCase() === col.toLowerCase())[1];
+          const at = header.indexOf(col);
+          assert.ok(at > 0, `the file has no column ${col}`);
+          const counts = {};
+          const seen = new Set();
+          for (let i = 1; i < lines.length; i++) {
+            const f = lines[i].split(",");
+            const level = (f[at] ?? "").replaceAll('"', "");
+            counts[level] = (counts[level] ?? 0) + 1;
+            seen.add(f[0]);
+          }
+          assert.equal(seen.size, ref.n_cells, "the barcodes in the file are all different");
+          for (const [level, count] of Object.entries(refCol.levels.counts)) assert.equal(counts[level] ?? 0, count, `level ${level} in the file`);
         }
         await page.close();
       } finally {

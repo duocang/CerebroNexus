@@ -5,9 +5,9 @@ import { signal } from "@preact/signals";
 import type { Manifest } from "@cnx/protocol";
 import type { Dataset } from "@cnx/dataset";
 import type { ProbeCard } from "@cnx/bridge";
-import { loadGroup, loadNumeric } from "./data";
-import type { GroupData } from "./data";
-import type { NumericColumn } from "@cnx/derive";
+import { ColumnReader, shownNumber } from "./columnreader";
+
+export { shownNumber };
 
 export type CardStage = ProbeCard["stage"];
 
@@ -25,9 +25,6 @@ export interface CardView {
 
 const NONE: CardView = { stage: "none", row: -1, x: 0, y: 0, title: null, summary: [], details: null };
 
-/** A number as a person reads it: no trailing noise of 32-bit floats. */
-export const shownNumber = (v: number): string => (Number.isFinite(v) ? String(Number(v.toPrecision(7))) : "NA");
-
 export interface CardSource {
   dataset: Dataset;
   manifest: Manifest;
@@ -36,44 +33,22 @@ export interface CardSource {
   /** Where the cell is in the projection on show (`x, y` or `x, y, z`). */
   position(row: number): number[] | null;
   axes(): readonly string[];
+  /** The columns, shared with whoever else shows them; one of its own if not given. */
+  reader?: ColumnReader;
 }
 
 export class CellCard {
   readonly view = signal<CardView>(NONE);
-  private readonly groups = new Map<string, Promise<GroupData>>();
-  private readonly numbers = new Map<string, Promise<NumericColumn>>();
+  private readonly reader: ColumnReader;
   private latest = 0;
 
-  constructor(private readonly src: CardSource) {}
-
-  private group(name: string): Promise<GroupData> {
-    let p = this.groups.get(name);
-    if (p === undefined) {
-      p = loadGroup(this.src.dataset, this.src.manifest, name);
-      this.groups.set(name, p);
-      p.catch(() => this.groups.delete(name));
-    }
-    return p;
-  }
-
-  private number(name: string): Promise<NumericColumn> {
-    let p = this.numbers.get(name);
-    if (p === undefined) {
-      p = loadNumeric(this.src.dataset, this.src.manifest, name);
-      this.numbers.set(name, p);
-      p.catch(() => this.numbers.delete(name));
-    }
-    return p;
+  constructor(private readonly src: CardSource) {
+    this.reader = src.reader ?? new ColumnReader(src.dataset, src.manifest);
   }
 
   /** The value of a metadata column for a row, as text. */
-  private async value(name: string, row: number): Promise<string> {
-    const c = this.src.manifest.meta.find((m) => m.name === name);
-    if (c === undefined) return "";
-    if (c.kind === "numeric") return shownNumber(((await this.number(name)).values[row] as number) ?? Number.NaN);
-    const g = await this.group(name);
-    const code = g.column.codes[row] as number;
-    return g.naLevel !== null && code === g.naLevel ? "NA" : (g.levels[code] ?? "");
+  private value(name: string, row: number): Promise<string> {
+    return this.reader.value(name, row);
   }
 
   /** The point under the pointer (`-1` for none). A pinned card does not follow. */

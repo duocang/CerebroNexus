@@ -224,3 +224,9 @@ input[type="range"] { accent-color: var(--cnx-color-accent); }
 .cnx-details > div { display: flex; gap: var(--cnx-space-2); padding: var(--cnx-space-0) 0; border-bottom: var(--cnx-line-width) solid var(--cnx-color-border-soft); }
 .cnx-details dt { flex: 0 0 40%; color: var(--cnx-color-muted); overflow-wrap: anywhere; }
 .cnx-details dd { margin: 0; flex: 1; overflow-wrap: anywhere; }
+.cnx-table-panel { margin-top: var(--cnx-space-2); border: var(--cnx-line-width) solid var(--cnx-color-border-soft); border-radius: var(--cnx-radius); padding: var(--cnx-space-2); background: var(--cnx-color-surface); }
+.cnx-table-head { display: flex; gap: var(--cnx-space-2); align-items: center; margin-bottom: var(--cnx-space-1); }
+.cnx-table-head > strong { margin-right: auto; }
+.cnx-table-columns { margin-bottom: var(--cnx-space-1); }
+.cnx-table-columns summary { cursor: pointer; }
+.cnx-muted { color: var(--cnx-color-muted); }
