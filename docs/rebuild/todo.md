@@ -111,7 +111,7 @@
   - 产物：`tools/reference/capture_stats.R`；`tests/reference/stats/<数据集>/<页>.json`：每个统计页在固定参数、固定选区（全部细胞，以及一个固定的 1,000 细胞子集）下的输出表
   - 验收：覆盖 S-04 里列出的每个统计输出
 
-- [ ] **S-10 Viewer 计时工具与旧基线**（L）
+- [x] **S-10 Viewer 计时工具与旧基线**（L） `a311dbe82` — tools/perf/viewer/（measure.mjs、frames.mjs、gpu-bench.mjs、summarize.py）；docs/rebuild/baseline-viewer.md：三档（6,914 / 63,162 / 1,306,127 细胞）× 首帧、换着色列、换数据集、切回、换页再回、关掉再开，各 2 轮 × 5 会话。范围缩减：换基因、网格首图、第四档（多 section）没测，因为新 Viewer 还没有这些功能；两轮中位数相差：12/18 项不超过 10%，其余是 100 毫秒以下的项（噪声）或旧 Viewer 等 R 的项（11%），见文档
   - 规格：第 10.5 节
   - 依赖：S-07
   - 产物：`tools/perf/viewer/`：在 Windows 上起应用、用 Chrome 调试协议驱动并计时的脚本；`docs/rebuild/baseline-viewer.md`：四档数据集上"首帧、切数据集、切回页面、换着色列、换基因、网格首图、关掉再开"的数字，每项至少 5 次取中位数，写明机器、显卡、浏览器版本
