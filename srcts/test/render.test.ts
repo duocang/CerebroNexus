@@ -2,6 +2,7 @@
 // WebGL2). Skipped when this machine has no Chrome.
 import { afterAll, describe, expect, it } from "vitest";
 import type { Page } from "playwright-core";
+import type { PanelSpec } from "@cnx/render";
 import { bundlePage, openSession } from "./browser/harness";
 import type * as Lib from "./browser/page-lib";
 
@@ -151,6 +152,61 @@ describe("render (pixels)", () => {
     });
     expect(got.y).toBeLessThan(20);
     expect(got.px).toEqual([0x11, 0x22, 0x33, 255]);
+  });
+
+  maybe("draws the lines and points of an overlay over the points of a panel, in the panel's own view", async () => {
+    const got = await page().evaluate(() => {
+      const r = L.mount(200, 100);
+      const xy = new Float32Array([5, 5]);
+      r.addSpace("s", { xy, rank: new Uint32Array([0]), bounds: [[0, 10], [0, 10]], yDown: true });
+      const cam = { kind: "2d" as const, cx: 5, cy: 5, zoom: 1, rotation_degrees: 0, flip_x: false, flip_y: false };
+      const base = { space: "s", camera: cam, coloring: { kind: "none" as const, color: "#00ff00" }, size: 20, opacity: 1, share: 1, background: "#ffffff" };
+      const space = { bounds: [[0, 10], [0, 10]] as [[number, number], [number, number]], yDown: true };
+      // a triangle (2, 2) (8, 2) (5, 9), closed on its first vertex, and two molecules
+      const tri = new Float32Array([2, 2, 8, 2, 5, 9]);
+      const overlay = {
+        lines: { xy: tri, segments: Uint32Array.from([0, 1, 1, 2, 2, 0]), color: "#ff0000", opacity: 1 },
+        points: { xy: new Float32Array([1, 9, 9, 9]), color: "#0000ff", size: 8, opacity: 1 },
+      };
+      const left: PanelSpec = { ...base, rect: { x: 0, y: 0, width: 100, height: 100 }, overlay };
+      const right: PanelSpec = { ...base, rect: { x: 100, y: 0, width: 100, height: 100 } };
+      r.setPanel("a", left);
+      r.setPanel("b", right);
+      r.flush();
+      // the first pixel at or next to the place where red is expected (a line is one pixel wide)
+      const near = (spec: PanelSpec, x: number, y: number) => {
+        const [px, py] = L.where(spec, space, x, y);
+        const found: number[][] = [];
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) found.push(L.pixel(r, px + dx, py + dy));
+        return found;
+      };
+      const isRed = (p: number[]) => (p[0] as number) > 200 && (p[1] as number) < 60 && (p[2] as number) < 60;
+      const isBlue = (p: number[]) => (p[2] as number) > 200 && (p[0] as number) < 60 && (p[1] as number) < 60;
+      const top = near(left, 5, 2).some(isRed);
+      const right_edge = near(left, 6.5, 5.5).some(isRed);
+      const closing = near(left, 3.5, 5.5).some(isRed);
+      const inside = L.pixel(r, ...L.where(left, space, 5, 4));
+      const molecule = near(left, 1, 9).some(isBlue);
+      // the cell point (green, 20 px) is under the lines: its centre is not red
+      const centre = L.pixel(r, ...L.where(left, space, 5, 5));
+      // the panel without an overlay has none of it, and a line drawn after a panel with points keeps its own view
+      const other = [near(right, 5, 2).some(isRed), near(right, 1, 9).some(isBlue)];
+      // taking the overlay away draws it no more
+      r.setPanel("a", { ...base, rect: left.rect });
+      r.flush();
+      const gone = [near(left, 5, 2).some(isRed), near(left, 1, 9).some(isBlue)];
+      return { top, right_edge, closing, inside, molecule, centre, other, gone };
+    });
+    expect(got.top).toBe(true);
+    expect(got.right_edge).toBe(true);
+    expect(got.closing).toBe(true);
+    expect(got.molecule).toBe(true);
+    // inside the triangle there is only the cell point (green), not a fill
+    expect(got.inside[3]).toBe(255);
+    expect(got.centre[1]).toBeGreaterThan(200);
+    expect(got.centre[0]).toBeLessThan(60);
+    expect(got.other).toEqual([false, false]);
+    expect(got.gone).toEqual([false, false]);
   });
 
   maybe("hides a group and recolours with a texture upload only", async () => {

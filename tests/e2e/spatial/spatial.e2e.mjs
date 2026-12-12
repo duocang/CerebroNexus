@@ -1,11 +1,11 @@
-// Behaviour contracts of the Spatial page on the tiny sample (docs/rebuild/contracts.md): SPT-C-01, 02, 03, 05, 06,
+// Behaviour contracts of the Spatial page on the tiny sample (docs/rebuild/contracts.md): SPT-C-01, 02, 03, 05, 06, 11,
 // and the grid's reading only what is in view (SP-03). The sample has two sections of 150 cells; the first has two
 // pictures (a tissue picture and a mask with its own placement) and the author's preset of 90 degrees and a flip on x.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
-import { canvasBox, closeSettings, f32, openSettings, settled, setSlider, startApp, startBrowser, useTool } from "../projection/harness.mjs";
+import { canvasBox, closeSettings, f32, openSettings, settled, setSlider, startApp, startBrowser, u8, useTool } from "../projection/harness.mjs";
 
 let app;
 let browser;
@@ -217,6 +217,123 @@ describe("SPT-C-06 alignment", () => {
     await settled(page, 600);
     s = await state(page);
     assert.equal(s.panels[0].image.transform.sx, 1, "the change was not written back");
+    clean(page);
+    await page.close();
+  });
+});
+
+// SP-05 (SPT-901, SPT-902): the outlines of the cells and the molecule points of a section. Section s_a of the sample has 21
+// polygons of 63 vertices and 400 molecule points of 10 genes (a sample of 5,000); s_b has neither. The numbers to compare
+// with are cut out of bounds.bin and mol.bin here.
+describe("SP-05 cell boundaries and molecules", () => {
+  const file = (rel) => {
+    const raw = readFileSync(path.join(app.a.dir, "spatial", "000", rel));
+    return raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
+  };
+  const reference = () => {
+    const sec = app.a.manifest.spatial.sections[0];
+    const nP = sec.boundaries.n_polygons;
+    const nV = sec.boundaries.n_vertices;
+    const nM = sec.molecules.n;
+    const bounds = file("bounds.bin");
+    const mol = file("mol.bin");
+    const genes = 10;
+    return {
+      cell: new Uint32Array(bounds, 0, nP),
+      start: new Uint32Array(bounds, nP * 4, nP + 1),
+      xy: new Float32Array(bounds, (nP + nP + 1) * 4, nV * 2),
+      mstart: new Uint32Array(mol, nM * 4, genes + 1),
+    };
+  };
+  // pixels of the canvas that are as dark as the outline colour is over any cell colour of the sample
+  const darkPixels = (page) =>
+    page.evaluate(() => {
+      const c = document.querySelector(".cnx-canvas-frame canvas");
+      const copy = document.createElement("canvas");
+      copy.width = c.width;
+      copy.height = c.height;
+      const g = copy.getContext("2d");
+      g.drawImage(c, 0, 0);
+      const d = g.getImageData(0, 0, copy.width, copy.height).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] < 90 && d[i + 1] < 90 && d[i + 2] < 90) n++;
+      return n;
+    });
+
+  // the drawer has the keyboard before it is closed with Escape, whatever the page did in between
+  const shut = async (page) => {
+    await page.locator(".cnx-drawer[aria-label=Settings]").focus();
+    await closeSettings(page);
+  };
+
+  test("the switch draws the outlines of the cells that are drawn, hiding a level takes theirs away, the molecules follow the genes chosen", async () => {
+    const ref = reference();
+    const page = await open();
+    await chooseSections(page, [["s_b", false]]);
+    let s = await state(page);
+    assert.equal(s.panels.length, 1);
+    // nothing is laid over the cells before it is asked for, and the files are not read
+    assert.deepEqual(s.panels[0].overlays.boundaries, { available: true, on: false, polygons: 0, vertices: 0 });
+    assert.deepEqual(s.panels[0].overlays.molecules, { available: true, on: false, genes: [], points: 0, truncated: true });
+    assert.equal(s.requests.filter((r) => r.url.endsWith("bounds.bin") || r.url.endsWith("mol.bin")).length, 0);
+    const before = await darkPixels(page);
+    await openSettings(page);
+    await page.locator("label", { hasText: "Cell boundaries" }).locator("input").check();
+    await shut(page);
+    await settled(page, 600);
+    await new Promise((r) => setTimeout(r, 500));
+    s = await state(page);
+    assert.deepEqual(s.panels[0].overlays.boundaries, { available: true, on: true, polygons: 21, vertices: 63 });
+    assert.equal(s.requests.filter((r) => r.url.endsWith("spatial/000/bounds.bin")).length, 1);
+    assert.ok((await darkPixels(page)) > before + 20, "outlines are on the canvas");
+    // a level hidden: the polygons of its cells go
+    const codes = u8(path.join(app.a.dir, "meta", "002.u8"));
+    const level = 0;
+    await page.locator(".cnx-legend button", { hasText: app.a.manifest.meta.find((c) => c.name === "cell_type").levels[level] }).first().click();
+    await settled(page, 600);
+    s = await state(page);
+    const kept = Array.from(ref.cell).map((c, p) => [c, p]).filter(([c]) => codes[c] !== level).map(([, p]) => p);
+    assert.ok(kept.length > 0 && kept.length < 21);
+    assert.equal(s.panels[0].overlays.boundaries.polygons, kept.length);
+    assert.equal(s.panels[0].overlays.boundaries.vertices, kept.reduce((a, p) => a + ref.start[p + 1] - ref.start[p], 0));
+    await page.locator(".cnx-legend button", { hasText: app.a.manifest.meta.find((c) => c.name === "cell_type").levels[level] }).first().click();
+    await settled(page, 600);
+    // molecules: none until a gene is chosen, then the points of that gene only
+    await openSettings(page);
+    assert.equal(await page.locator("#cnx-molecule-input").count(), 0, "no gene box before the switch");
+    await page.locator("label", { hasText: /^\s*Molecules\s*$/ }).locator("input").check();
+    const box = page.locator("#cnx-molecule-input");
+    await box.waitFor();
+    await box.fill("g003");
+    await box.press("Enter");
+    await shut(page);
+    await settled(page, 600);
+    await new Promise((r) => setTimeout(r, 500));
+    s = await state(page);
+    assert.deepEqual(s.panels[0].overlays.molecules, { available: true, on: true, genes: ["G003"], points: ref.mstart[3] - ref.mstart[2], truncated: true });
+    assert.equal(s.requests.filter((r) => r.url.endsWith("spatial/000/mol.bin")).length, 1);
+    await openSettings(page);
+    await page.locator(".cnx-geneselector", { has: page.locator("#cnx-molecule-input") }).locator("li[role=option]", { hasText: "G007" }).click();
+    await shut(page);
+    await settled(page, 600);
+    s = await state(page);
+    assert.equal(s.panels[0].overlays.molecules.points, ref.mstart[3] - ref.mstart[2] + ref.mstart[7] - ref.mstart[6]);
+    assert.equal(s.requests.filter((r) => r.url.endsWith("spatial/000/mol.bin")).length, 1, "the file was read once for both genes");
+    assert.deepEqual(s.panels[0].overlays.boundaries, { available: true, on: true, polygons: 21, vertices: 63 });
+    assert.deepEqual(s.errors, []);
+    if (process.env.CNX_E2E_SHOTS) {
+      mkdirSync(process.env.CNX_E2E_SHOTS, { recursive: true });
+      await page.locator(".cnx-canvas-frame").screenshot({ path: path.join(process.env.CNX_E2E_SHOTS, "boundaries-molecules.png") });
+    }
+    // the section without them offers nothing: its panel has neither, and the controls go
+    await chooseSections(page, [["s_b", true]]);
+    await chooseSections(page, [["s_a", false]]);
+    s = await state(page);
+    assert.deepEqual(s.panels[0].overlays.boundaries, { available: false, on: true, polygons: 0, vertices: 0 });
+    await openSettings(page);
+    assert.equal(await page.locator("label", { hasText: "Cell boundaries" }).count(), 0);
+    assert.equal(await page.locator("#cnx-molecule-input").count(), 0);
+    await shut(page);
     clean(page);
     await page.close();
   });

@@ -40,7 +40,7 @@
 | `panels[i].coords(rows)` | 这些行在该面板里的坐标（不经渲染的"已上传坐标"） | 补 |
 | `panels[i].drawOrder(k)` | 绘制顺序的前 k 个行号 | 补 |
 | `panels[i].image` | 底图 `{id, transform: {opacity, dx, dy, sx, sy, rot, flipX, flipY}}` | 补 |
-| `panels[i].overlays` | `{hulls: n, labels: n, outlines: n}` 等叠加层数量 | 补 |
+| `panels[i].overlays` | `{hulls: n, labels: n, outlines: n}` 等叠加层数量；Spatial 页是 `{boundaries, molecules}`，见第 7 节 SP-05 覆盖 | 补 |
 | `legend[]` | 图例条目：`{label, color, count, hidden}`；连续着色时是色带 `{min, max}` | 规格（条目）、字段补 |
 | `selection` | `{n, rows, visibleN, source}`：选区的细胞数、选中的行号（升序）、其中当前未被隐藏或过滤的个数、选区来自哪个面板 | 规格（rows）、其余补 |
 | `selectionSummary` | 选区下的组成卡与读数：`{total, composition: [{level, count}], clonotypes: [...]}` | 补 |
@@ -173,6 +173,8 @@
 | SPT-C-09 | 多 section 数据集，选 2 个 section，其中一个 section 面板里隐藏一个 level | 稳定 | （SPT-012）两个面板共用同一着色列和隐藏状态：两面板 `nVisible` 都按该 level 扣除；`legend` 总数按细胞去重（CT-19） |
 | SPT-C-10 | Spatial 页；在该页改点大小；再切到 Projection 页 | 稳定 | （PRJ-110、SPT-019）Spatial 的点大小/透明度**不与**其他散点页共享：Projection 页的值不变；反之在 Projection 改点大小，Gene expression 页的值随之变，Spatial 不变（`controls`） |
 
+| SPT-C-11 | 带细胞边界和分子点的 section（tiny 的 `s_a`：21 个多边形、63 个顶点；400 个分子点、10 个基因、`truncated`），Spatial 页 | 设置里打开 Cell boundaries；隐藏一个 level；打开 Molecules，选一个基因，再加一个基因 | （SPT-901、SPT-902）打开前 `panels[i].overlays.boundaries.on` 为假、`polygons` 为 0，且没有对 `bounds.bin`、`mol.bin` 的请求；打开后 `polygons`、`vertices` 等于未隐藏细胞在 `bounds.bin` 里的多边形数与顶点数（参考值从文件按 packed 布局读）；隐藏一个 level 后被隐藏细胞的多边形不再计入；选基因后 `overlays.molecules.points` 等于 `mol.bin` 的 `start` 里这些基因的段长之和，`mol.bin` 只请求一次；没有边界或分子点的 section，其面板的 `available` 为假，设置里没有对应控件 |
+
 ### 2.4 Linked views（LNK-C）
 
 | 编号 | 前置 | 操作 | 可观察结果 |
@@ -286,7 +288,7 @@
 | CT-22 | PRJ-134、LNK-081、LNK-082 |
 | PRJ-C-* | PRJ-001 至 PRJ-007、PRJ-101 至 PRJ-135 |
 | EXP-C-* | EXP-001 至 EXP-018 |
-| SPT-C-* | SPT-001 至 SPT-025 |
+| SPT-C-* | SPT-001 至 SPT-025、SPT-901、SPT-902 |
 | LNK-C-* | LNK-001 至 LNK-084 |
 | TRJ-C-* | TRJ-001 至 TRJ-020 |
 | CLN-C-* | IMR-003、IMR-007 至 IMR-013、LNK-051 至 LNK-053 |
@@ -372,3 +374,12 @@
 3. `legend` 里 `hidden` 对应的是**当前着色列**的隐藏。CT-12 的"隐藏记在列 X 名下"据此落实：`hidden` 按列名保存，但只有当前着色列的隐藏起作用（规格 8.4 已写）。P-02 原先的做法是别列的隐藏继续生效，与 CT-12 不符，已改。
 4. Select 控件的选项用 `mousedown` 选中；端到端测试用 Playwright 的真实点击或页面内派发的 `mousedown`（`pick`，用于契约规定了操作间隔的 CT-01、CT-02、CT-03），不直接改状态。
 5. CT-01 的"100 毫秒内"：新数据集的页面在加载完成前不显示着色控件，`pick` 在控件出现的第一时刻就操作；测试不断言这个间隔的大小，只断言结果。
+
+**SP-05 覆盖**：SPT-C-11（`tests/e2e/spatial/spatial.e2e.mjs`，tiny 样例；单元侧 `srcts/test/overlays.test.ts` 与 `srcts/test/render.test.ts`）。
+
+- 探针：Spatial 页每个面板有 `overlays: {boundaries: {available, on, polygons, vertices}, molecules: {available, on, genes, points, truncated}}`。`available` 是该 section 的清单里有没有这份数据；`on` 是开关；`polygons`、`vertices` 是此刻画出的多边形数与顶点数（开关关着或文件还没到时为 0）；`genes` 是已选基因里该 section 的基因字典有的那些（按字典的拼写），`points` 是画出的点数，`truncated` 是清单里该 section 的 `molecules.truncated`。`controls` 里另有 `boundaries`（开关）和 `molecules`（已选基因，开关关着时为空）。
+- 画哪些细胞的轮廓：只画当前**画出来**的细胞，即没有被隐藏的 level、没有被过滤、也在"显示比例"之内的细胞（与 `nVisible` 同一个掩码）。轮廓是多边形的线框，顶点首尾相连，一个细胞可以有多个多边形（片段）；线宽是 1 个设备像素（WebGL 的线宽），颜色取 `--cnx-point-boundary`（深色主题另有值）。
+- 分子点：开关 Molecules 打开后才读基因字典（`mol.genes.txt.gz`）并出现基因框；选了基因才读 `mol.bin`，整个文件只读一次，换基因只用 `start` 切出该基因的一段（单基因是文件数组的视图，不复制）。没选基因不画。点小（2 个 CSS 像素）、圆形、颜色取 `--cnx-point-molecule`。每个面板最多画 200,000 个点（写入器本来就把每个 section 限在这个数内，多基因合起来也不会超过）。
+- `truncated` 为真时，设置里写一行 "A sample of the molecules is drawn (s_a: 400 of 5,000)."：写的是文件里的点数和原来的点数（`total_count`）；没有别的提示。
+- 多个 section 同时在视口里时，基因框列出它们字典的并集；一个基因只在有它的 section 里画。
+- 两个叠加层画在细胞点之上，同一面板、同一相机，不另开面板；三维相机的面板不画（Spatial 页只有二维）。

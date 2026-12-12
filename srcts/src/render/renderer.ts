@@ -7,7 +7,7 @@ import { BufferCache, compileProgram, makeTexture, newStats, rendererName, SOFTW
 import type { UploadStats } from "./gl";
 import { paletteBytes, parseColor, RAMPS, rampBytes, RenderError } from "./palette";
 import type { RampName } from "./palette";
-import { fragmentSource, imageFragment, imageVertex, vertexSource } from "./shaders";
+import { fragmentSource, imageFragment, imageVertex, overlayFragment, overlayVertex, vertexSource } from "./shaders";
 import type { Mode } from "./shaders";
 import { viewMatrix, viewMatrix3 } from "./view";
 import type { Bounds, Rect } from "./view";
@@ -60,6 +60,29 @@ export interface PanelSpec {
   background?: string;
   /** A picture drawn behind the points. */
   image?: ImageLayer;
+  /** Lines and points drawn over the points, with the same camera. */
+  overlay?: OverlayLayer;
+}
+
+/** What a panel draws over its points, in the coordinates of its space (a 2D camera only). */
+export interface OverlayLayer {
+  lines?: {
+    /** x, y of the vertices, interleaved. */
+    xy: Float32Array;
+    /** Two vertex numbers for each line segment. */
+    segments: Uint32Array;
+    /** `#rrggbb[aa]`. */
+    color: string;
+    /** 0 to 1. */
+    opacity: number;
+  };
+  points?: {
+    xy: Float32Array;
+    color: string;
+    /** Diameter in CSS pixels. */
+    size: number;
+    opacity: number;
+  };
 }
 
 /** A picture added with `addImage`, placed in the coordinates of the space. */
@@ -156,6 +179,7 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
   const ramps = new Map<string, WebGLTexture>();
   const images = new Map<string, { texture: WebGLTexture; width: number; height: number }>();
   let imageProgram: { program: WebGLProgram; loc: Record<string, WebGLUniformLocation | null> } | null = null;
+  let overlayProgram: { program: WebGLProgram; loc: Record<string, WebGLUniformLocation | null>; aXY: number } | null = null;
   const dirty = new Set<string>();
   let dpr = 1;
   let handle: number | null = null;
@@ -230,6 +254,56 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     g.bindTexture(g.TEXTURE_2D, img.texture);
     g.uniform1i(loc.uImage ?? null, 0);
     g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+  }
+
+  function overlayArrays(layer: OverlayLayer | undefined): ArrayBufferView[] {
+    return layer === undefined ? [] : [layer.lines?.xy, layer.lines?.segments, layer.points?.xy].filter((a): a is NonNullable<typeof a> => a !== undefined);
+  }
+
+  /** Gives the GPU copies back of the arrays `gone` used that no panel draws any more. */
+  function releaseOverlay(gone: OverlayLayer | undefined): void {
+    const held = new Set<ArrayBufferView>();
+    for (const p of panels.values()) for (const a of overlayArrays(p.overlay)) held.add(a);
+    for (const a of overlayArrays(gone)) if (!held.has(a)) buffers.release(a);
+  }
+
+  function drawOverlay(spec: PanelSpec, space: Space): void {
+    const layer = spec.overlay;
+    const camera = spec.camera;
+    if (layer === undefined || camera.kind !== "2d") return;
+    const lines = layer.lines !== undefined && layer.lines.segments.length > 0 ? layer.lines : undefined;
+    const points = layer.points !== undefined && layer.points.xy.length > 0 ? layer.points : undefined;
+    if (lines === undefined && points === undefined) return;
+    const g = gl as WebGL2RenderingContext;
+    if (overlayProgram === null) {
+      const program = compileProgram(g, overlayVertex(), overlayFragment());
+      const loc: Record<string, WebGLUniformLocation | null> = {};
+      for (const u of ["uView", "uSize", "uColor", "uRound"]) loc[u] = g.getUniformLocation(program, u);
+      overlayProgram = { program, loc, aXY: g.getAttribLocation(program, "aXY") };
+    }
+    const { program, loc, aXY } = overlayProgram;
+    g.useProgram(program);
+    for (let k = 0; k < ATTRIBUTES.length; k++) g.disableVertexAttribArray(k);
+    g.uniformMatrix3fv(loc.uView ?? null, false, viewMatrix(camera, space.bounds, spec.rect, space.yDown).matrix);
+    const color = (c: string, opacity: number): void => {
+      const rgba = parseColor(c);
+      g.uniform4f(loc.uColor ?? null, rgba[0] / 255, rgba[1] / 255, rgba[2] / 255, (rgba[3] / 255) * opacity);
+    };
+    if (lines !== undefined) {
+      color(lines.color, lines.opacity);
+      g.uniform1f(loc.uRound ?? null, 0);
+      g.uniform1f(loc.uSize ?? null, 1);
+      attrib(aXY, buffers.get(lines.xy), 2, g.FLOAT, false);
+      g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, buffers.get(lines.segments, g.ELEMENT_ARRAY_BUFFER));
+      g.drawElements(g.LINES, lines.segments.length, g.UNSIGNED_INT, 0);
+    }
+    if (points !== undefined) {
+      color(points.color, points.opacity);
+      g.uniform1f(loc.uRound ?? null, 1);
+      g.uniform1f(loc.uSize ?? null, Math.min(maxPoint, Math.max(1, points.size * dpr)));
+      attrib(aXY, buffers.get(points.xy), 2, g.FLOAT, false);
+      g.drawArrays(g.POINTS, 0, points.xy.length / 2);
+    }
   }
 
   function drawPanel(id: string, spec: PanelSpec): void {
@@ -320,6 +394,7 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, buffers.get(space.order, g.ELEMENT_ARRAY_BUFFER));
       g.drawElements(g.POINTS, space.order.length, g.UNSIGNED_INT, 0);
     }
+    drawOverlay(spec, space);
     stats.panelDraws += 1;
   }
 
@@ -436,12 +511,16 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       return images.has(id);
     },
     setPanel(id, spec) {
+      const old = panels.get(id);
       panels.set(id, spec);
+      if (old?.overlay !== undefined && old.overlay !== spec.overlay) releaseOverlay(old.overlay);
       dirty.add(id);
       schedule();
     },
     removePanel(id) {
+      const old = panels.get(id);
       panels.delete(id);
+      if (old?.overlay !== undefined) releaseOverlay(old.overlay);
       dirty.delete(id);
       const slot = gpu.get(id);
       if (slot?.palette) (gl as WebGL2RenderingContext).deleteTexture(slot.palette);
@@ -474,6 +553,8 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       images.clear();
       if (imageProgram !== null) (gl as WebGL2RenderingContext).deleteProgram(imageProgram.program);
       imageProgram = null;
+      if (overlayProgram !== null) (gl as WebGL2RenderingContext).deleteProgram(overlayProgram.program);
+      overlayProgram = null;
       for (const slot of gpu.values()) if (slot.palette) (gl as WebGL2RenderingContext).deleteTexture(slot.palette);
       programs.clear();
       spaces.clear();

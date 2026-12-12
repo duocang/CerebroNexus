@@ -51,6 +51,7 @@ import type { Mode } from "./genes";
 import { SectionImages } from "./images";
 import type { ImagePort } from "./images";
 import { MoranShown } from "./moran";
+import { SectionOverlays } from "./overlays";
 
 const HOVER_RADIUS = 8;
 const MIN_POINT = 2;
@@ -90,6 +91,8 @@ export class SpatialSession {
   readonly effective = signal<Selection | null>(null);
   readonly table: SelectionTable;
   readonly images: SectionImages;
+  /** The outlines of the cells and the molecule points laid over them. */
+  readonly overlays: SectionOverlays;
   /** Colouring by genes, and the values it reads. */
   readonly genes: SectionGenes;
   /** The Moran's I of the gene on the one section in view. */
@@ -138,6 +141,14 @@ export class SpatialSession {
     this.rank = randomRank(manifest.n_cells, dataset.fingerprint);
     this.pointSize = computed(() => this.state.value.appearance.pointSize);
     this.images = new SectionImages(dataset, renderer, () => this.push());
+    this.overlays = new SectionOverlays(dataset, {
+      changed: () => this.push(),
+      failed: (e) => {
+        this.status.value = "error";
+        this.error.value = e instanceof Error ? e.message : String(e);
+      },
+      live: () => !this.disposed && !this.dataset.closed,
+    });
     this.genes = new SectionGenes(dataset, sectionsOf(manifest).find((s) => s.expr_id != null)?.expr_id ?? "", {
       changed: () => this.recolor(),
       redraw: () => this.push(),
@@ -307,7 +318,7 @@ export class SpatialSession {
         ),
       );
     }
-    this.genes.fetch();
+    this.genes.readNeeded();
   }
 
   /** The full view of a section, turned and flipped as the author preset (SPT-001). */
@@ -463,6 +474,7 @@ export class SpatialSession {
     this.disposed = true;
     this.latest++;
     this.images.dispose();
+    this.overlays.dispose();
   }
 
   // ---- moving and zooming, by the panel under the pointer (SPT-005) ----
@@ -643,6 +655,8 @@ export class SpatialSession {
     const group = by !== undefined && by.kind === "meta" ? this.groupData.get(by.column) : undefined;
     const now = new Set<string>();
     const present = new Uint8Array(n);
+    const shown = s.appearance.pct === 100 ? mask : computeMask(n, this.activeHidden(s), s.filters, s.appearance, columns, this.rank);
+    const seen: SectionData[] = [];
     let firstSec: SectionData | undefined;
     for (const b of this.layout().boxes) {
       const id = ids[b.index];
@@ -651,6 +665,7 @@ export class SpatialSession {
       if (id === undefined || sec === undefined || panel === undefined || !b.visible) continue;
       const key = this.spaceKey(id);
       firstSec ??= sec;
+      seen.push(sec);
       for (let i = 0; i < sec.n; i++) present[sec.rows[i] as number] = 1;
       this.renderer.setFlags(key, gatherFlags(mask, s.selection === null ? null : s.selection.words, sec.rows, FLAG_HIDDEN, FLAG_SELECTED));
       const coloring =
@@ -676,13 +691,15 @@ export class SpatialSession {
       const across = first === undefined ? 0 : first.levels[0].width * Math.hypot(first.affine[0], first.affine[1]) * scale * dpr;
       const layer = this.images.layer(sec, across);
       if (layer !== undefined) spec.image = layer;
+      const over = this.overlays.layer(sec, shown, this.tokens);
+      if (over !== undefined) spec.overlay = over;
       this.renderer.setPanel(panelId(id), spec);
       this.renderer.invalidate(panelId(id));
       now.add(panelId(id));
     }
     for (const old of this.drawn) if (!now.has(old)) this.renderer.removePanel(old);
     this.drawn = now;
-    const shown = s.appearance.pct === 100 ? mask : computeMask(n, this.activeHidden(s), s.filters, s.appearance, columns, this.rank);
+    this.overlays.sync(seen);
     const inView = new Uint8Array(n);
     for (let i = 0; i < n; i++) inView[i] = shown[i] === 1 && present[i] === 1 ? 1 : 0;
     this.shown.value = countShown(inView);

@@ -15,6 +15,7 @@ import { TableView } from "../projection/tableview";
 import type { Tool } from "../projection/session";
 import { SpatialSession } from "./session";
 import { Alignment } from "./alignment";
+import { Overlays } from "./overlaycontrols";
 import { GeneOverlay, GenePanel, ModeSelect } from "./genecontrols";
 
 const CLICK_SLOP = 3;
@@ -229,6 +230,7 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
             </label>
           </Section>
           <Alignment session={session} />
+          <Overlays session={session} />
           <Filters session={session} />
         </Drawer>
       )}

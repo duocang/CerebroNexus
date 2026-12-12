@@ -37,6 +37,8 @@
   --cnx-point-opacity: 1;
   --cnx-point-none: #6b7280;
   --cnx-point-other: #9ca3af;
+  --cnx-point-boundary: #1f2937;
+  --cnx-point-molecule: #d55e00;
 
   /* type: sans-serif, never smaller than 8 px (6 pt) */
   --cnx-font-family: Arial, Helvetica, "Liberation Sans", sans-serif;
@@ -103,6 +105,8 @@
   --cnx-color-focus: #56b4e9;
   --cnx-point-none: #9ca3af;
   --cnx-point-other: #6b7280;
+  --cnx-point-boundary: #e5e7eb;
+  --cnx-point-molecule: #f0a070;
 }
 
 html,
