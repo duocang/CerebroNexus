@@ -473,7 +473,7 @@
   - 依赖：X-01、E-03
   - 验收：与数值参考一致
 
-- [ ] **X-03 空间内容的端到端核对**（M）
+- [x] **X-03 空间内容的端到端核对**（M） `be33c257c` — 5 个空间样本（prostate、xenium-prime、breast、dlpfc、mouse_brain）的 section 数、点数、坐标、细胞名、图片数与参考一致；图片第 0 层与源文件 MD5 相同；顺带做了 spatial.images 的 file+range（cnxAssemble pictures）
   - 依赖：X-01、E-08
   - 参考：`R/seurat_utils.R`、`R/visium_objects.R`、`R/export_core.R:752`
   - 验收：每个空间样本数据集的 section 数、每个 section 的点数、图片数与数值参考一致；带外部图片的数据集，图片第 0 层与源文件 MD5 相同
