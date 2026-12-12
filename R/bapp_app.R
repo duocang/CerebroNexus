@@ -311,6 +311,9 @@ bapp_app_object <- function(
   if (!bapp_valid_access_key(access_key)) {
     stop("the Builder needs an access key", call. = FALSE)
   }
+  # the work space is made before the app listens, not when the first page
+  # connects
+  force(ws)
   web <- bapp_web_dir()
   shiny::shinyApp(
     ui = bapp_ui(access_key),

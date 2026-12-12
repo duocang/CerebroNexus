@@ -16,6 +16,12 @@ export const datasetPath = (id: string, ...keys: string[]): string[] => ["datase
 
 export const editDatasetName = (id: string, name: string): Edit => ({ path: datasetPath(id, "name"), value: name });
 export const editOutput = (key: string, value: unknown): Edit => ({ path: ["output", key], value });
+/** Say "I know" to a warning: the recipe lists its code and the fact it rests on (spec 6.5.3). */
+export function acknowledge(dataset: RecipeDataset, issue: { code: string; fact: string }): Edit {
+  const kept = (dataset.acknowledged ?? []).filter((a) => !(a.code === issue.code && a.fact === issue.fact));
+  return { path: datasetPath(dataset.id, "acknowledged"), value: [...kept, { code: issue.code, fact: issue.fact }] };
+}
+
 export const removeDataset = (id: string): Edit => ({ path: datasetPath(id), value: null });
 
 export function datasetOf(recipe: Recipe, id: string): RecipeDataset | undefined {

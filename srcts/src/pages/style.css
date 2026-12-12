@@ -31,6 +31,7 @@
   --cnx-color-select-fill: rgba(0, 114, 178, 0.12);
   --cnx-color-select-line: #0072b2;
   --cnx-color-focus: #0072b2;
+  --cnx-color-ok: #007a5a;
 
   /* what the canvas takes (read by `readTokens`): the points of a data set that says nothing */
   --cnx-point-size: 4;
@@ -77,6 +78,9 @@
   --cnx-opacity-off: 0.5;
   --cnx-label-min: 70px;
   --cnx-percent-min: 48px;
+  --cnx-bar-width: 220px;
+  --cnx-output-width: 260px;
+  --cnx-target-min: 36px;
 }
 
 :root[data-theme="dark"] {
@@ -101,6 +105,7 @@
   --cnx-color-select-fill: rgba(86, 180, 233, 0.18);
   --cnx-color-select-line: #56b4e9;
   --cnx-color-focus: #56b4e9;
+  --cnx-color-ok: #3fcfa3;
   --cnx-point-none: #9ca3af;
   --cnx-point-other: #6b7280;
 }

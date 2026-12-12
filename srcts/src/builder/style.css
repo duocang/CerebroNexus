@@ -1,8 +1,81 @@
 /*
  * The look of the Builder (spec 6.12, 8.8): rules only. Every value is a
  * variable that src/pages/style.css defines; `npm run check-style` checks both
- * files together.
+ * files together. The workspace is four areas: the data set bar, the page of
+ * the data set that is open, the output bar and the status bar. Under the
+ * breakpoint the areas stack and the status bar stays at the foot of the
+ * window, so the build button is always in reach.
  */
-.bld-shell { padding: var(--cnx-space-3); }
-.bld-shell h1 { margin: 0 0 var(--cnx-space-2); font-size: var(--cnx-font-size); }
-.bld-connection { color: var(--cnx-color-muted); }
+#bld-app { height: 100%; }
+.bld-connection { color: var(--cnx-color-muted); padding: var(--cnx-space-3); }
+.bld-shell {
+  display: grid;
+  grid-template-columns: var(--cnx-bar-width) minmax(0, 1fr) var(--cnx-output-width);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "title title title" "bar page output" "status status status";
+  height: 100%;
+}
+.bld-title { grid-area: title; margin: 0; padding: var(--cnx-space-2) var(--cnx-space-3); font-size: var(--cnx-font-size); border-bottom: var(--cnx-line-width) solid var(--cnx-color-border); }
+.bld-databar { grid-area: bar; background: var(--cnx-color-sidebar); border-right: var(--cnx-line-width) solid var(--cnx-color-border); padding: var(--cnx-space-2); overflow-y: auto; }
+.bld-page { grid-area: page; padding: var(--cnx-space-3); overflow: auto; min-width: 0; }
+.bld-outputbar { grid-area: output; background: var(--cnx-color-sidebar); border-left: var(--cnx-line-width) solid var(--cnx-color-border); padding: var(--cnx-space-3); overflow-y: auto; }
+.bld-statusbar { grid-area: status; display: flex; flex-wrap: wrap; align-items: center; gap: var(--cnx-space-2) var(--cnx-space-3); padding: var(--cnx-space-2) var(--cnx-space-3); background: var(--cnx-color-surface); border-top: var(--cnx-line-width) solid var(--cnx-color-border); }
+.bld-statusbar p, .bld-outputbar p, .bld-outputbar h2, .bld-page p, .bld-page h3 { margin: 0; }
+.bld-outputbar h2 { font-size: var(--cnx-font-size); margin-bottom: var(--cnx-space-2); }
+.bld-outputbar > * + *, .bld-page > * + *, .bld-page-head > * + * { margin-top: var(--cnx-space-2); }
+.bld-empty { color: var(--cnx-color-muted); }
+
+/* the data set bar */
+.bld-databar ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--cnx-space-1); }
+.bld-dataset { display: flex; flex-direction: column; min-height: var(--cnx-target-min); padding: var(--cnx-space-1) var(--cnx-space-2); border: var(--cnx-line-width) solid transparent; border-radius: var(--cnx-radius); cursor: pointer; }
+.bld-dataset:hover { background: var(--cnx-color-hover); }
+.bld-dataset[aria-selected="true"] { background: var(--cnx-color-accent-soft); border-color: var(--cnx-color-accent-line); }
+.bld-dataset-name { font-weight: var(--cnx-font-weight-strong); overflow-wrap: anywhere; }
+.bld-dataset-status { font-size: var(--cnx-font-size-small); color: var(--cnx-color-muted); }
+
+/* the nine states: the mark and the label tell them apart, the colour only helps */
+.bld-mark { display: inline-block; min-width: var(--cnx-space-3); text-align: center; }
+.bld-tone-wait .bld-mark { color: var(--cnx-color-muted); }
+.bld-tone-work .bld-mark { color: var(--cnx-color-accent); }
+.bld-tone-ok .bld-mark { color: var(--cnx-color-ok); }
+.bld-tone-attention .bld-mark { color: var(--cnx-color-notice-line); }
+.bld-tone-error .bld-mark { color: var(--cnx-color-danger); }
+.bld-status { font-weight: var(--cnx-font-weight-strong); }
+.bld-status small { font-weight: normal; color: var(--cnx-color-muted); }
+
+/* fields */
+.bld-field { display: flex; flex-direction: column; gap: var(--cnx-space-0); }
+.bld-field-label { font-size: var(--cnx-font-size-small); color: var(--cnx-color-muted); }
+.bld-field input, .bld-field select { min-height: var(--cnx-target-min); min-width: 0; box-sizing: border-box; padding: var(--cnx-space-1) var(--cnx-space-2); border: var(--cnx-line-width) solid var(--cnx-color-border); border-radius: var(--cnx-radius); background: var(--cnx-color-surface); }
+.bld-output-dir { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.bld-source { overflow-wrap: anywhere; }
+.bld-path { color: var(--cnx-color-muted); }
+
+/* problems and tasks */
+.bld-issues, .bld-tasks { border: var(--cnx-line-width) solid var(--cnx-color-border-soft); border-radius: var(--cnx-radius); padding: var(--cnx-space-2); }
+.bld-issues h3, .bld-tasks h3 { font-size: var(--cnx-font-size-small); color: var(--cnx-color-muted); }
+.bld-issues ul, .bld-tasks ul { list-style: none; margin: 0; padding: 0; }
+.bld-issues li { display: flex; flex-wrap: wrap; gap: var(--cnx-space-1) var(--cnx-space-2); align-items: baseline; padding: var(--cnx-space-1) 0; }
+.bld-issues li[data-level="blocking"] .bld-issue-level { color: var(--cnx-color-danger); font-weight: var(--cnx-font-weight-strong); }
+.bld-issues li[data-acknowledged="true"] { color: var(--cnx-color-muted); }
+.bld-issue-text { flex: 1; min-width: var(--cnx-control-min); overflow-wrap: anywhere; }
+.bld-error { color: var(--cnx-color-danger); }
+
+/* the status bar */
+.bld-counts { flex: 0 0 auto; }
+.bld-background { flex: 1 1 var(--cnx-control-min); min-width: 0; color: var(--cnx-color-muted); }
+.bld-notice { flex: 1 1 var(--cnx-control-min); min-width: 0; color: var(--cnx-color-danger); }
+.bld-statusbar button { min-height: var(--cnx-target-min); }
+.bld-build { background: var(--cnx-color-accent); border-color: var(--cnx-color-accent); color: var(--cnx-color-surface); font-weight: var(--cnx-font-weight-strong); }
+.bld-build:hover:not(:disabled) { background: var(--cnx-color-accent); }
+
+@media (max-width: 720px) {
+  .bld-shell { display: flex; flex-direction: column; overflow-y: auto; }
+  .bld-title, .bld-databar, .bld-page, .bld-outputbar { flex: 0 0 auto; }
+  .bld-databar { border-right: 0; border-bottom: var(--cnx-line-width) solid var(--cnx-color-border); overflow-x: auto; }
+  .bld-databar ul { flex-direction: row; }
+  .bld-dataset { flex: 0 0 var(--cnx-control-min); }
+  .bld-page { overflow: visible; }
+  .bld-outputbar { border-left: 0; border-top: var(--cnx-line-width) solid var(--cnx-color-border); overflow-y: visible; }
+  .bld-statusbar { position: sticky; bottom: 0; margin-top: auto; z-index: var(--cnx-layer-nav); }
+}
