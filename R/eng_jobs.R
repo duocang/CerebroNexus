@@ -1,8 +1,10 @@
 # Worker processes and the queue of tasks (spec 6.9).
 #
 # Two kinds of process only: the one that asks (the interface, or a script) and
-# a few workers that run steps. A task is one step of one data set with its
-# input key; the key is what identifies it. A result is "registered" by being in
+# the workers that run steps, each a new process for one step that ends with it
+# (R keeps the memory a big step used, so a worker that stayed would hold it
+# while the next step is counted against the budget). A task is one step of one
+# data set with its input key; the key is what identifies it. A result is "registered" by being in
 # the cache, so there is nothing else to keep in step with: a result that comes
 # back after the recipe changed lands under its own key and changes nothing for
 # the new recipe.
@@ -12,17 +14,17 @@
 
 ENG_PRIORITY <- c(background = 1L, wanted = 2L)
 
-#' Start the workers
+#' Start the queue
 #'
 #' @param cache The cache directory the workers write into.
-#' @param workers How many worker processes (they are started at once; they stay
-#'   until `eng_jobs_stop()`); `eng_workers_default()` when not given.
+#' @param workers How many steps run at the same time (each in a process of its
+#'   own); `eng_workers_default()` when not given.
 #' @param budget The memory the running tasks may need together, in bytes
 #'   (`eng_memory_budget()`): a task that would take them over it waits.
 #' @param estimate `function(task, cache)`: the memory a task will need, in
 #'   bytes (`eng_memory_estimate()`).
-#' @param init `NULL` (load the installed package on each worker), or a
-#'   function that makes the engine available on a worker.
+#' @param init `NULL` (load the installed package in each worker), or a
+#'   function that makes the engine available in a worker.
 #' @param tries How often a task is run when the worker process ends before it
 #'   finished (a crash, the process killed).
 #' @noRd
@@ -50,9 +52,7 @@ eng_jobs_start <- function(
   jobs$order <- 0L
   jobs$stopped <- FALSE
   dir.create(file.path(cache, "res"), recursive = TRUE, showWarnings = FALSE)
-  mirai::daemons(workers, .compute = profile)
-  init <- init %||% eng_jobs_load_package
-  mirai::everywhere(init(), init = init, .compute = profile)
+  jobs$init <- init %||% eng_jobs_load_package
   jobs
 }
 
@@ -70,12 +70,17 @@ eng_jobs_load_package <- function() {
   invisible(NULL)
 }
 
-#' Stop the workers
+#' Stop the queue: the steps that run are asked to stop, and no step starts
 #' @noRd
 eng_jobs_stop <- function(jobs) {
   if (!jobs$stopped) {
     jobs$stopped <- TRUE
-    mirai::daemons(0, .compute = jobs$profile)
+    for (task in jobs$tasks) {
+      if (identical(task$state, "running")) {
+        eng_cancel_request(jobs$cache, task$key)
+        mirai::stop_mirai(task$job)
+      }
+    }
   }
   invisible(NULL)
 }
@@ -309,7 +314,11 @@ eng_jobs_dispatch <- function(jobs) {
     task$state <- "running"
     task$tries <- task$tries + 1L
     task$job <- mirai::mirai(
-      eng_jobs_run(recipe, inputs, steps, id, cache),
+      {
+        init()
+        eng_jobs_run(recipe, inputs, steps, id, cache)
+      },
+      init = jobs$init,
       eng_jobs_run = eng_jobs_run,
       recipe = task$recipe,
       inputs = task$inputs,

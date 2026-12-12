@@ -91,15 +91,15 @@ ENG_MEMORY <- list(
   ingest_h5ad = 1.3,
   # `expression` of a source that is read as one object (Seurat, SCE,
   # SpatialData): bytes of memory per byte of the source file
-  expression_object = 17,
+  expression_object = 24,
   # `expression` of an h5ad file whose matrix is read into memory: bytes per
   # stored value and per cell
-  expression_h5ad_value = 120,
+  expression_h5ad_value = 170,
   expression_h5ad_cell = 1500,
   # `expression` of an h5ad file read in blocks: a fixed part (the blocks, and
   # the processes that compress them) and bytes per cell
-  expression_stream = 3 * 2^30,
-  expression_stream_cell = 300
+  expression_stream = 3.7 * 2^30,
+  expression_stream_cell = 600
 )
 
 #' The memory a task is expected to need

@@ -166,22 +166,44 @@ test_that("two workers run two steps at the same time", {
   cache <- withr::local_tempdir()
   log <- file.path(withr::local_tempdir(), "log.txt")
   jobs <- jobs_start(cache, 2L, log)
-  # let both workers load the package first
-  warm <- eng_plan(jobs_recipe(), list(jobs_step("w1"), jobs_step("w2")))
-  eng_jobs_want(jobs, "warm", warm)
-  eng_jobs_wait(jobs, "warm", timeout = 120)
   plan <- eng_plan(
     jobs_recipe(),
     list(jobs_step("p1", sleep = 2), jobs_step("p2", sleep = 2))
   )
-  begin <- Sys.time()
   eng_jobs_want(jobs, "par", plan)
   eng_jobs_wait(jobs, "par", timeout = 120)
-  took <- as.numeric(difftime(Sys.time(), begin, units = "secs"))
-  expect_lt(took, 3.7)
   entries <- jobs_log(log)
-  entries <- entries[entries$step %in% c("p1", "p2"), ]
   expect_length(unique(entries$pid), 2L)
+  # (each starts after loading the package, so the times are the steps' own)
+  start <- function(step) {
+    entries$time[entries$step == step & entries$what == "start"]
+  }
+  end <- function(step) {
+    entries$time[entries$step == step & entries$what == "end"]
+  }
+  expect_lt(max(start("p1"), start("p2")), min(end("p1"), end("p2")))
+})
+
+test_that("each step runs in a process of its own, which ends with it", {
+  cache <- withr::local_tempdir()
+  log <- file.path(withr::local_tempdir(), "log.txt")
+  jobs <- jobs_start(cache, 1L, log)
+  plan <- eng_plan(
+    jobs_recipe(),
+    list(jobs_step("a"), jobs_step("b", deps = "a"))
+  )
+  eng_jobs_want(jobs, "x", plan)
+  eng_jobs_wait(jobs, "x", timeout = 120)
+  entries <- jobs_log(log)
+  pids <- unique(entries$pid)
+  expect_length(pids, 2L)
+  expect_false(Sys.getpid() %in% as.integer(pids))
+  # nothing of them is left running
+  running <- function(pid) {
+    tryCatch(ps::ps_is_running(ps::ps_handle(pid)), error = function(e) FALSE)
+  }
+  Sys.sleep(1)
+  expect_false(any(vapply(as.integer(pids), running, NA)))
 })
 
 test_that("a step that fails is reported, and what needs it fails with it", {
