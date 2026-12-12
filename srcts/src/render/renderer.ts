@@ -1,0 +1,392 @@
+// The one WebGL2 context of a page (spec 8.4). Panels are viewports of it.
+// Coordinates go to the GPU once per space; colouring only changes small
+// textures and uniforms; a frame draws the panels that changed.
+import type { Camera2D } from "@cnx/state";
+import { BufferCache, compileProgram, makeTexture, newStats, rendererName, SOFTWARE_RENDERER, uploadRgba } from "./gl";
+import type { UploadStats } from "./gl";
+import { paletteBytes, parseColor, RAMPS, rampBytes, RenderError } from "./palette";
+import type { RampName } from "./palette";
+import { fragmentSource, vertexSource } from "./shaders";
+import type { Mode } from "./shaders";
+import { viewMatrix } from "./view";
+import type { Bounds, Rect } from "./view";
+
+export type Coloring =
+  | { kind: "none"; color?: string }
+  | {
+      kind: "cat";
+      /** One level code per point. */
+      codes: Uint8Array | Uint16Array;
+      /** One colour per level. */
+      colors: readonly string[];
+      /** Codes of levels not drawn. */
+      hidden?: readonly number[];
+    }
+  | { kind: "num"; values: Float32Array; ramp: RampName | readonly string[]; min: number; max: number }
+  | {
+      kind: "rgb";
+      values: readonly [Float32Array, Float32Array, Float32Array];
+      /** The value that is full intensity, per channel. */
+      max: readonly [number, number, number];
+    };
+
+export interface SpaceInput {
+  /** x, y of every point, y down for a spatial section. */
+  xy: Float32Array;
+  /** The place of each point in a fixed random order of all its cells (a permutation of 0..n-1). */
+  rank: Uint32Array;
+  bounds: Bounds;
+  yDown: boolean;
+}
+
+export interface PanelSpec {
+  space: string;
+  /** CSS pixels from the top left of the canvas. */
+  rect: Rect;
+  camera: Camera2D;
+  coloring: Coloring;
+  /** Point diameter in CSS pixels. */
+  size: number;
+  /** 0 to 1. */
+  opacity: number;
+  /** Share of the points drawn, 0 to 1. */
+  share: number;
+  /** Draw the points not selected faint. */
+  dimUnselected?: boolean;
+  /** `#rrggbb[aa]`; default transparent. */
+  background?: string;
+}
+
+/** Flag bits of the per-point byte. */
+export const FLAG_HIDDEN = 1;
+export const FLAG_SELECTED = 2;
+
+export interface RendererOptions {
+  /** Ask for a context only if it is not a software one (spec 8.7). */
+  failIfMajorPerformanceCaveat?: boolean;
+  /** Frame scheduler; default `requestAnimationFrame`. */
+  raf?: (callback: () => void) => number;
+  cancelRaf?: (handle: number) => void;
+}
+
+interface Space extends SpaceInput {
+  n: number;
+  rankF: Float32Array;
+  flags: Uint8Array;
+  order: Uint32Array | null;
+}
+
+interface PanelGpu {
+  palette: WebGLTexture | null;
+  paletteKey: string;
+}
+
+interface ProgramInfo {
+  program: WebGLProgram;
+  loc: Record<string, WebGLUniformLocation | null>;
+  attr: Record<string, number>;
+}
+
+const UNIFORMS = ["uView", "uSize", "uShare", "uBase", "uDim", "uOpacity", "uPalette", "uRamp", "uRange", "uMax"];
+const ATTRIBUTES = ["aXY", "aRank", "aFlag", "aCode", "aVal", "aV0", "aV1", "aV2"];
+
+export interface Renderer {
+  readonly stats: UploadStats & { frames: number; panelDraws: number };
+  /** The name the driver gives its renderer, and whether it is a software one. */
+  readonly device: { name: string; software: boolean };
+  resize(cssWidth: number, cssHeight: number, dpr: number): void;
+  addSpace(id: string, input: SpaceInput): void;
+  removeSpace(id: string): void;
+  /** Bytes per point: bit 0 hides the point, bit 1 marks it selected. */
+  setFlags(spaceId: string, flags: Uint8Array): void;
+  /** The order the points are drawn in (the last are on top); `null` for the stored order. */
+  setOrder(spaceId: string, order: Uint32Array | null): void;
+  setPanel(id: string, spec: PanelSpec): void;
+  removePanel(id: string): void;
+  /** Redraw `id`, or every panel. Frames are merged: this only marks. */
+  invalidate(id?: string): void;
+  /** Draw the marked panels now; returns how many were drawn. */
+  flush(): number;
+  /** Give the GPU copy of a column back once no panel colours by it. */
+  release(column: ArrayBufferView): void;
+  /** RGBA bytes (premultiplied), top row first, of a CSS-pixel rectangle. */
+  snapshot(rect: Rect): Uint8Array;
+  dispose(): void;
+}
+
+export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, options: RendererOptions = {}): Renderer {
+  const gl = canvas.getContext("webgl2", {
+    antialias: false,
+    alpha: true,
+    premultipliedAlpha: true,
+    preserveDrawingBuffer: true,
+    failIfMajorPerformanceCaveat: options.failIfMajorPerformanceCaveat === true,
+  }) as WebGL2RenderingContext | null;
+  if (gl === null) throw new RenderError("this browser cannot make a WebGL2 context");
+
+  const stats = Object.assign(newStats(), { frames: 0, panelDraws: 0 });
+  const buffers = new BufferCache(gl, stats);
+  const name = rendererName(gl);
+  const device = { name, software: SOFTWARE_RENDERER.test(name) };
+  const maxPoint = (gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array)[1] ?? 1;
+
+  const programs = new Map<Mode, ProgramInfo>();
+  const spaces = new Map<string, Space>();
+  const panels = new Map<string, PanelSpec>();
+  const gpu = new Map<string, PanelGpu>();
+  const ramps = new Map<string, WebGLTexture>();
+  const dirty = new Set<string>();
+  let dpr = 1;
+  let handle: number | null = null;
+  const raf = options.raf ?? ((cb: () => void) => globalThis.requestAnimationFrame(cb));
+  const cancelRaf = options.cancelRaf ?? ((h: number) => globalThis.cancelAnimationFrame(h));
+
+  function program(mode: Mode): ProgramInfo {
+    const have = programs.get(mode);
+    if (have !== undefined) return have;
+    const prog = compileProgram(gl as WebGL2RenderingContext, vertexSource(mode), fragmentSource());
+    const loc: ProgramInfo["loc"] = {};
+    for (const u of UNIFORMS) loc[u] = (gl as WebGL2RenderingContext).getUniformLocation(prog, u);
+    const attr: ProgramInfo["attr"] = {};
+    for (const a of ATTRIBUTES) attr[a] = (gl as WebGL2RenderingContext).getAttribLocation(prog, a);
+    const info = { program: prog, loc, attr };
+    programs.set(mode, info);
+    return info;
+  }
+
+  function rampTexture(ramp: RampName | readonly string[]): WebGLTexture {
+    const stops = typeof ramp === "string" ? RAMPS[ramp] : ramp;
+    const key = stops.join(",");
+    const have = ramps.get(key);
+    if (have !== undefined) return have;
+    const tex = makeTexture(gl as WebGL2RenderingContext, true);
+    uploadRgba(gl as WebGL2RenderingContext, tex, rampBytes(stops), 256, 1, stats);
+    ramps.set(key, tex);
+    return tex;
+  }
+
+  function attrib(loc: number, buffer: WebGLBuffer, size: number, type: number, integer: boolean): void {
+    if (loc < 0) return;
+    const g = gl as WebGL2RenderingContext;
+    g.bindBuffer(g.ARRAY_BUFFER, buffer);
+    g.enableVertexAttribArray(loc);
+    if (integer) g.vertexAttribIPointer(loc, size, type, 0, 0);
+    else g.vertexAttribPointer(loc, size, type, false, 0, 0);
+  }
+
+  function check(what: string, n: number, have: number): void {
+    if (have !== n) throw new RenderError(`${what} has ${have} values for ${n} points`);
+  }
+
+  function modeOf(c: Coloring): Mode {
+    return c.kind;
+  }
+
+  function drawPanel(id: string, spec: PanelSpec): void {
+    const g = gl as WebGL2RenderingContext;
+    const space = spaces.get(spec.space);
+    if (space === undefined) throw new RenderError(`panel ${id} shows space ${spec.space}, which is not added`);
+    const rect = spec.rect;
+    const x = Math.round(rect.x * dpr);
+    const w = Math.round(rect.width * dpr);
+    const h = Math.round(rect.height * dpr);
+    const y = canvas.height - Math.round((rect.y + rect.height) * dpr);
+    g.viewport(x, y, w, h);
+    g.scissor(x, y, w, h);
+    const bg = parseColor(spec.background ?? "#00000000");
+    g.clearColor((bg[0] * bg[3]) / 65025, (bg[1] * bg[3]) / 65025, (bg[2] * bg[3]) / 65025, bg[3] / 255);
+    g.clear(g.COLOR_BUFFER_BIT);
+
+    const c = spec.coloring;
+    const info = program(modeOf(c));
+    g.useProgram(info.program);
+    for (let k = 0; k < ATTRIBUTES.length; k++) g.disableVertexAttribArray(k);
+    const view = viewMatrix(spec.camera, space.bounds, rect, space.yDown);
+    g.uniformMatrix3fv(info.loc.uView ?? null, false, view.matrix);
+    g.uniform1f(info.loc.uSize ?? null, Math.min(maxPoint, Math.max(1, spec.size * dpr)));
+    g.uniform1f(info.loc.uShare ?? null, spec.share);
+    g.uniform1f(info.loc.uOpacity ?? null, spec.opacity);
+    g.uniform1f(info.loc.uDim ?? null, spec.dimUnselected === true ? 0.2 : 1);
+    const base = parseColor(c.kind === "none" && c.color !== undefined ? c.color : "#b3b3b3");
+    g.uniform4f(info.loc.uBase ?? null, base[0] / 255, base[1] / 255, base[2] / 255, 1);
+
+    attrib(info.attr.aXY ?? -1, buffers.get(space.xy), 2, g.FLOAT, false);
+    attrib(info.attr.aRank ?? -1, buffers.get(space.rankF), 1, g.FLOAT, false);
+    attrib(info.attr.aFlag ?? -1, buffers.get(space.flags), 1, g.UNSIGNED_BYTE, true);
+
+    if (c.kind === "cat") {
+      check("codes", space.n, c.codes.length);
+      const type = c.codes instanceof Uint8Array ? g.UNSIGNED_BYTE : g.UNSIGNED_SHORT;
+      attrib(info.attr.aCode ?? -1, buffers.get(c.codes), 1, type, true);
+      let slot = gpu.get(id);
+      if (slot === undefined) {
+        slot = { palette: null, paletteKey: "" };
+        gpu.set(id, slot);
+      }
+      const hidden = [...(c.hidden ?? [])].sort((a, b) => a - b);
+      const key = `${c.colors.join(",")}|${hidden.join(",")}`;
+      if (slot.palette === null) slot.palette = makeTexture(g, false);
+      if (slot.paletteKey !== key) {
+        const pal = paletteBytes(c.colors);
+        for (const k of hidden) if (k * 4 + 3 < pal.data.length) pal.data[k * 4 + 3] = 0;
+        uploadRgba(g, slot.palette, pal.data, pal.width, pal.height, stats);
+        slot.paletteKey = key;
+      }
+      g.activeTexture(g.TEXTURE0);
+      g.bindTexture(g.TEXTURE_2D, slot.palette);
+      g.uniform1i(info.loc.uPalette ?? null, 0);
+    } else if (c.kind === "num") {
+      check("values", space.n, c.values.length);
+      attrib(info.attr.aVal ?? -1, buffers.get(c.values), 1, g.FLOAT, false);
+      g.activeTexture(g.TEXTURE0);
+      g.bindTexture(g.TEXTURE_2D, rampTexture(c.ramp));
+      g.uniform1i(info.loc.uRamp ?? null, 0);
+      g.uniform2f(info.loc.uRange ?? null, c.min, c.max);
+    } else if (c.kind === "rgb") {
+      (["aV0", "aV1", "aV2"] as const).forEach((a, i) => {
+        const v = c.values[i] as Float32Array;
+        check("values", space.n, v.length);
+        attrib(info.attr[a] ?? -1, buffers.get(v), 1, g.FLOAT, false);
+      });
+      g.uniform3f(info.loc.uMax ?? null, c.max[0], c.max[1], c.max[2]);
+    }
+
+    if (space.order === null) {
+      g.drawArrays(g.POINTS, 0, space.n);
+    } else {
+      g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, buffers.get(space.order, g.ELEMENT_ARRAY_BUFFER));
+      g.drawElements(g.POINTS, space.order.length, g.UNSIGNED_INT, 0);
+    }
+    stats.panelDraws += 1;
+  }
+
+  function flush(): number {
+    if (handle !== null) {
+      cancelRaf(handle);
+      handle = null;
+    }
+    const g = gl as WebGL2RenderingContext;
+    const ids = [...dirty].filter((id) => panels.has(id));
+    dirty.clear();
+    if (ids.length === 0) return 0;
+    g.enable(g.SCISSOR_TEST);
+    g.enable(g.BLEND);
+    g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+    g.disable(g.DEPTH_TEST);
+    for (const id of ids) drawPanel(id, panels.get(id) as PanelSpec);
+    stats.frames += 1;
+    return ids.length;
+  }
+
+  function schedule(): void {
+    if (handle !== null) return;
+    handle = raf(() => {
+      handle = null;
+      flush();
+    });
+  }
+
+  function invalidate(id?: string): void {
+    if (id === undefined) for (const k of panels.keys()) dirty.add(k);
+    else if (panels.has(id)) dirty.add(id);
+    if (dirty.size > 0) schedule();
+  }
+
+  function invalidateSpace(spaceId: string): void {
+    for (const [id, p] of panels) if (p.space === spaceId) dirty.add(id);
+    if (dirty.size > 0) schedule();
+  }
+
+  function dropSpace(space: Space): void {
+    buffers.release(space.xy);
+    buffers.release(space.rankF);
+    buffers.release(space.flags);
+    if (space.order !== null) buffers.release(space.order);
+  }
+
+  return {
+    stats,
+    device,
+    resize(cssWidth, cssHeight, ratio) {
+      dpr = ratio;
+      canvas.width = Math.round(cssWidth * ratio);
+      canvas.height = Math.round(cssHeight * ratio);
+      invalidate();
+    },
+    addSpace(id, input) {
+      const n = input.xy.length / 2;
+      if (!Number.isInteger(n)) throw new RenderError("xy needs two values per point");
+      check("rank", n, input.rank.length);
+      const old = spaces.get(id);
+      if (old !== undefined) dropSpace(old);
+      const rankF = new Float32Array(n);
+      for (let i = 0; i < n; i++) rankF[i] = (input.rank[i] as number) / n;
+      spaces.set(id, { ...input, n, rankF, flags: new Uint8Array(n), order: null });
+      invalidateSpace(id);
+    },
+    removeSpace(id) {
+      const s = spaces.get(id);
+      if (s === undefined) return;
+      dropSpace(s);
+      spaces.delete(id);
+    },
+    setFlags(spaceId, flags) {
+      const s = spaces.get(spaceId);
+      if (s === undefined) throw new RenderError(`space ${spaceId} is not added`);
+      check("flags", s.n, flags.length);
+      buffers.release(s.flags);
+      s.flags = flags;
+      invalidateSpace(spaceId);
+    },
+    setOrder(spaceId, order) {
+      const s = spaces.get(spaceId);
+      if (s === undefined) throw new RenderError(`space ${spaceId} is not added`);
+      if (s.order !== null) buffers.release(s.order);
+      s.order = order;
+      invalidateSpace(spaceId);
+    },
+    setPanel(id, spec) {
+      panels.set(id, spec);
+      dirty.add(id);
+      schedule();
+    },
+    removePanel(id) {
+      panels.delete(id);
+      dirty.delete(id);
+      const slot = gpu.get(id);
+      if (slot?.palette) (gl as WebGL2RenderingContext).deleteTexture(slot.palette);
+      gpu.delete(id);
+    },
+    invalidate,
+    flush,
+    release(column) {
+      buffers.release(column);
+    },
+    snapshot(rect) {
+      const g = gl as WebGL2RenderingContext;
+      const x = Math.round(rect.x * dpr);
+      const w = Math.round(rect.width * dpr);
+      const h = Math.round(rect.height * dpr);
+      const y = canvas.height - Math.round((rect.y + rect.height) * dpr);
+      const raw = new Uint8Array(w * h * 4);
+      g.readPixels(x, y, w, h, g.RGBA, g.UNSIGNED_BYTE, raw);
+      const out = new Uint8Array(w * h * 4);
+      for (let row = 0; row < h; row++) out.set(raw.subarray((h - 1 - row) * w * 4, (h - row) * w * 4), row * w * 4);
+      return out;
+    },
+    dispose() {
+      if (handle !== null) cancelRaf(handle);
+      handle = null;
+      buffers.dispose();
+      for (const info of programs.values()) (gl as WebGL2RenderingContext).deleteProgram(info.program);
+      for (const t of ramps.values()) (gl as WebGL2RenderingContext).deleteTexture(t);
+      for (const slot of gpu.values()) if (slot.palette) (gl as WebGL2RenderingContext).deleteTexture(slot.palette);
+      programs.clear();
+      spaces.clear();
+      panels.clear();
+      gpu.clear();
+      ramps.clear();
+      dirty.clear();
+    },
+  };
+}

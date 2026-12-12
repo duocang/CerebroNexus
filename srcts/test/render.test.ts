@@ -1,0 +1,360 @@
+// W-07: pixel read-back of the render module in a real browser (software
+// WebGL2). Skipped when this machine has no Chrome.
+import { afterAll, describe, expect, it } from "vitest";
+import type { Page } from "playwright-core";
+import { bundlePage, openSession } from "./browser/harness";
+import type * as Lib from "./browser/page-lib";
+
+type L = typeof Lib;
+declare const L: L;
+
+const script = await bundlePage();
+const session = await openSession(script);
+afterAll(async () => {
+  await session?.browser.close();
+});
+const page = (): Page => (session as NonNullable<typeof session>).page;
+const maybe = session === null ? it.skip : it;
+
+describe("render (pixels)", () => {
+  maybe("colours points by category from the palette", async () => {
+    const got = await page().evaluate(() => {
+      const r = L.mount(100, 100);
+      const xy = new Float32Array([2, 2, 5, 5, 8, 8]);
+      r.addSpace("s", { xy, rank: new Uint32Array([0, 1, 2]), bounds: [[0, 10], [0, 10]], yDown: false });
+      const spec = {
+        space: "s",
+        rect: { x: 0, y: 0, width: 100, height: 100 },
+        camera: { kind: "2d" as const, cx: 5, cy: 5, zoom: 1, rotation_degrees: 0, flip_x: false, flip_y: false },
+        coloring: { kind: "cat" as const, codes: new Uint8Array([0, 1, 2]), colors: ["#ff0000", "#00ff00", "#0000ff"] },
+        size: 10,
+        opacity: 1,
+        share: 1,
+        background: "#ffffff",
+      };
+      r.setPanel("p", spec);
+      r.flush();
+      const space = { bounds: [[0, 10], [0, 10]] as [[number, number], [number, number]], yDown: false };
+      const at = (i: number) => {
+        const [x, y] = L.where(spec, space, xy[i * 2] as number, xy[i * 2 + 1] as number);
+        return L.pixel(r, x, y);
+      };
+      return { p0: at(0), p1: at(1), p2: at(2), empty: L.pixel(r, 2, 97) };
+    });
+    expect(got.p0).toEqual([255, 0, 0, 255]);
+    expect(got.p1).toEqual([0, 255, 0, 255]);
+    expect(got.p2).toEqual([0, 0, 255, 255]);
+    expect(got.empty).toEqual([255, 255, 255, 255]);
+  });
+
+  maybe("draws y-down sections with the first row at the top", async () => {
+    const got = await page().evaluate(() => {
+      const r = L.mount(100, 100);
+      const xy = new Float32Array([5, 1]);
+      r.addSpace("s", { xy, rank: new Uint32Array([0]), bounds: [[0, 10], [0, 10]], yDown: true });
+      const spec = {
+        space: "s",
+        rect: { x: 0, y: 0, width: 100, height: 100 },
+        camera: { kind: "2d" as const, cx: 5, cy: 5, zoom: 1, rotation_degrees: 0, flip_x: false, flip_y: false },
+        coloring: { kind: "none" as const, color: "#112233" },
+        size: 8,
+        opacity: 1,
+        share: 1,
+        background: "#ffffff",
+      };
+      r.setPanel("p", spec);
+      r.flush();
+      const [x, y] = L.where(spec, { bounds: [[0, 10], [0, 10]], yDown: true }, 5, 1);
+      return { y, px: L.pixel(r, x, y) };
+    });
+    expect(got.y).toBeLessThan(20);
+    expect(got.px).toEqual([0x11, 0x22, 0x33, 255]);
+  });
+
+  maybe("hides a group and recolours with a texture upload only", async () => {
+    const got = await page().evaluate(() => {
+      const r = L.mount(100, 100);
+      const xy = new Float32Array([2, 2, 5, 5, 8, 8]);
+      r.addSpace("s", { xy, rank: new Uint32Array([0, 1, 2]), bounds: [[0, 10], [0, 10]], yDown: false });
+      const codes = new Uint8Array([0, 1, 2]);
+      const base = {
+        space: "s",
+        rect: { x: 0, y: 0, width: 100, height: 100 },
+        camera: { kind: "2d" as const, cx: 5, cy: 5, zoom: 1, rotation_degrees: 0, flip_x: false, flip_y: false },
+        size: 10,
+        opacity: 1,
+        share: 1,
+        background: "#ffffff",
+      };
+      const space = { bounds: [[0, 10], [0, 10]] as [[number, number], [number, number]], yDown: false };
+      const colors = ["#ff0000", "#00ff00", "#0000ff"];
+      const spec1 = { ...base, coloring: { kind: "cat" as const, codes, colors } };
+      r.setPanel("p", spec1);
+      r.flush();
+      const before = { ...r.stats };
+      const at = (spec: typeof spec1, i: number) => {
+        const [x, y] = L.where(spec, space, xy[i * 2] as number, xy[i * 2 + 1] as number);
+        return L.pixel(r, x, y);
+      };
+      const spec2 = { ...base, coloring: { kind: "cat" as const, codes, colors, hidden: [1] } };
+      r.setPanel("p", spec2);
+      r.flush();
+      const hidden = [at(spec2, 0), at(spec2, 1), at(spec2, 2)];
+      const afterHide = { ...r.stats };
+      const spec3 = { ...base, coloring: { kind: "cat" as const, codes, colors: ["#000000", "#ff00ff", "#ffff00"] } };
+      r.setPanel("p", spec3);
+      r.flush();
+      const recolored = [at(spec3, 0), at(spec3, 1), at(spec3, 2)];
+      const end = { ...r.stats };
+      return { before, afterHide, end, hidden, recolored };
+    });
+    expect(got.hidden).toEqual([[255, 0, 0, 255], [255, 255, 255, 255], [0, 0, 255, 255]]);
+    expect(got.recolored).toEqual([[0, 0, 0, 255], [255, 0, 255, 255], [255, 255, 0, 255]]);
+    expect(got.afterHide.bufferUploads).toBe(got.before.bufferUploads);
+    expect(got.end.bufferUploads).toBe(got.before.bufferUploads);
+    expect(got.end.textureUploads).toBe(got.before.textureUploads + 2);
+  });
+
+  maybe("colours numbers through a ramp and the range is a uniform", async () => {
+    const got = await page().evaluate(() => {
+      const r = L.mount(100, 100);
+      const xy = new Float32Array([2, 2, 5, 5, 8, 8, 8, 2]);
+      r.addSpace("s", { xy, rank: new Uint32Array([0, 1, 2, 3]), bounds: [[0, 10], [0, 10]], yDown: false });
+      const values = new Float32Array([0, 0.5, 1, NaN]);
+      const base = {
+        space: "s",
+        rect: { x: 0, y: 0, width: 100, height: 100 },
+        camera: { kind: "2d" as const, cx: 5, cy: 5, zoom: 1, rotation_degrees: 0, flip_x: false, flip_y: false },
+        size: 10,
+        opacity: 1,
+        share: 1,
+        background: "#ffffff",
+      };
+      const space = { bounds: [[0, 10], [0, 10]] as [[number, number], [number, number]], yDown: false };
+      const spec1 = { ...base, coloring: { kind: "num" as const, values, ramp: ["#000000", "#ffffff"], min: 0, max: 1 } };
+      r.setPanel("p", spec1);
+      r.flush();
+      const before = { ...r.stats };
+      const at = (spec: typeof spec1, i: number) => {
+        const [x, y] = L.where(spec, space, xy[i * 2] as number, xy[i * 2 + 1] as number);
+        return L.pixel(r, x, y);
+      };
+      const first = [0, 1, 2, 3].map((i) => at(spec1, i));
+      const spec2 = { ...base, coloring: { kind: "num" as const, values, ramp: ["#000000", "#ffffff"], min: 0, max: 2 } };
+      r.setPanel("p", spec2);
+      r.flush();
+      const second = [0, 1, 2, 3].map((i) => at(spec2, i));
+      return { first, second, before, end: { ...r.stats } };
+    });
+    const near = (p: number[], v: number) => p.slice(0, 3).every((c) => Math.abs(c - v) <= 2) && p[3] === 255;
+    expect(near(got.first[0] as number[], 0)).toBe(true);
+    expect(near(got.first[1] as number[], 128)).toBe(true);
+    expect(near(got.first[2] as number[], 255)).toBe(true);
+    expect(got.first[3]).toEqual([179, 179, 179, 255]);
+    expect(near(got.second[1] as number[], 64)).toBe(true);
+    expect(near(got.second[2] as number[], 128)).toBe(true);
+    expect(got.end.bufferUploads).toBe(got.before.bufferUploads);
+    expect(got.end.textureUploads).toBe(got.before.textureUploads);
+  });
+
+  maybe("normalises three genes by their own maximum in the shader", async () => {
+    const got = await page().evaluate(() => {
+      const r = L.mount(100, 100);
+      const xy = new Float32Array([2, 2, 5, 5, 8, 8]);
+      r.addSpace("s", { xy, rank: new Uint32Array([0, 1, 2]), bounds: [[0, 10], [0, 10]], yDown: false });
+      const spec = {
+        space: "s",
+        rect: { x: 0, y: 0, width: 100, height: 100 },
+        camera: { kind: "2d" as const, cx: 5, cy: 5, zoom: 1, rotation_degrees: 0, flip_x: false, flip_y: false },
+        coloring: {
+          kind: "rgb" as const,
+          values: [new Float32Array([2, 1, 0]), new Float32Array([0, 2, 4]), new Float32Array([0, 4, 8])] as [Float32Array, Float32Array, Float32Array],
+          max: [2, 4, 8] as [number, number, number],
+        },
+        size: 10,
+        opacity: 1,
+        share: 1,
+        background: "#ffffff",
+      };
+      r.setPanel("p", spec);
+      r.flush();
+      const space = { bounds: [[0, 10], [0, 10]] as [[number, number], [number, number]], yDown: false };
+      return [0, 1, 2].map((i) => {
+        const [x, y] = L.where(spec, space, xy[i * 2] as number, xy[i * 2 + 1] as number);
+        return L.pixel(r, x, y);
+      });
+    });
+    const p = got as number[][];
+    expect(p[0]).toEqual([255, 0, 0, 255]);
+    expect((p[1] as number[]).slice(0, 3).map((c) => Math.round(c / 32))).toEqual([4, 4, 4]);
+    expect(p[2]).toEqual([0, 255, 255, 255]);
+  });
+
+  maybe("draws only the share of points whose random place is below it", async () => {
+    const got = await page().evaluate(() => {
+      const nx = 40;
+      const ny = 25;
+      const n = nx * ny;
+      const r = L.mount(400, 250);
+      const xy = new Float32Array(n * 2);
+      for (let i = 0; i < n; i++) {
+        xy[i * 2] = (i % nx) + 0.5;
+        xy[i * 2 + 1] = Math.floor(i / nx) + 0.5;
+      }
+      // a fixed permutation without a random generator: i * 37 mod n, 37 and n=1000 are coprime
+      const rank = new Uint32Array(n);
+      for (let i = 0; i < n; i++) rank[i] = (i * 37) % n;
+      r.addSpace("s", { xy, rank, bounds: [[0, nx], [0, ny]], yDown: false });
+      const mk = (share: number) => ({
+        space: "s",
+        rect: { x: 0, y: 0, width: 400, height: 250 },
+        camera: { kind: "2d" as const, cx: nx / 2, cy: ny / 2, zoom: 1, rotation_degrees: 0, flip_x: false, flip_y: false },
+        coloring: { kind: "none" as const, color: "#000000" },
+        size: 4,
+        opacity: 1,
+        share,
+        background: "#ffffff",
+      });
+      const space = { bounds: [[0, nx], [0, ny]] as [[number, number], [number, number]], yDown: false };
+      const shown = (share: number): number[] => {
+        const spec = mk(share);
+        r.setPanel("p", spec);
+        r.flush();
+        const out: number[] = [];
+        for (let i = 0; i < n; i++) {
+          const [x, y] = L.where(spec, space, xy[i * 2] as number, xy[i * 2 + 1] as number);
+          if (L.pixel(r, x, y)[0] === 0) out.push(i);
+        }
+        return out;
+      };
+      const a = shown(0.3);
+      const uploads = r.stats.bufferUploads;
+      const b = shown(0.5);
+      return { a, b, same: r.stats.bufferUploads === uploads, rank: Array.from(rank) };
+    });
+    const want = (share: number) => got.rank.map((p, i) => [p, i] as const).filter(([p]) => p / 1000 < share).map(([, i]) => i);
+    expect(got.a).toEqual(want(0.3));
+    expect(got.a).toHaveLength(300);
+    expect(got.b).toHaveLength(500);
+    expect(got.a.every((i) => got.b.includes(i))).toBe(true);
+    expect(got.same).toBe(true);
+  });
+
+  maybe("shares one coordinate buffer between two panels", async () => {
+    const got = await page().evaluate(() => {
+      const r = L.mount(200, 100);
+      const xy = new Float32Array([2, 2, 8, 8]);
+      r.addSpace("s", { xy, rank: new Uint32Array([0, 1]), bounds: [[0, 10], [0, 10]], yDown: false });
+      const codes = new Uint8Array([0, 1]);
+      const space = { bounds: [[0, 10], [0, 10]] as [[number, number], [number, number]], yDown: false };
+      const mk = (x: number, zoom: number, colors: string[]) => ({
+        space: "s",
+        rect: { x, y: 0, width: 100, height: 100 },
+        camera: { kind: "2d" as const, cx: 5, cy: 5, zoom, rotation_degrees: 0, flip_x: false, flip_y: false },
+        coloring: { kind: "cat" as const, codes, colors },
+        size: 8,
+        opacity: 1,
+        share: 1,
+        background: "#ffffff",
+      });
+      const a = mk(0, 1, ["#ff0000", "#00ff00"]);
+      const b = mk(100, 1.5, ["#0000ff", "#ffff00"]);
+      r.setPanel("a", a);
+      r.setPanel("b", b);
+      r.flush();
+      const at = (spec: typeof a, i: number) => {
+        const [x, y] = L.where(spec, space, xy[i * 2] as number, xy[i * 2 + 1] as number);
+        return L.pixel(r, x, y);
+      };
+      return { uploads: r.stats.bufferUploads, a0: at(a, 0), a1: at(a, 1), b0: at(b, 0), b1: at(b, 1), apx: L.where(a, space, 2, 2), bpx: L.where(b, space, 2, 2) };
+    });
+    // coordinates, rank, flags and the one code array: each once
+    expect(got.uploads).toBe(4);
+    expect(got.a0).toEqual([255, 0, 0, 255]);
+    expect(got.a1).toEqual([0, 255, 0, 255]);
+    expect(got.b0).toEqual([0, 0, 255, 255]);
+    expect(got.b1).toEqual([255, 255, 0, 255]);
+    expect(got.bpx[0] - 100).not.toBe(got.apx[0]);
+  });
+
+  maybe("merges changes into one frame and redraws only the changed panels", async () => {
+    const got = await page().evaluate(() => {
+      const calls: Array<() => void> = [];
+      const r = L.mount(200, 100, { raf: (cb: () => void) => calls.push(cb), cancelRaf: () => undefined });
+      r.addSpace("s", { xy: new Float32Array([5, 5]), rank: new Uint32Array([0]), bounds: [[0, 10], [0, 10]], yDown: false });
+      const mk = (x: number) => ({
+        space: "s",
+        rect: { x, y: 0, width: 100, height: 100 },
+        camera: { kind: "2d" as const, cx: 5, cy: 5, zoom: 1, rotation_degrees: 0, flip_x: false, flip_y: false },
+        coloring: { kind: "none" as const },
+        size: 8,
+        opacity: 1,
+        share: 1,
+      });
+      r.setPanel("a", mk(0));
+      r.setPanel("b", mk(100));
+      r.invalidate("a");
+      const scheduled = calls.length;
+      const drawn1 = r.flush();
+      r.invalidate("b");
+      r.invalidate("b");
+      const drawn2 = r.flush();
+      return { scheduled, drawn1, drawn2, panelDraws: r.stats.panelDraws, frames: r.stats.frames };
+    });
+    expect(got.scheduled).toBe(1);
+    expect(got.drawn1).toBe(2);
+    expect(got.drawn2).toBe(1);
+    expect(got.panelDraws).toBe(3);
+    expect(got.frames).toBe(2);
+  });
+
+  maybe("honours the hide flag, the draw order and the unselected dimming", async () => {
+    const got = await page().evaluate(() => {
+      const r = L.mount(100, 100);
+      const xy = new Float32Array([5, 5, 5, 5, 2, 2]);
+      r.addSpace("s", { xy, rank: new Uint32Array([0, 1, 2]), bounds: [[0, 10], [0, 10]], yDown: false });
+      const space = { bounds: [[0, 10], [0, 10]] as [[number, number], [number, number]], yDown: false };
+      const spec = {
+        space: "s",
+        rect: { x: 0, y: 0, width: 100, height: 100 },
+        camera: { kind: "2d" as const, cx: 5, cy: 5, zoom: 1, rotation_degrees: 0, flip_x: false, flip_y: false },
+        coloring: { kind: "cat" as const, codes: new Uint8Array([0, 1, 0]), colors: ["#ff0000", "#0000ff"] },
+        size: 10,
+        opacity: 1,
+        share: 1,
+        background: "#ffffff",
+      };
+      r.setPanel("p", spec);
+      const [cx, cy] = L.where(spec, space, 5, 5);
+      const [lx, ly] = L.where(spec, space, 2, 2);
+      r.flush();
+      const stored = L.pixel(r, cx, cy);
+      r.setOrder("s", new Uint32Array([1, 0, 2]));
+      r.flush();
+      const reordered = L.pixel(r, cx, cy);
+      r.setFlags("s", new Uint8Array([L.FLAG_HIDDEN, 0, 0]));
+      r.flush();
+      const afterHide = L.pixel(r, cx, cy);
+      r.setFlags("s", new Uint8Array([0, 0, L.FLAG_SELECTED]));
+      r.setPanel("p", { ...spec, dimUnselected: true });
+      r.flush();
+      return { stored, reordered, afterHide, selected: L.pixel(r, lx, ly), dim: L.pixel(r, cx, cy) };
+    });
+    expect(got.stored).toEqual([0, 0, 255, 255]);
+    expect(got.reordered).toEqual([255, 0, 0, 255]);
+    expect(got.afterHide).toEqual([0, 0, 255, 255]);
+    expect(got.selected).toEqual([255, 0, 0, 255]);
+    // both unselected: blue at 20 % over white, then red at 20 % on top (the order is [1, 0, 2])
+    const dim = got.dim as number[];
+    [214, 163, 204].forEach((want, k) => expect(Math.abs((dim[k] as number) - want)).toBeLessThanOrEqual(2));
+  });
+
+  maybe("names the renderer and reports a software one", async () => {
+    const got = await page().evaluate(() => {
+      const r = L.mount(10, 10);
+      return r.device;
+    });
+    expect(got.name.length).toBeGreaterThan(0);
+    expect(got.software).toBe(true);
+  });
+});
