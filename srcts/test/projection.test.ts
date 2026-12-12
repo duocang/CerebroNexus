@@ -12,7 +12,7 @@ import type { PanelSpec, SpaceInput } from "@cnx/render";
 import { createPicker, pointInPolygon } from "@cnx/interact";
 import type { Picker } from "@cnx/interact";
 import { createStore } from "@cnx/store";
-import { dataToPanel, selectedRows } from "@cnx/state";
+import { dataToPanel, restoreState, selectedRows, serializeState } from "@cnx/state";
 import { decodeSelection } from "@cnx/bridge";
 import type { Bridge, EncodedSelection } from "@cnx/bridge";
 import type { Store } from "@cnx/store";
@@ -552,6 +552,20 @@ describe("the card of a cell (PRJ-111 to PRJ-113)", () => {
     await session.clickAt(x, y);
     await session.card.openDetails();
     expect(hits((manifest.cells.names as { path: string }).path) - before).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("the appearance settings (C-05)", () => {
+  it("are part of the view state, so a saved view brings them back", async () => {
+    const { session } = await opened();
+    session.setAppearance({ pointSize: 1.5, opacity: 0.4, pct: 60 });
+    const back = restoreState(serializeState(session.state.value));
+    expect(back.appearance).toEqual(session.state.value.appearance);
+    expect(back.appearance).toMatchObject({ pointSize: 1.5, opacity: 0.4, pct: 60 });
+    // and a session that takes the restored state draws as the first did
+    const other = await opened();
+    other.session.state.value = back;
+    expect(other.session.state.value.appearance.pct).toBe(60);
   });
 });
 

@@ -12,7 +12,7 @@ import { CellCardView } from "./cardview";
 import { downloadPng } from "./exportpng";
 import { Filters } from "./filters";
 import { TableView } from "./tableview";
-import { Legend, readTokens, Select, Slider, THEME_EVENT } from "@cnx/ui";
+import { Drawer, Legend, readTokens, Section, Select, Slider, THEME_EVENT } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { ProjectionSession } from "./session";
 import type { Tool } from "./session";
@@ -37,6 +37,7 @@ export function ProjectionPage({ dataset, bridge, report }: PageProps) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const rendererRef = useRef<Renderer | null>(null);
+  const [settings, setSettings] = useState(false);
 
   useEffect(() => {
     const el = canvas.current;
@@ -187,6 +188,15 @@ export function ProjectionPage({ dataset, bridge, report }: PageProps) {
               options={session.groups.map((g) => ({ value: g, label: g }))}
               onChange={(g) => void session.setColumn(g)}
             />
+            <button type="button" class="cnx-settings-button" aria-haspopup="dialog" onClick={() => setSettings(true)}>
+              Settings
+            </button>
+          </>
+        )}
+      </div>
+      {session !== null && state !== undefined && (
+        <Drawer open={settings} title="Settings" movable onClose={() => setSettings(false)}>
+          <Section title="Appearance" info="How the cells are drawn: the size of a point and how see-through it is. Both are part of the view, so a saved or shared view keeps them.">
             <Slider
               label="Point size"
               min={1}
@@ -196,11 +206,13 @@ export function ProjectionPage({ dataset, bridge, report }: PageProps) {
               onChange={(v) => session.setAppearance({ pointSize: v / session.base.pointSize })}
             />
             <Slider label="Opacity" min={0.1} max={1} step={0.05} value={state.appearance.opacity} onChange={(v) => session.setAppearance({ opacity: v })} />
+          </Section>
+          <Section title="Data" info="How many of the cells are drawn. A smaller share draws faster; the same cells are drawn every time, and the counts of the legend follow what is drawn.">
             <Slider label="Cells shown (%)" min={10} max={100} step={5} value={state.appearance.pct} onChange={(v) => session.setAppearance({ pct: v })} />
-          </>
-        )}
-      </div>
-      {session !== null && state !== undefined && <Filters session={session} />}
+          </Section>
+          <Filters session={session} />
+        </Drawer>
+      )}
       {session !== null && state !== undefined && (
         <div class="cnx-bar">
           <div class="cnx-tools" role="toolbar" aria-label="Tools">

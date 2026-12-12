@@ -1,7 +1,7 @@
 // The filters of the Projection page (PRJ-126, PRJ-127): a list of the columns
 // the cells are filtered by, each with what it keeps, and the menu that adds one.
 import type { VNode } from "preact";
-import { Card, MultiSelect, NumberRange, Select } from "@cnx/ui";
+import { MultiSelect, NumberRange, Section, Select } from "@cnx/ui";
 import type { Filter } from "@cnx/state";
 import type { ProjectionSession } from "./session";
 
@@ -42,7 +42,7 @@ export function Filters({ session }: { session: ProjectionSession }): VNode | nu
   const active = session.state.value.filters;
   const free = session.filterable.filter((c) => !active.some((f) => f.column === c.name));
   return (
-    <Card title="Filters" collapsible>
+    <Section title="Filters" info="Keep only the cells that pass every filter. A filter on a category keeps the levels you tick; a filter on a number keeps the cells between the two bounds. The picture, the legend counts and the selection follow.">
       <div class="cnx-filters">
         {active.length === 0 && <p class="cnx-hint">Every cell is shown. Add a filter to keep some of them.</p>}
         {active.map((f) => (
@@ -50,6 +50,6 @@ export function Filters({ session }: { session: ProjectionSession }): VNode | nu
         ))}
         {free.length > 0 && <Select label="Add a filter" value={null} placeholder="Choose a column…" options={free.map((c) => ({ value: c.name, label: c.name, hint: c.kind === "numeric" ? "number" : `${c.levels.length} levels` }))} onChange={(c) => void session.addFilter(c)} />}
       </div>
-    </Card>
+    </Section>
   );
 }

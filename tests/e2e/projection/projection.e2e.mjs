@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { after, before, describe, test } from "node:test";
-import { canvasBox, choose, drag, lassoRect, openPage, pick, probe, reference, setSlider, settled, startApp, startBrowser, useTool } from "./harness.mjs";
+import { canvasBox, choose, drag, lassoRect, openPage, pick, probe, openSettings, reference, setSlider, settled, startApp, startBrowser, useTool } from "./harness.mjs";
 
 let app;
 let browser;
@@ -341,6 +341,7 @@ describe("PRJ-C-05 filters: the cells that pass every one, and none at all", () 
 
   test("one categorical and one numeric filter stack, and the picture, the legend and the status say so", async () => {
     const page = await open("a");
+    await openSettings(page);
     const n = A.n;
     // a filter on a column the colour is not by
     await choose(page, "Add a filter", "sample");
@@ -385,6 +386,7 @@ describe("PRJ-C-05 filters: the cells that pass every one, and none at all", () 
 
   test("a filter that keeps no level leaves an empty panel with the reason, and one level brings it back", async () => {
     const page = await open("a");
+    await openSettings(page);
     await choose(page, "Add a filter", "cluster");
     await settled(page);
     const row = filterRow(page, "cluster");
@@ -648,6 +650,57 @@ describe("PRJ-C-11 the table of the selected cells", () => {
     await page.waitForFunction(() => window.__cnxProbe.table().nRows === 0);
     assert.equal(await page.locator(".cnx-table-panel").count(), 0, "no selection, no table");
     assert.ok(all > 0);
+    clean(page);
+    await page.close();
+  });
+});
+
+describe("PRJ-C-12 the settings drawer", () => {
+  test("holds appearance, data and filters; shuts the page behind it; Escape closes it; it can be moved", async () => {
+    const page = await open("a");
+    await page.locator(".cnx-settings-button").click();
+    const drawer = page.locator(".cnx-drawer[aria-label=Settings]");
+    await drawer.waitFor();
+    for (const title of ["Appearance", "Data", "Filters"]) assert.equal(await drawer.locator(".cnx-section h4", { hasText: title }).count(), 1, title);
+    // the explanation of a section is behind its info button
+    const info = drawer.locator(".cnx-section", { has: page.locator("h4", { hasText: "Data" }) }).locator(".cnx-info");
+    assert.equal(await info.isHidden(), true);
+    await page.locator("button[aria-label='About Data']").click();
+    assert.equal(await info.isVisible(), true);
+    // a control of the drawer works
+    const before = (await probe(page)).statusLine.shown;
+    await page.locator(".cnx-slider", { has: page.locator("label", { hasText: "Cells shown" }) }).locator("input").fill("50");
+    await settled(page);
+    assert.ok((await probe(page)).statusLine.shown < before);
+    // the picture behind does not take a drag while the drawer is open (the press closes the drawer)
+    const box = await canvasBox(page);
+    await page.mouse.move(box.x + box.w * 0.3, box.y + box.h * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.w * 0.5, box.y + box.h * 0.5, { steps: 4 });
+    await page.mouse.up();
+    assert.equal((await probe(page)).selection.n, 0);
+    // the press on the page behind only closes the drawer
+    await drawer.waitFor({ state: "detached" });
+    await page.locator(".cnx-settings-button").click();
+    await drawer.waitFor();
+    // it moves to the other side and keeps the side for the next time
+    const side = () => drawer.getAttribute("data-side");
+    assert.equal(await side(), "right");
+    await drawer.locator("button[aria-label='Move to the left']").click();
+    assert.equal(await side(), "left");
+    await page.keyboard.press("Escape");
+    await drawer.waitFor({ state: "detached" });
+    await page.locator(".cnx-settings-button").click();
+    assert.equal(await drawer.getAttribute("data-side"), "left");
+    await drawer.locator("button[aria-label='Move to the right']").click();
+    // on a narrow screen it fills the page
+    await page.setViewportSize({ width: 600, height: 720 });
+    const w = await drawer.evaluate((el) => el.getBoundingClientRect().width);
+    assert.equal(Math.round(w), 600);
+    await drawer.locator("button[aria-label=Close]").click();
+    await drawer.waitFor({ state: "detached" });
+    // the share of cells survives the closing
+    assert.ok((await probe(page)).statusLine.shown < before);
     clean(page);
     await page.close();
   });

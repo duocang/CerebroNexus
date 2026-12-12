@@ -139,6 +139,7 @@
 | PRJ-C-08 | 数据集 A | 悬停一个细胞；点击它；点"关闭"；再点"详情" | （PRJ-111 至 PRJ-113）悬停卡含该行的条码和着色列取值（与参考值相同）；点击后卡片固定；"关闭"后卡片消失但 `selection.rows` 仍含该行；详情卡里元数据值与参考值逐项相等；这一串操作不发 `derive` 请求（元数据从 `meta/` 取） |
 | PRJ-C-09 | 数据集 A；Projection 页 | 打开选中细胞图的"要比较的变量"选一个分类列和一个数值列 | （PRJ-005）分类：各 level 的计数条之和 = `selection.visibleN`；数值：选中与未选中的两个分布的点数分别为 `selection.visibleN` 和其余可见细胞数 |
 | PRJ-C-11 | 数据集 A | 框选一批细胞；打开"Table"；再选一个原来没显示的列；下载 CSV；下载 Excel；清空选区 | （PRJ-006、PRJ-007）`table.nRows` = `selection.visibleN`；表的前几行（`tableCells`）与文件里的条码和分类值逐项相同；新选的列读到后才有值；CSV 表头 = 所选列（条码列叫 `barcode`），行数 = `selection.n`，每行的条码与分类值与参考值相同；`lastExport` 是 `{kind: "csv", nRows: selection.n, columns}`；Excel 文件有内容（zip）；清空选区后表消失（PRJ-007） |
+| PRJ-C-12 | 数据集 A | 点"Settings"；展开"Data"的说明；把"Cells shown"设为 50；在背后的画布上拖一下；再打开，点"Move to the left"；Esc；再打开；把窗口缩到 600 宽 | （PRJ-135、SHL-503）抽屉里有 Appearance、Data、Filters 三节，说明按钮展开文字；"Cells shown"改后状态行的显示数变小；背后的画布不接收拖动（按下的一击只关闭抽屉，`selection.n` 仍为 0）；抽屉换到左边后再开仍在左边；窄屏下抽屉宽度等于窗口宽度；外观设置在 `ViewState.appearance` 里，随 `serializeState` 保存和恢复（单元测试） |
 | PRJ-C-10 | 数据集 A | 用工具栏下载 PNG | （PRJ-133）下载的图宽高与画布一致，图例随图一起存（`lastExport.kind` = `png`） |
 
 ### 2.2 Gene expression（EXP-C）
@@ -347,7 +348,7 @@
 
 测试在 `tests/e2e/projection/`（`npm run e2e`，在 `srcts/` 下；需要系统 Chrome 和 R）：`harness.mjs` 用 `tests/protocol-samples/tiny.cnx` 做数据集 A，复制一份改掉作者预设和 `cell_type` 的 level 名（加后缀 " (B)"，指纹因此不同）做数据集 B；起 R 的 Viewer，用 Playwright 开页面，只通过 `window.__cnxProbe` 观察。期望值读自样例文件本身（level、计数、编码、坐标），不取被测代码的结果。
 
-**M2 覆盖**：PRJ-C-01、02、03、04、06；CT-01、02、03、06、12、13。C-02 之后另有 PRJ-C-11（选中细胞表：行与列、按需取列、R 生成的 CSV/Excel；这一条同时第一次在真实 Shiny 会话里走通了派生量，发现并修了"答复在事件循环里读 reactiveVal 而失败"的错，R 单元测试补了一条）。CT-07/CT-09 里的"流式网格、`cells/names` 被拖慢"部分要等 Spatial 页和测试夹具，未测。C-04 之后另有 PRJ-C-10（下载的 PNG 宽高与画布的设备像素一致，`lastExport.kind` = `png`，图上的图例与屏幕上的一致：标签、颜色、计数相同，颜色的实心点在图里能找到）。C-03 之后另有 PRJ-C-08（悬停卡、点击钉住并选中该细胞、关闭保留选区、详情含每一列，不发 derive 请求；免疫组库和 Trekker 的附加内容等那些页面做了再补）。C-01 之后另有 PRJ-C-05（分类过滤和数值过滤叠加；一个列全去掉得到空面板和原因文字，留一个 level 就恢复）。
+**M2 覆盖**：PRJ-C-01、02、03、04、06；CT-01、02、03、06、12、13。C-02 之后另有 PRJ-C-12（设置抽屉；点背景只关抽屉，不穿透；拖动表头换边的指针拖动没有自动测，只测了按钮换边）。C-02 之后另有 PRJ-C-11（选中细胞表：行与列、按需取列、R 生成的 CSV/Excel；这一条同时第一次在真实 Shiny 会话里走通了派生量，发现并修了"答复在事件循环里读 reactiveVal 而失败"的错，R 单元测试补了一条）。CT-07/CT-09 里的"流式网格、`cells/names` 被拖慢"部分要等 Spatial 页和测试夹具，未测。C-04 之后另有 PRJ-C-10（下载的 PNG 宽高与画布的设备像素一致，`lastExport.kind` = `png`，图上的图例与屏幕上的一致：标签、颜色、计数相同，颜色的实心点在图里能找到）。C-03 之后另有 PRJ-C-08（悬停卡、点击钉住并选中该细胞、关闭保留选区、详情含每一列，不发 derive 请求；免疫组库和 Trekker 的附加内容等那些页面做了再补）。C-01 之后另有 PRJ-C-05（分类过滤和数值过滤叠加；一个列全去掉得到空面板和原因文字，留一个 level 就恢复）。
 
 **M2 不覆盖**（依赖 GATE-A 之后才有的功能，不能现在写出会通过的测试）：
 

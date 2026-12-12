@@ -3,7 +3,7 @@
 import { act } from "preact/test-utils";
 import { render } from "preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Card, ColorPicker, Drawer, Legend, MultiSelect, nextEnabled, NumberRange, Select, Slider, typeAhead, VirtualTable, visibleRange } from "@cnx/ui";
+import { Card, ColorPicker, Drawer, drawerSide, Legend, MultiSelect, nextEnabled, NumberRange, Section, Select, Slider, typeAhead, VirtualTable, visibleRange } from "@cnx/ui";
 import type { Option } from "@cnx/ui";
 
 let host: HTMLElement | null = null;
@@ -299,6 +299,53 @@ describe("Drawer", () => {
     expect(document.activeElement).toBe(items[0]);
     key(items[0] as HTMLElement, "Tab", { shiftKey: true });
     expect(document.activeElement).toBe(last);
+  });
+});
+
+describe("Drawer, moved and covered", () => {
+  it("shuts the page behind it, and a click there closes it", () => {
+    const onClose = vi.fn();
+    const root = mount(<Drawer open title="Settings" onClose={onClose} />);
+    click(q(root, ".cnx-drawer-scrim"));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("sits on the right until the button moves it, and stays where it was put", () => {
+    drawerSide.value = "right";
+    const root = mount(<Drawer open title="Settings" movable onClose={() => undefined} />);
+    expect(q(root, "[role=dialog]").getAttribute("data-side")).toBe("right");
+    click(q(root, "button[aria-label='Move to the left']"));
+    expect(q(root, "[role=dialog]").getAttribute("data-side")).toBe("left");
+    expect(drawerSide.value).toBe("left");
+    // another drawer of the same kind opens on that side
+    const second = mount(<Drawer open title="Again" movable onClose={() => undefined} />);
+    expect(q(second, "[role=dialog]").getAttribute("data-side")).toBe("left");
+    click(q(second, "button[aria-label='Move to the right']"));
+    expect(drawerSide.value).toBe("right");
+    // a drawer that is not movable has no button and stays on the right
+    const fixed = mount(<Drawer open title="Fixed" onClose={() => undefined} />);
+    expect(fixed.querySelector("button[aria-label^='Move']")).toBeNull();
+    expect(q(fixed, "[role=dialog]").getAttribute("data-side")).toBe("right");
+  });
+});
+
+describe("Section", () => {
+  it("has its text hidden until the info button is pressed, and says what it controls", () => {
+    const root = mount(
+      <Section title="Data" info="How many cells are drawn.">
+        <p id="inside">x</p>
+      </Section>,
+    );
+    const button = q(root, ".cnx-info-button");
+    const info = q(root, ".cnx-info");
+    expect(button.getAttribute("aria-label")).toBe("About Data");
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(info.hidden).toBe(true);
+    click(button);
+    expect(info.hidden).toBe(false);
+    expect(info.textContent).toBe("How many cells are drawn.");
+    expect(button.getAttribute("aria-controls")).toBe(info.id);
+    expect(q(root, "#inside")).not.toBeNull();
   });
 });
 
