@@ -4,11 +4,12 @@
 
 # The shell page: a mount point and the Viewer's script. `boot` is what the
 # page needs to start before R has told it anything.
-vapp_ui <- function(config) {
+vapp_ui <- function(config, service) {
   boot <- list(
     name = config$name,
     initial_page = config$initial_page,
-    initial_dataset = config$initial_dataset
+    initial_dataset = config$initial_dataset,
+    datasets = service$page_entries()
   )
   function(req) {
     htmltools::tagList(
@@ -17,6 +18,7 @@ vapp_ui <- function(config) {
         htmltools::tags$meta(charset = "utf-8"),
         # no favicon request that ends in a 404
         htmltools::tags$link(rel = "icon", href = "data:,"),
+        service$preload(),
         htmltools::tags$script(
           type = "application/json",
           id = "cnx-boot",
@@ -35,8 +37,20 @@ vapp_json_for_html <- function(x) {
   gsub("<", "\\u003c", text, fixed = TRUE)
 }
 
-vapp_server <- function(config, registry) {
+vapp_server <- function(config, service) {
   function(input, output, session) {
+    if (service$login) {
+      auth <- vapp_login_server(config)
+      # the data are shown only to a user who has signed in
+      shiny::observeEvent(
+        auth$user,
+        service$start_session(session),
+        ignoreNULL = TRUE,
+        once = TRUE
+      )
+    } else {
+      service$start_session(session)
+    }
     invisible(NULL)
   }
 }
@@ -82,12 +96,15 @@ vapp_registry <- function(config) {
 vapp_app_object <- function(config) {
   web <- vapp_web_dir()
   registry <- vapp_registry(config)
+  service <- vapp_data_service(config, registry)
+  ui <- vapp_ui(config, service)
   shiny::shinyApp(
-    ui = vapp_ui(config),
-    server = vapp_server(config, registry),
+    ui = if (service$login) vapp_login_ui(ui, config) else ui,
+    server = vapp_server(config, service),
     onStart = function() {
       shiny::addResourcePath("cnx-web", web)
       shiny::onStop(function() shiny::removeResourcePath("cnx-web"))
+      service$start_app()
     },
     options = list(host = config$host, port = config$port)
   )
