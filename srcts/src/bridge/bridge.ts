@@ -44,6 +44,8 @@ export interface BridgeOptions {
   debounceMs?: number;
   setTimer?: (callback: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
+  /** Told of every derived value asked for, once it is answered or refused (for the probe). */
+  onRequest?: (request: { kind: "derive"; url: string; ok: boolean; bytes: number; ms: number; error?: string }) => void;
 }
 
 export interface Bridge {
@@ -82,6 +84,10 @@ export function createBridge(port: ShinyPort, options: BridgeOptions = {}): Brid
   const datasetListeners: Array<(e: DatasetEntry[]) => void> = [];
   const faultListeners: Array<(m: string) => void> = [];
   const waiting = new Map<number, { resolve: (d: Derived) => void; reject: (e: Error) => void }>();
+  const report = (kind: string, t0: number, error?: string) => {
+    if (options.onRequest === undefined) return;
+    options.onRequest({ kind: "derive", url: kind, ok: error === undefined, bytes: 0, ms: performance.now() - t0, ...(error === undefined ? {} : { error }) });
+  };
   let rid = 0;
   let up = true;
   let closed = false;
@@ -153,8 +159,18 @@ export function createBridge(port: ShinyPort, options: BridgeOptions = {}): Brid
       if (!DERIVE_KINDS.includes(request.kind)) return Promise.reject(new BridgeError(`unknown derived kind ${String(request.kind)}`));
       if (!up) return Promise.reject(new BridgeError("not connected to R"));
       const id = ++rid;
+      const t0 = performance.now();
       return new Promise<Derived>((resolve, reject) => {
-        waiting.set(id, { resolve, reject });
+        waiting.set(id, {
+          resolve: (d) => {
+            report(request.kind, t0);
+            resolve(d);
+          },
+          reject: (e) => {
+            report(request.kind, t0, `${e.name}: ${e.message}`);
+            reject(e);
+          },
+        });
         port.send("cnx_derive", { rid: id, fingerprint: request.fingerprint, kind: request.kind, params: request.params });
       });
     },

@@ -3,3 +3,5 @@ export type { Bridge, BridgeOptions, DeriveKind, DeriveRequest, Derived, ShinyPo
 export { decodeSelection, encodeSelection, ROWS_SHARE, selectionHash } from "./selection";
 export type { EncodedSelection } from "./selection";
 export { shinyPort } from "./shiny";
+export { installProbe, RequestLog } from "./probe";
+export type { Probe, ProbeLegend, ProbePanel, ProbeSource, RequestRecord } from "./probe";

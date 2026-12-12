@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chunkPath, parseManifest, readGeneIndex } from "@cnx/protocol";
 import type { PackedPart } from "@cnx/protocol";
 import { ByteCache, createStore, defaultPoolSize, StoreError, taskKey } from "@cnx/store";
-import type { FromWorker, Store, Task, ToWorker } from "@cnx/store";
+import type { FromWorker, Store, StoreRequest, Task, ToWorker } from "@cnx/store";
 import { serve } from "@cnx/store/worker-core";
 import type { Port } from "@cnx/store/worker-core";
 import { nodeWorkerFactory, SAMPLES, startServer } from "./helpers/store-harness";
@@ -37,8 +37,9 @@ afterAll(async () => {
   await server.close();
 });
 
-function makeStore(options: { maxBytes?: number; workers?: number; maxInFlight?: number } = {}): Store {
+function makeStore(options: { maxBytes?: number; workers?: number; maxInFlight?: number; onRequest?: (r: StoreRequest) => void } = {}): Store {
   const s = createStore({
+    ...(options.onRequest === undefined ? {} : { onRequest: options.onRequest }),
     createWorker: factory.create,
     workers: options.workers ?? 2,
     maxBytes: options.maxBytes ?? 64 * 1024 * 1024,
@@ -323,5 +324,22 @@ describe("the main thread", () => {
         .messages.map((m) => m.ruleId);
     expect(await ids("src/store/store.ts")).toContain("no-restricted-imports");
     expect(await ids("src/store/worker-core.ts")).not.toContain("no-restricted-imports");
+  });
+});
+
+describe("the request report", () => {
+  it("tells of each task once it is over: answered, failed, and not for a cache hit", async () => {
+    const seen: StoreRequest[] = [];
+    const store = makeStore({ onRequest: (r) => seen.push(r) });
+    const rel = "meta/002.u8";
+    await store.get(array(rel, "u8"));
+    await store.get(array(rel, "u8"));
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ kind: "array", url: url(rel), ok: true, bytes: 300 });
+    expect(seen[0]?.ms).toBeGreaterThanOrEqual(0);
+    await expect(store.get(array("meta/no-such-file.u8", "u8"))).rejects.toBeDefined();
+    expect(seen).toHaveLength(2);
+    expect(seen[1]).toMatchObject({ ok: false, bytes: 0 });
+    expect(seen[1]?.error).toContain("StoreError");
   });
 });

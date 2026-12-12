@@ -17,6 +17,19 @@ export interface StoreOptions {
   /** Bytes of answers to keep. */
   maxBytes: number;
   maxInFlight?: number;
+  /** Told of every task a worker ran, once it is over (for the probe and for timing). */
+  onRequest?: (request: StoreRequest) => void;
+}
+
+export interface StoreRequest {
+  kind: Task["kind"];
+  url: string;
+  ok: boolean;
+  /** Bytes of the answer; 0 when it failed. */
+  bytes: number;
+  ms: number;
+  /** The error's name and message when it failed, or when it was cancelled. */
+  error?: string;
 }
 
 export interface GetOptions {
@@ -63,6 +76,13 @@ export function createStore(options: StoreOptions): Store {
   function start(key: string, task: Task): InFlight {
     started++;
     const affinity = task.kind === "gene" ? task.url : undefined;
+    const t0 = performance.now();
+    const report = (ok: boolean, bytes: number, error?: unknown) => {
+      if (options.onRequest === undefined) return;
+      const record: StoreRequest = { kind: task.kind, url: task.url, ok, bytes, ms: performance.now() - t0 };
+      if (error !== undefined) record.error = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+      options.onRequest(record);
+    };
     const run = pool.run(task, affinity);
     // `entry` may have been replaced under the same key by a later call, once
     // every waiter of this one had gone; it must then leave the new one alone
@@ -77,10 +97,12 @@ export function createStore(options: StoreOptions): Store {
         ({ result, bytes }) => {
           forget();
           cache.set(key, result, bytes);
+          report(true, bytes);
           return result;
         },
         (e: unknown) => {
           forget();
+          report(false, 0, e);
           throw e;
         },
       ),
