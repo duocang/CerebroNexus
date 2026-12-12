@@ -249,13 +249,14 @@ async function session(run) {
     const step = async (op, act, { quiet = true } = {}) => {
       const rec = await recordFrames(page);
       await sleep(400);
+      const asked = kind === "new" ? await page.evaluate(() => window.__cnxProbe?.requests().length ?? 0).catch(() => 0) : 0;
       const t0 = Date.now() / 1000;
       try {
         await act();
       } catch (e) {
         if (!/no option/.test(String(e))) throw e;
         await rec.stop();
-        rows.push({ kind, tier, run, op, frames: 0, first_ms: null, visual_ms: null, changed: -1 });
+        rows.push({ kind, tier, run, op, frames: 0, first_ms: null, visual_ms: null, changed: -1, requests: "NA" });
         console.log(`${op}: not measured (${String(e).split("\n")[0]})`);
         return null;
       }
@@ -266,7 +267,8 @@ async function session(run) {
       if (shots !== "") await page.screenshot({ path: path.join(shots, `${kind}-${tier}-${run}-${op}.png`) });
       await rec.stop();
       const r = region === null ? { frames: rec.frames.length, first_ms: null, visual_ms: null, changed: 0 } : await measureFrames(helper, rec.frames, t0, region);
-      if (quiet) rows.push({ kind, tier, run, op, ...r });
+      const requests = kind === "new" ? (await page.evaluate(() => window.__cnxProbe?.requests().length ?? 0).catch(() => 0)) - asked : "NA";
+      if (quiet) rows.push({ kind, tier, run, op, ...r, requests });
       return r;
     };
     const settle = async () => {
@@ -295,6 +297,18 @@ async function session(run) {
     await page.waitForFunction(controls, null, { timeout: 120_000, polling: 50 });
     if (kind === "new") {
       await step("colour_by", () => page.evaluate(NEW.choose, { label: "Colour by", which: "next" }));
+      // hide one level of the legend (the first), show it again, and set the share of the cells shown to 50 % and back
+      await step("hide_level", () => page.evaluate(() => document.querySelector(".cnx-legend button").click()));
+      await step("show_level", () => page.evaluate(() => document.querySelector(".cnx-legend button").click()));
+      const share = (v) => () =>
+        page.evaluate((value) => {
+          const input = [...document.querySelectorAll(".cnx-slider")].find((d) => d.querySelector("label")?.textContent.startsWith("Cells shown")).querySelector("input");
+          const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+          set.call(input, String(value));
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        }, v);
+      await step("share_50", share(50));
+      await step("share_100", share(100));
       await step("switch_dataset", () => page.evaluate(NEW.choose, { label: "Data set", which: "Other" }));
       await step("switch_back", () => page.evaluate(NEW.choose, { label: "Data set", which: "Main" }));
       await page.evaluate(NEW.page, { id: "data_info" });
@@ -355,12 +369,12 @@ async function session(run) {
   return { rows, gpu };
 }
 
-const header = "kind\ttier\trun\top\tfirst_ms\tvisual_ms\tchanged\tframes\n";
+const header = "kind\ttier\trun\top\tfirst_ms\tvisual_ms\tchanged\tframes\trequests\n";
 if (!existsSync(out)) writeFileSync(out, header);
 for (let run = firstRun; run < firstRun + runs; run++) {
   const { rows, gpu } = await session(run);
   for (const r of rows.filter((x) => only.length === 0 || only.includes(x.op))) {
-    appendFileSync(out, [r.kind, r.tier, r.run, r.op, r.first_ms === null ? "NA" : r.first_ms.toFixed(0), r.visual_ms === null ? "NA" : r.visual_ms.toFixed(0), r.changed, r.frames].join("\t") + "\n");
+    appendFileSync(out, [r.kind, r.tier, r.run, r.op, r.first_ms === null ? "NA" : r.first_ms.toFixed(0), r.visual_ms === null ? "NA" : r.visual_ms.toFixed(0), r.changed, r.frames, r.requests].join("\t") + "\n");
   }
   console.log(`run ${run}: ${rows.map((r) => `${r.op} ${r.visual_ms === null ? "NA" : r.visual_ms.toFixed(0)}`).join(", ")}  [${gpu}]`);
 }

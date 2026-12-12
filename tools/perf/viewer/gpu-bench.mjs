@@ -3,7 +3,7 @@
 //
 //   node gpu-bench.mjs --checkout <checkout> --cnx <name>.cnx --panels 1,4,12 --out gpu.tsv [--playwright <package.json>]
 //
-// Reported per layout: the time of a frame including the wait for the GPU (`gl.finish`; median and 95th percentile of
+// Reported per layout: the time of a frame including the wait for the GPU (a one-pixel read-back; median and 95th percentile of
 // 120 frames), the frames per second a page really gets in a 3 s requestAnimationFrame loop, the bytes the module
 // uploaded, and the GPU memory `nvidia-smi` reports before and after (MB, whole machine).
 import { execFileSync } from "node:child_process";
@@ -119,17 +119,20 @@ for (const panels of layouts) {
         }
         r.invalidate();
       };
+      // `gl.finish` does not wait for the GPU in Chrome; reading one pixel back does
+      const sync = () => r.snapshot({ x: 0, y: 0, width: 1, height: 1 });
       for (let f = 0; f < 10; f++) {
         pan(f);
         r.flush();
-        gl.finish();
+        sync();
       }
       const times = [];
       for (let f = 0; f < 120; f++) {
         pan(f + 10);
         const t0 = performance.now();
-        r.flush();
-        gl.finish();
+        const drawn = r.flush();
+        sync();
+        if (drawn !== panels) throw new Error(`${drawn} panels drawn, ${panels} asked`);
         times.push(performance.now() - t0);
       }
       times.sort((a, b) => a - b);

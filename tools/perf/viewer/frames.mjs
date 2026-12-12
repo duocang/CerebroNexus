@@ -82,7 +82,7 @@ const analyse = async ({ frames, t0, region }) => {
       break;
     }
   }
-  const settle = frames[Math.min(k + 1, frames.length - 1)];
+  const settle = frames[Math.max(Math.min(k + 1, frames.length - 1), pre + 1)];
   out.visual_ms = (settle.t - t0) * 1000;
   return out;
 };
