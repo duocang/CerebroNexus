@@ -1136,6 +1136,42 @@ cnxAssemble(path, fragments,
 - Windows 的长路径在选定输出位置时预检一次（数据集内部的路径长度有上限，见第 4.1 节，所以可以直接算出最长路径）。
 - 启用登录时，账户在本次 Builder 会话的内存里保留到关闭为止，同一会话里重新构建不必重输；密码不写进配方和 Project。重新构建到同一位置且账户没有变化时，沿用上次的登录数据库。
 
+#### 6.7.1 `package` 步骤与发布的实现（E-23，`R/eng_package.R`、`R/eng_publish.R`）
+
+`package` 是整份配方的一步，依赖每个数据集的 `assemble`。它在自己的结果目录里写 `app/`：`datasets/<名字>.cnx/`（对 `assemble` 结果的硬链接，同卷时不拷贝，否则拷贝）、`config.json`、`app.R`。键由 `output` 里除 `dir` 以外的字段、各 `assemble` 的键和包的版本决定，所以改欢迎语、初始页、界面选项只重跑这一步。
+
+`config.json`：
+
+```json
+{
+  "config": 1,
+  "package_version": "9.0.0",
+  "cnx_version": 1,
+  "name": "App 名字",
+  "datasets": [{"id": "d01", "name": "显示名", "path": "datasets/<文件名>.cnx", "fingerprint": "cnx1-…"}],
+  "initial_dataset": "d01",
+  "initial_page": "projection",
+  "welcome": null,
+  "host": "127.0.0.1",
+  "port": null,
+  "upload_ui": false,
+  "max_upload_mb": null,
+  "login": false,
+  "login_timeout_minutes": 60
+}
+```
+
+数据集的文件名是显示名去掉 Windows 不许的字符和结尾的点与空格；忽略大小写后重名或为空是错（`eng_bad_recipe`）。`app.R` 是固定的十来行：检查已安装的包不低于 `package_version`（否则报错并说明要装哪个版本），然后调用 `CerebroNexus:::vapp_app("config.json")`。**V-01 要提供 `vapp_app(config_file)`**，返回 Shiny 应用对象；Viewer 里读 `config.json` 的人以这里的结构为准，要改先改这里。登录的两项（`login`、`login_timeout_minutes`）写在这里，登录数据库和口令文件由 E-24 加进来。
+
+发布（`eng_publish(from, target, validate)`）：
+1. 先恢复：目标不存在而 `<目标>.previous` 存在，说明上次在两次改名之间被打断，把它改回来（`eng_publish_recover()`）。
+2. 再查占用：目标旁边有 `<目标>.tmp-<进程号>`，进程还活着就拒绝（`eng_output_busy`，说明进程号）；进程已经没了就删掉它。进程是否活着：Linux 看 `/proc/<号>`，Windows 用 `tasklist`，其他系统用 `kill -0`。
+3. 在目标旁边组装 `<目标>.tmp-<本进程号>`（硬链接，否则拷贝），用 `validate` 检查（App 是 `config.json` 和 `app.R` 在、清单里每个数据集都通过 `validateCerebro()` 且指纹与 `config.json` 一致；单独的数据集是 `validateCerebro()`），不通过就删掉临时目录并报错，目标不动。
+4. 现有目标改名为 `<目标>.previous`（先删更早的），临时目录改名为目标，最后删 `.previous`。任何一步失败，临时目录被删掉，旧目标还在（或被改回来）。写满磁盘时组装失败，同样不留半成品。
+5. Windows 长路径在 `buildCerebro()` 发布前预检一次（`eng_output_precheck()`）：输出目录加名字加 `.tmp-` 和十位进程号，再加 `datasets/<文件名>.cnx/` 和数据集内部最长 64 个字符，不超过 259 个字符，否则报 `eng_path_too_long` 并给出算出的长度。
+
+`buildCerebro()` 的 `output$kind` 默认是 `"app"`：发布到 `<输出目录>/<名字>/`（名字取 `output$name`，没有就取配方名）；`"datasets"` 仍是 `<输出目录>/<名字>.cnx/`。返回值多一项 `app`（App 目录，只要数据集时是 `NULL`）。
+
 ### 6.8 源适配器
 
 引擎通过一个统一的接口读源数据，**不再把所有输入转成 Seurat 对象，也不再拷快照**。

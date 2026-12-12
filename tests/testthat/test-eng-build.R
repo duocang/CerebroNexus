@@ -202,13 +202,6 @@ test_that("what cannot be built is refused before any work", {
   recipe <- bld_recipe(file, out)
   recipe$output$dir <- NULL
   expect_error(buildCerebro(recipe, progress = FALSE), class = "eng_bad_recipe")
-  # the app is built by the publishing step
-  app <- bld_recipe(file, out)
-  app$output$kind <- "app"
-  expect_error(
-    buildCerebro(app, progress = FALSE),
-    class = "eng_build_unimplemented"
-  )
   # no data set
   expect_error(
     buildCerebro(eng_recipe_empty(), cache = out, progress = FALSE),

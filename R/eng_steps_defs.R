@@ -111,7 +111,9 @@ eng_steps <- function() {
       scope = "recipe",
       fields = "output",
       except = "output.dir",
-      deps = "assemble"
+      params = function() list(package = eng_package_version()),
+      deps = "assemble",
+      run = eng_run_package
     )
   )
 }
