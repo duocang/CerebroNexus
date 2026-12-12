@@ -96,6 +96,16 @@ export interface ProbeCard {
   details: Record<string, string> | null;
 }
 
+/** The last file the page made (PRJ-133): a PNG with its size and what it says. */
+export interface ProbeExport {
+  kind: "png";
+  file: string;
+  width: number;
+  height: number;
+  legend: { title: string; items: Array<{ label: string; color: string; count: number; hidden: boolean }> } | null;
+  note: string | null;
+}
+
 /** What the open page tells the probe about itself. */
 export interface PageReport {
   page: string;
@@ -111,6 +121,7 @@ export interface PageReport {
   drawnRows(panel: number): number[];
   summary(): ProbeSummary;
   card(): ProbeCard;
+  lastExport(): ProbeExport | null;
 }
 
 /** What the page tells the probe; the probe asks again at every call. */
@@ -133,6 +144,7 @@ export interface ProbeSource {
   drawnRows?(panel: number): number[];
   summary?(): ProbeSummary;
   card?(): ProbeCard;
+  lastExport?(): ProbeExport | null;
 }
 
 export interface Probe {
@@ -152,6 +164,7 @@ export interface Probe {
   drawnRows(panel: number): number[];
   summary(): ProbeSummary;
   card(): ProbeCard;
+  lastExport(): ProbeExport | null;
 }
 
 const copy = <T>(v: T): T => structuredClone(v);
@@ -176,6 +189,7 @@ export function installProbe(source: ProbeSource, target: object = globalThis): 
     drawnRows: (panel: number) => [...(source.drawnRows?.(panel) ?? [])],
     summary: () => copy(source.summary?.() ?? { total: 0, composition: [] }),
     card: () => copy(source.card?.() ?? { stage: "none" as const, row: -1, title: null, values: {}, details: null }),
+    lastExport: () => copy(source.lastExport?.() ?? null),
   });
   Object.defineProperty(target, "__cnxProbe", { value: probe, writable: false, configurable: false, enumerable: true });
   return probe;

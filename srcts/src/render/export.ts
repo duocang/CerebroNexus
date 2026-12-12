@@ -1,0 +1,126 @@
+// A picture of a panel for a file (PRJ-133): the drawn points with the legend
+// and the extent of the data written on them, the size of the panel in device
+// pixels. The text and the colours come from the caller (the page takes them
+// from the theme), this module only draws.
+
+export interface ExportLegend {
+  title: string;
+  items: ReadonlyArray<{ label: string; color: string; count: number; hidden: boolean }>;
+}
+
+export interface ExportStyle {
+  /** Fills the picture under the points: the panel's own background. */
+  background: string;
+  text: string;
+  muted: string;
+  /** The box of the legend: fill and edge. */
+  float: string;
+  border: string;
+  font: string;
+}
+
+export interface ExportSpec {
+  legend: ExportLegend | null;
+  /** A line at the bottom left: what the axes are and the extent of the data. */
+  note: string | null;
+  style: ExportStyle;
+  /** Device pixels per CSS pixel of the panel. */
+  scale: number;
+}
+
+/** A canvas to draw on, of this size. */
+export type MakeCanvas = (width: number, height: number) => HTMLCanvasElement | OffscreenCanvas;
+
+const DOT = 5;
+const PAD = 8;
+const SMALL = 12;
+const GAP = 6;
+const DIM = 0.35;
+
+const defaultMake: MakeCanvas = (w, h) => {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  return c;
+};
+
+/** What the legend of the picture draws: the rows that fit, and how many were left out. */
+export function legendRows(items: ExportLegend["items"], room: number, rowHeight: number): { shown: ExportLegend["items"]; more: number } {
+  const fit = Math.max(0, Math.floor(room / rowHeight));
+  if (items.length <= fit) return { shown: items, more: 0 };
+  const keep = Math.max(0, fit - 1);
+  return { shown: items.slice(0, keep), more: items.length - keep };
+}
+
+/** The picture: `source` (the points) on the background, then the legend and the note. Same size as `source`. */
+export function composeImage(source: HTMLCanvasElement | OffscreenCanvas, spec: ExportSpec, make: MakeCanvas = defaultMake): HTMLCanvasElement | OffscreenCanvas {
+  const W = source.width;
+  const H = source.height;
+  const out = make(W, H);
+  const g = out.getContext("2d") as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+  if (g === null) throw new Error("this browser cannot draw a picture");
+  const s = spec.scale;
+  g.fillStyle = spec.style.background;
+  g.fillRect(0, 0, W, H);
+  g.drawImage(source, 0, 0);
+  const font = (px: number, bold = false) => `${bold ? "bold " : ""}${px * s}px ${spec.style.font}`;
+  g.textBaseline = "middle";
+
+  if (spec.legend !== null && spec.legend.items.length > 0) {
+    const row = SMALL * 1.5 * s;
+    const head = row;
+    const { shown, more } = legendRows(spec.legend.items, H - 4 * PAD * s - head, row);
+    const lines = shown.length + (more > 0 ? 1 : 0);
+    g.font = font(SMALL, true);
+    let width = g.measureText(spec.legend.title).width;
+    g.font = font(SMALL);
+    for (const it of shown) width = Math.max(width, 2 * DOT * s + GAP * s + g.measureText(it.label).width + GAP * 2 * s + g.measureText(it.count.toLocaleString("en-US")).width);
+    const w = width + 2 * PAD * s;
+    const h = head + lines * row + PAD * s;
+    const x0 = W - w - PAD * s;
+    const y0 = PAD * s;
+    g.fillStyle = spec.style.float;
+    g.fillRect(x0, y0, w, h);
+    g.strokeStyle = spec.style.border;
+    g.lineWidth = s;
+    g.strokeRect(x0, y0, w, h);
+    g.fillStyle = spec.style.text;
+    g.textAlign = "left";
+    g.font = font(SMALL, true);
+    g.fillText(spec.legend.title, x0 + PAD * s, y0 + head / 2);
+    g.font = font(SMALL);
+    shown.forEach((it, i) => {
+      const y = y0 + head + i * row + row / 2;
+      g.globalAlpha = it.hidden ? DIM : 1;
+      g.fillStyle = it.color;
+      g.beginPath();
+      g.arc(x0 + PAD * s + DOT * s, y, DOT * s, 0, 2 * Math.PI);
+      g.fill();
+      g.fillStyle = spec.style.text;
+      g.textAlign = "left";
+      g.fillText(it.label, x0 + PAD * s + 2 * DOT * s + GAP * s, y);
+      g.fillStyle = spec.style.muted;
+      g.textAlign = "right";
+      g.fillText(it.count.toLocaleString("en-US"), x0 + w - PAD * s, y);
+      g.globalAlpha = 1;
+    });
+    if (more > 0) {
+      g.fillStyle = spec.style.muted;
+      g.textAlign = "left";
+      g.fillText(`… ${more.toLocaleString("en-US")} more`, x0 + PAD * s, y0 + head + shown.length * row + row / 2);
+    }
+  }
+  if (spec.note !== null && spec.note !== "") {
+    g.font = font(SMALL);
+    g.fillStyle = spec.style.muted;
+    g.textAlign = "left";
+    g.fillText(spec.note, PAD * s, H - PAD * s - (SMALL * s) / 2);
+  }
+  return out;
+}
+
+/** The PNG bytes of a canvas. */
+export function pngOf(canvas: HTMLCanvasElement | OffscreenCanvas): Promise<Blob> {
+  if ("convertToBlob" in canvas) return canvas.convertToBlob({ type: "image/png" });
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b === null ? reject(new Error("the picture could not be saved")) : resolve(b)), "image/png"));
+}

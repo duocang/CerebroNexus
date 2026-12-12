@@ -9,7 +9,7 @@ import type { Dataset } from "@cnx/dataset";
 import { computeMask, countShown, legendCounts, randomRank, selectionLevelCounts } from "@cnx/derive";
 import type { Column, Columns, NumericColumn } from "@cnx/derive";
 import type { Manifest } from "@cnx/protocol";
-import type { PageReport, ProbePanel } from "@cnx/bridge";
+import type { PageReport, ProbeExport, ProbePanel } from "@cnx/bridge";
 import { SUPERSEDED } from "@cnx/interact";
 import type { Box, Picker } from "@cnx/interact";
 import type { Renderer } from "@cnx/render";
@@ -104,6 +104,8 @@ export class ProjectionSession {
   readonly filterable: readonly FilterColumn[];
   /** What hovering and clicking a point shows (PRJ-111 to PRJ-113). */
   readonly card: CellCard;
+  /** The last file the page made. */
+  readonly lastExport = signal<ProbeExport | null>(null);
   private rank: Uint32Array;
   private size: Size = { width: 600, height: 400 };
   private latest = 0;
@@ -267,6 +269,11 @@ export class ProjectionSession {
     return this.state.value.panels[0]?.camera;
   }
 
+  /** The coordinates of a projection that has been read. */
+  spaceOf(id: string): SpaceData | undefined {
+    return this.spaces.get(id);
+  }
+
   private space(): SpaceData | undefined {
     const id = this.state.value.panels[0]?.space.id;
     return id === undefined ? undefined : this.spaces.get(id);
@@ -364,6 +371,7 @@ export class ProjectionSession {
         return Array.from(mask.keys()).filter((i) => mask[i] === 1);
       },
       card: () => this.card.report(),
+      lastExport: () => this.lastExport.value,
       summary: () => ({ total: this.selected.value, composition: this.composition.value.map((r) => ({ level: r.label, count: r.count })) }),
       coords: (_panel, rows) => {
         const sp = this.space();

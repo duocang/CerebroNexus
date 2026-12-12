@@ -4,5 +4,7 @@ export { PALETTE_WIDTH, paletteBytes, parseColor, RAMPS, rampBytes, RenderError 
 export type { RampName } from "./palette";
 export { fitCamera, fitScale, FIT_MARGIN, toPanelPixel, viewMatrix, viewMatrix3 } from "./view";
 export type { Bounds, Rect, View } from "./view";
+export { composeImage, legendRows, pngOf } from "./export";
+export type { ExportLegend, ExportSpec, ExportStyle, MakeCanvas } from "./export";
 export { SOFTWARE_RENDERER } from "./gl";
 export type { UploadStats } from "./gl";
