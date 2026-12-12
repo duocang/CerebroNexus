@@ -1,0 +1,119 @@
+# The Viewer as a Shiny app (spec 7). The server keeps no picture of what the
+# browser shows (7.1): the page is a static shell, and the browser takes the
+# data from the folders this app serves.
+
+# The shell page: a mount point and the Viewer's script. `boot` is what the
+# page needs to start before R has told it anything.
+vapp_ui <- function(config) {
+  boot <- list(
+    name = config$name,
+    initial_page = config$initial_page,
+    initial_dataset = config$initial_dataset
+  )
+  function(req) {
+    htmltools::tagList(
+      htmltools::tags$head(
+        htmltools::tags$title(config$name),
+        htmltools::tags$meta(charset = "utf-8"),
+        # no favicon request that ends in a 404
+        htmltools::tags$link(rel = "icon", href = "data:,"),
+        htmltools::tags$script(
+          type = "application/json",
+          id = "cnx-boot",
+          htmltools::HTML(vapp_json_for_html(boot))
+        )
+      ),
+      htmltools::tags$div(id = "cnx-app"),
+      htmltools::tags$script(type = "module", src = "cnx-web/viewer.js")
+    )
+  }
+}
+
+# JSON that can sit inside a <script> element: "</" and "<!--" cannot occur.
+vapp_json_for_html <- function(x) {
+  text <- as.character(jsonlite::toJSON(x, auto_unbox = TRUE, null = "null"))
+  gsub("<", "\\u003c", text, fixed = TRUE)
+}
+
+vapp_server <- function(config, registry) {
+  function(input, output, session) {
+    invisible(NULL)
+  }
+}
+
+# The built front end: the folder `srcts/` builds into.
+vapp_web_dir <- function() {
+  dir <- system.file("web", "dist", package = "CerebroNexus")
+  if (!nzchar(dir) || !file.exists(file.path(dir, "viewer.js"))) {
+    vapp_abort(
+      "the Viewer's front end is not built (inst/web/dist/viewer.js is missing)",
+      class = "vapp_missing_web"
+    )
+  }
+  dir
+}
+
+# The data sets of the app by id: `entries` is the config's list, `open(id)`
+# gives the handle, kept for the life of the process (7.1).
+vapp_registry <- function(config) {
+  handles <- new.env(parent = emptyenv())
+  entries <- config$datasets
+  ids <- vapply(entries, function(d) d$id, "")
+  list(
+    ids = ids,
+    entries = entries,
+    open = function(id) {
+      at <- match(id, ids)
+      if (is.na(at)) {
+        vapp_abort(
+          sprintf("no data set called %s", deparse(id)),
+          class = "vapp_no_dataset"
+        )
+      }
+      if (is.null(handles[[id]])) {
+        handles[[id]] <- cnx_open_dataset(entries[[at]]$dir)
+      }
+      handles[[id]]
+    }
+  )
+}
+
+# The app made from checked settings.
+vapp_app_object <- function(config) {
+  web <- vapp_web_dir()
+  registry <- vapp_registry(config)
+  shiny::shinyApp(
+    ui = vapp_ui(config),
+    server = vapp_server(config, registry),
+    onStart = function() {
+      shiny::addResourcePath("cnx-web", web)
+      shiny::onStop(function() shiny::removeResourcePath("cnx-web"))
+    },
+    options = list(host = config$host, port = config$port)
+  )
+}
+
+# The Viewer app a generated `app.R` starts (`vapp_app("config.json")`).
+vapp_app <- function(config_file) {
+  vapp_app_object(vapp_read_config(config_file)$config)
+}
+
+# Starts the Viewer on one or more `.cnx` folders (for development; the
+# exported entry points come with the rest of the release).
+vapp_launch <- function(
+  paths,
+  name = "CerebroNexus",
+  initial_page = "projection",
+  host = "127.0.0.1",
+  port = NULL,
+  launch.browser = interactive()
+) {
+  loaded <- vapp_config_from_paths(paths, name, initial_page, host, port)
+  app <- vapp_app_object(loaded$config)
+  shiny::runApp(
+    app,
+    host = host,
+    port = port %||% httpuv::randomPort(),
+    launch.browser = launch.browser
+  )
+}
