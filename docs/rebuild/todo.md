@@ -717,7 +717,7 @@
   - 产物：`srcts/src/charts/`：移植为类型化的模块；R 端的输出绑定
   - 验收：现有的每种图（小提琴、柱、密度线、散点、桑基）都有渲染测试；SVG 和 PNG 导出可用
 
-- [ ] **C-07 颜色管理**（M）
+- [x] **C-07 颜色管理**（M） `fdc294dee` — Colour management 页：每个分组列一个折叠框，每个 level 一个取色器（色板加十六进制输入），Reset 回数据集的颜色。颜色由壳按数据集保存（切走再切回还在），Projection 会话用 usePalette 重新上色，不读任何数据；进 ViewState.palette，并随 cnx_view 的 palette 发给 R。单元 260 过；e2e 21/21（PRJ-C-13：改色无新请求、回 Projection 图例变、Reset 复原）。顺带修了 session.open 会把 palette 清掉的错。未做：统计图随之变化（要等各统计页和 C-06）；Data info 和 Groups 页还没有，没接；没有截图检查
   - 依赖：W-05、V-04
   - 参考：`inst/viewer/color_management/`
   - 产物：改颜色的界面；颜色属于视图状态，并经 `palette` 传给统计页
