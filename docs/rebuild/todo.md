@@ -608,7 +608,7 @@
   - 产物：`R/vapp_app.R`（界面和服务端入口）；内部函数（不导出）用来启动新 Viewer，参数为一个或多个 `.cnx` 路径；`vapp_app(config_file)` 读 E-23 写的 `config.json`（结构见规格 6.7.1）并返回 Shiny 应用对象，生成的 `app.R` 调用它
   - 验收：能启动并显示空外壳；规则检查通过
 
-- [ ] **V-02 数据服务**（L）
+- [x] **V-02 数据服务**（L） `66d6b24a8` — R/vapp_data_service.R、R/vapp_login.R；无登录：cnx-data/<指纹> 静态路径、页面内联列表、manifest 预加载；有登录：登录后每会话一个令牌前缀，会话结束注销；真实 Chrome 登录后取到 200，关闭后 404；响应头、路径穿越 400 已测；托管环境未测（A-02）
   - 规格：第 7.2 节
   - 依赖：V-01、S-12
   - 参考：`inst/viewer/core/shared_resources.R:93-110`、`inst/viewer/core/early_server.R:107-114`
