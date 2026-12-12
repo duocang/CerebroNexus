@@ -76,7 +76,8 @@ samples <- list(
   ),
   "allen" = list(
     fun = "convertH5adToCerebro",
-    file = "allen/builder/allen_merfish.h5ad"
+    file = "allen/builder/allen_merfish.h5ad",
+    args = list(spatial_split_by = "section")
   ),
   "tcell" = list(
     fun = "convertH5adToCerebro",
