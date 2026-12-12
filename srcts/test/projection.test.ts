@@ -1,6 +1,8 @@
 // P-01: the colours of the levels, the author's starting choices, and the
 // page's session: changing what is shown asks the store for what is missing and
 // tells the renderer, and nothing else.
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Catalog } from "@cnx/dataset";
 import type { Dataset } from "@cnx/dataset";
@@ -361,5 +363,99 @@ describe("selecting, moving and the selection's summary (P-03)", () => {
     const before = session.state.value.panels[0]?.camera;
     session.rotatePixels(40, 10);
     expect(session.state.value.panels[0]?.camera).not.toEqual(before);
+  });
+});
+
+describe("filters (PRJ-126, PRJ-127)", () => {
+  const root = path.resolve(import.meta.dirname, "../../tests/protocol-samples/tiny.cnx");
+  const manifest = JSON.parse(readFileSync(path.join(root, "manifest.json"), "utf8")) as Manifest;
+  const column = (name: string) => manifest.meta.find((c) => c.name === name) as Manifest["meta"][number] & { res: { path: string; dtype: string } };
+  const codes = (name: string) => new Uint8Array(readFileSync(path.join(root, column(name).res.path)));
+  const numbers = (name: string) => {
+    const b = readFileSync(path.join(root, column(name).res.path));
+    return new Int32Array(b.buffer, b.byteOffset, b.byteLength / 4);
+  };
+  const count = (keep: (i: number) => boolean) => Array.from({ length: 300 }, (_, i) => i).filter(keep).length;
+
+  it("lists the columns a filter may be put on, and starts with none", async () => {
+    const { session } = await opened();
+    expect(session.state.value.filters).toEqual([]);
+    const names = session.filterable.map((c) => c.name);
+    expect(names).toContain("sample");
+    expect(names).toContain("nUMI");
+    expect(names).not.toContain("barcode_label");
+    expect(session.report().filters?.().active).toEqual([]);
+  });
+
+  it("keeps the cells of the levels it lists, and the status, legend and probe say the same", async () => {
+    const { session } = await opened();
+    await session.addFilter("sample");
+    expect(session.shown.value).toBe(300);
+    const sample = codes("sample");
+    await session.changeFilter({ kind: "categorical", column: "sample", levels: [0] });
+    expect(session.shown.value).toBe(count((i) => sample[i] === 0));
+    expect(session.shown.value).toBeLessThan(300);
+    expect(session.legend.value.reduce((a, r) => a + r.count, 0)).toBe(session.shown.value);
+    expect(session.report().statusLine?.()).toEqual({ shown: session.shown.value, total: 300 });
+    expect(session.report().filters?.().active).toEqual([{ kind: "categorical", column: "sample", levels: [session.levelsOf("sample")[0]] }]);
+    expect(session.report().drawnRows?.(0)).toEqual(Array.from({ length: 300 }, (_, i) => i).filter((i) => sample[i] === 0));
+  });
+
+  it("stacks: a cell must pass every filter, a numeric bound is inclusive and an empty one is open", async () => {
+    const { session } = await opened();
+    const sample = codes("sample");
+    const umi = numbers("nUMI");
+    const cut = [...umi].sort((a, b) => a - b)[150] as number;
+    await session.addFilter("sample");
+    await session.changeFilter({ kind: "categorical", column: "sample", levels: [0, 1] });
+    await session.addFilter("nUMI");
+    expect(session.shown.value).toBe(count((i) => sample[i] !== 2));
+    await session.changeFilter({ kind: "numeric", column: "nUMI", min: cut, max: null });
+    expect(session.shown.value).toBe(count((i) => sample[i] !== 2 && (umi[i] as number) >= cut));
+    await session.changeFilter({ kind: "numeric", column: "nUMI", min: cut, max: cut });
+    expect(session.shown.value).toBe(count((i) => sample[i] !== 2 && umi[i] === cut));
+    session.removeFilterOn("sample");
+    expect(session.shown.value).toBe(count((i) => umi[i] === cut));
+    session.removeFilterOn("nUMI");
+    expect(session.shown.value).toBe(300);
+    expect(session.state.value.filters).toEqual([]);
+  });
+
+  it("leaves no cell when nothing passes, says so, and recovers (PRJ-C-05)", async () => {
+    const { session } = await opened();
+    await session.addFilter("cluster");
+    await session.changeFilter({ kind: "categorical", column: "cluster", levels: [] });
+    expect(session.shown.value).toBe(0);
+    const panel = session.report().panels()[0];
+    expect(panel?.state).toBe("empty");
+    expect(panel?.reason).toContain("No cells match these filters");
+    expect(panel?.nVisible).toBe(0);
+    await session.changeFilter({ kind: "categorical", column: "cluster", levels: [0] });
+    expect(session.shown.value).toBeGreaterThan(0);
+    expect(session.report().panels()[0]?.state).toBe("ready");
+  });
+
+  it("reads a column once, and a change of the filter asks for nothing more", async () => {
+    const { session } = await opened();
+    await session.addFilter("nUMI");
+    const after = hits(column("nUMI").res.path);
+    expect(after).toBe(1);
+    await session.changeFilter({ kind: "numeric", column: "nUMI", min: 10, max: 5000 });
+    await session.changeFilter({ kind: "numeric", column: "nUMI", min: null, max: null });
+    session.removeFilterOn("nUMI");
+    await session.addFilter("nUMI");
+    expect(hits(column("nUMI").res.path)).toBe(after);
+  });
+
+  it("does not take a filter on a column that is not offered, or a second one on the same column", async () => {
+    const { session } = await opened();
+    await session.addFilter("barcode_label");
+    await session.addFilter("not_a_column");
+    expect(session.state.value.filters).toEqual([]);
+    await session.addFilter("sample");
+    await session.addFilter("sample");
+    expect(session.state.value.filters).toHaveLength(1);
+    await session.changeFilter({ kind: "numeric", column: "nUMI", min: 1, max: 2 });
+    expect(session.state.value.filters).toHaveLength(1);
   });
 });

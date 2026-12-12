@@ -74,7 +74,7 @@ export function startViewer({ doc, boot, store, port, components = {}, log = new
         requests: () => log.all(),
         page: () => shell.page.value,
         selection: () => reported?.selection() ?? { n: 0, rows: [], visibleN: 0 },
-        filters: () => reported?.filters() ?? { hidden: {}, pct: 100 },
+        filters: () => reported?.filters() ?? { hidden: {}, active: [], pct: 100 },
         statusLine: () => reported?.statusLine() ?? null,
         errors: () => reported?.errors() ?? [],
         gpu: () => reported?.gpu() ?? { webgl2: false, software: false },

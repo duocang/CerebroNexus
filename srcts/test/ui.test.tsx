@@ -3,7 +3,7 @@
 import { act } from "preact/test-utils";
 import { render } from "preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Card, ColorPicker, Drawer, Legend, MultiSelect, nextEnabled, Select, Slider, typeAhead, VirtualTable, visibleRange } from "@cnx/ui";
+import { Card, ColorPicker, Drawer, Legend, MultiSelect, nextEnabled, NumberRange, Select, Slider, typeAhead, VirtualTable, visibleRange } from "@cnx/ui";
 import type { Option } from "@cnx/ui";
 
 let host: HTMLElement | null = null;
@@ -151,6 +151,35 @@ describe("Slider", () => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
     expect(onChange).toHaveBeenLastCalledWith(0.8);
+  });
+});
+
+describe("NumberRange", () => {
+  const change = (el: HTMLInputElement, text: string) =>
+    act(() => {
+      el.value = text;
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+
+  it("shows the range of the column in an empty box, and a bound in a box that has one", () => {
+    const el = mount(<NumberRange label="nUMI" low={3} high={90} min={null} max={20} onChange={() => undefined} />);
+    const [from, to] = [...el.querySelectorAll<HTMLInputElement>("input")] as [HTMLInputElement, HTMLInputElement];
+    expect(from.placeholder).toBe("3");
+    expect(from.value).toBe("");
+    expect(to.value).toBe("20");
+    expect(from.getAttribute("aria-label")).toBe("nUMI from");
+  });
+
+  it("reports a number, and an empty box as no bound", () => {
+    const seen: Array<{ min: number | null; max: number | null }> = [];
+    const el = mount(<NumberRange label="x" low={null} high={null} min={1} max={5} onChange={(r) => seen.push(r)} />);
+    const [from, to] = [...el.querySelectorAll<HTMLInputElement>("input")] as [HTMLInputElement, HTMLInputElement];
+    change(from, "2.5");
+    change(to, "");
+    expect(seen).toEqual([
+      { min: 2.5, max: 5 },
+      { min: 1, max: null },
+    ]);
   });
 });
 

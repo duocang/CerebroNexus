@@ -10,6 +10,8 @@ export { MultiSelect } from "./multiselect";
 export type { MultiSelectProps } from "./multiselect";
 export { nextEnabled, Select, typeAhead } from "./select";
 export type { Option, SelectProps } from "./select";
+export { NumberRange } from "./numberrange";
+export type { NumberRangeProps } from "./numberrange";
 export { Slider } from "./slider";
 export type { SliderProps } from "./slider";
 export { VirtualTable, visibleRange } from "./virtualtable";
