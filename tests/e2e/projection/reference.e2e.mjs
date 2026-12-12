@@ -60,13 +60,18 @@ for (const name of names) {
             let min = Infinity;
             let max = -Infinity;
             let abs = 0;
+            let na = 0;
             for (const r of xyz) {
               const v = r[a];
+              if (Number.isNaN(v)) {
+                na++;
+                continue;
+              }
               if (v < min) min = v;
               if (v > max) max = v;
               abs += Math.abs(v);
             }
-            out.push({ n: xyz.length, min, max, abs_sum: abs });
+            out.push({ n: xyz.length, n_na: na, min, max, abs_sum: abs });
           }
           return out;
         }, ref.n_cells);
@@ -75,6 +80,7 @@ for (const name of names) {
         stats.forEach((s, i) => {
           const r = refAxes[i];
           assert.equal(s.n, r.n);
+          assert.equal(s.n_na, r.n_na ?? 0, `axis ${i} cells without a position`);
           close(s.min, r.min, `axis ${i} min`);
           close(s.max, r.max, `axis ${i} max`);
           close(s.abs_sum, r.abs_sum, `axis ${i} abs_sum`);
