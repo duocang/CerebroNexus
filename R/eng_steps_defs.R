@@ -32,7 +32,8 @@ eng_steps <- function() {
     ),
     eng_step(
       "groupstats",
-      deps = "expression",
+      deps = c("ingest", "expression"),
+      run = eng_run_groupstats,
       each = function(dataset, inputs) {
         keys <- grep("^groupstats:", names(inputs), value = TRUE)
         sort(sub("^groupstats:", "", keys), method = "radix")
