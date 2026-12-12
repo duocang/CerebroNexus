@@ -34,11 +34,11 @@ steps_all <- c(
   "d01/ingest",
   "d01/expression",
   "d01/groupstats:celltype",
+  "d01/attach",
   "d01/analysis:percent_mt_ribo",
   "d01/analysis:most_expressed",
   "d01/analysis:markers",
   "d01/analysis:pathways",
-  "d01/attach",
   "d01/assemble",
   "package"
 )
@@ -59,11 +59,11 @@ test_that("the plan has the steps of a data set, in an order that can run", {
         "ingest",
         "expression",
         "groupstats:celltype",
+        "attach",
         "analysis:percent_mt_ribo",
         "analysis:most_expressed",
         "analysis:markers",
-        "analysis:pathways",
-        "attach"
+        "analysis:pathways"
       )
     )
   )
@@ -407,11 +407,16 @@ test_that("a run can ask for some steps; it runs what they need", {
   got <- eng_run(plan, cache, targets = "d01/analysis:pathways")
   expect_identical(
     env$ran,
-    c("expression", "analysis:markers", "analysis:pathways")
+    c("ingest", "expression", "analysis:markers", "analysis:pathways")
   )
   expect_identical(
     names(got),
-    c("d01/expression", "d01/analysis:markers", "d01/analysis:pathways")
+    c(
+      "d01/ingest",
+      "d01/expression",
+      "d01/analysis:markers",
+      "d01/analysis:pathways"
+    )
   )
   expect_error(eng_run(plan, cache, targets = "nope"), class = "eng_bad_plan")
 })

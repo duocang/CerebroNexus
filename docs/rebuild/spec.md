@@ -934,6 +934,15 @@ cnxAssemble(path, fragments,
 - **`analysis:most_expressed`**（读 `ingest`、`expression`）：只对 `meta.main_group` 这一列（旧 Builder 对勾选的每个分组都做，新规格只留主分组）。每个有细胞的 level 取前 100 个基因（不足就全部；并列保持基因顺序），值是该基因在这个 level 的平均表达除以全部基因平均表达之和，写成表 `most_expressed_genes`，键 `{group: <列>}`，列是 `<列>`、`gene`、`pct`，`metric` 是 `share_of_expression`，`group_by` 是列名。对计数层这就是旧 `getMostExpressedGenes()` 的"占该组全部转录本的比例"；对别的层是占该层表达总和的比例。平均值取表达步骤已经算好的分组统计，没有（这一列是之后才选的主分组）就从表达块算（取 f32 舍入值，两条路径的表一致）。
   - 没有主分组、列不存在、列是数值列，都以 `eng_bad_recipe` 失败。
 
+#### 6.6.6 marker 与富集（E-12，`R/eng_steps_markers.R`）
+
+决定 19 的落实：Seurat 的 `FindAllMarkers()` 要 Seurat 对象，所以只在 `analysis:markers` 步骤**内部**，把暂存数据集的表达（整层，基因 × 细胞）和分组列装成一个最小的 Seurat 对象（一个名为 `RNA` 的 assay，暂存的那一层当作它的 `data`），不转任何别的东西。
+
+- **`analysis:markers`**（只在 `analyses.markers.mode = "compute"` 时有；导入的 marker 由 `attach` 写）：对 `meta.groups` 的每一列调用 `FindAllMarkers()`，参数与旧 `getMarkerGenes()` 相同（只取上调、`min.pct` 0.70、`logfc.threshold` 0.25、`return.thresh` 0.01、`wilcox`），写成表 `marker_genes`，键 `{method: "cerebro_seurat", group: <列>}`，第一列是分组列，第二列 `gene`，其后是 Seurat 的各列；物种是 `hg` 或 `mm` 时加 `on_cell_surface`。没有 marker 时写零行的表，状态 `no_markers_found`。分组列的缺失值（暂存数据里的 `N/A` 水平）不参与比较；不足两个水平的列不写表，原因记在 `analysis.json` 的 `left_out`。基因名里的 `_` 在 Seurat 里写作 `-`，结果里换回原名；两个名字只差这一点时步骤失败并指出。
+- **与旧实现的一致性**（决定 19 的改判条件）：同一份归一化表达上，新旧结果的基因集合、分组水平和 `on_cell_surface` 完全相同，数值列（`p_val`、`avg_log2FC`、`pct.1`、`pct.2`、`p_val_adj`）在相对容差 1e-4 内相同（差来自暂存的 f32）；测试用同一个 Seurat 对象的 `NormalizeData` 结果对照 `getMarkerGenes()`。**不需要改判**：不必为 marker 保留完整的 Seurat 对象。marker 用的是暂存的那一层：配方选了计数层时，`avg_log2FC` 是计数的对数倍数变化，要得到旧的结果，`expression.layer` 要是归一化的层。
+- **`analysis:pathways`**：把每个 marker 表里每个分组水平的基因发给 Enrichr 的九个库，取校正 p 值 ≤ 0.05 的条目，每库最多 100 条（并列都留，与旧 `getEnrichedPathways()` 相同），写成表 `enriched_pathways`，键 `{method: "<marker 方法>_enrichr", group: <列>}`，列顺序是分组列、`db`、Enrichr 的各列；没有 marker 或没有条目通过的分组写零行的表，状态 `no_pathways_found`。marker 表取自 `analysis:markers`，导入 marker 时取自 `attach`（所以 `attach` 排在分析步骤之前，且 `analyses.markers.mode = "import"` 时一定有）。
+- **联网的错误**：Enrichr 的地址是选项 `cerebro.enrichr_url`（默认 `https://maayanlab.cloud/Enrichr`，不进键）。发第一个请求前先探一次地址（超时 15 秒），连不上就以 `eng_enrichr_unreachable` 失败，消息里有地址；之后每个请求最多三次，答案格式不对（不是各库的表）以 `eng_enrichr_failed` 失败。旧实现在这两种情况下把该分组悄悄当成"没有通路"，新实现不这样：没有网络就是错误，不是空结果。每个请求自带 60 秒超时，所以不会挂起。
+
 #### 6.6.1 步骤的登记与输入键（E-07，`R/eng_steps*.R`）
 
 每个步骤登记：名字、依赖的步骤、读配方的哪些字段（`fields`，路径相对数据集，`.` 是整个数据集；`except` 扣掉的路径）、版本号、常量参数。**输入键**是这些东西的哈希（`rlang::hash()` 的前 24 个十六进制字符，96 位）：字段的取值（键按字节序排序）、依赖步骤的键、步骤名、版本号、参数、以及从配方之外传入的一个值（`groupstats` 用列内容的哈希）。没有登记的字段改了，任何键都不变。键不含数据集的 `id`，所以两个数据集用同样的源和同样的设置时共用缓存。键的哈希值在 Windows 和 WSL 下相同（测试里钉死了一个值；这个值变了，所有缓存作废，要改的是步骤的版本号）。
@@ -948,11 +957,11 @@ cnxAssemble(path, fragments,
 | `ingest` | — | `source` | 适配器版本 `ENG_ADAPTER_VERSION` |
 | `expression` | — | `source`、`expression.assay`、`expression.layer` | 块大小、CNX 版本 |
 | `groupstats:<列>` | `ingest`、`expression` | —（列内容的哈希由外部传入） | — |
+| `attach` | — | `attachments`；导入 marker 时还有 `analyses.markers` 的文件 | — |
 | `analysis:percent_mt_ribo` | `expression` | `organism`、`expression.nomenclature` | — |
 | `analysis:most_expressed` | `ingest`、`expression` | `meta.main_group` | 前几名的个数（100） |
-| `analysis:markers` | `expression` | `analyses.markers`、`meta.groups`、`organism` | — |
-| `analysis:pathways` | `analysis:markers` | `analyses.pathways`、`organism` | — |
-| `attach` | — | `attachments` | — |
+| `analysis:markers` | `ingest`、`expression` | `analyses.markers`、`meta.groups`、`organism` | 方法名 `cerebro_seurat` 与 Seurat 的参数 |
+| `analysis:pathways` | `analysis:markers`（计算 marker 时），否则 `attach`（导入时） | `analyses.markers`、`analyses.pathways`、`organism` | 九个 Enrichr 库、校正 p 阈值 0.05、每库最多 100 条 |
 | `assemble` | 本数据集除 `probe` 外的全部步骤 | `.`（去掉 `acknowledged`） | — |
 | `package` | 各数据集的 `assemble` | `output`（去掉 `output.dir`） | — |
 
