@@ -46,6 +46,8 @@ describe("the direction of imports", () => {
     for (const [mod, allowed] of Object.entries<string[]>(MODULE_DEPS)) {
       for (const other of Object.keys(MODULE_DEPS)) {
         if (other === mod) continue;
+        // the main-thread files of the store may import only the types of protocol (test/store.test.ts)
+        if (mod === "store" && other === "protocol") continue;
         const code = `import { x } from "@cnx/${other}";\nexport const y = x;\n`;
         const ids = await rulesFor(code, `src/${mod}/a.ts`);
         const flagged = ids.includes("no-restricted-imports");

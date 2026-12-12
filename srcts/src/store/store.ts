@@ -1,0 +1,150 @@
+// `store.get(task)`: the answer for a resource, as a promise. The first call
+// starts the work in a worker; a call for the same resource while it runs gets
+// the same promise; a call after it is done gets the kept answer until the
+// cache has dropped it. A failure is not kept, so the next call tries again.
+import { ByteCache } from "./cache";
+import { abortError, defaultPoolSize, WorkerPool } from "./pool";
+import { taskKey } from "./types";
+import type { AnswerOf, Task, WorkerLike } from "./types";
+
+export interface StoreOptions {
+  /** Makes one worker (a module worker running `store-worker.js` in the page). */
+  createWorker: () => WorkerLike;
+  /** Number of workers; default from `cores` as spec 8.5 says. */
+  workers?: number;
+  /** Logical cores of the machine, for the default number of workers. */
+  cores?: number;
+  /** Bytes of answers to keep. */
+  maxBytes: number;
+  maxInFlight?: number;
+}
+
+export interface GetOptions {
+  signal?: AbortSignal;
+}
+
+export interface StoreStats {
+  /** Answers kept and their bytes. */
+  entries: number;
+  bytes: number;
+  /** Tasks sent to a worker. */
+  started: number;
+  /** Calls answered from the cache or from a task already running. */
+  shared: number;
+  evictions: number;
+}
+
+interface InFlight {
+  promise: Promise<unknown>;
+  waiters: number;
+  cancel: () => void;
+  forget: () => void;
+}
+
+export interface Store {
+  get<T extends Task>(task: T, options?: GetOptions): Promise<AnswerOf<T>>;
+  stats(): StoreStats;
+  /** Drops every kept answer. */
+  clear(): void;
+  close(): void;
+}
+
+export function createStore(options: StoreOptions): Store {
+  const pool = new WorkerPool({
+    create: options.createWorker,
+    size: options.workers ?? defaultPoolSize(options.cores ?? 2),
+    ...(options.maxInFlight === undefined ? {} : { maxInFlight: options.maxInFlight }),
+  });
+  const cache = new ByteCache<unknown>(options.maxBytes);
+  const flying = new Map<string, InFlight>();
+  let started = 0;
+  let shared = 0;
+
+  function start(key: string, task: Task): InFlight {
+    started++;
+    const affinity = task.kind === "gene" ? task.url : undefined;
+    const run = pool.run(task, affinity);
+    // `entry` may have been replaced under the same key by a later call, once
+    // every waiter of this one had gone; it must then leave the new one alone
+    const forget = () => {
+      if (flying.get(key) === entry) flying.delete(key);
+    };
+    const entry: InFlight = {
+      waiters: 0,
+      cancel: run.cancel,
+      forget,
+      promise: run.promise.then(
+        ({ result, bytes }) => {
+          forget();
+          cache.set(key, result, bytes);
+          return result;
+        },
+        (e: unknown) => {
+          forget();
+          throw e;
+        },
+      ),
+    };
+    // a task nobody waits for any more is cancelled; the rejection is expected
+    entry.promise.catch(() => undefined);
+    flying.set(key, entry);
+    return entry;
+  }
+
+  function get<T extends Task>(task: T, opts: GetOptions = {}): Promise<AnswerOf<T>> {
+    const signal = opts.signal;
+    if (signal?.aborted === true) return Promise.reject(abortError());
+    const key = taskKey(task);
+    if (cache.has(key)) {
+      shared++;
+      return Promise.resolve(cache.get(key) as AnswerOf<T>);
+    }
+    let entry = flying.get(key);
+    if (entry === undefined) entry = start(key, task);
+    else shared++;
+    const mine = entry;
+    mine.waiters++;
+    if (signal === undefined) return mine.promise as Promise<AnswerOf<T>>;
+    return new Promise<AnswerOf<T>>((resolve, reject) => {
+      let settled = false;
+      const onAbort = () => {
+        if (settled) return;
+        settled = true;
+        mine.waiters--;
+        if (mine.waiters === 0) {
+          mine.forget();
+          mine.cancel();
+        }
+        reject(abortError());
+      };
+      signal.addEventListener("abort", onAbort, { once: true });
+      mine.promise.then(
+        (v) => {
+          if (settled) return;
+          settled = true;
+          signal.removeEventListener("abort", onAbort);
+          resolve(v as AnswerOf<T>);
+        },
+        (e: unknown) => {
+          if (settled) return;
+          settled = true;
+          signal.removeEventListener("abort", onAbort);
+          reject(e);
+        },
+      );
+    });
+  }
+
+  return {
+    get,
+    stats: () => ({
+      entries: cache.size,
+      bytes: cache.bytes,
+      started,
+      shared,
+      evictions: cache.evictions,
+    }),
+    clear: () => cache.clear(),
+    close: () => pool.close(),
+  };
+}

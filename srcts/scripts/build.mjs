@@ -18,6 +18,7 @@ export async function buildAll(outdir = DEFAULT_OUT) {
     entryPoints: {
       viewer: "src/pages/viewer.ts",
       builder: "src/builder/index.ts",
+      "store-worker": "src/store/worker.ts",
     },
     outdir,
     bundle: true,

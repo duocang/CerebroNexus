@@ -6,3 +6,7 @@ tests/testthat/fixtures/anndata/*.zarr/** -text
 
 # The protocol sample is compared byte by byte (and its manifest hash is its fingerprint): never rewrite line endings.
 tests/protocol-samples/** -text
+
+# The front end checks its build products byte by byte against what the sources build: never rewrite their line endings.
+inst/web/dist/** -text
+srcts/src/protocol/manifest.gen.ts text eol=lf
