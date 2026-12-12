@@ -873,6 +873,28 @@ cnxAssemble(path, fragments,
 
 与旧 Builder 的差异（只列出，不兼容）：整数型数值列不再是分组候选（旧版可把取值少的整数列当分组；CNX 的数值列不能分组）；取值数上限 100 与旧版相同，但"几乎每个细胞一个值"（取值数不少于细胞数）明确排除；`organism` 认不出时不写，而不是写 `other`；PCA 的处理由"默认不勾选"变为配方的 `exclude`。分组判断所需的统计量（每列各 level 的细胞数、有无颜色）全部来自 `ingest` 写进清单的 `counts`、`colors`、`na_level`，超过 256 个 level 的列只有计数没有名字，这类列既不能当分组（超过 100）也不参与质控列的文本数字判断。
 
+#### 6.5.3 问题列表（E-15，`R/eng_issues.R`）
+
+`eng_issues(recipe, staged)` 是纯函数，返回数据框：`code`（`BI-<域><nn>`，稳定）、`level`（`blocking` 或 `warning`）、`dataset`、`field`、`message`、`fact`、`acknowledged`。不读文件、不开数组；配方或暂存清单一变就重算（1,000 列的数据集实测约 14 毫秒，验收为 50 毫秒内）。
+
+`staged` 按数据集 id 给出暂存里已知的东西，每项可省：
+
+| 项 | 内容 |
+|---|---|
+| `source` | `{state, detail}`；`state` 取 `ok`、`unknown_format`（S01）、`missing`、`directory`、`unreadable`（S02）、`empty`、`truncated`（S03）、`missing_package`（S04，`detail` 是包名）、`not_single_object`（S05）、`changed`（S06，提醒）、`moved`（S07）。`eng_source_state(source, read_before)` 只看文件系统给出其中能判断的几种（不存在、目录、空、不可读、身份变了；读过的文件不见了是 `moved`）。源有阻塞状态时，该数据集不再做别的检查 |
+| `manifest`、`layers`、`features` | `ingest` 片段的清单、探测的层、基因名；没有时只做与它们无关的检查。默认值（6.5.2）由它们现算，配方里没写的字段按默认值判断；配方 `meta.exclude`、`projections.exclude` 里的列和投影不参与默认值 |
+| `cells`、`expression`、`counts` | 细胞名缺失/重复的个数（C01）；矩阵里非有限值、重复和空的基因名的个数（C05）；没有整数计数层时为 `FALSE`（A10，勾选了线粒体核糖体比例时） |
+| `files` | 按路径给导入 marker 的表：`columns`、`levels`（多 level 来源的 level 列的取值），用于 K14、K19 |
+| `problems` | 各步骤在内容里发现的问题：`{code, field, message, fact, content?}`。空间 section、免疫、HLA、Trekker、附加表、图片、marker 表、分析失败（P02、P11、P13、P14、P20、I02、I03、I20、T12、A11、K10 至 K12、X03、X04）由这里带入 |
+
+规则：
+- 一个内容类别被 `content.exclude` 列出时，属于该类别的问题（P*、I*、T12 带的 `content`）不出现——"不带入"是清单里给出的出路。
+- 提醒（`warning`）在配方 `acknowledged` 里有同编号且同 `fact` 的条目时 `acknowledged` 为真；`fact` 变了就不再匹配，问题重新出现。阻塞问题永远不算已确认。
+- 配方内部能判断的：S08（名字为空或与前面的重名）、S09、M03、M05（被引用的列被排除、不在文件里、不是分组候选，或主分组不在分组里）、M06、M07、J04 至 J06、P12、P15、A10（pathways 要有 marker；percent_mt_ribo 要有整数计数层；物种须为 hg 或 mm）、K13 至 K19。
+- 质控列（nUMI、nGene）缺失是提醒 C09（6.5.1）；物种识别不出是 C07，勾选了依赖物种的分析（`percent_mt_ribo`、`pathways`）时升为阻塞 C06。
+- 清单里标为"说明""删除"的条目（M11、M12、M13、M14、J07、P16、P17、I21、I22、T10、T11、A12、X05、C08）不进问题列表。
+- 级别表在 `ENG_ISSUE_LEVELS`，不在表里的编号是调用方的错（`eng_bad_plan`）。
+
 ### 6.6 步骤、缓存与复用
 
 每个数据集的构建是下面这些步骤。每一步的结果是若干 CNX 资源，放在缓存里，以这一步的**输入键**命名。

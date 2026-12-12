@@ -293,3 +293,37 @@ test_that("defaults of an ingested h5ad match what the file holds", {
   # it reads the manifest only: no array is opened
   expect_false(is.null(d$blocked))
 })
+
+test_that("what the recipe leaves out is not chosen as a default", {
+  m <- mf(
+    list(
+      cat_col("seurat_clusters", as.character(0:3)),
+      cat_col("sample", c("a", "b")),
+      cat_col("Phase", c("G1", "S")),
+      num_col("nCount_RNA"),
+      num_col("nCount_other")
+    ),
+    projections = list(proj("pca"), proj("umap"))
+  )
+  d <- eng_default_dataset(
+    m,
+    exclude_meta = c("seurat_clusters", "Phase", "nCount_RNA"),
+    exclude_projections = "umap"
+  )
+  expect_identical(unlist(d$meta$groups), "sample")
+  expect_identical(d$meta$main_group, "sample")
+  expect_null(d$meta$roles$cell_cycle)
+  expect_identical(d$meta$roles$nUMI, "nCount_other")
+  expect_identical(d$projections, list(default = "pca"))
+})
+
+test_that("groups the user chose make their first the main group", {
+  defaults <- list(meta = list(groups = list("a"), main_group = "a"))
+  got <- eng_fill_defaults(list(meta = list(groups = list("b", "c"))), defaults)
+  expect_identical(got$meta$main_group, "b")
+  got <- eng_fill_defaults(
+    list(meta = list(groups = list("b"), main_group = "b")),
+    defaults
+  )
+  expect_identical(got$meta$main_group, "b")
+})
