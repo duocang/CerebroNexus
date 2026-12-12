@@ -675,6 +675,7 @@ cnxAssemble(path, fragments,
             select = list(meta = , projections = , sections = , tables = , ...),
             rename = list(...), levels = list(...), colors = list(...),
             dataset = list(...), defaults = list(...),
+            groups = list(columns, main_group, cell_cycle), sample_column = NULL,
             link = TRUE, overwrite = FALSE)
 ```
 
@@ -682,6 +683,8 @@ cnxAssemble(path, fragments,
 
 规则：
 
+- `groups`（E-16）：片段名字下的分组列清单（顺序即最终顺序）、主分组和细胞周期列。给了它就以它为准，不看各片段自己的声明，并且**只有分组列保留分组统计**（别的列的统计不进数据集）；列必须存在、必须是分类列，否则 `cnx_bad_assemble`。`sample_column` 同理覆盖片段的声明。引擎的 `assemble` 步骤总是给这两个参数，因为"哪些列是分组"是配方的选择，不是源的。
+- `select$immune`、`select$hla`、`select$trekker`、`select$gene_lists` 除了 `TRUE`、`FALSE`，还可以是**一个片段的序号**（在 `fragments` 里的位置）：多个片段都带同一类内容时（`ingest` 和 `attach` 都有免疫组库）用它选一个；没带的片段被点名是 `cnx_bad_assemble`。**基因列表**例外：几个片段都带时合并成一份（名字不能重复，`cnx_inconsistent`），因为线粒体和核糖体基因表由分析步骤写、源自带的基因列表由 `ingest` 写。
 - `cnxAssemble()` 从各片段里按 `select` 挑资源，重新编号路径，把文件放进新目录（`link = TRUE` 且同一个卷时用硬链接，否则拷贝），写清单，做 manifest 级校验，原子改名，返回指纹。
 - 资源描述里的字节数和 MD5 直接沿用片段里的，**不重新读文件**。
 - 只存在于清单里的内容（显示名、level 的显示名、颜色、默认值、数据集信息）由参数给出，不重写任何数组。
@@ -1000,6 +1003,39 @@ cnxAssemble(path, fragments,
 - 出错的文件以 `eng_bad_attachment` 失败，消息是 `<文件名>: line <行号>: <原因>`（行号能确定时才有：未闭合的引号指向没闭合的那一行，列数与表头不符指向那一行），错误对象带 `file` 和 `line`。
 - 同一类内容在 `ingest` 里已经带了，`attach` 又带一份时（免疫组库、HLA、基因列表），装配（E-16）按 `content.sources` 选一份；片段本身不判断。
 - 配方里**没有**富集表导入：S-19 没有这一项，`enriched_pathways` 只来自源（`ingest`）和 `analysis:pathways`。
+
+#### 6.6.8 `assemble`：配方变成数据集（E-16，`R/eng_steps_assemble.R`、`R/eng_palette.R`）
+
+读本数据集除 `probe` 外的全部片段（`ingest`、`expression`、`groupstats:*`、`attach`、`analysis:*`，按计划的顺序），把配方（先用 6.5.2 的默认值补全）翻译成 `cnxAssemble()` 的参数，写 `dataset.cnx`（片段文件是硬链接）和 `assemble.json`（指纹、用了哪些片段、链接了几个文件、拷贝了几个、用时、`left_out`）。
+
+| 配方 | 参数 |
+|---|---|
+| `meta.exclude` | `select$meta` = 全部列去掉它们；分组列、主分组、样本列被排除，或不是分类列，或不在数据里，步骤以 `eng_bad_recipe` 失败，原因写明 |
+| `meta.rename` | `rename$meta`（只留保留的列）；`defaults` 里用的是改名后的名字 |
+| `meta.groups`、`meta.main_group` | `groups$columns`、`groups$main_group`；`defaults.color_by` 是主分组 |
+| `meta.roles.cell_cycle` | `groups$cell_cycle`：清单里只有一列，取所选里第一个是分组列的，有多列时在 `left_out` 记一条 |
+| `meta.roles.sample` | `sample_column` |
+| `meta.roles.nUMI`、`nGene` | `defaults.metrics.nUMI`、`nGene`；`percent_mt`、`percent_ribo` 两列存在时是 `mito`、`ribo` |
+| `meta.palette`、`meta.colors` | `colors`：`dataset` 不动（保留文件自带的颜色）；其他色板给每个分组列的每个 level（`N/A` 除外）按顺序配色，再用 `meta.colors`（`{列: {level: 颜色}}`，列名是改名前的）覆盖。色板见下 |
+| `projections.exclude`、`default` | `select$projections`、`defaults.projection`（默认投影被排除时失败） |
+| `trajectories.exclude`、`content.exclude` 的 `trajectory` | `select$trajectories`；`trajectories.default` 清单里没有位置，在 `left_out` 记一条 |
+| `spatial.sections`、`content.exclude` 的 `spatial` | `select$sections` |
+| `content.exclude` 的其他类别 | 表的种类（`marker_genes`、`most_expressed_genes`、`enriched_pathways`、`extra_table`/`extra_plot`、`hla_typing`）和 `select$gene_lists`、`immune`、`hla`、`trekker` |
+| `content.sources.immune_repertoire`、`hla_tcr_motifs` | 免疫、HLA 在 `ingest` 和 `attach` 两个片段里都有时，`attachment` 取 `attach` 的，其余取 `ingest` 的（`select$immune`、`select$hla` 给片段序号） |
+| `name`、`organism`、`source` | `dataset`：名字；物种只写 `hg`、`mm`；源只写文件名，不含路径 |
+| `appearance` | `defaults.point_size`、`point_opacity`、`variable_to_compare`、`display`、`immune_tabs` |
+
+**色板**（`eng_palette_colors(id, n)`）：`cerebro`（Viewer 自己的 40 色）、`distinct`（25 个手调的颜色）、`okabe_ito`（8 色）都是"先用它自己的颜色，不够时每多一个 level 取离已选颜色最远的候选"（CIELAB 距离，候选是 sRGB 网格去掉太暗、太亮和灰色的），`hue` 是均匀色相（`grDevices::hcl`）。与旧 Builder 的 `.cerebroExtendPalette()` 同一算法，但这里自成一份，不调用 `inst/`；超过 2,000 个 level 循环使用。颜色在清单里按写入器的规则存成小写。
+
+还没做的，记在 `left_out`（不静默丢）：
+- `spatial.images`、`transform`、`point`、`roi`：要改 section 的图片和预设，`cnxAssemble()` 还没有这个参数，随 B-13 和空间页一起做。
+- `content.exclude` 的 `mean_expression`：分组统计是 Groups 页和 Expression 页读的，排除它们没有意义，记一条说明。
+- `projections.linked`：清单没有位置。
+- **HLA 的分组汇总**（6.6.2 留给本步的那一项）：`ingest` 写 HLA 网络时没有传元数据，所以节点上没有按分组列的汇总；在装配时补要重算网络，需要源里的免疫数据，本步不读它们，留作后续（记入 `open-questions.md`）。
+
+**效果**表（6.6）每一行都有测试（`tests/testthat/test-eng-assemble.R`）：改名、颜色、默认投影、外观只让 `assemble` 与 `package` 的键变；新增分组列多一个 `groupstats:<列>`；勾选 marker 多 `analysis:markers`；换 layer 变 `expression`；源变了全部变；什么都没改什么都不变，再构建时 `assemble` 直接复用，产物逐字节相同。
+
+**硬链接的耗时**见 `docs/rebuild/measure-assemble.md`：同一个卷上每个文件约 1 毫秒（NTFS）和 0.3 毫秒（ext4），跨卷拷贝（WSL ext4 到 `/mnt/c`）每个文件约 85 毫秒。缓存和输出应放在同一个卷上。
 
 #### 6.6.1 步骤的登记与输入键（E-07，`R/eng_steps*.R`）
 

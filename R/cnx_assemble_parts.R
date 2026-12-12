@@ -274,6 +274,9 @@ cnx_asm_expression <- function(asm, select, rename, meta, new_name) {
         if (is.null(hit) || hit$id %in% vapply(stats, function(s) s$id, "")) {
           next # its column was left out, or is there already
         }
+        if (!is.null(asm$group_ids) && !hit$id %in% asm$group_ids) {
+          next # not a grouping column of this data set
+        }
         stats[[length(stats) + 1L]] <- cnx_asm_groupstat(
           asm,
           src$frag,
@@ -498,32 +501,42 @@ cnx_asm_groups <- function(asm, meta) {
   finals <- vapply(meta$entries, function(e) e$name, "")
   # a column's final name, or NULL when it was left out
   final_of <- function(label) {
+    if (is.null(label)) {
+      return(NULL)
+    }
     at <- match(label, labels)
     if (is.na(at)) NULL else finals[[at]]
   }
   cols <- character()
   main <- NULL
   cycle <- NULL
-  for (f in asm$frags) {
-    g <- f$m$groups
-    for (label in unlist(g$columns)) {
-      final <- final_of(label)
-      if (!is.null(final) && !(final %in% cols)) {
-        cols <- c(cols, final)
+  if (!is.null(asm$groups)) {
+    cols <- vapply(asm$groups$columns, final_of, "")
+    main <- final_of(asm$groups$main_group)
+    cycle <- final_of(asm$groups$cell_cycle)
+  } else {
+    for (f in asm$frags) {
+      g <- f$m$groups
+      for (label in unlist(g$columns)) {
+        final <- final_of(label)
+        if (!is.null(final) && !(final %in% cols)) {
+          cols <- c(cols, final)
+        }
       }
-    }
-    if (is.null(main) && !is.null(g$main_group)) {
-      main <- final_of(g$main_group)
-    }
-    if (is.null(cycle) && !is.null(g$cell_cycle)) {
-      cycle <- final_of(g$cell_cycle)
+      if (is.null(main) && !is.null(g$main_group)) {
+        main <- final_of(g$main_group)
+      }
+      if (is.null(cycle) && !is.null(g$cell_cycle)) {
+        cycle <- final_of(g$cell_cycle)
+      }
     }
   }
   groups <- list(columns = cols)
   groups["main_group"] <- list(if (!is.null(main) && main %in% cols) main)
   groups["cell_cycle"] <- list(if (!is.null(cycle) && cycle %in% cols) cycle)
   st$parts$groups <- groups
-  col <- cnx_asm_first(asm, function(f) f$m[["sample_column"]], "sample_column")
+  col <- asm$sample_column %||%
+    cnx_asm_first(asm, function(f) f$m[["sample_column"]], "sample_column")
   if (!is.null(col)) {
     st$parts$sample_column <- final_of(col)
   }
@@ -536,5 +549,66 @@ cnx_asm_groups <- function(asm, meta) {
       }
     }
   }
+  invisible(NULL)
+}
+
+# What `groups` says about the grouping columns, checked.
+cnx_asm_check_groups <- function(groups) {
+  if (is.null(groups)) {
+    return(NULL)
+  }
+  bad <- function(msg) cnx_abort(msg, class = "cnx_bad_assemble")
+  if (
+    !is.list(groups) ||
+      !all(names(groups) %in% c("columns", "main_group", "cell_cycle"))
+  ) {
+    bad("`groups` must be list(columns, main_group, cell_cycle)")
+  }
+  cols <- unlist(groups$columns)
+  if (
+    !is.null(cols) &&
+      (!is.character(cols) || anyNA(cols) || anyDuplicated(cols))
+  ) {
+    bad("`groups$columns` must be column names, each once")
+  }
+  for (what in c("main_group", "cell_cycle")) {
+    v <- groups[[what]]
+    if (!is.null(v) && (!is.character(v) || length(v) != 1L || !v %in% cols)) {
+      bad(sprintf("`groups$%s` must be one of `groups$columns`", what))
+    }
+  }
+  groups$columns <- cols
+  groups
+}
+
+# With `groups`: the new ids of the grouping columns, and a complaint about
+# a column that is not there or is not categorical.
+cnx_asm_set_group_ids <- function(asm, meta) {
+  g <- asm$groups
+  if (is.null(g)) {
+    return(invisible(NULL))
+  }
+  labels <- vapply(meta$items, function(i) i$label, "")
+  kinds <- vapply(meta$items, function(i) i$entry$kind, "")
+  at <- match(g$columns, labels)
+  if (anyNA(at)) {
+    cnx_abort(
+      sprintf(
+        "`groups`: no metadata column %s",
+        deparse(g$columns[[which(is.na(at))[[1L]]]])
+      ),
+      class = "cnx_bad_assemble"
+    )
+  }
+  if (any(kinds[at] != "categorical")) {
+    cnx_abort(
+      sprintf(
+        "`groups`: column %s is not categorical",
+        deparse(g$columns[[which(kinds[at] != "categorical")[[1L]]]])
+      ),
+      class = "cnx_bad_assemble"
+    )
+  }
+  asm$group_ids <- vapply(at, function(i) meta$entries[[i]]$id, "")
   invisible(NULL)
 }

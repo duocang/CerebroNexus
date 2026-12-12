@@ -36,6 +36,13 @@
 #' @param colors A named list by metadata column: colours by level name.
 #' @param dataset Arguments of the writer's `dataset()` method, as a list.
 #' @param defaults Arguments of the writer's `set_defaults()` method, as a list.
+#' @param groups What the data set says about its grouping columns, by the
+#'   names in the fragments: `list(columns, main_group, cell_cycle)`. Without
+#'   it the fragments' own declarations are used. With it, these are the
+#'   grouping columns, in this order, and the group statistics of any other
+#'   column are left out.
+#' @param sample_column The column that says which sample a cell is from, by
+#'   its name in the fragments; without it a fragment's own is used.
 #' @param link Use hard links where the target is on the same volume; copy
 #'   when it is not (or when `FALSE`).
 #' @param overwrite Replace an existing data set at `path`.
@@ -51,6 +58,8 @@ cnxAssemble <- function(
   colors = NULL,
   dataset = NULL,
   defaults = NULL,
+  groups = NULL,
+  sample_column = NULL,
   link = TRUE,
   overwrite = FALSE
 ) {
@@ -86,6 +95,8 @@ cnxAssemble <- function(
   st <- cnx_new_state(path, frags[[1L]]$m[["n_cells"]], overwrite, FALSE)
   cnx_guard(st, "cnxAssemble()", {
     asm <- cnx_asm_new(st, frags, link)
+    asm$groups <- cnx_asm_check_groups(groups)
+    asm$sample_column <- sample_column
     cnx_asm_run(asm, select, rename, levels, colors)
     if (!is.null(dataset)) {
       do.call(cnx_w_dataset(st), as.list(dataset))
@@ -453,14 +464,22 @@ cnx_asm_run <- function(asm, select, rename, levels, colors) {
   levels <- cnx_asm_check_arg_by_column(levels, "levels")
   colors <- cnx_asm_check_arg_by_column(colors, "colors")
   for (k in CNX_ASM_SWITCHES) {
+    v <- select[[k]]
     if (
-      !is.null(select[[k]]) &&
-        !(is.logical(select[[k]]) &&
-          length(select[[k]]) == 1L &&
-          !is.na(select[[k]]))
+      !is.null(v) &&
+        !(is.logical(v) && length(v) == 1L && !is.na(v)) &&
+        !(is.numeric(v) &&
+          length(v) == 1L &&
+          !is.na(v) &&
+          v >= 1 &&
+          v <= length(asm$frags) &&
+          v == round(v))
     ) {
       cnx_abort(
-        sprintf("`select$%s` must be TRUE or FALSE", k),
+        sprintf(
+          "`select$%s` must be TRUE or FALSE, or the number of the one fragment that brings it",
+          k
+        ),
         class = "cnx_bad_assemble"
       )
     }
@@ -476,6 +495,7 @@ cnx_asm_run <- function(asm, select, rename, levels, colors) {
   meta <- cnx_asm_meta(asm, select, rename, levels, colors)
   st$parts$meta <- meta$entries
   cnx_asm_check_recoded(levels, colors, meta)
+  cnx_asm_set_group_ids(asm, meta)
 
   proj <- cnx_asm_items(asm, "projections", "projections", select)
   st$parts$projections <- lapply(seq_along(proj), function(i) {
@@ -613,12 +633,27 @@ cnx_asm_unique <- function(entries, what) {
   invisible(NULL)
 }
 
-# Immune, HLA, Trekker, gene lists: one fragment at most brings each; their
-# files keep their paths.
+# Immune, HLA, Trekker, gene lists: their files keep their paths. One fragment
+# at most brings each, unless `select` names the one to take (the number of the
+# fragment); gene lists of several fragments are put together, and a name may
+# be in one of them only.
 cnx_asm_single <- function(asm, key, select) {
   from <- Filter(function(f) !is.null(f$m[[key]]), asm$frags)
-  if (isFALSE(select[[key]]) || !length(from)) {
+  pick <- select[[key]]
+  if (isFALSE(pick) || (!length(from) && !is.numeric(pick))) {
     return(NULL)
+  }
+  if (is.numeric(pick)) {
+    from <- Filter(function(f) f$index == pick, from)
+    if (!length(from)) {
+      cnx_abort(
+        sprintf("fragment %d has no %s", pick, key),
+        class = "cnx_bad_assemble"
+      )
+    }
+  }
+  if (length(from) > 1L && key == "gene_lists") {
+    return(cnx_asm_merge_gene_lists(asm, from))
   }
   if (length(from) > 1L) {
     cnx_abort(
@@ -632,6 +667,28 @@ cnx_asm_single <- function(asm, key, select) {
   }
   f <- from[[1L]]
   cnx_asm_rewrite(asm, f, f$m[[key]], identity)
+}
+
+cnx_asm_merge_gene_lists <- function(asm, from) {
+  lists <- list()
+  for (f in from) {
+    res <- f$m$gene_lists
+    one <- cnx_read_json(file.path(f$dir, res$path), res$codec %||% "none")
+    twice <- intersect(names(lists), names(one))
+    if (length(twice)) {
+      cnx_abort(
+        sprintf(
+          "the gene list %s is in fragment %d and in an earlier one",
+          deparse(twice[[1L]]),
+          f$index
+        ),
+        class = "cnx_inconsistent"
+      )
+    }
+    lists <- c(lists, one)
+  }
+  lists <- lapply(lists, function(v) I(as.character(unlist(v))))
+  cnx_write_json(asm$st$tmp, "gene_lists.json", lists)
 }
 
 # -- metadata ----------------------------------------------------------------

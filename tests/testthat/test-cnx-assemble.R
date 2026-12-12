@@ -531,3 +531,128 @@ test_that("the sample column is written once and must be a category", {
   m <- cnx_read_json(file.path(dir, "d.cnx", "manifest.json"))
   expect_identical(m$sample_column, "sample")
 })
+
+test_that("`groups` says which columns are the groups, and only they keep statistics", {
+  d <- asm_data()
+  dir <- asm_dir()
+  frags <- asm_fragments(dir, d)
+  made <- file.path(dir, "g.cnx")
+  asm_assemble(
+    made,
+    frags,
+    groups = list(
+      columns = c("cell_type", "cluster"),
+      main_group = "cell_type",
+      cell_cycle = "cluster"
+    ),
+    sample_column = "cluster"
+  )
+  m <- cnx_read_json(file.path(made, "manifest.json"))
+  expect_identical(unlist(m$groups$columns), c("cell_type", "cluster"))
+  expect_identical(m$groups$main_group, "cell_type")
+  expect_identical(m$groups$cell_cycle, "cluster")
+  expect_identical(m$sample_column, "cluster")
+  # the columns stay, the statistics of the third group do not
+  expect_identical(length(m$meta), 4L)
+  expect_identical(length(m$expression[[1]]$groupstats), 2L)
+  expect_true(validateCerebro(made, "full")$ok)
+
+  # a rename follows
+  renamed <- file.path(dir, "r.cnx")
+  asm_assemble(
+    renamed,
+    frags,
+    rename = list(meta = c(cluster = "Cluster")),
+    groups = list(columns = "cluster", main_group = "cluster")
+  )
+  m <- cnx_read_json(file.path(renamed, "manifest.json"))
+  expect_identical(unlist(m$groups$columns), "Cluster")
+  expect_identical(m$groups$main_group, "Cluster")
+})
+
+test_that("`groups` and `sample_column` are checked", {
+  d <- asm_data()
+  dir <- asm_dir()
+  frags <- asm_fragments(dir, d)
+  made <- file.path(dir, "bad.cnx")
+  expect_error(
+    asm_assemble(made, frags, groups = list(columns = "ghost")),
+    class = "cnx_bad_assemble"
+  )
+  expect_error(
+    asm_assemble(made, frags, groups = list(columns = "nUMI")),
+    class = "cnx_bad_assemble"
+  )
+  expect_error(
+    asm_assemble(
+      made,
+      frags,
+      groups = list(columns = "cluster", main_group = "sample")
+    ),
+    class = "cnx_bad_assemble"
+  )
+  expect_error(
+    asm_assemble(made, frags, groups = list(colums = "cluster")),
+    class = "cnx_bad_assemble"
+  )
+  expect_error(
+    asm_assemble(made, frags, groups = list(columns = c("cluster", "cluster"))),
+    class = "cnx_bad_assemble"
+  )
+  expect_false(file.exists(made))
+})
+
+test_that("gene lists of several fragments are put together, and a name only once", {
+  d <- asm_data()
+  dir <- asm_dir()
+  one <- function(name, lists) {
+    path <- file.path(dir, name)
+    w <- cnxWriter(path, d$cells, fragment = TRUE)
+    if (name == "a.frag") {
+      w$add_meta("cluster", d$cluster, group = TRUE)
+    }
+    w$add_gene_lists(lists)
+    w$finalize()
+    path
+  }
+  a <- one("a.frag", list(mito = c("MT-A", "MT-B")))
+  b <- one("b.frag", list(ribo = c("RPL1", "RPS2")))
+  made <- file.path(dir, "gl.cnx")
+  cnxAssemble(made, c(a, b), dataset = list(name = "x"))
+  m <- cnx_read_json(file.path(made, "manifest.json"))
+  lists <- cnx_read_json(file.path(made, m$gene_lists$path))
+  expect_identical(names(lists), c("mito", "ribo"))
+  expect_identical(unlist(lists$ribo), c("RPL1", "RPS2"))
+  expect_true(validateCerebro(made, "full")$ok)
+  # the same bytes twice
+  again <- file.path(dir, "gl2.cnx")
+  cnxAssemble(again, c(a, b), dataset = list(name = "x"))
+  expect_identical(
+    asm_without_build(asm_files(made)),
+    asm_without_build(asm_files(again))
+  )
+
+  c2 <- one("c.frag", list(mito = "MT-C"))
+  expect_error(
+    cnxAssemble(file.path(dir, "clash.cnx"), c(a, c2)),
+    class = "cnx_inconsistent"
+  )
+})
+
+test_that("`select` can name the fragment that brings the immune data", {
+  d <- asm_data()
+  dir <- asm_dir()
+  frags <- asm_fragments(dir, d)
+  expect_error(
+    asm_assemble(file.path(dir, "x.cnx"), frags, select = list(immune = 9)),
+    class = "cnx_bad_assemble"
+  )
+  expect_error(
+    asm_assemble(file.path(dir, "y.cnx"), frags, select = list(immune = 2)),
+    class = "cnx_bad_assemble"
+  )
+  expect_error(
+    asm_assemble(file.path(dir, "z.cnx"), frags, select = list(immune = "1")),
+    class = "cnx_bad_assemble"
+  )
+})
