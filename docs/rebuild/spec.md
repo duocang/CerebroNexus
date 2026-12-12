@@ -1182,6 +1182,17 @@ cnxAssemble(path, fragments,
 
 Linux 上 `auth/` 是 0700，两个文件是 0600；Windows 不另外处理。发布到同一位置时，先看那里已有的登录文件：库能用旁边的口令打开，用户名集合相同，每个密码都用 `scrypt::verifyPassword()` 验证通过，才原样沿用（库、口令、库里的日志都不变）；否则新建库并重新生成口令。比较只看文件本身，不另存密码的摘要。账户的顺序和配方的其他选项都不改变"沿用"的结论。`eng_validate_app()` 在 `config.json` 要求登录而文件缺失时拒绝发布，也拒绝没要求登录却带着 `auth/` 的目录。
 
+#### 6.7.3 构建报告（E-25，`R/eng_report.R`）
+
+`buildCerebro()` 的返回值多一项 `report`，是一份可以转成 JSON 的列表（`eng_report_json()`，Builder 的"复制报告"取它）；有缓存目录时同一份还写在 `<缓存>/reports/<输出位置的哈希>.json`（原子改名；这是缓存里的东西，不在 App 目录里）。内容：
+
+- `schema_version`（1；读到别的版本是 `eng_bad_report`）、`package_version`、`kind`（`datasets`、`app`、`app+login`）、`identity`（各数据集指纹和 `kind` 的哈希：同样的输入得到同样的值）；
+- `datasets[]`：`id`、`name`、`fingerprint`、`n_cells`、`expression[]`（每个特征空间的 `name`、`n_genes`）、`files`、`bytes`（数据集目录里的文件个数和字节数）、`steps[]`（`step`、`key`、`reused`、`seconds`）。`seconds` 是那个结果当初运行用的时间，写在 `step.json` 里；命中缓存的步骤给的是当初的时间，`reused` 为真，所以不要把它加起来当这次的耗时；
+- `output_members[]`：App 目录里不在数据集目录之内的相对路径（`app.R`、`config.json`、`auth/…`、`viewer-auth.env`、`datasets/<名字>.cnx`）；
+- `warnings[]`：配方的提醒级别问题（`code`、`dataset`、`field`、`message`、`acknowledged`）。`message` 里的绝对路径换成 `<path>`；`fact` 不进报告。
+
+报告里没有绝对路径、主机名、用户名、进程号、源文件路径，也没有任何密码或口令。这条是检查出来的，不是约定：`eng_report_leaks()` 列出报告里长得像绝对路径的字符串、本机的主机名和用户名、名字里带 `password`、`passphrase`、`secret`、`token` 的键，测试断言它是空的（`todo` 里"不含绝对路径之外的机器信息"按更严的一边取：绝对路径也不给）。被删掉的旧字段见 `features/builder-output.md` 第 4 节。
+
 ### 6.8 源适配器
 
 引擎通过一个统一的接口读源数据，**不再把所有输入转成 Seurat 对象，也不再拷快照**。
