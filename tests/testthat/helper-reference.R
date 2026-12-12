@@ -74,8 +74,9 @@ ref_expect_column <- function(x, ref, info = "", tolerance = 1e-9) {
   numeric_ref <- ref$type %in% c("numeric", "integer", "logical")
   if (numeric_ref) {
     # a truth value is a column with the levels False and True
-    if (is.factor(x) && all(levels(x) %in% c("False", "True"))) {
-      x <- as.numeric(as.character(x) == "True")
+    # (Python spells the levels False and True, R spells them FALSE and TRUE)
+    if (is.factor(x) && all(toupper(levels(x)) %in% c("FALSE", "TRUE"))) {
+      x <- as.numeric(toupper(as.character(x)) == "TRUE")
     }
     got <- ref_num_sig(x)
     for (key in c("n", "n_na", "min", "max", "sum", "abs_sum", "wsum")) {
