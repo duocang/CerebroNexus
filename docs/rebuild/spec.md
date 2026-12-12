@@ -1191,7 +1191,7 @@ Linux 上 `auth/` 是 0700，两个文件是 0600；Windows 不另外处理。�
 - `output_members[]`：App 目录里不在数据集目录之内的相对路径（`app.R`、`config.json`、`auth/…`、`viewer-auth.env`、`datasets/<名字>.cnx`）；
 - `warnings[]`：配方的提醒级别问题（`code`、`dataset`、`field`、`message`、`acknowledged`）。`message` 里的绝对路径换成 `<path>`；`fact` 不进报告。
 
-报告里没有绝对路径、主机名、用户名、进程号、源文件路径，也没有任何密码或口令。这条是检查出来的，不是约定：`eng_report_leaks()` 列出报告里长得像绝对路径的字符串、本机的主机名和用户名、名字里带 `password`、`passphrase`、`secret`、`token` 的键，测试断言它是空的（`todo` 里"不含绝对路径之外的机器信息"按更严的一边取：绝对路径也不给）。被删掉的旧字段见 `features/builder-output.md` 第 4 节。
+报告里没有绝对路径、主机名、用户名、进程号、源文件路径，也没有任何密码或口令。这条是检查出来的，不是约定：`eng_report_leaks()` 列出报告里长得像绝对路径的字符串、本机的主机名和用户名、名字里带 `password`、`passphrase`、`secret`、`credential` 的键，测试断言它是空的（`todo` 里"不含绝对路径之外的机器信息"按更严的一边取：绝对路径也不给）。被删掉的旧字段见 `features/builder-output.md` 第 4 节。
 
 ### 6.8 源适配器
 

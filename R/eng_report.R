@@ -136,7 +136,7 @@ eng_report_leaks <- function(report) {
       keys <- names(x)
       if (!is.null(keys)) {
         bad <- grepl(
-          "password|passphrase|secret|token",
+          "password|passphrase|secret|credential",
           keys,
           ignore.case = TRUE
         )
