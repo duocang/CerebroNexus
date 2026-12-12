@@ -143,7 +143,10 @@ eng_export_transforms <- function(transforms) {
 
 #' The recipe of an export, and the build of it
 #'
-#' @param object A Seurat or SingleCellExperiment object.
+#' @param object A Seurat or SingleCellExperiment object, or the path of a file
+#'   the engine reads.
+#' @param lenient The name, the organism and the groups may be left out: the
+#'   engine's defaults take over. Always so for a file.
 #' @param file The `.cnx` directory to write.
 #' @param ... The choices of the export (see `exportFromSeurat()`).
 #' @return The path of the data set, invisibly.
@@ -168,23 +171,37 @@ eng_export_build <- function(
   spatial_coordinate_transforms = NULL,
   spatial_reductions = NULL,
   spatial_split_by = NULL,
-  verbose = FALSE
+  verbose = FALSE,
+  lenient = FALSE
 ) {
   target <- eng_export_target(file)
-  name <- eng_export_text(experiment_name, "experiment_name")
+  from_file <- is.character(object) && length(object) == 1L
+  lenient <- lenient || from_file
+  name <- eng_export_text(experiment_name, "experiment_name", lenient)
   if (
-    !is.character(organism) ||
-      length(organism) != 1L ||
-      !organism %in% c("hg", "mm", "other")
+    !(is.null(organism) && lenient) &&
+      (!is.character(organism) ||
+        length(organism) != 1L ||
+        !organism %in% c("hg", "mm", "other"))
   ) {
     eng_abort(
       "`organism` must be \"hg\", \"mm\" or \"other\"",
       class = "eng_bad_args"
     )
   }
-  source <- eng_object_register(object)
-  on.exit(eng_object_release(source$id), add = TRUE)
-  src <- eng_source(object)
+  if (from_file) {
+    src <- eng_source(object)
+    source <- list(
+      kind = "file",
+      path = normalizePath(object, winslash = "/"),
+      format = src$format(),
+      identity = eng_identity(object)
+    )
+  } else {
+    source <- eng_object_register(object)
+    on.exit(eng_object_release(source$id), add = TRUE)
+    src <- eng_source(object)
+  }
   columns <- names(src$meta())
   groups <- as.character(groups)
   # the usual names of the two counts are only asked for when they exist
@@ -204,7 +221,7 @@ eng_export_build <- function(
       class = "eng_bad_args"
     )
   }
-  if (!length(groups)) {
+  if (!length(groups) && !lenient) {
     eng_abort("`groups` needs at least one column", class = "eng_bad_args")
   }
   if (!is.null(main_group) && !main_group %in% groups) {
@@ -215,7 +232,11 @@ eng_export_build <- function(
     roles$cell_cycle <- as.list(as.character(cell_cycle))
   }
   roles <- roles[!vapply(roles, is.null, NA)]
-  meta <- list(groups = as.list(groups), main_group = main_group, roles = roles)
+  meta <- list(
+    groups = if (length(groups)) as.list(groups),
+    main_group = main_group,
+    roles = roles
+  )
   if (!isTRUE(add_all_meta_data)) {
     meta$exclude <- as.list(eng_export_exclude(
       columns,
@@ -257,4 +278,40 @@ eng_export_build <- function(
     }
   }
   invisible(built$datasets[[1L]]$path)
+}
+
+# The organism as the recipe names it: the long names of the old functions
+# ("Human", "Mouse") are taken too. `NULL` is left to the engine.
+eng_export_organism <- function(organism) {
+  if (is.null(organism)) {
+    return(NULL)
+  }
+  if (!is.character(organism) || length(organism) != 1L || is.na(organism)) {
+    eng_abort("`organism` must be one text", class = "eng_bad_args")
+  }
+  switch(
+    tolower(organism),
+    human = "hg",
+    mouse = "mm",
+    organism
+  )
+}
+
+# What a convert function was given as its source: an object of the class, or
+# the path of one file. Anything else is a bad call.
+eng_export_input <- function(x, what, class) {
+  if (inherits(x, class)) {
+    return(x)
+  }
+  if (is.character(x) && length(x) == 1L && !is.na(x) && file.exists(x)) {
+    return(x)
+  }
+  eng_abort(
+    sprintf(
+      "`%s` must be a %s object or the path of an existing file",
+      what,
+      class
+    ),
+    class = "eng_bad_args"
+  )
 }

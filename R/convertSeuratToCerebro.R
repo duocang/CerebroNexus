@@ -299,357 +299,78 @@
   return(markers_df)
 }
 
-#' @title
-#' Convert Seurat Object to Cerebro Format
+#' Convert a Seurat object to a CNX data set
 #'
 #' @description
-#' This function accepts a Seurat object or reads one from an RDS file,
-#' optionally renames grouping variables, loads marker gene tables, and exports
-#' the data to Cerebro format for visualization.
+#' Like [exportFromSeurat()], but with the choices left to the engine unless
+#' given: the name, the organism, the grouping columns and the count columns
+#' are found from the object when not named. The object may be a file saved
+#' with [saveRDS()]; it is then read by the engine, once, from the file.
 #'
-#' @param seurat_file A Seurat object in memory, or a character string specifying
-#'   its \code{.rds} file path.
-#' @param result_dir Character string specifying the directory where the Cerebro
-#'   output file (.crb) will be saved.
-#' @param assay Character string specifying which assay to use from the Seurat
-#'   object; default: \code{"RNA"}.
-#' @param slot Character string specifying which slot to extract expression data
-#'   from (e.g., "data", "counts", "scale.data"); default: \code{"data"}.
-#' @param experiment_name Character string for the experiment name to be stored
-#'   in the Cerebro object; default: \code{"Dura Mater - All Cells"}.
-#' @param organism Character string specifying the organism (e.g., "Human",
-#'   "Mouse"); default: \code{"Human"}.
-#' @param groups Character vector of column names in the Seurat metadata to use
-#'   as grouping variables; default: \code{c("seurat_clusters", "orig.ident",
-#'   "cell_type_final")}.
-#' @param groups_naming Named list for renaming grouping variables. Names are
-#'   the old column names, values are the new names; default: \code{NULL}.
-#' @param max_group_levels Numeric value specifying the maximum number of unique
-#'   levels allowed in a grouping variable. Groups with more unique values than
-#'   this threshold will be excluded; default: \code{100}.
-#' @param nUMI Character string specifying the column name in metadata containing
-#'   the number of UMIs per cell; default: \code{"nCount_RNA"}.
-#' @param nGene Character string specifying the column name in metadata containing
-#'   the number of expressed genes per cell; default: \code{"nFeature_RNA"}.
-#' @param add_all_meta_data Logical indicating whether to include all metadata
-#'   columns in the export; default: \code{TRUE}.
-#' @param use_delayed_array Logical indicating whether to convert expression
-#'   data to DelayedArray format for memory efficiency; default: \code{FALSE}.
-#'   Ignored when \code{expression_matrix_mode} is set to an external backend.
-#' @param expression_matrix_mode How to persist the expression matrix in the
-#'   generated \code{.crb}. One of \code{"auto"} (default: \code{"h5"} for
-#'   more than 200,000 cells, \code{"embedded"} otherwise), \code{"embedded"}
-#'   or \code{"h5"}.
-#'   See \code{\link{exportFromSeurat}} for details; briefly, \code{"embedded"}
-#'   stores the matrix inside the \code{.crb}, and \code{"h5"} writes a
-#'   TENx-format HDF5 file next to the \code{.crb} that the Viewer loads lazily,
-#'   minimising RAM and startup time (recommended for large datasets). The
-#'   Viewer finds the file relative to the \code{.crb}'s parent directory, so
-#'   packaging the \code{.crb} with its sibling \code{<stem>.h5} together is
-#'   enough for portable deployment.
-#' @param codec Serialization codec for the CRB payload. Defaults to
-#'   \code{"qs2"}; use \code{"rds"} when direct compatibility with
-#'   \code{readRDS()} is required.
-#' @param spatial_images Optional manifest in
-#'   \code{spatial entry -> image label -> path} form. Spatial-entry names must
-#'   match \code{SeuratObject::Images(seurat_file)}. Each entry may contain one
-#'   or more arbitrarily named PNG, JPEG/JPG, or SVG files. A named character
-#'   vector is path shorthand; a leaf may instead be
-#'   \code{list(path = ..., bounds = c(xmin = ..., xmax = ..., ymin = ...,
-#'   ymax = ...))}. Missing bounds are derived from the exported coordinates.
-#'   Supplied images are embedded in the generated CRB; existing embedded images
-#'   declared by the Seurat object are retained.
-#' @param h5_compression_level,immune_sidecar,immune_sidecar_threshold Passed to
-#'   \code{\link{exportFromSeurat}}: the gzip level of the H5 file (default 1;
-#'   0 is uncompressed), and whether and from which size the immune repertoire is
-#'   stored in a sibling file.
-#' @param verbose Logical indicating whether to print progress messages; default:
-#'   \code{TRUE}.
-#' @param cell_cycle Character vector of column names in metadata containing
-#'   cell cycle phase assignments; default: \code{NULL}.
-#' @param marker_file Character string specifying the path to a marker gene
-#'   table file. Supported formats: .csv, .tsv, .txt, .tab; default:
-#'   \code{NULL}.
-#' @param marker_method Character string specifying the name of the method used
-#'   to identify marker genes (will be used as a label in Cerebro); default:
-#'   \code{"Diff. Expression"}.
-#' @param add_most_expressed_genes Logical indicating whether to calculate the
-#'   most expressed genes for each group; default: \code{TRUE}. The top 500
-#'   genes of each group level are kept
-#'   (\code{options(cerebro.most_expressed_top_n = Inf)} keeps all); the mean
-#'   expression keeps every gene.
-#' @param most_expressed_genes Optional pre-calculated most expressed genes data.
-#'   Can be either a data.frame (will be converted to list(unknown = ...)) or a
-#'   list of data.frames. If list elements are unnamed, they will be assigned
-#'   names like "unknown1", "unknown2", etc.; default: \code{NULL}.
-#' @param bcr_file Character string specifying the path to a BCR data file
-#'   (.rds format). The data will be merged into the unified
-#'   \code{immune_repertoire} slot of the Seurat object before export;
-#'   default: \code{NULL}.
-#' @param tcr_file Character string specifying the path to a TCR data file
-#'   (.rds format). The data will be merged into the unified
-#'   \code{immune_repertoire} slot of the Seurat object before export;
-#'   default: \code{NULL}.
+#' @param seurat_file A Seurat object, or the path of an `.rds` or `.qs2` file
+#'   that holds one.
+#' @param file The path of the data set: a directory whose name ends in
+#'   `.cnx`.
+#' @param assay,slot The assay and its layer to read the expression from
+#'   (the default assay of the object and `"data"` by default).
+#' @param experiment_name The name the data set has in the Viewer; the base
+#'   name of the file, or `"Dataset"`, by default.
+#' @param organism `"hg"` (or `"Human"`), `"mm"` (or `"Mouse"`) or `"other"`;
+#'   by default the engine guesses it from the gene names.
+#' @param groups The metadata columns that group cells; by default the engine
+#'   picks them.
+#' @param main_group One of `groups`; the first one by default.
+#' @param cell_cycle The metadata column(s) with the cell-cycle phase.
+#' @param nUMI,nGene The metadata columns with the number of counts and of
+#'   detected genes per cell; by default the usual names are looked for.
+#' @param add_all_meta_data `FALSE` keeps only `groups`, `main_group`,
+#'   `cell_cycle`, `nUMI` and `nGene`.
+#' @param projections The reductions to export, by name (an empty vector for
+#'   none); `NULL` takes the defaults of the engine.
+#' @param spatial_images,spatial_coordinate_transforms See
+#'   [exportFromSeurat()].
+#' @param verbose Print the engine's remarks about the data set.
 #'
-#' @return
-#' This function does not return a value. It saves a Cerebro object (.crb file)
-#' to the specified \code{result_dir}.
+#' @return The path of the data set, invisibly.
 #'
-#' @details
-#' The function performs the following steps:
-#' \enumerate{
-#'   \item Reads the Seurat object from \code{seurat_file}
-#'   \item Renames grouping columns if \code{groups_naming} is provided
-#'   \item Loads marker gene tables from \code{marker_file} if provided:
-#'     \itemize{
-#'       \item For Excel files with multiple sheets, each sheet becomes a
-#'         separate group
-#'       \item For single-sheet files, data is split by the first column
-#'     }
-#'   \item Exports the processed data using \code{\link{exportFromSeurat}}
-#'   \item Saves the result as \code{cerebro_<basename>.crb} in \code{result_dir}
-#'   \item Cleans up memory by removing the Seurat object and calling garbage
-#'     collection
-#' }
-#'
-#' Seurat uses the same named image collection for several platform-specific
-#' structures: a name can identify a Visium slice, Xenium or MERFISH field of
-#' view (FOV), or another Seurat v5 spatial image. It is a structural
-#' spatial-entry key, not necessarily a donor or sample name. An entry can carry
-#' multiple user-named backgrounds, or coordinates only. Seurat v4
-#' \code{VisiumV1} images are rejected with guidance to rebuild them as
-#' \code{VisiumV2} images.
-#'
-#' @examplesIf nzchar(system.file(package = "SeuratObject"))
-#' \donttest{
-#' input_dir <- system.file("extdata/examples", package = "CerebroNexus")
-#' result_dir <- file.path(tempdir(), "output")
-#' convertSeuratToCerebro(
-#'   seurat_file = file.path(input_dir, "pbmc_seurat.rds"),
-#'   result_dir = result_dir,
-#'   assay = "RNA",
-#'   slot = "data",
-#'   experiment_name = "PBMC example",
-#'   organism = "Human",
-#'   groups = c("sample", "seurat_clusters"),
-#'   groups_naming = list("seurat_clusters" = "cluster")
-#' )
-#' # Creates cerebro_pbmc_seurat.crb in result_dir.
-#' }
-#'
-#' @seealso \code{\link{exportFromSeurat}}
+#' @seealso [exportFromSeurat()], [convertSCEToCerebro()]
 #'
 #' @export
 convertSeuratToCerebro <- function(
   seurat_file,
-  result_dir,
-  assay = "RNA",
+  file,
+  assay = NULL,
   slot = "data",
-  experiment_name = "Dura Mater - All Cells",
-  organism = "Human",
-  groups = c("seurat_clusters", "orig.ident", "cell_type_final"),
-  groups_naming = NULL,
-  max_group_levels = 100,
-  nUMI = "nCount_RNA",
-  nGene = "nFeature_RNA",
-  add_all_meta_data = TRUE,
-  use_delayed_array = FALSE,
-  expression_matrix_mode = c("auto", "embedded", "h5"),
-  codec = c("qs2", "rds"),
-  spatial_images = NULL,
-  verbose = TRUE,
+  experiment_name = NULL,
+  organism = NULL,
+  groups = NULL,
+  main_group = NULL,
   cell_cycle = NULL,
-  marker_file = NULL,
-  marker_method = "Diff. Expression",
-  add_most_expressed_genes = TRUE,
-  most_expressed_genes = NULL,
-  bcr_file = NULL,
-  tcr_file = NULL,
-  h5_compression_level = 1L,
-  immune_sidecar = c("auto", "always", "never"),
-  immune_sidecar_threshold = 100000L
+  nUMI = NULL,
+  nGene = NULL,
+  add_all_meta_data = TRUE,
+  projections = NULL,
+  spatial_images = NULL,
+  spatial_coordinate_transforms = NULL,
+  verbose = TRUE
 ) {
-  expression_matrix_mode <- match.arg(expression_matrix_mode)
-  immune_sidecar <- match.arg(immune_sidecar)
-  codec <- match.arg(codec)
-  if (inherits(seurat_file, "Seurat")) {
-    seurat <- seurat_file
-  } else {
-    if (!file.exists(seurat_file)) {
-      stop("seurat_file not found: ", seurat_file, call. = FALSE)
-    }
-    ext <- tolower(tools::file_ext(seurat_file))
-    seurat <- switch(
-      ext,
-      rds = readRDS(seurat_file),
-      stop(
-        "Unsupported seurat_file format: .",
-        ext,
-        ". Use .rds (saved with saveRDS).",
-        call. = FALSE
-      )
-    )
-  }
-
-  # Validate groups, rename them, attach markers and summaries ---------------##
-  validated <- .convertValidateGroups(
-    seurat@meta.data,
-    groups,
-    max_group_levels,
-    verbose
+  eng_export_build(
+    eng_export_input(seurat_file, "seurat_file", "Seurat"),
+    file = file,
+    experiment_name = experiment_name,
+    organism = eng_export_organism(organism),
+    groups = groups,
+    main_group = main_group,
+    cell_cycle = cell_cycle,
+    nUMI = nUMI,
+    nGene = nGene,
+    add_all_meta_data = add_all_meta_data,
+    assay = eng_export_text(assay, "assay", allow_null = TRUE),
+    layer = eng_export_text(slot, "slot"),
+    projections = projections,
+    spatial_images = spatial_images,
+    spatial_coordinate_transforms = spatial_coordinate_transforms,
+    verbose = verbose,
+    lenient = TRUE
   )
-  seurat@meta.data <- validated$meta
-  groups <- validated$groups
-
-  # Metadata repertoire extraction defaults to orig.ident. Keep that identity
-  # tied to the column when groups_naming renames it below.
-  renamed <- .convertRenameGroups(
-    seurat@meta.data,
-    seurat@misc,
-    groups,
-    groups_naming,
-    repertoire_sample_col = "orig.ident"
-  )
-  seurat@meta.data <- renamed$meta
-  seurat@misc <- renamed$misc
-  groups <- renamed$groups
-  repertoire_sample_col <- renamed$repertoire_sample_col
-
-  # Load marker table (optional)
-  seurat@misc <- .convertAttachMarkers(
-    seurat@misc,
-    marker_file,
-    marker_method,
-    verbose
-  )
-
-  ## Reused by exportFromSeurat() when conversion needs the matrix for summary
-  ## statistics first. Keeping one validated resolution avoids joining a split
-  ## Assay5 twice and holding two complete materialised matrices at once.
-  expr_resolution <- NULL
-
-  # Handle most_expressed_genes input ---------------------------------------##
-  provided <- .convertAddProvidedMostExpressed(
-    seurat@misc,
-    most_expressed_genes,
-    verbose
-  )
-  seurat@misc <- provided$misc
-  if (provided$provided) {
-    # Don't calculate if user provided data
-    add_most_expressed_genes <- FALSE
-  }
-
-  # Calculate most expressed genes and mean expression from Seurat object ---##
-  if (add_most_expressed_genes) {
-    if (verbose) {
-      .logStep(
-        "Calculating most expressed genes and mean expression for each group..."
-      )
-    }
-
-    # Get expression matrix (a missing layer is an error, never substituted).
-    expr_resolution <- .getValidatedExpression(
-      seurat,
-      assay,
-      slot,
-      layer_argument = "slot"
-    )
-    expr_matrix <- expr_resolution$data
-
-    seurat@misc <- .convertComputeGroupSummaries(
-      seurat@misc,
-      seurat@meta.data,
-      expr_matrix,
-      groups,
-      verbose
-    )
-  }
-
-  # Immune repertoire data --------------------------------------------------##
-  # Priority: external files (bcr_file/tcr_file) > metadata extraction
-  # All data is stored in the unified immune_repertoire slot.
-
-  ## Same entry point a user calling exportFromSeurat() directly would use, so
-  ## both routes build the slot the same way and get the same shape check.
-  ## Priority is unchanged: given files replace whatever is in the slot, and
-  ## the meta.data columns are read only when there is nothing else.
-  has_repertoire_file <- (!is.null(bcr_file) && nzchar(bcr_file)) ||
-    (!is.null(tcr_file) && nzchar(tcr_file))
-
-  if (has_repertoire_file) {
-    seurat <- addImmuneRepertoire(
-      seurat,
-      bcr = bcr_file,
-      tcr = tcr_file,
-      groups = groups,
-      from_metadata = FALSE,
-      verbose = verbose
-    )
-  } else if (
-    is.null(seurat@misc$immune_repertoire) ||
-      length(seurat@misc$immune_repertoire) == 0
-  ) {
-    seurat <- addImmuneRepertoire(
-      seurat,
-      groups = groups,
-      sample_col = repertoire_sample_col,
-      verbose = verbose
-    )
-  }
-
-  # Get the base name for the file
-  if (is.character(seurat_file)) {
-    base_name <- tools::file_path_sans_ext(basename(seurat_file))
-  } else {
-    base_name <- gsub("[^A-Za-z0-9._-]", "_", experiment_name)
-  }
-  file_name <- paste0("cerebro_", base_name, ".crb")
-  source_label <- if (is.character(seurat_file)) {
-    basename(seurat_file)
-  } else {
-    paste0("<Seurat:", experiment_name, ">")
-  }
-
-  # Export to cerebro format
-  tryCatch(
-    {
-      exportFromSeurat(
-        seurat,
-        assay = assay,
-        slot = slot,
-        file = file.path(result_dir, file_name),
-        experiment_name = experiment_name,
-        organism = organism,
-        groups = groups,
-        nUMI = nUMI,
-        nGene = nGene,
-        add_all_meta_data = add_all_meta_data,
-        cell_cycle = cell_cycle,
-        verbose = verbose,
-        use_delayed_array = use_delayed_array,
-        expression_matrix_mode = expression_matrix_mode,
-        h5_compression_level = h5_compression_level,
-        codec = codec,
-        immune_sidecar = immune_sidecar,
-        immune_sidecar_threshold = immune_sidecar_threshold,
-        spatial_images = spatial_images,
-        .expression_resolution = expr_resolution
-      )
-      if (!isTRUE(getOption("cerebro.quiet_runtime", FALSE))) {
-        message("Successfully exported: ", file_name)
-      }
-    },
-    error = function(e) {
-      stop(
-        "Error processing ",
-        source_label,
-        ": ",
-        conditionMessage(e),
-        call. = FALSE
-      )
-    }
-  )
-
-  invisible(file.path(result_dir, file_name))
 }
