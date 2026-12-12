@@ -6,7 +6,7 @@
 import { computed, signal } from "@preact/signals";
 import type { ReadonlySignal } from "@preact/signals";
 import type { Dataset } from "@cnx/dataset";
-import { computeMask, randomRank } from "@cnx/derive";
+import { computeMask, countShown, legendCounts, randomRank } from "@cnx/derive";
 import type { Columns } from "@cnx/derive";
 import type { Manifest } from "@cnx/protocol";
 import type { Renderer } from "@cnx/render";
@@ -18,11 +18,14 @@ import {
   newPanel,
   setAppearance,
   setColorBy,
+  setHidden,
+  toggleHidden,
   setSpace,
   setCamera,
   sphereOf,
 } from "@cnx/state";
 import type { Appearance, ViewState } from "@cnx/state";
+import type { LegendItem } from "@cnx/ui";
 import { groupNames, initialChoice, loadGroup, loadSpace } from "./data";
 import type { GroupData, SpaceData } from "./data";
 
@@ -43,9 +46,15 @@ export class ProjectionSession {
   readonly error = signal<string | null>(null);
   readonly projections: { id: string; name: string; dims: number }[];
   readonly groups: string[];
+  /** Cells in the data set. */
+  readonly n: number;
   /** The point size the data set asks for, and the share and opacity. */
   readonly base: { pointSize: number; opacity: number };
   readonly pointSize: ReadonlySignal<number>;
+  /** The levels of the colour column with their colours and the cells shown in each (PRJ-101). */
+  readonly legend = signal<LegendItem[]>([]);
+  /** Cells drawn, after hidden levels, filters and the share shown (PRJ-127). */
+  readonly shown = signal(0);
   /** Coordinates uploaded so far (by projection id): a count, for tests and the probe. */
   readonly uploads: string[] = [];
 
@@ -63,6 +72,7 @@ export class ProjectionSession {
   ) {
     this.projections = manifest.projections.map((p) => ({ id: p.id, name: p.name, dims: p.dims }));
     this.groups = groupNames(manifest);
+    this.n = manifest.n_cells;
     this.base = {
       pointSize: manifest.defaults?.point_size ?? DEFAULT_POINT_SIZE,
       opacity: manifest.defaults?.point_opacity ?? 1,
@@ -98,6 +108,31 @@ export class ProjectionSession {
   async setColumn(name: string): Promise<void> {
     this.state.value = setColorBy(this.state.value, 0, { kind: "meta", column: name });
     await this.refresh();
+  }
+
+  /** Hides the level at `index` of the colour column, or shows it again (PRJ-102). */
+  toggleLevel(index: number): void {
+    const column = this.colorColumn();
+    if (column === null) return;
+    this.state.value = toggleHidden(this.state.value, column, index);
+    this.push();
+  }
+
+  /** Keeps only this level; when it already is the only one shown, shows them all. */
+  isolateLevel(index: number): void {
+    const column = this.colorColumn();
+    const g = column === null ? undefined : this.groupData.get(column);
+    if (column === null || g === undefined) return;
+    const others = g.levels.map((_, i) => i).filter((i) => i !== index);
+    const hidden = this.state.value.hidden[column] ?? [];
+    const alone = others.every((i) => hidden.includes(i)) && !hidden.includes(index);
+    this.state.value = setHidden(this.state.value, column, alone ? [] : others);
+    this.push();
+  }
+
+  private colorColumn(): string | null {
+    const by = this.state.value.panels[0]?.colorBy;
+    return by !== undefined && by.kind === "meta" ? by.column : null;
   }
 
   setAppearance(patch: Partial<Appearance>): void {
@@ -187,5 +222,17 @@ export class ProjectionSession {
       share: s.appearance.pct / 100,
     });
     this.renderer.invalidate(PANEL_ID);
+    // what the legend and the status line say counts the cells that are drawn
+    const shown = s.appearance.pct === 100 ? mask : computeMask(n, s.hidden, s.filters, s.appearance, columns, this.rank);
+    this.shown.value = countShown(shown);
+    this.legend.value =
+      group === undefined
+        ? []
+        : Array.from(legendCounts(group.column, shown), (count, i) => ({
+            label: group.levels[i] as string,
+            color: group.colors[i] as string,
+            count,
+            hidden: (s.hidden[group.name] ?? []).includes(i),
+          }));
   }
 }
