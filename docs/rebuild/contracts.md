@@ -51,6 +51,7 @@
 | `summary()` | `{total, composition: [{level, count}]}`：选区的组成卡，只计可见的细胞。即上表的 `selectionSummary`，P-04 定名为 `summary` | 补（P-04） |
 | `card()` | 细胞卡：`{stage: none｜hover｜pinned｜detail, row, title, values: {着色列: 取值}, details: {列: 值}｜null}`；`title` 是条码，名字取回前为 `null`；`details` 含 `Barcode`、投影坐标和每个元数据列。C-03 增加 | 补（C-03） |
 | `controls` | 控件的当前值：`{gene, genes, rgb, layout, split, columns, …}` | 补 |
+| `stats()` | 统计页（没有面板）显示的内容：纯数据，键由各页定，都有 `kind`（页名）和 `ready`（页面画完、数值稳定）；出错时有 `error`。各页的键见第 7 节的"ST 覆盖"。散点页返回 `{}` | 补（ST-01） |
 | `statusLine` | 页面状态行 `{shown, total}` | 补 |
 | `requests[]` | 已发出的请求：`{kind: "resource"｜"derive"｜"ws", url｜derive, t0, t1, status}` | 规格 |
 | `errors[]` | 页面上显示的错误和控制台错误 | 补 |
@@ -372,3 +373,7 @@
 3. `legend` 里 `hidden` 对应的是**当前着色列**的隐藏。CT-12 的"隐藏记在列 X 名下"据此落实：`hidden` 按列名保存，但只有当前着色列的隐藏起作用（规格 8.4 已写）。P-02 原先的做法是别列的隐藏继续生效，与 CT-12 不符，已改。
 4. Select 控件的选项用 `mousedown` 选中；端到端测试用 Playwright 的真实点击或页面内派发的 `mousedown`（`pick`，用于契约规定了操作间隔的 CT-01、CT-02、CT-03），不直接改状态。
 5. CT-01 的"100 毫秒内"：新数据集的页面在加载完成前不显示着色控件，`pick` 在控件出现的第一时刻就操作；测试不断言这个间隔的大小，只断言结果。
+
+**ST-01 至 ST-06 覆盖**（统计页，`tests/e2e/stats/`，观察点只有 `window.__cnxProbe.stats()`；这些页没有面板，所以没有 PRJ/EXP 那样的契约编号，验收对象是功能清单条目和 S-09 的参考）：
+
+- **Data info**（`stats()`：`{kind: "data_info", ready, name, description, organism, date, source, cards: [{label, value}], samples: {column, total, missing, items: [{label, count, percent}]} | null, annotation: 同形 | null, candidates: [列名], explore: [{page, title, detail}]}`）：DIN-001 至 DIN-004、DIN-006、DIN-007 在 tiny 样例上逐项测；DIN-008 测"打开页面没有发往 `expr/` 和 `cells/` 的请求"；11 个样例数据集的细胞数、基因数、各分组的 level 数与参考一致（`tests/e2e/stats/datainfo.e2e.mjs`、`srcts/test/stats-datainfo.test.ts`）。

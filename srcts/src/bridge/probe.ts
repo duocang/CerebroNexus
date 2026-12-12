@@ -158,6 +158,8 @@ export interface PageReport {
   drawOrder(panel: number, k: number): number[];
   /** The values of the controls of the page. */
   controls(): Record<string, unknown>;
+  /** What a statistics page shows, as plain numbers and texts (a statistics page has no panels). */
+  stats?(): Record<string, unknown>;
 }
 
 /** What the page tells the probe; the probe asks again at every call. */
@@ -186,6 +188,7 @@ export interface ProbeSource {
   colorOf?(panel: number, rows: readonly number[]): string[];
   drawOrder?(panel: number, k: number): number[];
   controls?(): Record<string, unknown>;
+  stats?(): Record<string, unknown>;
 }
 
 export interface Probe {
@@ -210,6 +213,8 @@ export interface Probe {
   colorOf(panel: number, rows: readonly number[]): string[];
   drawOrder(panel: number, k: number): number[];
   controls(): Record<string, unknown>;
+  /** What the open statistics page shows (spec 7.3): its numbers, its choices and its notices; `{}` on a page that has none. */
+  stats(): Record<string, unknown>;
   /** The text of the cells of these rows of the table, a list of the chosen columns each. */
   tableCells(rows: readonly number[]): string[][];
 }
@@ -242,6 +247,7 @@ export function installProbe(source: ProbeSource, target: object = globalThis): 
     colorOf: (panel: number, rows: readonly number[]) => copy(source.colorOf?.(panel, rows) ?? []),
     drawOrder: (panel: number, k: number) => [...(source.drawOrder?.(panel, k) ?? [])],
     controls: () => copy(source.controls?.() ?? {}),
+    stats: () => copy(source.stats?.() ?? {}),
   });
   Object.defineProperty(target, "__cnxProbe", { value: probe, writable: false, configurable: false, enumerable: true });
   return probe;
