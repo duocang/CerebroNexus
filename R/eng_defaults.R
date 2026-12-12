@@ -76,7 +76,12 @@ eng_default_expression <- function(layers) {
   if (is.null(assay) || is.null(layers$assays[[assay]])) {
     assay <- names(layers$assays)[[1L]]
   }
-  list(assay = assay, layer = eng_default_layer(layers$assays[[assay]]))
+  entry <- layers$assays[[assay]]
+  have <- unlist(entry$logical %||% entry$layers)
+  list(
+    assay = assay,
+    layer = if (length(have)) eng_default_layer(entry) else NULL
+  )
 }
 
 # -- metadata columns ----------------------------------------------------------
@@ -137,40 +142,36 @@ eng_meta_levels_used <- function(column) {
 
 eng_meta_n_used <- function(column) sum(eng_meta_used(column))
 
-# Why a column cannot be a grouping column, or NULL when it can (BI-M01).
-eng_group_blocker <- function(column, n_cells) {
-  if (!identical(column$kind, "categorical")) {
-    return("a number, kept as metadata")
-  }
-  if (grepl(ENG_QC_NAME, column$name, ignore.case = TRUE)) {
-    return("a quality value, kept as metadata")
-  }
-  used <- eng_meta_n_used(column)
-  if (used < 2L) {
-    return("only one value")
-  }
-  if (used >= n_cells) {
-    return("almost one value for each cell")
-  }
-  if (used > 100L) {
-    return(sprintf("%d values, too many", used))
-  }
-  NULL
-}
-
 # The grouping columns a data set can have: `candidates` (in the manifest's
-# order) and, for each other column, why not (`blocked`).
+# order) and, for each other column, why not (`blocked`). A column cannot be a
+# group when it is a number, a quality value, has fewer than two values, has a
+# value for nearly every cell, or has more than 100 values.
 eng_group_candidates <- function(manifest) {
   columns <- manifest$meta
   names <- vapply(columns, function(m) m$name, "")
-  why <- lapply(columns, eng_group_blocker, n_cells = manifest$n_cells)
-  ok <- vapply(why, is.null, NA)
+  categorical <- vapply(
+    columns,
+    function(m) identical(m$kind, "categorical"),
+    NA
+  )
+  quality <- grepl(ENG_QC_NAME, names, ignore.case = TRUE)
+  used <- vapply(
+    columns,
+    function(m) {
+      if (identical(m$kind, "categorical")) eng_meta_n_used(m) else 0L
+    },
+    1L
+  )
+  why <- rep(NA_character_, length(columns))
+  why[used > 100L] <- sprintf("%d values, too many", used[used > 100L])
+  why[used >= manifest$n_cells] <- "almost one value for each cell"
+  why[used < 2L] <- "only one value"
+  why[quality] <- "a quality value, kept as metadata"
+  why[!categorical] <- "a number, kept as metadata"
+  ok <- is.na(why)
   list(
     candidates = names[ok],
-    blocked = stats::setNames(
-      vapply(why[!ok], identity, ""),
-      names[!ok]
-    )
+    blocked = stats::setNames(why[!ok], names[!ok])
   )
 }
 
@@ -192,17 +193,19 @@ eng_default_groups <- function(candidates) {
 }
 
 # Columns that can be read as numbers: a number column, or text whose every
-# value is a number.
+# value is a number. Only the columns with a quality name are looked at.
 eng_numeric_columns <- function(manifest) {
+  names <- vapply(manifest$meta, function(m) m$name, "")
+  named <- grepl(ENG_UMI_NAME, names, ignore.case = TRUE) |
+    grepl(ENG_GENE_NAME, names, ignore.case = TRUE)
   keep <- vapply(
-    manifest$meta,
+    manifest$meta[named],
     function(m) {
       if (identical(m$kind, "numeric")) {
         return(TRUE)
       }
       used <- eng_meta_levels_used(m)
-      !is.null(used) &&
-        length(used) > 0L &&
+      length(used) > 0L &&
         !anyNA(suppressWarnings(as.numeric(used))) &&
         identical(
           format(as.numeric(used), scientific = FALSE, trim = TRUE),
@@ -211,7 +214,7 @@ eng_numeric_columns <- function(manifest) {
     },
     NA
   )
-  vapply(manifest$meta[keep], function(m) m$name, "")
+  names[named][keep]
 }
 
 # The column that carries the count of molecules or of genes per cell (BI-E04):
@@ -261,6 +264,8 @@ eng_default_projections <- function(names) {
 #' @param features The names of the features (for the organism).
 #' @param source The recipe's `source` (for the name).
 #' @param taken Names the data set must not repeat.
+#' @param exclude_meta,exclude_projections What the recipe leaves out: these
+#'   are not chosen as defaults.
 #' @return A list shaped like a data set of the recipe, with the fields the
 #'   engine infers: `name`, `expression`, `organism` (only when it was
 #'   recognised), `meta` (`groups`, `main_group`, `palette`, `roles`) and
@@ -271,8 +276,19 @@ eng_default_dataset <- function(
   layers = NULL,
   features = NULL,
   source = NULL,
-  taken = character()
+  taken = character(),
+  exclude_meta = character(),
+  exclude_projections = character()
 ) {
+  # What the user leaves out is not there to be chosen.
+  manifest$meta <- Filter(
+    function(m) !m$name %in% exclude_meta,
+    manifest$meta
+  )
+  manifest$projections <- Filter(
+    function(p) !p$name %in% exclude_projections,
+    manifest$projections
+  )
   out <- list()
   if (!is.null(source)) {
     out$name <- eng_default_name(source, taken)
@@ -362,6 +378,16 @@ eng_default_dataset <- function(
 # the defaults; a field it has stays, however empty. Lists that are arrays
 # (unnamed) are never merged.
 eng_fill_defaults <- function(recipe, defaults) {
+  if (
+    is.list(recipe) &&
+      !is.null(recipe$meta$groups) &&
+      is.null(recipe$meta$main_group) &&
+      length(recipe$meta$groups)
+  ) {
+    # groups the user chose: the first of them is the main group, not the
+    # first of the defaults
+    defaults$meta$main_group <- unlist(recipe$meta$groups)[[1L]]
+  }
   if (is.list(recipe) && !is.null(names(recipe)) && is.list(defaults)) {
     for (name in names(defaults)) {
       recipe[[name]] <- if (name %in% names(recipe)) {
