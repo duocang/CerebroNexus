@@ -12,6 +12,9 @@
 
 CNX_EXPR_BUDGET_DEFAULT <- 2^26
 
+# The most values of a block of cells read while the write can be cancelled.
+CNX_EXPR_WATCHED_BLOCK <- 2^23
+
 # Number of non-zero values the memory path may hold (option
 # `cerebro.cnx_expr_budget`). The stream path keeps about a quarter of it in a
 # block and a quarter in a merge group.
@@ -236,10 +239,16 @@ cnx_expr_feed_stream <- function(chunker, src, budget, scratch, what) {
   n_cells <- src$n_cells
   dir.create(scratch, recursive = TRUE, showWarnings = FALSE)
   on.exit(unlink(scratch, recursive = TRUE, force = TRUE), add = TRUE)
+  watch <- cnx_expr_watch(src)
   n_slices <- min(n_genes, 1024L)
   slice_of <- cnx_gene_slices(n_genes, n_slices)
   slice_file <- function(s) file.path(scratch, sprintf("s%05d.bin", s))
   target <- max(1, floor(budget / 4))
+  # a task that can be cancelled looks between blocks, so its blocks are small
+  # enough for a cancel request to be met within a few seconds
+  if (is.function(src$check)) {
+    target <- min(target, CNX_EXPR_WATCHED_BLOCK)
+  }
   gene_nnz <- numeric(n_genes)
 
   # pass 1: cells in blocks, each split over the slice files
@@ -273,6 +282,8 @@ cnx_expr_feed_stream <- function(chunker, src, budget, scratch, what) {
     }
     seen_cells <- seen_cells + (to - from + 1)
     seen_nnz <- seen_nnz + n
+    watch$check()
+    watch$report(0.5 * seen_cells / n_cells)
     # next blocks follow the densest cells seen, so a dense stretch cannot
     # fill the memory
     per_cell <- max(
@@ -330,6 +341,9 @@ cnx_expr_feed_stream <- function(chunker, src, budget, scratch, what) {
     }
     unlink(vapply(s:e, slice_file, ""), force = TRUE)
     s <- e + 1L
+    watch$check()
+    watch$report(0.5 + 0.5 * (s - 1L) / n_slices)
   }
+  watch$report(1)
   invisible(NULL)
 }

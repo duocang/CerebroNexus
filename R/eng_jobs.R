@@ -144,7 +144,7 @@ eng_jobs_want <- function(
       )
     } else if (identical(task$state, "queued")) {
       task$priority <- max(task$priority, priority)
-    } else if (identical(task$state, "failed")) {
+    } else if (task$state %in% c("failed", "cancelled")) {
       # asked for again: another go
       task$state <- "queued"
       task$tries <- 0L
@@ -155,6 +155,7 @@ eng_jobs_want <- function(
   }
   jobs$wanted[[owner]] <- unique(keys)
   eng_jobs_drop_unwanted(jobs)
+  eng_jobs_cancel_unwanted(jobs)
   eng_jobs_dispatch(jobs)
   invisible(keys)
 }
@@ -176,6 +177,41 @@ eng_jobs_drop_unwanted <- function(jobs) {
 eng_jobs_release <- function(jobs, owner) {
   jobs$wanted[[owner]] <- NULL
   eng_jobs_drop_unwanted(jobs)
+  eng_jobs_cancel_unwanted(jobs)
+  invisible(NULL)
+}
+
+# A step that runs for nobody now (the recipe changed under it): ask it to
+# stop at its next check, so the worker is free for what is wanted.
+eng_jobs_cancel_unwanted <- function(jobs) {
+  for (key in names(jobs$tasks)) {
+    task <- jobs$tasks[[key]]
+    if (identical(task$state, "running") && !eng_jobs_is_wanted(jobs, key)) {
+      eng_cancel_request(jobs$cache, key)
+    }
+  }
+  invisible(NULL)
+}
+
+#' Stop tasks
+#'
+#' A queued task is taken out of the queue. A running one is asked to stop at its
+#' next check (the worker then removes what it had written and takes the next
+#' task); it is `cancelled` when it has. What is cancelled stops being wanted.
+#' @param keys The keys of the tasks, or `NULL` for all.
+#' @noRd
+eng_jobs_cancel <- function(jobs, keys = NULL) {
+  keys <- keys %||% names(jobs$tasks)
+  for (owner in names(jobs$wanted)) {
+    jobs$wanted[[owner]] <- setdiff(jobs$wanted[[owner]], keys)
+  }
+  for (key in intersect(keys, names(jobs$tasks))) {
+    if (identical(jobs$tasks[[key]]$state, "running")) {
+      eng_cancel_request(jobs$cache, key)
+    } else if (identical(jobs$tasks[[key]]$state, "queued")) {
+      jobs$tasks[[key]] <- NULL
+    }
+  }
   invisible(NULL)
 }
 
@@ -202,7 +238,16 @@ eng_jobs_poll <- function(jobs) {
 eng_jobs_finish <- function(jobs, task) {
   answer <- task$job$data
   task$job <- NULL
-  if (mirai::is_error_value(answer)) {
+  # an error value is the process itself ending: there is no answer then
+  crashed <- mirai::is_error_value(answer)
+  asked <- file.exists(eng_cancel_file(jobs$cache, task$key))
+  eng_task_clear(jobs$cache, task$key)
+  reply <- if (crashed) list() else answer
+  if (isTRUE(reply$cancelled) || asked && !isTRUE(reply$ok)) {
+    task$state <- "cancelled"
+    return(task)
+  }
+  if (crashed) {
     # the process itself went: the step may be fine, so try again, but only if
     # someone still wants it
     if (eng_jobs_is_wanted(jobs, task$key) && task$tries < jobs$tries) {
@@ -217,11 +262,11 @@ eng_jobs_finish <- function(jobs, task) {
     }
     return(task)
   }
-  if (isTRUE(answer$ok) && eng_result_exists(jobs$cache, task$key)) {
+  if (isTRUE(reply$ok) && eng_result_exists(jobs$cache, task$key)) {
     task$state <- "done"
   } else {
     task$state <- "failed"
-    task$error <- answer$message %||% "the step wrote no result"
+    task$error <- reply$message %||% "the step wrote no result"
   }
   task
 }
@@ -320,9 +365,10 @@ eng_jobs_next <- function(jobs) {
 #'
 #' @param owner `NULL` for all tasks, or one owner's.
 #' @return A data frame in the order the tasks were asked for: `key`, `id`,
-#'   `step`, `dataset`, `state` (`queued`, `running`, `done`, `failed`),
+#'   `step`, `dataset`, `state` (`queued`, `running`, `done`, `failed`, `cancelled`),
 #'   `priority`, `tries`, `memory` (what the task was
-#'   counted as when it started, in bytes), `reused` (it was in the cache when asked for), `error`.
+#'   counted as when it started, in bytes), `done` and `total` (how far a running
+#'   step says it is; `NA` when it has not said), `phase`, `reused` (it was in the cache when asked for), `error`.
 #' @noRd
 eng_jobs_status <- function(jobs, owner = NULL) {
   tasks <- jobs$tasks
@@ -330,6 +376,11 @@ eng_jobs_status <- function(jobs, owner = NULL) {
     tasks <- tasks[intersect(names(tasks), jobs$wanted[[owner]])]
   }
   tasks <- tasks[order(vapply(tasks, function(task) task$order, 1L))]
+  progress <- lapply(tasks, function(task) {
+    if (identical(task$state, "running")) {
+      eng_progress_read(jobs$cache, task$key)
+    }
+  })
   data.frame(
     key = vapply(tasks, function(task) task$key, ""),
     id = vapply(tasks, function(task) task$id, ""),
@@ -339,6 +390,9 @@ eng_jobs_status <- function(jobs, owner = NULL) {
     priority = vapply(tasks, function(task) task$priority, 1L),
     tries = vapply(tasks, function(task) task$tries, 1L),
     memory = vapply(tasks, function(task) task$memory, 0),
+    done = vapply(progress, function(p) as.numeric(p$done %||% NA), 0),
+    total = vapply(progress, function(p) as.numeric(p$total %||% NA), 0),
+    phase = vapply(progress, function(p) as.character(p$phase %||% NA), ""),
     reused = vapply(tasks, function(task) isTRUE(task$reused), NA),
     error = vapply(tasks, function(task) task$error, ""),
     row.names = NULL,
@@ -385,6 +439,7 @@ eng_jobs_run <- function(recipe, inputs, steps, id, cache) {
       eng_run(plan, cache, targets = id)
       list(ok = TRUE)
     },
+    eng_cancelled = function(e) list(ok = FALSE, cancelled = TRUE),
     error = function(e) list(ok = FALSE, message = conditionMessage(e))
   )
 }

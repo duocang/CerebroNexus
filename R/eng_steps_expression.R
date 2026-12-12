@@ -70,11 +70,20 @@ eng_run_expression <- function(ctx) {
     }
   }
   matrix <- src$expression(choice$assay, choice$layer)
+  layer <- attr(matrix, "layer") %||% choice$layer
+  # every block that is read reports and looks for a cancel request
+  if (!inherits(matrix, "cnx_cell_source")) {
+    matrix <- cnx_source_from_matrix(matrix, cells)
+  }
+  matrix <- eng_watch_source(
+    matrix,
+    list(progress = ctx$progress, check = ctx$check)
+  )
   w$write_expression(
     matrix,
     name = choice$assay,
     assay = choice$assay,
-    layer = attr(matrix, "layer") %||% choice$layer
+    layer = layer
   )
   w$finalize()
   ok <- TRUE

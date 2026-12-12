@@ -59,7 +59,7 @@ eng_run <- function(plan, cache, targets = NULL, progress = NULL) {
       )
     }
     notify("start")
-    eng_run_step(plan, node, dir, results, notify)
+    eng_run_step(plan, node, dir, results, notify, cache)
     results[[id]] <- list(id = id, key = node$key, dir = dir, reused = FALSE)
     eng_cache_touch(cache, node$key)
     notify("done")
@@ -67,7 +67,7 @@ eng_run <- function(plan, cache, targets = NULL, progress = NULL) {
   results
 }
 
-eng_run_step <- function(plan, node, dir, results, notify) {
+eng_run_step <- function(plan, node, dir, results, notify, cache) {
   tmp <- paste0(dir, ".tmp-", Sys.getpid())
   unlink(tmp, recursive = TRUE)
   dir.create(tmp, recursive = TRUE)
@@ -87,16 +87,23 @@ eng_run_step <- function(plan, node, dir, results, notify) {
   } else {
     Find(function(d) identical(d$id, node$dataset), plan$recipe$datasets)
   }
+  hooks <- eng_task_hooks(cache, node$key)
+  on.exit(eng_task_clear(cache, node$key), add = TRUE)
   ctx <- list(
     name = node$name,
     key = node$key,
     dataset = dataset,
     recipe = plan$recipe,
     dir = tmp,
-    deps = deps
+    deps = deps,
+    progress = hooks$progress,
+    check = hooks$check
   )
+  cancelled <- FALSE
   tryCatch(
     node$step$run(ctx),
+    # (a handler's own errors would be met by the handlers after it)
+    eng_cancelled = function(e) cancelled <<- TRUE,
     error = function(e) {
       notify("failed")
       eng_abort(
@@ -108,6 +115,15 @@ eng_run_step <- function(plan, node, dir, results, notify) {
       )
     }
   )
+  if (cancelled) {
+    notify("cancelled")
+    eng_abort(
+      sprintf("step %s was cancelled", node$name),
+      class = "eng_cancelled",
+      step = node$name,
+      key = node$key
+    )
+  }
   description <- list(
     step = node$name,
     version = node$step$version,
