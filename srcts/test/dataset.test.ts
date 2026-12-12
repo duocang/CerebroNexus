@@ -16,9 +16,8 @@ interface Expected {
   texts: Record<string, string[]>;
   genes: Record<string, Record<string, { rows: number[]; values: number[] }>>;
 }
-const expected = JSON.parse(
-  new TextDecoder().decode(new Uint8Array(await readFile(path.join(SAMPLES, "expected.json")))),
-) as Expected;
+const bytesOf = async (rel: string) => new Uint8Array(await readFile(path.join(SAMPLES, rel)));
+const expected = JSON.parse(new TextDecoder().decode(await bytesOf("expected.json"))) as Expected;
 
 let server: Server;
 let factory: Awaited<ReturnType<typeof nodeWorkerFactory>>;
