@@ -77,17 +77,7 @@ buildCerebro <- function(
     targets = paste0(ids, "/probe"),
     progress = notify
   )
-  for (i in seq_along(ids)) {
-    layers <- cnx_read_json(
-      file.path(head[[paste0(ids[[i]], "/probe")]]$dir, "probe.json")
-    )$layers
-    if (length(layers$assays)) {
-      recipe$datasets[[i]] <- eng_fill_defaults(
-        recipe$datasets[[i]],
-        list(expression = eng_default_expression(layers))
-      )
-    }
-  }
+  recipe <- eng_stage_expression(recipe, head)
 
   # 2. the content, and the defaults it makes possible
   plan <- eng_plan(recipe)
@@ -97,31 +87,8 @@ buildCerebro <- function(
     targets = c(paste0(ids, "/ingest"), paste0(ids, "/expression")),
     progress = notify
   )
-  facts <- list()
-  for (i in seq_along(ids)) {
-    id <- ids[[i]]
-    facts[[id]] <- eng_staged_from_cache(
-      recipe$datasets[[i]],
-      staged[[paste0(id, "/ingest")]]$dir,
-      head[[paste0(id, "/probe")]]$dir,
-      staged[[paste0(id, "/expression")]]$dir
-    )
-    facts[[id]]$source <- eng_source_state(recipe$datasets[[i]]$source)
-  }
-  defaults <- lapply(ids, function(id) {
-    i <- match(id, ids)
-    d <- recipe$datasets[[i]]
-    out <- eng_default_dataset(
-      facts[[id]]$manifest,
-      facts[[id]]$layers,
-      facts[[id]]$features,
-      exclude_meta = unlist(d$meta$exclude),
-      exclude_projections = unlist(d$projections$exclude)
-    )
-    out
-  })
-  names(defaults) <- ids
-  recipe <- eng_recipe_resolve(recipe, defaults)
+  facts <- eng_stage_facts(recipe, head, staged)
+  recipe <- eng_stage_resolve(recipe, facts)
 
   # 3. the problems
   issues <- eng_issues(recipe, facts)
@@ -196,6 +163,61 @@ eng_build_owner <- function(recipe) {
     return(paste(vapply(recipe$datasets, function(d) d$id, ""), collapse = "+"))
   }
   normalizePath(dir, winslash = "/", mustWork = FALSE)
+}
+
+# -- what the steps before `expression` make possible ---------------------------
+# (`buildCerebro()` and the work done ahead (`eng_precompute()`) use the same)
+
+# The recipe with the assay and layer the source's own `probe` shows, where the
+# recipe names none. `head` holds the `probe` results by id (`"d01/probe"`).
+eng_stage_expression <- function(recipe, head) {
+  for (i in seq_along(recipe$datasets)) {
+    id <- recipe$datasets[[i]]$id
+    if (is.null(head[[paste0(id, "/probe")]])) {
+      next # not probed yet
+    }
+    layers <- cnx_read_json(
+      file.path(head[[paste0(id, "/probe")]]$dir, "probe.json")
+    )$layers
+    if (length(layers$assays)) {
+      recipe$datasets[[i]] <- eng_fill_defaults(
+        recipe$datasets[[i]],
+        list(expression = eng_default_expression(layers))
+      )
+    }
+  }
+  recipe
+}
+
+# What the problems list and the defaults are made from, by data set id.
+eng_stage_facts <- function(recipe, head, staged) {
+  facts <- list()
+  for (d in recipe$datasets) {
+    id <- d$id
+    facts[[id]] <- eng_staged_from_cache(
+      d,
+      staged[[paste0(id, "/ingest")]]$dir,
+      head[[paste0(id, "/probe")]]$dir,
+      staged[[paste0(id, "/expression")]]$dir
+    )
+    facts[[id]]$source <- eng_source_state(d$source)
+  }
+  facts
+}
+
+# The recipe with the defaults of what it leaves open written into it.
+eng_stage_resolve <- function(recipe, facts) {
+  defaults <- lapply(recipe$datasets, function(d) {
+    eng_default_dataset(
+      facts[[d$id]]$manifest,
+      facts[[d$id]]$layers,
+      facts[[d$id]]$features,
+      exclude_meta = unlist(d$meta$exclude),
+      exclude_projections = unlist(d$projections$exclude)
+    )
+  })
+  names(defaults) <- vapply(recipe$datasets, function(d) d$id, "")
+  eng_recipe_resolve(recipe, defaults)
 }
 
 eng_build_notify <- function(event) {

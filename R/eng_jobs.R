@@ -46,6 +46,7 @@ eng_jobs_start <- function(
   jobs$profile <- profile
   jobs$tasks <- list()
   jobs$wanted <- list()
+  jobs$stopped_keys <- character()
   jobs$order <- 0L
   jobs$stopped <- FALSE
   dir.create(file.path(cache, "res"), recursive = TRUE, showWarnings = FALSE)
@@ -154,6 +155,7 @@ eng_jobs_want <- function(
     jobs$tasks[[node$key]] <- task
   }
   jobs$wanted[[owner]] <- unique(keys)
+  jobs$stopped_keys <- setdiff(jobs$stopped_keys, keys)
   eng_jobs_drop_unwanted(jobs)
   eng_jobs_cancel_unwanted(jobs)
   eng_jobs_dispatch(jobs)
@@ -198,10 +200,13 @@ eng_jobs_cancel_unwanted <- function(jobs) {
 #' A queued task is taken out of the queue. A running one is asked to stop at its
 #' next check (the worker then removes what it had written and takes the next
 #' task); it is `cancelled` when it has. What is cancelled stops being wanted.
-#' @param keys The keys of the tasks, or `NULL` for all.
+#' @param keys The keys of the tasks, or `NULL` for all. They are remembered
+#'   as stopped: `eng_precompute()` does not ask for them again.
 #' @noRd
 eng_jobs_cancel <- function(jobs, keys = NULL) {
   keys <- keys %||% names(jobs$tasks)
+  # what the user stopped is not started again by work ahead
+  jobs$stopped_keys <- union(jobs$stopped_keys, keys)
   for (owner in names(jobs$wanted)) {
     jobs$wanted[[owner]] <- setdiff(jobs$wanted[[owner]], keys)
   }
