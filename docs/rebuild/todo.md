@@ -520,7 +520,7 @@
 
 规格第 8 节。全部在 `srcts/`。
 
-- [ ] **W-01 工具链**（M）
+- [x] **W-01 工具链**（M） `2ab606e41` — srcts/ 下 TypeScript 严格模式、esbuild 两入口加共享块、vitest、eslint；规则测试 11 条、构建测试 3 条；dist 在 Windows 和 Linux 上字节一致；CI 工作流未在 GitHub 上跑过（未测）
   - 规格：第 8.1 节
   - 依赖：S-02、S-17
   - 产物：`srcts/package.json`、`tsconfig.json`（严格模式）、esbuild 脚本、vitest、eslint（文件行数上限、禁止循环依赖、按规格第 8.2 节限制 `Shiny.`、`fetch(`、`getContext(` 的出现位置）；两个打包入口 `viewer` 和 `builder`，共用模块拆成共享块；CI 里构建并核对 `inst/web/dist/` 与提交的一致
