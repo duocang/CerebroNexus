@@ -1,0 +1,109 @@
+// What the shell knows: the data sets on offer, the open one, the pages it
+// shows, the page that is open. It holds no data and asks R for nothing:
+// switching data set is a switch in the catalog, the manifest comes from the
+// store (spec 8.2, SHL-303).
+import { batch, computed, signal } from "@preact/signals";
+import type { ReadonlySignal } from "@preact/signals";
+import type { Catalog } from "@cnx/dataset";
+import type { DatasetEntry } from "@cnx/protocol";
+import { HOME_PAGE, initialDataset, resolvePage, visiblePages } from "./pages";
+import type { PageInfo, Where } from "./pages";
+
+export interface ShellOptions {
+  /** The author's choice of data set and of first page. */
+  initialDataset?: string | null;
+  initialPage?: string;
+  /** Whether the app lets visitors upload (the Load data page). */
+  upload?: boolean;
+  where?: Where;
+}
+
+export interface Shell {
+  readonly entries: ReadonlySignal<readonly DatasetEntry[]>;
+  readonly datasetKey: ReadonlySignal<string | null>;
+  /** The pages of the open data set; empty until its manifest has been read. */
+  readonly pages: ReadonlySignal<readonly PageInfo[]>;
+  readonly page: ReadonlySignal<string>;
+  readonly notice: ReadonlySignal<string | null>;
+  /** Why the open data set could not be read, if so. */
+  readonly error: ReadonlySignal<string | null>;
+  readonly loading: ReadonlySignal<boolean>;
+  setEntries(entries: readonly DatasetEntry[]): void;
+  selectDataset(key: string): void;
+  goto(page: string): void;
+  dismissNotice(): void;
+}
+
+export function createShell(catalog: Catalog, options: ShellOptions = {}): Shell {
+  const where: Where = options.where ?? { page: null, dataset: null, asked: false };
+  const entries = signal<readonly DatasetEntry[]>([]);
+  const datasetKey = signal<string | null>(null);
+  const manifestPages = signal<readonly string[] | null>(null);
+  const wanted = signal<string>(where.page ?? options.initialPage ?? HOME_PAGE);
+  const notice = signal<string | null>(null);
+  const error = signal<string | null>(null);
+  // The address's page is tried once, for the first data set; later switches keep the page in use where it exists (SHL-203).
+  let firstOpen = true;
+  let session: string | null = null;
+
+  const pages = computed<readonly PageInfo[]>(() => (manifestPages.value === null ? [] : visiblePages(manifestPages.value, options.upload === true)));
+  const resolved = computed(() => (pages.value.length === 0 ? { page: wanted.value } : resolvePage(wanted.value, pages.value)));
+  const page = computed(() => resolved.value.page);
+
+  function open(key: string): void {
+    session = key;
+    const ds = catalog.select(key);
+    batch(() => {
+      datasetKey.value = key;
+      manifestPages.value = null;
+      error.value = null;
+    });
+    void ds.manifest().then(
+      (m) => {
+        if (ds.closed) return;
+        batch(() => {
+          manifestPages.value = m.pages;
+          const r = resolvePage(wanted.value, pages.value);
+          // the start page is tried once, quietly; a page that a later switch takes away is said (SHL-203, SHL-206)
+          if (r.notice !== undefined && !firstOpen) notice.value = r.notice;
+          firstOpen = false;
+          wanted.value = r.page;
+        });
+      },
+      (e: unknown) => {
+        if (ds.closed) return;
+        error.value = e instanceof Error ? e.message : String(e);
+      },
+    );
+  }
+
+  return {
+    entries,
+    datasetKey,
+    pages,
+    page,
+    notice,
+    error,
+    loading: computed(() => datasetKey.value !== null && manifestPages.value === null && error.value === null),
+    setEntries(list) {
+      entries.value = list;
+      catalog.setEntries(list);
+      const cur = datasetKey.value;
+      if (cur !== null && list.some((e) => e.key === cur)) return;
+      const first = initialDataset(list, where, session, options.initialDataset ?? null);
+      if (first.notice !== undefined) notice.value = first.notice;
+      if (first.key !== null) open(first.key);
+      else datasetKey.value = null;
+    },
+    selectDataset(key) {
+      if (key !== datasetKey.value && entries.value.some((e) => e.key === key)) open(key);
+    },
+    goto(next) {
+      notice.value = null;
+      wanted.value = next;
+    },
+    dismissNotice() {
+      notice.value = null;
+    },
+  };
+}

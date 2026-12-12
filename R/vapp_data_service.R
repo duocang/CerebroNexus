@@ -36,7 +36,11 @@ vapp_session_token <- function() {
 # address is relative to the page, so an app behind a path prefix still works;
 # the browser makes it absolute.
 vapp_dataset_entries <- function(registry, prefix) {
-  unname(lapply(registry$entries, function(d) {
+  vapp_entries_message(registry$entries, prefix)
+}
+
+vapp_entries_message <- function(entries, prefix) {
+  unname(lapply(entries, function(d) {
     list(
       key = d$id,
       label = d$name,
@@ -54,9 +58,13 @@ vapp_static_paths <- function(
   headers,
   derived_dir = vapp_derived_dir()
 ) {
+  vapp_entry_paths(registry$entries, prefix, headers, derived_dir)
+}
+
+vapp_entry_paths <- function(entries, prefix, headers, derived_dir) {
   seen <- character()
   paths <- list()
-  for (d in registry$entries) {
+  for (d in entries) {
     if (d$fingerprint %in% seen) {
       next
     }
@@ -138,11 +146,30 @@ vapp_data_service <- function(
     invisible(prefix)
   }
 
+  # A data set a visitor uploaded (spec 7.2, SHL-304): it is served to this
+  # session only, under its prefix, and replaces the menu.
+  add_upload <- function(session, prefix, entry) {
+    paths <- vapp_entry_paths(list(entry), prefix, headers, derived_dir)
+    server <- vapp_web_server()
+    server$setStaticPath(.list = paths)
+    if (login) {
+      session$onSessionEnded(function() {
+        server$removeStaticPath(names(paths))
+      })
+    }
+    session$sendCustomMessage(
+      "cnx_datasets",
+      vapp_entries_message(list(entry), prefix)
+    )
+    invisible(NULL)
+  }
+
   list(
     login = login,
     headers = headers,
     start_app = start_app,
     start_session = start_session,
+    add_upload = add_upload,
     # for the page: what it can know before any session (nothing, with a login)
     page_entries = function() {
       if (login) NULL else vapp_dataset_entries(registry, VAPP_DATA_PREFIX)

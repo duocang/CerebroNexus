@@ -24,11 +24,10 @@ describe("build", () => {
     expect(files).toContain("viewer.js");
     expect(files).toContain("builder.js");
     const shared = files.filter((f) => f.startsWith("shared-"));
-    expect(shared).toHaveLength(1);
     const viewer = await text(out, "viewer.js");
     const builder = await text(out, "builder.js");
-    expect(viewer).toContain(shared[0]!);
-    expect(builder).toContain(shared[0]!);
+    // the two applications load one copy of what they share; other chunks are shared with the workers
+    expect(shared.filter((f) => viewer.includes(f) && builder.includes(f))).toHaveLength(1);
   });
 
   it("gives the same bytes twice", async () => {

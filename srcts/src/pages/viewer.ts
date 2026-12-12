@@ -1,5 +1,17 @@
-// Entry of the Viewer bundle (spec 8.1). The pages are put together here; for
-// now the entry only says which application this is.
-import { describeEntry } from "@cnx/protocol";
+// Entry of the Viewer bundle (spec 8.1): reads what the server wrote into the
+// page and starts the shell.
+import { shinyPort } from "@cnx/bridge";
+import { browserWorker, createStore } from "@cnx/store";
+import { startViewer } from "./shell/start";
+import type { Boot } from "./shell/start";
 
-console.info(describeEntry("viewer"));
+const text = document.getElementById("cnx-boot")?.textContent;
+if (text) {
+  const boot = JSON.parse(text) as Boot;
+  const store = createStore({
+    createWorker: browserWorker,
+    cores: navigator.hardwareConcurrency,
+    maxBytes: 512 * 1024 * 1024,
+  });
+  startViewer({ doc: document, boot, store, port: shinyPort() });
+}

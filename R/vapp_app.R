@@ -9,6 +9,8 @@ vapp_ui <- function(config, service) {
     name = config$name,
     initial_page = config$initial_page,
     initial_dataset = config$initial_dataset,
+    version = config$package_version,
+    upload_ui = isTRUE(config$upload_ui),
     datasets = service$page_entries()
   )
   function(req) {
@@ -26,6 +28,7 @@ vapp_ui <- function(config, service) {
         )
       ),
       htmltools::tags$div(id = "cnx-app"),
+      vapp_upload_ui(config),
       htmltools::tags$script(type = "module", src = "cnx-web/viewer.js")
     )
   }
@@ -37,11 +40,20 @@ vapp_json_for_html <- function(x) {
   gsub("<", "\\u003c", text, fixed = TRUE)
 }
 
-vapp_server <- function(config, service, derive) {
+vapp_server <- function(config, service, derive, registry) {
   function(input, output, session) {
     # the address prefix of this session, once it is known
     session_prefix <- shiny::reactiveVal(NULL)
     vapp_derive_session(input, session, derive, session_prefix)
+    vapp_upload_session(
+      input,
+      output,
+      session,
+      config,
+      registry,
+      service,
+      session_prefix
+    )
     if (service$login) {
       auth <- vapp_login_server(config)
       # the data are shown only to a user who has signed in
@@ -74,26 +86,38 @@ vapp_web_dir <- function() {
 # gives the handle, kept for the life of the process (7.1).
 vapp_registry <- function(config) {
   handles <- new.env(parent = emptyenv())
+  # data sets visitors uploaded, by fingerprint; the process keeps them for the
+  # derived values (spec 7.1: process level, by fingerprint)
+  uploaded <- new.env(parent = emptyenv())
   entries <- config$datasets
   ids <- vapply(entries, function(d) d$id, "")
   fingerprints <- vapply(entries, function(d) d$fingerprint, "")
-  list(
+  registry <- list(
     ids = ids,
     entries = entries,
     # the data set with this fingerprint (two entries may hold the same one)
     open_fingerprint = function(fingerprint) {
       at <- match(fingerprint, fingerprints)
-      if (is.na(at)) {
+      dir <- if (!is.na(at)) {
+        entries[[at]]$dir
+      } else {
+        uploaded[[fingerprint]]$dir
+      }
+      if (is.null(dir)) {
         vapp_abort(
           sprintf("no data set with the fingerprint %s", deparse(fingerprint)),
           class = "vapp_no_dataset"
         )
       }
-      id <- ids[[at]]
-      if (is.null(handles[[id]])) {
-        handles[[id]] <- cnx_open_dataset(entries[[at]]$dir)
+      if (is.null(handles[[fingerprint]])) {
+        handles[[fingerprint]] <- cnx_open_dataset(dir)
       }
-      handles[[id]]
+      handles[[fingerprint]]
+    },
+    # takes in an uploaded data set (`id`, `name`, `dir`, `fingerprint`)
+    add = function(entry) {
+      uploaded[[entry$fingerprint]] <- entry
+      invisible(entry)
     },
     open = function(id) {
       at <- match(id, ids)
@@ -103,12 +127,10 @@ vapp_registry <- function(config) {
           class = "vapp_no_dataset"
         )
       }
-      if (is.null(handles[[id]])) {
-        handles[[id]] <- cnx_open_dataset(entries[[at]]$dir)
-      }
-      handles[[id]]
+      registry$open_fingerprint(entries[[at]]$fingerprint)
     }
   )
+  registry
 }
 
 # The app made from checked settings.
@@ -121,10 +143,15 @@ vapp_app_object <- function(config) {
   ui <- vapp_ui(config, service)
   shiny::shinyApp(
     ui = if (service$login) vapp_login_ui(ui, config) else ui,
-    server = vapp_server(config, service, derive),
+    server = vapp_server(config, service, derive, registry),
     onStart = function() {
       shiny::addResourcePath("cnx-web", web)
       shiny::onStop(function() shiny::removeResourcePath("cnx-web"))
+      # the upload limit lasts as long as the app (SHL-006)
+      previous <- options(
+        shiny.maxRequestSize = vapp_upload_limit_mb(config) * 1024^2
+      )
+      shiny::onStop(function() options(previous))
       service$start_app()
     },
     options = list(host = config$host, port = config$port)
