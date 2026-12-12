@@ -1193,6 +1193,13 @@ src$spatial(); src$trajectories(); src$immune(); src$hla(); src$trekker(); src$e
   - `expression`，h5ad 分块读（超过上面的值）：3 GB + 300 字节 × 细胞数，不随存储的值增长。
 - `probe` 的结果里，h5ad 的每个 assay 带 `stored`：每个矩阵存储的值数（稀疏矩阵的非零值数，稠密矩阵的格子数），这是估计要用的事实，所以 `probe` 步骤的版本升到 2。
 
+#### 6.9.3 进度与取消（E-22，`R/eng_progress.R`）
+
+- 每个运行中的任务一个进度文件 `<缓存>/progress/<键>.json`：`done`、`total`、`phase`、`time`。步骤通过上下文里的 `ctx$progress(done, total, phase)` 写，每秒最多五次（一个阶段的最后一次一定写）。`eng_jobs_status()` 给运行中的任务带上 `done`、`total`、`phase`，没报过的是 `NA`。
+- 取消是一个标记文件 `<缓存>/cancel/<键>`。步骤在检查点调用 `ctx$check()`，发现标记就以 `eng_cancelled` 退出；执行器删掉半成品（没有 `step.json` 的临时目录）、进度文件和标记，工作进程回到空闲，状态是 `cancelled`（不重试，不算失败）。两个文件都是普通文件，界面进程不需要和工作进程有任何连接。
+- 检查点：`ingest` 的五个部分之间；`expression` 的每个源块（读入时）和每组基因（写出时），不管矩阵是整个读入内存还是分块读。`expression` 的进度是千分数，读和写合在一起：读占前一半，写占后一半，所以单调上升、最后恰为 100%。内存里整个读入的矩阵没有"块"，写出时每 256 个基因检查一次。
+- `eng_jobs_cancel(jobs, keys)`：排队中的任务直接拿出队列，运行中的写标记；取消的任务不再被任何所有者要。**一个所有者重新登记后，没人再要的运行中任务自动被取消**（配方改了，旧步骤的键没人引用了），空出的工作进程去做新的。取消的任务被再次要时重新排队。
+
 ### 6.10 Project
 
 Project 是一个目录：

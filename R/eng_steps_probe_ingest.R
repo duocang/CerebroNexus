@@ -75,7 +75,11 @@ eng_run_probe <- function(ctx) {
 eng_run_ingest <- function(ctx) {
   src <- eng_source_open(ctx$dataset$source)
   on.exit(src$release(), add = TRUE)
-  out <- eng_ingest(src, file.path(ctx$dir, "fragment"))
+  out <- eng_ingest(
+    src,
+    file.path(ctx$dir, "fragment"),
+    hooks = list(progress = ctx$progress, check = ctx$check)
+  )
   writeBin(
     charToRaw(enc2utf8(paste0(
       cnx_to_json(list(left_out = I(out$notes))),

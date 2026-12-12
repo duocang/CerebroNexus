@@ -167,8 +167,12 @@ cnx_expr_from_matrix <- function(mat, what = "expression") {
 }
 
 # Feed the chunker from a gene-major structure made by cnx_expr_from_matrix().
-cnx_expr_feed_matrix <- function(chunker, m) {
+cnx_expr_feed_matrix <- function(chunker, m, watch = cnx_expr_watch(NULL)) {
   for (g in seq_len(m$n_genes)) {
+    if (g %% 256L == 0L) {
+      watch$check()
+      watch$report(g / m$n_genes)
+    }
     a <- m$p[g]
     b <- m$p[g + 1L]
     if (b > a) {
@@ -178,7 +182,23 @@ cnx_expr_feed_matrix <- function(chunker, m) {
       chunker$add(g, integer(), double())
     }
   }
+  watch$report(1)
   invisible(NULL)
+}
+
+# What a caller that runs the writer in a task can ask of it: `check()` stops
+# the write when cancelling was asked for (it errors), `report(fraction)` says
+# how far the write is. A cell source may carry both; without them they do
+# nothing.
+cnx_expr_watch <- function(src) {
+  list(
+    check = if (is.function(src$check)) src$check else function() NULL,
+    report = if (is.function(src$report)) {
+      src$report
+    } else {
+      function(fraction) NULL
+    }
+  )
 }
 
 # Gene names: one per gene, not empty, not repeated.
@@ -376,7 +396,7 @@ cnx_w_write_expression <- function(st) {
         )
       } else {
         m <- cnx_expr_from_matrix(src$read(1L, st$n_cells), what)
-        cnx_expr_feed_matrix(chunker, m)
+        cnx_expr_feed_matrix(chunker, m, cnx_expr_watch(src))
       }
       entry <- cnx_expr_publish(
         st$tmp,

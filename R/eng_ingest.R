@@ -21,12 +21,12 @@
 #' @return `list(path, notes)`: the fragment's directory and what was left out
 #'   and why (a character vector, one line each; empty when nothing was).
 #' @noRd
-eng_ingest <- function(src, path) {
+eng_ingest <- function(src, path, hooks = eng_hooks_none()) {
   skip <- character()
   notes <- character()
   repeat {
     done <- tryCatch(
-      eng_ingest_once(src, path, skip),
+      eng_ingest_once(src, path, skip, hooks),
       eng_ingest_part = function(e) e
     )
     if (!inherits(done, "eng_ingest_part")) {
@@ -41,7 +41,7 @@ eng_ingest <- function(src, path) {
   }
 }
 
-eng_ingest_once <- function(src, path, skip) {
+eng_ingest_once <- function(src, path, skip, hooks = eng_hooks_none()) {
   cells <- src$cell_names()
   w <- cnxWriter(path, cells, fragment = TRUE, overwrite = TRUE)
   ok <- FALSE
@@ -49,11 +49,18 @@ eng_ingest_once <- function(src, path, skip) {
   left_out <- character()
   note <- function(text) left_out <<- c(left_out, text)
 
-  eng_ingest_meta(w, src, note)
-  sections <- eng_ingest_spatial(w, src, cells, note)
-  eng_ingest_projections(w, src, sections, note)
-  eng_ingest_tables(w, src, skip, note)
-  eng_ingest_content(w, src, cells, skip, note)
+  # the parts, with a place to stop and a report between them
+  stage <- function(n, phase, expr) {
+    hooks$check()
+    hooks$progress(n - 1L, 5L, phase)
+    expr
+  }
+  stage(1L, "metadata", eng_ingest_meta(w, src, note))
+  sections <- stage(2L, "spatial", eng_ingest_spatial(w, src, cells, note))
+  stage(3L, "projections", eng_ingest_projections(w, src, sections, note))
+  stage(4L, "tables", eng_ingest_tables(w, src, skip, note))
+  stage(5L, "content", eng_ingest_content(w, src, cells, skip, note))
+  hooks$progress(5L, 5L, "writing")
 
   w$finalize()
   ok <- TRUE
