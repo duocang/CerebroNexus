@@ -1232,7 +1232,7 @@ src$spatial(); src$trajectories(); src$immune(); src$hla(); src$trekker(); src$e
 | 进程 | 做什么 |
 |---|---|
 | 界面进程（Shiny） | 编辑配方、算问题列表、调度任务、manifest 级校验、发布时的改名。不碰大数据 |
-| 工作进程（一组，mirai 常驻） | 执行第 6.6 节的步骤 |
+| 工作进程（每个步骤一个新进程，步骤做完进程就结束） | 执行第 6.6 节的步骤 |
 
 - 工作进程数默认 2，可配置。同时进行的 `ingest` 和 `expression` 受内存预算限制（沿用现有按物理内存四分之一估算的做法）：预计放不下就排队。
 - **任务**就是"（步骤，数据集，输入键）"。调度规则：用户正在等的优先（当前数据集的 `ingest`、用户点了构建后缺的步骤），提前计算的靠后。
@@ -1243,7 +1243,7 @@ src$spatial(); src$trajectories(); src$immune(); src$hla(); src$trekker(); src$e
 
 #### 6.9.1 任务队列的实现（E-19，`R/eng_jobs.R`）
 
-- `eng_jobs_start(cache, workers, init, tries)` 用 mirai 起 `workers` 个常驻工作进程（每个有自己的计算档案名，所以一个界面进程里可以有几组）；`init` 默认 `loadNamespace("CerebroNexus")`，测试里换成 `pkgload::load_all`。
+- `eng_jobs_start(cache, workers, init, tries)` 不起常驻进程：每个任务由 mirai 起一个新的 R 进程，进程先调 `init`（默认 `loadNamespace("CerebroNexus")`，测试里换成 `pkgload::load_all`）再跑那一步，做完就结束；`workers` 是同时运行的任务数上限。**为什么不用常驻进程**（E-20 实测）：R 做完一个大步骤后不把内存还给系统，常驻进程的 RSS 停在峰值上（eae 的 `ingest` 做完后，空闲进程还占 6.5 GB），下一个任务在同一个进程里再涨，预算按"正在跑的任务"数的内存就不对了（两个数据集、预算 9 GB 的实测峰值是 14.6 GB）。每步一个进程的代价是每步多一次启动和加载包（Linux 上约 0.3 秒启动加上加载包的时间，见 `docs/rebuild/measure-budget.md`）。
 - `eng_jobs_want(jobs, owner, plan, targets, priority)`：登记要哪些步骤（含它们依赖的）。`owner` 是谁在要（一份配方、一个按钮）；同一个 owner 再次登记就整份替换它原来要的，没人要了的排队任务直接从队列拿掉，正在跑的让它跑完（取消是 E-22），结果仍存进缓存。`priority` 是 `"wanted"`（用户在等）或 `"background"`（提前算）。
 - 任务以输入键为身份：缓存里已有的键直接是"完成"；同一个键已经排队或在跑，不再起第二个，优先级取较高的。结果"按键登记"就是写进缓存，不需要另外的登记表，所以**配方在任务运行中被改掉，迟到的结果只是落在它自己的键下，不影响新配方的任何状态**：新配方要的键里没有它，状态里也不出现它。
 - 调度：依赖的键都在缓存里才能开始；先 `wanted` 后 `background`，同级按登记的先后；依赖失败的任务随之失败。同时运行的任务数不超过 `workers`。
@@ -1258,9 +1258,9 @@ src$spatial(); src$trajectories(); src$immune(); src$hla(); src$trekker(); src$e
 - **只数 `ingest` 和 `expression`**：它们是读源文件的步骤，其余步骤读的是缓存里已有的块和表。每个任务开始前，队列按下面的估计数它要用多少内存；已在运行的任务的估计加上它不超过预算才开始，否则等。**队首放不下时，后面的小任务也不越过它**（否则大任务会被小任务一直饿着）；没有别的任务在跑时，再大的任务也单独运行。
 - **估计**由探测结果（`probe`）和配方里源文件的大小得出，系数取实测的上沿，宁大勿小：估大了只是多等一会儿，估小了可能把机器的内存用光。实测与系数见 `docs/rebuild/measure-budget.md`。
   - `ingest`：1 GB + 8 × 文件字节数（Seurat、SCE、SpatialData 整个对象读入）；h5ad 为 1 GB + 1.3 × 文件字节数。
-  - `expression`，整个对象读入的源：1 GB + 17 × 文件字节数。
-  - `expression`，h5ad 矩阵读入内存（存储的值不超过 `cerebro.eng_stream_nnz`，默认 2^26）：1 GB + 120 字节 × 存储的值 + 1500 字节 × 细胞数。
-  - `expression`，h5ad 分块读（超过上面的值）：3 GB + 300 字节 × 细胞数，不随存储的值增长。
+  - `expression`，整个对象读入的源：1 GB + 24 × 文件字节数。
+  - `expression`，h5ad 矩阵读入内存（存储的值不超过 `cerebro.eng_stream_nnz`，默认 2^26）：1 GB + 170 字节 × 存储的值 + 1500 字节 × 细胞数。
+  - `expression`，h5ad 分块读（超过上面的值）：3.7 GB + 600 字节 × 细胞数，不随存储的值增长。
 - `probe` 的结果里，h5ad 的每个 assay 带 `stored`：每个矩阵存储的值数（稀疏矩阵的非零值数，稠密矩阵的格子数），这是估计要用的事实，所以 `probe` 步骤的版本升到 2。
 
 #### 6.9.3 进度与取消（E-22，`R/eng_progress.R`）

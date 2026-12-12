@@ -68,7 +68,8 @@ eng_progress_read <- function(cache, key) {
   if (!file.exists(file)) {
     return(NULL)
   }
-  tryCatch(cnx_read_json(file), error = function(e) NULL)
+  # (the worker may be replacing the file just now: that is a read to repeat)
+  suppressWarnings(tryCatch(cnx_read_json(file), error = function(e) NULL))
 }
 
 # Ask the worker that runs `key` to stop at its next check.
