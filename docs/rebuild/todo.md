@@ -451,7 +451,7 @@
   - 产物：把配方翻译成 `cnxAssemble()` 的参数；写 `build.json`
   - 验收：规格第 6.6 节"效果"表里的每一行都有测试（改名只重跑 `assemble`，等等）；记录在 NTFS 和 ext4 上硬链接大档数据集全部块文件的耗时，以及跨卷退回拷贝的耗时
 
-- [ ] **E-17 `buildCerebro()`**（M）
+- [x] **E-17 `buildCerebro()`**（M） `967e6c2b4` — buildCerebro；只做到 output.kind=datasets（app 在 E-23）；visium-prostate 与 xenium-prime 对照数值参考；两遍逐字节相同；子进程里 shiny 未加载
   - 规格：第 6.14 节
   - 依赖：E-16、E-15
   - 产物：导出函数 `buildCerebro(recipe, cache = NULL, workers = 1L, progress = interactive())`；有阻塞问题时拒绝并列出；返回每个数据集的指纹、路径和报告
