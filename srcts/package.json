@@ -12,7 +12,9 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint src test scripts",
     "test": "vitest run",
-    "all": "npm run typecheck && npm run lint && npm run test && npm run check-dist"
+    "all": "npm run check-types && npm run typecheck && npm run lint && npm run test && npm run check-dist",
+    "gen-types": "node scripts/gen-types.mjs",
+    "check-types": "node scripts/gen-types.mjs --check"
   },
   "dependencies": {
     "@preact/signals": "^2.0.0",
@@ -26,6 +28,7 @@
     "eslint": "^9.0.0",
     "eslint-import-resolver-typescript": "^4.4.6",
     "eslint-plugin-import-x": "^4.0.0",
+    "json-schema-to-typescript": "^16.0.0",
     "typescript": "^5.6.0",
     "typescript-eslint": "^8.0.0",
     "vitest": "^3.0.0"
