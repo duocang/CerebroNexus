@@ -1,7 +1,8 @@
 // The look of the Viewer is a set of CSS variables (spec 8.8). Most of it is
 // only read by the stylesheet; the few values the canvas needs (the default
 // size and opacity of a point, the colour of a point without a colour) are read
-// here.
+// here. The charts take their colours and font from the same variables.
+import type { ChartStyle } from "@cnx/charts";
 
 export interface Tokens {
   /** Diameter of a point in CSS pixels when the data set gives none. */
@@ -79,4 +80,45 @@ export function applyTheme(mode: ThemeMode, root: HTMLElement, media: MediaQuery
   const follow = (e: MediaQueryListEvent) => set(e.matches);
   media.addEventListener("change", follow);
   return () => media.removeEventListener("change", follow);
+}
+
+/** The variable of each colour a chart takes from the stylesheet. */
+export const CHART_VARIABLES: Readonly<Record<keyof ChartStyle, string>> = {
+  font: "--cnx-font-family",
+  grid: "--cnx-color-border-soft",
+  axis: "--cnx-color-border",
+  tick: "--cnx-color-muted",
+  title: "--cnx-color-text",
+  surface: "--cnx-color-surface",
+  box: "--cnx-color-muted",
+  fallback: "--cnx-point-none",
+};
+
+/** What the charts use when there is no page (a test): the light theme. */
+export const DEFAULT_CHART_STYLE: Readonly<ChartStyle> = {
+  font: "Arial, Helvetica, sans-serif",
+  grid: "#e5e7eb",
+  axis: "#d1d5db",
+  tick: "#4b5563",
+  title: "#1f2937",
+  surface: "#ffffff",
+  box: "#4b5563",
+  fallback: "#6b7280",
+};
+
+/** The style of the charts as `lookup` gives the variables; a missing value is the default. */
+export function chartStyleFrom(lookup: Lookup): ChartStyle {
+  const out = { ...DEFAULT_CHART_STYLE };
+  for (const key of Object.keys(CHART_VARIABLES) as (keyof ChartStyle)[]) {
+    const value = lookup(CHART_VARIABLES[key]).trim();
+    if (value !== "") out[key] = value;
+  }
+  return out;
+}
+
+/** The style of the charts of the page, in the theme in force (call again after `THEME_EVENT`). */
+export function readChartStyle(root: Element | null = typeof document === "undefined" ? null : document.documentElement): ChartStyle {
+  if (root === null || typeof getComputedStyle === "undefined") return { ...DEFAULT_CHART_STYLE };
+  const style = getComputedStyle(root);
+  return chartStyleFrom((v) => style.getPropertyValue(v));
 }

@@ -8,3 +8,5 @@ export { composeImage, legendRows, pngOf } from "./export";
 export type { ExportLegend, ExportSpec, ExportStyle, MakeCanvas } from "./export";
 export { SOFTWARE_RENDERER } from "./gl";
 export type { UploadStats } from "./gl";
+export { chartHost, paintCanvas, pointsImage, svgToPng } from "./chartimage";
+export type { LoadImage } from "./chartimage";

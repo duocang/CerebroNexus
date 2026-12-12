@@ -1461,12 +1461,14 @@ buildCerebro(recipe, cache = NULL, workers = 1L, progress = interactive())
 | `render` | WebGL2：点、底图、边界、分子点、覆盖层的合成 | 读状态对象以外的全局变量 |
 | `interact` | 相机、悬停命中、套索、框选 | 直接改 DOM |
 | `layout` | 面板排布、网格、分面 | |
-| `charts` | 统计图（由 `cerebro-charts.js` 移植） | |
+| `charts` | 统计图：小提琴、柱、密度线、散点、桑基（由 `cerebro-charts.js` 移植）。纯函数，输入数据和样式（颜色、字体由页面给），输出 SVG；Preact 组件 `Chart` 负责图例开关、悬停提示和 SVG/PNG 保存按钮；另有从列算出图输入的函数（小提琴的箱和形状、两列的交叉计数） | 碰画布（PNG 和散点的点要画布，由页面把 `render` 的 `chartHost` 交给它） |
 | `ui` | 控件、图例、卡片、表格、抽屉 | 取数、碰 WebGL |
 | `pages` | 每个散点页的组装 | |
 | `bridge` | 与 Shiny 的全部往来 | |
 
 只有 `bridge` 可以调用 `Shiny.*`。只有 `store` 可以调用 `fetch`。只有 `render` 可以碰 WebGL。
+
+统计图（C-06）的画布工作都在 `render`（`render/chartimage.ts`）：散点的点画到画布、导出 PNG 时把 SVG 栅格化。`charts` 只定义接口 `ChartHost`，页面把 `render` 的 `chartHost` 传给 `Chart` 组件。散点导出 SVG 时，点数不超过 2 万的写成矢量形状，更多的要由 `ChartHost` 画成内嵌图片。统计图在浏览器里画，R 端不需要图的输出绑定；统计页（ST-xx）从列里用 `violinPanelOf`、`crossCounts` 等直接算图的输入，是否仍交给 R 算由各页决定。
 
 允许的依赖（`tools/check_rebuild_rules.R` 里的 `MODULE_DEPS` 与此表一致；改一处必须改另一处）：
 
