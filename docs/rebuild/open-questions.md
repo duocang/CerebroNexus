@@ -98,4 +98,4 @@
 两件事 E-16 没有做，都记在 `assemble.json` 的 `left_out`，没有静默丢：
 
 1. **HLA 节点的分组汇总**：`ingest` 写 HLA 网络时没有元数据，所以节点属性里没有按分组列的汇总。要在装配时补，必须用源里的免疫数据重算网络，但 `assemble` 不读源和免疫数据。默认处理：页面照常显示网络，没有分组汇总。若 HLA 页确实要它，办法是让 `ingest` 知道配方的分组列（改了分组就重跑 `ingest`），或者把免疫数据也存进缓存供 `assemble` 重算；两者都比现在重，等 HLA 页的实际需要出来再定。
-2. **`spatial.images`、`transform`、`point`、`roi`**：配方里有，但 `cnxAssemble()` 没有改 section 图片和预设的参数。它们与 B-13、空间页的图片对齐一起定，届时给 `cnxAssemble()` 加参数。
+2. **`spatial.images`、`transform`、`point`、`roi`**：X-03 起 `spatial.images` 里有 `file` 的条目由 `cnxAssemble(pictures = )` 应用（见规格 6.6.8）；`align`、没有 `file` 的条目、`transform`、`point`、`roi` 仍未应用，记在 `left_out`，与 B-13、空间页的图片对齐一起定。

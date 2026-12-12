@@ -100,7 +100,8 @@ test_that("the report names no machine and holds no password", {
   expect_identical(eng_report_leaks(report), character())
   text <- eng_report_json(report)
   passphrase <- eng_login_read_env(file.path(built$app, ENG_LOGIN_ENV_FILE))
-  for (s in c(file, out, tempdir(), "correct horse", passphrase, "ada")) {
+  # the user name as a whole value: "ada" is also a piece of "metadata"
+  for (s in c(file, out, tempdir(), "correct horse", passphrase, "\"ada\"")) {
     expect_false(grepl(s, text, fixed = TRUE), info = s)
   }
 })
