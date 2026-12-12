@@ -4,6 +4,7 @@
 import { splitPacked, undelta } from "./arrays";
 import type { PackedPart } from "./arrays";
 import { ProtocolError, typedArray } from "./dtype";
+import type { TypedArray } from "./dtype";
 
 /** The five arrays of `index.bin`, one entry per gene. */
 export interface GeneIndex {
@@ -20,7 +21,11 @@ export interface GeneIndex {
 }
 
 export function readGeneIndex(bytes: Uint8Array, parts: readonly PackedPart[]): GeneIndex {
-  const p = splitPacked(bytes, parts);
+  return geneIndexOf(splitPacked(bytes, parts));
+}
+
+/** The gene index from the parts of `index.bin`, already split. */
+export function geneIndexOf(p: Record<string, TypedArray>): GeneIndex {
   const need = (name: string) => {
     const a = p[name];
     if (a === undefined) throw new ProtocolError(`the gene index has no part ${name}`);

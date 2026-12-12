@@ -1561,6 +1561,8 @@ S-13 实测（Chrome 158、Edge 158、Firefox 162，RTX 4060 加 Intel UHD 770�
 | 浏览器→服务器 | `GET <前缀>/<指纹>/<资源路径>` | HTTP | 数据集里的文件 |
 | 浏览器→服务器 | `GET <前缀>/derived/<指纹>/<键的哈希>.<扩展名>` | HTTP | 已算好的派生量 |
 | R→浏览器 | `cnx_datasets` | websocket | `[{key, label, fingerprint, base_url}]` |
+
+`base_url` 是 `<前缀>/<指纹>`，即数据集目录的地址，末尾没有斜杠；资源的地址是 `base_url` 加 `/` 加资源路径。
 | 浏览器→R | `cnx_derive` | websocket | `{rid, fingerprint, kind, params}` |
 | R→浏览器 | `cnx_derived` | websocket | `{rid, res}` 或 `{rid, error}`；`res` 是资源描述加网址 |
 | 浏览器→R | `cnx_view`（Shiny 输入） | websocket | `{page, fingerprint, selection, palette}`，只供统计页读取 |

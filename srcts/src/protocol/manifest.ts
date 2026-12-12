@@ -12,7 +12,12 @@ export const FORMAT_VERSION = 1;
  * another version is refused, not read (spec 4.2).
  */
 export function parseManifest(bytes: Uint8Array): Manifest {
-  const m = decodeJson(bytes) as { format?: unknown; version?: unknown } | null;
+  return checkManifest(decodeJson(bytes));
+}
+
+/** The same for a manifest that is already parsed. */
+export function checkManifest(json: unknown): Manifest {
+  const m = json as { format?: unknown; version?: unknown } | null;
   if (m === null || typeof m !== "object" || m.format !== "cnx") {
     throw new ProtocolError("this is not a CNX data set");
   }

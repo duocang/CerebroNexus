@@ -6,11 +6,20 @@ export { decodeJson, decodeLines, splitPacked, undelta } from "./arrays";
 export type { PackedPart } from "./arrays";
 export { elementSize, isDtype, NA_I32, ProtocolError, typedArray } from "./dtype";
 export type { Dtype, TypedArray, TypedArrayOf } from "./dtype";
-export { chunkPath, readGeneIndex, readGeneRecord } from "./expression";
+export { chunkPath, geneIndexOf, readGeneIndex, readGeneRecord } from "./expression";
 export type { GeneIndex, GeneRecord } from "./expression";
 export { gunzip, inflate } from "./gzip";
-export { FORMAT_VERSION, parseManifest } from "./manifest";
+export { checkManifest, FORMAT_VERSION, parseManifest } from "./manifest";
 export type { Manifest } from "./manifest";
+
+/** An entry of the `cnx_datasets` message (spec 9.1). */
+export interface DatasetEntry {
+  key: string;
+  label: string;
+  fingerprint: string;
+  /** `<prefix>/<fingerprint>`: the address of the data set's folder, no slash at the end. */
+  base_url: string;
+}
 
 /** Says which application is running and which protocol it speaks. */
 export function describeEntry(app: "viewer" | "builder"): string {
