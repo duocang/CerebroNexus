@@ -56,6 +56,7 @@ jobs_recipe <- function(n = 1L) {
 jobs_log <- function(dir) {
   x <- strsplit(sort(list.files(dir)), "_")
   data.frame(
+    time = as.numeric(vapply(x, `[`, "", 1L)),
     step = vapply(x, `[`, "", 2L),
     what = vapply(x, `[`, "", 3L),
     pid = vapply(x, `[`, "", 4L)
@@ -74,11 +75,24 @@ jobs_init <- function() {
 }
 
 # a started set of workers that is stopped when the test ends
-jobs_start <- function(cache, workers = 2L, log, env = parent.frame(), ...) {
+jobs_start <- function(
+  cache,
+  workers = 2L,
+  log,
+  env = parent.frame(),
+  estimate = function(task, cache) 0,
+  ...
+) {
   skip_if_not_installed("mirai")
   dir.create(log, showWarnings = FALSE)
   withr::local_envvar(CNX_JOBS_LOG = log, .local_envir = env)
-  jobs <- eng_jobs_start(cache, workers, init = jobs_init(), ...)
+  jobs <- eng_jobs_start(
+    cache,
+    workers,
+    init = jobs_init(),
+    estimate = estimate,
+    ...
+  )
   withr::defer(eng_jobs_stop(jobs), envir = env)
   jobs
 }
@@ -310,4 +324,133 @@ test_that("workers load the package themselves, and the engine has no Shiny", {
     list(root)
   )
   expect_false(any(attached))
+})
+
+# What the steps need, for a test: the number is in the step's name.
+jobs_estimate <- function(sizes) {
+  force(sizes)
+  function(task, cache) sizes[[task$step]]
+}
+
+jobs_spans <- function(entries) {
+  steps <- unique(entries$step)
+  data.frame(
+    step = steps,
+    from = vapply(
+      steps,
+      function(s) {
+        entries$time[entries$step == s & entries$what == "start"][[1L]]
+      },
+      0
+    ),
+    to = vapply(
+      steps,
+      function(s) entries$time[entries$step == s & entries$what == "end"][[1L]],
+      0
+    ),
+    row.names = NULL
+  )
+}
+
+jobs_overlap <- function(spans, a, b) {
+  x <- spans[spans$step == a, ]
+  y <- spans[spans$step == b, ]
+  x$from < y$to && y$from < x$to
+}
+
+test_that("tasks that need more than the budget together do not run together", {
+  cache <- withr::local_tempdir()
+  log <- file.path(withr::local_tempdir(), "log.txt")
+  jobs <- jobs_start(
+    cache,
+    2L,
+    log,
+    budget = 100,
+    estimate = jobs_estimate(c(a = 60, b = 60))
+  )
+  plan <- eng_plan(
+    jobs_recipe(),
+    list(jobs_step("a", sleep = 1), jobs_step("b", sleep = 1))
+  )
+  eng_jobs_want(jobs, "x", plan)
+  status <- eng_jobs_status(jobs)
+  expect_identical(status$state, c("running", "queued"))
+  expect_identical(status$memory, c(60, 0))
+  status <- eng_jobs_wait(jobs, "x", timeout = 120)
+  expect_identical(status$state, c("done", "done"))
+  spans <- jobs_spans(jobs_log(log))
+  expect_false(jobs_overlap(spans, "a", "b"))
+})
+
+test_that("tasks that fit together run together", {
+  cache <- withr::local_tempdir()
+  log <- file.path(withr::local_tempdir(), "log.txt")
+  jobs <- jobs_start(
+    cache,
+    2L,
+    log,
+    budget = 100,
+    estimate = jobs_estimate(c(a = 40, b = 40))
+  )
+  plan <- eng_plan(
+    jobs_recipe(),
+    list(jobs_step("a", sleep = 2), jobs_step("b", sleep = 2))
+  )
+  eng_jobs_want(jobs, "x", plan)
+  expect_identical(eng_jobs_status(jobs)$state, c("running", "running"))
+  eng_jobs_wait(jobs, "x", timeout = 120)
+  expect_true(jobs_overlap(jobs_spans(jobs_log(log)), "a", "b"))
+})
+
+test_that("a task bigger than the whole budget still runs, alone", {
+  cache <- withr::local_tempdir()
+  log <- file.path(withr::local_tempdir(), "log.txt")
+  jobs <- jobs_start(
+    cache,
+    2L,
+    log,
+    budget = 100,
+    estimate = jobs_estimate(c(big = 500, small = 1))
+  )
+  plan <- eng_plan(
+    jobs_recipe(),
+    list(jobs_step("big", sleep = 1), jobs_step("small"))
+  )
+  eng_jobs_want(jobs, "x", plan)
+  status <- eng_jobs_wait(jobs, "x", timeout = 120)
+  expect_identical(status$state, c("done", "done"))
+  expect_false(jobs_overlap(jobs_spans(jobs_log(log)), "big", "small"))
+})
+
+test_that("a task that waits for memory is not passed by smaller ones behind it", {
+  cache <- withr::local_tempdir()
+  log <- file.path(withr::local_tempdir(), "log.txt")
+  jobs <- jobs_start(
+    cache,
+    3L,
+    log,
+    budget = 100,
+    estimate = jobs_estimate(c(a = 60, b = 60, c = 10))
+  )
+  plan <- eng_plan(
+    jobs_recipe(),
+    list(jobs_step("a", sleep = 1), jobs_step("b"), jobs_step("c"))
+  )
+  eng_jobs_want(jobs, "x", plan)
+  status <- eng_jobs_status(jobs)
+  expect_identical(status$state, c("running", "queued", "queued"))
+  eng_jobs_wait(jobs, "x", timeout = 120)
+  spans <- jobs_spans(jobs_log(log))
+  expect_gte(spans$from[spans$step == "c"], spans$to[spans$step == "a"])
+})
+
+test_that("the budget and the number of workers have rules", {
+  withr::local_options(cerebro.memory_budget = 123456, cerebro.workers = 3)
+  expect_identical(eng_memory_budget(), 123456)
+  expect_identical(eng_workers_default(), 3L)
+  withr::local_options(cerebro.memory_budget = NULL, cerebro.workers = NULL)
+  total <- eng_memory_total()
+  expect_true(is.na(total) || total > 2^28)
+  expect_equal(eng_memory_budget(), if (is.na(total)) 4 * 2^30 else total / 4)
+  expect_true(eng_workers_default() %in% 1:2)
 })

@@ -75,15 +75,22 @@ eng_h5_adapter <- function(path, container) {
   }
   inner$kind <- container
   inner$layers <- function() {
-    one <- function(names, features) {
+    one <- function(names, features, stored = NULL) {
       list(
         class = container,
         layers = names,
         logical = names,
-        features = as.integer(features)
+        features = as.integer(features),
+        stored = stored
       )
     }
-    assays <- list(one(names(main_layers), length(genes)))
+    # `stored`: how many values each matrix keeps (the non-zero ones of a sparse
+    # matrix); the build sizes its memory by it
+    assays <- list(one(
+      names(main_layers),
+      length(genes),
+      lapply(main_layers, function(info) info$stored)
+    ))
     names(assays) <- main
     for (name in names(others)) {
       assays[[name]] <- one(others[[name]]$layers, others[[name]]$n_genes)

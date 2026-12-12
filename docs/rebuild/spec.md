@@ -1181,6 +1181,18 @@ src$spatial(); src$trajectories(); src$immune(); src$hla(); src$trekker(); src$e
 - `eng_jobs_poll(jobs)` 不阻塞：收回完成的、派出能开始的；`eng_jobs_status(jobs, owner)` 给出每个任务的 `key, id, step, dataset, state, priority, tries, reused, error`；`eng_jobs_wait(jobs, owner, timeout)` 是唯一会等的函数，给脚本和测试用，界面定时调 `poll`。
 - 规则检查禁止 epoch、generation、nonce、token 这类字段，这里没有。
 
+#### 6.9.2 内存预算与工作进程数（E-20，`R/eng_budget.R`）
+
+- **预算**：选项 `cerebro.memory_budget`（字节），否则物理内存的四分之一，读不到物理内存时 4 GB。物理内存 Linux 读 `/proc/meminfo`，Windows 问 PowerShell，macOS 用 `sysctl`，每个会话只读一次。
+- **工作进程数**：选项 `cerebro.workers`，否则 2，但不超过物理核数减 1（留一个核给提问的进程），至少 1。
+- **只数 `ingest` 和 `expression`**：它们是读源文件的步骤，其余步骤读的是缓存里已有的块和表。每个任务开始前，队列按下面的估计数它要用多少内存；已在运行的任务的估计加上它不超过预算才开始，否则等。**队首放不下时，后面的小任务也不越过它**（否则大任务会被小任务一直饿着）；没有别的任务在跑时，再大的任务也单独运行。
+- **估计**由探测结果（`probe`）和配方里源文件的大小得出，系数取实测的上沿，宁大勿小：估大了只是多等一会儿，估小了可能把机器的内存用光。实测与系数见 `docs/rebuild/measure-budget.md`。
+  - `ingest`：1 GB + 8 × 文件字节数（Seurat、SCE、SpatialData 整个对象读入）；h5ad 为 1 GB + 1.3 × 文件字节数。
+  - `expression`，整个对象读入的源：1 GB + 17 × 文件字节数。
+  - `expression`，h5ad 矩阵读入内存（存储的值不超过 `cerebro.eng_stream_nnz`，默认 2^26）：1 GB + 120 字节 × 存储的值 + 1500 字节 × 细胞数。
+  - `expression`，h5ad 分块读（超过上面的值）：3 GB + 300 字节 × 细胞数，不随存储的值增长。
+- `probe` 的结果里，h5ad 的每个 assay 带 `stored`：每个矩阵存储的值数（稀疏矩阵的非零值数，稠密矩阵的格子数），这是估计要用的事实，所以 `probe` 步骤的版本升到 2。
+
 ### 6.10 Project
 
 Project 是一个目录：

@@ -16,7 +16,7 @@ ENG_ADAPTER_VERSION <- 1L
 
 eng_steps <- function() {
   list(
-    eng_step("probe", fields = "source", run = eng_run_probe),
+    eng_step("probe", version = 2L, fields = "source", run = eng_run_probe),
     eng_step(
       "ingest",
       fields = "source",
