@@ -1,0 +1,8 @@
+/*
+ * The look of the Builder (spec 6.12, 8.8): rules only. Every value is a
+ * variable that src/pages/style.css defines; `npm run check-style` checks both
+ * files together.
+ */
+.bld-shell { padding: var(--cnx-space-3); }
+.bld-shell h1 { margin: 0 0 var(--cnx-space-2); font-size: var(--cnx-font-size); }
+.bld-connection { color: var(--cnx-color-muted); }
