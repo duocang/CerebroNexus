@@ -86,6 +86,16 @@ export interface ProbeFilters {
   pct: number;
 }
 
+/** The card of a cell (PRJ-111 to PRJ-113): `values` is the colour column's, `details` the whole record once it is open. */
+export interface ProbeCard {
+  stage: "none" | "hover" | "pinned" | "detail";
+  row: number;
+  /** The barcode, once the names are here. */
+  title: string | null;
+  values: Record<string, string>;
+  details: Record<string, string> | null;
+}
+
 /** What the open page tells the probe about itself. */
 export interface PageReport {
   page: string;
@@ -100,6 +110,7 @@ export interface PageReport {
   /** The rows a panel draws, ascending. */
   drawnRows(panel: number): number[];
   summary(): ProbeSummary;
+  card(): ProbeCard;
 }
 
 /** What the page tells the probe; the probe asks again at every call. */
@@ -121,6 +132,7 @@ export interface ProbeSource {
   coords?(panel: number, rows: readonly number[]): number[][];
   drawnRows?(panel: number): number[];
   summary?(): ProbeSummary;
+  card?(): ProbeCard;
 }
 
 export interface Probe {
@@ -139,6 +151,7 @@ export interface Probe {
   coords(panel: number, rows: readonly number[]): number[][];
   drawnRows(panel: number): number[];
   summary(): ProbeSummary;
+  card(): ProbeCard;
 }
 
 const copy = <T>(v: T): T => structuredClone(v);
@@ -162,6 +175,7 @@ export function installProbe(source: ProbeSource, target: object = globalThis): 
     coords: (panel: number, rows: readonly number[]) => copy(source.coords?.(panel, rows) ?? []),
     drawnRows: (panel: number) => [...(source.drawnRows?.(panel) ?? [])],
     summary: () => copy(source.summary?.() ?? { total: 0, composition: [] }),
+    card: () => copy(source.card?.() ?? { stage: "none" as const, row: -1, title: null, values: {}, details: null }),
   });
   Object.defineProperty(target, "__cnxProbe", { value: probe, writable: false, configurable: false, enumerable: true });
   return probe;
