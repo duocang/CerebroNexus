@@ -47,6 +47,8 @@
 | `table` | 选中细胞表：`{nRows, columns, names(rows)}`（`names` 取表里某些行的细胞名） | 补 |
 | `lastExport` | 最近一次导出（CSV、Excel、分享 JSON）的内容摘要：`{kind, nRows, names, json}` | 补 |
 | `filters` | `{hidden: {列: [level…]}, groups: {列: [level…]}, pct}` | 补 |
+| `drawnRows(panel)` | 面板此刻画出的行号，升序（扣掉隐藏、过滤、显示比例）。P-04 增加，用于 PRJ-C-03 的"子集"和"刷新不变" | 补（P-04） |
+| `summary()` | `{total, composition: [{level, count}]}`：选区的组成卡，只计可见的细胞。即上表的 `selectionSummary`，P-04 定名为 `summary` | 补（P-04） |
 | `controls` | 控件的当前值：`{gene, genes, rgb, layout, split, columns, …}` | 补 |
 | `statusLine` | 页面状态行 `{shown, total}` | 补 |
 | `requests[]` | 已发出的请求：`{kind: "resource"｜"derive"｜"ws", url｜derive, t0, t1, status}` | 规格 |
@@ -336,3 +338,32 @@
 6. **旧的"ready 事件"和"renderKey"在新设计里不存在**，审计第 1、3 条里"2 秒内 ready 事件不再增加"改成了 `drawCount` 稳定。如果 W-07 不提供 `drawCount`，这两条要另想观察办法。
 7. **`cnx_derive` 的失败路径在 CT-05 里依赖"断线时 R 不可用"**：规格第 9.4 节说资源或派生量失败时 Promise 被拒绝、面板显示错误和"重试"。CT-05 把这一条当作契约的一部分，P-04 要有对应的实现。
 8. **Linked views 里"拆分 + 分面板 + 多 section"的面板数上限 12 与 100 并存**（LNK-006 和 PRJ-125）：契约 LNK-C-09 只测 12 的一条，100 的由 PRJ-C-07 测；两者怎么合并写进规格没有明说。
+
+---
+
+## 7. P-04 的落实（里程碑 M2）
+
+测试在 `tests/e2e/projection/`（`npm run e2e`，在 `srcts/` 下；需要系统 Chrome 和 R）：`harness.mjs` 用 `tests/protocol-samples/tiny.cnx` 做数据集 A，复制一份改掉作者预设和 `cell_type` 的 level 名（加后缀 " (B)"，指纹因此不同）做数据集 B；起 R 的 Viewer，用 Playwright 开页面，只通过 `window.__cnxProbe` 观察。期望值读自样例文件本身（level、计数、编码、坐标），不取被测代码的结果。
+
+**M2 覆盖**：PRJ-C-01、02、03、04、06；CT-01、02、03、06、12、13。
+
+**M2 不覆盖**（依赖 GATE-A 之后才有的功能，不能现在写出会通过的测试）：
+
+| 契约 | 缺的功能 |
+|---|---|
+| PRJ-C-05 | 过滤界面（PRJ-C-01 之外的状态行场景、空状态文案） |
+| PRJ-C-07 | 拆分与多面板 |
+| PRJ-C-08、09 | 悬停与详情卡、选区图表 |
+| PRJ-C-10、CT-22 | PNG 导出、分享 JSON |
+| CT-04、05 | 页面切换的状态恢复、断线重连 |
+| CT-07 至 CT-11 | 选中细胞表与导出 |
+| CT-14 至 CT-16 | 拆分、过滤与选区的相互作用 |
+| CT-21 | 无 GPU 模式 |
+
+**与第 0.2 节、第 6 节的偏差**
+
+1. 图例在 probe 里按面板分组：`legend()` 返回 `[{panel, items:[{label, color, count, hidden}]}]`；契约里写的"`legend` 的 label 集合"读 `legend()[0].items`。
+2. 列是按需加载的：切到一个还没用过的着色列会发一次取数请求。CT-12 要求"三步都不产生新的 requests"，所以测试先把第二个列用过一次（这是页面行为，不是缺陷）。
+3. `legend` 里 `hidden` 对应的是**当前着色列**的隐藏。CT-12 的"隐藏记在列 X 名下"据此落实：`hidden` 按列名保存，但只有当前着色列的隐藏起作用（规格 8.4 已写）。P-02 原先的做法是别列的隐藏继续生效，与 CT-12 不符，已改。
+4. Select 控件的选项用 `mousedown` 选中；端到端测试用 Playwright 的真实点击或页面内派发的 `mousedown`（`pick`，用于契约规定了操作间隔的 CT-01、CT-02、CT-03），不直接改状态。
+5. CT-01 的"100 毫秒内"：新数据集的页面在加载完成前不显示着色控件，`pick` 在控件出现的第一时刻就操作；测试不断言这个间隔的大小，只断言结果。

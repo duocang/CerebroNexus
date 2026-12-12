@@ -9,6 +9,7 @@ import type { Dataset } from "@cnx/dataset";
 import { computeMask, countShown, legendCounts, randomRank, selectionLevelCounts } from "@cnx/derive";
 import type { Columns } from "@cnx/derive";
 import type { Manifest } from "@cnx/protocol";
+import type { PageReport, ProbePanel } from "@cnx/bridge";
 import type { Box, Picker } from "@cnx/interact";
 import type { Renderer } from "@cnx/render";
 import { FLAG_HIDDEN, FLAG_SELECTED } from "@cnx/render";
@@ -23,6 +24,7 @@ import {
   orbit,
   pan3,
   panBy,
+  panelToData,
   selectedRows,
   setAppearance,
   setCamera,
@@ -44,7 +46,7 @@ export const PANEL_ID = "main";
 /** Point size in CSS pixels when the data set says nothing. */
 export const DEFAULT_POINT_SIZE = 4;
 
-export type RendererPort = Pick<Renderer, "addSpace" | "removeSpace" | "setFlags" | "setOrder" | "setPanel" | "invalidate">;
+export type RendererPort = Pick<Renderer, "addSpace" | "removeSpace" | "setFlags" | "setOrder" | "setPanel" | "invalidate"> & Partial<Pick<Renderer, "stats" | "device">>;
 
 /** What the session uses of the picker; the page gives the real one, a test its own. */
 export type PickerPort = Pick<Picker, "setSpace" | "dropSpace" | "setSkip" | "lasso" | "box">;
@@ -251,6 +253,76 @@ export class ProjectionSession {
     this.move({ ...cam, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, zoom: Math.min(Math.max(zoom, 0.1), 1e5) });
   }
 
+  // ---- what the probe may ask (spec 11, docs/rebuild/contracts.md 0.2) ----
+
+  /** The page as the end-to-end tests see it: numbers and labels, never the objects behind them. */
+  report(): PageReport {
+    const s = () => this.state.value;
+    return {
+      page: "projection",
+      panels: () => this.probePanels(),
+      legend: () => (this.legend.value.length === 0 ? [] : [{ panel: 0, items: this.legend.value.map((i) => ({ label: i.label, color: i.color, count: i.count, hidden: i.hidden })) }]),
+      selection: () => {
+        const sel = s().selection;
+        return sel === null ? { n: 0, rows: [], visibleN: 0 } : { n: countSelected(sel), rows: selectedRows(sel), visibleN: this.selected.value };
+      },
+      filters: () => ({
+        hidden: Object.fromEntries(
+          Object.entries(s().hidden).map(([column, levels]) => [column, levels.map((l) => this.groupData.get(column)?.levels[l] ?? String(l))]),
+        ),
+        pct: s().appearance.pct,
+      }),
+      statusLine: () => (this.status.value === "ready" ? { shown: this.shown.value, total: this.n } : null),
+      errors: () => (this.error.value === null ? [] : [this.error.value]),
+      gpu: () => ({ webgl2: true, software: this.renderer.device?.software ?? false }),
+      drawnRows: () => {
+        const columns: Columns = new Map([...this.groupData].map(([k, g]) => [k, g.column]));
+        const mask = computeMask(this.n, this.activeHidden(s()), s().filters, s().appearance, columns, this.rank);
+        return Array.from(mask.keys()).filter((i) => mask[i] === 1);
+      },
+      summary: () => ({ total: this.selected.value, composition: this.composition.value.map((r) => ({ level: r.label, count: r.count })) }),
+      coords: (_panel, rows) => {
+        const sp = this.space();
+        if (sp === undefined) return [];
+        return rows.map((r) => (sp.z === null ? [sp.xy[r * 2] as number, sp.xy[r * 2 + 1] as number] : [sp.xy[r * 2] as number, sp.xy[r * 2 + 1] as number, sp.z[r] as number]));
+      },
+    };
+  }
+
+  private probePanels(): ProbePanel[] {
+    const panel = this.state.value.panels[0];
+    if (panel === undefined) return [];
+    const sp = this.space();
+    const cam = panel.camera;
+    let camera: ProbePanel["camera"] = { x0: 0, x1: 0, y0: 0, y1: 0 };
+    if (sp !== undefined && cam.kind === "2d") {
+      const a = panelToData(cam, sp.bounds, this.size, false, 0, this.size.height);
+      const b = panelToData(cam, sp.bounds, this.size, false, this.size.width, 0);
+      camera = { x0: Math.min(a[0], b[0]), x1: Math.max(a[0], b[0]), y0: Math.min(a[1], b[1]), y1: Math.max(a[1], b[1]) };
+    } else if (sp !== undefined && sp.z !== null && cam.kind === "3d") {
+      const sph = sphereOf(sp.xy, sp.z);
+      camera = { x0: sph.center[0] - sph.radius, x1: sph.center[0] + sph.radius, y0: sph.center[1] - sph.radius, y1: sph.center[1] + sph.radius, rot: [cam.yaw, cam.pitch] };
+    }
+    const ready = this.status.value === "ready";
+    const empty = ready && this.shown.value === 0;
+    return [
+      {
+        index: 0,
+        id: PANEL_ID,
+        space: `projection:${panel.space.id}`,
+        loaded: ready,
+        state: this.status.value === "error" ? "error" : empty ? "empty" : ready ? "ready" : "loading",
+        ...(this.status.value === "error" ? { reason: this.error.value ?? "" } : empty ? { reason: "No cells match these filters" } : {}),
+        nPoints: this.n,
+        nVisible: this.shown.value,
+        nSelected: this.selected.value,
+        drawCount: this.renderer.stats?.panelDraws ?? 0,
+        colorBy: panel.colorBy.kind === "meta" ? { kind: "category", column: panel.colorBy.column } : { kind: "none" },
+        camera,
+      },
+    ];
+  }
+
   // ---- the selection (PRJ-121 to PRJ-124) ----
 
   private view(): { camera: Camera; size: Size } | null {
@@ -268,20 +340,24 @@ export class ProjectionSession {
     return id === undefined ? null : this.spaceKey(id);
   }
 
+  /** Where a pick can be made: the coordinates have arrived and the view is a flat one (PRJ-121, CT-06); `null` when it cannot. */
+  private pickContext(): { picker: PickerPort; key: string; view: { camera: Camera; size: Size } } | null {
+    const view = this.view();
+    const id = this.state.value.panels[0]?.space.id;
+    if (this.picker === null || view === null || id === undefined || view.camera.kind !== "2d") return null;
+    if (this.status.value !== "ready" || !this.spaces.has(id)) return null;
+    return { picker: this.picker, key: this.spaceKey(id), view };
+  }
+
   /** The cells inside a polygon of panel pixels (`x0, y0, x1, y1, ...`) become the selection. */
   async lasso(polygon: Float32Array): Promise<void> {
-    const key = this.currentKey();
-    const view = this.view();
-    // a 3D picture shows a selection but does not make one (PRJ-121)
-    if (this.picker === null || key === null || view === null || view.camera.kind === "3d") return;
-    this.take(await this.picker.lasso(key, view, polygon));
+    const at = this.pickContext();
+    if (at !== null) this.take(await at.picker.lasso(at.key, at.view, polygon));
   }
 
   async box(box: Box): Promise<void> {
-    const key = this.currentKey();
-    const view = this.view();
-    if (this.picker === null || key === null || view === null || view.camera.kind === "3d") return;
-    this.take(await this.picker.box(key, view, box));
+    const at = this.pickContext();
+    if (at !== null) this.take(await at.picker.box(at.key, at.view, box));
   }
 
   clearSelection(): void {
@@ -367,6 +443,14 @@ export class ProjectionSession {
     this.composition.value = top.map((r) => ({ ...r, percent: count === 0 ? 0 : (r.count / count) * 100 }));
   }
 
+  /** The hidden levels that count now: those of the column the points are coloured by (CT-12). The others stay in the state for when it is coloured by them again. */
+  private activeHidden(s: ViewState): Record<string, number[]> {
+    const colorBy = s.panels[0]?.colorBy;
+    if (colorBy === undefined || colorBy.kind !== "meta") return {};
+    const levels = s.hidden[colorBy.column];
+    return levels === undefined ? {} : { [colorBy.column]: levels };
+  }
+
   private spaceKey(id: string): string {
     return `${this.dataset.fingerprint}:${id}`;
   }
@@ -382,7 +466,7 @@ export class ProjectionSession {
     const columns: Columns = new Map([...this.groupData].map(([k, g]) => [k, g.column]));
     const n = this.manifest.n_cells;
     // the share of cells shown is the renderer's: flags carry only hidden and selected
-    const mask = computeMask(n, s.hidden, s.filters, { pct: 100 }, columns, this.rank);
+    const mask = computeMask(n, this.activeHidden(s), s.filters, { pct: 100 }, columns, this.rank);
     const flags = new Uint8Array(n);
     for (let i = 0; i < n; i++) if (mask[i] === 0) flags[i] = FLAG_HIDDEN;
     if (s.selection !== null) {
@@ -405,7 +489,7 @@ export class ProjectionSession {
     });
     this.renderer.invalidate(PANEL_ID);
     // what the legend and the status line say counts the cells that are drawn
-    const shown = s.appearance.pct === 100 ? mask : computeMask(n, s.hidden, s.filters, s.appearance, columns, this.rank);
+    const shown = s.appearance.pct === 100 ? mask : computeMask(n, this.activeHidden(s), s.filters, s.appearance, columns, this.rank);
     this.shown.value = countShown(shown);
     // points not drawn are not picked either
     if (this.picker !== null) {

@@ -1,7 +1,7 @@
 // Entry of the Viewer bundle (spec 8.1): reads what the server wrote into the
 // page and starts the shell.
 import "./style.css";
-import { shinyPort } from "@cnx/bridge";
+import { RequestLog, shinyPort } from "@cnx/bridge";
 import { browserWorker, createStore } from "@cnx/store";
 import { ProjectionPage } from "./projection";
 import { startViewer } from "./shell/start";
@@ -10,10 +10,12 @@ import type { Boot } from "./shell/start";
 const text = document.getElementById("cnx-boot")?.textContent;
 if (text) {
   const boot = JSON.parse(text) as Boot;
+  const log = new RequestLog();
   const store = createStore({
+    onRequest: (r) => log.add({ kind: r.kind, url: r.url, ok: r.ok, bytes: r.bytes, ms: r.ms, ...(r.error === undefined ? {} : { error: r.error }) }),
     createWorker: browserWorker,
     cores: navigator.hardwareConcurrency,
     maxBytes: 512 * 1024 * 1024,
   });
-  startViewer({ doc: document, boot, store, port: shinyPort(), components: { projection: ProjectionPage } });
+  startViewer({ doc: document, boot, store, port: shinyPort(), components: { projection: ProjectionPage }, log, probeTarget: window });
 }

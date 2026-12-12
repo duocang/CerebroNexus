@@ -22,7 +22,7 @@ interface Drag {
 
 const TOOL_LABEL: Record<Tool, string> = { lasso: "Lasso", box: "Box", pan: "Pan", rotate: "Rotate" };
 
-export function ProjectionPage({ dataset, bridge }: PageProps) {
+export function ProjectionPage({ dataset, bridge, report }: PageProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const [session, setSession] = useState<ProjectionSession | null>(null);
@@ -56,6 +56,7 @@ export function ProjectionPage({ dataset, bridge }: PageProps) {
       made = new ProjectionSession(dataset, m, renderer, picker);
       fit();
       setSession(made);
+      report(made.report());
       await made.open();
     });
     const watch = new ResizeObserver(fit);
@@ -64,6 +65,7 @@ export function ProjectionPage({ dataset, bridge }: PageProps) {
       live = false;
       watch.disconnect();
       made?.dispose();
+      report(null);
       picker.close();
       renderer.dispose();
       setSession(null);

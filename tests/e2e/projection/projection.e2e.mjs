@@ -1,0 +1,328 @@
+// Behaviour contracts of the Projection page (docs/rebuild/contracts.md): CT-01, 02, 03, 06, 12, 13 and
+// PRJ-C-01, 02, 03, 04, 06. The page is looked at through `window.__cnxProbe` and driven by its controls.
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import { canvasBox, choose, drag, lassoRect, openPage, pick, probe, reference, setSlider, settled, startApp, startBrowser, useTool } from "./harness.mjs";
+
+let app;
+let browser;
+let A;
+let B;
+
+before(async () => {
+  app = await startApp();
+  browser = await startBrowser();
+  A = reference(app.a);
+  B = reference(app.b);
+});
+after(async () => {
+  await browser?.close();
+  await app?.stop();
+});
+
+/** A page on a data set, settled. */
+async function open(dataset = "a") {
+  const page = await browser.newPage({ viewport: { width: 1100, height: 720 } });
+  page.problems = [];
+  page.on("pageerror", (e) => page.problems.push(`pageerror: ${e.message}`));
+  page.on("console", (m) => {
+    if (m.type() === "error") page.problems.push(`console: ${m.text()}`);
+  });
+  await page.goto(`${app.url}?page=projection&dataset=${dataset}`, { waitUntil: "networkidle" });
+  await settled(page);
+  return page;
+}
+
+const legendOf = (state) => state.legend[0]?.items ?? [];
+const labelsOf = (items) => items.map((i) => i.label).sort();
+const countsOf = (items) => Object.fromEntries(items.map((i) => [i.label, i.count]));
+const expectedLegend = (ref, column) => Object.fromEntries(ref.columns[column].levels.map((l, i) => [l, ref.columns[column].counts[i]]));
+const quiet = async (page, ms = 2000) => {
+  const before = (await probe(page)).panels[0].drawCount;
+  await new Promise((r) => setTimeout(r, ms));
+  assert.equal((await probe(page)).panels[0].drawCount, before, "the panel was drawn again after it had settled");
+};
+const count = (ref, column, level, rows) => rows.filter((r) => ref.columns[column].codes[r] === level).length;
+const clean = (page) => assert.deepEqual(page.problems, [], "the page raised errors");
+
+describe("PRJ-C-01 what is shown when the author chose nothing", () => {
+  test("first projection, main group, counts and colours of the manifest", async () => {
+    const page = await open("b");
+    const s = await probe(page);
+    assert.equal(s.page, "projection");
+    assert.equal(s.panels[0].space, `projection:${B.proj.umap.id}`);
+    assert.deepEqual(s.panels[0].colorBy, { kind: "category", column: "cluster" });
+    assert.equal(s.panels[0].nPoints, B.n);
+    const items = legendOf(s);
+    assert.equal(items.reduce((a, i) => a + i.count, 0), B.n);
+    assert.deepEqual(countsOf(items), expectedLegend(B, "cluster"));
+    clean(page);
+    await page.close();
+  });
+  test("the colours are the manifest's where it has them", async () => {
+    const page = await open("a");
+    const items = legendOf(await probe(page));
+    const levels = A.columns.cell_type.levels;
+    assert.deepEqual(items.map((i) => i.color.toLowerCase()), A.columns.cell_type.colors.map((c) => c.toLowerCase()));
+    assert.deepEqual(items.map((i) => i.label), levels);
+    await page.close();
+  });
+});
+
+describe("CT-01, CT-02 a data set switch followed by a change of the colour", () => {
+  test("CT-01 B, then another column at once", async () => {
+    const page = await open("a");
+    const t = await pick(page, [{ label: "Data set", option: "Beta" }, { label: "Colour by", option: "cell_type" }]);
+    assert.ok(t[1] >= t[0]);
+    await settled(page);
+    const s = await probe(page);
+    assert.equal(s.fingerprint, app.b.fingerprint);
+    assert.deepEqual(countsOf(legendOf(s)), expectedLegend(B, "cell_type"));
+    assert.equal(s.panels[0].nPoints, B.n);
+    assert.deepEqual(s.errors, []);
+    await quiet(page);
+    clean(page);
+    await page.close();
+  });
+  test("CT-02 A to B to A with 0, 50 and 200 ms between, ten times", async () => {
+    const page = await open("a");
+    for (const gap of [0, 50, 200]) {
+      for (let i = 0; i < 10; i++) {
+        await pick(page, [{ label: "Data set", option: "Beta" }, { label: "Data set", option: "Alpha", after: gap }]);
+      }
+      await settled(page);
+      const s = await probe(page);
+      assert.equal(s.fingerprint, app.a.fingerprint, `after the switches ${gap} ms apart`);
+      assert.equal(s.panels[0].nPoints, A.n);
+      assert.deepEqual(labelsOf(legendOf(s)), [...A.columns.cell_type.levels].sort());
+      assert.ok(!legendOf(s).some((i) => i.label.endsWith("(B)")));
+      assert.deepEqual(s.errors, []);
+    }
+    clean(page);
+    await page.close();
+  });
+});
+
+describe("CT-03 five changes of the colour column in a row", () => {
+  test("the last one wins and nothing is drawn late", async () => {
+    const page = await open("a");
+    const order = ["cluster", "sample", "phase", "cell_type", "sample"];
+    const seen = [];
+    for (const c of order) {
+      await pick(page, [{ label: "Colour by", option: c }]);
+      seen.push((await probe(page)).panels[0].drawCount);
+    }
+    await settled(page);
+    const s = await probe(page);
+    assert.equal(s.panels[0].colorBy.column, "sample");
+    assert.deepEqual(countsOf(legendOf(s)), expectedLegend(A, "sample"));
+    assert.ok(seen.every((v, i) => i === 0 || v >= seen[i - 1]), `draw count went down: ${seen}`);
+    await quiet(page);
+    clean(page);
+    await page.close();
+  });
+});
+
+describe("CT-06 a selection before the coordinates are there", () => {
+  test("no selection and no error, then the box selects the cells inside", async () => {
+    const page = await browser.newPage({ viewport: { width: 1100, height: 720 } });
+    page.problems = [];
+    page.on("pageerror", (e) => page.problems.push(`pageerror: ${e.message}`));
+    let release;
+    const gate = new Promise((r) => (release = r));
+    await page.route(/\/proj\/000\.f32/, async (route) => {
+      await gate;
+      await route.continue();
+    });
+    await page.goto(`${app.url}?page=projection&dataset=a`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".cnx-canvas-frame canvas");
+    let s = await probe(page);
+    assert.notEqual(s.panels[0]?.loaded, true, "the coordinates were meant to be held back");
+    await lassoRect(page, [0.2, 0.2], [0.8, 0.8]);
+    s = await probe(page);
+    assert.equal(s.selection.n, 0);
+    assert.deepEqual(s.errors, []);
+    release();
+    await settled(page);
+    s = await probe(page);
+    assert.equal(s.panels[0].loaded, true);
+    await useTool(page, "Box");
+    await drag(page, [0.2, 0.2], [0.8, 0.8]);
+    await new Promise((r) => setTimeout(r, 300));
+    s = await probe(page);
+    const cam = s.panels[0].camera;
+    const xy = A.proj.umap.xyz;
+    const inBox = [];
+    for (let r = 0; r < A.n; r++) {
+      const fx = (xy[r * 2] - cam.x0) / (cam.x1 - cam.x0);
+      const fy = (cam.y1 - xy[r * 2 + 1]) / (cam.y1 - cam.y0);
+      if (fx >= 0.2 && fx <= 0.8 && fy >= 0.2 && fy <= 0.8) inBox.push(r);
+    }
+    assert.ok(inBox.length > 0 && inBox.length < A.n, `the reference box holds ${inBox.length} cells`);
+    assert.equal(s.selection.n, inBox.length);
+    assert.deepEqual(s.selection.rows, inBox);
+    assert.deepEqual(s.errors, []);
+    clean(page);
+    await page.close();
+  });
+});
+
+describe("CT-12, CT-13 a hidden level belongs to its column and to its data set", () => {
+  test("CT-12 hide in X, look at Y, back to X", async () => {
+    const page = await open("a");
+    const before = (await probe(page)).requests.length;
+    const level = "Myeloid";
+    const c = A.columns.cell_type.counts[A.columns.cell_type.levels.indexOf(level)];
+    await pick(page, [{ label: "Colour by", option: "sample" }]);
+    await settled(page);
+    await pick(page, [{ label: "Colour by", option: "cell_type" }]);
+    await settled(page);
+    const mid = (await probe(page)).requests.length;
+    await page.locator(".cnx-legend button", { hasText: level }).first().click();
+    await settled(page);
+    let s = await probe(page);
+    assert.equal(s.panels[0].nVisible, A.n - c);
+    const items = legendOf(s);
+    assert.equal(items.find((i) => i.label === level).hidden, true);
+    assert.deepEqual(items.filter((i) => i.label !== level).map((i) => i.count), items.filter((i) => i.label !== level).map((i) => A.columns.cell_type.counts[A.columns.cell_type.levels.indexOf(i.label)]));
+    await pick(page, [{ label: "Colour by", option: "sample" }]);
+    await settled(page);
+    s = await probe(page);
+    assert.equal(s.panels[0].nVisible, A.n);
+    await pick(page, [{ label: "Colour by", option: "cell_type" }]);
+    await settled(page);
+    s = await probe(page);
+    assert.equal(s.panels[0].nVisible, A.n - c);
+    assert.equal(legendOf(s).find((i) => i.label === level).hidden, true);
+    assert.equal(s.requests.length, mid, "the last three steps asked for something");
+    assert.ok(mid >= before);
+    clean(page);
+    await page.close();
+  });
+  test("CT-13 to B and back, nothing is hidden", async () => {
+    const page = await open("a");
+    await page.locator(".cnx-legend button", { hasText: "NK" }).first().click();
+    await settled(page);
+    assert.equal((await probe(page)).panels[0].nVisible, A.n - 75);
+    await pick(page, [{ label: "Data set", option: "Beta" }]);
+    await settled(page);
+    await pick(page, [{ label: "Data set", option: "Alpha" }]);
+    await settled(page);
+    const s = await probe(page);
+    assert.equal(s.fingerprint, app.a.fingerprint);
+    assert.deepEqual(s.filters.hidden, {});
+    assert.equal(s.panels[0].nVisible, A.n);
+    assert.ok(legendOf(s).every((i) => !i.hidden));
+    clean(page);
+    await page.close();
+  });
+});
+
+describe("PRJ-C-02 another projection keeps the selection and the hidden level", () => {
+  test("coordinates change, selection and filters stay, the camera starts over", async () => {
+    const page = await open("a");
+    await useTool(page, "Box");
+    await drag(page, [0.25, 0.25], [0.75, 0.75]);
+    await page.locator(".cnx-legend button", { hasText: "B cell" }).first().click();
+    await settled(page);
+    const first = await probe(page);
+    assert.ok(first.selection.n > 0);
+    await pick(page, [{ label: "Projection", option: "tsne" }]);
+    await settled(page);
+    const s = await probe(page);
+    assert.equal(s.panels[0].space, `projection:${A.proj.tsne.id}`);
+    assert.deepEqual(s.selection.rows, first.selection.rows);
+    assert.deepEqual(s.filters.hidden, first.filters.hidden);
+    const rows = [0, 7, 99, 250];
+    const got = await page.evaluate((r) => window.__cnxProbe.coords(0, r), rows);
+    assert.deepEqual(got, rows.map((r) => [A.proj.tsne.xyz[r * 2], A.proj.tsne.xyz[r * 2 + 1]]));
+    const b = app.a.manifest.projections.find((p) => p.name === "tsne").bounds;
+    const cam = s.panels[0].camera;
+    assert.ok(cam.x0 <= b[0][0] + 1e-6 && cam.x1 >= b[0][1] - 1e-6 && cam.y0 <= b[1][0] + 1e-6 && cam.y1 >= b[1][1] - 1e-6, "the whole picture is not in view");
+    clean(page);
+    await page.close();
+  });
+});
+
+describe("PRJ-C-03 the share of cells shown", () => {
+  test("10, 50, 10, a reload, 10 again", async () => {
+    const page = await open("a");
+    const requests = (await probe(page)).requests.length;
+    const rowsAt = async (pct) => {
+      await setSlider(page, "Cells shown", pct);
+      await settled(page);
+      const s = await probe(page);
+      assert.ok(Math.abs(s.panels[0].nVisible - (A.n * pct) / 100) <= A.n / 100 + 1, `${pct}% shows ${s.panels[0].nVisible}`);
+      return page.evaluate(() => window.__cnxProbe.drawnRows(0));
+    };
+    const r10 = await rowsAt(10);
+    const r50 = await rowsAt(50);
+    const again = await rowsAt(10);
+    assert.ok(r10.every((r) => r50.includes(r)), "10% is not inside 50%");
+    assert.deepEqual(again, r10);
+    assert.equal((await probe(page)).requests.length, requests);
+    await page.reload({ waitUntil: "networkidle" });
+    await settled(page);
+    assert.deepEqual(await rowsAt(10), r10, "another cells after a reload");
+    clean(page);
+    await page.close();
+  });
+});
+
+describe("PRJ-C-04 a hidden level inside a selection", () => {
+  test("the count follows the visible cells, and comes back", async () => {
+    const page = await open("a");
+    await useTool(page, "Box");
+    await drag(page, [0.2, 0.2], [0.8, 0.8]);
+    await new Promise((r) => setTimeout(r, 300));
+    const s0 = await probe(page);
+    const N = s0.selection.n;
+    assert.ok(N > 0);
+    const level = "T cell";
+    const code = A.columns.cell_type.levels.indexOf(level);
+    const h = count(A, "cell_type", code, s0.selection.rows);
+    await page.locator(".cnx-legend button", { hasText: level }).first().click();
+    await settled(page);
+    const s1 = await probe(page);
+    assert.deepEqual(s1.selection.rows, s0.selection.rows);
+    assert.equal(s1.selection.visibleN, N - h);
+    assert.equal(s1.summary.total, N - h);
+    assert.equal(s1.summary.composition.reduce((a, r) => a + r.count, 0), N - h);
+    assert.match(await page.locator(".cnx-selection-bar").innerText(), new RegExp(`${N - h} cells selected`));
+    await page.locator(".cnx-legend button", { hasText: level }).first().click();
+    await settled(page);
+    const s2 = await probe(page);
+    assert.equal(s2.selection.visibleN, N);
+    clean(page);
+    await page.close();
+  });
+});
+
+describe("PRJ-C-06 a three-dimensional projection", () => {
+  test("no lasso, rotation turns the camera and not the coordinates, reset turns it back", async () => {
+    const page = await open("a");
+    await useTool(page, "Box");
+    await drag(page, [0.3, 0.3], [0.6, 0.6]);
+    await pick(page, [{ label: "Projection", option: "pca" }]);
+    await settled(page);
+    const first = await probe(page);
+    const selected = first.selection.n;
+    const rot0 = first.panels[0].camera.rot;
+    assert.ok(Array.isArray(rot0));
+    const rows = [1, 2, 3];
+    const c0 = await page.evaluate((r) => window.__cnxProbe.coords(0, r), rows);
+    await lassoRect(page, [0.1, 0.1], [0.9, 0.9]);
+    assert.equal((await probe(page)).selection.n, selected, "the lasso changed the selection");
+    await useTool(page, "Rotate");
+    await drag(page, [0.4, 0.5], [0.7, 0.4]);
+    await new Promise((r) => setTimeout(r, 200));
+    const s = await probe(page);
+    assert.notDeepEqual(s.panels[0].camera.rot, rot0);
+    assert.deepEqual(await page.evaluate((r) => window.__cnxProbe.coords(0, r), rows), c0);
+    await page.getByRole("button", { name: "Reset view" }).click();
+    await settled(page);
+    assert.deepEqual((await probe(page)).panels[0].camera.rot, rot0);
+    clean(page);
+    await page.close();
+  });
+});

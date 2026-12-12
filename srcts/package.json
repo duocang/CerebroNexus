@@ -13,6 +13,7 @@
     "lint": "eslint src test scripts",
     "test": "vitest run",
     "all": "npm run check-types && npm run typecheck && npm run lint && npm run test && npm run check-dist",
+    "e2e": "node --test --test-timeout=240000 ../tests/e2e/projection/projection.e2e.mjs",
     "gen-types": "node scripts/gen-types.mjs",
     "check-types": "node scripts/gen-types.mjs --check"
   },

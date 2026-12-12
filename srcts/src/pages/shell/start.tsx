@@ -3,8 +3,8 @@
 // store and port.
 import { effect } from "@preact/signals";
 import { render } from "preact";
-import { createBridge } from "@cnx/bridge";
-import type { Bridge, ShinyPort } from "@cnx/bridge";
+import { createBridge, installProbe, RequestLog } from "@cnx/bridge";
+import type { Bridge, PageReport, ShinyPort } from "@cnx/bridge";
 import { Catalog } from "@cnx/dataset";
 import type { DatasetEntry } from "@cnx/protocol";
 import type { Store } from "@cnx/store";
@@ -38,6 +38,10 @@ export interface StartOptions {
   store: Store;
   port: ShinyPort;
   components?: Record<string, PageComponent>;
+  /** What the store and the bridge have asked for, for the probe; the store is given `log.add` by the caller. */
+  log?: RequestLog;
+  /** Where to put the probe (`window` in the page); none for a test that does not need it. */
+  probeTarget?: object;
 }
 
 /** A worker resolves a relative address against its own script, so the page makes them absolute first. */
@@ -45,11 +49,11 @@ export function absolute(entries: readonly DatasetEntry[], base: string): Datase
   return entries.map((e) => ({ ...e, base_url: new URL(e.base_url, base).href }));
 }
 
-export function startViewer({ doc, boot, store, port, components = {} }: StartOptions): Started {
+export function startViewer({ doc, boot, store, port, components = {}, log = new RequestLog(), probeTarget }: StartOptions): Started {
   const root = doc.getElementById("cnx-app");
   if (root === null) throw new Error("the page has no #cnx-app");
   const catalog = new Catalog(store);
-  const bridge = createBridge(port);
+  const bridge = createBridge(port, { onRequest: log.add });
   const slot = doc.getElementById("cnx-upload");
   const upload = boot.upload_ui === true && slot !== null;
   const where = parseLocation(doc.location.search, doc.location.pathname);
@@ -59,6 +63,28 @@ export function startViewer({ doc, boot, store, port, components = {} }: StartOp
     upload,
     where,
   });
+  let reported: PageReport | null = null;
+  if (probeTarget !== undefined) {
+    installProbe(
+      {
+        fingerprint: () => catalog.current()?.fingerprint ?? null,
+        panels: () => reported?.panels() ?? [],
+        selectedRows: () => reported?.selection().rows ?? [],
+        legend: () => reported?.legend() ?? [],
+        requests: () => log.all(),
+        page: () => shell.page.value,
+        selection: () => reported?.selection() ?? { n: 0, rows: [], visibleN: 0 },
+        filters: () => reported?.filters() ?? { hidden: {}, pct: 100 },
+        statusLine: () => reported?.statusLine() ?? null,
+        errors: () => reported?.errors() ?? [],
+        gpu: () => reported?.gpu() ?? { webgl2: false, software: false },
+        coords: (panel, rows) => reported?.coords(panel, rows) ?? [],
+        drawnRows: (panel) => reported?.drawnRows(panel) ?? [],
+        summary: () => reported?.summary() ?? { total: 0, composition: [] },
+      },
+      probeTarget,
+    );
+  }
   const offer = (list: readonly DatasetEntry[]): void => shell.setEntries(absolute(list, doc.baseURI));
   bridge.onDatasets(offer);
   if (boot.datasets) offer(boot.datasets);
@@ -79,6 +105,9 @@ export function startViewer({ doc, boot, store, port, components = {} }: StartOp
       components={components}
       open={() => catalog.current()}
       bridge={bridge}
+      report={(r) => {
+        reported = r;
+      }}
       uploadSlot={upload ? slot : null}
     />
   );
