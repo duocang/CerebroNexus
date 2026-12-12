@@ -44,14 +44,24 @@ export async function startApp() {
   const b = path.join(tmp, "datasets", "b.cnx");
   cpSync(SAMPLE, a, { recursive: true });
   makeVariant(b);
+  return serve(tmp, a, b);
+}
+
+/** One data set at `dir` (kept where it is), served as `a`. */
+export async function startAppOn(dir) {
+  const tmp = mkdtempSync(path.join(process.env.CNX_E2E_TMP ?? os.tmpdir(), "cnx-e2e-"));
+  return serve(tmp, dir, null);
+}
+
+async function serve(tmp, a, b) {
   const config = {
     config: 1,
     package_version: "9.0.0",
     cnx_version: 1,
     name: "e2e",
     datasets: [
-      { id: "a", name: "Alpha", path: "datasets/a.cnx", fingerprint: fingerprintOf(a) },
-      { id: "b", name: "Beta", path: "datasets/b.cnx", fingerprint: fingerprintOf(b) },
+      { id: "a", name: "Alpha", path: a, fingerprint: fingerprintOf(a) },
+      ...(b === null ? [] : [{ id: "b", name: "Beta", path: b, fingerprint: fingerprintOf(b) }]),
     ],
     initial_dataset: "a",
     initial_page: "projection",
@@ -82,7 +92,7 @@ export async function startApp() {
   return {
     url: `http://127.0.0.1:${port}/`,
     a: { dir: a, fingerprint: config.datasets[0].fingerprint, manifest: JSON.parse(readFileSync(path.join(a, "manifest.json"), "utf8")) },
-    b: { dir: b, fingerprint: config.datasets[1].fingerprint, manifest: JSON.parse(readFileSync(path.join(b, "manifest.json"), "utf8")) },
+    b: b === null ? null : { dir: b, fingerprint: config.datasets[1].fingerprint, manifest: JSON.parse(readFileSync(path.join(b, "manifest.json"), "utf8")) },
     async stop() {
       const gone = new Promise((r) => proc.once("exit", r));
       proc.kill();
