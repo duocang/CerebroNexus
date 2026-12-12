@@ -1,0 +1,95 @@
+// Puts the viewer together on a page: the store, the catalog, the bridge to
+// Shiny and the shell (spec 8.1, 9.1). Written so a test can give it its own
+// store and port.
+import { effect } from "@preact/signals";
+import { render } from "preact";
+import { createBridge } from "@cnx/bridge";
+import type { Bridge, ShinyPort } from "@cnx/bridge";
+import { Catalog } from "@cnx/dataset";
+import type { DatasetEntry } from "@cnx/protocol";
+import type { Store } from "@cnx/store";
+import { parseLocation, locationSearch } from "./pages";
+import { ShellView } from "./shell";
+import type { PageComponent } from "./shell";
+import { createShell } from "./state";
+import type { Shell } from "./state";
+
+/** What the server writes into the page (`#cnx-boot`). */
+export interface Boot {
+  name: string;
+  version?: string;
+  initial_page?: string;
+  initial_dataset?: string;
+  upload_ui?: boolean;
+  /** Without a login the list is already in the page; with one it comes by `cnx_datasets`. */
+  datasets?: DatasetEntry[] | null;
+}
+
+export interface Started {
+  shell: Shell;
+  catalog: Catalog;
+  bridge: Bridge;
+  stop(): void;
+}
+
+export interface StartOptions {
+  doc: Document;
+  boot: Boot;
+  store: Store;
+  port: ShinyPort;
+  components?: Record<string, PageComponent>;
+}
+
+/** A worker resolves a relative address against its own script, so the page makes them absolute first. */
+export function absolute(entries: readonly DatasetEntry[], base: string): DatasetEntry[] {
+  return entries.map((e) => ({ ...e, base_url: new URL(e.base_url, base).href }));
+}
+
+export function startViewer({ doc, boot, store, port, components = {} }: StartOptions): Started {
+  const root = doc.getElementById("cnx-app");
+  if (root === null) throw new Error("the page has no #cnx-app");
+  const catalog = new Catalog(store);
+  const bridge = createBridge(port);
+  const slot = doc.getElementById("cnx-upload");
+  const upload = boot.upload_ui === true && slot !== null;
+  const where = parseLocation(doc.location.search, doc.location.pathname);
+  const shell = createShell(catalog, {
+    ...(boot.initial_dataset === undefined ? {} : { initialDataset: boot.initial_dataset }),
+    ...(boot.initial_page === undefined ? {} : { initialPage: boot.initial_page }),
+    upload,
+    where,
+  });
+  const offer = (list: readonly DatasetEntry[]): void => shell.setEntries(absolute(list, doc.baseURI));
+  bridge.onDatasets(offer);
+  if (boot.datasets) offer(boot.datasets);
+  bridge.onFault((message) => console.error(message));
+  // the address follows the page and the data set (SHL-204)
+  const stopAddress = effect(() => {
+    const key = shell.datasetKey.value;
+    const page = shell.page.value;
+    if (key === null) return;
+    const next = locationSearch(page, key, shell.entries.value.length >= 2);
+    if (doc.location.search !== next) doc.defaultView?.history.replaceState(null, "", next);
+  });
+  const view = (
+    <ShellView
+      shell={shell}
+      title={boot.name}
+      {...(boot.version === undefined ? {} : { version: boot.version })}
+      components={components}
+      open={() => catalog.current()}
+      uploadSlot={upload ? slot : null}
+    />
+  );
+  render(view, root);
+  return {
+    shell,
+    catalog,
+    bridge,
+    stop() {
+      stopAddress();
+      render(null, root);
+      bridge.close();
+    },
+  };
+}
