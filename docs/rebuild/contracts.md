@@ -353,6 +353,9 @@
 
 **G-01 至 G-05 覆盖**：EXP-C-01、04、05、06、08、10（tiny 样例，`tests/e2e/expression/expression.e2e.mjs`）；EXP-C-02、03、07、09 与 CT-17（11 个样例数据集，`tests/e2e/expression/reference.e2e.mjs`，逐数据集用数值参考里 20 个固定基因在 10 个固定细胞上的值核对 `colorOf`）。探针的 `legend` 在没选基因时是一条 "No gene chosen"；`controls` 的键：`projection`、`genes`、`missing`、`facets`、`scale`、`rgb`（RGB 关闭时为 `null`，空通道为 `null`）、`layout`、`topFirst`、`notice`。均值用的色带是 viridis，色阶下限固定为 0（没有"截取"，所以 CT-17 里的 clip 取默认）。多面板时 `drawOrder` 用第一个面板的顺序（绘制顺序按空间存，不按面板存）。EXP-C-10 的 100 ms 在测试里含探针往返，量到的是上界。EXP-C-09 的"一对位置相同的细胞"没有在参考里，改为对 10 个固定细胞两两比较：值大的一定排在后面。
 
+**SP-01 至 SP-08 覆盖**：SPT-C-01、02、03、05、06（tiny 样例，`tests/e2e/spatial/spatial.e2e.mjs`）；SPT-C-07 与基因着色、RGB（9 个空间数据集，`tests/e2e/spatial/reference.e2e.mjs`，颜色对数值参考里的固定细胞、Moran's I 对 `tests/reference/spatial/<name>.json`，后者由旧 `morans_i()` 在同样的细胞上算出）。SPT-C-09 的"两个面板共用隐藏状态"只有单元测试。**未覆盖**：SPT-C-04（Sample/ROI 未做）、SPT-C-08（组轮廓未做）、SPT-C-10（Spatial 的外观设置是页面自己的，未在 e2e 里与其他页对照）。探针新增：`panels[i].section`、`panels[i].image`（`id`、`level`、`transform`）；`controls` 的键：`sections`、`columns`、`sync`、`colorBy`、`mode`、`gene`、`channels`、`topFirst`、`moran`、`pointSize`、`opacity`、`pct`、`images`、`notice`。
+偏差：（1）section 带图片时默认显示第一张图，选"无"后保持无（SPT-021 如此，SPT-C-05 的"未选图时没有图片请求"指选了"无"之后）；（2）一个 section 重新勾选时回到它的完整视图（含作者预设的旋转和翻转），不沿用旧相机；（3）Moran's I 的结果是 `{value, n, of}`，不只是数；（4）无 GPU 时同时只画 2 个面板，网格里在视口外的面板不读不画。
+
 **M2 不覆盖**（依赖 GATE-A 之后才有的功能，不能现在写出会通过的测试）：
 
 | 契约 | 缺的功能 |
