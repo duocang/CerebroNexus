@@ -35,10 +35,13 @@
 #'   nowhere but into the login database of the app; with no login in the
 #'   recipe they are not used.
 #' @return A `cerebro_build`: a list with `datasets` (for each data set `id`,
-#'   `name`, `fingerprint`, `path`, `n_cells`, and `steps`, a data frame of
-#'   the steps with their key and whether the cache had them), `issues` (the
-#'   problems of the recipe that do not block the build), `app` (the app's
-#'   directory, `NULL` when only data sets were asked for) and `cache`.
+#'   `name`, `fingerprint`, `path`, `n_cells`, `expression`, `files`, `bytes`,
+#'   and `steps`, a data frame of the steps with their key, whether the cache
+#'   had them and how long they took), `issues` (the problems of the recipe
+#'   that do not block the build), `app` (the app's directory, `NULL` when only
+#'   data sets were asked for), `report` (what the build made, as a list that
+#'   `eng_report_json()` turns into JSON: no absolute paths, no machine names,
+#'   no passwords) and `cache`.
 #' @export
 buildCerebro <- function(
   recipe,
@@ -173,10 +176,15 @@ buildCerebro <- function(
   } else if (!is.null(output$dir)) {
     out <- eng_build_publish(out, output)
   }
+  report <- eng_report(out, recipe, issues, place)
+  if (keep_cache) {
+    eng_report_write(cache, eng_build_owner(recipe), report)
+  }
   structure(
     list(
       datasets = unname(out),
       app = place,
+      report = report,
       issues = open,
       cache = if (keep_cache) normalizePath(cache, winslash = "/")
     ),
@@ -329,17 +337,31 @@ eng_build_report <- function(dataset, plan, done, facts) {
     step = vapply(mine, function(r) plan$nodes[[r$id]]$name, ""),
     key = vapply(mine, function(r) r$key, ""),
     reused = vapply(mine, function(r) r$reused, NA),
+    seconds = vapply(
+      mine,
+      function(r) {
+        cnx_read_json(file.path(r$dir, "step.json"))$seconds %||% NA_real_
+      },
+      0
+    ),
     row.names = NULL,
     stringsAsFactors = FALSE
   )
   dir <- done[[paste0(id, "/assemble")]]$dir
   info <- cnx_read_json(file.path(dir, "assemble.json"))
+  manifest <- cnx_read_json(file.path(dir, "dataset.cnx", "manifest.json"))
+  size <- eng_report_size(file.path(dir, "dataset.cnx"))
   list(
     id = id,
     name = dataset$name,
     fingerprint = info$fingerprint,
     path = file.path(dir, "dataset.cnx"),
     n_cells = facts$manifest$n_cells,
+    expression = lapply(manifest$expression, function(e) {
+      list(name = e$name, n_genes = e$n_genes)
+    }),
+    files = size$files,
+    bytes = size$bytes,
     steps = steps
   )
 }

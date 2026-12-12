@@ -100,6 +100,7 @@ eng_run_step <- function(plan, node, dir, results, notify, cache) {
     check = hooks$check
   )
   cancelled <- FALSE
+  started <- proc.time()[["elapsed"]]
   tryCatch(
     node$step$run(ctx),
     # (a handler's own errors would be met by the handlers after it)
@@ -128,6 +129,7 @@ eng_run_step <- function(plan, node, dir, results, notify, cache) {
     step = node$name,
     version = node$step$version,
     key = node$key,
+    seconds = round(proc.time()[["elapsed"]] - started, 3),
     deps = stats::setNames(
       as.list(vapply(
         node$deps,
