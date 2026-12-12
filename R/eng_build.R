@@ -25,11 +25,15 @@
 #'   must name an output directory, or nothing is kept).
 #' @param workers The number of worker processes. Steps run one after the other
 #'   in this process for now; the value is accepted and not used yet.
+#'   (`output$kind` of the recipe decides what is published: `"app"` (the
+#'   default) is a directory `<dir>/<name>/` with `app.R`, `config.json` and
+#'   the data sets; `"datasets"` is `<dir>/<name>.cnx/`.)
 #' @param progress Print a line for every step.
 #' @return A `cerebro_build`: a list with `datasets` (for each data set `id`,
 #'   `name`, `fingerprint`, `path`, `n_cells`, and `steps`, a data frame of
 #'   the steps with their key and whether the cache had them), `issues` (the
-#'   problems of the recipe that do not block the build) and `cache`.
+#'   problems of the recipe that do not block the build), `app` (the app's
+#'   directory, `NULL` when only data sets were asked for) and `cache`.
 #' @export
 buildCerebro <- function(
   recipe,
@@ -53,12 +57,7 @@ buildCerebro <- function(
       class = "eng_bad_recipe"
     )
   }
-  if (!is.null(output$dir) && !identical(output$kind %||% "app", "datasets")) {
-    eng_abort(
-      "only output.kind = \"datasets\" is built here; the app package comes with the publishing step (E-23)",
-      class = "eng_build_unimplemented"
-    )
-  }
+  app <- !is.null(output$dir) && !identical(output$kind %||% "app", "datasets")
   keep_cache <- !is.null(cache)
   if (!keep_cache) {
     cache <- tempfile("cerebro-cache-")
@@ -120,7 +119,7 @@ buildCerebro <- function(
   done <- eng_run(
     plan,
     cache,
-    targets = paste0(ids, "/assemble"),
+    targets = c(paste0(ids, "/assemble"), if (app) "package"),
     progress = notify
   )
   # a step is reported the way it was met first: run by the first call that
@@ -143,12 +142,18 @@ buildCerebro <- function(
       vapply(plan$nodes, function(n) n$key, "")
     )
   }
-  if (!is.null(output$dir)) {
+  place <- NULL
+  if (app) {
+    published <- eng_build_publish_app(out, recipe, done[["package"]]$dir)
+    out <- published$datasets
+    place <- published$path
+  } else if (!is.null(output$dir)) {
     out <- eng_build_publish(out, output)
   }
   structure(
     list(
       datasets = unname(out),
+      app = place,
       issues = open,
       cache = if (keep_cache) normalizePath(cache, winslash = "/")
     ),
@@ -336,74 +341,41 @@ eng_build_targets <- function(reports, output) {
   file.path(output$dir, paste0(safe, ".cnx"))
 }
 
+# The app: `<dir>/<name>/`, with the data sets inside it.
+eng_build_publish_app <- function(reports, recipe, package_dir) {
+  output <- recipe$output
+  name <- eng_safe_name(output$name %||% recipe$name)
+  files <- eng_package_names(recipe)
+  eng_output_precheck(output$dir, name, files, "app")
+  target <- file.path(output$dir, name)
+  dir.create(output$dir, recursive = TRUE, showWarnings = FALSE)
+  eng_publish(
+    file.path(package_dir, "app"),
+    target,
+    validate = eng_validate_app
+  )
+  for (i in seq_along(reports)) {
+    reports[[i]]$path <- normalizePath(
+      file.path(target, "datasets", paste0(files[[i]], ".cnx")),
+      winslash = "/"
+    )
+  }
+  list(datasets = reports, path = normalizePath(target, winslash = "/"))
+}
+
 eng_build_publish <- function(reports, output) {
   targets <- eng_build_targets(unname(reports), output)
+  for (target in targets) {
+    eng_output_precheck(
+      dirname(target),
+      sub("\\.cnx$", "", basename(target)),
+      kind = "datasets"
+    )
+  }
   dir.create(output$dir, recursive = TRUE, showWarnings = FALSE)
   for (i in seq_along(reports)) {
-    eng_publish_dataset(reports[[i]]$path, targets[[i]])
+    eng_publish(reports[[i]]$path, targets[[i]], validate = eng_validate_cnx)
     reports[[i]]$path <- normalizePath(targets[[i]], winslash = "/")
   }
   reports
-}
-
-# `from` as a new directory `target`: next to it first, checked, then moved
-# into place; an old `target` is kept as `<target>.previous` until the new one
-# is in place.
-eng_publish_dataset <- function(from, target) {
-  tmp <- paste0(target, ".tmp-", Sys.getpid())
-  unlink(tmp, recursive = TRUE)
-  ok <- FALSE
-  on.exit(if (!ok) unlink(tmp, recursive = TRUE), add = TRUE)
-  eng_link_tree(from, tmp)
-  check <- validateCerebro(tmp)
-  if (!isTRUE(check$ok)) {
-    eng_abort(
-      sprintf("the data set to publish is not valid: %s", target),
-      class = "eng_write_failed"
-    )
-  }
-  old <- paste0(target, ".previous")
-  if (file.exists(target)) {
-    unlink(old, recursive = TRUE)
-    if (!file.rename(target, old)) {
-      eng_abort(
-        sprintf("cannot move the existing %s out of the way", target),
-        class = "eng_write_failed"
-      )
-    }
-  }
-  if (!file.rename(tmp, target)) {
-    if (file.exists(old)) {
-      file.rename(old, target)
-    }
-    eng_abort(
-      sprintf("cannot publish %s", target),
-      class = "eng_write_failed"
-    )
-  }
-  ok <- TRUE
-  unlink(old, recursive = TRUE)
-  invisible(target)
-}
-
-# A copy of a directory tree whose files are hard links where the volume
-# allows, else copies.
-eng_link_tree <- function(from, to) {
-  files <- list.files(from, recursive = TRUE, all.files = TRUE)
-  dir.create(to, recursive = TRUE)
-  for (f in files) {
-    dest <- file.path(to, f)
-    dir.create(dirname(dest), recursive = TRUE, showWarnings = FALSE)
-    linked <- isTRUE(suppressWarnings(tryCatch(
-      file.link(file.path(from, f), dest),
-      error = function(e) FALSE
-    )))
-    if (!linked && !file.copy(file.path(from, f), dest, copy.date = FALSE)) {
-      eng_abort(
-        sprintf("cannot copy %s", file.path(from, f)),
-        class = "eng_write_failed"
-      )
-    }
-  }
-  invisible(to)
 }
