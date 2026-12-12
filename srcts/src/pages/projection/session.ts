@@ -6,7 +6,7 @@
 import { computed, signal } from "@preact/signals";
 import type { ReadonlySignal } from "@preact/signals";
 import type { Dataset } from "@cnx/dataset";
-import { computeMask, countShown, legendCounts, randomRank, selectionLevelCounts } from "@cnx/derive";
+import { computeMask, countShown, legendCounts, levelColors, randomRank, selectionLevelCounts } from "@cnx/derive";
 import type { Column, Columns, NumericColumn } from "@cnx/derive";
 import type { Manifest } from "@cnx/protocol";
 import type { PageReport, ProbeExport, ProbePanel } from "@cnx/bridge";
@@ -162,7 +162,8 @@ export class ProjectionSession {
     const choice = initialChoice(this.manifest);
     const ds = this.dataset.fingerprint;
     const s0 = initialState(ds, "projection", [newPanel({ kind: "projection", id: choice.projection }, choice.group === null ? { kind: "none" } : { kind: "meta", column: choice.group })]);
-    this.state.value = setAppearance(s0, { opacity: this.base.opacity });
+    // the colours the user chose are kept: they belong to the data set, not to this opening
+    this.state.value = { ...setAppearance(s0, { opacity: this.base.opacity }), palette: this.state.value.palette };
     await this.refresh();
   }
 
@@ -255,6 +256,20 @@ export class ProjectionSession {
     }
     this.state.value = setFilter(this.state.value, filter);
     this.push();
+  }
+
+  /** Takes the colours the user chose for the levels (SHL-601): the groups already loaded are coloured again, nothing is read. */
+  usePalette(palette: Readonly<Record<string, readonly string[]>>): void {
+    const mine = this.state.value.palette;
+    const same = Object.keys(palette).length === Object.keys(mine).length && Object.entries(palette).every(([k, v]) => mine[k]?.length === v.length && v.every((c, i) => mine[k]?.[i] === c));
+    if (same) return;
+    this.state.value = { ...this.state.value, palette: Object.fromEntries(Object.entries(palette).map(([k, v]) => [k, [...v]])) };
+    for (const [name, g] of this.groupData) {
+      const meta = this.manifest.meta.find((m) => m.name === name);
+      const given = meta?.kind === "categorical" ? (meta.colors ?? null) : null;
+      g.colors = levelColors(g.levels.length, given, this.state.value.palette[name]);
+    }
+    if (this.status.value === "ready") this.push();
   }
 
   private colorColumn(): string | null {

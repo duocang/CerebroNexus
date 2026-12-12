@@ -140,6 +140,7 @@
 | PRJ-C-09 | 数据集 A；Projection 页 | 打开选中细胞图的"要比较的变量"选一个分类列和一个数值列 | （PRJ-005）分类：各 level 的计数条之和 = `selection.visibleN`；数值：选中与未选中的两个分布的点数分别为 `selection.visibleN` 和其余可见细胞数 |
 | PRJ-C-11 | 数据集 A | 框选一批细胞；打开"Table"；再选一个原来没显示的列；下载 CSV；下载 Excel；清空选区 | （PRJ-006、PRJ-007）`table.nRows` = `selection.visibleN`；表的前几行（`tableCells`）与文件里的条码和分类值逐项相同；新选的列读到后才有值；CSV 表头 = 所选列（条码列叫 `barcode`），行数 = `selection.n`，每行的条码与分类值与参考值相同；`lastExport` 是 `{kind: "csv", nRows: selection.n, columns}`；Excel 文件有内容（zip）；清空选区后表消失（PRJ-007） |
 | PRJ-C-12 | 数据集 A | 点"Settings"；展开"Data"的说明；把"Cells shown"设为 50；在背后的画布上拖一下；再打开，点"Move to the left"；Esc；再打开；把窗口缩到 600 宽 | （PRJ-135、SHL-503）抽屉里有 Appearance、Data、Filters 三节，说明按钮展开文字；"Cells shown"改后状态行的显示数变小；背后的画布不接收拖动（按下的一击只关闭抽屉，`selection.n` 仍为 0）；抽屉换到左边后再开仍在左边；窄屏下抽屉宽度等于窗口宽度；外观设置在 `ViewState.appearance` 里，随 `serializeState` 保存和恢复（单元测试） |
+| PRJ-C-13 | 数据集 A，Projection 页 | 到 Colour management 页，展开 cell_type，把第一个 level 的颜色改成 #123456；回 Projection；再回去点 Reset cell_type，再回 Projection | （SHL-601）改颜色这一步没有新的请求；Projection 的图例第一个 level 是 #123456、其余不变；Reset 后与改之前相同。颜色由壳持有（按数据集记，切走再切回还在），进 `ViewState.palette`，并随 `cnx_view` 的 `palette` 发给 R；统计页还没有，所以"统计图一致变化"要等 C-06 之后的各统计页 |
 | PRJ-C-10 | 数据集 A | 用工具栏下载 PNG | （PRJ-133）下载的图宽高与画布一致，图例随图一起存（`lastExport.kind` = `png`） |
 
 ### 2.2 Gene expression（EXP-C）

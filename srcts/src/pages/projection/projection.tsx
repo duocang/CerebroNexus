@@ -29,7 +29,7 @@ interface Drag {
 
 const TOOL_LABEL: Record<Tool, string> = { lasso: "Lasso", box: "Box", pan: "Pan", rotate: "Rotate" };
 
-export function ProjectionPage({ dataset, bridge, report }: PageProps) {
+export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const [session, setSession] = useState<ProjectionSession | null>(null);
@@ -64,6 +64,7 @@ export function ProjectionPage({ dataset, bridge, report }: PageProps) {
     void dataset.manifest().then(async (m) => {
       if (!live) return;
       made = new ProjectionSession(dataset, m, renderer, picker, readTokens());
+      made.usePalette(shell.palette.value);
       fit();
       setSession(made);
       report(made.report());
@@ -86,6 +87,10 @@ export function ProjectionPage({ dataset, bridge, report }: PageProps) {
     };
   }, [dataset]);
 
+  // a colour changed on the Colour management page
+  const chosen = shell.palette.value;
+  useEffect(() => session?.usePalette(chosen), [session, chosen]);
+
   const state = session?.state.value;
   const status = session?.status.value;
   const panel = state?.panels[0];
@@ -100,9 +105,9 @@ export function ProjectionPage({ dataset, bridge, report }: PageProps) {
       page: "projection",
       fingerprint: dataset.fingerprint,
       selection,
-      palette: panel?.colorBy.kind === "meta" && colors !== undefined ? { [panel.colorBy.column]: colors } : {},
+      palette: { ...Object.fromEntries(Object.entries(chosen).map(([k, v]) => [k, [...v]])), ...(panel?.colorBy.kind === "meta" && colors !== undefined ? { [panel.colorBy.column]: colors } : {}) },
     });
-  }, [bridge, session, selection, colors]);
+  }, [bridge, session, selection, colors, chosen]);
 
   const at = (e: PointerEvent): [number, number] => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();

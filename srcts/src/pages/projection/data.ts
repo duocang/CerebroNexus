@@ -88,6 +88,14 @@ export async function loadSpace(ds: Dataset, m: Manifest, id: string): Promise<S
   return { id, name: p.name, dims: 3, xy, z, bounds, axes: p.axes };
 }
 
+/** The level names of a categorical column and the colours the data set gave them (`null` where it gave none). */
+export async function loadLevels(ds: Dataset, m: Manifest, name: string): Promise<{ levels: string[]; given: Array<string | null> | null }> {
+  const c: MetaColumn | undefined = m.meta.find((x) => x.name === name);
+  if (c === undefined || c.kind !== "categorical") throw new ProtocolError(`the data set has no grouping column ${name}`);
+  const levels = c.levels ?? ((await ds.json(c.levels_res as NonNullable<typeof c.levels_res>)) as string[]);
+  return { levels, given: c.colors ?? null };
+}
+
 /** The codes, level names and colours of a categorical column. */
 export async function loadGroup(ds: Dataset, m: Manifest, name: string, chosen?: readonly string[] | null): Promise<GroupData> {
   const c: MetaColumn | undefined = m.meta.find((x) => x.name === name);
