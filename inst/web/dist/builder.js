@@ -1,1 +1,1 @@
-import{a as o}from"./shared-BJNATSFP.js";console.info(o("builder"));
+import{g as o}from"./shared-HLXXRYRM.js";console.info(o("builder"));

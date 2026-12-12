@@ -115,6 +115,30 @@ export default tseslint.config(
     },
   })),
   {
+    // the main thread does not inflate or decode: only the worker files of the
+    // store use the decoders of the protocol module (spec 8.5)
+    files: ["src/store/**/*.ts"],
+    ignores: ["src/store/worker-core.ts", "src/store/worker.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            ...directionPatterns("store").flatMap((p) => p.group).map((g) => ({
+              group: [g],
+              message: "module 'store' must not import this module (spec 8.2)",
+            })),
+            {
+              group: ["@cnx/protocol", "@cnx/protocol/**", "**/protocol", "**/protocol/**"],
+              allowTypeImports: true,
+              message: "the main thread only uses the types of the protocol module (spec 8.5)",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ["src/builder*/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-syntax": [
