@@ -4,6 +4,7 @@ import "./style.css";
 import { RequestLog, shinyPort } from "@cnx/bridge";
 import { browserWorker, createStore } from "@cnx/store";
 import { ColourManagementPage } from "./colours/colours";
+import { ExpressionPage } from "./expression";
 import { ProjectionPage } from "./projection";
 import { startViewer } from "./shell/start";
 import type { Boot } from "./shell/start";
@@ -18,5 +19,5 @@ if (text) {
     cores: navigator.hardwareConcurrency,
     maxBytes: 512 * 1024 * 1024,
   });
-  startViewer({ doc: document, boot, store, port: shinyPort(), components: { projection: ProjectionPage, color_management: ColourManagementPage }, log, probeTarget: window });
+  startViewer({ doc: document, boot, store, port: shinyPort(), components: { projection: ProjectionPage, gene_expression: ExpressionPage, color_management: ColourManagementPage }, log, probeTarget: window });
 }

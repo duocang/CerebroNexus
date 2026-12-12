@@ -398,6 +398,20 @@ export class ProjectionSession {
       lastExport: () => this.lastExport.value,
       table: () => this.table.report(),
       tableCells: (rows) => this.table.cells(rows),
+      colorOf: (_panel, rows) => {
+        const column = this.colorColumn();
+        const g = column === null ? undefined : this.groupData.get(column);
+        return rows.map((r) => (g === undefined ? this.tokens.pointNone : (g.colors[g.column.codes[r] as number] ?? OTHER_COLOR)));
+      },
+      // the points are drawn in the order of the cells
+      drawOrder: (_panel, k) => Array.from({ length: Math.min(k, this.n) }, (_, i) => i),
+      controls: () => ({
+        projection: this.state.value.panels[0]?.space.id ?? null,
+        colorBy: this.colorColumn(),
+        pointSize: this.state.value.appearance.pointSize,
+        opacity: this.state.value.appearance.opacity,
+        pct: this.state.value.appearance.pct,
+      }),
       summary: () => ({ total: this.selected.value, composition: this.composition.value.map((r) => ({ level: r.label, count: r.count })) }),
       coords: (_panel, rows) => {
         const sp = this.space();
