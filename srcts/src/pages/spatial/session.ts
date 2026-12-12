@@ -318,11 +318,7 @@ export class SpatialSession {
         ),
       );
     }
-<<<<<<< HEAD
     this.genes.readInView();
-=======
-    this.genes.readNeeded();
->>>>>>> rebuild/sp05-boundaries
   }
 
   /** The full view of a section, turned and flipped as the author preset (SPT-001). */
