@@ -37,19 +37,22 @@ vapp_json_for_html <- function(x) {
   gsub("<", "\\u003c", text, fixed = TRUE)
 }
 
-vapp_server <- function(config, service) {
+vapp_server <- function(config, service, derive) {
   function(input, output, session) {
+    # the address prefix of this session, once it is known
+    session_prefix <- shiny::reactiveVal(NULL)
+    vapp_derive_session(input, session, derive, session_prefix)
     if (service$login) {
       auth <- vapp_login_server(config)
       # the data are shown only to a user who has signed in
       shiny::observeEvent(
         auth$user,
-        service$start_session(session),
+        session_prefix(service$start_session(session)),
         ignoreNULL = TRUE,
         once = TRUE
       )
     } else {
-      service$start_session(session)
+      session_prefix(service$start_session(session))
     }
     invisible(NULL)
   }
@@ -73,9 +76,25 @@ vapp_registry <- function(config) {
   handles <- new.env(parent = emptyenv())
   entries <- config$datasets
   ids <- vapply(entries, function(d) d$id, "")
+  fingerprints <- vapply(entries, function(d) d$fingerprint, "")
   list(
     ids = ids,
     entries = entries,
+    # the data set with this fingerprint (two entries may hold the same one)
+    open_fingerprint = function(fingerprint) {
+      at <- match(fingerprint, fingerprints)
+      if (is.na(at)) {
+        vapp_abort(
+          sprintf("no data set with the fingerprint %s", deparse(fingerprint)),
+          class = "vapp_no_dataset"
+        )
+      }
+      id <- ids[[at]]
+      if (is.null(handles[[id]])) {
+        handles[[id]] <- cnx_open_dataset(entries[[at]]$dir)
+      }
+      handles[[id]]
+    },
     open = function(id) {
       at <- match(id, ids)
       if (is.na(at)) {
@@ -96,11 +115,13 @@ vapp_registry <- function(config) {
 vapp_app_object <- function(config) {
   web <- vapp_web_dir()
   registry <- vapp_registry(config)
-  service <- vapp_data_service(config, registry)
+  derived_dir <- vapp_derived_dir()
+  service <- vapp_data_service(config, registry, derived_dir)
+  derive <- vapp_derive_service(registry, derived_dir)
   ui <- vapp_ui(config, service)
   shiny::shinyApp(
     ui = if (service$login) vapp_login_ui(ui, config) else ui,
-    server = vapp_server(config, service),
+    server = vapp_server(config, service, derive),
     onStart = function() {
       shiny::addResourcePath("cnx-web", web)
       shiny::onStop(function() shiny::removeResourcePath("cnx-web"))
