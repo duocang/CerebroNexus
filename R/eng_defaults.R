@@ -1,0 +1,416 @@
+# What the engine fills in when the recipe does not say (spec 6.5, 6.11): the
+# name, the assay and layer, the organism, the quality columns, the grouping
+# columns, the projections and the palette. The functions here read the
+# staging manifest (what `ingest` wrote) and the names of the features; they
+# open no array and no source file. The rules are those of the capability
+# list `features/builder-input.md` (BI-D01 to BI-J02).
+
+# -- name ----------------------------------------------------------------------
+
+# The default name of a data set: the file name without its extension, or the
+# example's id. A name already taken (ignoring case and the spaces at either
+# end) gets " (2)", " (3)"...
+eng_default_name <- function(source, taken = character()) {
+  base <- if (identical(source$kind, "example")) {
+    source$id
+  } else {
+    tools::file_path_sans_ext(basename(trimws(source$path)))
+  }
+  if (!(is.character(base) && length(base) == 1L && nzchar(base))) {
+    base <- "Dataset"
+  }
+  key <- function(x) tolower(trimws(x))
+  name <- base
+  n <- 2L
+  while (key(name) %in% key(taken)) {
+    name <- sprintf("%s (%d)", base, n)
+    n <- n + 1L
+  }
+  name
+}
+
+# -- organism ------------------------------------------------------------------
+
+# `hg` or `mm` from the feature names, else `other` (BI-E03). Ensembl
+# identifiers are read by their prefix; symbols by their case: all capitals is
+# human, a capital then lower case is mouse.
+eng_guess_organism <- function(features) {
+  features <- features[!is.na(features) & nzchar(features)]
+  if (!length(features)) {
+    return("other")
+  }
+  ensembl <- grepl("^ENS[A-Z]*G[0-9]{6,}", features)
+  if (mean(ensembl) > 0.5) {
+    ids <- features[ensembl]
+    if (mean(grepl("^ENSG[0-9]", ids)) > 0.8) {
+      return("hg")
+    }
+    if (mean(grepl("^ENSMUSG[0-9]", ids)) > 0.8) {
+      return("mm")
+    }
+    return("other")
+  }
+  symbols <- features[grepl("^[A-Za-z]", features) & !ensembl]
+  if (!length(symbols)) {
+    return("other")
+  }
+  if (length(symbols) > 200L) {
+    symbols <- symbols[round(seq(1, length(symbols), length.out = 200L))]
+  }
+  if (mean(symbols == toupper(symbols)) > 0.8) {
+    return("hg")
+  }
+  if (mean(grepl("^[A-Z][a-z]", symbols)) > 0.6) {
+    return("mm")
+  }
+  "other"
+}
+
+# -- expression ----------------------------------------------------------------
+
+# The assay and layer the `expression` step reads when the recipe names none:
+# the same choice as the step's (`eng_expression_choice()`), made from the
+# probe's layers.
+eng_default_expression <- function(layers) {
+  assay <- layers$default_assay
+  if (is.null(assay) || is.null(layers$assays[[assay]])) {
+    assay <- names(layers$assays)[[1L]]
+  }
+  list(assay = assay, layer = eng_default_layer(layers$assays[[assay]]))
+}
+
+# -- metadata columns ----------------------------------------------------------
+
+ENG_QC_NAME <- paste0(
+  "^(nCount|nFeature|nUMI|nGene)_?|",
+  "^total[._]?(count|UMI|gene)s?$|^n[._]?(count|gene|feature)s?$|",
+  "^n[._]?genes[._]by[._]counts$|^(n[._])?UMIs?([._]counts?)?$|",
+  "^percent[._]|[._]score$|^S\\.Score$|^G2M\\.Score$"
+)
+
+ENG_UMI_NAME <- paste0(
+  "^(nCount|nUMI)|^total[._]?(count|UMI)s?$|^n[._]?counts?$|",
+  "^(n[._])?UMIs?([._]counts?)?$"
+)
+ENG_GENE_NAME <- paste0(
+  "^(nFeature|nGene)|^total[._]?genes?$|",
+  "^n[._]?genes?([._]by[._]counts)?$|^n[._]?features?$"
+)
+
+# Columns the author most likely means as the groups, in the order they are
+# tried, and the names of a grid index (coordinates that look like groups).
+ENG_GROUP_NAMES <- c(
+  "seurat_clusters",
+  "cell_type",
+  "celltype",
+  "cell_class",
+  "annotation",
+  "clusters",
+  "cluster",
+  "leiden",
+  "louvain",
+  "sample",
+  "orig.ident"
+)
+ENG_GRID_NAME <- "^(array_?(row|col)|(image)?(row|col)|in_tissue|x|y|z)$"
+ENG_CELL_CYCLE_NAME <- "(^|[._ -])(cell[._ -]?cycle|phase)([._ -]|$)"
+
+# The levels of a categorical column that have cells, without the level of
+# missing values. A column of more than 256 levels keeps its names in a file;
+# the manifest then gives only the counts, so the names are not known here
+# (`NULL`); `eng_meta_n_used()` still tells how many there are.
+eng_meta_used <- function(column) {
+  counts <- as.numeric(unlist(column$counts))
+  keep <- counts > 0
+  if (!is.null(column$na_level)) {
+    keep[[column$na_level + 1L]] <- FALSE
+  }
+  keep
+}
+
+eng_meta_levels_used <- function(column) {
+  if (is.null(column$levels)) {
+    return(NULL)
+  }
+  as.character(unlist(column$levels))[eng_meta_used(column)]
+}
+
+eng_meta_n_used <- function(column) sum(eng_meta_used(column))
+
+# Why a column cannot be a grouping column, or NULL when it can (BI-M01).
+eng_group_blocker <- function(column, n_cells) {
+  if (!identical(column$kind, "categorical")) {
+    return("a number, kept as metadata")
+  }
+  if (grepl(ENG_QC_NAME, column$name, ignore.case = TRUE)) {
+    return("a quality value, kept as metadata")
+  }
+  used <- eng_meta_n_used(column)
+  if (used < 2L) {
+    return("only one value")
+  }
+  if (used >= n_cells) {
+    return("almost one value for each cell")
+  }
+  if (used > 100L) {
+    return(sprintf("%d values, too many", used))
+  }
+  NULL
+}
+
+# The grouping columns a data set can have: `candidates` (in the manifest's
+# order) and, for each other column, why not (`blocked`).
+eng_group_candidates <- function(manifest) {
+  columns <- manifest$meta
+  names <- vapply(columns, function(m) m$name, "")
+  why <- lapply(columns, eng_group_blocker, n_cells = manifest$n_cells)
+  ok <- vapply(why, is.null, NA)
+  list(
+    candidates = names[ok],
+    blocked = stats::setNames(
+      vapply(why[!ok], identity, ""),
+      names[!ok]
+    )
+  )
+}
+
+# The candidates the author most likely wants: those with a usual name, in
+# the order of the names; else the first that is not a grid index.
+eng_default_groups <- function(candidates) {
+  if (!length(candidates)) {
+    return(character())
+  }
+  hit <- unlist(lapply(ENG_GROUP_NAMES, function(n) {
+    candidates[tolower(candidates) == tolower(n)]
+  }))
+  hit <- unique(hit)
+  if (length(hit)) {
+    return(hit)
+  }
+  plain <- candidates[!grepl(ENG_GRID_NAME, candidates, ignore.case = TRUE)]
+  if (length(plain)) plain[[1L]] else candidates[[1L]]
+}
+
+# Columns that can be read as numbers: a number column, or text whose every
+# value is a number.
+eng_numeric_columns <- function(manifest) {
+  keep <- vapply(
+    manifest$meta,
+    function(m) {
+      if (identical(m$kind, "numeric")) {
+        return(TRUE)
+      }
+      used <- eng_meta_levels_used(m)
+      !is.null(used) &&
+        length(used) > 0L &&
+        !anyNA(suppressWarnings(as.numeric(used))) &&
+        identical(
+          format(as.numeric(used), scientific = FALSE, trim = TRUE),
+          used
+        )
+    },
+    NA
+  )
+  vapply(manifest$meta[keep], function(m) m$name, "")
+}
+
+# The column that carries the count of molecules or of genes per cell (BI-E04):
+# a column whose name matches `pattern`, the usual names first (`first`, with
+# `<assay>` put in), then the others in the manifest's order.
+eng_default_qc_column <- function(columns, pattern, first, assay) {
+  hits <- columns[grepl(pattern, columns, ignore.case = TRUE)]
+  if (!length(hits)) {
+    return(NULL)
+  }
+  first <- sub("<assay>", assay, first, fixed = TRUE)
+  ranked <- unique(c(
+    hits[match(tolower(first), tolower(hits), nomatch = 0L)],
+    hits
+  ))
+  ranked[[1L]]
+}
+
+# The projections kept, and the one shown first (BI-J01, BI-J02). A projection
+# with `pca` in its name is left out unless nothing else would be left.
+eng_default_projections <- function(names) {
+  if (!length(names)) {
+    return(NULL)
+  }
+  pca <- grepl("pca", names, ignore.case = TRUE)
+  keep <- if (all(pca)) names else names[!pca]
+  order <- c(
+    keep[grepl("umap", keep, ignore.case = TRUE)],
+    keep[grepl("t[-_]?sne", keep, ignore.case = TRUE)],
+    keep
+  )
+  out <- list(default = order[[1L]])
+  if (any(pca) && !all(names %in% keep)) {
+    out$exclude <- as.list(names[!(names %in% keep)])
+  }
+  out
+}
+
+# -- all of it -----------------------------------------------------------------
+
+#' The default settings of one data set.
+#'
+#' @param manifest The manifest of the assembled `ingest` fragment (or its
+#'   `fragment.json`): the metadata columns, the projections and the number of
+#'   cells.
+#' @param layers The `layers` of the probe: the assays and their layers.
+#' @param features The names of the features (for the organism).
+#' @param source The recipe's `source` (for the name).
+#' @param taken Names the data set must not repeat.
+#' @return A list shaped like a data set of the recipe, with the fields the
+#'   engine infers: `name`, `expression`, `organism` (only when it was
+#'   recognised), `meta` (`groups`, `main_group`, `palette`, `roles`) and
+#'   `projections`; plus `blocked`, the columns that cannot be groups and why.
+#' @noRd
+eng_default_dataset <- function(
+  manifest,
+  layers = NULL,
+  features = NULL,
+  source = NULL,
+  taken = character()
+) {
+  out <- list()
+  if (!is.null(source)) {
+    out$name <- eng_default_name(source, taken)
+  }
+  if (!is.null(layers) && length(layers$assays)) {
+    out$expression <- eng_default_expression(layers)
+  }
+  if (!is.null(features)) {
+    organism <- eng_guess_organism(features)
+    if (!identical(organism, "other")) {
+      out$organism <- organism
+    }
+  }
+
+  groups <- eng_group_candidates(manifest)
+  chosen <- eng_default_groups(groups$candidates)
+  meta <- list()
+  if (length(chosen)) {
+    meta$groups <- as.list(chosen)
+    meta$main_group <- chosen[[1L]]
+  }
+  carried <- vapply(
+    manifest$meta,
+    function(m) {
+      m$name %in% groups$candidates && !is.null(m$colors)
+    },
+    NA
+  )
+  meta$palette <- if (any(carried)) "dataset" else "cerebro"
+
+  assay <- out$expression$assay %||% ""
+  numbers <- eng_numeric_columns(manifest)
+  roles <- list()
+  umi <- eng_default_qc_column(
+    numbers,
+    ENG_UMI_NAME,
+    c(
+      "nCount_<assay>",
+      "nUMI",
+      "nCount_RNA",
+      "total_counts",
+      "n_counts",
+      "total_UMIs",
+      "UMI"
+    ),
+    assay
+  )
+  gene <- eng_default_qc_column(
+    numbers,
+    ENG_GENE_NAME,
+    c(
+      "nFeature_<assay>",
+      "nGene",
+      "nFeature_RNA",
+      "n_genes_by_counts",
+      "n_genes",
+      "total_genes"
+    ),
+    assay
+  )
+  if (!is.null(umi)) {
+    roles$nUMI <- umi
+  }
+  if (!is.null(gene)) {
+    roles$nGene <- gene
+  }
+  cycle <- groups$candidates[grepl(
+    ENG_CELL_CYCLE_NAME,
+    groups$candidates,
+    ignore.case = TRUE
+  )]
+  if (length(cycle)) {
+    roles$cell_cycle <- as.list(cycle)
+  }
+  if (length(roles)) {
+    meta$roles <- roles
+  }
+  out$meta <- meta
+
+  projections <- vapply(manifest$projections, function(p) p$name, "")
+  out$projections <- eng_default_projections(projections)
+  out$blocked <- groups$blocked
+  out
+}
+
+# `defaults` under `recipe`: every field the recipe leaves out is taken from
+# the defaults; a field it has stays, however empty. Lists that are arrays
+# (unnamed) are never merged.
+eng_fill_defaults <- function(recipe, defaults) {
+  if (is.list(recipe) && !is.null(names(recipe)) && is.list(defaults)) {
+    for (name in names(defaults)) {
+      recipe[[name]] <- if (name %in% names(recipe)) {
+        eng_fill_defaults(recipe[[name]], defaults[[name]])
+      } else {
+        defaults[[name]]
+      }
+    }
+  }
+  recipe
+}
+
+#' The recipe with the engine's defaults filled in for the data sets in
+#' `defaults` (by id), so the keys hold what the steps really use.
+#' @noRd
+eng_recipe_resolve <- function(recipe, defaults) {
+  for (i in seq_along(recipe$datasets)) {
+    id <- recipe$datasets[[i]]$id
+    mine <- defaults[[id]]
+    if (!is.null(mine)) {
+      mine$blocked <- NULL
+      recipe$datasets[[i]] <- eng_fill_defaults(recipe$datasets[[i]], mine)
+    }
+  }
+  recipe
+}
+
+#' What a data set's defaults are made from, read from the cache of the steps:
+#' the `ingest` fragment's manifest, the probe's layers, and the feature names
+#' of the `expression` fragment.
+#' @noRd
+eng_defaults_from_cache <- function(
+  dataset,
+  ingest,
+  probe,
+  expression = NULL,
+  taken = character()
+) {
+  manifest <- cnx_read_json(file.path(ingest, "fragment", "fragment.json"))
+  layers <- cnx_read_json(file.path(probe, "probe.json"))$layers
+  features <- NULL
+  if (!is.null(expression)) {
+    entry <- cnx_read_json(
+      file.path(expression, "fragment", "fragment.json")
+    )$expression[[1L]]
+    features <- cnx_read_text(
+      file.path(expression, "fragment", entry$genes$path),
+      entry$genes$codec
+    )
+  }
+  eng_default_dataset(manifest, layers, features, dataset$source, taken)
+}

@@ -853,6 +853,26 @@ cnxAssemble(path, fragments,
 
 校验级别的两处改判（旧为阻塞，新为提醒）：缺质控列（nUMI/nGene）、没有任何投影。特征名重复时第二个起加 `.1`、`.2` 并提醒；空特征名丢弃并提醒；Ensembl 版本后缀原样保留。
 
+#### 6.5.2 默认值（E-14，`R/eng_defaults.R`）
+
+`eng_default_dataset(manifest, layers, features, source, taken)` 是纯函数：读暂存清单（`ingest` 片段的 `fragment.json`）、探测结果的 `layers` 和基因名，返回一份数据集配置的默认值；不打开任何数组，也不读源文件。`eng_fill_defaults()` / `eng_recipe_resolve()` 把默认值填进配方里**没写**的字段（写了的保持原样，空数组也算写了）。装配前（E-16）用它把默认值固定下来，所以步骤的键里用到的是真正生效的值。
+
+| 项 | 规则 |
+|---|---|
+| `name` | 文件名去掉扩展名；示例用它的 id；与已有名字重复（不分大小写、不计首尾空格）加 ` (2)`、` (3)` |
+| `expression` | `assay` 取 `default_assay`，没有取第一个；`layer` 用 `eng_default_layer()`（与 `expression` 步骤同一个函数） |
+| `organism` | Ensembl 编号占一半以上：`ENSG` 占 80% 以上为 `hg`，`ENSMUSG` 占 80% 以上为 `mm`；否则取至多 200 个字母开头的名字：全大写占 80% 以上为 `hg`，首字母大写其余小写占 60% 以上为 `mm`。认不出不写（等于 `other`） |
+| 分组候选 | 分类列，且不是质控名（`nCount_*`、`nFeature_*`、`percent.*`、`*score` 等），非缺失的取值数在 2 到 100 之间且少于细胞数。数值列永远不是候选（CNX 里数值列不能分组） |
+| `meta.groups` | 候选里名字属于 `seurat_clusters`、`cell_type`、`celltype`、`cell_class`、`annotation`、`clusters`、`cluster`、`leiden`、`louvain`、`sample`、`orig.ident` 的，按这个顺序；一个也没有就取第一个不是网格序号（`array_row`、`x`、`y` 等）的候选，全是网格序号取第一个 |
+| `meta.main_group` | `groups` 的第一个 |
+| `meta.roles.nUMI`、`nGene` | 数值列（或取值全是整数的文本列）里名字合乎模式的：先 `nCount_<assay>` / `nFeature_<assay>`，再 `nUMI`、`nGene`、`nCount_RNA`、`total_counts`、`n_genes_by_counts` 等常见名，再按清单顺序的第一个 |
+| `meta.roles.cell_cycle` | 候选里名字含 `cell_cycle`、`cellcycle` 或 `phase`（前后是分隔符或首尾）的全部 |
+| `meta.palette` | 有候选分组列自带颜色为 `dataset`，否则 `cerebro` |
+| `projections` | `default`：第一个 UMAP，否则第一个 t-SNE，否则第一个；名字含 `pca` 的列入 `exclude`，全是 PCA 时都留 |
+| `analyses` | 全部默认关闭，不写 |
+
+与旧 Builder 的差异（只列出，不兼容）：整数型数值列不再是分组候选（旧版可把取值少的整数列当分组；CNX 的数值列不能分组）；取值数上限 100 与旧版相同，但"几乎每个细胞一个值"（取值数不少于细胞数）明确排除；`organism` 认不出时不写，而不是写 `other`；PCA 的处理由"默认不勾选"变为配方的 `exclude`。分组判断所需的统计量（每列各 level 的细胞数、有无颜色）全部来自 `ingest` 写进清单的 `counts`、`colors`、`na_level`，超过 256 个 level 的列只有计数没有名字，这类列既不能当分组（超过 100）也不参与质控列的文本数字判断。
+
 ### 6.6 步骤、缓存与复用
 
 每个数据集的构建是下面这些步骤。每一步的结果是若干 CNX 资源，放在缓存里，以这一步的**输入键**命名。
