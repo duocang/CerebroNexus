@@ -20,6 +20,7 @@ vapp_ui <- function(config, service) {
         htmltools::tags$meta(charset = "utf-8"),
         # no favicon request that ends in a 404
         htmltools::tags$link(rel = "icon", href = "data:,"),
+        htmltools::tags$link(rel = "stylesheet", href = "cnx-web/viewer.css"),
         service$preload(),
         htmltools::tags$script(
           type = "application/json",

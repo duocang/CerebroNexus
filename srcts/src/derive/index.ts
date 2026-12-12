@@ -7,3 +7,4 @@ export type { Mask } from "./mask";
 export { memoize } from "./memo";
 export type { Memoized } from "./memo";
 export { randomRank } from "./random";
+export { DEFAULT_PALETTE, extendPalette, levelColors, PALETTE_MAX } from "./colors";
