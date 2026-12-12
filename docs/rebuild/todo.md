@@ -602,7 +602,7 @@
 
 规格第 7 节。全部在 `R/vapp_*.R`。
 
-- [ ] **V-01 应用骨架与开发入口**（M）
+- [x] **V-01 应用骨架与开发入口**（M） `bf9221546` — R/vapp_config.R、R/vapp_app.R；`vapp_app(config_file)`、`vapp_launch(paths)`；38 个测试含真实进程起服务；在 Chrome 里打开：挂载点、Shiny、viewer.js 都在，没有控制台错误
   - 依赖：F-19、S-17
   - 参考：`R/launchCerebro.R`、`inst/app.R`
   - 产物：`R/vapp_app.R`（界面和服务端入口）；内部函数（不导出）用来启动新 Viewer，参数为一个或多个 `.cnx` 路径；`vapp_app(config_file)` 读 E-23 写的 `config.json`（结构见规格 6.7.1）并返回 Shiny 应用对象，生成的 `app.R` 调用它
