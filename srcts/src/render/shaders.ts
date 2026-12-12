@@ -126,3 +126,35 @@ export function vertexSource(mode: Mode, space3d = false): string {
 export function fragmentSource(): string {
   return FRAGMENT;
 }
+
+// Lines and points laid over the points of a panel (cell outlines, molecules): one colour, in the space's coordinates.
+const OVERLAY_VERTEX = `#version 300 es
+precision highp float;
+in vec2 aXY;
+uniform mat3 uView;
+uniform float uSize;
+void main() {
+  vec3 p = uView * vec3(aXY, 1.0);
+  gl_Position = vec4(p.xy, 0.0, 1.0);
+  gl_PointSize = uSize;
+}
+`;
+
+const OVERLAY_FRAGMENT = `#version 300 es
+precision highp float;
+uniform vec4 uColor;
+uniform float uRound;
+out vec4 outColor;
+void main() {
+  float a = uColor.a;
+  if (uRound > 0.5) {
+    float r = length(gl_PointCoord - vec2(0.5)) * 2.0;
+    if (r > 1.0) discard;
+    a *= 1.0 - smoothstep(0.85, 1.0, r);
+  }
+  outColor = vec4(uColor.rgb * a, a);
+}
+`;
+
+export const overlayVertex = (): string => OVERLAY_VERTEX;
+export const overlayFragment = (): string => OVERLAY_FRAGMENT;

@@ -23,9 +23,12 @@ export interface GeneSelectorProps {
   onClear: () => void;
   /** The pointer is over a gene of the list (`null` when it leaves). */
   onHover?: (gene: string | null) => void;
+  /** The id of the text box, when a page has more than one gene box; and the words above it. */
+  inputId?: string;
+  label?: string;
 }
 
-export function GeneSelector({ names, chosen, missing, onText, onToggle, onClear, onHover }: GeneSelectorProps): VNode {
+export function GeneSelector({ names, chosen, missing, onText, onToggle, onClear, onHover, inputId = "cnx-gene-input", label = "Genes" }: GeneSelectorProps): VNode {
   const [text, setText] = useState("");
   const [top, setTop] = useState(0);
   const matches = useMemo(() => names.search(text, MOST_MATCHES), [names, text]);
@@ -56,12 +59,12 @@ export function GeneSelector({ names, chosen, missing, onText, onToggle, onClear
   }
   return (
     <div class="cnx-geneselector">
-      <label class="cnx-label" for="cnx-gene-input">
-        Genes
+      <label class="cnx-label" for={inputId}>
+        {label}
       </label>
       <div class="cnx-gene-entry">
         <input
-          id="cnx-gene-input"
+          id={inputId}
           type="text"
           value={text}
           placeholder="Search, or paste a list of genes"

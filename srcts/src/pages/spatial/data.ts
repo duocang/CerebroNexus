@@ -24,6 +24,9 @@ export interface SectionData {
   pointSize: number;
   images: SectionImage[];
   presets: Section["presets"];
+  /** The outlines of the cells and the molecule points, where the section has them (SPT-901, SPT-902). */
+  boundaries: Section["boundaries"];
+  molecules: Section["molecules"];
   /** The place of each point in a fixed random order, from the order of the whole data set. */
   rank: Uint32Array;
 }
@@ -44,7 +47,7 @@ export async function loadSection(ds: Dataset, m: Manifest, id: string, globalRa
   const rank = new Uint32Array(sec.n);
   const total = globalRank.length;
   for (let i = 0; i < sec.n; i++) rank[i] = Math.min(sec.n - 1, Math.floor(((globalRank[rows[i] as number] as number) * sec.n) / total));
-  return { id: sec.id, name: sec.name, exprId: sec.expr_id ?? "", n: sec.n, rows, xy, bounds: sec.bounds as unknown as Bounds, pointSize: sec.point_size, images: sec.images, presets: sec.presets, rank };
+  return { id: sec.id, name: sec.name, exprId: sec.expr_id ?? "", n: sec.n, rows, xy, bounds: sec.bounds as unknown as Bounds, pointSize: sec.point_size, images: sec.images, presets: sec.presets, boundaries: sec.boundaries, molecules: sec.molecules, rank };
 }
 
 /** The point of a cell in a section, or -1 when the cell is not in it. */

@@ -1,6 +1,6 @@
 // What the probe may ask of the Spatial page (spec 11, docs/rebuild/contracts.md 0.2): numbers and labels, never the
 // objects behind them.
-import type { PageReport, ProbePanel } from "@cnx/bridge";
+import type { PageReport, ProbeOverlays, ProbePanel } from "@cnx/bridge";
 import { computeMask } from "@cnx/derive";
 import { countSelected, panelToData, selectedRows } from "@cnx/state";
 import { rampColor } from "@cnx/render";
@@ -66,6 +66,8 @@ export function spatialReport(me: SpatialSession): PageReport {
       columns: me.columns.value,
       sync: me.sync.value,
       colorBy: me.colorColumn(),
+      boundaries: me.overlays.boundaries.value,
+      molecules: me.overlays.molecules.value ? [...me.overlays.genes.value] : [],
       mode: me.genes.mode.value,
       gene: me.genes.gene.value,
       channels: [...me.genes.channels.value],
@@ -117,6 +119,17 @@ function geneColor(me: SpatialSession, sec: SectionData | undefined): Pick<Probe
   return { colorBy: mode === "groups" && by?.kind === "meta" ? { kind: "category", column: by.column } : { kind: "none" } };
 }
 
+/** What the panel of a section has laid over its points. */
+function overlaysOf(me: SpatialSession, id: string): ProbeOverlays {
+  const sec = me.loaded.get(id);
+  const o = me.overlays;
+  const drawn = o.drawn.get(id);
+  return {
+    boundaries: { available: sec?.boundaries != null, on: o.boundaries.value, polygons: o.boundaries.value ? (drawn?.polygons ?? 0) : 0, vertices: o.boundaries.value ? (drawn?.vertices ?? 0) : 0 },
+    molecules: { available: sec?.molecules != null, on: o.molecules.value, genes: o.molecules.value ? [...(drawn?.genes ?? [])] : [], points: o.molecules.value ? (drawn?.points ?? 0) : 0, truncated: sec?.molecules?.truncated === true },
+  };
+}
+
 function probePanels(me: SpatialSession): ProbePanel[] {
   const s = me.state.value;
   const boxes = me.layout().boxes;
@@ -165,6 +178,7 @@ function probePanels(me: SpatialSession): ProbePanel[] {
       drawCount: me.renderer.stats?.panelDraws ?? 0,
       ...geneColor(me, sec),
       camera,
+      overlays: overlaysOf(me, id),
       ...(img !== null && al !== null && al.shown
         ? { image: { id: img.id, level: levels[0] ?? -1, transform: { opacity: al.opacity, dx: al.dx, dy: al.dy, sx: al.sx, sy: al.sy, rot: al.rotation, flipX: al.flipX, flipY: al.flipY } } }
         : {}),
