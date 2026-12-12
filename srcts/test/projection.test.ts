@@ -368,7 +368,10 @@ describe("selecting, moving and the selection's summary (P-03)", () => {
 
 describe("filters (PRJ-126, PRJ-127)", () => {
   const root = path.resolve(import.meta.dirname, "../../tests/protocol-samples/tiny.cnx");
-  const manifest = JSON.parse(readFileSync(path.join(root, "manifest.json"), "utf8")) as Manifest;
+  let manifest: Manifest;
+  beforeAll(async () => {
+    manifest = await (await opened()).ds.manifest();
+  });
   const column = (name: string) => manifest.meta.find((c) => c.name === name) as Manifest["meta"][number] & { res: { path: string; dtype: string } };
   const codes = (name: string) => new Uint8Array(readFileSync(path.join(root, column(name).res.path)));
   const numbers = (name: string) => {
