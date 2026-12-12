@@ -590,7 +590,7 @@
   - 产物：`srcts/src/bridge/`：接收 `cnx_datasets`；发送 `cnx_derive` 并按 `rid` 兑现 Promise；把选区和配色写成 `cnx_view` 输入（去抖）；选区的两种编码
   - 验收：协议样本测试通过；断线重连后未完成的派生量请求被拒绝而不是悬挂
 
-- [ ] **W-13 调试接口**（S）
+- [x] **W-13 调试接口**（S） `3274161f5` — srcts/src/bridge/probe.ts：installProbe 把冻结的只读对象钉在 __cnxProbe 上，返回都是拷贝；请求记录来自 store（新增 onRequest）和 bridge；页面把它接到真实状态要等 P/V 任务
   - 规格：第 11 节
   - 依赖：W-07、W-05
   - 产物：`window.__cnxProbe`：只读，返回每个面板的点数、数据集指纹、选中的行号、图例条目、已发出的请求
