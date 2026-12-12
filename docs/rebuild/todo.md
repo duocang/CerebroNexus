@@ -483,7 +483,7 @@
   - 参考：`R/export_builders.R:371-549`
   - 验收：每类内容至少一个样本数据集与数值参考一致
 
-- [ ] **X-05 `convertH5adToCerebro()`**（M）
+- [x] **X-05 `convertH5adToCerebro()`**（M） `a01e832fb` — 实测见 measure-convert.md：dlpfc 170 秒 2.6 GB，ms 233 秒 5.3 GB，eae 520 秒 7.4 GB，allen 1067 秒 5.7 GB（修了 groupstats 分块，30 GB 降到 5.7 GB）；与旧实现的用时比未测，留给 X-09
   - 依赖：X-02、E-04
   - 参考：`R/convertH5adToCerebro.R:109`
   - 验收：大档数据集走分段路径完成；峰值内存和时间满足规格第 10.5 节的构建预算（写下数字）；带图片、带空间内容的 h5ad 同样走分段路径
