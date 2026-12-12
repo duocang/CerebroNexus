@@ -19,6 +19,7 @@ export async function buildAll(outdir = DEFAULT_OUT) {
       viewer: "src/pages/viewer.ts",
       builder: "src/builder/index.ts",
       "store-worker": "src/store/worker.ts",
+      "pick-worker": "src/interact/worker.ts",
     },
     outdir,
     bundle: true,
