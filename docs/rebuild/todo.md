@@ -414,7 +414,7 @@
   - 产物：为 `expression` 之后新增的分组列，读表达块算分组统计
   - 验收：结果与 E-09 同一遍里算出的逐字节相同；不读源文件
 
-- [ ] **E-11 分析步骤：线粒体与核糖体比例、最高表达基因**（M）
+- [x] **E-11 分析步骤：线粒体与核糖体比例、最高表达基因**（M） `a9705a77b` — `R/eng_steps_analysis.R`；只读表达块，计数层才算占比
   - 依赖：E-09
   - 参考：`addPercentMtRibo()`、`calculatePercentGenes()`、`getMostExpressedGenes()`；`inst/builder/analysis.R`
   - 产物：两个分析步骤，输入是暂存数据集和表达片段；最高表达基因由分组统计导出
