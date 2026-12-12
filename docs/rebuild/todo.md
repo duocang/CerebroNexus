@@ -433,7 +433,7 @@
   - 产物：用户另外提供的 marker 表、富集表、附加表、图片、免疫组库文件、HLA 分型表的导入，各自写成片段
   - 验收：S-19 列出的每种附加输入都能导入；格式错误时报出文件名和行号
 
-- [ ] **E-14 默认值的推断**（M）
+- [x] **E-14 默认值的推断**（M） `c351e6650` — eng_default_dataset 与 eng_fill_defaults；日期样例默认值表（S-19 待填）未固定，差异列在 spec 6.5.2
   - 规格：第 6.5 节
   - 依赖：E-08、S-19
   - 参考：`inst/builder/inspect.R`、`inst/builder/recommend.R`、`inst/builder/plan/defaults.R`、`inst/builder/profile.R`
