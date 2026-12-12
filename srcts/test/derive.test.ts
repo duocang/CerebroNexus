@@ -73,6 +73,17 @@ describe("the random order", () => {
     expect([...a].sort((x, y) => x - y)).toEqual(Array.from({ length: 5000 }, (_, i) => i));
   });
 
+  it("is made once for a data set and handed out again (a page visited twice does not make it twice)", () => {
+    const a = randomRank(3000, "cnx1-once");
+    expect(randomRank(3000, "cnx1-once")).toBe(a);
+    expect(randomRank(3001, "cnx1-once")).not.toBe(a);
+    // the oldest of the few kept is forgotten, and made again the same
+    for (const s of ["k1", "k2", "k3"]) randomRank(3000, s);
+    const again = randomRank(3000, "cnx1-once");
+    expect(again).not.toBe(a);
+    expect(again).toEqual(a);
+  });
+
   it("does not look like the order of the cells", () => {
     const r = randomRank(1000, "s");
     let same = 0;
