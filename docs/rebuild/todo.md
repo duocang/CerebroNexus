@@ -621,7 +621,7 @@
   - 产物：`R/vapp_derive_service.R`：请求队列（每回合一个）、同 key 合并、结果写缓存目录、`expr_mean` 的实现
   - 验收：同一请求并发两次只算一次；一个会话连发 20 个请求时另一个会话的请求不被饿死（测试里核对处理顺序）
 
-- [ ] **V-04 模块约定与共享输入**（M）
+- [x] **V-04 模块约定与共享输入**（M） `c2d73ca42` — 选区 rows/bits 两种编码按 messages.json 样本解出同一行号；vapp_view_inputs 的 testServer 测试
   - 规格：第 7.3 节
   - 依赖：V-01
   - 产物：`R/vapp_template_{ui,server,compute}.R`；把 `cnx_view` 解成 `dataset`、`selection`、`palette` 三个 reactive；选区的解码
