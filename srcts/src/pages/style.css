@@ -243,3 +243,5 @@ input[type="range"] { accent-color: var(--cnx-color-accent); }
 .cnx-table-columns { margin-bottom: var(--cnx-space-1); }
 .cnx-table-columns summary { cursor: pointer; }
 .cnx-muted { color: var(--cnx-color-muted); }
+.cnx-colours { display: flex; flex-direction: column; gap: var(--cnx-space-2); }
+.cnx-colour-levels { display: flex; flex-direction: column; gap: var(--cnx-space-2); margin-bottom: var(--cnx-space-2); }

@@ -1,3 +1,3 @@
 export { ProjectionPage } from "./projection";
 export { ProjectionSession } from "./session";
-export { groupNames, initialChoice, loadGroup, loadSpace } from "./data";
+export { groupNames, initialChoice, loadGroup, loadLevels, loadSpace } from "./data";

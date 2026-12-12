@@ -28,6 +28,10 @@ export interface Shell {
   /** Why the open data set could not be read, if so. */
   readonly error: ReadonlySignal<string | null>;
   readonly loading: ReadonlySignal<boolean>;
+  /** The colours the user chose for the levels of grouping columns, of the open data set; every page uses them (SHL-601). */
+  readonly palette: ReadonlySignal<Readonly<Record<string, readonly string[]>>>;
+  /** Sets the colours of a column's levels; `null` goes back to the data set's. */
+  setPalette(column: string, colors: readonly string[] | null): void;
   setEntries(entries: readonly DatasetEntry[]): void;
   selectDataset(key: string): void;
   goto(page: string): void;
@@ -45,6 +49,9 @@ export function createShell(catalog: Catalog, options: ShellOptions = {}): Shell
   // The address's page is tried once, for the first data set; later switches keep the page in use where it exists (SHL-203).
   let firstOpen = true;
   let session: string | null = null;
+  // the choices are kept for each data set, so that switching away and back keeps them
+  const palettes = new Map<string, Record<string, string[]>>();
+  const palette = signal<Record<string, string[]>>({});
 
   const pages = computed<readonly PageInfo[]>(() => (manifestPages.value === null ? [] : visiblePages(manifestPages.value, options.upload === true)));
   const resolved = computed(() => (pages.value.length === 0 ? { page: wanted.value } : resolvePage(wanted.value, pages.value)));
@@ -55,6 +62,7 @@ export function createShell(catalog: Catalog, options: ShellOptions = {}): Shell
     const ds = catalog.select(key);
     batch(() => {
       datasetKey.value = key;
+      palette.value = palettes.get(key) ?? {};
       manifestPages.value = null;
       error.value = null;
     });
@@ -85,6 +93,16 @@ export function createShell(catalog: Catalog, options: ShellOptions = {}): Shell
     notice,
     error,
     loading: computed(() => datasetKey.value !== null && manifestPages.value === null && error.value === null),
+    palette,
+    setPalette(column, colors) {
+      const key = datasetKey.value;
+      if (key === null) return;
+      const next = { ...palette.value };
+      if (colors === null) delete next[column];
+      else next[column] = [...colors];
+      palettes.set(key, next);
+      palette.value = next;
+    },
     setEntries(list) {
       entries.value = list;
       catalog.setEntries(list);

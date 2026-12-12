@@ -555,6 +555,43 @@ describe("the card of a cell (PRJ-111 to PRJ-113)", () => {
   });
 });
 
+describe("the colours of the levels (C-07)", () => {
+  it("change the legend and the colours the renderer is given, and ask for nothing", async () => {
+    const { session, calls } = await opened();
+    const column = "cell_type";
+    const before = session.legend.value.map((i) => i.color);
+    const files = [...server.hits.entries()].reduce((a, [, n]) => a + n, 0);
+    const chosen = before.map((_, i) => (i === 0 ? "#010203" : (before[i] as string)));
+    session.usePalette({ [column]: chosen });
+    expect(session.legend.value[0]?.color).toBe("#010203");
+    expect(session.legend.value.slice(1).map((i) => i.color)).toEqual(before.slice(1));
+    // the renderer is told the new colour for the level
+    const spec = calls.panels.at(-1) as PanelSpec;
+    expect((spec.coloring as unknown as { colors: string[] }).colors[0]).toBe("#010203");
+    expect(session.state.value.palette[column]).toEqual(chosen);
+    expect([...server.hits.entries()].reduce((a, [, n]) => a + n, 0)).toBe(files);
+    // back to the data set's colours
+    session.usePalette({});
+    expect(session.legend.value.map((i) => i.color)).toEqual(before);
+    // the same choice again changes nothing and draws nothing
+    const drawn = calls.panels.length;
+    session.usePalette({});
+    expect(calls.panels.length).toBe(drawn);
+  });
+
+  it("are used by a session that opens after the choice was made", async () => {
+    const catalog = new Catalog(store);
+    catalog.setEntries([{ key: "tiny", label: "Tiny", fingerprint: "cnx1-aaaa", base_url: `${server.url}/tiny.cnx` }]);
+    const ds = catalog.select("tiny");
+    const { port } = fakeRenderer();
+    const session = new ProjectionSession(ds, await ds.manifest(), port, null);
+    session.resize({ width: 600, height: 400 });
+    session.usePalette({ cell_type: ["#0a0b0c"] });
+    await session.open();
+    expect(session.legend.value[0]?.color).toBe("#0a0b0c");
+  });
+});
+
 describe("the appearance settings (C-05)", () => {
   it("are part of the view state, so a saved view brings them back", async () => {
     const { session } = await opened();

@@ -113,6 +113,27 @@ function mount(shell: ReturnType<typeof createShell>, catalog: Catalog, upload: 
 }
 const labels = (el: HTMLElement) => [...el.querySelectorAll<HTMLButtonElement>("nav button")].map((b) => b.textContent);
 
+describe("the colours the user chose (SHL-601)", () => {
+  it("are kept for each data set: switching away and back brings them back, and the other set has its own", async () => {
+    const { store } = fakeStore({ full: ALL, slim: ["projection"] });
+    const catalog = new Catalog(store);
+    const shell = createShell(catalog);
+    act(() => shell.setEntries(entries));
+    await flush();
+    expect(shell.palette.value).toEqual({});
+    shell.setPalette("cell_type", ["#112233", "#445566"]);
+    expect(shell.palette.value).toEqual({ cell_type: ["#112233", "#445566"] });
+    act(() => shell.selectDataset("slim"));
+    await flush();
+    expect(shell.palette.value).toEqual({});
+    act(() => shell.selectDataset("full"));
+    await flush();
+    expect(shell.palette.value).toEqual({ cell_type: ["#112233", "#445566"] });
+    shell.setPalette("cell_type", null);
+    expect(shell.palette.value).toEqual({});
+  });
+});
+
 describe("switching data set", () => {
   it("changes the list of pages in place, keeps a page that is still there, and asks nothing but manifests", async () => {
     const { store, asked } = fakeStore({ full: ALL, slim: ["projection", "expression"] });

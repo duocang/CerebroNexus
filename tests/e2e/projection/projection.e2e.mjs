@@ -705,3 +705,40 @@ describe("PRJ-C-12 the settings drawer", () => {
     await page.close();
   });
 });
+
+describe("PRJ-C-13 the colours of the levels", () => {
+  const goTo = async (page, label) => {
+    await page.locator(".cnx-sidebar nav button", { hasText: new RegExp(`^\\s*${label}\\s*$`) }).click();
+  };
+  const legendColors = async (page) => {
+    await page.waitForFunction(() => window.__cnxProbe.page() === "projection" && window.__cnxProbe.legend().length > 0);
+    return legendOf(await probe(page)).map((i) => i.color.toLowerCase());
+  };
+
+  test("a colour chosen on the Colour management page is the colour of the level on the Projection page, and nothing is read for it", async () => {
+    const page = await open("a");
+    const first = await legendColors(page);
+    await goTo(page, "Colour management");
+    const box = page.locator('.cnx-colour-column[data-column="cell_type"]');
+    await box.waitFor();
+    await box.locator("button", { hasText: "Show" }).click();
+    const requestsBefore = (await probe(page)).requests.length;
+    const target = "#123456";
+    await box.locator(".cnx-color").first().locator("input[type=text]").fill(target);
+    await box.locator(".cnx-color").first().locator("input[type=text]").press("Tab");
+    assert.deepEqual((await probe(page)).requests.slice(requestsBefore), [], "a colour change asks for nothing");
+    await goTo(page, "Projection");
+    const changed = await legendColors(page);
+    assert.equal(changed[0], target);
+    assert.deepEqual(changed.slice(1), first.slice(1));
+    // another page opened later still has it, and Reset brings the data set's colours back
+    await goTo(page, "Colour management");
+    await box.waitFor();
+    await box.locator("button", { hasText: "Show" }).click();
+    await box.locator("button", { hasText: "Reset cell_type" }).click();
+    await goTo(page, "Projection");
+    assert.deepEqual(await legendColors(page), first);
+    clean(page);
+    await page.close();
+  });
+});
