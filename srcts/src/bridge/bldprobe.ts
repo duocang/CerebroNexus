@@ -1,0 +1,110 @@
+// The read-only window for the end-to-end tests of the Builder (spec 11,
+// `docs/rebuild/contracts.md` 3.1): `window.__bldProbe`. It says what the page
+// shows, never how it is built, and hands out copies, so a test cannot change
+// the page through it.
+import { BridgeError } from "./bridge";
+import type { BldJob, DatasetStatus } from "./bldbridge";
+
+/** A problem as the contracts write it: `block` stops the build, `warn` does not. */
+export interface ProbeProblem {
+  code: string;
+  level: "block" | "warn";
+  dataset: string | null;
+  field: string;
+  acknowledged: boolean;
+}
+
+export interface ProbeDataset {
+  id: string;
+  name: string;
+  status: DatasetStatus;
+  /** The states the data set has shown since the page opened, one after another without repeats. */
+  statusHistory: DatasetStatus[];
+}
+
+export interface ProbeBuildState {
+  enabled: boolean;
+  blocking: number;
+  running: boolean;
+}
+
+/** The output bar's summary, as far as the page has one. */
+export interface ProbeOutput {
+  name: string | null;
+  kind: string | null;
+  dir: string | null;
+  datasets: number;
+}
+
+/** What the open page tells the probe about itself. */
+export interface BuilderProbeSource {
+  /** `null` until R has sent the first state. */
+  recipe(): { version: number; json: string } | null;
+  problems(): ProbeProblem[];
+  datasets(): ProbeDataset[];
+  jobs(): BldJob[];
+  buildState(): ProbeBuildState | null;
+  output(): ProbeOutput | null;
+  /** The data set whose page is open. */
+  selected(): string | null;
+  /** The text of the notice, e.g. why a change was refused. */
+  notice(): string | null;
+  connected(): boolean;
+  errors(): string[];
+}
+
+export interface BuilderProbe {
+  readonly version: 1;
+  readonly recipe: { version: number; json: string } | null;
+  readonly problems: ProbeProblem[];
+  readonly datasets: ProbeDataset[];
+  readonly jobs: BldJob[];
+  readonly buildState: ProbeBuildState | null;
+  readonly output: ProbeOutput | null;
+  readonly selected: string | null;
+  readonly notice: string | null;
+  readonly connected: boolean;
+  readonly errors: string[];
+}
+
+const copy = <T>(v: T): T => structuredClone(v);
+
+/** Makes the probe and puts it on `target` as `__bldProbe`, fixed there: it cannot be replaced, changed or removed. */
+export function installBuilderProbe(source: BuilderProbeSource, target: object = globalThis): BuilderProbe {
+  if (Object.prototype.hasOwnProperty.call(target, "__bldProbe")) throw new BridgeError("the Builder probe is already installed");
+  const probe: BuilderProbe = Object.freeze({
+    version: 1 as const,
+    get recipe() {
+      return copy(source.recipe());
+    },
+    get problems() {
+      return copy(source.problems());
+    },
+    get datasets() {
+      return copy(source.datasets());
+    },
+    get jobs() {
+      return copy(source.jobs());
+    },
+    get buildState() {
+      return copy(source.buildState());
+    },
+    get output() {
+      return copy(source.output());
+    },
+    get selected() {
+      return source.selected();
+    },
+    get notice() {
+      return source.notice();
+    },
+    get connected() {
+      return source.connected();
+    },
+    get errors() {
+      return [...source.errors()];
+    },
+  });
+  Object.defineProperty(target, "__bldProbe", { value: probe, writable: false, configurable: false, enumerable: true });
+  return probe;
+}

@@ -1,0 +1,49 @@
+// The recipe in the page (spec 6.5, 6.12). The type comes from
+// `inst/cnx/recipe.schema.json` (`npm run gen-types`). The page does not hold a
+// recipe of its own: R holds it, and what the page has is the last copy R
+// sent. A change is an `Edit`, a path and a value, which goes to R.
+import type { Recipe, RecipeDataset, RecipeSource } from "@cnx/protocol";
+
+export type { Recipe, RecipeDataset, RecipeSource };
+
+/** One change of the recipe, as `bld_edit` carries it: a data set is addressed by its id, `value: null` removes the key. */
+export interface Edit {
+  path: string[];
+  value: unknown;
+}
+
+export const datasetPath = (id: string, ...keys: string[]): string[] => ["datasets", id, ...keys];
+
+export const editDatasetName = (id: string, name: string): Edit => ({ path: datasetPath(id, "name"), value: name });
+export const editOutput = (key: string, value: unknown): Edit => ({ path: ["output", key], value });
+export const removeDataset = (id: string): Edit => ({ path: datasetPath(id), value: null });
+
+export function datasetOf(recipe: Recipe, id: string): RecipeDataset | undefined {
+  return recipe.datasets.find((d) => d.id === id);
+}
+
+const baseName = (path: string): string => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? path;
+
+/** Where a data set comes from, in words: what kind of source, and the file name (the whole path is `where.path`). */
+export function sourceText(source: RecipeSource): { kind: string; name: string; path: string | null } {
+  switch (source.kind) {
+    case "file":
+      return { kind: "File", name: baseName(source.path), path: source.path };
+    case "upload":
+      return { kind: "Upload", name: baseName(source.path), path: source.path };
+    case "example":
+      return { kind: "Example", name: source.id, path: null };
+    case "object":
+      return { kind: "Object in memory", name: source.id, path: null };
+  }
+}
+
+/** What the output bar says about the build, as far as the recipe knows: the rest is for the output panel (B-08). */
+export function outputOf(recipe: Recipe): { name: string | null; kind: "app" | "datasets"; dir: string | null; datasets: number } {
+  return {
+    name: recipe.output.name ?? null,
+    kind: recipe.output.kind ?? "app",
+    dir: recipe.output.dir ?? null,
+    datasets: recipe.datasets.length,
+  };
+}

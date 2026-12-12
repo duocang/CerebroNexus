@@ -2,6 +2,7 @@
 import type { ShinyPort } from "./bridge";
 
 interface ShinyGlobal {
+  shinyapp?: { isConnected(): boolean };
   addCustomMessageHandler(name: string, handler: (payload: unknown) => void): void;
   setInputValue(name: string, value: unknown, options?: { priority?: "event" | "immediate" | "deferred" }): void;
 }
@@ -19,5 +20,6 @@ export function shinyPort(doc: Document = document): ShinyPort {
     send: (name, value) => Shiny.setInputValue(name, value, { priority: "event" }),
     onConnect: (cb) => jq?.(doc).on("shiny:connected", cb),
     onDisconnect: (cb) => jq?.(doc).on("shiny:disconnected", cb),
+    connected: () => Shiny.shinyapp?.isConnected() === true,
   };
 }

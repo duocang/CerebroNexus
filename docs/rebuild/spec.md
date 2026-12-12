@@ -1826,6 +1826,7 @@ docs/rebuild/             本文、TODO、功能清单、行为契约
 | `Shiny.` 只出现在 `bridge`；`fetch(` 只出现在 `store`；`getContext(` 只出现在 `render` | `srcts/` |
 | 测试里不得读源码文件做正则匹配 | 新测试 |
 | 没有"旧格式""兼容""legacy"分支 | 新代码 |
+| 前端不另存一份队列或忙闲状态：不声明名为 `queue`、`pending*`、`inFlight*`、`activeJob*`、`runningJobs`、`busy*`、`isBusy*` 的变量或字段（队列和任务状态只来自 R 的 `bld_state`、`bld_jobs`） | `srcts/src/builder*` |
 
 检查脚本对上表的解释（S-17 定）：
 
@@ -1833,7 +1834,7 @@ docs/rebuild/             本文、TODO、功能清单、行为契约
 - 读 h5ad 的源适配器文件固定命名 `R/eng_source_h5ad*.R`，`rhdf5`、`HDF5Array` 只允许出现在它们里面。
 - 数据集内部路径字面量指以 `cells/`、`expr/`、`meta/`、`proj/`、`groupstats/`、`tables/`、`spatial/`、`traj/`、`immune/`、`hla/`、`trekker/`、`images/`、`extra/` 开头的字符串，或 `file.path()` 的第一个参数是它们。新增资源目录时同步改脚本里的 `CNX_DIRS`。
 - 检查是逐行的文本匹配，注释里的内容不算。确有规格允许的例外（例如 Builder 的访问令牌），在该行或上一行写注释 `# cnx-rules: allow <规则名>`（TypeScript 用 `//`），并写明理由。
-- 规则名：`no-superassign`、`no-renderui-input`、`no-later-order`、`no-custom-message`、`no-old-format`、`hdf5-only-in-h5ad-adapter`、`no-path-literal`、`no-runtime-source`、`no-shiny-in-engine`、`no-staleness-field`、`no-file-hash`、`no-recipe-password`、`max-lines-r`、`max-lines-ts`、`no-module-cycle`、`module-direction`、`bridge-only-shiny`、`store-only-fetch`、`render-only-getcontext`、`no-source-regex-in-tests`、`no-legacy-branch`。
+- 规则名：`no-superassign`、`no-renderui-input`、`no-later-order`、`no-custom-message`、`no-old-format`、`hdf5-only-in-h5ad-adapter`、`no-path-literal`、`no-runtime-source`、`no-shiny-in-engine`、`no-staleness-field`、`no-file-hash`、`no-recipe-password`、`max-lines-r`、`max-lines-ts`、`no-module-cycle`、`module-direction`、`bridge-only-shiny`、`store-only-fetch`、`render-only-getcontext`、`no-source-regex-in-tests`、`no-legacy-branch`、`no-builder-local-state`。
 - 脚本和样例在 `tools/check_rebuild_rules.R`、`tools/test_check_rebuild_rules.R`、`tools/rules-fixtures/`；CI 在 `.github/workflows/rebuild-rules.yaml`。
 
 ### 12.4 验证

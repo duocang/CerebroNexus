@@ -17,6 +17,8 @@ export interface ShinyPort {
   send(name: string, value: unknown): void;
   onConnect(callback: () => void): void;
   onDisconnect(callback: () => void): void;
+  /** Whether the connection is up now; a port that cannot tell leaves it out. */
+  connected?(): boolean;
 }
 
 export type DeriveKind = "expr_mean" | "selection_table" | "morans_i";

@@ -11,6 +11,7 @@ export type { GeneIndex, GeneRecord } from "./expression";
 export { gunzip, inflate } from "./gzip";
 export { checkManifest, FORMAT_VERSION, parseManifest } from "./manifest";
 export type { Manifest } from "./manifest";
+export type { Recipe, Dataset as RecipeDataset, Source as RecipeSource } from "./recipe.gen";
 
 /** An entry of the `cnx_datasets` message (spec 9.1). */
 export interface DatasetEntry {

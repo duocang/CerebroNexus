@@ -1,0 +1,85 @@
+// A fake Shiny for the tests of the Builder's page: what the page sends is
+// kept, what R would send is pushed by the test.
+import type { BldDataset, BldIssue, ShinyPort } from "@cnx/bridge";
+
+export class FakeBuilderPort implements ShinyPort {
+  handlers = new Map<string, (p: unknown) => void>();
+  sent: Array<{ name: string; body: Record<string, unknown> }> = [];
+  up = false;
+  private readonly onUp: Array<() => void> = [];
+  private readonly onDown: Array<() => void> = [];
+
+  onMessage(name: string, h: (p: unknown) => void): void {
+    this.handlers.set(name, h);
+  }
+  send(name: string, value: unknown): void {
+    this.sent.push({ name, body: JSON.parse(value as string) as Record<string, unknown> });
+  }
+  onConnect(cb: () => void): void {
+    this.onUp.push(cb);
+  }
+  onDisconnect(cb: () => void): void {
+    this.onDown.push(cb);
+  }
+  connected(): boolean {
+    return this.up;
+  }
+  connect(): void {
+    this.up = true;
+    for (const f of this.onUp) f();
+  }
+  disconnect(): void {
+    this.up = false;
+    for (const f of this.onDown) f();
+  }
+  /** R sends a message. */
+  receive(name: string, payload: unknown): void {
+    const h = this.handlers.get(name);
+    if (h === undefined) throw new Error(`nothing listens to ${name}`);
+    h(payload);
+  }
+  /** What the page sent, of one kind. */
+  of(name: string): Array<Record<string, unknown>> {
+    return this.sent.filter((m) => m.name === name).map((m) => m.body);
+  }
+}
+
+export function recipeJson(names: string[] = ["PBMC", "Brain"], output: Record<string, unknown> = {}): string {
+  return JSON.stringify({
+    recipe: 1,
+    name: "test",
+    datasets: names.map((name, i) => ({
+      id: `d${String(i + 1).padStart(2, "0")}`,
+      name,
+      source: { kind: "file", path: `/data/${name}.rds`, format: "seurat_rds", identity: { bytes: 12, mtime: "2026-01-01T00:00:00Z", file_id: null } },
+    })),
+    output,
+  });
+}
+
+/** A `bld_state` payload as R sends it. */
+export function statePayload(over: Partial<{ version: number; names: string[]; datasets: BldDataset[]; issues: BldIssue[]; enabled: boolean; blocking: number; warnings: number; running: boolean; reply: unknown; output: Record<string, unknown> }> = {}): Record<string, unknown> {
+  const names = over.names ?? ["PBMC", "Brain"];
+  const issues = over.issues ?? [];
+  const blocking = over.blocking ?? issues.filter((i) => i.level === "blocking").length;
+  const payload: Record<string, unknown> = {
+    version: over.version ?? 0,
+    recipe: recipeJson(names, over.output ?? {}),
+    issues,
+    datasets: over.datasets ?? names.map((name, i) => ({ id: `d${String(i + 1).padStart(2, "0")}`, name, status: "ready", detail: null })),
+    build: { enabled: over.enabled ?? blocking === 0, blocking, warnings: over.warnings ?? 0, running: over.running ?? false },
+  };
+  if (over.reply !== undefined) payload.reply = over.reply;
+  return payload;
+}
+
+export const issue = (over: Partial<BldIssue> = {}): BldIssue => ({
+  code: "BI-S02",
+  level: "blocking",
+  dataset: "d01",
+  field: "source",
+  message: "the file does not exist",
+  fact: "missing",
+  acknowledged: false,
+  ...over,
+});

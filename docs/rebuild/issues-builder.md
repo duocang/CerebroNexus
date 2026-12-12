@@ -22,3 +22,15 @@
 - **任务来源是注入的函数**：`bapp_workspace(tasks = function())` 返回与 `eng_jobs_status()` 同形的表；没接队列时恒为空。队列（`eng_jobs_*`）由 B-05 接入。`bld_jobs` 现在只在 `sync` 时发，没有去抖（B-06）。
 - **问题列表里没有输出位置的问题**：规格 6.5.1 说缺 `output.dir`、`output.name` 是 E-15 的阻塞问题，但 `eng_issues()` 里没有对应编号，`buildCerebro()` 缺目录时在构建时报错（6.11"第一次构建前若没选过输出位置，这时选一次"）。所以现在缺输出位置不阻塞"构建"按钮，由 B-08 的构建动作去问。
 - **同一个事件循环里连发两条修改**：Shiny 对同名输入在一次刷新里只让观察者看到最后一个值。页面的每次修改间隔是一次用户操作，不会发生；脚本连发要等上一条的答复。见 B-04 的 e2e 说明。
+
+## B-03
+
+- **配方类型生成到 `protocol/`，不在 `builder/`**：`bridge` 的消息解析要用 `Recipe` 类型，而 `bridge` 不得依赖 `builder*`（规格 8.2）。所以 `gen-types.mjs` 把 `recipe.schema.json` 生成到 `src/protocol/recipe.gen.ts`（与 `manifest.gen.ts` 并列），`builder/` 从 `@cnx/protocol` 引用。`npm run check-types` 同时核对两个文件。生成物里 schema 的取值 `legacy_bcr`/`legacy_tcr` 触发 `no-legacy-branch`，生成脚本在这些行前加了带理由的免检注释。
+- **`bridge` 里有 Builder 的消息层**（`bldbridge.ts`、`bldprobe.ts`）：`Shiny.` 只能出现在 `bridge`，所以四种消息的收发、`bld_*` 的解析、`window.__bldProbe` 的安装都在这里；`builder/` 只拿到类型化的状态。文件名不叫 `builder*`，因为检查把 `./builder` 当成 `builder` 模块。
+- **消息体是 JSON 文本，带 `rid`**：`bld_edit`、`bld_action` 的值是 `{rid, ...}` 的 JSON 文本；`rid` 是页面自己的递增号，只用来把答复对到请求（`reply.rid`），不是防过期字段。页面不比较它的大小来丢弃状态：收到的 `bld_state` 一律采用。
+- **页面不另存状态**：`BuilderModel` 里只有 R 发来的 `state`、`jobs`，加上纯界面的 `chosen`（当前打开哪个数据集）、`notice`、`refusals`（计数，用来让输入框放弃草稿）、`connected`。新增规则 `no-builder-local-state`：`srcts/src/builder*` 里不得声明名为 `queue`、`pending*`、`inFlight*`、`activeJob*`、`runningJobs`、`busy*`、`isBusy*` 的变量或字段。这是文本匹配，挡不住换个名字；评审时仍要看。
+- **"构建"按钮只看 `state.build.enabled` 和连接状态**：不自己数问题、不看数据集状态。测试里专门构造"R 说可以但列表里有阻塞问题"和"R 说不可以但列表是空的"两种情形。
+- **`build` 动作 R 端还没有**：按钮发 `{action:"build"}`，现在服务器答"没有这个动作"，由 B-08 接。`sync`、`recheck_sources` 已有。
+- **"添加数据集"按钮没做**：它要文件选择（B-05）。
+- **`bld_jobs` 的发送方是 B-06**：页面已能显示，现在只在 `sync` 时收到一个空表。
+- **探针用读取器**：`__bldProbe` 的各属性是 getter，每次读到最新的深拷贝（`structuredClone`），整个对象冻结、不可写。契约 `contracts.md` 3.1 里 `problems[].level` 是 `block`/`warn`，与 R 端的 `blocking`/`warning` 在探针里转换。
