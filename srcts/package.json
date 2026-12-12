@@ -9,10 +9,11 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "check-dist": "node scripts/check-dist.mjs",
+    "check-style": "node scripts/check-style.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src test scripts",
     "test": "vitest run",
-    "all": "npm run check-types && npm run typecheck && npm run lint && npm run test && npm run check-dist",
+    "all": "npm run check-types && npm run typecheck && npm run lint && npm run test && npm run check-style && npm run check-dist",
     "e2e": "node --test --test-timeout=240000 ../tests/e2e/projection/projection.e2e.mjs",
     "e2e:reference": "node --test --test-timeout=900000 ../tests/e2e/projection/reference.e2e.mjs",
     "gen-types": "node scripts/gen-types.mjs",

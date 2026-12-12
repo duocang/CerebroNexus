@@ -1,56 +1,11 @@
-// VP-01: the stylesheet takes every value from a variable defined once, the dark
-// theme only gives colour variables new values, and what the canvas reads
-// from the variables is what the defaults say.
-import { readFileSync } from "node:fs";
-import path from "node:path";
+// VP-01: what the canvas reads from the variables, and how the theme is set. The
+// conventions of the stylesheet itself are checked by scripts/check-style.mjs.
 import { describe, expect, it } from "vitest";
-import { applyTheme, DEFAULT_TOKENS, OTHER_COLOR, TOKEN_VARIABLES, tokensFrom } from "../src/ui/theme";
-
-const css = readFileSync(path.resolve(import.meta.dirname, "../src/pages/style.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-
-function block(selector: string): Record<string, string> {
-  const at = css.indexOf(`${selector} {`);
-  expect(at, selector).toBeGreaterThanOrEqual(0);
-  const body = css.slice(css.indexOf("{", at) + 1, css.indexOf("}", at));
-  return Object.fromEntries([...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1] as string, (m[2] as string).trim()]));
-}
-
-const light = block(":root");
-const dark = block(':root[data-theme="dark"]');
-const rules = css
-  .replace(/:root(\[[^\]]*\])?\s*\{[^}]*\}/g, "")
-  .replace(/@media[^{]*\{/g, "{");
-
-describe("the stylesheet", () => {
-  it("defines every variable the rules use", () => {
-    const used = new Set([...rules.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1] as string));
-    expect(used.size).toBeGreaterThan(30);
-    expect([...used].filter((v) => !(v in light))).toEqual([]);
-  });
-  it("has no variable that nothing uses", () => {
-    const used = new Set([...rules.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1] as string));
-    // the point defaults are read by the canvas, the colour of "Other" by a dot, not by a rule
-    const read = new Set([...Object.values(TOKEN_VARIABLES), OTHER_COLOR.slice(4, -1)]);
-    expect(Object.keys(light).filter((v) => !used.has(v) && !read.has(v))).toEqual([]);
-  });
-  it("writes no colour and no length in a rule", () => {
-    const left = [...rules.matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\(|(?<![\w-])\d*\.?\d+(px|rem|em|s)\b/g)]
-      .map((m) => m[0])
-      .filter((x) => x !== "1em");
-    expect(left).toEqual([]);
-  });
-  it("gives the dark theme colours and points only, and every one of them exists in the light theme", () => {
-    expect(Object.keys(dark).length).toBeGreaterThan(10);
-    for (const v of Object.keys(dark)) {
-      expect(v in light, v).toBe(true);
-      expect(/^--cnx-(color|point)-/.test(v), v).toBe(true);
-    }
-  });
-});
+import { applyTheme, DEFAULT_TOKENS, tokensFrom } from "../src/ui/theme";
 
 describe("the tokens the canvas reads", () => {
-  it("are what the defaults say", () => {
-    expect(tokensFrom((v) => light[v] ?? "")).toEqual(DEFAULT_TOKENS);
+  it("are the defaults where the page gives nothing", () => {
+    expect(tokensFrom(() => "")).toEqual(DEFAULT_TOKENS);
   });
   it("fall back where a value is missing or wrong", () => {
     const bad: Record<string, string> = { "--cnx-point-size": "huge", "--cnx-point-opacity": "3", "--cnx-point-none": "red" };
