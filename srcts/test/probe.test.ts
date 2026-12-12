@@ -31,7 +31,7 @@ function source(): { src: ProbeSource; state: { rows: number[]; panels: ProbePan
       requests: () => log.all(),
       page: () => "projection",
       selection: () => ({ n: state.rows.length, rows: state.rows, visibleN: state.rows.length }),
-      filters: () => ({ hidden: { cell_type: ["NK"] }, pct: 100 }),
+      filters: () => ({ hidden: { cell_type: ["NK"] }, active: [], pct: 100 }),
       statusLine: () => ({ shown: 2700, total: 2700 }),
       errors: () => [],
       gpu: () => ({ webgl2: true, software: false }),
@@ -59,7 +59,7 @@ describe("the probe", () => {
     expect(p.panels()).toEqual([PANEL]);
     expect(p.page()).toBe("projection");
     expect(p.selection()).toEqual({ n: 3, rows: [4, 9, 12], visibleN: 3 });
-    expect(p.filters()).toEqual({ hidden: { cell_type: ["NK"] }, pct: 100 });
+    expect(p.filters()).toEqual({ hidden: { cell_type: ["NK"] }, active: [], pct: 100 });
     expect(p.statusLine()).toEqual({ shown: 2700, total: 2700 });
     expect(p.gpu()).toEqual({ webgl2: true, software: false });
     expect(p.coords(0, [1, 2])).toEqual([[1, 2], [2, 4]]);

@@ -8,6 +8,7 @@ import { browserPickWorker } from "@cnx/interact";
 import type { Picker } from "@cnx/interact";
 import { createRenderer } from "@cnx/render";
 import type { Renderer } from "@cnx/render";
+import { Filters } from "./filters";
 import { Legend, readTokens, Select, Slider, THEME_EVENT } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { ProjectionSession } from "./session";
@@ -186,6 +187,7 @@ export function ProjectionPage({ dataset, bridge, report }: PageProps) {
           </>
         )}
       </div>
+      {session !== null && state !== undefined && <Filters session={session} />}
       {session !== null && state !== undefined && (
         <div class="cnx-bar">
           <div class="cnx-tools" role="toolbar" aria-label="Tools">

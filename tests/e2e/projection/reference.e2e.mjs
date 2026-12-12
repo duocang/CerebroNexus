@@ -85,6 +85,19 @@ for (const name of names) {
           close(s.max, r.max, `axis ${i} max`);
           close(s.abs_sum, r.abs_sum, `axis ${i} abs_sum`);
         });
+        // a filter that keeps the biggest level of the group leaves as many cells as the reference counts there
+        const meta = m.meta.find((c) => c.name === col);
+        if (meta?.levels !== undefined) {
+          const [level, want] = Object.entries(refCol.levels.counts).sort((x, y) => y[1] - x[1])[0];
+          await page.locator(".cnx-select", { has: page.locator(".cnx-label", { hasText: "Add a filter" }) }).locator("button").click();
+          await page.locator("[role=option]").filter({ hasText: new RegExp(`^${col.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\s|$)`) }).first().click();
+          const row = page.locator(`.cnx-filter[data-column="${col}"]`);
+          await row.locator("button", { hasText: "None" }).click();
+          await row.locator(".cnx-check").filter({ hasText: new RegExp(`^\\s*${level.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`) }).locator("input").check();
+          await settled(page, 500);
+          const shown = await page.evaluate(() => window.__cnxProbe.statusLine());
+          assert.equal(shown.shown, want, `cells left by the filter on ${col} = ${level}`);
+        }
         await page.close();
       } finally {
         await app.stop();

@@ -1,6 +1,8 @@
 // Behaviour contracts of the Projection page (docs/rebuild/contracts.md): CT-01, 02, 03, 06, 12, 13 and
-// PRJ-C-01, 02, 03, 04, 06. The page is looked at through `window.__cnxProbe` and driven by its controls.
+// PRJ-C-01, 02, 03, 04, 05, 06. The page is looked at through `window.__cnxProbe` and driven by its controls.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { canvasBox, choose, drag, lassoRect, openPage, pick, probe, reference, setSlider, settled, startApp, startBrowser, useTool } from "./harness.mjs";
 
@@ -322,6 +324,81 @@ describe("PRJ-C-06 a three-dimensional projection", () => {
     await page.getByRole("button", { name: "Reset view" }).click();
     await settled(page);
     assert.deepEqual((await probe(page)).panels[0].camera.rot, rot0);
+    clean(page);
+    await page.close();
+  });
+});
+
+describe("PRJ-C-05 filters: the cells that pass every one, and none at all", () => {
+  const filterRow = (page, column) => page.locator(`.cnx-filter[data-column="${column}"]`);
+  const keepOnly = async (page, column, levels) => {
+    const row = filterRow(page, column);
+    await row.locator("button", { hasText: "None" }).click();
+    for (const l of levels) await row.locator(".cnx-check", { hasText: new RegExp(`^\\s*${l}\\s*$`) }).locator("input").check();
+    await settled(page);
+  };
+
+  test("one categorical and one numeric filter stack, and the picture, the legend and the status say so", async () => {
+    const page = await open("a");
+    const n = A.n;
+    // a filter on a column the colour is not by
+    await choose(page, "Add a filter", "sample");
+    await settled(page);
+    assert.equal((await probe(page)).statusLine.shown, n, "a filter that keeps every level changes nothing");
+    const sample = A.columns.sample;
+    const keep = sample.levels[0];
+    await keepOnly(page, "sample", [keep]);
+    const rowsOf = (pred) => Array.from({ length: n }, (_, i) => i).filter(pred);
+    const afterSample = rowsOf((i) => sample.codes[i] === 0);
+    let s = await probe(page);
+    assert.equal(s.statusLine.shown, afterSample.length);
+    assert.deepEqual(s.filters.active, [{ kind: "categorical", column: "sample", levels: [keep] }]);
+    assert.equal(legendOf(s).reduce((a, i) => a + i.count, 0), afterSample.length);
+    assert.match(await page.locator(".cnx-status").innerText(), new RegExp(`Showing ${afterSample.length} of ${n} cells`));
+    // a numeric one on top
+    await choose(page, "Add a filter", "nUMI");
+    const meta = app.a.manifest.meta.find((c) => c.name === "nUMI");
+    const buf = readFileSync(path.join(app.a.dir, meta.res.path));
+    const umi = new Int32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4);
+    const cut = [...umi].sort((a, b) => a - b)[Math.floor(n / 2)];
+    await page.getByLabel("nUMI from").fill(String(cut));
+    await page.getByLabel("nUMI from").press("Tab");
+    await settled(page);
+    const both = afterSample.filter((i) => umi[i] >= cut);
+    s = await probe(page);
+    assert.equal(s.statusLine.shown, both.length);
+    assert.ok(both.length > 0 && both.length < afterSample.length);
+    assert.deepEqual(s.filters.active[1], { kind: "numeric", column: "nUMI", min: cut, max: null });
+    // the picture draws exactly these cells
+    assert.deepEqual(await page.evaluate(() => window.__cnxProbe.drawnRows(0)), both);
+    // removing both brings every cell back
+    await page.getByRole("button", { name: "Remove the filter on nUMI" }).click();
+    await page.getByRole("button", { name: "Remove the filter on sample" }).click();
+    await settled(page);
+    s = await probe(page);
+    assert.equal(s.statusLine.shown, n);
+    assert.deepEqual(s.filters.active, []);
+    clean(page);
+    await page.close();
+  });
+
+  test("a filter that keeps no level leaves an empty panel with the reason, and one level brings it back", async () => {
+    const page = await open("a");
+    await choose(page, "Add a filter", "cluster");
+    await settled(page);
+    const row = filterRow(page, "cluster");
+    await row.locator("button", { hasText: "None" }).click();
+    await settled(page);
+    let s = await probe(page);
+    assert.equal(s.panels[0].state, "empty");
+    assert.match(s.panels[0].reason, /No cells match these filters/);
+    assert.equal(s.statusLine.shown, 0);
+    assert.equal(s.panels[0].nVisible, 0);
+    await row.locator(".cnx-check input").first().check();
+    await settled(page);
+    s = await probe(page);
+    assert.equal(s.panels[0].state, "ready");
+    assert.ok(s.statusLine.shown > 0);
     clean(page);
     await page.close();
   });

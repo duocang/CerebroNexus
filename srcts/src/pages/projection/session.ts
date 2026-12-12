@@ -7,7 +7,7 @@ import { computed, signal } from "@preact/signals";
 import type { ReadonlySignal } from "@preact/signals";
 import type { Dataset } from "@cnx/dataset";
 import { computeMask, countShown, legendCounts, randomRank, selectionLevelCounts } from "@cnx/derive";
-import type { Columns } from "@cnx/derive";
+import type { Column, Columns, NumericColumn } from "@cnx/derive";
 import type { Manifest } from "@cnx/protocol";
 import type { PageReport, ProbePanel } from "@cnx/bridge";
 import type { Box, Picker } from "@cnx/interact";
@@ -29,6 +29,8 @@ import {
   setAppearance,
   setCamera,
   setColorBy,
+  removeFilter,
+  setFilter,
   setHidden,
   setSelection,
   setSpace,
@@ -37,11 +39,11 @@ import {
   zoomAt,
   zoomAt3,
 } from "@cnx/state";
-import type { Appearance, Camera, Selection, ViewState } from "@cnx/state";
+import type { Appearance, Camera, Filter, Selection, ViewState } from "@cnx/state";
 import { DEFAULT_TOKENS, OTHER_COLOR } from "@cnx/ui";
 import type { LegendItem, Tokens } from "@cnx/ui";
-import { groupNames, initialChoice, loadGroup, loadSpace } from "./data";
-import type { GroupData, SpaceData } from "./data";
+import { filterColumns, groupNames, initialChoice, loadGroup, loadNumeric, loadSpace } from "./data";
+import type { FilterColumn, GroupData, SpaceData } from "./data";
 
 export const PANEL_ID = "main";
 
@@ -92,6 +94,10 @@ export class ProjectionSession {
 
   private readonly spaces = new Map<string, SpaceData>();
   private readonly groupData = new Map<string, GroupData>();
+  /** The numeric columns a filter is on. */
+  private readonly numbers = new Map<string, NumericColumn>();
+  /** The columns a filter may be put on (PRJ-126). */
+  readonly filterable: readonly FilterColumn[];
   private rank: Uint32Array;
   private size: Size = { width: 600, height: 400 };
   private latest = 0;
@@ -106,6 +112,7 @@ export class ProjectionSession {
   ) {
     this.projections = manifest.projections.map((p) => ({ id: p.id, name: p.name, dims: p.dims }));
     this.groups = groupNames(manifest);
+    this.filterable = filterColumns(manifest);
     this.n = manifest.n_cells;
     this.compositionColumn = this.groups.includes("cell_type") ? "cell_type" : null;
     this.compositionColumn = this.groups.includes("cell_type") ? "cell_type" : null;
@@ -169,6 +176,56 @@ export class ProjectionSession {
     const hidden = this.state.value.hidden[column] ?? [];
     const alone = others.every((i) => hidden.includes(i)) && !hidden.includes(index);
     this.state.value = setHidden(this.state.value, column, alone ? [] : others);
+    this.push();
+  }
+
+  /** Every loaded column a mask may read. */
+  private columns(): Columns {
+    const all = new Map<string, Column>(this.numbers);
+    for (const [k, g] of this.groupData) all.set(k, g.column);
+    return all;
+  }
+
+  /** The levels of a categorical column once it is loaded (a filter on it is shown with them). */
+  levelsOf(column: string): readonly string[] {
+    return this.groupData.get(column)?.levels ?? [];
+  }
+
+  /**
+   * Puts a filter on a column that has none: a categorical one lists every level
+   * (nothing is left out yet), a numeric one has no bound. The column is read
+   * first, so the filter is never in force before its values are here.
+   */
+  async addFilter(column: string): Promise<void> {
+    const info = this.filterable.find((c) => c.name === column);
+    if (info === undefined || this.state.value.filters.some((f) => f.column === column)) return;
+    const filter: Filter = info.kind === "categorical" ? { kind: "categorical", column, levels: info.levels.map((_, i) => i) } : { kind: "numeric", column, min: null, max: null };
+    await this.keep(filter);
+  }
+
+  /** Changes a filter that is in force: the levels kept, or the bounds. */
+  async changeFilter(filter: Filter): Promise<void> {
+    if (!this.state.value.filters.some((f) => f.column === filter.column)) return;
+    await this.keep(filter);
+  }
+
+  removeFilterOn(column: string): void {
+    this.state.value = removeFilter(this.state.value, column);
+    this.push();
+  }
+
+  private async keep(filter: Filter): Promise<void> {
+    const column = filter.column;
+    if (filter.kind === "categorical" && !this.groupData.has(column)) {
+      const loaded = await loadGroup(this.dataset, this.manifest, column, this.state.value.palette[column]);
+      if (this.disposed || this.dataset.closed) return;
+      this.groupData.set(column, loaded);
+    } else if (filter.kind === "numeric" && !this.numbers.has(column)) {
+      const loaded = await loadNumeric(this.dataset, this.manifest, column);
+      if (this.disposed || this.dataset.closed) return;
+      this.numbers.set(column, loaded);
+    }
+    this.state.value = setFilter(this.state.value, filter);
     this.push();
   }
 
@@ -276,13 +333,16 @@ export class ProjectionSession {
         hidden: Object.fromEntries(
           Object.entries(s().hidden).map(([column, levels]) => [column, levels.map((l) => this.groupData.get(column)?.levels[l] ?? String(l))]),
         ),
+        active: s().filters.map((f) =>
+          f.kind === "categorical" ? { kind: "categorical" as const, column: f.column, levels: f.levels.map((l) => this.groupData.get(f.column)?.levels[l] ?? String(l)) } : { ...f },
+        ),
         pct: s().appearance.pct,
       }),
       statusLine: () => (this.status.value === "ready" ? { shown: this.shown.value, total: this.n } : null),
       errors: () => (this.error.value === null ? [] : [this.error.value]),
       gpu: () => ({ webgl2: true, software: this.renderer.device?.software ?? false }),
       drawnRows: () => {
-        const columns: Columns = new Map([...this.groupData].map(([k, g]) => [k, g.column]));
+        const columns = this.columns();
         const mask = computeMask(this.n, this.activeHidden(s()), s().filters, s().appearance, columns, this.rank);
         return Array.from(mask.keys()).filter((i) => mask[i] === 1);
       },
@@ -469,7 +529,7 @@ export class ProjectionSession {
     const space = this.spaces.get(panel.space.id);
     if (space === undefined) return;
     const key = this.spaceKey(space.id);
-    const columns: Columns = new Map([...this.groupData].map(([k, g]) => [k, g.column]));
+    const columns = this.columns();
     const n = this.manifest.n_cells;
     // the share of cells shown is the renderer's: flags carry only hidden and selected
     const mask = computeMask(n, this.activeHidden(s), s.filters, { pct: 100 }, columns, this.rank);

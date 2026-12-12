@@ -4,7 +4,7 @@
 import type { Manifest } from "@cnx/protocol";
 import { ProtocolError } from "@cnx/protocol";
 import type { Dataset } from "@cnx/dataset";
-import type { CategoricalColumn } from "@cnx/derive";
+import type { CategoricalColumn, NumericColumn } from "@cnx/derive";
 import { levelColors } from "@cnx/derive";
 import type { Bounds } from "@cnx/state";
 
@@ -28,6 +28,28 @@ export interface GroupData {
   /** The colour of every level, from the data set or the built-in palette. */
   colors: string[];
   naLevel: number | null;
+}
+
+/** A column the filters can use: a categorical one with its levels in the manifest, or a numeric one with its range. */
+export type FilterColumn =
+  | { name: string; kind: "categorical"; levels: string[] }
+  | { name: string; kind: "numeric"; min: number | null; max: number | null };
+
+/** The columns a filter may be put on, in the order of the manifest. A column with too many levels to list (`levels_res`) is left out. */
+export function filterColumns(m: Manifest): FilterColumn[] {
+  const out: FilterColumn[] = [];
+  for (const c of m.meta) {
+    if (c.kind === "numeric") out.push({ name: c.name, kind: "numeric", min: c.min, max: c.max });
+    else if (c.levels !== undefined) out.push({ name: c.name, kind: "categorical", levels: c.levels });
+  }
+  return out;
+}
+
+/** The values of a numeric column. */
+export async function loadNumeric(ds: Dataset, m: Manifest, name: string): Promise<NumericColumn> {
+  const c: MetaColumn | undefined = m.meta.find((x) => x.name === name);
+  if (c === undefined || c.kind !== "numeric") throw new ProtocolError(`the data set has no numeric column ${name}`);
+  return { kind: "numeric", values: (await ds.array(c.res)) as Float32Array | Int32Array };
 }
 
 /** The grouping columns the colour menu offers: those the data set registers as groups, else every categorical column. */

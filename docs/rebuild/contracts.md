@@ -46,7 +46,7 @@
 | `selectionSummary` | 选区下的组成卡与读数：`{total, composition: [{level, count}], clonotypes: [...]}` | 补 |
 | `table` | 选中细胞表：`{nRows, columns, names(rows)}`（`names` 取表里某些行的细胞名） | 补 |
 | `lastExport` | 最近一次导出（CSV、Excel、分享 JSON）的内容摘要：`{kind, nRows, names, json}` | 补 |
-| `filters` | `{hidden: {列: [level…]}, groups: {列: [level…]}, pct}` | 补 |
+| `filters` | `{hidden: {列: [level…]}, active: [过滤], pct}`；`active` 按加入顺序，一项是 `{kind: "categorical", column, levels: [label…]}` 或 `{kind: "numeric", column, min, max}`（`null` 为不设界）。C-01 把 `groups` 定为 `active` | 补（C-01） |
 | `drawnRows(panel)` | 面板此刻画出的行号，升序（扣掉隐藏、过滤、显示比例）。P-04 增加，用于 PRJ-C-03 的"子集"和"刷新不变" | 补（P-04） |
 | `summary()` | `{total, composition: [{level, count}]}`：选区的组成卡，只计可见的细胞。即上表的 `selectionSummary`，P-04 定名为 `summary` | 补（P-04） |
 | `controls` | 控件的当前值：`{gene, genes, rgb, layout, split, columns, …}` | 补 |
@@ -345,13 +345,12 @@
 
 测试在 `tests/e2e/projection/`（`npm run e2e`，在 `srcts/` 下；需要系统 Chrome 和 R）：`harness.mjs` 用 `tests/protocol-samples/tiny.cnx` 做数据集 A，复制一份改掉作者预设和 `cell_type` 的 level 名（加后缀 " (B)"，指纹因此不同）做数据集 B；起 R 的 Viewer，用 Playwright 开页面，只通过 `window.__cnxProbe` 观察。期望值读自样例文件本身（level、计数、编码、坐标），不取被测代码的结果。
 
-**M2 覆盖**：PRJ-C-01、02、03、04、06；CT-01、02、03、06、12、13。
+**M2 覆盖**：PRJ-C-01、02、03、04、06；CT-01、02、03、06、12、13。C-01 之后另有 PRJ-C-05（分类过滤和数值过滤叠加；一个列全去掉得到空面板和原因文字，留一个 level 就恢复）。
 
 **M2 不覆盖**（依赖 GATE-A 之后才有的功能，不能现在写出会通过的测试）：
 
 | 契约 | 缺的功能 |
 |---|---|
-| PRJ-C-05 | 过滤界面（PRJ-C-01 之外的状态行场景、空状态文案） |
 | PRJ-C-07 | 拆分与多面板 |
 | PRJ-C-08、09 | 悬停与详情卡、选区图表 |
 | PRJ-C-10、CT-22 | PNG 导出、分享 JSON |

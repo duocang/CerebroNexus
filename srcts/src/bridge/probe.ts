@@ -72,9 +72,16 @@ export interface ProbeSummary {
   composition: Array<{ level: string; count: number }>;
 }
 
+/** A filter as the page holds it: the levels a categorical one keeps (as labels), the bounds of a numeric one (`null` is open). */
+export type ProbeFilter =
+  | { kind: "categorical"; column: string; levels: string[] }
+  | { kind: "numeric"; column: string; min: number | null; max: number | null };
+
 export interface ProbeFilters {
   /** Column name to the labels of the levels that are hidden. */
   hidden: Record<string, string[]>;
+  /** The filters in force, in the order they were added. */
+  active: ProbeFilter[];
   /** Share of the cells shown, 0 to 100. */
   pct: number;
 }
@@ -148,7 +155,7 @@ export function installProbe(source: ProbeSource, target: object = globalThis): 
     requests: () => copy([...source.requests()]),
     page: () => source.page?.() ?? null,
     selection: () => copy(source.selection?.() ?? { n: 0, rows: [], visibleN: 0 }),
-    filters: () => copy(source.filters?.() ?? { hidden: {}, pct: 100 }),
+    filters: () => copy(source.filters?.() ?? { hidden: {}, active: [], pct: 100 }),
     statusLine: () => copy(source.statusLine?.() ?? null),
     errors: () => [...(source.errors?.() ?? [])],
     gpu: () => copy(source.gpu?.() ?? { webgl2: false, software: false }),
