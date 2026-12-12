@@ -4,8 +4,15 @@ source(file.path(root, "tests", "testthat", "helper-bapp.R"), local = TRUE)
 
 file_for <- function(name) bapp_test_file(scratch, paste0(name, ".rds"))
 names_of <- c(
-  "queued", "probing", "ingesting", "configurable", "ready",
-  "blocked", "failed", "changed", "relink"
+  "queued",
+  "probing",
+  "ingesting",
+  "configurable",
+  "ready",
+  "blocked",
+  "failed",
+  "changed",
+  "relink"
 )
 files <- vapply(names_of, file_for, "")
 names(files) <- names_of
@@ -15,11 +22,27 @@ file.remove(files[["blocked"]], files[["relink"]])
 # a source that changed after the recipe was made
 writeBin(as.raw(1:40), files[["changed"]])
 
-row <- function(dataset, step, state, done = NA_real_, total = NA_real_, error = NA_character_, phase = NA_character_) {
+row <- function(
+  dataset,
+  step,
+  state,
+  done = NA_real_,
+  total = NA_real_,
+  error = NA_character_,
+  phase = NA_character_
+) {
   data.frame(
-    key = paste(dataset, step), id = paste(dataset, step), step = step,
-    dataset = dataset, state = state, done = done, total = total,
-    phase = phase, reused = FALSE, error = error, stringsAsFactors = FALSE
+    key = paste(dataset, step),
+    id = paste(dataset, step),
+    step = step,
+    dataset = dataset,
+    state = state,
+    done = done,
+    total = total,
+    phase = phase,
+    reused = FALSE,
+    error = error,
+    stringsAsFactors = FALSE
   )
 }
 tasks <- function() {
@@ -36,5 +59,10 @@ tasks <- function() {
     row("d08", "expression", "done")
   )
 }
-ws <- bapp_workspace(recipe, scratch = scratch, tasks = tasks, read_before = "d09")
+ws <- bapp_workspace(
+  recipe,
+  scratch = scratch,
+  tasks = tasks,
+  read_before = "d09"
+)
 bapp_app_object(access_key, scratch, host = "127.0.0.1", port = port, ws = ws)

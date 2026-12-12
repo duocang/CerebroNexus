@@ -8,16 +8,25 @@ files <- list(
 recipe <- bapp_test_recipe(files)
 row <- function(dataset, step) {
   data.frame(
-    key = paste(dataset, step), id = paste(dataset, step), step = step,
-    dataset = dataset, state = "done", done = NA_real_, total = NA_real_,
-    phase = NA_character_, reused = FALSE, error = NA_character_,
+    key = paste(dataset, step),
+    id = paste(dataset, step),
+    step = step,
+    dataset = dataset,
+    state = "done",
+    done = NA_real_,
+    total = NA_real_,
+    phase = NA_character_,
+    reused = FALSE,
+    error = NA_character_,
     stringsAsFactors = FALSE
   )
 }
 tasks <- function() {
   rbind(
-    row("d01", "ingest"), row("d01", "expression"),
-    row("d02", "ingest"), row("d02", "expression")
+    row("d01", "ingest"),
+    row("d01", "expression"),
+    row("d02", "ingest"),
+    row("d02", "expression")
   )
 }
 ws <- bapp_workspace(recipe, scratch = scratch, tasks = tasks)
