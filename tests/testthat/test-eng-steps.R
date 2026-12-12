@@ -480,7 +480,11 @@ test_that("a directory that was not finished is made again", {
 
 test_that("a step that is declared but not written stops the run", {
   cache <- withr::local_tempdir()
-  plan <- eng_plan(steps_recipe(), inputs = steps_inputs())
+  declared <- lapply(eng_steps(), function(step) {
+    step["run"] <- list(NULL)
+    step
+  })
+  plan <- eng_plan(steps_recipe(), declared, inputs = steps_inputs())
   err <- expect_error(
     eng_run(plan, cache, targets = "d01/expression"),
     class = "eng_step_unimplemented"

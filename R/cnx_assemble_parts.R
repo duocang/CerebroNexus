@@ -254,6 +254,7 @@ cnx_asm_recode <- function(asm, item, id, spec, colors) {
 
 cnx_asm_expression <- function(asm, select, rename, meta, new_name) {
   st <- asm$st
+  cnx_asm_check_stats(asm)
   items <- cnx_asm_items(asm, "expression", "expression", select)
   entries <- lapply(seq_along(items), function(i) {
     it <- items[[i]]
@@ -261,19 +262,27 @@ cnx_asm_expression <- function(asm, select, rename, meta, new_name) {
     old <- it$entry
     frag <- it$frag
     stats <- list()
-    for (g in old$groupstats) {
-      hit <- asm$meta_key[[sprintf("f%d:%s", frag$index, g$id)]]
-      if (is.null(hit)) {
-        next # its column was left out
+    # the feature space's own statistics, then those other fragments hold for
+    # it; a column that has them twice keeps the first
+    sources <- c(
+      list(list(frag = frag, groups = old$groupstats)),
+      cnx_asm_stats_for(asm, it$label)
+    )
+    for (src in sources) {
+      for (g in src$groups) {
+        hit <- asm$meta_key[[sprintf("f%d:%s", src$frag$index, g$id)]]
+        if (is.null(hit) || hit$id %in% vapply(stats, function(s) s$id, "")) {
+          next # its column was left out, or is there already
+        }
+        stats[[length(stats) + 1L]] <- cnx_asm_groupstat(
+          asm,
+          src$frag,
+          id,
+          g,
+          hit$id,
+          meta$recoded[[hit$id]]
+        )
       }
-      stats[[length(stats) + 1L]] <- cnx_asm_groupstat(
-        asm,
-        frag,
-        id,
-        g,
-        hit$id,
-        meta$recoded[[hit$id]]
-      )
     }
     body <- old
     body$groupstats <- NULL
@@ -300,6 +309,41 @@ cnx_asm_expression <- function(asm, select, rename, meta, new_name) {
   })
   cnx_asm_unique(entries, "feature space")
   entries
+}
+
+# Statistics for a feature space that no fragment has are an inconsistency.
+cnx_asm_check_stats <- function(asm) {
+  entries <- unlist(
+    lapply(asm$frags, function(f) f$m[["expression"]]),
+    recursive = FALSE
+  )
+  only <- vapply(entries, function(e) isTRUE(e[["stats_only"]]), NA)
+  names <- vapply(entries, function(e) e$name, "")
+  missing <- setdiff(names[only], names[!only])
+  if (length(missing)) {
+    cnx_abort(
+      sprintf(
+        "group statistics for feature space %s, which no fragment has",
+        deparse(missing[[1L]])
+      ),
+      class = "cnx_inconsistent"
+    )
+  }
+  invisible(NULL)
+}
+
+# The statistics other fragments hold for the feature space `label`
+# (`add_group_stats()`): `list(frag, groups)` for each.
+cnx_asm_stats_for <- function(asm, label) {
+  out <- list()
+  for (f in asm$frags) {
+    for (e in f$m[["expression"]]) {
+      if (isTRUE(e[["stats_only"]]) && identical(e$name, label)) {
+        out[[length(out) + 1L]] <- list(frag = f, groups = e$groupstats)
+      }
+    }
+  }
+  out
 }
 
 # One group statistics entry, as it goes into expression `id`: the two files

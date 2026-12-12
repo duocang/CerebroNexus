@@ -356,7 +356,7 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 
 一个数据集可以有多个特征空间（例如 RNA 和空间 assay），但它们**共用同一套细胞行号**。第一版的导出只写一个；空间 section 通过 `expr_id` 指向它用的那个。
 
-每个特征空间在清单里的描述：`id`、`name`、`assay`、`layer`、`n_genes`、`value_dtype`（固定 `f32`）、`codec`、`n_chunks`、`genes`（资源）、`index`（资源，`packed`）、`chunks`（资源，文本）、`chunk_path`（路径模板，`{d}` 和 `{n}` 处填块号整除 1000 和块号）、`groupstats`（数组，可为空：`id`（元数据列的编号）、`mean`、`pct`，各是一个 `f32` 资源，形状 [基因数, level 数]，行是基因、列是该列的 level，顺序与元数据列的 `levels` 相同）。
+每个特征空间在清单里的描述：`id`、`name`、`assay`、`layer`、`n_genes`、`value_dtype`（固定 `f32`）、`codec`、`n_chunks`、`genes`（资源）、`index`（资源，`packed`）、`chunks`（资源，文本）、`chunk_path`（路径模板，`{d}` 和 `{n}` 处填块号整除 1000 和块号）、`groupstats`（数组，可为空：`id`（元数据列的编号）、`mean`、`pct`，各是一个 `f32` 资源，形状 [基因数, level 数]，行是基因、列是该列的 level，顺序与元数据列的 `levels` 相同）。片段里可以有只含统计的表达条目（`stats_only`，见 6.6.4），装配时并入同名特征空间。
 
 **基因索引 `index.bin`**：五个等长数组首尾相接，长度都是基因数 G：
 
@@ -914,6 +914,14 @@ cnxAssemble(path, fragments,
 - 内存里的矩阵和分段源走同一个写入算法，结果逐字节相同（片段里除了 `build.json` 的创建时间，没有别的差别；测试用 `cerebro.eng_stream_nnz = 1` 加很小的 `cerebro.cnx_expr_budget` 强制分段，与整块读入比较整个目录）。
 - 配方里指的 assay 在源里没有、或分组列不在源里时，步骤以 `eng_step_failed` 失败，原因里写明。
 
+#### 6.6.4 `groupstats` 做什么（E-10，`R/eng_steps_groupstats.R`、`R/cnx_writer_groupstats.R`）
+
+给一个后来才有的分组列补各基因在各 level 上的均值和表达比例，不读源：把 `ingest` 和 `expression` 的片段装成一个暂存数据集，从里面读该列的取值和表达块，按 256 个基因一批算 `X %*% 指示矩阵`（均值的和）和 `(X != 0) %*% 指示矩阵`（非零细胞数），除以 level 的细胞数；没有细胞的 level 写 NaN（与 `write_expression()` 一致）。
+
+- 结果是一个**只含统计的片段**：该列（`group = TRUE`）加 `add_group_stats(expression, column, mean, pct)` 写出的 `groupstats/<表达id>/<列id>.mean|pct.f32`，清单里是一条 `stats_only` 的表达条目。`add_group_stats()` 只在片段模式可用，列必须已用 `group = TRUE` 加入，矩阵形状必须是 基因数 × level 数。
+- `cnxAssemble()` 不把只含统计的条目当成特征空间，而是把它的统计并入同名特征空间的 `groupstats`（同一列已有统计时，先出现的片段为准）；如果没有任何片段带这个特征空间，装配以 `cnx_inconsistent` 失败。
+- 与"表达步骤里同时算"的结果逐字节相同（测试删掉源后跑，再与同时算的结果比较）。列不是分组列（如数值列）时步骤以 `eng_step_failed` 失败，原因里写列名。
+
 #### 6.6.1 步骤的登记与输入键（E-07，`R/eng_steps*.R`）
 
 每个步骤登记：名字、依赖的步骤、读配方的哪些字段（`fields`，路径相对数据集，`.` 是整个数据集；`except` 扣掉的路径）、版本号、常量参数。**输入键**是这些东西的哈希（`rlang::hash()` 的前 24 个十六进制字符，96 位）：字段的取值（键按字节序排序）、依赖步骤的键、步骤名、版本号、参数、以及从配方之外传入的一个值（`groupstats` 用列内容的哈希）。没有登记的字段改了，任何键都不变。键不含数据集的 `id`，所以两个数据集用同样的源和同样的设置时共用缓存。键的哈希值在 Windows 和 WSL 下相同（测试里钉死了一个值；这个值变了，所有缓存作废，要改的是步骤的版本号）。
@@ -927,7 +935,7 @@ cnxAssemble(path, fragments,
 | `probe` | — | `source` | — |
 | `ingest` | — | `source` | 适配器版本 `ENG_ADAPTER_VERSION` |
 | `expression` | — | `source`、`expression.assay`、`expression.layer` | 块大小、CNX 版本 |
-| `groupstats:<列>` | `expression` | —（列内容的哈希由外部传入） | — |
+| `groupstats:<列>` | `ingest`、`expression` | —（列内容的哈希由外部传入） | — |
 | `analysis:percent_mt_ribo` | `expression` | `organism`、`expression.nomenclature` | — |
 | `analysis:most_expressed` | `expression` | `meta.main_group` | — |
 | `analysis:markers` | `expression` | `analyses.markers`、`meta.groups`、`organism` | — |

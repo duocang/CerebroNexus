@@ -310,6 +310,9 @@ cnx_asm_items <- function(asm, kind, key, select) {
   items <- list()
   for (f in asm$frags) {
     for (e in f$m[[key]]) {
+      if (kind == "expression" && isTRUE(e[["stats_only"]])) {
+        next # statistics of a feature space another fragment holds
+      }
       label <- cnx_asm_label(kind, e)
       at <- if (kind == "tables") {
         NA_integer_
