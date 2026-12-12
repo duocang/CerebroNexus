@@ -584,7 +584,7 @@
   - 产物：`srcts/src/ui/`：下拉、多选、滑块、取色、图例、卡片、抽屉、虚拟滚动表格
   - 验收：每个控件只通过属性和回调与外界往来；键盘可操作
 
-- [ ] **W-12 与 Shiny 的桥**（M）
+- [x] **W-12 与 Shiny 的桥**（M） `b8399adff` — srcts/src/bridge/；样本 tests/protocol-samples/messages.json（R 端 V 组读同一份）；断线拒绝未答请求；选区 rows/bits 编码 100 万行往返；`shinyPort()` 没在真实 Shiny 里测（jQuery 连接事件）
   - 规格：第 9 节
   - 依赖：W-05
   - 产物：`srcts/src/bridge/`：接收 `cnx_datasets`；发送 `cnx_derive` 并按 `rid` 兑现 Promise；把选区和配色写成 `cnx_view` 输入（去抖）；选区的两种编码
