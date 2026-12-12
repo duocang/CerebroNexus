@@ -683,7 +683,7 @@
 
 ## M3 公共功能（C 组）与 Gene expression（G 组）
 
-- [ ] **C-01 过滤**（M）
+- [x] **C-01 过滤**（M） `0d5918f3c` — Projection 页的 Filters 卡：分类列（多选 level）和数值列（上下界，空为不设界）可叠加，一个细胞要过所有过滤；列按需读一次；状态行、图例计数、drawnRows、probe filters.active 一致。单元 241 过；e2e 14/14（含 PRJ-C-05：叠加、清空得空面板、恢复）；数值参考：visium-prostate、xenium-prime、eae、1m 上留下主分组最大 level 的细胞数与 tests/reference 相等（1267、6652、54943、304571）。选区不受过滤改变，之后 CT-10 再测
   - 依赖：GATE-A
   - 产物：按分类列和数值列过滤的界面和掩码
   - 验收：过滤后的点数与数值参考一致；多个过滤条件叠加正确
