@@ -427,7 +427,7 @@
   - 产物：两个分析步骤；需要 Seurat 对象的函数在步骤内部由暂存数据集组装最小对象
   - 验收：结果与旧实现在同一输入上的输出一致（容差写明）；不一致时按决定 19 的改判条件处理并写回规格；富集在没有网络时给出明确的错误而不是挂起
 
-- [ ] **E-13 步骤 attach**（M）
+- [x] **E-13 步骤 attach**（M） `a0c8f05de` — `R/eng_steps_attach.R`；富集表导入、attachments.images 见 Q-007
   - 依赖：E-07、F-18
   - 参考：`inst/builder/content_tables.R`、`inst/builder/content_immune.R`、`inst/builder/extras.R`
   - 产物：用户另外提供的 marker 表、富集表、附加表、图片、免疫组库文件、HLA 分型表的导入，各自写成片段
