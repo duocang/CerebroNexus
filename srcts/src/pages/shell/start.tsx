@@ -78,6 +78,7 @@ export function startViewer({ doc, boot, store, port, components = {} }: StartOp
       {...(boot.version === undefined ? {} : { version: boot.version })}
       components={components}
       open={() => catalog.current()}
+      bridge={bridge}
       uploadSlot={upload ? slot : null}
     />
   );
