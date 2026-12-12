@@ -25,6 +25,7 @@ eng_steps <- function() {
     eng_step(
       "expression",
       fields = c("source", "expression.assay", "expression.layer"),
+      run = eng_run_expression,
       params = function() {
         list(chunk_bytes = cnx_chunk_bytes(), cnx_version = CNX_VERSION)
       }

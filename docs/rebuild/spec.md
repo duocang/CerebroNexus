@@ -906,6 +906,14 @@ cnxAssemble(path, fragments,
   - 没写进去的东西和原因记在 `ingest.json` 的 `left_out`（一行一条），不静默丢。
 - 暂存数据集的用法：片段单独 `cnxAssemble()` 就是一个没有表达矩阵的数据集，通过 `validateCerebro(level = "full")`（测试这样做）。
 
+#### 6.6.3 `expression` 做什么（E-09，`R/eng_steps_expression.R`）
+
+从源读 `expression.assay` 的 `expression.layer`（配方没写就取源自己的默认：assay 取适配器的 `default_assay`；layer 在这个 assay 的可用层里按 `data`、`logcounts`、`X`、`counts` 的顺序取第一个，都没有取第一个），交给写入器的 `write_expression()`，写成 `fragment/`：细胞名、**配方当时的分组列**（`meta.groups`，以 `group = TRUE` 写入）、表达块、基因索引、这些分组列的分组统计。矩阵名取 assay 名，清单里记 `assay` 和实际读的 `layer`。
+
+- 键只含源、assay、layer 和块大小、CNX 版本（见 6.6.1）；**分组列不在键里**，所以缓存里这一步的结果带哪些分组列的统计，是它运行时配方的 `meta.groups`。之后配方里多出的分组列由 `groupstats`（E-10）补，装配（E-16）读片段清单里的 `groupstats` 知道哪些列已经有。
+- 内存里的矩阵和分段源走同一个写入算法，结果逐字节相同（片段里除了 `build.json` 的创建时间，没有别的差别；测试用 `cerebro.eng_stream_nnz = 1` 加很小的 `cerebro.cnx_expr_budget` 强制分段，与整块读入比较整个目录）。
+- 配方里指的 assay 在源里没有、或分组列不在源里时，步骤以 `eng_step_failed` 失败，原因里写明。
+
 #### 6.6.1 步骤的登记与输入键（E-07，`R/eng_steps*.R`）
 
 每个步骤登记：名字、依赖的步骤、读配方的哪些字段（`fields`，路径相对数据集，`.` 是整个数据集；`except` 扣掉的路径）、版本号、常量参数。**输入键**是这些东西的哈希（`rlang::hash()` 的前 24 个十六进制字符，96 位）：字段的取值（键按字节序排序）、依赖步骤的键、步骤名、版本号、参数、以及从配方之外传入的一个值（`groupstats` 用列内容的哈希）。没有登记的字段改了，任何键都不变。键不含数据集的 `id`，所以两个数据集用同样的源和同样的设置时共用缓存。键的哈希值在 Windows 和 WSL 下相同（测试里钉死了一个值；这个值变了，所有缓存作废，要改的是步骤的版本号）。

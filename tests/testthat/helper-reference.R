@@ -140,7 +140,7 @@ ref_expect_projection <- function(m, ref, tolerance = 1e-9) {
 }
 
 # The fixed genes of the reference: `expression` is genes x cells.
-ref_expect_expression <- function(expression, ref) {
+ref_expect_expression <- function(expression, ref, tolerance = 1e-9) {
   ref <- ref$expression
   testthat::expect_identical(nrow(expression), as.integer(ref$n_genes_total))
   index <- unlist(ref$cell_index_1based)
@@ -151,19 +151,19 @@ ref_expect_expression <- function(expression, ref) {
     testthat::expect_equal(
       ref_num(sum(v)),
       want$sum,
-      tolerance = 1e-9,
+      tolerance = tolerance,
       info = gene
     )
     testthat::expect_equal(
       ref_num(max(v)),
       want$max,
-      tolerance = 1e-9,
+      tolerance = tolerance,
       info = gene
     )
     testthat::expect_equal(
       ref_num(v[index]),
       as.numeric(unlist(want$cells)),
-      tolerance = 1e-9,
+      tolerance = tolerance,
       info = gene
     )
     nz <- head(which(v != 0), 5L)
@@ -174,7 +174,7 @@ ref_expect_expression <- function(expression, ref) {
     testthat::expect_equal(
       ref_num(v[nz]),
       as.numeric(unlist(want$nz_head$value)),
-      tolerance = 1e-9
+      tolerance = tolerance
     )
   }
 }
