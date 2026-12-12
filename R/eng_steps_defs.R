@@ -103,7 +103,8 @@ eng_steps <- function() {
       except = "acknowledged",
       deps = function(present) {
         setdiff(present, c("probe"))
-      }
+      },
+      run = eng_run_assemble
     ),
     eng_step(
       "package",
