@@ -15,11 +15,12 @@ ENG_ADAPTER_VERSION <- 1L
 
 eng_steps <- function() {
   list(
-    eng_step("probe", fields = "source"),
+    eng_step("probe", fields = "source", run = eng_run_probe),
     eng_step(
       "ingest",
       fields = "source",
-      params = function() list(adapter = ENG_ADAPTER_VERSION)
+      params = function() list(adapter = ENG_ADAPTER_VERSION),
+      run = eng_run_ingest
     ),
     eng_step(
       "expression",

@@ -24,21 +24,25 @@ cnx_natural_order <- function(x) {
   runs <- regmatches(x[known], numbers)
   all_runs <- unlist(runs, use.names = FALSE)
   if (length(all_runs)) {
-    whole_part <- function(run) sub("\\..*$", "", run)
-    decimal_part <- function(run) substring(run, nchar(whole_part(run)) + 2L)
-    width <- max(nchar(whole_part(all_runs)))
-    places <- max(nchar(decimal_part(all_runs)))
+    # one pass over every run of every string (a column of long strings with
+    # many numbers each, such as polygon outlines, must not cost a call per
+    # string)
+    whole_all <- sub("\\..*$", "", all_runs)
+    decimal_all <- substring(all_runs, nchar(whole_all) + 2L)
+    width <- max(nchar(whole_all))
+    places <- max(nchar(decimal_all))
+    new_runs <- paste0(
+      strrep("0", width - nchar(whole_all)),
+      whole_all,
+      decimal_all,
+      strrep("0", places - nchar(decimal_all))
+    )
     padded <- x[known]
-    regmatches(padded, numbers) <- lapply(runs, function(run) {
-      whole <- whole_part(run)
-      decimal <- decimal_part(run)
-      paste0(
-        strrep("0", width - nchar(whole)),
-        whole,
-        decimal,
-        strrep("0", places - nchar(decimal))
-      )
-    })
+    owner <- rep.int(seq_along(runs), lengths(runs))
+    regmatches(padded, numbers) <- unname(split(
+      new_runs,
+      factor(owner, levels = seq_along(runs))
+    ))
     key[known] <- padded
   }
   order(key, x, method = "radix")

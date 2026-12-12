@@ -888,6 +888,24 @@ cnxAssemble(path, fragments,
 | 源文件变了 | 全部 |
 | 什么都没改再点一次构建 | 无（指纹相同，直接复用上次的数据集目录） |
 
+#### 6.6.2 `probe` 与 `ingest` 做什么（E-08，`R/eng_ingest*.R`、`R/eng_steps_probe_ingest.R`）
+
+两步都从配方的 `source` 打开源：先核对身份（`eng_identity_changed()`），变了就报 `eng_source_changed` 并说明哪个字段变了，不读；`kind = "example"` 取包里 `inst/extdata/examples/<id>.*`。
+
+- `probe`：写 `probe.json`：格式、适配器种类、细胞数、assay 和 layer、元数据列名和类型、降维名和维数。不读矩阵，不读图片。
+- `ingest`：写 `fragment/`（`cnxWriter(fragment = TRUE)`），不做取舍，写进去的是：
+  - **元数据**：全部列，按源的顺序；`group_colors()` 里的颜色跟着对应的列（颜色对不上 level 时丢颜色、列照写，记一条说明）。不是向量的列不写。缺失值按写入器的规则成为 `N/A` level。**不声明分组列**：哪些列是分组列由 E-14 推断、配方决定，表达步骤带上自己需要的分组列。
+  - **投影**：2 维或 3 维的降维（写入器只收这两种）；其余（PCA 等）记一条说明不写。**某个 section 的坐标来自的那个降维**（源适配器的 `from` 写 `reducedDim.<名>`）不再作为投影写一遍，坐标在 section 里。
+  - **section**：每个 section 的点按细胞名对到数据集的行，不在数据集里的点丢掉并说明；行按升序排（写入器要求）；图片、边界、分子点原样交给写入器；`expr` 不填（特征空间由组装解析）。
+  - **表**：`marker_genes`、`enriched_pathways`（按方法和分组）、`most_expressed_genes`、`tree`；源给的是一句话（"没有找到"之类）时写一张空表并标 `no_markers_found` 或 `no_pathways_found`。`mean_expression` 不写（它由表达矩阵给出）。
+  - **轨迹**：每个（方法，名字）一条：`meta` 的行名是细胞名，坐标取 `pseudotime`、`state` 之外的前两列，边取 `source_dim_1/2` 和 `target_dim_1/2` 四列；行名对不上细胞时，行数等于细胞数才按位置，否则这条不写并说明。
+  - **免疫组库**：源的统一组库（`immune_repertoire`，按样本的表）经现有的整理函数后交给 `add_immune()`；旧的分开的 TCR、BCR 表**不读**（E-13 作为附加输入导入）。
+  - **HLA**：有分型且有带 T 细胞链的组库时 `add_hla()`（要 `igraph` 和 `stringdist`；缺包或不满足条件时记说明，分型表照写成 `hla_typing`）。`metadata` 不传，所以节点属性里没有按分组列的汇总；是否需要在组装时补，留给 E-16。
+  - **Trekker**：旧 Trekker 槽的字段（0–255 的字节值还原成真实值）、QC、Moran、证据图和示例图；旧槽里的图片不带入。
+  - **附加材料**：`extra_material` 里的表和图写成 `extra_table`、`extra_plot`。
+  - 没写进去的东西和原因记在 `ingest.json` 的 `left_out`（一行一条），不静默丢。
+- 暂存数据集的用法：片段单独 `cnxAssemble()` 就是一个没有表达矩阵的数据集，通过 `validateCerebro(level = "full")`（测试这样做）。
+
 #### 6.6.1 步骤的登记与输入键（E-07，`R/eng_steps*.R`）
 
 每个步骤登记：名字、依赖的步骤、读配方的哪些字段（`fields`，路径相对数据集，`.` 是整个数据集；`except` 扣掉的路径）、版本号、常量参数。**输入键**是这些东西的哈希（`rlang::hash()` 的前 24 个十六进制字符，96 位）：字段的取值（键按字节序排序）、依赖步骤的键、步骤名、版本号、参数、以及从配方之外传入的一个值（`groupstats` 用列内容的哈希）。没有登记的字段改了，任何键都不变。键不含数据集的 `id`，所以两个数据集用同样的源和同样的设置时共用缓存。键的哈希值在 Windows 和 WSL 下相同（测试里钉死了一个值；这个值变了，所有缓存作废，要改的是步骤的版本号）。
