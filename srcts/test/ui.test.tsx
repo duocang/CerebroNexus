@@ -1,0 +1,325 @@
+// @vitest-environment happy-dom
+// W-11: each control takes props and calls callbacks, and works from the keyboard.
+import { act } from "preact/test-utils";
+import { render } from "preact";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Card, ColorPicker, Drawer, Legend, MultiSelect, nextEnabled, Select, Slider, typeAhead, VirtualTable, visibleRange } from "@cnx/ui";
+import type { Option } from "@cnx/ui";
+
+let host: HTMLElement | null = null;
+afterEach(() => {
+  if (host !== null) render(null, host);
+  host?.remove();
+  host = null;
+});
+
+function mount(vnode: preact.VNode): HTMLElement {
+  host = document.createElement("div");
+  document.body.append(host);
+  act(() => render(vnode, host as HTMLElement));
+  return host;
+}
+function again(vnode: preact.VNode): void {
+  act(() => render(vnode, host as HTMLElement));
+}
+function key(el: Element, k: string, init: KeyboardEventInit = {}): void {
+  act(() => {
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...init }));
+  });
+}
+function click(el: Element): void {
+  act(() => {
+    (el as HTMLElement).click();
+  });
+}
+const q = <T extends Element = HTMLElement>(root: ParentNode, sel: string): T => {
+  const el = root.querySelector<T>(sel);
+  if (el === null) throw new Error(`no element for ${sel}`);
+  return el;
+};
+
+const OPTS: Option[] = [
+  { value: "a", label: "Alpha" },
+  { value: "b", label: "Beta", disabled: true },
+  { value: "c", label: "Gamma" },
+  { value: "d", label: "Delta", hint: "many" },
+];
+
+describe("Select", () => {
+  it("steps over disabled options and types ahead", () => {
+    expect(nextEnabled(OPTS, 0, 1)).toBe(2);
+    expect(nextEnabled(OPTS, 0, -1)).toBe(0);
+    expect(nextEnabled(OPTS, 3, 1)).toBe(3);
+    expect(typeAhead(OPTS, 0, "d")).toBe(3);
+    expect(typeAhead(OPTS, 0, "b")).toBe(-1);
+  });
+
+  it("opens, moves with the arrows, and chooses with Enter", () => {
+    const onChange = vi.fn();
+    const root = mount(<Select label="Colour by" options={OPTS} value="a" onChange={onChange} />);
+    const button = q(root, "button");
+    expect(button.textContent).toBe("Alpha");
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(root.querySelector("[role=listbox]")).toBeNull();
+    key(button, "ArrowDown");
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    const options = [...root.querySelectorAll("[role=option]")];
+    expect(options).toHaveLength(4);
+    expect(options[0]?.getAttribute("aria-selected")).toBe("true");
+    key(button, "ArrowDown");
+    // Beta is disabled: the next one is Gamma
+    expect(button.getAttribute("aria-activedescendant")).toBe(options[2]?.id);
+    key(button, "Enter");
+    expect(onChange).toHaveBeenCalledWith("c");
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("closes on Escape without a change, and chooses by typing", () => {
+    const onChange = vi.fn();
+    const root = mount(<Select label="x" options={OPTS} value={null} onChange={onChange} placeholder="pick" />);
+    const button = q(root, "button");
+    expect(button.textContent).toBe("pick");
+    key(button, "Enter");
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    key(button, "Escape");
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(onChange).not.toHaveBeenCalled();
+    key(button, "d");
+    key(button, "Enter");
+    expect(onChange).toHaveBeenCalledWith("d");
+  });
+
+  it("does not choose a disabled option with the mouse", () => {
+    const onChange = vi.fn();
+    const root = mount(<Select label="x" options={OPTS} value="a" onChange={onChange} />);
+    click(q(root, "button"));
+    const beta = root.querySelectorAll("[role=option]")[1] as HTMLElement;
+    expect(beta.getAttribute("aria-disabled")).toBe("true");
+    act(() => {
+      beta.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("MultiSelect", () => {
+  it("adds and removes values, honours the maximum, and has All and None", () => {
+    const onChange = vi.fn();
+    const root = mount(<MultiSelect label="Genes" options={OPTS} values={["a"]} onChange={onChange} max={2} />);
+    const boxes = [...root.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
+    expect(boxes.map((b) => b.checked)).toEqual([true, false, false, false]);
+    click(boxes[2] as HTMLElement);
+    expect(onChange).toHaveBeenLastCalledWith(["a", "c"]);
+    click(boxes[0] as HTMLElement);
+    expect(onChange).toHaveBeenLastCalledWith([]);
+    again(<MultiSelect label="Genes" options={OPTS} values={["a", "c"]} onChange={onChange} max={2} />);
+    const full = [...root.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
+    expect(full[3]?.disabled).toBe(true);
+    expect(full[0]?.disabled).toBe(false);
+    const [all, none] = [...root.querySelectorAll("button")];
+    click(all as HTMLElement);
+    expect(onChange).toHaveBeenLastCalledWith(["a", "c"]);
+    click(none as HTMLElement);
+    expect(onChange).toHaveBeenLastCalledWith([]);
+  });
+
+  it("moves the focus with the arrows", () => {
+    const root = mount(<MultiSelect label="Genes" options={OPTS} values={[]} onChange={() => undefined} />);
+    const boxes = [...root.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
+    (boxes[0] as HTMLElement).focus();
+    key(boxes[0] as HTMLElement, "ArrowDown");
+    // the second option is disabled: the focus steps over it
+    expect(document.activeElement).toBe(boxes[2]);
+    key(boxes[2] as HTMLElement, "End");
+    expect(document.activeElement).toBe(boxes[3]);
+    expect(boxes.map((b) => b.tabIndex)).toEqual([-1, -1, -1, 0]);
+    key(boxes[3] as HTMLElement, "Home");
+    expect(document.activeElement).toBe(boxes[0]);
+  });
+});
+
+describe("Slider", () => {
+  it("sends the number, kept inside its ends, and writes it with the format", () => {
+    const onChange = vi.fn();
+    const root = mount(<Slider label="Opacity" min={0} max={1} step={0.1} value={0.5} onChange={onChange} format={(v) => `${Math.round(v * 100)} %`} />);
+    const input = q<HTMLInputElement>(root, "input");
+    expect(input.getAttribute("aria-valuetext")).toBe("50 %");
+    expect(q(root, "output").textContent).toBe("50 %");
+    expect(q(root, "label").getAttribute("for")).toBe(input.id);
+    act(() => {
+      input.value = "0.8";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(onChange).toHaveBeenLastCalledWith(0.8);
+  });
+});
+
+describe("ColorPicker", () => {
+  const swatches = ["#e41a1c", "#377eb8", "#4daf4a"];
+
+  it("picks a swatch, moves with the arrows and marks the current one", () => {
+    const onChange = vi.fn();
+    const root = mount(<ColorPicker label="Fill" value="#377eb8" swatches={swatches} onChange={onChange} />);
+    const sw = [...root.querySelectorAll<HTMLButtonElement>(".cnx-swatch")];
+    expect(sw.map((s) => s.getAttribute("aria-pressed"))).toEqual(["false", "true", "false"]);
+    expect(sw.map((s) => s.tabIndex)).toEqual([-1, 0, -1]);
+    (sw[1] as HTMLElement).focus();
+    key(sw[1] as HTMLElement, "ArrowRight");
+    expect(document.activeElement).toBe(sw[2]);
+    key(sw[2] as HTMLElement, "ArrowRight");
+    expect(document.activeElement).toBe(sw[0]);
+    click(sw[2] as HTMLElement);
+    expect(onChange).toHaveBeenLastCalledWith("#4daf4a");
+  });
+
+  it("sends only a complete hex code, in lower case", () => {
+    const onChange = vi.fn();
+    const root = mount(<ColorPicker label="Fill" value="#377eb8" swatches={swatches} onChange={onChange} />);
+    const input = q<HTMLInputElement>(root, "input");
+    const type = (t: string) =>
+      act(() => {
+        input.value = t;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    type("#12ab");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    type("#12ABcd");
+    expect(onChange).toHaveBeenLastCalledWith("#12abcd");
+    expect(input.getAttribute("aria-invalid")).toBe("false");
+  });
+});
+
+describe("Legend", () => {
+  it("toggles on a click, isolates on a double click, and shows counts", () => {
+    const onToggle = vi.fn();
+    const onIsolate = vi.fn();
+    const items = [
+      { label: "T cells", color: "#e41a1c", count: 12345, hidden: false },
+      { label: "B cells", color: "#377eb8", count: 7, hidden: true },
+    ];
+    const root = mount(<Legend title="Cell type" items={items} onToggle={onToggle} onIsolate={onIsolate} />);
+    const buttons = [...root.querySelectorAll("button")];
+    expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
+    expect(buttons[0]?.textContent).toContain("12,345");
+    click(buttons[1] as HTMLElement);
+    expect(onToggle).toHaveBeenLastCalledWith(1);
+    act(() => {
+      (buttons[0] as HTMLElement).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    });
+    expect(onIsolate).toHaveBeenLastCalledWith(0);
+    key(buttons[1] as HTMLElement, "i");
+    expect(onIsolate).toHaveBeenLastCalledWith(1);
+  });
+});
+
+describe("Card", () => {
+  it("folds its body away when it can", () => {
+    const root = mount(
+      <Card title="Filters" collapsible collapsed>
+        <p>body</p>
+      </Card>,
+    );
+    const button = q(root, "button");
+    const body = q(root, "[id$=-body]");
+    expect(body.hidden).toBe(true);
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    click(button);
+    expect(body.hidden).toBe(false);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(q(root, "section").getAttribute("aria-labelledby")).toBe(q(root, "h3").id);
+  });
+});
+
+describe("Drawer", () => {
+  it("draws nothing when closed, takes the focus when opened and gives it back", () => {
+    const outer = document.createElement("button");
+    document.body.append(outer);
+    outer.focus();
+    const onClose = vi.fn();
+    const root = mount(<Drawer open={false} title="Settings" onClose={onClose} />);
+    expect(root.querySelector("[role=dialog]")).toBeNull();
+    again(
+      <Drawer open title="Settings" onClose={onClose}>
+        <input id="one" />
+        <button id="two">ok</button>
+      </Drawer>,
+    );
+    const dialog = q(root, "[role=dialog]");
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(dialog.getAttribute("aria-label")).toBe("Settings");
+    expect(document.activeElement).toBe(dialog);
+    key(dialog, "Escape");
+    expect(onClose).toHaveBeenCalledTimes(1);
+    again(<Drawer open={false} title="Settings" onClose={onClose} />);
+    expect(document.activeElement).toBe(outer);
+    outer.remove();
+  });
+
+  it("keeps Tab inside", () => {
+    const root = mount(
+      <Drawer open title="Settings" onClose={() => undefined}>
+        <input id="one" />
+        <button id="two">ok</button>
+      </Drawer>,
+    );
+    const items = [...root.querySelectorAll<HTMLElement>("button, input")];
+    const last = items[items.length - 1] as HTMLElement;
+    last.focus();
+    key(last, "Tab");
+    expect(document.activeElement).toBe(items[0]);
+    key(items[0] as HTMLElement, "Tab", { shiftKey: true });
+    expect(document.activeElement).toBe(last);
+  });
+});
+
+describe("VirtualTable", () => {
+  const columns = [
+    { key: "id", title: "Cell", width: 120 },
+    { key: "n", title: "Genes", width: 80 },
+  ];
+  const cell = (r: number, c: number) => (c === 0 ? `AAAC-${r}` : String(r * 3));
+
+  it("tells which rows to draw for a scroll position", () => {
+    expect(visibleRange(0, 240, 24, 1000, 4)).toEqual([0, 14]);
+    expect(visibleRange(2400, 240, 24, 1000, 4)).toEqual([96, 114]);
+    expect(visibleRange(1e9, 240, 24, 1000, 4)[1]).toBe(1000);
+    expect(visibleRange(-5, 240, 24, 3, 4)).toEqual([0, 3]);
+  });
+
+  it("draws a window of a million rows and follows the scroll", () => {
+    const root = mount(<VirtualTable label="Selected cells" columns={columns} rowCount={1_000_000} cell={cell} height={240} />);
+    const grid = q(root, "[role=grid]");
+    expect(grid.getAttribute("aria-rowcount")).toBe("1000001");
+    const drawn = () => root.querySelectorAll("[role=row].cnx-row").length;
+    expect(drawn()).toBe(14);
+    expect(q(root, ".cnx-row").textContent).toContain("AAAC-0");
+    const body = q(root, ".cnx-body");
+    act(() => {
+      body.scrollTop = 24 * 500000;
+      body.dispatchEvent(new Event("scroll", { bubbles: true }));
+    });
+    expect(drawn()).toBeLessThanOrEqual(18);
+    expect(root.textContent).toContain("AAAC-500000");
+    expect(root.textContent).not.toContain("AAAC-3 ");
+  });
+
+  it("moves the active row with the keys and scrolls it into view", () => {
+    const seen: number[] = [];
+    const root = mount(<VirtualTable label="t" columns={columns} rowCount={100} cell={cell} height={240} onActiveRow={(r) => seen.push(r)} />);
+    const body = q(root, ".cnx-body");
+    key(body, "ArrowDown");
+    key(body, "ArrowDown");
+    expect(seen).toEqual([1, 2]);
+    key(body, "End");
+    expect(seen[seen.length - 1]).toBe(99);
+    expect(root.textContent).toContain("AAAC-99");
+    expect(q(root, "[aria-selected=true]").textContent).toContain("AAAC-99");
+    key(body, "Home");
+    expect(seen[seen.length - 1]).toBe(0);
+    key(body, "ArrowUp");
+    expect(seen[seen.length - 1]).toBe(0);
+    key(body, "PageDown");
+    expect(seen[seen.length - 1]).toBe(9);
+  });
+});
