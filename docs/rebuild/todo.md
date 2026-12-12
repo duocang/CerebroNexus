@@ -636,7 +636,7 @@
 
 ## M2 Projection 页（P 组）与闸门 A
 
-- [ ] **P-01 页面组装**（L）
+- [x] **P-01 页面组装**（L） `b87656b94` — srcts/src/pages/projection/；真实 Chrome（swiftshader）里换投影（含 3D）、换着色列后浏览器没有发出任何 websocket 帧；坐标每个投影只上传一次（单测）
   - 依赖：W-03 至 W-12、V-02、V-05
   - 产物：`srcts/src/pages/projection/`：投影选择、着色列选择、点大小、透明度、显示比例；控件由清单生成
   - 验收：换投影、换着色列都不经 R（R 端没有收到任何消息，用日志核对）
