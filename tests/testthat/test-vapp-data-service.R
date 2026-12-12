@@ -56,9 +56,12 @@ test_that("the entries and the static paths follow the fingerprints", {
   fp <- r$config$datasets[[1]]$fingerprint
   expect_equal(entries[[1]]$base_url, paste0("cnx-data/", fp))
   expect_false(grepl("/$", entries[[1]]$base_url))
-  # both folders hold the same data set: one path
+  # both folders hold the same data set: one path, and one for what R derives
   paths <- vapp_static_paths(r$registry, "cnx-data", vapp_static_headers(FALSE))
-  expect_equal(names(paths), paste0("/cnx-data/", fp))
+  expect_equal(
+    names(paths),
+    c(paste0("/cnx-data/", fp), paste0("/cnx-data/derived/", fp))
+  )
 })
 
 test_that("without a login the page knows the data sets and preloads the first manifest", {
@@ -108,14 +111,14 @@ test_that("with a login each session has its own prefix, set up at the start and
   expect_false(identical(prefix_a, prefix_b))
   expect_match(prefix_a, "^cnx-[0-9a-f]{32}$")
   fp <- r$config$datasets[[1]]$fingerprint
-  expect_setequal(
-    server$paths,
-    c(paste0("/", prefix_a, "/", fp), paste0("/", prefix_b, "/", fp))
-  )
+  both <- function(prefix) {
+    paste0("/", prefix, c("/", "/derived/"), fp)
+  }
+  expect_setequal(server$paths, c(both(prefix_a), both(prefix_b)))
   # the message carries the session's own address
   expect_equal(a$messages[[1]]$message[[1]]$base_url, paste0(prefix_a, "/", fp))
   a$end()
-  expect_equal(server$paths, paste0("/", prefix_b, "/", fp))
+  expect_setequal(server$paths, both(prefix_b))
   b$end()
   expect_length(server$paths, 0L)
   # every key had its leading slash, or the removal would have done nothing

@@ -48,7 +48,12 @@ vapp_dataset_entries <- function(registry, prefix) {
 
 # The static paths of the data sets under `prefix`, by the key httpuv wants (a
 # leading slash), one per fingerprint.
-vapp_static_paths <- function(registry, prefix, headers) {
+vapp_static_paths <- function(
+  registry,
+  prefix,
+  headers,
+  derived_dir = vapp_derived_dir()
+) {
   seen <- character()
   paths <- list()
   for (d in registry$entries) {
@@ -58,6 +63,19 @@ vapp_static_paths <- function(registry, prefix, headers) {
     seen <- c(seen, d$fingerprint)
     paths[[paste0("/", prefix, "/", d$fingerprint)]] <- httpuv::staticPath(
       d$dir,
+      indexhtml = FALSE,
+      headers = headers
+    )
+    # what R made for it (spec 9.1): `<prefix>/derived/<fingerprint>/<hash>.<ext>`
+    derived <- file.path(derived_dir, d$fingerprint)
+    dir.create(derived, recursive = TRUE, showWarnings = FALSE)
+    paths[[paste0(
+      "/",
+      prefix,
+      "/derived/",
+      d$fingerprint
+    )]] <- httpuv::staticPath(
+      derived,
       indexhtml = FALSE,
       headers = headers
     )
@@ -73,7 +91,11 @@ vapp_web_server <- function() {
 
 # The data service of an app: what it does when the app starts and when a
 # session starts, and what the page says about the data sets.
-vapp_data_service <- function(config, registry) {
+vapp_data_service <- function(
+  config,
+  registry,
+  derived_dir = vapp_derived_dir()
+) {
   login <- !identical(config$login, FALSE)
   headers <- vapp_static_headers(login)
 
@@ -81,7 +103,7 @@ vapp_data_service <- function(config, registry) {
     if (login) {
       return(invisible(NULL))
     }
-    paths <- vapp_static_paths(registry, VAPP_DATA_PREFIX, headers)
+    paths <- vapp_static_paths(registry, VAPP_DATA_PREFIX, headers, derived_dir)
     # The web server exists from the next turn of the event loop (S-12); this
     # is not about the order of work, so the rule is waived here.
     # cnx-rules: allow no-later-order
@@ -102,7 +124,7 @@ vapp_data_service <- function(config, registry) {
     if (login) {
       prefix <- paste0("cnx-", vapp_session_token())
       server <- vapp_web_server()
-      paths <- vapp_static_paths(registry, prefix, headers)
+      paths <- vapp_static_paths(registry, prefix, headers, derived_dir)
       server$setStaticPath(.list = paths)
       # the key has the leading slash, or removing it does nothing (S-12)
       session$onSessionEnded(function() {
