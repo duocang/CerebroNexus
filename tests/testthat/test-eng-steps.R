@@ -482,8 +482,8 @@ test_that("a step that is declared but not written stops the run", {
   cache <- withr::local_tempdir()
   plan <- eng_plan(steps_recipe(), inputs = steps_inputs())
   err <- expect_error(
-    eng_run(plan, cache),
+    eng_run(plan, cache, targets = "d01/expression"),
     class = "eng_step_unimplemented"
   )
-  expect_identical(err$step, "probe")
+  expect_identical(err$step, "expression")
 })

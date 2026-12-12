@@ -70,7 +70,7 @@ ref_text_sig <- function(x) {
 # The fields of a stored signature that say the same thing whatever the type
 # the column had when it was stored (a group was a factor, the source holds
 # text).
-ref_expect_column <- function(x, ref, info = "") {
+ref_expect_column <- function(x, ref, info = "", tolerance = 1e-9) {
   numeric_ref <- ref$type %in% c("numeric", "integer", "logical")
   if (numeric_ref) {
     got <- ref_num_sig(x)
@@ -78,7 +78,7 @@ ref_expect_column <- function(x, ref, info = "") {
       testthat::expect_equal(
         got[[key]],
         ref[[key]],
-        tolerance = 1e-9,
+        tolerance = tolerance,
         info = paste(info, key)
       )
     }
@@ -96,27 +96,45 @@ ref_expect_column <- function(x, ref, info = "") {
 
 # Columns of `meta` that the reference lists under the same name (or the name
 # `rename` gives them) have its checksums. Returns how many were compared.
-ref_expect_meta <- function(meta, ref, rename = character()) {
+ref_expect_meta <- function(
+  meta,
+  ref,
+  rename = character(),
+  tolerance = 1e-9
+) {
   compared <- 0L
   for (col in names(meta)) {
     target <- if (col %in% names(rename)) rename[[col]] else col
     if (is.null(ref$meta[[target]]) || target == "cell_barcode") {
       next
     }
-    ref_expect_column(meta[[col]], ref$meta[[target]], info = col)
+    ref_expect_column(
+      meta[[col]],
+      ref$meta[[target]],
+      info = col,
+      tolerance = tolerance
+    )
     compared <- compared + 1L
   }
   compared
 }
 
-ref_expect_projection <- function(m, ref) {
+ref_expect_projection <- function(m, ref, tolerance = 1e-9) {
   testthat::expect_identical(nrow(m), as.integer(ref$n))
   testthat::expect_identical(ncol(m), as.integer(ref$dims))
   for (i in seq_len(ncol(m))) {
     got <- ref_num_sig(m[, i])
     want <- ref$columns[[i]]
-    for (key in c("n", "n_na", "min", "max", "sum", "abs_sum", "wsum")) {
-      testthat::expect_equal(got[[key]], want[[key]], tolerance = 1e-9)
+    for (key in c("n", "n_na", "min", "max", "abs_sum")) {
+      testthat::expect_equal(got[[key]], want[[key]], tolerance = tolerance)
+    }
+    # A sum that cancels (centred coordinates) is compared against the size of
+    # the values, not against itself.
+    for (key in c("sum", "wsum")) {
+      testthat::expect_lte(
+        abs(got[[key]] - want[[key]]),
+        tolerance * max(want$abs_sum, 1)
+      )
     }
   }
 }

@@ -38,11 +38,11 @@ test_that("a source is told what it is before anything is opened", {
   expect_false(p$is_dir)
   expect_match(p$mtime, "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$")
   expect_error(src$cell_names())
-  # a container that has no reader yet says so; a file that is not HDF5 is
-  # refused with the reader's words
+  # a zip is a SpatialData store (E-05); one that is not a zip is refused with
+  # the reader's words
   zip <- file.path(dir, "x.zip")
   writeLines("x", zip)
-  expect_error(eng_source(zip)$cell_names(), class = "eng_unsupported_source")
+  expect_error(eng_source(zip)$cell_names())
 })
 
 test_that("the Seurat adapter gives what the object holds", {

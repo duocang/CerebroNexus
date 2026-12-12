@@ -1,0 +1,208 @@
+# The `ingest` step (spec 6.6): everything a source holds, written as one
+# fragment (the staging data set). Nothing is chosen here: every metadata
+# column, every projection, every section and every piece of special content
+# goes in. What to keep, rename and recolour is decided when the recipe is
+# assembled. The expression matrix is the `expression` step's.
+#
+# The fragment is built with the same writer calls as any data set, so the
+# writer's rules (levels, codes, missing values, types) are the only ones.
+
+#' Write the staging fragment of a source
+#'
+#' The parts the data set cannot do without (cells, metadata, projections,
+#' sections) fail the step when they fail. The optional content (tables,
+#' trajectories, immune repertoire, HLA, Trekker, extra material) is
+#' written part by part, and a part the writer refuses is left out and said
+#' so: the writer discards everything it has when a call fails, so the
+#' fragment is written again without that part.
+#'
+#' @param src An `eng_source`.
+#' @param path Where the fragment goes (a directory that does not exist yet).
+#' @return `list(path, notes)`: the fragment's directory and what was left out
+#'   and why (a character vector, one line each; empty when nothing was).
+#' @noRd
+eng_ingest <- function(src, path) {
+  skip <- character()
+  notes <- character()
+  repeat {
+    done <- tryCatch(
+      eng_ingest_once(src, path, skip),
+      eng_ingest_part = function(e) e
+    )
+    if (!inherits(done, "eng_ingest_part")) {
+      done$notes <- c(notes, done$notes)
+      return(done)
+    }
+    skip <- c(skip, done$part)
+    notes <- c(
+      notes,
+      sprintf("%s: %s", done$part, conditionMessage(done$parent))
+    )
+  }
+}
+
+eng_ingest_once <- function(src, path, skip) {
+  cells <- src$cell_names()
+  w <- cnxWriter(path, cells, fragment = TRUE, overwrite = TRUE)
+  ok <- FALSE
+  on.exit(if (!ok) try(w$abort(), silent = TRUE), add = TRUE)
+  left_out <- character()
+  note <- function(text) left_out <<- c(left_out, text)
+
+  eng_ingest_meta(w, src, note)
+  sections <- eng_ingest_spatial(w, src, cells, note)
+  eng_ingest_projections(w, src, sections, note)
+  eng_ingest_tables(w, src, skip, note)
+  eng_ingest_content(w, src, cells, skip, note)
+
+  w$finalize()
+  ok <- TRUE
+  list(path = path, notes = left_out)
+}
+
+# Runs one optional part of the fragment. When it fails, the error says which
+# part, so `eng_ingest()` can write the fragment again without it.
+eng_ingest_part <- function(part, skip, expr) {
+  if (part %in% skip) {
+    return(invisible(NULL))
+  }
+  tryCatch(
+    expr,
+    error = function(e) {
+      eng_abort(
+        conditionMessage(e),
+        class = "eng_ingest_part",
+        part = part,
+        parent = e
+      )
+    }
+  )
+}
+
+# Every metadata column, in the source's order. The source's default colours
+# of a grouping column go with it.
+eng_ingest_meta <- function(w, src, note) {
+  meta <- src$meta()
+  colors <- src$group_colors()
+  for (name in names(meta)) {
+    values <- meta[[name]]
+    usable <- is.numeric(values) ||
+      is.character(values) ||
+      is.factor(values) ||
+      is.logical(values) ||
+      inherits(values, c("Date", "POSIXt"))
+    if (!usable || !is.null(dim(values))) {
+      note(sprintf(
+        "metadata column %s is of class %s; left out",
+        name,
+        class(values)[[1L]]
+      ))
+      next
+    }
+    if (is.null(colors[[name]])) {
+      w$add_meta(name, values)
+      next
+    }
+    tryCatch(
+      w$add_meta(name, values, colors = eng_ingest_colors(colors[[name]])),
+      cnx_bad_meta = function(e) {
+        note(sprintf("the colours of column %s do not fit its levels", name))
+        w$add_meta(name, values)
+      }
+    )
+  }
+  invisible(NULL)
+}
+
+# Source colours: a named character vector, level to colour. The writer wants
+# `#RRGGBB`; a colour it cannot read stays unset.
+eng_ingest_colors <- function(colors) {
+  colors <- unlist(colors)
+  if (!is.character(colors)) {
+    return(NULL)
+  }
+  ok <- grepl("^#[0-9A-Fa-f]{6}$", colors)
+  colors[!ok] <- NA_character_
+  colors[ok] <- toupper(colors[ok])
+  colors
+}
+
+# Every embedding, except the one a section was made from: its coordinates are
+# the section's, and the section keeps them (a copy as a projection would be
+# the same numbers twice).
+eng_ingest_projections <- function(w, src, sections, note) {
+  embeddings <- src$embeddings()
+  from <- unlist(lapply(sections, function(s) s$embedding))
+  for (name in names(embeddings)) {
+    if (name %in% from) {
+      next
+    }
+    coords <- embeddings[[name]]
+    if (!is.matrix(coords) || !(ncol(coords) %in% 2:3)) {
+      # the writer keeps what a page can draw: two or three dimensions
+      note(sprintf(
+        "embedding %s has %d dimensions; only 2 or 3 are kept as projections",
+        name,
+        if (is.matrix(coords)) ncol(coords) else 0L
+      ))
+      next
+    }
+    w$add_projection(name, coords)
+  }
+  invisible(NULL)
+}
+
+# The tables of results the source carries. Each is one table of the writer's
+# `kind` and key. Means per group are not tables (they come from the
+# expression), so `mean_expression` is not written.
+eng_ingest_tables <- function(w, src, skip, note) {
+  tables <- src$tables()
+  add <- function(kind, key, data) {
+    eng_ingest_table(w, kind, key, data, skip, note)
+  }
+  for (kind in c("marker_genes", "enriched_pathways")) {
+    for (method in names(tables[[kind]])) {
+      by_group <- tables[[kind]][[method]]
+      for (group in names(by_group)) {
+        add(kind, list(method = method, group = group), by_group[[group]])
+      }
+    }
+  }
+  for (group in names(tables[["most_expressed_genes"]])) {
+    add(
+      "most_expressed_genes",
+      list(group = group),
+      tables[["most_expressed_genes"]][[group]]
+    )
+  }
+  for (group in names(tables[["trees"]])) {
+    add("tree", list(group = group), tables[["trees"]][[group]])
+  }
+  if (!is.null(tables[["mean_expression"]])) {
+    note("mean_expression tables are not kept; the expression gives them")
+  }
+  invisible(NULL)
+}
+
+eng_ingest_table <- function(w, kind, key, data, skip, note) {
+  part <- paste0(kind, " ", paste(unlist(key), collapse = "/"))
+  if (is.character(data) && length(data) == 1L) {
+    # the source's own words for "nothing found" (a message instead of a table)
+    status <- switch(
+      kind,
+      marker_genes = "no_markers_found",
+      enriched_pathways = "no_pathways_found",
+      NA_character_
+    )
+    note(sprintf("%s: %s", part, data))
+    if (is.na(status)) {
+      return(invisible(NULL))
+    }
+    return(eng_ingest_part(
+      part,
+      skip,
+      w$add_table(kind, key, data.frame(), status = status)
+    ))
+  }
+  eng_ingest_part(part, skip, w$add_table(kind, key, data))
+}
