@@ -386,7 +386,7 @@
   - 参考：`R/spatialdata.R:681`、`R/zarr.R`
   - 验收：空间样本数据集的 section 数、点数、图片数与数值参考一致
 
-- [ ] **E-06 源的身份**（S）
+- [x] **E-06 源的身份**（S） `2636ace49` — `R/eng_source_identity.R`；只读元数据；Windows 和 WSL 各自连取两次相同，改写后变化，拷贝到别处视为不同源，对 20 GB 稀疏文件取身份 <1 s 且不读内容（WSL）；跨系统比较见规格 6.8
   - 规格：第 6.5 节、决定 18
   - 依赖：E-02
   - 产物：`R/eng_source_identity.R`：取文件的字节数、修改时间、文件编号（`fs::file_info()`，`fs` 已在 Imports）；目录形式的源（Zarr、10x 目录）的身份定义；身份比较
