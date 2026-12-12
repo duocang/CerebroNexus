@@ -666,6 +666,19 @@
   - 产物：`gate-a.md` 的结论一节；需要时修改规格（决定 2、4、8 的改判）
   - 验收：四项全过才能开始下面的任务组；任何一项不过，停下来改设计并重测
 
+- [ ] **VP-01 Viewer 样式重构**（M）
+  - 规格：先在规格里补一小节"样式约定"（变量命名、在哪里定义、控件怎么用），再改代码
+  - 依赖：GATE-A
+  - 范围：现在只有一个样式文件 `srcts/src/pages/style.css`（打包成 `inst/web/dist/viewer.css`），`srcts/src/ui` 下的八个控件（card、colorpicker、drawer、legend、multiselect、select、slider、virtualtable）没有各自的样式约定。颜色、字号、间距、圆角、点的默认大小和透明度抽成一组 CSS 变量，所有控件从变量取值，不写死数值；深色和浅色只切换变量，不复制样式规则。变量取值按 Genome Biology 规范：色盲友好配色，Arial / Helvetica，文字不小于 6 pt，图内不放标题。不改结构和交互
+  - 产物：规格里的样式约定一节；`srcts/src/pages/style.css` 和各控件按变量重写
+  - 验收：现有功能测试（单元和 `tests/e2e/projection/`）全过；改前改后各测一次首帧和切换数据集（`tools/perf/viewer/measure.mjs`），不得超过第 10.5 节预算
+
+- [ ] **VP-02 Viewer 视觉打磨**（M）
+  - 依赖：VP-01；GATE-A 评审里用户列出的不满意清单（作为输入）
+  - 范围：配色、字体和字号、间距、点的大小和透明度、图例和控件的样式、深色和浅色。不改数据格式和交互行为
+  - 产物：逐条改清单里的每一项，每项附改前改后截图（`docs/rebuild/visual-polish.md`）
+  - 验收：逐条对照用户的清单给出前后截图；不改变现有功能测试；改完样式后重测首帧、切换数据集等，不超过第 10.5 节 Viewer 预算
+
 ---
 
 ## M3 公共功能（C 组）与 Gene expression（G 组）
