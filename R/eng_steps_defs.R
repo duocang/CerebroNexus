@@ -43,7 +43,9 @@ eng_steps <- function() {
     ),
     eng_step(
       "attach",
-      fields = "attachments",
+      deps = "ingest",
+      fields = c("attachments", "analyses.markers"),
+      run = eng_run_attach,
       when = function(dataset, inputs) {
         length(unlist(dataset$attachments)) > 0L ||
           identical(dataset$analyses$markers$mode, "import")
