@@ -381,7 +381,7 @@
   - 产物：`R/eng_source_h5ad.R`：`probe()` 只读文件头和元数据的结构；`expression()` 返回流式源；全程不调用 `convertSCEToSeurat()`
   - 验收：大档 h5ad 的 `probe()` 加 `meta()` 加 `embeddings()` 的总时间有记录，并与"只读元数据"的时间在同一量级；进程内存不随表达矩阵大小增长
 
-- [ ] **E-05 SpatialData 适配器**（M）
+- [x] **E-05 SpatialData 适配器**（M） `b7c000f6b` — `R/eng_source_spatialdata.R`；复用 SCE 适配器；三个小样本（单坐标、双切片 Visium、zip）和 visium-mouse_brain 数值参考（4 个 section、12164 个细胞、每个 section 1 张图）一致；arrow 只在 Windows R 里有，那里验证
   - 依赖：E-03
   - 参考：`R/spatialdata.R:681`、`R/zarr.R`
   - 验收：空间样本数据集的 section 数、点数、图片数与数值参考一致
