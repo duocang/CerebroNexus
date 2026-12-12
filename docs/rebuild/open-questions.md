@@ -99,3 +99,14 @@
 
 1. **HLA 节点的分组汇总**：`ingest` 写 HLA 网络时没有元数据，所以节点属性里没有按分组列的汇总。要在装配时补，必须用源里的免疫数据重算网络，但 `assemble` 不读源和免疫数据。默认处理：页面照常显示网络，没有分组汇总。若 HLA 页确实要它，办法是让 `ingest` 知道配方的分组列（改了分组就重跑 `ingest`），或者把免疫数据也存进缓存供 `assemble` 重算；两者都比现在重，等 HLA 页的实际需要出来再定。
 2. **`spatial.images`、`transform`、`point`、`roi`**：X-03 起 `spatial.images` 里有 `file` 的条目由 `cnxAssemble(pictures = )` 应用（见规格 6.6.8）；`align`、没有 `file` 的条目、`transform`、`point`、`roi` 仍未应用，记在 `left_out`，与 B-13、空间页的图片对齐一起定。
+
+
+## Q-010 免疫组库、HLA、Trekker、附加材料没有可重现的样本数值参考（2026-12-12，X-04）
+
+X-04 要每类内容至少一个样本数据集与数值参考一致。只有轨迹做到了（`fixture-trajectory`，`tests/testthat/test-eng-content-e2e.R`）。其余几类：
+
+- **免疫组库**：参考来自 `tcell` 和 `ren` 的旧 `.crb`。`tcell` 的 `builder/tcr.rds` 是 Zheng 实验室的克隆表（31 列，没有 scRepertoire 的 `CTgene` 等列），它的 `Cell_Name`（`LUNG.NTH13-1010`）与 h5ad 的细胞名（`BC.Elham2018.10X.s1_AAAC...`）一个都对不上（168,901 行里 0 个），所以旧 `.crb` 里的免疫表不是由这两个文件重建出来的；h5ad 本身也不带免疫组库。`ren` 的 h5ad 是 61 GB，免疫来自 TCR/BCR 的 tsv，引擎不读 tsv（`attachments.immune` 只收 `.rds`）。
+- **HLA、Trekker、附加表和图片**：样本数据集没有这几类内容，也就没有参考。
+- 现在的覆盖：这几类由夹具上的单元测试检查（`test-eng-ingest.R`、`test-eng-attach.R`、`test-cnx-immune.R`、`test-cnx-tables.R`、`test-eng-source-spatialdata.R`），查的是写进数据集的内容与夹具里的一致，不是旧实现的数值。
+- 默认处理：X-04 按"轨迹有数值参考，其余有夹具测试"记完成。要补的话需要用户给能重建旧 `.crb` 免疫表的输入（tcell 的正确 TCR 文件），或者认可 `ren` 的 tsv 经转换后作为 `.rds` 输入。
+
