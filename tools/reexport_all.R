@@ -112,10 +112,12 @@ check <- function(path, name, rename, more_images) {
     }
   }
   reporter <- testthat::ListReporter$new()
+  reporter$start_file(paste0("reexport-", name))
   testthat::with_reporter(
     reporter,
     testthat::test_that(paste("reference", name), test())
   )
+  reporter$end_file()
   rows <- as.data.frame(reporter$get_results())
   fails <- character()
   for (r in reporter$get_results()) {
