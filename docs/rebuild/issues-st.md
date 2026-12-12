@@ -23,3 +23,9 @@ todo 对 ST 组的产物约定是 `R/vapp_<页>_{ui,server,compute}.R` 加两个
 ## 3. 数据与参考之间已知的差
 
 - **xenium-prime 的 Spatial views**：旧对象（S-09 的参考）列出 3 个空间视图，新导出的 CNX 只有 1 个 section。Data info 的卡片显示清单里的 section 数，参考只报告不比较。
+- **水平顺序**：S-09 的参考来自旧对象，level 的顺序是因子顺序（Cluster 1、2、3 …），新导出的 CNX 里同一列按字符串排（Cluster 1、10、11 …）。Groups 的表和柱按数据集里的 level 顺序，所以与参考对表时按 level 名对齐，不比较顺序。
+- **旧页的列在新数据里没有**：Groups 只列清单 `groups.columns` 里的分类列。tcell、ms 等样例只登记了 1 个分组，页面显示"At least two grouping variables are needed to compare composition."；cosmx 和 tiny 才有 2 个以上。旧参考的列（例如 eae 的 `sample_id` 对 `condition`）在 `meta/` 里是分类列，测试直接用它们算，不经页面。
+- **指标列**：visium 三个样例的 `defaults.metrics` 为空，Groups 的"Expression metrics"显示"Expression metric columns are not available for this data set."，与参考里的 nUMI、nGene 无法对表；tcell 只命名了 nGene。`ery` 指标没有页面用它（旧页也只显示四种）。
+- **小提琴的四分位数没有对表**：参考里 `approximate` 全为真（旧页对大分组用估计的分位数），新页对每个分组算全部细胞的精确分位数。测试对 n 精确相等，对均值、中位数、最小、最大按 1e-4 的相对误差比（数值列在 CNX 里存成 float32），q1、q3 和须线不比（未测）；只测同一分组里 最小 ≤ q1 ≤ 中位数 ≤ q3 ≤ 最大。
+- **百分比的分母**：一个 level 的全部细胞（包括另一列缺失的），与旧页一致；缺失值 level 不画、不进表。
+- **没有选区**：Groups 不理会任何选区（`selection` 在旧页就是"全部细胞"），1000 细胞子集只用于对表。

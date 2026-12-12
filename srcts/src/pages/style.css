@@ -302,3 +302,17 @@ input[type="range"] { accent-color: var(--cnx-color-accent); }
 .cnx-explore-link small { grid-column: 1; color: var(--cnx-color-muted); }
 .cnx-explore-link span { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
 .cnx-source p { margin: var(--cnx-space-1) 0 0; overflow-wrap: anywhere; }
+
+/* statistics pages: Groups and the tables of the stats pages */
+.cnx-groups { display: flex; flex-direction: column; gap: var(--cnx-space-3); }
+.cnx-chart-frame { position: relative; height: calc(var(--cnx-canvas-min) * 2); margin-top: var(--cnx-space-2); }
+.cnx-tabs { display: flex; flex-wrap: wrap; gap: var(--cnx-space-1); }
+.cnx-tabs button[aria-selected="true"] { background: var(--cnx-color-accent-soft); border-color: var(--cnx-color-accent-line); }
+.cnx-paged { display: flex; flex-direction: column; gap: var(--cnx-space-1); margin-top: var(--cnx-space-2); }
+.cnx-paged-scroll { overflow: auto; border: var(--cnx-line-width) solid var(--cnx-color-border-soft); border-radius: var(--cnx-radius); }
+.cnx-paged table { border-collapse: collapse; width: 100%; }
+.cnx-paged th, .cnx-paged td { padding: var(--cnx-space-1) var(--cnx-space-2); border-bottom: var(--cnx-line-width) solid var(--cnx-color-border-soft); text-align: left; white-space: nowrap; }
+.cnx-paged th.cnx-num, .cnx-paged td.cnx-num { text-align: right; }
+.cnx-paged-foot { display: flex; flex-wrap: wrap; gap: var(--cnx-space-2); align-items: center; }
+.cnx-paged-info { margin-right: auto; color: var(--cnx-color-muted); }
+.cnx-paged-nav { display: flex; gap: var(--cnx-space-1); }

@@ -16,7 +16,7 @@ export class ColumnReader {
 
   constructor(
     private readonly dataset: Dataset,
-    private readonly manifest: Manifest,
+    readonly manifest: Manifest,
   ) {}
 
   group(name: string): Promise<GroupData> {

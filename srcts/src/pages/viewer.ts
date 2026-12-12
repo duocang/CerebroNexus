@@ -7,6 +7,7 @@ import { ColourManagementPage } from "./colours/colours";
 import { ExpressionPage } from "./expression";
 import { ProjectionPage } from "./projection";
 import { DataInfoPage } from "./stats/datainfo";
+import { GroupsPage } from "./stats/groups";
 import { startViewer } from "./shell/start";
 import type { Boot } from "./shell/start";
 
@@ -20,5 +21,5 @@ if (text) {
     cores: navigator.hardwareConcurrency,
     maxBytes: 512 * 1024 * 1024,
   });
-  startViewer({ doc: document, boot, store, port: shinyPort(), components: { data_info: DataInfoPage, projection: ProjectionPage, gene_expression: ExpressionPage, color_management: ColourManagementPage }, log, probeTarget: window });
+  startViewer({ doc: document, boot, store, port: shinyPort(), components: { data_info: DataInfoPage, groups: GroupsPage, projection: ProjectionPage, gene_expression: ExpressionPage, color_management: ColourManagementPage }, log, probeTarget: window });
 }
