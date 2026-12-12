@@ -1,0 +1,214 @@
+# The settings of a Viewer app: `config.json` as the `package` step writes it
+# (spec 6.7.1), read, checked and with the data set folders made absolute.
+
+VAPP_CONFIG_VERSION <- 1L
+
+vapp_abort <- function(message, ..., class = NULL, call = NULL) {
+  rlang::abort(message, class = c(class, "vapp_error"), ..., call = call)
+}
+
+vapp_bad_config <- function(...) {
+  vapp_abort(paste0(...), class = "vapp_bad_config")
+}
+
+# `x` is one text, not empty.
+vapp_is_text <- function(x) {
+  is.character(x) && length(x) == 1L && !is.na(x) && nzchar(x)
+}
+
+# Reads `config_file` and checks it. Returns `list(config=, root=)`: the
+# settings, and the folder the data set paths are relative to.
+vapp_read_config <- function(config_file) {
+  if (!vapp_is_text(config_file) || !file.exists(config_file)) {
+    vapp_bad_config("there is no config file at ", deparse(config_file))
+  }
+  config <- tryCatch(
+    cnx_read_json(config_file),
+    error = function(e) {
+      vapp_bad_config(
+        "config.json cannot be read as JSON: ",
+        conditionMessage(e)
+      )
+    }
+  )
+  root <- normalizePath(dirname(config_file), winslash = "/", mustWork = TRUE)
+  list(config = vapp_check_config(config, root), root = root)
+}
+
+# The settings made from data set folders, for starting the Viewer by hand.
+vapp_config_from_paths <- function(
+  paths,
+  name = "CerebroNexus",
+  initial_page = "projection",
+  host = "127.0.0.1",
+  port = NULL
+) {
+  if (!is.character(paths) || length(paths) == 0L || anyNA(paths)) {
+    vapp_bad_config("give the path of at least one .cnx folder")
+  }
+  paths <- normalizePath(paths, winslash = "/", mustWork = FALSE)
+  names <- sub("\\.cnx$", "", basename(paths))
+  datasets <- lapply(seq_along(paths), function(i) {
+    list(
+      id = sprintf("d%02d", i),
+      name = names[[i]],
+      path = paths[[i]],
+      fingerprint = cnx_open_dataset(paths[[i]])$fingerprint
+    )
+  })
+  config <- list(
+    config = VAPP_CONFIG_VERSION,
+    package_version = eng_package_version(),
+    cnx_version = CNX_VERSION,
+    name = name,
+    datasets = datasets,
+    initial_dataset = "d01",
+    initial_page = initial_page,
+    welcome = NULL,
+    host = host,
+    port = port,
+    upload_ui = FALSE,
+    max_upload_mb = NULL,
+    login = FALSE
+  )
+  list(config = vapp_check_config(config, getwd()), root = getwd())
+}
+
+vapp_is_absolute <- function(path) {
+  grepl("^([A-Za-z]:[/\\\\]|/|\\\\\\\\)", path)
+}
+
+# Checks the settings and adds `dir` (absolute) to every data set. Stops with
+# class `vapp_bad_config` and a message that names the field.
+vapp_check_config <- function(config, root) {
+  if (!is.list(config)) {
+    vapp_bad_config("config.json is not an object")
+  }
+  version <- config[["config"]]
+  if (!identical(as.integer(version), VAPP_CONFIG_VERSION)) {
+    vapp_bad_config(
+      "config.json has version ",
+      deparse(version),
+      "; this package reads version ",
+      VAPP_CONFIG_VERSION
+    )
+  }
+  if (
+    !identical(as.integer(config[["cnx_version"]]), as.integer(CNX_VERSION))
+  ) {
+    vapp_bad_config(
+      "the data sets are CNX version ",
+      deparse(config[["cnx_version"]]),
+      "; this package reads version ",
+      CNX_VERSION
+    )
+  }
+  for (field in c("name", "initial_dataset", "initial_page", "host")) {
+    if (!vapp_is_text(config[[field]])) {
+      vapp_bad_config("config.json: `", field, "` is not a text")
+    }
+  }
+  port <- config[["port"]]
+  if (!is.null(port)) {
+    if (
+      !is.numeric(port) ||
+        length(port) != 1L ||
+        is.na(port) ||
+        port != round(port) ||
+        port < 1 ||
+        port > 65535
+    ) {
+      vapp_bad_config("config.json: `port` is not a port number or null")
+    }
+  }
+  if (
+    !is.logical(config[["upload_ui"]]) || length(config[["upload_ui"]]) != 1L
+  ) {
+    vapp_bad_config("config.json: `upload_ui` is not true or false")
+  }
+  mb <- config[["max_upload_mb"]]
+  if (!is.null(mb) && !(is.numeric(mb) && length(mb) == 1L && mb > 0)) {
+    vapp_bad_config(
+      "config.json: `max_upload_mb` is not a positive number or null"
+    )
+  }
+  login <- config[["login"]]
+  if (!identical(login, FALSE)) {
+    if (
+      !is.list(login) ||
+        !all(c("credentials", "passphrase_env") %in% names(login))
+    ) {
+      vapp_bad_config(
+        "config.json: `login` is neither false nor an object with `credentials` and `passphrase_env`"
+      )
+    }
+  }
+  datasets <- config[["datasets"]]
+  if (!is.list(datasets) || length(datasets) == 0L) {
+    vapp_bad_config("config.json: `datasets` is empty")
+  }
+  ids <- character()
+  for (i in seq_along(datasets)) {
+    d <- datasets[[i]]
+    for (field in c("id", "name", "path", "fingerprint")) {
+      if (!is.list(d) || !vapp_is_text(d[[field]])) {
+        vapp_bad_config(
+          "config.json: datasets[",
+          i,
+          "].",
+          field,
+          " is not a text"
+        )
+      }
+    }
+    if (d$id %in% ids) {
+      vapp_bad_config("config.json: the data set id ", d$id, " is used twice")
+    }
+    ids <- c(ids, d$id)
+    absolute <- vapp_is_absolute(d$path)
+    if (!absolute && any(strsplit(d$path, "[/\\\\]")[[1]] == "..")) {
+      vapp_bad_config(
+        "config.json: the path of ",
+        d$id,
+        " leaves the app folder: ",
+        d$path
+      )
+    }
+    dir <- if (absolute) d$path else file.path(root, d$path)
+    if (!dir.exists(dir)) {
+      vapp_bad_config("the data set folder of ", d$id, " is missing: ", d$path)
+    }
+    datasets[[i]]$dir <- normalizePath(dir, winslash = "/", mustWork = TRUE)
+    found <- tryCatch(
+      cnx_open_dataset(datasets[[i]]$dir)$fingerprint,
+      error = function(e) {
+        vapp_bad_config(
+          "the data set ",
+          d$id,
+          " cannot be opened: ",
+          conditionMessage(e)
+        )
+      }
+    )
+    if (!identical(found, d$fingerprint)) {
+      vapp_bad_config(
+        "the data set ",
+        d$id,
+        " is not the one config.json names (fingerprint ",
+        found,
+        " instead of ",
+        d$fingerprint,
+        ")"
+      )
+    }
+  }
+  if (!config[["initial_dataset"]] %in% ids) {
+    vapp_bad_config(
+      "config.json: `initial_dataset` ",
+      config[["initial_dataset"]],
+      " is not one of the data sets"
+    )
+  }
+  config[["datasets"]] <- datasets
+  config
+}
