@@ -1,0 +1,222 @@
+# Work done ahead (spec 6.6, decision 17).
+
+pre_skip <- function() {
+  skip_if_not_installed("mirai")
+  skip_if_not_installed("rhdf5")
+  skip_if_not_installed("SingleCellExperiment")
+}
+
+pre_source <- function(env = parent.frame()) {
+  f <- withr::local_tempfile(fileext = ".h5ad", .local_envir = env)
+  file.copy(test_path("fixtures", "anndata", "small_csr.h5ad"), f)
+  normalizePath(f, winslash = "/")
+}
+
+pre_recipe <- function(file, ...) {
+  recipe <- eng_recipe_single(
+    list(
+      kind = "file",
+      path = file,
+      format = "h5ad",
+      identity = eng_identity(file)
+    ),
+    output = list(dir = tempfile("out"), kind = "datasets")
+  )
+  edits <- list(...)
+  for (path in names(edits)) {
+    recipe <- eng_recipe_edit(
+      recipe,
+      c("datasets", "d01", strsplit(path, ".", fixed = TRUE)[[1L]]),
+      edits[[path]]
+    )
+  }
+  recipe
+}
+
+pre_start <- function(cache, workers = 2L, env = parent.frame()) {
+  root <- normalizePath(test_path("..", ".."), winslash = "/")
+  init <- function() NULL
+  body(init) <- bquote(
+    suppressMessages(pkgload::load_all(.(root), quiet = TRUE))
+  )
+  environment(init) <- baseenv()
+  jobs <- eng_jobs_start(
+    cache,
+    workers,
+    init = init,
+    estimate = function(task, cache) 0
+  )
+  withr::defer(eng_jobs_stop(jobs), envir = env)
+  jobs
+}
+
+# Calls `eng_precompute()` and waits until it has nothing more to ask for.
+pre_settle <- function(jobs, recipe, ..., rounds = 12L) {
+  for (i in seq_len(rounds)) {
+    out <- eng_precompute(jobs, "o", recipe, ...)
+    status <- eng_jobs_wait(jobs, timeout = 120)
+    again <- eng_precompute(jobs, "o", recipe, ...)
+    if (identical(out$ahead, again$ahead) && identical(out$now, again$now)) {
+      return(again)
+    }
+  }
+  again
+}
+
+test_that("after the source is added the build is left with assemble only", {
+  pre_skip()
+  file <- pre_source()
+  cache <- withr::local_tempdir()
+  jobs <- pre_start(cache)
+  recipe <- pre_recipe(file)
+  out <- pre_settle(jobs, recipe)
+  expect_true(all(c("d01/probe", "d01/ingest") %in% out$now))
+  expect_true("d01/expression" %in% out$ahead)
+  status <- eng_jobs_status(jobs)
+  expect_true(all(status$state == "done"))
+  # the tasks of the work ahead are in the record, none of them assemble
+  expect_true(all(
+    c("probe", "ingest", "expression") %in% status$step
+  ))
+  expect_false("assemble" %in% status$step)
+  # now the build: everything but assemble is found in the cache
+  built <- buildCerebro(recipe, cache = cache, progress = FALSE)
+  steps <- built$datasets[[1L]]$steps
+  expect_identical(steps$step[!steps$reused], "assemble")
+})
+
+test_that("with working ahead switched off only what configuring needs is done", {
+  pre_skip()
+  file <- pre_source()
+  cache <- withr::local_tempdir()
+  jobs <- pre_start(cache)
+  recipe <- pre_recipe(file)
+  out <- pre_settle(jobs, recipe, enabled = FALSE)
+  expect_identical(out$ahead, character())
+  expect_identical(out$skipped$reason, "disabled")
+  status <- eng_jobs_status(jobs)
+  expect_setequal(status$step, c("probe", "ingest"))
+  expect_false(eng_result_exists(
+    cache,
+    eng_plan(out$recipe)$nodes[["d01/expression"]]$key
+  ))
+})
+
+test_that("the option is the switch when it is not given", {
+  pre_skip()
+  withr::local_options(cerebro.precompute = FALSE)
+  file <- pre_source()
+  cache <- withr::local_tempdir()
+  jobs <- pre_start(cache)
+  out <- pre_settle(jobs, pre_recipe(file))
+  expect_identical(out$skipped$reason, "disabled")
+})
+
+test_that("without room on the volume nothing is started ahead", {
+  pre_skip()
+  file <- pre_source()
+  cache <- withr::local_tempdir()
+  jobs <- pre_start(cache)
+  out <- pre_settle(jobs, pre_recipe(file), free = 1000)
+  expect_identical(out$skipped$reason, "disk")
+  expect_identical(out$skipped$id, "d01/expression")
+  expect_setequal(eng_jobs_status(jobs)$step, c("probe", "ingest"))
+  # room again: it goes on
+  out <- pre_settle(jobs, pre_recipe(file), free = 1e12)
+  expect_identical(nrow(out$skipped), 0L)
+  expect_true("expression" %in% eng_jobs_status(jobs)$step)
+})
+
+test_that("a changed layer is asked for instead of the old one", {
+  pre_skip()
+  file <- pre_source()
+  cache <- withr::local_tempdir()
+  jobs <- pre_start(cache)
+  recipe <- pre_recipe(file)
+  first <- pre_settle(jobs, recipe)
+  layers <- cnx_read_json(
+    file.path(
+      eng_result_dir(cache, eng_plan(recipe)$nodes[["d01/probe"]]$key),
+      "probe.json"
+    )
+  )$layers$assays$main$layers
+  other <- setdiff(unlist(layers), first$recipe$datasets[[1L]]$expression$layer)
+  skip_if(length(other) == 0L, "the fixture has one layer")
+  changed <- pre_recipe(file, expression.layer = other[[1L]])
+  second <- pre_settle(jobs, changed)
+  key <- function(r) eng_plan(r)$nodes[["d01/expression"]]$key
+  expect_false(identical(key(first$recipe), key(second$recipe)))
+  wanted <- jobs$wanted[["o/ahead"]]
+  expect_true(key(second$recipe) %in% wanted)
+  expect_false(key(first$recipe) %in% wanted)
+  expect_true(eng_result_exists(cache, key(second$recipe)))
+})
+
+test_that("what failed or was stopped is not asked for again", {
+  jobs <- new.env()
+  jobs$tasks <- list(aaa = list(state = "failed"), bbb = list(state = "done"))
+  jobs$stopped_keys <- "ccc"
+  plan <- list(
+    nodes = list(
+      "d01/x" = list(key = "aaa"),
+      "d01/y" = list(key = "bbb"),
+      "d01/z" = list(key = "ccc"),
+      "d01/w" = list(key = "ddd")
+    )
+  )
+  out <- eng_precompute_filter(jobs, plan, names(plan$nodes))
+  expect_identical(out$ids, c("d01/y", "d01/w"))
+  expect_identical(out$skipped$reason, c("failed", "stopped"))
+  expect_identical(out$skipped$id, c("d01/x", "d01/z"))
+})
+
+test_that("stopping a step by hand is remembered, asking for it by hand is not stopped", {
+  pre_skip()
+  file <- pre_source()
+  cache <- withr::local_tempdir()
+  jobs <- pre_start(cache, 1L)
+  plan <- eng_plan(pre_recipe(file))
+  eng_jobs_want(jobs, "a", plan, "d01/probe")
+  key <- plan$nodes[["d01/probe"]]$key
+  eng_jobs_cancel(jobs, key)
+  expect_true(key %in% jobs$stopped_keys)
+  eng_jobs_want(jobs, "b", plan, "d01/probe")
+  expect_false(key %in% jobs$stopped_keys)
+})
+
+test_that("the free space of a directory can be read", {
+  free <- eng_disk_free(tempdir())
+  expect_true(is.na(free) || free > 0)
+})
+
+test_that("the room work ahead needs follows what is stored, not only the file", {
+  cache <- withr::local_tempdir()
+  dir.create(file.path(cache, "p"))
+  writeLines(
+    cnx_to_json(list(
+      layers = list(
+        default_assay = "main",
+        assays = list(
+          main = list(
+            layers = list("X"),
+            logical = list("X"),
+            stored = list(X = 5e9)
+          )
+        )
+      )
+    )),
+    file.path(cache, "p", "probe.json")
+  )
+  id <- list(bytes = 100, mtime = "2026-01-01T00:00:00.000Z", file_id = "1:2")
+  recipe <- eng_recipe_single(
+    list(kind = "file", path = "D:/x/a.h5ad", format = "h5ad", identity = id)
+  )
+  expect_equal(
+    eng_precompute_space(recipe$datasets[[1L]], file.path(cache, "p")),
+    12 * 5e9
+  )
+  expect_equal(
+    eng_precompute_space(recipe$datasets[[1L]], file.path(cache, "none")),
+    2^30
+  )
+})

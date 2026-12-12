@@ -1053,6 +1053,19 @@ cnxAssemble(path, fragments,
 - 整个缓存目录随时可以删，之后一切照常，只是重算。
 - 清理不自动运行：由调用方（Builder 在关闭 Project 或空闲时）决定何时调用。
 
+#### 6.6.10 提前计算（E-21，`R/eng_precompute.R`）
+
+`eng_precompute(jobs, owner, recipe, current, enabled, free)` 在配方变了或一个任务结束时调用，由缓存里已有的东西决定下一步要什么，交给任务队列（`eng_jobs_want()`）；它自己什么都不算。要的东西分两个所有者：`<owner>/now`（用户在等：所有数据集的 `probe`、当前数据集的 `ingest`）和 `<owner>/ahead`（提前算，优先级靠后）。一步一步往前推：
+
+1. 没有任何结果时：要 `probe`；探测完了，要 `ingest`（当前数据集的在 `now`，其他的在 `ahead`），并用探测出的层补上配方里没写的 assay 和 layer。
+2. `ingest` 完成后，要 `expression`（`ahead`）。**磁盘空间不足时不要**：需要的空间按存储值数的 12 倍字节估计（表达块加分块读时的排序文件），没有探测结果时用文件大小的 2 倍，至少 1 GB；卷上的空闲空间读不到时当作够。
+3. `expression` 完成后，用暂存清单把配方里没写的默认值固定下来，再要这个数据集除 `assemble` 以外的全部步骤：补出的分组列的 `groupstats`、配方里已勾选的 `analysis:*`、`attach`。**分析在配方里一勾选就排队**，不用等点构建。
+4. 总开关：参数 `enabled`（缺省取选项 `cerebro.precompute`，默认 `TRUE`）为 `FALSE` 时，只做第 1 步（配置本身要用的），不提前算。
+
+配方改了（换 assay 或 layer）之后，新一轮调用要的是另一把键：旧的 `expression` 不在要的集合里，排队中的被拿掉，运行中的被取消（6.9.3），依赖它的分析随之不再被要。失败的步骤和用户手动取消的步骤（`jobs$stopped_keys`）不会被再次提前要，直到配方给了它们另一把键；用户手动要（点构建）则不受这个限制。
+
+点构建时，`buildCerebro(cache = <同一个缓存>)` 找到的 `probe`、`ingest`、`expression`、`groupstats`、`analysis:*`、`attach` 全是缓存里已有的，只剩 `assemble` 和 `package` 要跑（构建报告里的 `reused` 逐步可核对）。`buildCerebro()` 与这里用同一套"由探测结果补默认值、由暂存清单固定默认值"的函数（`eng_stage_expression`、`eng_stage_facts`、`eng_stage_resolve`）。
+
 #### 6.6.1 步骤的登记与输入键（E-07，`R/eng_steps*.R`）
 
 每个步骤登记：名字、依赖的步骤、读配方的哪些字段（`fields`，路径相对数据集，`.` 是整个数据集；`except` 扣掉的路径）、版本号、常量参数。**输入键**是这些东西的哈希（`rlang::hash()` 的前 24 个十六进制字符，96 位）：字段的取值（键按字节序排序）、依赖步骤的键、步骤名、版本号、参数、以及从配方之外传入的一个值（`groupstats` 用列内容的哈希）。没有登记的字段改了，任何键都不变。键不含数据集的 `id`，所以两个数据集用同样的源和同样的设置时共用缓存。键的哈希值在 Windows 和 WSL 下相同（测试里钉死了一个值；这个值变了，所有缓存作废，要改的是步骤的版本号）。
