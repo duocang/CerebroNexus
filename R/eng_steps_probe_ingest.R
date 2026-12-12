@@ -9,6 +9,9 @@
 #' @param source A recipe's `d.source`.
 #' @noRd
 eng_source_open <- function(source) {
+  if (identical(source$kind, "object")) {
+    return(eng_source(eng_object_get(source$id)))
+  }
   if (identical(source$kind, "example")) {
     path <- eng_example_path(source$id)
   } else {

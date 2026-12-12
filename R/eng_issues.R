@@ -895,6 +895,9 @@ eng_marker_issues <- function(id, eff, manifest, st) {
 #' @return `list(state, detail)`.
 #' @noRd
 eng_source_state <- function(source, read_before = FALSE) {
+  if (identical(source$kind, "object")) {
+    return(list(state = if (eng_object_exists(source$id)) "ok" else "missing"))
+  }
   if (identical(source$kind, "example")) {
     return(list(state = "ok"))
   }

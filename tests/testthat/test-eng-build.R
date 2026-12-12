@@ -252,35 +252,7 @@ expect_build_matches <- function(path, name, rename = character()) {
     progress = FALSE
   )
   d <- built$datasets[[1L]]
-  expect_true(validateCerebro(d$path, "full")$ok)
-  ds <- cnx_open_dataset(d$path)
-  expect_identical(length(ds$cell_names()), as.integer(ref$n_cells))
-  meta <- ds$meta_table(ds$meta_names())
-  expect_gte(ref_expect_meta(meta, ref, rename = rename, tolerance = 1e-5), 3L)
-  for (p in intersect(names(ref$projections), ds$projection_names())) {
-    ref_expect_projection(
-      ds$projection(p),
-      ref$projections[[p]],
-      tolerance = 1e-4
-    )
-  }
-  lazy <- structure(list(), class = "lazy_expression")
-  dim.lazy_expression <- function(x) {
-    c(length(ds$gene_names()), length(ds$cell_names()))
-  }
-  `[.lazy_expression` <- function(x, i, j) {
-    as.numeric(ds$expression(i, form = "dense"))
-  }
-  registerS3method("dim", "lazy_expression", dim.lazy_expression)
-  registerS3method("[", "lazy_expression", `[.lazy_expression`)
-  ref_expect_expression(lazy, ref, tolerance = 1e-6)
-  # the groups have statistics, so the Groups page can open
-  m <- cnx_read_json(file.path(d$path, "manifest.json"))
-  expect_gt(length(m$groups$columns), 0L)
-  expect_identical(
-    length(m$expression[[1L]]$groupstats),
-    length(m$groups$columns)
-  )
+  ref_expect_cnx(d$path, ref, rename = rename)
   invisible(built)
 }
 

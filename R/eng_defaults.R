@@ -13,6 +13,8 @@
 eng_default_name <- function(source, taken = character()) {
   base <- if (identical(source$kind, "example")) {
     source$id
+  } else if (identical(source$kind, "object")) {
+    "Dataset"
   } else {
     tools::file_path_sans_ext(basename(trimws(source$path)))
   }
