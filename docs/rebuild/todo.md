@@ -526,7 +526,7 @@
   - 产物：`srcts/package.json`、`tsconfig.json`（严格模式）、esbuild 脚本、vitest、eslint（文件行数上限、禁止循环依赖、按规格第 8.2 节限制 `Shiny.`、`fetch(`、`getContext(` 的出现位置）；两个打包入口 `viewer` 和 `builder`，共用模块拆成共享块；CI 里构建并核对 `inst/web/dist/` 与提交的一致
   - 验收：空项目构建通过；故意违反每条规则时 eslint 报错
 
-- [ ] **W-02 协议类型与解码**（M）
+- [x] **W-02 协议类型与解码**（M） `f79046bc2` — 类型由 manifest.schema.json 生成并核对；65 个数组、9 个 packed、8 个文本、3 个 JSON、160 个基因记录与 R 端 expected.json 逐值一致（20 个协议测试）
   - 规格：第 4、9 节
   - 依赖：W-01、F-22、F-23
   - 产物：`srcts/src/protocol/`：由 JSON Schema 生成的清单类型；类型化数组的解码；gzip 解压；差分还原；表达块里取一个基因
