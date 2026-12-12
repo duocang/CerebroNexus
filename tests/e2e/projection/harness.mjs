@@ -165,8 +165,24 @@ export async function choose(page, label, option) {
   await page.locator("[role=option]", { hasText: option }).first().click();
 }
 
+/** Opens the Settings drawer (nothing happens if it is open). */
+export async function openSettings(page) {
+  if ((await page.locator(".cnx-drawer[aria-label=Settings]").count()) === 0) await page.locator(".cnx-settings-button").click();
+  await page.locator(".cnx-drawer[aria-label=Settings]").waitFor();
+}
+
+/** Closes it with Escape (nothing happens if it is closed). */
+export async function closeSettings(page) {
+  if ((await page.locator(".cnx-drawer[aria-label=Settings]").count()) > 0) await page.keyboard.press("Escape");
+  await page.locator(".cnx-drawer[aria-label=Settings]").waitFor({ state: "detached" });
+}
+
+/** Sets a slider of the Settings drawer; the drawer is closed again if it was closed. */
 export async function setSlider(page, label, value) {
+  const was = (await page.locator(".cnx-drawer[aria-label=Settings]").count()) > 0;
+  await openSettings(page);
   await page.locator(".cnx-slider", { has: page.locator("label", { hasText: label }) }).locator("input").fill(String(value));
+  if (!was) await closeSettings(page);
 }
 
 export async function canvasBox(page) {

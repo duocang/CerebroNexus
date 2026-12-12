@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
-import { drag, openPage, ROOT, settled, startAppOn, startBrowser, useTool } from "./harness.mjs";
+import { drag, openPage, openSettings, closeSettings, ROOT, settled, startAppOn, startBrowser, useTool } from "./harness.mjs";
 
 const folder = process.env.CNX_E2E_CNX;
 if (folder === undefined) throw new Error("set CNX_E2E_CNX to the folder with the .cnx data sets");
@@ -89,11 +89,13 @@ for (const name of names) {
         const meta = m.meta.find((c) => c.name === col);
         if (meta?.levels !== undefined) {
           const [level, want] = Object.entries(refCol.levels.counts).sort((x, y) => y[1] - x[1])[0];
+          await openSettings(page);
           await page.locator(".cnx-select", { has: page.locator(".cnx-label", { hasText: "Add a filter" }) }).locator("button").click();
           await page.locator("[role=option]").filter({ hasText: new RegExp(`^${col.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\s|$)`) }).first().click();
           const row = page.locator(`.cnx-filter[data-column="${col}"]`);
           await row.locator("button", { hasText: "None" }).click();
           await row.locator(".cnx-check").filter({ hasText: new RegExp(`^\\s*${level.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`) }).locator("input").check();
+          await closeSettings(page);
           await settled(page, 500);
           const shown = await page.evaluate(() => window.__cnxProbe.statusLine());
           assert.equal(shown.shown, want, `cells left by the filter on ${col} = ${level}`);
