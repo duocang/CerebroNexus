@@ -74,6 +74,11 @@ export class Dataset {
     );
   }
 
+  /** A plain array file at an absolute address, such as a derived value R made (spec 9.3). */
+  file(url: string, dtype: Dtype): Promise<TypedArray> {
+    return this.store.get({ kind: "array", url, dtype, codec: "none" }, { signal: this.signal });
+  }
+
   text(res: ResourceRef): Promise<string[]> {
     return this.store.get({ kind: "text", url: this.url(res), codec: res.codec }, { signal: this.signal });
   }

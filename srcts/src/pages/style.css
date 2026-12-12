@@ -64,6 +64,7 @@
   --cnx-swatch-size: 20px;
   --cnx-range-input: 96px;
   --cnx-cellcard-width: 240px;
+  --cnx-ramp-width: 96px;
   --cnx-row-height: 24px;
   --cnx-list-max: 240px;
   --cnx-dialog-width: 360px;
@@ -245,3 +246,20 @@ input[type="range"] { accent-color: var(--cnx-color-accent); }
 .cnx-muted { color: var(--cnx-color-muted); }
 .cnx-colours { display: flex; flex-direction: column; gap: var(--cnx-space-2); }
 .cnx-colour-levels { display: flex; flex-direction: column; gap: var(--cnx-space-2); margin-bottom: var(--cnx-space-2); }
+.cnx-geneselector { display: flex; flex-direction: column; gap: var(--cnx-space-1); max-width: var(--cnx-dialog-width); }
+.cnx-gene-entry { display: flex; gap: var(--cnx-space-1); }
+.cnx-gene-entry input { flex: 1; min-width: 0; }
+.cnx-chosen { display: flex; flex-wrap: wrap; gap: var(--cnx-space-1); list-style: none; margin: 0; padding: 0; }
+.cnx-chosen li { display: inline-flex; align-items: center; gap: var(--cnx-space-0); border: var(--cnx-line-width) solid var(--cnx-color-border); border-radius: var(--cnx-radius); padding: 0 var(--cnx-space-1); background: var(--cnx-color-accent-soft); }
+.cnx-chosen button { border: 0; background: none; padding: 0 var(--cnx-space-0); }
+.cnx-gene-list { position: relative; overflow-y: auto; margin: 0; padding: 0; list-style: none; border: var(--cnx-line-width) solid var(--cnx-color-border-soft); border-radius: var(--cnx-radius); }
+.cnx-gene-room { position: absolute; top: 0; left: 0; width: 0; visibility: hidden; }
+.cnx-gene { padding: 0 var(--cnx-space-2); line-height: var(--cnx-row-height); cursor: pointer; box-sizing: border-box; }
+.cnx-gene:hover { background: var(--cnx-color-accent-soft); }
+.cnx-gene.cnx-picked { font-weight: var(--cnx-font-weight-strong); }
+.cnx-modes { display: flex; flex-wrap: wrap; gap: var(--cnx-space-2) var(--cnx-space-4); align-items: end; }
+.cnx-rgb { display: flex; flex-wrap: wrap; gap: var(--cnx-space-2); align-items: end; }
+.cnx-channel { display: flex; flex-direction: column; font-size: var(--cnx-font-size-small); }
+.cnx-panel-label { position: absolute; z-index: var(--cnx-layer-float); background: var(--cnx-color-float); padding: var(--cnx-space-0) var(--cnx-space-1); border-radius: var(--cnx-radius); font-size: var(--cnx-font-size-small); pointer-events: none; display: flex; flex-direction: column; gap: var(--cnx-space-0); }
+.cnx-colorbar { display: flex; align-items: center; gap: var(--cnx-space-1); }
+.cnx-ramp { display: inline-block; width: var(--cnx-ramp-width); height: var(--cnx-space-2); }

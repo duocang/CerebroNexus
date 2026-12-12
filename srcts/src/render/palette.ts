@@ -54,3 +54,13 @@ export function rampBytes(stops: readonly string[], n = 256): Uint8Array {
   }
   return out;
 }
+
+/** The colour a value gets on a ramp between `min` and `max`, as `#rrggbb`: what the renderer draws, in the form a test can compare. */
+export function rampColor(ramp: RampName | readonly string[], value: number, min: number, max: number): string {
+  const stops = typeof ramp === "string" ? RAMPS[ramp] : ramp;
+  const bytes = rampBytes(stops);
+  const t = max > min ? Math.min(1, Math.max(0, (value - min) / (max - min))) : 0;
+  const i = Math.round(t * 255) * 4;
+  const hex = (b: number): string => b.toString(16).padStart(2, "0");
+  return `#${hex(bytes[i] as number)}${hex(bytes[i + 1] as number)}${hex(bytes[i + 2] as number)}`;
+}

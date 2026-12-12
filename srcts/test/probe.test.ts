@@ -38,6 +38,9 @@ function source(): { src: ProbeSource; state: { rows: number[]; panels: ProbePan
       coords: (_panel, rows) => rows.map((r) => [r, r * 2]),
       drawnRows: () => [0, 1, 2],
       summary: () => ({ total: 3, composition: [{ level: "T", count: 3 }] }),
+      colorOf: (_panel, rows) => rows.map(() => "#e41a1c"),
+      drawOrder: () => [0, 1, 2],
+      controls: () => ({ projection: "umap" }),
     },
   };
 }
@@ -54,7 +57,7 @@ describe("the probe", () => {
     const target = {};
     const p = installProbe(src, target);
     expect((target as { __cnxProbe: unknown }).__cnxProbe).toBe(p);
-    expect(Object.keys(p).sort()).toEqual(["card", "coords", "drawnRows", "errors", "filters", "fingerprint", "gpu", "lastExport", "legend", "page", "panels", "requests", "selectedRows", "selection", "statusLine", "summary", "table", "tableCells", "version"]);
+    expect(Object.keys(p).sort()).toEqual(["card", "colorOf", "controls", "coords", "drawOrder", "drawnRows", "errors", "filters", "fingerprint", "gpu", "lastExport", "legend", "page", "panels", "requests", "selectedRows", "selection", "statusLine", "summary", "table", "tableCells", "version"]);
     expect(p.fingerprint()).toBe("f3a9c1d27b");
     expect(p.panels()).toEqual([PANEL]);
     expect(p.page()).toBe("projection");

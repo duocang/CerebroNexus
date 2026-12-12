@@ -27,7 +27,8 @@ export class RequestLog {
   }
 }
 
-export type ProbeColorBy = { kind: "category" | "number" | "gene" | "rgb" | "none"; column?: string };
+/** What a panel is coloured by; `genes` are the genes of an expression colouring (one, or the several averaged, or the three channels in the order R, G, B). */
+export type ProbeColorBy = { kind: "category" | "number" | "gene" | "rgb" | "none"; column?: string; genes?: string[] };
 
 export interface ProbePanel {
   index: number;
@@ -48,6 +49,10 @@ export interface ProbePanel {
   /** Times the panel was drawn; only grows. */
   drawCount: number;
   colorBy: ProbeColorBy;
+  /** What the panel is named, for a panel that is one of several (the gene or the channel). */
+  label?: string;
+  /** The ramp and the range of a continuous colouring. */
+  color?: { ramp: string; range: [number, number] };
   /** The part of the data the panel shows; a 3D panel has `rot` (yaw, pitch in degrees). */
   camera: { x0: number; x1: number; y0: number; y1: number; rot?: [number, number] };
 }
@@ -147,6 +152,12 @@ export interface PageReport {
   lastExport(): ProbeExport | null;
   table(): ProbeTable;
   tableCells(rows: readonly number[]): string[][];
+  /** The colour (`#rrggbb`) the panel draws for each of these rows. */
+  colorOf(panel: number, rows: readonly number[]): string[];
+  /** The first `k` rows of the order the panel draws its points in. */
+  drawOrder(panel: number, k: number): number[];
+  /** The values of the controls of the page. */
+  controls(): Record<string, unknown>;
 }
 
 /** What the page tells the probe; the probe asks again at every call. */
@@ -172,6 +183,9 @@ export interface ProbeSource {
   lastExport?(): ProbeExport | null;
   table?(): ProbeTable;
   tableCells?(rows: readonly number[]): string[][];
+  colorOf?(panel: number, rows: readonly number[]): string[];
+  drawOrder?(panel: number, k: number): number[];
+  controls?(): Record<string, unknown>;
 }
 
 export interface Probe {
@@ -193,6 +207,9 @@ export interface Probe {
   card(): ProbeCard;
   lastExport(): ProbeExport | null;
   table(): ProbeTable;
+  colorOf(panel: number, rows: readonly number[]): string[];
+  drawOrder(panel: number, k: number): number[];
+  controls(): Record<string, unknown>;
   /** The text of the cells of these rows of the table, a list of the chosen columns each. */
   tableCells(rows: readonly number[]): string[][];
 }
@@ -222,6 +239,9 @@ export function installProbe(source: ProbeSource, target: object = globalThis): 
     lastExport: () => copy(source.lastExport?.() ?? null),
     table: () => copy(source.table?.() ?? { open: false, nRows: 0, columns: [], loading: false, error: null }),
     tableCells: (rows: readonly number[]) => copy(source.tableCells?.(rows) ?? []),
+    colorOf: (panel: number, rows: readonly number[]) => copy(source.colorOf?.(panel, rows) ?? []),
+    drawOrder: (panel: number, k: number) => [...(source.drawOrder?.(panel, k) ?? [])],
+    controls: () => copy(source.controls?.() ?? {}),
   });
   Object.defineProperty(target, "__cnxProbe", { value: probe, writable: false, configurable: false, enumerable: true });
   return probe;
