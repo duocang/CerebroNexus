@@ -627,7 +627,7 @@
   - 产物：`R/vapp_template_{ui,server,compute}.R`；把 `cnx_view` 解成 `dataset`、`selection`、`palette` 三个 reactive；选区的解码
   - 验收：模板模块有 `testServer` 测试；两种选区编码解出的行号正确
 
-- [ ] **V-05 外壳界面**（L）
+- [x] **V-05 外壳界面**（L） `d960b2eb9` — 外壳在 srcts/src/pages/shell/（侧栏、页面表、数据集切换、地址同步、Load data 接 R 的 fileInput）；真实 Chrome 里点过：页面表、地址、上传 .cnx.tar 换掉菜单。偏好、颜色管理、Data info 等页面内容未做
   - 依赖：V-02、W-11、S-05
   - 产物：侧栏、页面切换、数据集切换、Load data 页（接受 `.cnx.tar` 上传）、按清单的 `pages` 显示或隐藏页面
   - 验收：切换数据集不刷新页面；`pages` 里没有的页面不出现
