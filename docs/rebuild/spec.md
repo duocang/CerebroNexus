@@ -888,6 +888,50 @@ cnxAssemble(path, fragments,
 | 源文件变了 | 全部 |
 | 什么都没改再点一次构建 | 无（指纹相同，直接复用上次的数据集目录） |
 
+#### 6.6.1 步骤的登记与输入键（E-07，`R/eng_steps*.R`）
+
+每个步骤登记：名字、依赖的步骤、读配方的哪些字段（`fields`，路径相对数据集，`.` 是整个数据集；`except` 扣掉的路径）、版本号、常量参数。**输入键**是这些东西的哈希（`rlang::hash()` 的前 24 个十六进制字符，96 位）：字段的取值（键按字节序排序）、依赖步骤的键、步骤名、版本号、参数、以及从配方之外传入的一个值（`groupstats` 用列内容的哈希）。没有登记的字段改了，任何键都不变。键不含数据集的 `id`，所以两个数据集用同样的源和同样的设置时共用缓存。键的哈希值在 Windows 和 WSL 下相同（测试里钉死了一个值；这个值变了，所有缓存作废，要改的是步骤的版本号）。
+
+计划 `eng_plan(recipe, steps, inputs)`：每个数据集按登记的顺序生成步骤，名字是 `<数据集>/<步骤>`（`d01/expression`），`package` 是整个配方的一步。有的步骤只在配方要求时才有（`attach` 要有附加输入，`analysis:*` 要勾选，`analysis:pathways` 还要有 marker）；`groupstats:<列>` 每个传入的列一步。`eng_run(plan, cache, targets, progress)` 在当前进程里按依赖顺序运行：键已在缓存里的步骤不运行；结果写进 `<缓存>/res/<键>.tmp-<进程号>`，写好 `step.json`（步骤、版本、键、依赖的键）后改名，所以结果要么完整要么没有；没有 `step.json` 的目录当作没做过。步骤失败时抛 `eng_step_failed`（带步骤名和键），不留半成品，之前完成的步骤保留。登记了但还没写的步骤抛 `eng_step_unimplemented`。
+
+各步骤读的字段（路径相对数据集；`assemble` 是整个数据集去掉 `acknowledged`，`package` 是配方的 `output` 去掉 `output.dir`）：
+
+| 步骤 | 依赖 | 读的字段 | 常量 |
+|---|---|---|---|
+| `probe` | — | `source` | — |
+| `ingest` | — | `source` | 适配器版本 `ENG_ADAPTER_VERSION` |
+| `expression` | — | `source`、`expression.assay`、`expression.layer` | 块大小、CNX 版本 |
+| `groupstats:<列>` | `expression` | —（列内容的哈希由外部传入） | — |
+| `analysis:percent_mt_ribo` | `expression` | `organism`、`expression.nomenclature` | — |
+| `analysis:most_expressed` | `expression` | `meta.main_group` | — |
+| `analysis:markers` | `expression` | `analyses.markers`、`meta.groups`、`organism` | — |
+| `analysis:pathways` | `analysis:markers` | `analyses.pathways`、`organism` | — |
+| `attach` | — | `attachments` | — |
+| `assemble` | 本数据集除 `probe` 外的全部步骤 | `.`（去掉 `acknowledged`） | — |
+| `package` | 各数据集的 `assemble` | `output`（去掉 `output.dir`） | — |
+
+改配方的一个字段，键变化的步骤（**改的字段不在任何步骤的 `fields` 里，就只有 `assemble` 和 `package` 变**；表里每一行在 `test-eng-steps.R` 里有对应的测试，每个变化的步骤之外的键都断言不变）：
+
+| 改的字段 | 键变化的步骤 |
+|---|---|
+| 数据集 `name`、`meta.rename`、`meta.colors`、`meta.palette`、`meta.exclude`、`projections.*`、`trajectories.*`、`content.*`、`spatial.*`、`appearance.*` | `assemble`、`package` |
+| `meta.main_group` | `analysis:most_expressed`、`assemble`、`package` |
+| `meta.groups` | `analysis:markers`、`analysis:pathways`、`assemble`、`package` |
+| `organism` | `analysis:percent_mt_ribo`、`analysis:markers`、`analysis:pathways`、`assemble`、`package` |
+| `expression.nomenclature` | `analysis:percent_mt_ribo`、`assemble`、`package` |
+| `expression.assay`、`expression.layer` | `expression`、`groupstats:*`、全部 `analysis:*`、`assemble`、`package` |
+| `analyses.percent_mt_ribo`、`analyses.most_expressed` | 该分析（出现或消失）、`assemble`、`package` |
+| `analyses.markers` | `analysis:markers`、`analysis:pathways`、`assemble`、`package` |
+| `analyses.pathways` | `analysis:pathways`、`assemble`、`package` |
+| `attachments.*` | `attach`、`assemble`、`package` |
+| `source`（身份、路径、格式） | `probe`、`ingest`、`expression`、`groupstats:*`、全部 `analysis:*`、`assemble`、`package`；**不含 `attach`** |
+| 分组列的内容（外部传入的哈希） | 该列的 `groupstats:<列>`、`assemble`、`package` |
+| 新增一个分组列 | 新增一步 `groupstats:<列>`；`expression` 的键不变 |
+| `output.*`（除 `output.dir`） | `package` |
+| 配方的 `name`、`output.dir`、数据集的 `acknowledged` | 无 |
+
+关于缺省：步骤读的字段，用户没填而由引擎推断的（assay、layer、主分组），键里要放**实际用的值**，所以调用 `eng_plan()` 的是填好默认值的配方（E-14）；用户之后显式填成同一个值，键会变，多算一次，不算错。
+
 ### 6.7 发布与 App 的布局
 
 `createShinyApp()` 和 Builder 的"生成 App"产物相同：

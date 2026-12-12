@@ -1,0 +1,92 @@
+# The steps of the build engine and what each one reads (spec 6.6).
+#
+# The order matters: a step comes after the steps it needs. `run` is filled in
+# by the task that writes the step (E-08 and on); a declared step that is not
+# written yet stops the executor with `eng_step_unimplemented`.
+#
+# The paths are in the data set's recipe. A step that reads a field the user
+# may leave to the default (the assay, the layer, the main group) is given the
+# recipe with the engine's inferred defaults filled in (E-14), so the key holds
+# what the step really used.
+
+# Raised when a source adapter changes what it extracts. Every `ingest` key
+# changes with it.
+ENG_ADAPTER_VERSION <- 1L
+
+eng_steps <- function() {
+  list(
+    eng_step("probe", fields = "source"),
+    eng_step(
+      "ingest",
+      fields = "source",
+      params = function() list(adapter = ENG_ADAPTER_VERSION)
+    ),
+    eng_step(
+      "expression",
+      fields = c("source", "expression.assay", "expression.layer"),
+      params = function() {
+        list(chunk_bytes = cnx_chunk_bytes(), cnx_version = CNX_VERSION)
+      }
+    ),
+    eng_step(
+      "groupstats",
+      deps = "expression",
+      each = function(dataset, inputs) {
+        keys <- grep("^groupstats:", names(inputs), value = TRUE)
+        sort(sub("^groupstats:", "", keys), method = "radix")
+      },
+      input = TRUE
+    ),
+    eng_step(
+      "analysis:percent_mt_ribo",
+      deps = "expression",
+      fields = c("organism", "expression.nomenclature"),
+      when = function(dataset, inputs) isTRUE(dataset$analyses$percent_mt_ribo)
+    ),
+    eng_step(
+      "analysis:most_expressed",
+      deps = "expression",
+      fields = "meta.main_group",
+      when = function(dataset, inputs) isTRUE(dataset$analyses$most_expressed)
+    ),
+    eng_step(
+      "analysis:markers",
+      deps = "expression",
+      fields = c("analyses.markers", "meta.groups", "organism"),
+      when = function(dataset, inputs) {
+        !is.null(dataset$analyses$markers) &&
+          !identical(dataset$analyses$markers$mode, "none")
+      }
+    ),
+    eng_step(
+      "analysis:pathways",
+      deps = "analysis:markers",
+      fields = c("analyses.pathways", "organism"),
+      when = function(dataset, inputs) {
+        isTRUE(dataset$analyses$pathways) &&
+          !is.null(dataset$analyses$markers) &&
+          !identical(dataset$analyses$markers$mode, "none")
+      }
+    ),
+    eng_step(
+      "attach",
+      fields = "attachments",
+      when = function(dataset, inputs) length(unlist(dataset$attachments)) > 0L
+    ),
+    eng_step(
+      "assemble",
+      fields = ".",
+      except = "acknowledged",
+      deps = function(present) {
+        setdiff(present, c("probe"))
+      }
+    ),
+    eng_step(
+      "package",
+      scope = "recipe",
+      fields = "output",
+      except = "output.dir",
+      deps = "assemble"
+    )
+  )
+}
