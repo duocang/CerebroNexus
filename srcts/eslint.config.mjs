@@ -97,6 +97,7 @@ export default tseslint.config(
       "import-x/no-cycle": ["error", { maxDepth: Infinity }],
       "@typescript-eslint/consistent-type-imports": "error",
       "@typescript-eslint/no-explicit-any": "error",
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
       "no-restricted-syntax": ["error", ...restricted()],
     },
   },
