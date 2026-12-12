@@ -1347,6 +1347,17 @@ Project 是一个目录：
 - **配方的归属**：权威副本在服务器（它要落盘，要驱动任务）。浏览器的每次编辑是一条"修改"消息（哪个字段改成什么），服务器应用后把新配方的版本号和问题列表发回。浏览器不自己维护第二份队列或活动状态；按钮是否可用由服务器发回的问题列表和任务状态直接决定。
 - Builder 的自定义消息只有四种：`bld_edit`（浏览器→服务器，一条修改）、`bld_state`（服务器→浏览器，配方版本、问题列表、各数据集状态）、`bld_jobs`（服务器→浏览器，任务进度，去抖）、`bld_action`（浏览器→服务器，添加文件、构建、取消、打开 App 等动作）。暂存数据集的数组走 HTTP 静态文件，与 Viewer 相同。
 
+#### 6.12.1 消息的形状（B-02、B-03 定稿）
+
+- **工作区是每个 Builder 进程一个，不是每个会话一个**：服务器持有配方、版本号和各数据集源文件的状态。页面刷新或另开一页得到同一份。所以"刷新后恢复到同一状态"不需要浏览器保存任何东西。
+- **浏览器→服务器**的两种消息各占一个输入，值是 **JSON 文本**（不让 Shiny 决定数组和 `null` 变成什么 R 值）：
+  - `bld_edit`：`{"rid": n, "path": ["datasets", "d01", "name"], "value": "PBMC"}`。`path` 的规则同 `eng_recipe_edit()`（数据集用 `id` 寻址，数组整体替换），`value: null` 删除该键；没有 `value` 键是错。`rid` 是浏览器给这条消息的编号，只用来认出答复，不是新旧判断。
+  - `bld_action`：`{"rid": n, "action": "<名字>", …}`。动作登记在工作区的 `actions` 里；没有的名字被拒绝。已有：`sync`（页面刚打开或重连，要一份当前状态）、`recheck_sources`（重新看源文件）。B-05 起的动作（添加文件、构建、取消…）登记在同一处。
+- **服务器→浏览器**：
+  - `bld_state`：`{version, recipe, issues, datasets, build, reply?}`。`version` 是配方被改动的次数（没有改变的修改不算）；`recipe` 是 `recipe.json` 那份 JSON 文本；`issues` 是问题列表，每项 `{code, level, dataset, field, message, fact, acknowledged}`（`level` 为 `blocking` 或 `warning`，输出级的问题 `dataset` 为 `null`）；`datasets` 是 `[{id, name, status, detail}]`，`status` 取九种之一：`queued`、`probing`、`ingesting`、`configurable`、`ready`、`blocked`、`failed`、`changed`、`relink`；`build` 是 `{enabled, blocking, warnings, running}`，**构建按钮只看 `enabled`**，它为真当且仅当没有阻塞问题且没有构建在跑（BC-06）。`reply` 只在发给提出请求的那一页的那一条里：`{rid, ok, error}`；被拒绝的修改只发给提出它的页，状态不变，其余的页不收到任何东西。
+  - `bld_jobs`：`{jobs: [{id, step, dataset, state, cached, progress, phase, error}]}`，`progress` 是 0 到 1 或 `null`。B-06 加去抖；之前只在 `sync` 时发。
+- 数据集状态由服务器按"问题列表加任务"算（`bapp_dataset_status()`），先后顺序：任务失败或被取消 → `failed`；源文件挪走了 → `relink`；源文件本身有阻塞问题 → `blocked`；`ingest` 未完成时按正在跑的步骤 `probing` / `ingesting`，其余 `queued`（没有任务也是 `queued`）；之后源文件有未确认的变化 → `changed`；有阻塞问题 → `blocked`；`expression` 未完成 → `configurable`；否则 `ready`。
+
 ### 6.13 信任模型
 
 现有实现里有大量"父进程不信任子进程、再算一遍"的校验，但没有成文的威胁模型。新设计明确如下：

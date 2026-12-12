@@ -1,0 +1,214 @@
+# What the Builder tells the page (spec 6.11, 6.12): the state of the workspace
+# as plain lists. Everything here is a pure function of the recipe, the
+# problems and the tasks; nothing sends anything (that is `bapp_sync.R`).
+
+# The states a data set shows in the data set bar (spec 6.11), in the order the
+# page lists them: the three that wait or read, the two that can be configured,
+# and the four that need the user.
+BAPP_STATUSES <- c(
+  "queued",
+  "probing",
+  "ingesting",
+  "configurable",
+  "ready",
+  "blocked",
+  "failed",
+  "changed",
+  "relink"
+)
+
+# The steps that make a data set usable: its state follows them.
+BAPP_PIPELINE <- c("probe", "ingest", "expression")
+
+# Problems of the source file itself: while one stands the data set is not read.
+BAPP_SOURCE_CODES <- c("BI-S01", "BI-S02", "BI-S03", "BI-S04", "BI-S05")
+
+#' No tasks: the shape `eng_jobs_status()` gives, with no rows
+#' @noRd
+bapp_tasks_empty <- function() {
+  data.frame(
+    key = character(),
+    id = character(),
+    step = character(),
+    dataset = character(),
+    state = character(),
+    done = numeric(),
+    total = numeric(),
+    phase = character(),
+    reused = logical(),
+    error = character(),
+    stringsAsFactors = FALSE
+  )
+}
+
+# NA is JSON null.
+bapp_null <- function(x) {
+  if (length(x) == 1L && is.na(x)) NULL else x
+}
+
+#' The problems as a list of lists, one each
+#'
+#' The level is `blocking` or `warning`, as `eng_issues()` gives it. A problem
+#' of the output and not of one data set has no `dataset`.
+#' @noRd
+bapp_issue_rows <- function(issues) {
+  unname(lapply(seq_len(nrow(issues)), function(i) {
+    list(
+      code = issues$code[[i]],
+      level = issues$level[[i]],
+      dataset = bapp_null(issues$dataset[[i]]),
+      field = issues$field[[i]],
+      message = issues$message[[i]],
+      fact = issues$fact[[i]],
+      acknowledged = isTRUE(issues$acknowledged[[i]])
+    )
+  }))
+}
+
+# The state of one step of a data set, `NA` when there is no such task.
+bapp_step_state <- function(mine, step) {
+  state <- mine$state[mine$step == step]
+  if (length(state)) state[[length(state)]] else NA_character_
+}
+
+#' The status of a data set, and what to say about it
+#'
+#' From the problems of the recipe and the tasks of the queue; both are looked
+#' at again whenever either changes, so nothing is remembered between calls.
+#' The order decides which of several true things is shown: an error, a source
+#' that cannot be read, the step that is running or waiting, a source that has
+#' changed, a problem that blocks the build, and last how far the data set is
+#' (configurable while the expression is still being written, then ready).
+#' A data set that has no task yet is queued.
+#' @return `list(status, detail)`; `detail` is text for the page or `NULL`.
+#' @noRd
+bapp_dataset_status <- function(id, issues, tasks) {
+  mine_issues <- issues[issues$dataset %in% id, , drop = FALSE]
+  blocking <- mine_issues[mine_issues$level == "blocking", , drop = FALSE]
+  mine <- tasks[tasks$dataset %in% id, , drop = FALSE]
+  say <- function(status, detail = NULL) list(status = status, detail = detail)
+
+  failed <- mine[mine$state == "failed", , drop = FALSE]
+  if (nrow(failed)) {
+    text <- failed$error[!is.na(failed$error) & nzchar(failed$error)]
+    return(say(
+      "failed",
+      if (length(text)) text[[1L]] else sprintf("%s failed", failed$step[[1L]])
+    ))
+  }
+  pipeline <- mine[mine$step %in% BAPP_PIPELINE, , drop = FALSE]
+  if (any(pipeline$state == "cancelled")) {
+    return(say(
+      "failed",
+      sprintf(
+        "%s was cancelled",
+        pipeline$step[
+          pipeline$state == "cancelled"
+        ][[1L]]
+      )
+    ))
+  }
+  if ("BI-S07" %in% blocking$code) {
+    return(say("relink", blocking$message[blocking$code == "BI-S07"][[1L]]))
+  }
+  at_source <- blocking$code %in% c(BAPP_SOURCE_CODES, "BI-S10")
+  if (any(at_source)) {
+    return(say("blocked", blocking$message[at_source][[1L]]))
+  }
+
+  ingest <- bapp_step_state(pipeline, "ingest")
+  if (!identical(ingest, "done")) {
+    if (identical(bapp_step_state(pipeline, "probe"), "running")) {
+      return(say("probing"))
+    }
+    if (identical(ingest, "running")) {
+      return(say("ingesting"))
+    }
+    return(say("queued"))
+  }
+  changed <- mine_issues[
+    mine_issues$code == "BI-S06" & !mine_issues$acknowledged,
+    ,
+    drop = FALSE
+  ]
+  if (nrow(changed)) {
+    return(say("changed", changed$message[[1L]]))
+  }
+  if (nrow(blocking)) {
+    return(say("blocked", blocking$message[[1L]]))
+  }
+  if (identical(bapp_step_state(pipeline, "expression"), "done")) {
+    say("ready")
+  } else {
+    say("configurable")
+  }
+}
+
+#' What the build button may do
+#'
+#' It is offered when no problem blocks the build and no build is running
+#' (BC-06). `warnings` are the warnings the user has not acknowledged.
+#' @noRd
+bapp_build_state <- function(issues, running = FALSE) {
+  blocking <- sum(issues$level == "blocking")
+  list(
+    enabled = blocking == 0L && !isTRUE(running),
+    blocking = blocking,
+    warnings = sum(issues$level == "warning" & !issues$acknowledged),
+    running = isTRUE(running)
+  )
+}
+
+#' The `bld_state` message
+#'
+#' `recipe` is the recipe as the JSON text that goes to `recipe.json`, so the
+#' page and the file cannot differ; `version` counts the changes made to it.
+#' @noRd
+bapp_state_message <- function(
+  recipe,
+  version,
+  issues,
+  tasks = bapp_tasks_empty(),
+  running = FALSE
+) {
+  datasets <- unname(lapply(recipe$datasets, function(d) {
+    s <- bapp_dataset_status(d$id, issues, tasks)
+    list(id = d$id, name = d$name, status = s$status, detail = s$detail)
+  }))
+  list(
+    version = version,
+    recipe = eng_recipe_json(recipe),
+    issues = bapp_issue_rows(issues),
+    datasets = datasets,
+    build = bapp_build_state(issues, running)
+  )
+}
+
+#' The `bld_jobs` message: the tasks and how far they are
+#'
+#' `progress` is the share done, `NULL` while a task has not said.
+#' @noRd
+bapp_jobs_message <- function(tasks) {
+  list(
+    jobs = unname(lapply(seq_len(nrow(tasks)), function(i) {
+      done <- tasks$done[[i]]
+      total <- tasks$total[[i]]
+      list(
+        id = tasks$key[[i]],
+        step = tasks$step[[i]],
+        dataset = bapp_null(tasks$dataset[[i]]),
+        state = tasks$state[[i]],
+        cached = isTRUE(tasks$reused[[i]]),
+        progress = if (is.na(done) || is.na(total) || total <= 0) {
+          NULL
+        } else {
+          min(1, done / total)
+        },
+        phase = bapp_null(tasks$phase[[i]]),
+        error = if (!is.na(tasks$error[[i]]) && nzchar(tasks$error[[i]])) {
+          tasks$error[[i]]
+        }
+      )
+    }))
+  )
+}

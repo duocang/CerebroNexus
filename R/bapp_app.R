@@ -284,12 +284,13 @@ bapp_session_allowed <- function(session, access_key) {
   bapp_access_allowed(shiny::isolate(session$clientData$url_search), access_key)
 }
 
-bapp_server <- function(access_key) {
+bapp_server <- function(access_key, ws) {
   function(input, output, session) {
     if (!bapp_session_allowed(session, access_key)) {
       session$close()
       return(invisible(NULL))
     }
+    bapp_sync_session(ws, input, session)
     invisible(NULL)
   }
 }
@@ -298,12 +299,14 @@ bapp_server <- function(access_key) {
 #'
 #' @param access_key The key of this run (`bapp_access_key()`).
 #' @param scratch The folder of this run, removed when the app stops.
+#' @param ws The workspace (`bapp_workspace()`); an empty one by default.
 #' @noRd
 bapp_app_object <- function(
   access_key,
   scratch = NULL,
   host = "127.0.0.1",
-  port = NULL
+  port = NULL,
+  ws = bapp_workspace(scratch = scratch)
 ) {
   if (!bapp_valid_access_key(access_key)) {
     stop("the Builder needs an access key", call. = FALSE)
@@ -311,7 +314,7 @@ bapp_app_object <- function(
   web <- bapp_web_dir()
   shiny::shinyApp(
     ui = bapp_ui(access_key),
-    server = bapp_server(access_key),
+    server = bapp_server(access_key, ws),
     onStart = function() {
       shiny::addResourcePath("cnx-web", web)
       shiny::onStop(function() {
@@ -330,6 +333,8 @@ bapp_address <- function(url, access_key) {
 
 #' Start the Builder (for development)
 #'
+#' @param recipe `NULL` to start from nothing, or a recipe (a list or the path
+#'   of a recipe file).
 #' @param host Where to listen. Anything but this machine's own address gives
 #'   a warning: other machines could then reach the Builder.
 #' @param port A free one by default.
@@ -337,6 +342,7 @@ bapp_address <- function(url, access_key) {
 #'   address is printed either way.
 #' @noRd
 bapp_launch <- function(
+  recipe = NULL,
   host = "127.0.0.1",
   port = NULL,
   launch.browser = interactive(),
@@ -358,7 +364,8 @@ bapp_launch <- function(
   access_key <- bapp_access_key()
   scratch <- bapp_scratch_create(scratch_root)
   on.exit(bapp_scratch_remove(scratch), add = TRUE)
-  app <- bapp_app_object(access_key, scratch, host = host, port = port)
+  ws <- bapp_workspace(recipe, scratch)
+  app <- bapp_app_object(access_key, scratch, host, port, ws)
   shiny::runApp(
     app,
     host = host,
