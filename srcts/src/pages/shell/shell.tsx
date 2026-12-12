@@ -5,7 +5,8 @@ import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Bridge, PageReport } from "@cnx/bridge";
 import type { Dataset } from "@cnx/dataset";
-import { Select } from "@cnx/ui";
+import { applyTheme, Select, THEME_EVENT } from "@cnx/ui";
+import type { ThemeMode } from "@cnx/ui";
 import type { Shell } from "./state";
 
 export interface PageProps {
@@ -47,6 +48,22 @@ function UploadHost({ slot }: { slot: HTMLElement }) {
     };
   }, [slot]);
   return <div ref={host} class="cnx-upload" />;
+}
+
+const NEXT_THEME: Readonly<Record<ThemeMode, ThemeMode>> = { auto: "light", light: "dark", dark: "auto" };
+
+/** The theme of the page: the system's, or light, or dark (spec 8.8). */
+function ThemeToggle(): VNode {
+  const [mode, setMode] = useState<ThemeMode>("auto");
+  useEffect(() => {
+    const media = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
+    return applyTheme(mode, document.documentElement, media, () => document.dispatchEvent(new Event(THEME_EVENT)));
+  }, [mode]);
+  return (
+    <button type="button" class="cnx-theme-toggle" data-mode={mode} onClick={() => setMode(NEXT_THEME[mode])}>
+      Theme: {mode}
+    </button>
+  );
 }
 
 function Placeholder({ label }: { label: string }): VNode {
@@ -136,6 +153,7 @@ export function ShellView({ shell, title, version, components, open, uploadSlot,
             ))}
           </ul>
         </nav>
+        <ThemeToggle />
       </Drawer>
       <main id="cnx-main" tabIndex={-1}>
         {notice !== null && (
