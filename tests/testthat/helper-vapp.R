@@ -62,7 +62,7 @@ vapp_test_app_dir <- function(
 
 # Starts the app of `dir` in another R process and returns the address, once it
 # answers. The process is stopped when `envir` ends.
-vapp_test_serve <- function(dir, envir = parent.frame()) {
+vapp_test_serve <- function(dir, envir = parent.frame(), env = character()) {
   testthat::skip_if_not_installed("callr")
   testthat::skip_if_not_installed("curl")
   port <- httpuv::randomPort()
@@ -80,6 +80,7 @@ vapp_test_serve <- function(dir, envir = parent.frame()) {
       )
     },
     args = list(root = root, dir = dir, port = port),
+    env = c(callr::rcmd_safe_env(), env),
     stderr = "2>&1"
   )
   withr::defer(if (proc$is_alive()) proc$kill(), envir = envir)
@@ -113,5 +114,32 @@ vapp_test_get <- function(url) {
     status = res$status_code,
     headers = curl::parse_headers_list(res$headers),
     body = rawToChar(res$content)
+  )
+}
+
+# Login files in `dir` (as the build writes them) and a config that asks for
+# them. Returns the account and the passphrase.
+vapp_test_login <- function(dir) {
+  testthat::skip_if_not_installed("shinymanager")
+  testthat::skip_if_not_installed("openssl")
+  account <- list(username = "ann", password = "a-long-password")
+  eng_login_write(dir, eng_login_accounts(list(account)))
+  config <- cnx_read_json(file.path(dir, "config.json"))
+  config$login <- list(
+    credentials = "auth/credentials.sqlite",
+    passphrase_env = "CEREBRO_AUTH_PASSPHRASE",
+    timeout_minutes = 15
+  )
+  jsonlite::write_json(
+    config,
+    file.path(dir, "config.json"),
+    auto_unbox = TRUE,
+    null = "null",
+    pretty = TRUE
+  )
+  list(
+    user = account$username,
+    password = account$password,
+    passphrase = eng_login_read_env(file.path(dir, "viewer-auth.env"))
   )
 }

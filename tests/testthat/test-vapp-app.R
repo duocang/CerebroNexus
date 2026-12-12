@@ -162,7 +162,8 @@ test_that("the registry opens a data set once and refuses an unknown id", {
 test_that("the shell page holds the mount point, the boot data and the script", {
   dir <- vapp_test_app_dir()
   config <- vapp_read_config(file.path(dir, "config.json"))$config
-  rendered <- htmltools::renderTags(vapp_ui(config)(NULL))
+  service <- vapp_data_service(config, vapp_registry(config))
+  rendered <- htmltools::renderTags(vapp_ui(config, service)(NULL))
   expect_match(rendered$html, 'id="cnx-app"', fixed = TRUE)
   expect_match(rendered$html, "cnx-web/viewer.js", fixed = TRUE)
   expect_match(rendered$head, '"initial_page":"projection"', fixed = TRUE)

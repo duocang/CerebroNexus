@@ -210,5 +210,6 @@ vapp_check_config <- function(config, root) {
     )
   }
   config[["datasets"]] <- datasets
+  config[["root"]] <- root
   config
 }
