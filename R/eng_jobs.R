@@ -1,0 +1,357 @@
+# Worker processes and the queue of tasks (spec 6.9).
+#
+# Two kinds of process only: the one that asks (the interface, or a script) and
+# a few workers that run steps. A task is one step of one data set with its
+# input key; the key is what identifies it. A result is "registered" by being in
+# the cache, so there is nothing else to keep in step with: a result that comes
+# back after the recipe changed lands under its own key and changes nothing for
+# the new recipe.
+#
+# `jobs` is an environment made by `eng_jobs_start()`; everything below takes it
+# first. Nothing here blocks except `eng_jobs_wait()`.
+
+ENG_PRIORITY <- c(background = 1L, wanted = 2L)
+
+#' Start the workers
+#'
+#' @param cache The cache directory the workers write into.
+#' @param workers How many worker processes (they are started at once; they stay
+#'   until `eng_jobs_stop()`).
+#' @param init `NULL` (load the installed package on each worker), or a
+#'   function that makes the engine available on a worker.
+#' @param tries How often a task is run when the worker process ends before it
+#'   finished (a crash, the process killed).
+#' @noRd
+eng_jobs_start <- function(cache, workers = 2L, init = NULL, tries = 2L) {
+  workers <- as.integer(workers)
+  stopifnot(workers >= 1L)
+  profile <- paste0("cerebro-jobs-", Sys.getpid(), "-", eng_jobs_counter())
+  jobs <- new.env(parent = emptyenv())
+  jobs$cache <- cache
+  jobs$workers <- workers
+  jobs$tries <- as.integer(tries)
+  jobs$profile <- profile
+  jobs$tasks <- list()
+  jobs$wanted <- list()
+  jobs$order <- 0L
+  jobs$stopped <- FALSE
+  dir.create(file.path(cache, "res"), recursive = TRUE, showWarnings = FALSE)
+  mirai::daemons(workers, .compute = profile)
+  init <- init %||% eng_jobs_load_package
+  mirai::everywhere(init(), init = init, .compute = profile)
+  jobs
+}
+
+eng_jobs_counter <- local({
+  n <- 0L
+  function() {
+    n <<- n + 1L
+    n
+  }
+})
+
+# What a worker does to be able to run steps from the installed package.
+eng_jobs_load_package <- function() {
+  loadNamespace("CerebroNexus")
+  invisible(NULL)
+}
+
+#' Stop the workers
+#' @noRd
+eng_jobs_stop <- function(jobs) {
+  if (!jobs$stopped) {
+    jobs$stopped <- TRUE
+    mirai::daemons(0, .compute = jobs$profile)
+  }
+  invisible(NULL)
+}
+
+#' Ask for steps of a plan
+#'
+#' Wants the steps `targets` need and everything before them. `owner` is who
+#' asks (one recipe, one button): each call replaces what that owner wanted
+#' before, so a step nobody wants any more is dropped from the queue. A step
+#' that is already running is left to finish, and its result stays in the cache.
+#'
+#' A step already in the cache is done at once; one that is queued or running
+#' for someone else is not started twice, and takes the higher priority of the
+#' two.
+#'
+#' @param priority `"wanted"` (the user waits for it) or `"background"`
+#'   (computed ahead).
+#' @return The keys of the steps wanted, invisibly.
+#' @noRd
+eng_jobs_want <- function(
+  jobs,
+  owner,
+  plan,
+  targets = NULL,
+  priority = "wanted"
+) {
+  priority <- ENG_PRIORITY[[match.arg(priority, names(ENG_PRIORITY))]]
+  ids <- if (is.null(targets)) {
+    names(plan$nodes)
+  } else {
+    eng_plan_needed(plan, targets)
+  }
+  keys <- vapply(ids, function(id) plan$nodes[[id]]$key, "", USE.NAMES = FALSE)
+  for (id in ids) {
+    node <- plan$nodes[[id]]
+    task <- jobs$tasks[[node$key]]
+    if (is.null(task)) {
+      jobs$order <- jobs$order + 1L
+      task <- list(
+        key = node$key,
+        id = id,
+        step = node$name,
+        dataset = node$dataset %||% NA_character_,
+        deps = vapply(
+          node$deps,
+          function(dep) plan$nodes[[dep]]$key,
+          "",
+          USE.NAMES = FALSE
+        ),
+        recipe = plan$recipe,
+        inputs = plan$inputs,
+        steps = plan$steps,
+        priority = priority,
+        order = jobs$order,
+        state = if (eng_result_exists(jobs$cache, node$key)) {
+          "done"
+        } else {
+          "queued"
+        },
+        reused = eng_result_exists(jobs$cache, node$key),
+        tries = 0L,
+        error = NA_character_,
+        job = NULL
+      )
+    } else if (identical(task$state, "queued")) {
+      task$priority <- max(task$priority, priority)
+    } else if (identical(task$state, "failed")) {
+      # asked for again: another go
+      task$state <- "queued"
+      task$tries <- 0L
+      task$error <- NA_character_
+      task$priority <- priority
+    }
+    jobs$tasks[[node$key]] <- task
+  }
+  jobs$wanted[[owner]] <- unique(keys)
+  eng_jobs_drop_unwanted(jobs)
+  eng_jobs_dispatch(jobs)
+  invisible(keys)
+}
+
+# A queued step nobody wants is taken out of the queue; a finished one is
+# forgotten too, since the cache has its result.
+eng_jobs_drop_unwanted <- function(jobs) {
+  wanted <- unique(unlist(jobs$wanted))
+  for (key in setdiff(names(jobs$tasks), wanted)) {
+    if (!jobs$tasks[[key]]$state %in% c("running")) {
+      jobs$tasks[[key]] <- NULL
+    }
+  }
+  invisible(NULL)
+}
+
+#' Stop wanting what an owner wanted
+#' @noRd
+eng_jobs_release <- function(jobs, owner) {
+  jobs$wanted[[owner]] <- NULL
+  eng_jobs_drop_unwanted(jobs)
+  invisible(NULL)
+}
+
+# The keys of steps that some owner still wants.
+eng_jobs_is_wanted <- function(jobs, key) {
+  any(vapply(jobs$wanted, function(keys) key %in% keys, NA))
+}
+
+# Takes in what the workers have finished and sends out what can start. Call it
+# whenever convenient; it never waits.
+eng_jobs_poll <- function(jobs) {
+  for (key in names(jobs$tasks)) {
+    task <- jobs$tasks[[key]]
+    if (identical(task$state, "running") && !mirai::unresolved(task$job)) {
+      jobs$tasks[[key]] <- eng_jobs_finish(jobs, task)
+    }
+  }
+  eng_jobs_drop_unwanted(jobs)
+  eng_jobs_dispatch(jobs)
+  invisible(eng_jobs_status(jobs))
+}
+
+# A worker answered, or its process ended.
+eng_jobs_finish <- function(jobs, task) {
+  answer <- task$job$data
+  task$job <- NULL
+  if (mirai::is_error_value(answer)) {
+    # the process itself went: the step may be fine, so try again, but only if
+    # someone still wants it
+    if (eng_jobs_is_wanted(jobs, task$key) && task$tries < jobs$tries) {
+      task$state <- "queued"
+    } else {
+      task$state <- "failed"
+      task$error <- sprintf(
+        "the worker process ended while running %s (%s)",
+        task$id,
+        as.character(answer)
+      )
+    }
+    return(task)
+  }
+  if (isTRUE(answer$ok) && eng_result_exists(jobs$cache, task$key)) {
+    task$state <- "done"
+  } else {
+    task$state <- "failed"
+    task$error <- answer$message %||% "the step wrote no result"
+  }
+  task
+}
+
+eng_jobs_dispatch <- function(jobs) {
+  repeat {
+    running <- sum(vapply(
+      jobs$tasks,
+      function(task) identical(task$state, "running"),
+      NA
+    ))
+    if (running >= jobs$workers) {
+      break
+    }
+    key <- eng_jobs_next(jobs)
+    if (is.null(key)) {
+      break
+    }
+    task <- jobs$tasks[[key]]
+    task$state <- "running"
+    task$tries <- task$tries + 1L
+    task$job <- mirai::mirai(
+      eng_jobs_run(recipe, inputs, steps, id, cache),
+      eng_jobs_run = eng_jobs_run,
+      recipe = task$recipe,
+      inputs = task$inputs,
+      steps = task$steps,
+      id = task$id,
+      cache = jobs$cache,
+      .compute = jobs$profile
+    )
+    jobs$tasks[[key]] <- task
+  }
+  invisible(NULL)
+}
+
+# The queued step to start next: the ones whose dependencies are in the cache,
+# those the user waits for first, then in the order they were asked for. A step
+# that needs one that failed fails with it.
+eng_jobs_next <- function(jobs) {
+  ready <- list()
+  for (key in names(jobs$tasks)) {
+    task <- jobs$tasks[[key]]
+    if (!identical(task$state, "queued")) {
+      next
+    }
+    if (eng_result_exists(jobs$cache, key)) {
+      jobs$tasks[[key]]$state <- "done"
+      jobs$tasks[[key]]$reused <- TRUE
+      next
+    }
+    states <- vapply(
+      task$deps,
+      function(dep) {
+        if (eng_result_exists(jobs$cache, dep)) {
+          "done"
+        } else {
+          jobs$tasks[[dep]]$state %||% "missing"
+        }
+      },
+      ""
+    )
+    if (any(states %in% c("failed", "missing"))) {
+      jobs$tasks[[key]]$state <- "failed"
+      jobs$tasks[[key]]$error <- "a step it needs did not finish"
+    } else if (all(states == "done")) {
+      ready[[key]] <- task
+    }
+  }
+  if (!length(ready)) {
+    return(NULL)
+  }
+  rank <- order(
+    -vapply(ready, function(task) task$priority, 1L),
+    vapply(ready, function(task) task$order, 1L)
+  )
+  names(ready)[rank[[1L]]]
+}
+
+#' What is happening
+#'
+#' @param owner `NULL` for all tasks, or one owner's.
+#' @return A data frame in the order the tasks were asked for: `key`, `id`,
+#'   `step`, `dataset`, `state` (`queued`, `running`, `done`, `failed`),
+#'   `priority`, `tries`, `reused` (it was in the cache when asked for), `error`.
+#' @noRd
+eng_jobs_status <- function(jobs, owner = NULL) {
+  tasks <- jobs$tasks
+  if (!is.null(owner)) {
+    tasks <- tasks[intersect(names(tasks), jobs$wanted[[owner]])]
+  }
+  tasks <- tasks[order(vapply(tasks, function(task) task$order, 1L))]
+  data.frame(
+    key = vapply(tasks, function(task) task$key, ""),
+    id = vapply(tasks, function(task) task$id, ""),
+    step = vapply(tasks, function(task) task$step, ""),
+    dataset = vapply(tasks, function(task) task$dataset, ""),
+    state = vapply(tasks, function(task) task$state, ""),
+    priority = vapply(tasks, function(task) task$priority, 1L),
+    tries = vapply(tasks, function(task) task$tries, 1L),
+    reused = vapply(tasks, function(task) isTRUE(task$reused), NA),
+    error = vapply(tasks, function(task) task$error, ""),
+    row.names = NULL,
+    stringsAsFactors = FALSE
+  )
+}
+
+#' Wait until what an owner wanted is finished
+#'
+#' @return The status of that owner's tasks; `eng_jobs_wait` stops after
+#'   `timeout` seconds, with whatever state things are in.
+#' @noRd
+eng_jobs_wait <- function(jobs, owner = NULL, timeout = Inf) {
+  start <- Sys.time()
+  repeat {
+    status <- eng_jobs_poll(jobs)
+    mine <- if (is.null(owner)) {
+      status
+    } else {
+      status[status$key %in% jobs$wanted[[owner]], , drop = FALSE]
+    }
+    if (!any(mine$state %in% c("queued", "running"))) {
+      return(mine)
+    }
+    if (as.numeric(difftime(Sys.time(), start, units = "secs")) > timeout) {
+      return(mine)
+    }
+    Sys.sleep(0.02)
+  }
+}
+
+# What a worker runs for a task: the plan made again from the recipe and the
+# inputs, then the one step with whatever it needs that is not in the cache.
+# The answer is small; errors of the step come back as an answer, so a mirai
+# error value always means the process itself went.
+eng_jobs_run <- function(recipe, inputs, steps, id, cache) {
+  tryCatch(
+    {
+      plan <- if (is.null(steps)) {
+        eng_plan(recipe, inputs = inputs)
+      } else {
+        eng_plan(recipe, steps, inputs = inputs)
+      }
+      eng_run(plan, cache, targets = id)
+      list(ok = TRUE)
+    },
+    error = function(e) list(ok = FALSE, message = conditionMessage(e))
+  )
+}
