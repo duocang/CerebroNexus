@@ -215,6 +215,35 @@ describe("switching data set", () => {
   });
 });
 
+describe("the theme", () => {
+  it("cycles auto, light, dark, auto by changing only data-theme of the root, and says so on the document", () => {
+    const { store } = fakeStore({ full: ALL });
+    const catalog = new Catalog(store);
+    const shell = createShell(catalog);
+    const el = mount(shell, catalog);
+    const button = el.querySelector<HTMLButtonElement>(".cnx-theme-toggle") as HTMLButtonElement;
+    const said: string[] = [];
+    const listen = (): void => void said.push(document.documentElement.dataset.theme ?? "");
+    document.addEventListener("cnx-theme", listen);
+    try {
+      expect(button.dataset.mode).toBe("auto");
+      act(() => button.click());
+      expect(button.dataset.mode).toBe("light");
+      expect(document.documentElement.dataset.theme).toBe("light");
+      act(() => button.click());
+      expect(button.dataset.mode).toBe("dark");
+      expect(document.documentElement.dataset.theme).toBe("dark");
+      act(() => button.click());
+      expect(button.dataset.mode).toBe("auto");
+      // the system is light here, so the first click (auto to light) changes nothing and says nothing
+      expect(said).toEqual(["dark", "light"]);
+    } finally {
+      document.removeEventListener("cnx-theme", listen);
+      delete document.documentElement.dataset.theme;
+    }
+  });
+});
+
 describe("starting on a page", () => {
   it("lists the data sets of the page at once and takes the later ones from R", async () => {
     document.body.innerHTML = '<div id="cnx-app"></div>';

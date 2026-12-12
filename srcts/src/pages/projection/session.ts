@@ -38,13 +38,12 @@ import {
   zoomAt3,
 } from "@cnx/state";
 import type { Appearance, Camera, Selection, ViewState } from "@cnx/state";
-import type { LegendItem } from "@cnx/ui";
+import { DEFAULT_TOKENS, OTHER_COLOR } from "@cnx/ui";
+import type { LegendItem, Tokens } from "@cnx/ui";
 import { groupNames, initialChoice, loadGroup, loadSpace } from "./data";
 import type { GroupData, SpaceData } from "./data";
 
 export const PANEL_ID = "main";
-/** Point size in CSS pixels when the data set says nothing. */
-export const DEFAULT_POINT_SIZE = 4;
 
 export type RendererPort = Pick<Renderer, "addSpace" | "removeSpace" | "setFlags" | "setOrder" | "setPanel" | "invalidate"> & Partial<Pick<Renderer, "stats" | "device">>;
 
@@ -103,6 +102,7 @@ export class ProjectionSession {
     private readonly manifest: Manifest,
     private readonly renderer: RendererPort,
     private readonly picker: PickerPort | null = null,
+    private tokens: Tokens = DEFAULT_TOKENS,
   ) {
     this.projections = manifest.projections.map((p) => ({ id: p.id, name: p.name, dims: p.dims }));
     this.groups = groupNames(manifest);
@@ -110,8 +110,8 @@ export class ProjectionSession {
     this.compositionColumn = this.groups.includes("cell_type") ? "cell_type" : null;
     this.compositionColumn = this.groups.includes("cell_type") ? "cell_type" : null;
     this.base = {
-      pointSize: manifest.defaults?.point_size ?? DEFAULT_POINT_SIZE,
-      opacity: manifest.defaults?.point_opacity ?? 1,
+      pointSize: manifest.defaults?.point_size ?? tokens.pointSize,
+      opacity: manifest.defaults?.point_opacity ?? tokens.pointOpacity,
     };
     this.rank = randomRank(manifest.n_cells, dataset.fingerprint);
     this.pointSize = computed(() => this.base.pointSize * this.state.value.appearance.pointSize);
@@ -129,6 +129,12 @@ export class ProjectionSession {
     const s0 = initialState(ds, "projection", [newPanel({ kind: "projection", id: choice.projection }, choice.group === null ? { kind: "none" } : { kind: "meta", column: choice.group })]);
     this.state.value = setAppearance(s0, { opacity: this.base.opacity });
     await this.refresh();
+  }
+
+  /** The theme changed: what the canvas takes from the variables is read again. */
+  setTokens(tokens: Tokens): void {
+    this.tokens = tokens;
+    this.push();
   }
 
   resize(size: Size): void {
@@ -439,7 +445,7 @@ export class ProjectionSession {
       .sort((a, b) => b.count - a.count);
     const top = rows.slice(0, 5);
     const rest = rows.slice(5).reduce((a, r) => a + r.count, 0);
-    if (rest > 0) top.push({ label: "Other", color: "#9ca3af", count: rest, percent: 0 });
+    if (rest > 0) top.push({ label: "Other", color: OTHER_COLOR, count: rest, percent: 0 });
     this.composition.value = top.map((r) => ({ ...r, percent: count === 0 ? 0 : (r.count / count) * 100 }));
   }
 
@@ -476,7 +482,7 @@ export class ProjectionSession {
     this.renderer.setFlags(key, flags);
     const group = panel.colorBy.kind === "meta" ? this.groupData.get(panel.colorBy.column) : undefined;
     const coloring = group === undefined
-      ? ({ kind: "none", color: "#6b7280" } as const)
+      ? ({ kind: "none", color: this.tokens.pointNone } as const)
       : ({ kind: "cat", codes: group.column.codes as Uint8Array | Uint16Array, colors: group.colors, hidden: s.hidden[group.name] ?? [] } as const);
     this.renderer.setPanel(PANEL_ID, {
       space: key,

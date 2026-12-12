@@ -1548,6 +1548,18 @@ type ViewState = {
 
 这里的 GPU 指开浏览器的机器，与跑 R 的服务器无关。
 
+### 8.8 样式约定（VP-01）
+
+Viewer 只有一个样式文件 `srcts/src/pages/style.css`，打包成 `inst/web/dist/viewer.css`。
+
+- **取值只定义一次**：所有颜色、字号、间距、圆角、线宽、尺寸、层级和动画时长，都是 `:root` 里的 CSS 变量。规则里只写 `var(--cnx-…)`，不写字面的颜色和长度（`0`、`100%`、`1em` 和媒体查询里的断点除外，变量取不到断点）。`npm run check-style`（`srcts/scripts/check-style.mjs`）检查这一条，以及规则用到的变量都有定义、定义了的都有人用。
+- **变量命名**：`--cnx-<类>-<名>`。类：`color`（颜色）、`font`（字体、字号、字重、行高）、`space`（间距，`0`、`1`…`4` 由小到大）、`radius`、`point`（画布的缺省值，见下）。其余按用途命名（`--cnx-sidebar-width`、`--cnx-row-height`、`--cnx-layer-*`、`--cnx-duration`）。
+- **深色只换变量**：浅色值写在 `:root`，深色值只在 `:root[data-theme="dark"]` 里给同名的 `--cnx-color-*` 和 `--cnx-point-*` 新值，不复制任何规则。`data-theme` 由页面设置：侧栏的 Theme 按钮在 `auto`（跟随系统的 `prefers-color-scheme`，系统变了跟着变）、`light`、`dark` 之间切换；换主题后页面发一个 `cnx-theme` 事件，画布重读下面的值并重画。偏好不保存。
+- **控件**（`srcts/src/ui`）：每个控件一个类名 `cnx-<控件>`，样式只引用变量；控件不写内联颜色。数据给的颜色（图例的色点、色板）是唯一的内联取值。
+- **画布要用的值**：点的缺省大小 `--cnx-point-size`、不透明度 `--cnx-point-opacity`、没有着色时的点色 `--cnx-point-none`，由 `readTokens`（`srcts/src/ui/theme.ts`）在页面打开时读；数据集（`defaults`）自己给了就用数据集的。组成图里"Other"一行的色点用 `--cnx-point-other`，由样式表解析。
+- **取值依据**：配色用 Okabe–Ito（蓝 `#0072B2` 为强调色，橙 `#E69F00` 为提示，朱红系为错误），各种色觉下都能分开；字体 Arial / Helvetica 无衬线；字号不小于 8 px（6 pt）；页面内不放图标题。
+- **改样式要重新构建**：改 `style.css` 或控件后跑 `npm run build`，提交的 `inst/web/dist` 必须一致；R 端启动时给资源加 `?v=` 戳，改了要重启应用才看得到。
+
 S-13 实测（Chrome 158、Edge 158、Firefox 162，RTX 4060 加 Intel UHD 770，100 万点，5 次取中位数；`docs/rebuild/verify-no-gpu.md`）：硬件 2.6 ms；`--disable-gpu` 下 Chrome 和 Edge **仍有 WebGL2**，静默退到 WARP，约 170 ms（5.9 帧/秒）；SwiftShader 92–127 ms；只有显式禁用（`--disable-3d-apis`、`--disable-gpu --disable-software-rasterizer`、Firefox `webgl.disabled`）才建不出 WebGL2。所以"建不出"这一档在真实用户里很少见，"软件渲染"才是常见的差情形。未测：虚拟机、Linux、macOS、有窗口模式；测量时系统负载 25%–88%，软件渲染的数字偏悲观。
 
 ---

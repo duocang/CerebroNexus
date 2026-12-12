@@ -8,7 +8,7 @@ import { browserPickWorker } from "@cnx/interact";
 import type { Picker } from "@cnx/interact";
 import { createRenderer } from "@cnx/render";
 import type { Renderer } from "@cnx/render";
-import { Legend, Select, Slider } from "@cnx/ui";
+import { Legend, readTokens, Select, Slider, THEME_EVENT } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { ProjectionSession } from "./session";
 import type { Tool } from "./session";
@@ -53,7 +53,7 @@ export function ProjectionPage({ dataset, bridge, report }: PageProps) {
     };
     void dataset.manifest().then(async (m) => {
       if (!live) return;
-      made = new ProjectionSession(dataset, m, renderer, picker);
+      made = new ProjectionSession(dataset, m, renderer, picker, readTokens());
       fit();
       setSession(made);
       report(made.report());
@@ -61,8 +61,12 @@ export function ProjectionPage({ dataset, bridge, report }: PageProps) {
     });
     const watch = new ResizeObserver(fit);
     watch.observe(box);
+    // a change of theme changes the variables the canvas reads
+    const retheme = (): void => made?.setTokens(readTokens());
+    document.addEventListener(THEME_EVENT, retheme);
     return () => {
       live = false;
+      document.removeEventListener(THEME_EVENT, retheme);
       watch.disconnect();
       made?.dispose();
       report(null);
