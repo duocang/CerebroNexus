@@ -151,3 +151,12 @@ test_that("the h5ad adapter agrees with the numeric reference of a Visium data s
     expect_length(s$images, want[[s$name]]$n_images)
   }
 })
+
+test_that("the layers say how many values each matrix keeps", {
+  skip_if_no_h5()
+  src <- eng_source(anndata_fixture("small_csr.h5ad"))
+  lay <- src$layers()$assays$main
+  expect_identical(names(lay$stored), lay$layers)
+  e <- src$expression("main", "X")
+  expect_identical(lay$stored[["X"]], length(e@x) + 0)
+})

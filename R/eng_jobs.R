@@ -16,13 +16,24 @@ ENG_PRIORITY <- c(background = 1L, wanted = 2L)
 #'
 #' @param cache The cache directory the workers write into.
 #' @param workers How many worker processes (they are started at once; they stay
-#'   until `eng_jobs_stop()`).
+#'   until `eng_jobs_stop()`); `eng_workers_default()` when not given.
+#' @param budget The memory the running tasks may need together, in bytes
+#'   (`eng_memory_budget()`): a task that would take them over it waits.
+#' @param estimate `function(task, cache)`: the memory a task will need, in
+#'   bytes (`eng_memory_estimate()`).
 #' @param init `NULL` (load the installed package on each worker), or a
 #'   function that makes the engine available on a worker.
 #' @param tries How often a task is run when the worker process ends before it
 #'   finished (a crash, the process killed).
 #' @noRd
-eng_jobs_start <- function(cache, workers = 2L, init = NULL, tries = 2L) {
+eng_jobs_start <- function(
+  cache,
+  workers = eng_workers_default(),
+  init = NULL,
+  tries = 2L,
+  budget = eng_memory_budget(),
+  estimate = eng_memory_estimate
+) {
   workers <- as.integer(workers)
   stopifnot(workers >= 1L)
   profile <- paste0("cerebro-jobs-", Sys.getpid(), "-", eng_jobs_counter())
@@ -30,6 +41,8 @@ eng_jobs_start <- function(cache, workers = 2L, init = NULL, tries = 2L) {
   jobs$cache <- cache
   jobs$workers <- workers
   jobs$tries <- as.integer(tries)
+  jobs$budget <- budget
+  jobs$estimate <- estimate
   jobs$profile <- profile
   jobs$tasks <- list()
   jobs$wanted <- list()
@@ -111,6 +124,8 @@ eng_jobs_want <- function(
           "",
           USE.NAMES = FALSE
         ),
+        probe = plan$nodes[[paste0(node$dataset, "/probe")]]$key %||%
+          NA_character_,
         recipe = plan$recipe,
         inputs = plan$inputs,
         steps = plan$steps,
@@ -123,6 +138,7 @@ eng_jobs_want <- function(
         },
         reused = eng_result_exists(jobs$cache, node$key),
         tries = 0L,
+        memory = 0,
         error = NA_character_,
         job = NULL
       )
@@ -225,6 +241,21 @@ eng_jobs_dispatch <- function(jobs) {
       break
     }
     task <- jobs$tasks[[key]]
+    # what the running tasks need together stays within the budget; a task that
+    # does not fit waits, the ones behind it too (so it is not passed by
+    # smaller ones for ever), unless nothing else runs: it then goes alone
+    need <- jobs$estimate(task, jobs$cache)
+    held <- sum(vapply(
+      jobs$tasks,
+      function(other) {
+        if (identical(other$state, "running")) other$memory else 0
+      },
+      0
+    ))
+    if (held > 0 && held + need > jobs$budget) {
+      break
+    }
+    task$memory <- need
     task$state <- "running"
     task$tries <- task$tries + 1L
     task$job <- mirai::mirai(
@@ -290,7 +321,8 @@ eng_jobs_next <- function(jobs) {
 #' @param owner `NULL` for all tasks, or one owner's.
 #' @return A data frame in the order the tasks were asked for: `key`, `id`,
 #'   `step`, `dataset`, `state` (`queued`, `running`, `done`, `failed`),
-#'   `priority`, `tries`, `reused` (it was in the cache when asked for), `error`.
+#'   `priority`, `tries`, `memory` (what the task was
+#'   counted as when it started, in bytes), `reused` (it was in the cache when asked for), `error`.
 #' @noRd
 eng_jobs_status <- function(jobs, owner = NULL) {
   tasks <- jobs$tasks
@@ -306,6 +338,7 @@ eng_jobs_status <- function(jobs, owner = NULL) {
     state = vapply(tasks, function(task) task$state, ""),
     priority = vapply(tasks, function(task) task$priority, 1L),
     tries = vapply(tasks, function(task) task$tries, 1L),
+    memory = vapply(tasks, function(task) task$memory, 0),
     reused = vapply(tasks, function(task) isTRUE(task$reused), NA),
     error = vapply(tasks, function(task) task$error, ""),
     row.names = NULL,
