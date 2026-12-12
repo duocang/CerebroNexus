@@ -501,3 +501,19 @@ test_that("a step that is declared but not written stops the run", {
   )
   expect_identical(err$step, "expression")
 })
+
+test_that("the genes are read in runs of about the same number of stored values", {
+  expect_identical(eng_groupstats_runs(integer()), list())
+  expect_identical(eng_groupstats_runs(5, budget = 10), list(1L))
+  # neighbours are joined until the next one would go over the budget
+  expect_identical(
+    eng_groupstats_runs(c(4, 4, 4, 4, 4), budget = 10),
+    list(1:2, 3:4, 5L)
+  )
+  # a gene that is over the budget by itself is a run of its own
+  expect_identical(
+    eng_groupstats_runs(c(1, 50, 1, 1), budget = 10),
+    list(1L, 2L, 3:4)
+  )
+  expect_identical(eng_groupstats_runs(c(0, 0, 0)), list(1:3))
+})
