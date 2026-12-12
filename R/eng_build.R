@@ -169,6 +169,13 @@ buildCerebro <- function(
     )
   })
   names(out) <- ids
+  if (keep_cache) {
+    eng_cache_reference(
+      cache,
+      eng_build_owner(recipe),
+      vapply(plan$nodes, function(n) n$key, "")
+    )
+  }
   if (!is.null(output$dir)) {
     out <- eng_build_publish(out, output)
   }
@@ -180,6 +187,15 @@ buildCerebro <- function(
     ),
     class = "cerebro_build"
   )
+}
+
+# What keeps the results of a recipe in the cache: where it writes to.
+eng_build_owner <- function(recipe) {
+  dir <- recipe$output$dir
+  if (is.null(dir)) {
+    return(paste(vapply(recipe$datasets, function(d) d$id, ""), collapse = "+"))
+  }
+  normalizePath(dir, winslash = "/", mustWork = FALSE)
 }
 
 eng_build_notify <- function(event) {

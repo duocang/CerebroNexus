@@ -47,6 +47,7 @@ eng_run <- function(plan, cache, targets = NULL, progress = NULL) {
     dir <- eng_result_dir(cache, node$key)
     if (eng_result_exists(cache, node$key)) {
       results[[id]] <- list(id = id, key = node$key, dir = dir, reused = TRUE)
+      eng_cache_touch(cache, node$key)
       notify("reused")
       next
     }
@@ -60,6 +61,7 @@ eng_run <- function(plan, cache, targets = NULL, progress = NULL) {
     notify("start")
     eng_run_step(plan, node, dir, results, notify)
     results[[id]] <- list(id = id, key = node$key, dir = dir, reused = FALSE)
+    eng_cache_touch(cache, node$key)
     notify("done")
   }
   results
@@ -69,7 +71,7 @@ eng_run_step <- function(plan, node, dir, results, notify) {
   tmp <- paste0(dir, ".tmp-", Sys.getpid())
   unlink(tmp, recursive = TRUE)
   dir.create(tmp, recursive = TRUE)
-  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+  on.exit(unlink(tmp, recursive = TRUE), add = TRUE) # gone after a rename
   # a step of one data set sees the steps it needs by their own names; a step
   # of the whole recipe needs steps of several data sets, so it sees full ids
   deps <- stats::setNames(
@@ -123,12 +125,6 @@ eng_run_step <- function(plan, node, dir, results, notify) {
     charToRaw(enc2utf8(paste0(cnx_to_json(description), "\n"))),
     file.path(tmp, "step.json")
   )
-  unlink(dir, recursive = TRUE)
-  if (!file.rename(tmp, dir)) {
-    eng_abort(
-      sprintf("cannot store the result of %s in the cache", node$name),
-      class = "eng_write_failed"
-    )
-  }
+  eng_cache_store(tmp, dir)
   invisible(dir)
 }
