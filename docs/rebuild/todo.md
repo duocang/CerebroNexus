@@ -409,7 +409,7 @@
   - 产物：按配方的 assay 和 layer 写表达片段；同一遍里算当时配方里的分组列的分组统计
   - 验收：键只随源的身份、assay、layer、分块参数变化；内存源和流式源的产物逐字节相同
 
-- [ ] **E-10 步骤 groupstats**（M）
+- [x] **E-10 步骤 groupstats**（M） `6c4238972` — `R/eng_steps_groupstats.R`、`R/cnx_writer_groupstats.R`；只含统计的片段由装配并入
   - 依赖：E-09、F-10
   - 产物：为 `expression` 之后新增的分组列，读表达块算分组统计
   - 验收：结果与 E-09 同一遍里算出的逐字节相同；不读源文件
