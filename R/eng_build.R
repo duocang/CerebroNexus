@@ -29,6 +29,11 @@
 #'   default) is a directory `<dir>/<name>/` with `app.R`, `config.json` and
 #'   the data sets; `"datasets"` is `<dir>/<name>.cnx/`.)
 #' @param progress Print a line for every step.
+#' @param accounts The login accounts, when the recipe asks for a login
+#'   (`output$login`): a list of `list(username=, password=)`, or a data frame
+#'   with those columns. They are used for this call only and are written
+#'   nowhere but into the login database of the app; with no login in the
+#'   recipe they are not used.
 #' @return A `cerebro_build`: a list with `datasets` (for each data set `id`,
 #'   `name`, `fingerprint`, `path`, `n_cells`, and `steps`, a data frame of
 #'   the steps with their key and whether the cache had them), `issues` (the
@@ -39,7 +44,8 @@ buildCerebro <- function(
   recipe,
   cache = NULL,
   workers = 1L,
-  progress = interactive()
+  progress = interactive(),
+  accounts = NULL
 ) {
   if (is.character(recipe) && length(recipe) == 1L) {
     recipe <- eng_recipe_read(recipe)
@@ -58,6 +64,18 @@ buildCerebro <- function(
     )
   }
   app <- !is.null(output$dir) && !identical(output$kind %||% "app", "datasets")
+  if (app && isTRUE(output$login)) {
+    if (is.null(accounts)) {
+      eng_abort(
+        "the recipe asks for a login: give `accounts`",
+        class = "eng_login_missing"
+      )
+    }
+    accounts <- eng_login_accounts(accounts)
+    eng_login_require()
+  } else {
+    accounts <- NULL
+  }
   keep_cache <- !is.null(cache)
   if (!keep_cache) {
     cache <- tempfile("cerebro-cache-")
@@ -144,7 +162,12 @@ buildCerebro <- function(
   }
   place <- NULL
   if (app) {
-    published <- eng_build_publish_app(out, recipe, done[["package"]]$dir)
+    published <- eng_build_publish_app(
+      out,
+      recipe,
+      done[["package"]]$dir,
+      accounts
+    )
     out <- published$datasets
     place <- published$path
   } else if (!is.null(output$dir)) {
@@ -342,7 +365,12 @@ eng_build_targets <- function(reports, output) {
 }
 
 # The app: `<dir>/<name>/`, with the data sets inside it.
-eng_build_publish_app <- function(reports, recipe, package_dir) {
+eng_build_publish_app <- function(
+  reports,
+  recipe,
+  package_dir,
+  accounts = NULL
+) {
   output <- recipe$output
   name <- eng_safe_name(output$name %||% recipe$name)
   files <- eng_package_names(recipe)
@@ -352,7 +380,12 @@ eng_build_publish_app <- function(reports, recipe, package_dir) {
   eng_publish(
     file.path(package_dir, "app"),
     target,
-    validate = eng_validate_app
+    validate = eng_validate_app,
+    link = if (!is.null(accounts)) {
+      eng_login_link(accounts, target)
+    } else {
+      eng_link_tree
+    }
   )
   for (i in seq_along(reports)) {
     reports[[i]]$path <- normalizePath(

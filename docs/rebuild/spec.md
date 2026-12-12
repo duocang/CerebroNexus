@@ -1156,12 +1156,11 @@ cnxAssemble(path, fragments,
   "port": null,
   "upload_ui": false,
   "max_upload_mb": null,
-  "login": false,
-  "login_timeout_minutes": 60
+  "login": false
 }
 ```
 
-数据集的文件名是显示名去掉 Windows 不许的字符和结尾的点与空格；忽略大小写后重名或为空是错（`eng_bad_recipe`）。`app.R` 是固定的十来行：检查已安装的包不低于 `package_version`（否则报错并说明要装哪个版本），然后调用 `CerebroNexus:::vapp_app("config.json")`。**V-01 要提供 `vapp_app(config_file)`**，返回 Shiny 应用对象；Viewer 里读 `config.json` 的人以这里的结构为准，要改先改这里。登录的两项（`login`、`login_timeout_minutes`）写在这里，登录数据库和口令文件由 E-24 加进来。
+数据集的文件名是显示名去掉 Windows 不许的字符和结尾的点与空格；忽略大小写后重名或为空是错（`eng_bad_recipe`）。`app.R` 是固定的十来行：检查已安装的包不低于 `package_version`（否则报错并说明要装哪个版本），然后调用 `CerebroNexus:::vapp_app("config.json")`。**V-01 要提供 `vapp_app(config_file)`**，返回 Shiny 应用对象；Viewer 里读 `config.json` 的人以这里的结构为准，要改先改这里。`login` 关闭时是 `false`；开启时是 `{"credentials": "auth/credentials.sqlite", "passphrase_env": "CEREBRO_AUTH_PASSPHRASE", "timeout_minutes": 15}`（超时取配方的 `output.login_timeout_minutes`，默认 15）：只有相对路径、环境变量名和分钟数，没有用户名、口令和绝对路径。登录数据库和口令文件不属于 `package` 步骤，见 6.7.2。
 
 发布（`eng_publish(from, target, validate)`）：
 1. 先恢复：目标不存在而 `<目标>.previous` 存在，说明上次在两次改名之间被打断，把它改回来（`eng_publish_recover()`）。
@@ -1171,6 +1170,17 @@ cnxAssemble(path, fragments,
 5. Windows 长路径在 `buildCerebro()` 发布前预检一次（`eng_output_precheck()`）：输出目录加名字加 `.tmp-` 和十位进程号，再加 `datasets/<文件名>.cnx/` 和数据集内部最长 64 个字符，不超过 259 个字符，否则报 `eng_path_too_long` 并给出算出的长度。
 
 `buildCerebro()` 的 `output$kind` 默认是 `"app"`：发布到 `<输出目录>/<名字>/`（名字取 `output$name`，没有就取配方名）；`"datasets"` 仍是 `<输出目录>/<名字>.cnx/`。返回值多一项 `app`（App 目录，只要数据集时是 `NULL`）。
+
+#### 6.7.2 登录材料（E-24，`R/eng_login.R`）
+
+账户由调用方在内存里给出（`buildCerebro(accounts=)`：`list(username=, password=)` 的列表或有这两列的数据框），只用于这一次调用。用户名去掉两端空白后不为空且不重复，密码至少 8 位，至多 50 个账户；不合格是 `eng_bad_login`，在读任何源之前就查。配方开了 `output.login` 而没有给账户是 `eng_login_missing`；配方里 `output.login` 与 `output.kind = "datasets"` 同时出现是配方的问题（`eng_bad_recipe`）；没开登录时给的账户不用。
+
+登录文件不属于 `package` 步骤，所以密码和口令不进缓存的任何结果，也不影响步骤的键。它们在发布时加进目标旁边的组装目录（`eng_publish(link=)` 的那一步），再随整个目录一起被校验、改名：
+
+- `auth/credentials.sqlite`：`shinymanager::create_db()` 建的加密库，口令是随机的 32 字节（64 位十六进制，不是任何账户的密码）；
+- `viewer-auth.env`：一行 `CEREBRO_AUTH_PASSPHRASE=<64 位十六进制>`。
+
+Linux 上 `auth/` 是 0700，两个文件是 0600；Windows 不另外处理。发布到同一位置时，先看那里已有的登录文件：库能用旁边的口令打开，用户名集合相同，每个密码都用 `scrypt::verifyPassword()` 验证通过，才原样沿用（库、口令、库里的日志都不变）；否则新建库并重新生成口令。比较只看文件本身，不另存密码的摘要。账户的顺序和配方的其他选项都不改变"沿用"的结论。`eng_validate_app()` 在 `config.json` 要求登录而文件缺失时拒绝发布，也拒绝没要求登录却带着 `auth/` 的目录。
 
 ### 6.8 源适配器
 

@@ -114,6 +114,13 @@ eng_recipe_check <- function(recipe) {
       )
     )
   }
+  output <- recipe[["output"]]
+  if (isTRUE(output[["login"]]) && identical(output[["kind"]], "datasets")) {
+    out <- c(
+      out,
+      "output.login: a login needs an app; data sets alone have none"
+    )
+  }
   out
 }
 
