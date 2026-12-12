@@ -1,6 +1,7 @@
 # The steps of the build engine and what each one reads (spec 6.6).
 #
-# The order matters: a step comes after the steps it needs. `run` is filled in
+# The order matters: a step comes after the steps it needs (`attach` is before
+# the analyses because the pathways step may read what it imports). `run` is filled in
 # by the task that writes the step (E-08 and on); a declared step that is not
 # written yet stops the executor with `eng_step_unimplemented`.
 #
@@ -41,6 +42,14 @@ eng_steps <- function() {
       input = TRUE
     ),
     eng_step(
+      "attach",
+      fields = "attachments",
+      when = function(dataset, inputs) {
+        length(unlist(dataset$attachments)) > 0L ||
+          identical(dataset$analyses$markers$mode, "import")
+      }
+    ),
+    eng_step(
       "analysis:percent_mt_ribo",
       deps = "expression",
       fields = c("organism", "expression.nomenclature"),
@@ -56,27 +65,35 @@ eng_steps <- function() {
     ),
     eng_step(
       "analysis:markers",
-      deps = "expression",
+      deps = c("ingest", "expression"),
       fields = c("analyses.markers", "meta.groups", "organism"),
+      params = function() {
+        list(method = ENG_MARKER_METHOD, settings = ENG_MARKER_SETTINGS)
+      },
+      run = eng_run_markers,
       when = function(dataset, inputs) {
-        !is.null(dataset$analyses$markers) &&
-          !identical(dataset$analyses$markers$mode, "none")
+        identical(dataset$analyses$markers$mode, "compute")
       }
     ),
     eng_step(
       "analysis:pathways",
-      deps = "analysis:markers",
-      fields = c("analyses.pathways", "organism"),
+      deps = function(present) {
+        # computed markers, else the imported ones that `attach` brings
+        if ("analysis:markers" %in% present) "analysis:markers" else "attach"
+      },
+      fields = c("analyses.markers", "analyses.pathways", "organism"),
+      params = function() {
+        list(
+          databases = ENG_ENRICHR_DATABASES,
+          settings = ENG_ENRICHR_SETTINGS
+        )
+      },
+      run = eng_run_pathways,
       when = function(dataset, inputs) {
         isTRUE(dataset$analyses$pathways) &&
           !is.null(dataset$analyses$markers) &&
           !identical(dataset$analyses$markers$mode, "none")
       }
-    ),
-    eng_step(
-      "attach",
-      fields = "attachments",
-      when = function(dataset, inputs) length(unlist(dataset$attachments)) > 0L
     ),
     eng_step(
       "assemble",
