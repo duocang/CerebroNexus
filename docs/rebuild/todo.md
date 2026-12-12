@@ -488,12 +488,12 @@
   - 参考：`R/convertH5adToCerebro.R:109`
   - 验收：大档数据集走分段路径完成；峰值内存和时间满足规格第 10.5 节的构建预算（写下数字）；带图片、带空间内容的 h5ad 同样走分段路径
 
-- [ ] **X-06 `convertSeuratToCerebro()`、`convertSCEToCerebro()`、`convertSpatialDataToCerebro()`**（M）
+- [x] **X-06 `convertSeuratToCerebro()`、`convertSCEToCerebro()`、`convertSpatialDataToCerebro()`**（M） `a01e832fb` — Seurat（prostate）、SCE（breast，SpatialExperiment）、SpatialData（mouse_brain）从文件转换与数值参考一致
   - 依赖：X-01、X-03、E-05
   - 参考：`R/convertSeuratToCerebro.R:443-617`、`R/spatialdata.R:681`
   - 验收：与数值参考一致
 
-- [ ] **X-07 `exportToH5ad()` 从 CNX 读**（M）
+- [x] **X-07 `exportToH5ad()` 从 CNX 读**（M） `9ca9247c9` — 导出再读回：细胞、基因、表达值、元数据、section 和图片一致（小夹具和 dlpfc）；免疫、轨迹、HLA 等记在 Not exported 信息里
   - 依赖：F-19
   - 参考：`R/exportToH5ad.R:527`
   - 验收：导出再用 `readH5adAsSCE()` 读回，细胞、基因、表达值、元数据一致
