@@ -725,6 +725,8 @@ cnxAssemble(path, fragments,
 
 `exportFromSeurat()` 的新签名：`object, assay = "RNA", slot = "data", file, experiment_name, organism, groups, main_group = NULL, cell_cycle = NULL, nUMI = "nUMI", nGene = "nGene", add_all_meta_data = TRUE, spatial_images = NULL, verbose = FALSE, projections = NULL, spatial_coordinate_transforms = NULL`。`file` 必须以 `.cnx` 结尾（`eng_bad_args`）；返回数据集路径（不可见）。参数到配方的对应：`assay`、`slot` → `expression.assay`、`expression.layer`；`experiment_name` → 数据集名；`organism`；`groups`、`main_group` → `meta.groups`、`meta.main_group`；`nUMI`、`nGene`、`cell_cycle` → `meta.roles`（`nUMI`、`nGene` 用默认名而列不存在时不报错，交给默认规则；显式给了而列不存在是错）；`add_all_meta_data = FALSE` → `meta.exclude` 为分组、主分组、细胞周期、`nUMI`、`nGene` 以外的全部列；`projections` → `projections.exclude`（没点名的）和 `projections.default`（点名的第一个），空向量是全部排除；`spatial_images` 的 `list(path=)` → `spatial.images`，**`bounds` 不再支持**（图片的范围由配方的 `range`、`align` 定）；`spatial_coordinate_transforms` → `spatial.transform`。已删除的内部钩子 `.expression_resolution`、`.finalize_export`、`.on_progress` 也不再有（进度由引擎的 `progress` 给）。引擎的提醒级问题在 `verbose = TRUE` 时作为消息打印。
 
+`exportFromSCE()`（X-02）：`object, assay = "logcounts", file, experiment_name, organism, groups, cell_cycle = NULL, nUMI = "nUMI", nGene = "nGene", add_all_meta_data = TRUE, verbose = FALSE, main_group = NULL, projections = NULL, spatial_reductions = NULL, spatial_split_by = NULL`，同样走 `eng_export_build()`。`assay` 是主实验里的 assay 名，对应配方的 `expression.layer`；`expression.assay` 取主实验的名字（`mainExpName()`，没有就是 `main`）；`spatial_reductions`、`spatial_split_by` → `spatial.reductions`、`spatial.split_by`。
+
 ### 6.3 表达矩阵的写入
 
 `w$write_expression(source, …)` 接受两种源：
@@ -848,7 +850,7 @@ cnxAssemble(path, fragments,
 | `d.analyses.markers` | `{"mode": "none"｜"compute"｜"import", "file": 附件引用}`；`file` 仅 `import` 时有 |
 | `d.analyses.{percent_mt_ribo, most_expressed, pathways}` | 布尔 |
 | `d.expression.nomenclature` | 基因按名字还是编号 |
-| `d.spatial.{sections, images, transform, point, roi}` | `sections` 为要带入的 section 子集；`images` 为 `[{section, file, label, range, align}]`；`transform`、`point`、`roi` 的内部键由 B-13 与 F-11、F-12 一起定，写进 schema 时同步本表 |
+| `d.spatial.{split_by, reductions, sections, images, transform, point, roi}` | `split_by` 是 `colData` 的一列，用来把细胞分到 section（SCE 源，`ingest` 的键里有它）；`reductions` 是把哪些降维当作空间坐标的名字数组（SCE 源，同样在 `ingest` 的键里；不给时只认 SpatialExperiment 的 `spatialCoords` 和名为 `spatial` 的降维）；`sections` 为要带入的 section 子集；`images` 为 `[{section, file, label, range, align}]`；`transform`、`point`、`roi` 的内部键由 B-13 与 F-11、F-12 一起定，写进 schema 时同步本表 |
 | `d.attachments.{tables, images, immune, hla}` | `tables`：`[{file, sheet, name}]`；`images`：`[{file, name}]`；`immune`、`hla`：`[{file}]`（用户另外提供的免疫组库文件、HLA 分型表）。`file` 都是 `{path, identity}`，身份与源相同 |
 | `d.appearance` | `{point_size, point_opacity, variable_to_compare}`，并在清单 `defaults` 里有对应项（第 4.5 节）。旧的"显示细胞百分比"随抽样显示一并取消：新 Viewer 把全部点交给 GPU（第 10 节），不抽样 |
 | `d.acknowledged` | `[{"code": "BI-C07", "fact": "<依据的事实的短字符串>"}]`；依据的事实变了，同一编号作为新问题重新出现 |

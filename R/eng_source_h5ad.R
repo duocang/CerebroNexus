@@ -62,7 +62,7 @@ eng_h5_adapter <- function(path, container) {
   # The tissue pictures are the slow part of a spatial file (each is decoded
   # and encoded again); they are read when the sections are asked for.
   with_pictures <- NULL
-  inner$spatial <- function(split_by = NULL) {
+  inner$spatial <- function(split_by = NULL, reductions = NULL) {
     if (is.null(with_pictures)) {
       object <- sce
       images <- .h5adReadSpatialImages(ctx, "auto", FALSE)
@@ -71,7 +71,7 @@ eng_h5_adapter <- function(path, container) {
       }
       with_pictures <<- eng_sce_adapter(object)
     }
-    with_pictures$spatial(split_by)
+    with_pictures$spatial(split_by, reductions)
   }
   inner$kind <- container
   inner$layers <- function() {

@@ -184,7 +184,9 @@ eng_source <- function(x, format = NULL) {
       open()$expression(assay, layer, as = as)
     }
   }
-  src$spatial <- function(split_by = NULL) open()$spatial(split_by)
+  src$spatial <- function(split_by = NULL, reductions = NULL) {
+    open()$spatial(split_by, reductions)
+  }
   src$misc <- function() open()$misc()
   src$trajectories <- function() eng_nonempty(src$misc()[["trajectories"]])
   src$immune <- function() {

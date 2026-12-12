@@ -19,7 +19,7 @@ eng_steps <- function() {
     eng_step("probe", version = 2L, fields = "source", run = eng_run_probe),
     eng_step(
       "ingest",
-      fields = "source",
+      fields = c("source", "spatial.split_by", "spatial.reductions"),
       params = function() list(adapter = ENG_ADAPTER_VERSION),
       run = eng_run_ingest
     ),

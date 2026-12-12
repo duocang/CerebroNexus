@@ -166,6 +166,8 @@ eng_export_build <- function(
   projections = NULL,
   spatial_images = NULL,
   spatial_coordinate_transforms = NULL,
+  spatial_reductions = NULL,
+  spatial_split_by = NULL,
   verbose = FALSE
 ) {
   target <- eng_export_target(file)
@@ -244,6 +246,10 @@ eng_export_build <- function(
     c("spatial", "transform"),
     eng_export_transforms(spatial_coordinate_transforms)
   )
+  edit(c("spatial", "split_by"), spatial_split_by)
+  if (length(spatial_reductions)) {
+    edit(c("spatial", "reductions"), as.list(as.character(spatial_reductions)))
+  }
   built <- buildCerebro(recipe, cache = NULL, progress = isTRUE(verbose))
   if (isTRUE(verbose) && nrow(built$issues)) {
     for (i in seq_len(nrow(built$issues))) {
