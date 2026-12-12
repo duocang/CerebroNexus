@@ -106,3 +106,4 @@ Rplots\.pdf$
 ^tests/e2e$
 ^tests/reference$
 ^tools$
+^srcts$

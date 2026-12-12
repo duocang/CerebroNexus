@@ -53,3 +53,6 @@ viewer-auth.env
 
 # Pictures of the Visium demos run-demo.R adds to the source Viewer
 inst/spatial-assets/
+
+# front end (srcts/): dependencies are installed by `npm ci`
+srcts/node_modules/
