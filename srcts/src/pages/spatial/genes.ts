@@ -132,7 +132,7 @@ export class SectionGenes {
   }
 
   /** Reads the genes the colouring needs for the sections in view. */
-  fetch(): void {
+  readInView(): void {
     const wanted = this.wanted();
     if (wanted.length === 0) return;
     for (const sec of this.hooks.inView()) {

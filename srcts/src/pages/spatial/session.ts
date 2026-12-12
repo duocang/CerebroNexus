@@ -307,7 +307,7 @@ export class SpatialSession {
         ),
       );
     }
-    this.genes.fetch();
+    this.genes.readInView();
   }
 
   /** The full view of a section, turned and flipped as the author preset (SPT-001). */
