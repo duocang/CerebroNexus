@@ -74,8 +74,15 @@ eng_package_config <- function(recipe, files, fingerprints, version) {
     port = out$port,
     upload_ui = isTRUE(out$upload_ui),
     max_upload_mb = out$max_upload_mb,
-    login = isTRUE(out$login),
-    login_timeout_minutes = out$login_timeout_minutes %||% 60L
+    login = if (isTRUE(out$login)) {
+      list(
+        credentials = ENG_LOGIN_DB,
+        passphrase_env = ENG_LOGIN_ENV,
+        timeout_minutes = out$login_timeout_minutes %||% 15L
+      )
+    } else {
+      FALSE
+    }
   )
 }
 
@@ -116,6 +123,15 @@ eng_validate_app <- function(dir) {
     }
   }
   config <- cnx_read_json(file.path(dir, "config.json"))
+  if (is.list(config$login)) {
+    for (f in c(config$login$credentials, ENG_LOGIN_ENV_FILE)) {
+      if (!file.exists(file.path(dir, f))) {
+        return(sprintf("%s is missing (the app asks for a login)", f))
+      }
+    }
+  } else if (dir.exists(file.path(dir, "auth"))) {
+    return("the app has login files but its config does not ask for a login")
+  }
   for (d in config$datasets) {
     path <- file.path(dir, d$path)
     if (!dir.exists(path)) {
