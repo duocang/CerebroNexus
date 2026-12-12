@@ -2,6 +2,10 @@ export { BridgeError, createBridge, DERIVE_KINDS, parseDatasets } from "./bridge
 export type { Bridge, BridgeOptions, DeriveKind, DeriveRequest, Derived, ShinyPort, ViewInput } from "./bridge";
 export { decodeSelection, encodeSelection, ROWS_SHARE, selectionHash } from "./selection";
 export type { EncodedSelection } from "./selection";
+export { createBuilderBridge, DATASET_STATUSES, parseJobs, parseState } from "./bldbridge";
+export type { BldBuild, BldDataset, BldIssue, BldJob, BldReply, BldState, BuilderBridge, DatasetStatus, IssueLevel, JobState } from "./bldbridge";
+export { installBuilderProbe } from "./bldprobe";
+export type { BuilderProbe, BuilderProbeSource, ProbeBuildState, ProbeDataset, ProbeOutput, ProbeProblem } from "./bldprobe";
 export { shinyPort } from "./shiny";
 export { installProbe, RequestLog } from "./probe";
 export type { PageReport, Probe, ProbeCard, ProbeColorBy, ProbeExport, ProbeFileExport, ProbeFilters, ProbeLegend, ProbeOverlays, ProbePanel, ProbePngExport, ProbeSelection, ProbeSource, ProbeSummary, ProbeTable, RequestRecord } from "./probe";

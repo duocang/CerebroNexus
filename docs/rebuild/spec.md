@@ -1324,6 +1324,7 @@ Project 是一个目录：
 └──────────────────────────────────────────────────────────────┘
 ```
 
+- **窄屏（窗口宽度不超过 720 px）**：数据集栏、当前数据集页、输出栏上下叠放，数据集栏横向滚动，状态条固定在窗口底部，"构建"始终在视口内。键盘：数据集栏是一个选项列表（方向键、Home、End 移动，当前项是 Tab 序里的一站），Tab 依次经过当前数据集页、输出栏，最后到"构建"；状态条的"N 项需要处理"跳到第一个阻塞问题所在的数据集和字段。
 - **没有"检查"标记，没有 Review 阶段。** 校验是持续自动进行的：配方或暂存清单一变，问题列表就重算。状态条显示阻塞问题的数量，点它跳到第一个。没有阻塞问题时"构建"可用。
 - 需要用户明确知情的事（例如"物种无法识别，线粒体比例不会计算"）是一条提醒，用户点"知道了"后把它的编号记进配方的 `acknowledged`。只有它所依据的事实变了，才会再次出现。编辑别的东西不影响它。
 - 原来 Review 页的内容变成输出栏里的只读摘要，随配方实时更新，不是一个要"进入"和"退出"的阶段。
@@ -1346,6 +1347,17 @@ Project 是一个目录：
 - Builder 自己的模块：`recipe`（配方的类型、修改函数、与服务器的同步）、`issues`（问题列表的显示）、`jobs`（任务进度的显示）、`builder-pages`（各配置面板）。
 - **配方的归属**：权威副本在服务器（它要落盘，要驱动任务）。浏览器的每次编辑是一条"修改"消息（哪个字段改成什么），服务器应用后把新配方的版本号和问题列表发回。浏览器不自己维护第二份队列或活动状态；按钮是否可用由服务器发回的问题列表和任务状态直接决定。
 - Builder 的自定义消息只有四种：`bld_edit`（浏览器→服务器，一条修改）、`bld_state`（服务器→浏览器，配方版本、问题列表、各数据集状态）、`bld_jobs`（服务器→浏览器，任务进度，去抖）、`bld_action`（浏览器→服务器，添加文件、构建、取消、打开 App 等动作）。暂存数据集的数组走 HTTP 静态文件，与 Viewer 相同。
+
+#### 6.12.1 消息的形状（B-02、B-03 定稿）
+
+- **工作区是每个 Builder 进程一个，不是每个会话一个**：服务器持有配方、版本号和各数据集源文件的状态。页面刷新或另开一页得到同一份。所以"刷新后恢复到同一状态"不需要浏览器保存任何东西。
+- **浏览器→服务器**的两种消息各占一个输入，值是 **JSON 文本**（不让 Shiny 决定数组和 `null` 变成什么 R 值）：
+  - `bld_edit`：`{"rid": n, "path": ["datasets", "d01", "name"], "value": "PBMC"}`。`path` 的规则同 `eng_recipe_edit()`（数据集用 `id` 寻址，数组整体替换），`value: null` 删除该键；没有 `value` 键是错。`rid` 是浏览器给这条消息的编号，只用来认出答复，不是新旧判断。
+  - `bld_action`：`{"rid": n, "action": "<名字>", …}`。动作登记在工作区的 `actions` 里；没有的名字被拒绝。已有：`sync`（页面刚打开或重连，要一份当前状态）、`recheck_sources`（重新看源文件）。B-05 起的动作（添加文件、构建、取消…）登记在同一处。
+- **服务器→浏览器**：
+  - `bld_state`：`{version, recipe, issues, datasets, build, reply?}`。`version` 是配方被改动的次数（没有改变的修改不算）；`recipe` 是 `recipe.json` 那份 JSON 文本；`issues` 是问题列表，每项 `{code, level, dataset, field, message, fact, acknowledged}`（`level` 为 `blocking` 或 `warning`，输出级的问题 `dataset` 为 `null`）；`datasets` 是 `[{id, name, status, detail}]`，`status` 取九种之一：`queued`、`probing`、`ingesting`、`configurable`、`ready`、`blocked`、`failed`、`changed`、`relink`；`build` 是 `{enabled, blocking, warnings, running}`，**构建按钮只看 `enabled`**，它为真当且仅当没有阻塞问题且没有构建在跑（BC-06）。`reply` 只在发给提出请求的那一页的那一条里：`{rid, ok, error}`；被拒绝的修改只发给提出它的页，状态不变，其余的页不收到任何东西。
+  - `bld_jobs`：`{jobs: [{id, step, dataset, state, cached, progress, phase, error}]}`，`progress` 是 0 到 1 或 `null`。B-06 加去抖；之前只在 `sync` 时发。
+- 数据集状态由服务器按"问题列表加任务"算（`bapp_dataset_status()`），先后顺序：任务失败或被取消 → `failed`；源文件挪走了 → `relink`；源文件本身有阻塞问题 → `blocked`；`ingest` 未完成时按正在跑的步骤 `probing` / `ingesting`，其余 `queued`（没有任务也是 `queued`）；之后源文件有未确认的变化 → `changed`；有阻塞问题 → `blocked`；`expression` 未完成 → `configurable`；否则 `ready`。
 
 ### 6.13 信任模型
 
@@ -1815,6 +1827,7 @@ docs/rebuild/             本文、TODO、功能清单、行为契约
 | `Shiny.` 只出现在 `bridge`；`fetch(` 只出现在 `store`；`getContext(` 只出现在 `render` | `srcts/` |
 | 测试里不得读源码文件做正则匹配 | 新测试 |
 | 没有"旧格式""兼容""legacy"分支 | 新代码 |
+| 前端不另存一份队列或忙闲状态：不声明名为 `queue`、`pending*`、`inFlight*`、`activeJob*`、`runningJobs`、`busy*`、`isBusy*` 的变量或字段（队列和任务状态只来自 R 的 `bld_state`、`bld_jobs`） | `srcts/src/builder*` |
 
 检查脚本对上表的解释（S-17 定）：
 
@@ -1822,7 +1835,7 @@ docs/rebuild/             本文、TODO、功能清单、行为契约
 - 读 h5ad 的源适配器文件固定命名 `R/eng_source_h5ad*.R`，`rhdf5`、`HDF5Array` 只允许出现在它们里面。
 - 数据集内部路径字面量指以 `cells/`、`expr/`、`meta/`、`proj/`、`groupstats/`、`tables/`、`spatial/`、`traj/`、`immune/`、`hla/`、`trekker/`、`images/`、`extra/` 开头的字符串，或 `file.path()` 的第一个参数是它们。新增资源目录时同步改脚本里的 `CNX_DIRS`。
 - 检查是逐行的文本匹配，注释里的内容不算。确有规格允许的例外（例如 Builder 的访问令牌），在该行或上一行写注释 `# cnx-rules: allow <规则名>`（TypeScript 用 `//`），并写明理由。
-- 规则名：`no-superassign`、`no-renderui-input`、`no-later-order`、`no-custom-message`、`no-old-format`、`hdf5-only-in-h5ad-adapter`、`no-path-literal`、`no-runtime-source`、`no-shiny-in-engine`、`no-staleness-field`、`no-file-hash`、`no-recipe-password`、`max-lines-r`、`max-lines-ts`、`no-module-cycle`、`module-direction`、`bridge-only-shiny`、`store-only-fetch`、`render-only-getcontext`、`no-source-regex-in-tests`、`no-legacy-branch`。
+- 规则名：`no-superassign`、`no-renderui-input`、`no-later-order`、`no-custom-message`、`no-old-format`、`hdf5-only-in-h5ad-adapter`、`no-path-literal`、`no-runtime-source`、`no-shiny-in-engine`、`no-staleness-field`、`no-file-hash`、`no-recipe-password`、`max-lines-r`、`max-lines-ts`、`no-module-cycle`、`module-direction`、`bridge-only-shiny`、`store-only-fetch`、`render-only-getcontext`、`no-source-regex-in-tests`、`no-legacy-branch`、`no-builder-local-state`。
 - 脚本和样例在 `tools/check_rebuild_rules.R`、`tools/test_check_rebuild_rules.R`、`tools/rules-fixtures/`；CI 在 `.github/workflows/rebuild-rules.yaml`。
 
 ### 12.4 验证

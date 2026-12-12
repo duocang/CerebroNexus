@@ -968,26 +968,26 @@
 
 规格第 6.9 至 6.13 节。R 端在 `R/bapp_*.R`，前端在 `srcts/src/builder*/`。先做骨架（B-01 至 B-09），过闸门 B，再做其余任务。
 
-- [ ] **B-01 应用外壳与启动**（M）
+- [x] **B-01 应用外壳与启动**（M） `00dcf1566` — b95f584cc；访问密钥 e2e 5/5
   - 规格：第 6.13 节
   - 依赖：E-17、W-01
   - 参考：`launchCerebroBuilder()` 的现有实现；`inst/builder/access.R`；`inst/builder/app.R:238-284`
   - 产物：`R/bapp_app.R`；开发期入口（内部函数，发布时接到 `launchCerebroBuilder()`）；访问令牌；会话临时目录
   - 验收：没有令牌的请求被拒绝；启动到页面可操作的时间有记录
 
-- [ ] **B-02 配方同步**（L）
+- [x] **B-02 配方同步**（L） `00dcf1566` — a5d3ea139；testServer 连续编辑与 eng_recipe_edit 一致
   - 规格：第 6.12 节
   - 依赖：B-01、E-15
   - 产物：`R/bapp_sync.R`：`bld_edit`、`bld_action`、`bld_state`；服务器是配方的权威副本；每次修改后重算问题列表并下发
   - 验收：`testServer` 下，一串修改之后的配方与用 `eng_recipe_edit()` 依次应用的结果相同；非法修改被拒绝且状态不变；浏览器刷新后恢复到同一状态
 
-- [ ] **B-03 前端入口与基础模块**（L）
+- [x] **B-03 前端入口与基础模块**（L） `00dcf1566` — 505eb1b9d；vitest 383，新规则 no-builder-local-state
   - 规格：第 6.12 节
   - 依赖：W-11、W-12
   - 产物：`srcts/src/builder/`：入口、`recipe`（类型由 `recipe.schema.json` 生成）、`issues`、`jobs`；`window.__bldProbe`
   - 验收：前端不保存第二份队列或活动状态（代码评审加规则检查）；按钮是否可用只由 `bld_state` 决定
 
-- [ ] **B-04 工作区布局**（M）
+- [x] **B-04 工作区布局**（M） `00dcf1566` — ec8fe2780；e2e:builder 19/19，measure-builder-skeleton.md
   - 规格：第 6.11 节
   - 依赖：B-03
   - 产物：数据集栏、当前数据集页、输出栏、状态条；数据集的九种状态的显示

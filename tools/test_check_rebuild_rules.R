@@ -42,6 +42,7 @@ expected <- list(
   c("module-direction", "srcts/src/store/get.ts"),
   c("no-module-cycle", "srcts/src/state/model.ts"),
   c("no-staleness-field", "srcts/src/builder_x/b.ts"),
+  c("no-builder-local-state", "srcts/src/builder_x/b.ts"),
   c("no-source-regex-in-tests", "tests/testthat/test-eng-src.R"),
   c("no-source-regex-in-tests", "srcts/test/read.test.ts")
 )
@@ -75,6 +76,19 @@ check(quiet("srcts/src/bridge/b.ts"), "bridge may use Shiny")
 check(
   quiet("srcts/src/builder_x/b.ts", "module-direction"),
   "builder modules may use the shared modules"
+)
+local_state_lines <- vapply(
+  bad[vapply(
+    bad,
+    function(x) x$rule == "no-builder-local-state",
+    NA
+  )],
+  function(x) x$line,
+  1L
+)
+check(
+  identical(as.integer(local_state_lines), 3L),
+  "a queue variable is reported; a status label 'queued' and an unrelated name are not"
 )
 check(
   any(vapply(
