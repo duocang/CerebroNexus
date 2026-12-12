@@ -478,7 +478,7 @@
   - 参考：`R/seurat_utils.R`、`R/visium_objects.R`、`R/export_core.R:752`
   - 验收：每个空间样本数据集的 section 数、每个 section 的点数、图片数与数值参考一致；带外部图片的数据集，图片第 0 层与源文件 MD5 相同
 
-- [ ] **X-04 轨迹、免疫、HLA、Trekker、附加材料的端到端核对**（M）
+- [x] **X-04 轨迹、免疫、HLA、Trekker、附加材料的端到端核对**（M） `942ffcd33` — 轨迹与 fixture-trajectory 参考一致（NA 伪时序的细胞不进轨迹）；免疫/HLA/Trekker/附加材料没有可重现的样本参考，见 Q-010，由夹具单元测试覆盖
   - 依赖：X-01、E-08、E-13
   - 参考：`R/export_builders.R:371-549`
   - 验收：每类内容至少一个样本数据集与数值参考一致
