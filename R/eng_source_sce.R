@@ -56,12 +56,12 @@ eng_sce_adapter <- function(object) {
     expression = function(assay, layer, ...) {
       eng_sce_expression(object, cells, main, assay, layer)
     },
-    spatial = function(split_by = NULL) {
+    spatial = function(split_by = NULL, reductions = NULL) {
       if (is.null(pictures)) {
         pictures <<- tempfile("eng-pictures-")
         dir.create(pictures)
       }
-      eng_sce_spatial(object, cells, split_by, pictures)
+      eng_sce_spatial(object, cells, split_by, pictures, reductions)
     },
     misc = function() as.list(object@metadata)
   )
@@ -134,7 +134,13 @@ eng_sce_expression <- function(object, cells, main, assay, layer) {
 }
 
 # Sections, see the file header.
-eng_sce_spatial <- function(object, cells, split_by, pictures) {
+eng_sce_spatial <- function(
+  object,
+  cells,
+  split_by,
+  pictures,
+  reductions = NULL
+) {
   meta <- SummarizedExperiment::colData(object)
   if (!is.null(split_by) && !split_by %in% names(meta)) {
     eng_abort(
@@ -155,10 +161,17 @@ eng_sce_spatial <- function(object, cells, split_by, pictures) {
       )
     }
   }
-  reductions <- SingleCellExperiment::reducedDims(object)
-  for (name in names(reductions)) {
-    if (tolower(name) == "spatial" && is.null(from[["spatial"]])) {
-      m <- as.matrix(reductions[[name]])
+  dims <- SingleCellExperiment::reducedDims(object)
+  for (name in names(dims)) {
+    # the reductions the caller named, else one called "spatial" when the
+    # object has no spatial coordinates of its own
+    named <- if (is.null(reductions)) {
+      tolower(name) == "spatial" && is.null(from[["spatial"]])
+    } else {
+      name %in% reductions
+    }
+    if (named) {
+      m <- as.matrix(dims[[name]])
       if (ncol(m) >= 2L) {
         from[[name]] <- list(
           xy = unname(m[, 1:2, drop = FALSE]) + 0,

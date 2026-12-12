@@ -4,8 +4,8 @@
 # data set's cells by name; one the data set does not have is dropped, and the
 # rows the writer wants are in rising order. Returns the sections written, each
 # with the name of the embedding its coordinates came from (`embedding`).
-eng_ingest_spatial <- function(w, src, cells, note) {
-  sections <- src$spatial()
+eng_ingest_spatial <- function(w, src, cells, note, spatial = NULL) {
+  sections <- src$spatial(spatial$split_by, spatial$reductions)
   written <- list()
   for (s in sections) {
     rows <- match(as.character(s$cells), cells)

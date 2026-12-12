@@ -250,7 +250,7 @@ fake_source <- function(cells, misc = list(), meta = NULL) {
   src$cell_names <- function() cells
   src$meta <- function() meta %||% data.frame(row.names = seq_along(cells))
   src$embeddings <- function() list()
-  src$spatial <- function(split_by = NULL) list()
+  src$spatial <- function(split_by = NULL, reductions = NULL) list()
   src$group_colors <- function() NULL
   src$tables <- function() list()
   src$trajectories <- function() misc$trajectories

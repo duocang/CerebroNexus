@@ -9,6 +9,9 @@
 #' @param source A recipe's `d.source`.
 #' @noRd
 eng_source_open <- function(source) {
+  if (identical(source$kind, "object")) {
+    return(eng_source(eng_object_get(source$id)))
+  }
   if (identical(source$kind, "example")) {
     path <- eng_example_path(source$id)
   } else {
@@ -78,7 +81,8 @@ eng_run_ingest <- function(ctx) {
   out <- eng_ingest(
     src,
     file.path(ctx$dir, "fragment"),
-    hooks = list(progress = ctx$progress, check = ctx$check)
+    hooks = list(progress = ctx$progress, check = ctx$check),
+    spatial = ctx$dataset$spatial
   )
   writeBin(
     charToRaw(enc2utf8(paste0(

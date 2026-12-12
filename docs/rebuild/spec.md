@@ -721,6 +721,12 @@ cnxAssemble(path, fragments,
 
 内部实现：每个导出函数把参数整理成"只有一个数据集的配方"（源是内存里的对象或一个文件），交给引擎在当前进程里同步执行，不用缓存目录。函数本身不含任何落盘逻辑。
 
+**内存里的对象作为源**（X-01，`R/eng_object.R`、`R/eng_export.R`）：配方是纯数据，装不下对象，所以配方里写 `{kind:"object", id, format}`，对象本身在本进程的登记表里按 `id` 放到构建结束（`eng_object_register()`、`eng_object_release()`）。`id` 只进步骤的键，不写进任何产物，所以同一个对象不论 `id` 是什么都得到同一个数据集；这种源只在登记它的进程里存在，引擎在当前进程里跑它，不交给工作进程；登记表里没有时源的状态是 `missing`。
+
+`exportFromSeurat()` 的新签名：`object, assay = "RNA", slot = "data", file, experiment_name, organism, groups, main_group = NULL, cell_cycle = NULL, nUMI = "nUMI", nGene = "nGene", add_all_meta_data = TRUE, spatial_images = NULL, verbose = FALSE, projections = NULL, spatial_coordinate_transforms = NULL`。`file` 必须以 `.cnx` 结尾（`eng_bad_args`）；返回数据集路径（不可见）。参数到配方的对应：`assay`、`slot` → `expression.assay`、`expression.layer`；`experiment_name` → 数据集名；`organism`；`groups`、`main_group` → `meta.groups`、`meta.main_group`；`nUMI`、`nGene`、`cell_cycle` → `meta.roles`（`nUMI`、`nGene` 用默认名而列不存在时不报错，交给默认规则；显式给了而列不存在是错）；`add_all_meta_data = FALSE` → `meta.exclude` 为分组、主分组、细胞周期、`nUMI`、`nGene` 以外的全部列；`projections` → `projections.exclude`（没点名的）和 `projections.default`（点名的第一个），空向量是全部排除；`spatial_images` 的 `list(path=)` → `spatial.images`，**`bounds` 不再支持**（图片的范围由配方的 `range`、`align` 定）；`spatial_coordinate_transforms` → `spatial.transform`。已删除的内部钩子 `.expression_resolution`、`.finalize_export`、`.on_progress` 也不再有（进度由引擎的 `progress` 给）。引擎的提醒级问题在 `verbose = TRUE` 时作为消息打印。
+
+`exportFromSCE()`（X-02）：`object, assay = "logcounts", file, experiment_name, organism, groups, cell_cycle = NULL, nUMI = "nUMI", nGene = "nGene", add_all_meta_data = TRUE, verbose = FALSE, main_group = NULL, projections = NULL, spatial_reductions = NULL, spatial_split_by = NULL`，同样走 `eng_export_build()`。`assay` 是主实验里的 assay 名，对应配方的 `expression.layer`；`expression.assay` 取主实验的名字（`mainExpName()`，没有就是 `main`）；`spatial_reductions`、`spatial_split_by` → `spatial.reductions`、`spatial.split_by`。
+
 ### 6.3 表达矩阵的写入
 
 `w$write_expression(source, …)` 接受两种源：
@@ -844,12 +850,12 @@ cnxAssemble(path, fragments,
 | `d.analyses.markers` | `{"mode": "none"｜"compute"｜"import", "file": 附件引用}`；`file` 仅 `import` 时有 |
 | `d.analyses.{percent_mt_ribo, most_expressed, pathways}` | 布尔 |
 | `d.expression.nomenclature` | 基因按名字还是编号 |
-| `d.spatial.{sections, images, transform, point, roi}` | `sections` 为要带入的 section 子集；`images` 为 `[{section, file, label, range, align}]`；`transform`、`point`、`roi` 的内部键由 B-13 与 F-11、F-12 一起定，写进 schema 时同步本表 |
+| `d.spatial.{split_by, reductions, sections, images, transform, point, roi}` | `split_by` 是 `colData` 的一列，用来把细胞分到 section（SCE 源，`ingest` 的键里有它）；`reductions` 是把哪些降维当作空间坐标的名字数组（SCE 源，同样在 `ingest` 的键里；不给时只认 SpatialExperiment 的 `spatialCoords` 和名为 `spatial` 的降维）；`sections` 为要带入的 section 子集；`images` 为 `[{section, file, label, range, align}]`；`transform`、`point`、`roi` 的内部键由 B-13 与 F-11、F-12 一起定，写进 schema 时同步本表 |
 | `d.attachments.{tables, images, immune, hla}` | `tables`：`[{file, sheet, name}]`；`images`：`[{file, name}]`；`immune`、`hla`：`[{file}]`（用户另外提供的免疫组库文件、HLA 分型表）。`file` 都是 `{path, identity}`，身份与源相同 |
 | `d.appearance` | `{point_size, point_opacity, variable_to_compare}`，并在清单 `defaults` 里有对应项（第 4.5 节）。旧的"显示细胞百分比"随抽样显示一并取消：新 Viewer 把全部点交给 GPU（第 10 节），不抽样 |
 | `d.acknowledged` | `[{"code": "BI-C07", "fact": "<依据的事实的短字符串>"}]`；依据的事实变了，同一编号作为新问题重新出现 |
 | `output.kind` | `"app"` 或 `"datasets"`；`output` 里的键全部可省（`dir`、`name` 没有默认值，缺它们是 E-15 的阻塞问题，不是 Schema 错误） |
-| `d.source` | `{kind:"file", path, format, identity}`、`{kind:"upload", path:"sources/<名>", format, identity}`、`{kind:"example", id}`；`format` 取 `seurat_rds`、`seurat_qs2`、`sce_rds`、`sce_qs2`、`h5ad`、`h5mu`、`spatialdata`；`identity` 是 `{bytes, mtime, file_id}`，目录形式的源另有 `files`（E-06 定义） |
+| `d.source` | `{kind:"file", path, format, identity}`、`{kind:"upload", path:"sources/<名>", format, identity}`、`{kind:"example", id}`、`{kind:"object", id, format:"seurat"|"sce"}`（内存里的对象，只给导出函数用，见 6.2）；文件的 `format` 取 `seurat_rds`、`seurat_qs2`、`sce_rds`、`sce_qs2`、`h5ad`、`h5mu`、`spatialdata`；`identity` 是 `{bytes, mtime, file_id}`，目录形式的源另有 `files`（E-06 定义） |
 | `d.expression.nomenclature` 取值 | `name`（基因名）或 `id`（基因编号） |
 | `output.max_upload_mb`、`output.login_timeout_minutes` | 前者仅 `upload_ui` 为真时有意义（封闭 App 固定不接受上传）；后者默认 15，范围 1 至 1440 |
 | 取消的旧项 | `display_mode`、`spatial_image_storage`（图片是资源，只有一种存法）、`cell_barcode` 保留名、Review 阶段每项内容的状态、免疫组库标签页开关（由暂存清单有什么推出） |
@@ -1372,10 +1378,10 @@ buildCerebro(recipe, cache = NULL, workers = 1L, progress = interactive())
 3. `ingest`、`expression`；随后按 6.5.2 补全默认值（物种要用基因名，所以在这一步之后）。
 4. `eng_issues()`：有阻塞问题就以 `eng_build_blocked` 拒绝，消息列出每一条，`err$issues` 是数据框；未确认的提醒随结果返回。
 5. 配方里的分组列，`expression` 片段没有统计的，排 `groupstats:<列>`（输入是该列内容的哈希，取自 `ingest` 片段）；然后各数据集的 `assemble`，最后发布。
-- 返回 `cerebro_build`：`datasets`（每个数据集的 `id`、`name`、`fingerprint`、`path`、`n_cells`、`steps`——每一步的键，以及它在这次构建中是新算的还是缓存里已有的，按"第一次遇到"算，所以第一次构建全是新算的）、`issues`、`cache`。
+- 返回 `cerebro_build`：`datasets`（每个数据集的 `id`、`name`、`fingerprint`、`path`、`n_cells`、`expression`、`files`、`bytes`、`steps`——每一步的键、是新算的还是缓存里已有的、当初运行用的秒数，按"第一次遇到"算，所以第一次构建全是新算的）、`app`、`report`（6.7.3）、`issues`、`cache`。
 - `cache = NULL` 且配方没有输出目录是错（什么都留不下，`eng_bad_recipe`）。
-- **只做到数据集**：`output.kind = "datasets"` 时发布成 `<输出目录>/<名字>.cnx`（一个数据集用 `output.name`，多个用各自的名字；文件名里不能有的字符换成 `_`），临时目录里组好、清单级校验、旧的改名为 `.previous` 再换上；`kind = "app"` 在 E-23（package 步骤）之前报 `eng_build_unimplemented`。没写输出目录时只放在缓存里。
-- `workers`、`progress`：进程内顺序执行（`workers` 暂时不起作用，E-19 起才并行）；`progress = TRUE` 每步一行消息。
+- **只做到数据集**：`output.kind = "datasets"` 时发布成 `<输出目录>/<名字>.cnx`（一个数据集用 `output.name`，多个用各自的名字；文件名里不能有的字符换成 `_`），临时目录里组好、清单级校验、旧的改名为 `.previous` 再换上；`kind = "app"`（默认）发布成 App 目录，见 6.7。没写输出目录时只放在缓存里。
+- `workers`：接受但暂时不用（`buildCerebro()` 在本进程里顺序执行，任务队列的并行在 Builder 里用）；`progress = TRUE` 每步一行消息；`accounts`：开登录时的账户（6.7.2）。
 - 不依赖 Shiny：代码规则 `no-shiny-in-engine` 守着，另有测试在一个新进程里跑完整构建后核对 shiny 没有被加载到搜索路径。DESCRIPTION 里 shiny 仍在 Imports（旧 Viewer 的依赖，发布整理时去掉）。
 - 与数值参考一致：visium-prostate（6,914 个细胞）和 xenium-prime（63,162 个细胞）只给源文件的配方，构建出的数据集在元数据校验和、投影、20 个固定基因的表达上与参考一致（`tests/testthat/test-eng-build.R`）。
 

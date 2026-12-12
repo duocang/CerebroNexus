@@ -18,15 +18,18 @@
 #'
 #' @param src An `eng_source`.
 #' @param path Where the fragment goes (a directory that does not exist yet).
+#' @param spatial `NULL`, or the recipe's `spatial` part: `split_by` and
+#'   `reductions` say where a source that does not know its sections takes
+#'   them from.
 #' @return `list(path, notes)`: the fragment's directory and what was left out
 #'   and why (a character vector, one line each; empty when nothing was).
 #' @noRd
-eng_ingest <- function(src, path, hooks = eng_hooks_none()) {
+eng_ingest <- function(src, path, hooks = eng_hooks_none(), spatial = NULL) {
   skip <- character()
   notes <- character()
   repeat {
     done <- tryCatch(
-      eng_ingest_once(src, path, skip, hooks),
+      eng_ingest_once(src, path, skip, hooks, spatial),
       eng_ingest_part = function(e) e
     )
     if (!inherits(done, "eng_ingest_part")) {
@@ -41,7 +44,13 @@ eng_ingest <- function(src, path, hooks = eng_hooks_none()) {
   }
 }
 
-eng_ingest_once <- function(src, path, skip, hooks = eng_hooks_none()) {
+eng_ingest_once <- function(
+  src,
+  path,
+  skip,
+  hooks = eng_hooks_none(),
+  spatial = NULL
+) {
   cells <- src$cell_names()
   w <- cnxWriter(path, cells, fragment = TRUE, overwrite = TRUE)
   ok <- FALSE
@@ -56,7 +65,11 @@ eng_ingest_once <- function(src, path, skip, hooks = eng_hooks_none()) {
     expr
   }
   stage(1L, "metadata", eng_ingest_meta(w, src, note))
-  sections <- stage(2L, "spatial", eng_ingest_spatial(w, src, cells, note))
+  sections <- stage(
+    2L,
+    "spatial",
+    eng_ingest_spatial(w, src, cells, note, spatial)
+  )
   stage(3L, "projections", eng_ingest_projections(w, src, sections, note))
   stage(4L, "tables", eng_ingest_tables(w, src, skip, note))
   stage(5L, "content", eng_ingest_content(w, src, cells, skip, note))

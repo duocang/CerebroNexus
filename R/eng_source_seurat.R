@@ -42,7 +42,7 @@ eng_seurat_adapter <- function(object) {
     expression = function(assay, layer, ...) {
       eng_seurat_expression(object, cells, assay, layer)
     },
-    spatial = function(split_by = NULL) {
+    spatial = function(split_by = NULL, reductions = NULL) {
       if (is.null(pictures)) {
         pictures <<- tempfile("eng-pictures-")
         dir.create(pictures)
