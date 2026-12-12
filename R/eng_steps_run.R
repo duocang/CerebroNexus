@@ -70,9 +70,15 @@ eng_run_step <- function(plan, node, dir, results, notify) {
   unlink(tmp, recursive = TRUE)
   dir.create(tmp, recursive = TRUE)
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+  # a step of one data set sees the steps it needs by their own names; a step
+  # of the whole recipe needs steps of several data sets, so it sees full ids
   deps <- stats::setNames(
     lapply(node$deps, function(id) results[[id]]$dir),
-    sub("^[^/]*/", "", node$deps)
+    if (identical(node$step$scope, "recipe")) {
+      node$deps
+    } else {
+      sub("^[^/]*/", "", node$deps)
+    }
   )
   dataset <- if (is.null(node$dataset)) {
     NULL
