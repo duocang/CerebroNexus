@@ -81,6 +81,7 @@ export function startViewer({ doc, boot, store, port, components = {}, log = new
         coords: (panel, rows) => reported?.coords(panel, rows) ?? [],
         drawnRows: (panel) => reported?.drawnRows(panel) ?? [],
         summary: () => reported?.summary() ?? { total: 0, composition: [] },
+        lastExport: () => reported?.lastExport() ?? null,
         card: () => reported?.card() ?? { stage: "none", row: -1, title: null, values: {}, details: null },
       },
       probeTarget,

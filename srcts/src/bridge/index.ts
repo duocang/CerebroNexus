@@ -4,4 +4,4 @@ export { decodeSelection, encodeSelection, ROWS_SHARE, selectionHash } from "./s
 export type { EncodedSelection } from "./selection";
 export { shinyPort } from "./shiny";
 export { installProbe, RequestLog } from "./probe";
-export type { PageReport, Probe, ProbeCard, ProbeColorBy, ProbeFilters, ProbeLegend, ProbePanel, ProbeSelection, ProbeSource, ProbeSummary, RequestRecord } from "./probe";
+export type { PageReport, Probe, ProbeCard, ProbeColorBy, ProbeExport, ProbeFilters, ProbeLegend, ProbePanel, ProbeSelection, ProbeSource, ProbeSummary, RequestRecord } from "./probe";

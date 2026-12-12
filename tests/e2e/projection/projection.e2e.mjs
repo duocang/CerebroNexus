@@ -455,3 +455,46 @@ describe("PRJ-C-08 the card of a cell", () => {
     await page.close();
   });
 });
+
+describe("PRJ-C-10 the picture of the panel", () => {
+  test("a PNG the size of the canvas, with the legend of the screen on it", async () => {
+    const page = await open("a");
+    await useTool(page, "Box");
+    await drag(page, [0.3, 0.3], [0.6, 0.6]);
+    await settled(page);
+    const [download] = await Promise.all([page.waitForEvent("download"), page.locator(".cnx-tools button", { hasText: "Download PNG" }).click()]);
+    assert.match(download.suggestedFilename(), /^projection-umap-\d{8}-\d{6}\.png$/);
+    const bytes = readFileSync(await download.path());
+    assert.equal(bytes.subarray(1, 4).toString("latin1"), "PNG");
+    const canvas = await page.$eval(".cnx-canvas-frame canvas", (c) => ({ w: c.width, h: c.height }));
+    assert.equal(bytes.readUInt32BE(16), canvas.w, "width of the picture");
+    assert.equal(bytes.readUInt32BE(20), canvas.h, "height of the picture");
+    const s = await probe(page);
+    const out = await page.evaluate(() => window.__cnxProbe.lastExport());
+    assert.equal(out.kind, "png");
+    assert.equal(out.width, canvas.w);
+    assert.equal(out.height, canvas.h);
+    assert.deepEqual(out.legend.items, legendOf(s).map(({ label, color, count, hidden }) => ({ label, color, count, hidden })));
+    assert.equal(out.legend.title, "cell_type");
+    assert.match(out.note, /UMAP_1 .* to .*UMAP_2 .* to /);
+    // the legend is on the picture: each colour of it, as a solid dot, in the corner where the box is
+    const found = await page.evaluate(async ({ b64, colors }) => {
+      const blob = await (await fetch(`data:image/png;base64,${b64}`)).blob();
+      const bmp = await createImageBitmap(blob);
+      const c = document.createElement("canvas");
+      c.width = bmp.width;
+      c.height = bmp.height;
+      const g = c.getContext("2d");
+      g.drawImage(bmp, 0, 0);
+      const x0 = bmp.width - 240;
+      const data = g.getImageData(x0, 0, 240, 160).data;
+      const want = colors.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+      const n = want.map(() => 0);
+      for (let i = 0; i < data.length; i += 4) want.forEach((w, k) => { if (Math.abs(data[i] - w[0]) + Math.abs(data[i + 1] - w[1]) + Math.abs(data[i + 2] - w[2]) < 6 && data[i + 3] === 255) n[k]++; });
+      return n;
+    }, { b64: bytes.toString("base64"), colors: legendOf(s).map((i) => i.color) });
+    for (const n of found) assert.ok(n >= 40, `a legend dot has ${n} solid pixels`);
+    clean(page);
+    await page.close();
+  });
+});

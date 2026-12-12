@@ -9,6 +9,7 @@ import type { Picker } from "@cnx/interact";
 import { createRenderer } from "@cnx/render";
 import type { Renderer } from "@cnx/render";
 import { CellCardView } from "./cardview";
+import { downloadPng } from "./exportpng";
 import { Filters } from "./filters";
 import { Legend, readTokens, Select, Slider, THEME_EVENT } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
@@ -34,6 +35,7 @@ export function ProjectionPage({ dataset, bridge, report }: PageProps) {
   const [failure, setFailure] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
+  const rendererRef = useRef<Renderer | null>(null);
 
   useEffect(() => {
     const el = canvas.current;
@@ -46,6 +48,7 @@ export function ProjectionPage({ dataset, bridge, report }: PageProps) {
       setFailure(e instanceof Error ? e.message : String(e));
       return;
     }
+    rendererRef.current = renderer;
     const picker: Picker = createPicker(browserPickWorker() as unknown as Parameters<typeof createPicker>[0]);
     let live = true;
     let made: ProjectionSession | null = null;
@@ -213,6 +216,16 @@ export function ProjectionPage({ dataset, bridge, report }: PageProps) {
             </button>
             <button type="button" onClick={() => session.resetView()}>
               Reset view
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const el = canvas.current;
+                const r = rendererRef.current;
+                if (el !== null && r !== null) void downloadPng(session, el, () => void r.flush(), window.devicePixelRatio || 1);
+              }}
+            >
+              Download PNG
             </button>
           </div>
           <p class="cnx-status" role="status">
