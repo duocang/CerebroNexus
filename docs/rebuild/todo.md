@@ -420,7 +420,7 @@
   - 产物：两个分析步骤，输入是暂存数据集和表达片段；最高表达基因由分组统计导出
   - 验收：结果与数值参考一致；不读源文件
 
-- [ ] **E-12 分析步骤：marker 与富集**（L）
+- [x] **E-12 分析步骤：marker 与富集**（L） `aeed075cb` — `R/eng_steps_markers.R`；最小 Seurat 对象只在 marker 步骤内；富集无网络时报错
   - 规格：决定 19
   - 依赖：E-09
   - 参考：`getMarkerGenes()`、`getEnrichedPathways()`、`performGeneSetEnrichmentAnalysis()`；`inst/builder/analysis.R:150-230`
