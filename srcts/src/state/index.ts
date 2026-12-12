@@ -1,0 +1,38 @@
+export {
+  addPanel,
+  clearSelection,
+  countSelected,
+  DEFAULT_APPEARANCE,
+  defaultCamera,
+  defaultCamera3d,
+  initialState,
+  newPanel,
+  removeFilter,
+  removePanel,
+  selectedRows,
+  selectRows,
+  setAppearance,
+  setCamera,
+  setColorBy,
+  setFilter,
+  setHidden,
+  setPage,
+  setPalette,
+  setSelection,
+  setSpace,
+  toggleHidden,
+} from "./ops";
+export { restoreState, serializeState } from "./serialize";
+export { STATE_VERSION, StateError } from "./types";
+export type {
+  Appearance,
+  Camera,
+  Camera2D,
+  Camera3D,
+  ColorBy,
+  Filter,
+  PanelState,
+  Selection,
+  SpaceRef,
+  ViewState,
+} from "./types";
