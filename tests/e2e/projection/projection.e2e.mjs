@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { gunzipSync } from "node:zlib";
 import { after, before, describe, test } from "node:test";
 import { canvasBox, choose, drag, lassoRect, openPage, pick, probe, reference, setSlider, settled, startApp, startBrowser, useTool } from "./harness.mjs";
 
@@ -399,6 +400,57 @@ describe("PRJ-C-05 filters: the cells that pass every one, and none at all", () 
     s = await probe(page);
     assert.equal(s.panels[0].state, "ready");
     assert.ok(s.statusLine.shown > 0);
+    clean(page);
+    await page.close();
+  });
+});
+
+describe("PRJ-C-08 the card of a cell", () => {
+  /** The pixel of a row on the canvas, from its coordinates and the camera. */
+  async function pixelOf(page, row) {
+    const [[x, y]] = await page.evaluate((r) => window.__cnxProbe.coords(0, [r]), row);
+    const cam = (await probe(page)).panels[0].camera;
+    const b = await canvasBox(page);
+    return [b.x + ((x - cam.x0) / (cam.x1 - cam.x0)) * b.w, b.y + ((cam.y1 - y) / (cam.y1 - cam.y0)) * b.h];
+  }
+  const card = (page) => page.evaluate(() => window.__cnxProbe.card());
+  const names = () => gunzipSync(readFileSync(path.join(app.a.dir, app.a.manifest.cells.names.path))).toString("utf8").split("\n");
+
+  test("hover shows the barcode and the colour value, a click keeps it and selects the cell, Close keeps the selection, Details has every column", async () => {
+    const page = await open("a");
+    const [x, y] = await pixelOf(page, 30);
+    await page.mouse.move(x, y);
+    await page.waitForFunction(() => window.__cnxProbe.card().stage === "hover" && window.__cnxProbe.card().title !== null);
+    let c = await card(page);
+    const row = c.row;
+    assert.equal(c.title, names()[row]);
+    const type = A.columns.cell_type;
+    assert.deepEqual(c.values, { cell_type: type.levels[type.codes[row]] });
+    const requestsBefore = (await probe(page)).requests.length;
+    await page.mouse.click(x, y);
+    await page.waitForFunction(() => window.__cnxProbe.card().stage === "pinned");
+    let s = await probe(page);
+    assert.deepEqual(s.selection.rows, [row]);
+    // the pointer leaves for somewhere else: the pinned card stays
+    const [x2, y2] = await pixelOf(page, (row + 100) % A.n);
+    await page.mouse.move(x2, y2);
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal((await card(page)).row, row);
+    await page.locator(".cnx-cellcard button", { hasText: "Close" }).click();
+    c = await card(page);
+    assert.equal(c.stage, "none");
+    assert.deepEqual((await probe(page)).selection.rows, [row]);
+    await page.mouse.click(x, y);
+    await page.waitForFunction(() => window.__cnxProbe.card().stage === "pinned");
+    await page.locator(".cnx-cellcard button", { hasText: "Details" }).click();
+    await page.waitForFunction(() => window.__cnxProbe.card().stage === "detail");
+    c = await card(page);
+    assert.equal(c.details.Barcode, names()[c.row]);
+    for (const [name, col] of Object.entries(A.columns)) assert.equal(c.details[name], col.levels[col.codes[c.row]], name);
+    const derived = (await probe(page)).requests.slice(requestsBefore).filter((r) => r.kind === "derive");
+    assert.deepEqual(derived, [], "the card asks R for nothing");
+    assert.ok(await page.locator(".cnx-drawer .cnx-details").isVisible());
+    s = await probe(page);
     clean(page);
     await page.close();
   });

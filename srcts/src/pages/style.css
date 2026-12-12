@@ -63,6 +63,7 @@
   --cnx-dot-size: 10px;
   --cnx-swatch-size: 20px;
   --cnx-range-input: 96px;
+  --cnx-cellcard-width: 240px;
   --cnx-row-height: 24px;
   --cnx-list-max: 240px;
   --cnx-dialog-width: 360px;
@@ -213,3 +214,13 @@ input[type="range"] { accent-color: var(--cnx-color-accent); }
 .cnx-range { display: flex; align-items: center; gap: var(--cnx-space-1); flex-wrap: wrap; }
 .cnx-range .cnx-label { flex-basis: 100%; }
 .cnx-range input[type="number"] { width: var(--cnx-range-input); padding: var(--cnx-space-1) var(--cnx-space-2); border: var(--cnx-line-width) solid var(--cnx-color-border); border-radius: var(--cnx-radius); background: var(--cnx-color-surface); }
+
+/* the card of a cell (Projection page) */
+.cnx-cellcard { position: absolute; z-index: var(--cnx-layer-float); width: var(--cnx-cellcard-width); box-sizing: border-box; background: var(--cnx-color-float); border: var(--cnx-line-width) solid var(--cnx-color-border); border-radius: var(--cnx-radius); padding: var(--cnx-space-1) var(--cnx-space-2); font-size: var(--cnx-font-size-small); pointer-events: none; overflow-wrap: anywhere; }
+.cnx-cellcard.cnx-pinned { pointer-events: auto; border-color: var(--cnx-color-accent); }
+.cnx-cellcard-title { display: block; margin-bottom: var(--cnx-space-0); }
+.cnx-cellcard-actions { display: flex; gap: var(--cnx-space-1); margin-top: var(--cnx-space-1); }
+.cnx-details { margin: 0; }
+.cnx-details > div { display: flex; gap: var(--cnx-space-2); padding: var(--cnx-space-0) 0; border-bottom: var(--cnx-line-width) solid var(--cnx-color-border-soft); }
+.cnx-details dt { flex: 0 0 40%; color: var(--cnx-color-muted); overflow-wrap: anywhere; }
+.cnx-details dd { margin: 0; flex: 1; overflow-wrap: anywhere; }

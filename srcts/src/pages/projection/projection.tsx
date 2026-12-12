@@ -8,11 +8,15 @@ import { browserPickWorker } from "@cnx/interact";
 import type { Picker } from "@cnx/interact";
 import { createRenderer } from "@cnx/render";
 import type { Renderer } from "@cnx/render";
+import { CellCardView } from "./cardview";
 import { Filters } from "./filters";
 import { Legend, readTokens, Select, Slider, THEME_EVENT } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { ProjectionSession } from "./session";
 import type { Tool } from "./session";
+
+/** A press that moved less than this many pixels is a click. */
+const CLICK_SLOP = 3;
 
 interface Drag {
   kind: "lasso" | "box" | "pan" | "rotate";
@@ -119,8 +123,12 @@ export function ProjectionPage({ dataset, bridge, report }: PageProps) {
   };
   const move = (e: PointerEvent): void => {
     const d = dragRef.current;
-    if (d === null || session === null) return;
+    if (session === null) return;
     const [x, y] = at(e);
+    if (d === null) {
+      void session.hoverAt(x, y);
+      return;
+    }
     if (d.kind === "pan") {
       session.panPixels(x - d.x, y - d.y);
       d.x = x;
@@ -147,12 +155,13 @@ export function ProjectionPage({ dataset, bridge, report }: PageProps) {
     dragRef.current = null;
     setDrag(null);
     if (d === null || session === null) return;
+    const [x, y] = at(e);
+    const [x0, y0] = d.points as [number, number];
+    // a press that did not move is a click on a point (PRJ-112)
+    const still = Math.hypot(x - x0, y - y0) < CLICK_SLOP;
     if (d.kind === "lasso" && d.points.length >= 6) void session.lasso(Float32Array.from(d.points));
-    if (d.kind === "box") {
-      const [x, y] = at(e);
-      const [x0, y0] = d.points as [number, number];
-      if (Math.abs(x - x0) > 1 && Math.abs(y - y0) > 1) void session.box({ x0: Math.min(x0, x), y0: Math.min(y0, y), x1: Math.max(x0, x), y1: Math.max(y0, y) });
-    }
+    else if (d.kind === "box" && Math.abs(x - x0) > 1 && Math.abs(y - y0) > 1) void session.box({ x0: Math.min(x0, x), y0: Math.min(y0, y), x1: Math.max(x0, x), y1: Math.max(y0, y) });
+    else if (still && d.kind !== "rotate") void session.clickAt(x, y);
   };
 
   const tools: Tool[] = threeD ? ["rotate", "pan"] : ["lasso", "box", "pan"];
@@ -223,7 +232,7 @@ export function ProjectionPage({ dataset, bridge, report }: PageProps) {
         </div>
       )}
       <div class="cnx-canvas-frame" ref={frame}>
-        <canvas ref={canvas} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
+        <canvas ref={canvas} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => session?.card.leave()} />
         <svg class="cnx-overlay" aria-hidden="true">
           {drag?.kind === "lasso" && <polygon points={drag.points.join(",")} />}
           {rubber !== null && <rect x={rubber.x} y={rubber.y} width={rubber.w} height={rubber.h} />}
@@ -250,6 +259,7 @@ export function ProjectionPage({ dataset, bridge, report }: PageProps) {
             </ul>
           </div>
         )}
+        {session !== null && <CellCardView session={session} frame={frame.current} />}
         {status === "loading" && <p class="cnx-loading">Loading…</p>}
         {(failure ?? session?.error.value) !== null && (failure ?? session?.error.value) !== undefined && (
           <p class="cnx-error" role="alert">

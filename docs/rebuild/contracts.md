@@ -49,6 +49,7 @@
 | `filters` | `{hidden: {列: [level…]}, active: [过滤], pct}`；`active` 按加入顺序，一项是 `{kind: "categorical", column, levels: [label…]}` 或 `{kind: "numeric", column, min, max}`（`null` 为不设界）。C-01 把 `groups` 定为 `active` | 补（C-01） |
 | `drawnRows(panel)` | 面板此刻画出的行号，升序（扣掉隐藏、过滤、显示比例）。P-04 增加，用于 PRJ-C-03 的"子集"和"刷新不变" | 补（P-04） |
 | `summary()` | `{total, composition: [{level, count}]}`：选区的组成卡，只计可见的细胞。即上表的 `selectionSummary`，P-04 定名为 `summary` | 补（P-04） |
+| `card()` | 细胞卡：`{stage: none｜hover｜pinned｜detail, row, title, values: {着色列: 取值}, details: {列: 值}｜null}`；`title` 是条码，名字取回前为 `null`；`details` 含 `Barcode`、投影坐标和每个元数据列。C-03 增加 | 补（C-03） |
 | `controls` | 控件的当前值：`{gene, genes, rgb, layout, split, columns, …}` | 补 |
 | `statusLine` | 页面状态行 `{shown, total}` | 补 |
 | `requests[]` | 已发出的请求：`{kind: "resource"｜"derive"｜"ws", url｜derive, t0, t1, status}` | 规格 |
@@ -345,14 +346,14 @@
 
 测试在 `tests/e2e/projection/`（`npm run e2e`，在 `srcts/` 下；需要系统 Chrome 和 R）：`harness.mjs` 用 `tests/protocol-samples/tiny.cnx` 做数据集 A，复制一份改掉作者预设和 `cell_type` 的 level 名（加后缀 " (B)"，指纹因此不同）做数据集 B；起 R 的 Viewer，用 Playwright 开页面，只通过 `window.__cnxProbe` 观察。期望值读自样例文件本身（level、计数、编码、坐标），不取被测代码的结果。
 
-**M2 覆盖**：PRJ-C-01、02、03、04、06；CT-01、02、03、06、12、13。C-01 之后另有 PRJ-C-05（分类过滤和数值过滤叠加；一个列全去掉得到空面板和原因文字，留一个 level 就恢复）。
+**M2 覆盖**：PRJ-C-01、02、03、04、06；CT-01、02、03、06、12、13。C-03 之后另有 PRJ-C-08（悬停卡、点击钉住并选中该细胞、关闭保留选区、详情含每一列，不发 derive 请求；免疫组库和 Trekker 的附加内容等那些页面做了再补）。C-01 之后另有 PRJ-C-05（分类过滤和数值过滤叠加；一个列全去掉得到空面板和原因文字，留一个 level 就恢复）。
 
 **M2 不覆盖**（依赖 GATE-A 之后才有的功能，不能现在写出会通过的测试）：
 
 | 契约 | 缺的功能 |
 |---|---|
 | PRJ-C-07 | 拆分与多面板 |
-| PRJ-C-08、09 | 悬停与详情卡、选区图表 |
+| PRJ-C-09 | 选区图表 |
 | PRJ-C-10、CT-22 | PNG 导出、分享 JSON |
 | CT-04、05 | 页面切换的状态恢复、断线重连 |
 | CT-07 至 CT-11 | 选中细胞表与导出 |

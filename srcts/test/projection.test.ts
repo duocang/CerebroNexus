@@ -462,3 +462,93 @@ describe("filters (PRJ-126, PRJ-127)", () => {
     expect(session.state.value.filters).toHaveLength(1);
   });
 });
+
+describe("the card of a cell (PRJ-111 to PRJ-113)", () => {
+  const root = path.resolve(import.meta.dirname, "../../tests/protocol-samples/tiny.cnx");
+  let manifest: Manifest;
+  beforeAll(async () => {
+    manifest = await (await opened()).ds.manifest();
+  });
+  const fileOf = (name: string) => (manifest.meta.find((c) => c.name === name) as { res: { path: string } }).res.path;
+  const codes = (name: string) => new Uint8Array(readFileSync(path.join(root, fileOf(name))));
+  const names = () => readFileSync(path.join(root, (manifest.cells.names as { path: string }).path));
+
+  /** Where a row is on the panel. */
+  function pixel(session: ProjectionSession, row: number): [number, number] {
+    const sp = (session as unknown as { spaces: Map<string, { xy: Float32Array; bounds: [[number, number], [number, number]] }> }).spaces.get("000") as { xy: Float32Array; bounds: [[number, number], [number, number]] };
+    const cam = session.state.value.panels[0]?.camera;
+    if (cam === undefined || cam.kind !== "2d") throw new Error("2D expected");
+    return dataToPanel(cam, sp.bounds, { width: 600, height: 400 }, false, sp.xy[row * 2] as number, sp.xy[row * 2 + 1] as number) as [number, number];
+  }
+  const barcodes = async (ds: Dataset) => ds.cellNames();
+
+  it("shows the barcode and the colour column's value of the point under the pointer, and nothing off the points", async () => {
+    const { session, ds } = await opened();
+    const [x, y] = pixel(session, 7);
+    await session.hoverAt(x, y);
+    const card = session.card.report();
+    expect(card.stage).toBe("hover");
+    expect(card.row).toBeGreaterThanOrEqual(0);
+    const cellType = codes("cell_type");
+    const levels = (manifest.meta.find((c) => c.name === "cell_type") as { levels: string[] }).levels;
+    expect(card.title).toBe((await barcodes(ds))[card.row]);
+    expect(card.values).toEqual({ cell_type: levels[cellType[card.row] as number] });
+    await session.hoverAt(-500, -500);
+    expect(session.card.report().stage).toBe("none");
+  });
+
+  it("is kept by a click, which also selects that cell; the pointer moving away changes nothing; Close keeps the selection", async () => {
+    const { session } = await opened();
+    const [x, y] = pixel(session, 11);
+    await session.clickAt(x, y);
+    const row = session.card.report().row;
+    expect(session.card.report().stage).toBe("pinned");
+    expect(selectedRows(session.state.value.selection as NonNullable<typeof session.state.value.selection>)).toEqual([row]);
+    const [x2, y2] = pixel(session, (row + 40) % 300);
+    await session.hoverAt(x2, y2);
+    expect(session.card.report().row).toBe(row);
+    session.card.close();
+    expect(session.card.report().stage).toBe("none");
+    expect(selectedRows(session.state.value.selection as NonNullable<typeof session.state.value.selection>)).toEqual([row]);
+  });
+
+  it("opens the whole record: the barcode, the position and every metadata column exactly as the files say", async () => {
+    const { session } = await opened();
+    const [x, y] = pixel(session, 21);
+    await session.clickAt(x, y);
+    await session.card.openDetails();
+    const card = session.card.report();
+    expect(card.stage).toBe("detail");
+    const d = card.details as Record<string, string>;
+    const row = card.row;
+    expect(Object.keys(d).slice(0, 1)).toEqual(["Barcode"]);
+    expect(d.Barcode).toBe(card.title);
+    for (const c of manifest.meta) {
+      if (c.kind === "categorical" && c.levels !== undefined) expect(d[c.name], c.name).toBe(c.levels[codes(c.name)[row] as number]);
+    }
+    const buf = readFileSync(path.join(root, fileOf("nUMI")));
+    const umi = new Int32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4);
+    expect(d.nUMI).toBe(String(umi[row]));
+    const proj = manifest.projections[0] as { axes: string[]; res: { path: string } };
+    const pb = readFileSync(path.join(root, proj.res.path));
+    const xy = new Float32Array(pb.buffer, pb.byteOffset, pb.byteLength / 4);
+    expect(d[proj.axes[0] as string]).toBe(String(Number((xy[row * 2] as number).toPrecision(7))));
+    expect(d[proj.axes[1] as string]).toBe(String(Number((xy[row * 2 + 1] as number).toPrecision(7))));
+    expect(names().length).toBeGreaterThan(0);
+    session.card.closeDetails();
+    expect(session.card.report().stage).toBe("pinned");
+  });
+
+  it("asks for the names once, however many cards are shown (CT-08)", async () => {
+    const { session } = await opened();
+    const before = hits((manifest.cells.names as { path: string }).path);
+    for (const r of [3, 40, 90]) {
+      const [x, y] = pixel(session, r);
+      await session.hoverAt(x, y);
+    }
+    const [x, y] = pixel(session, 5);
+    await session.clickAt(x, y);
+    await session.card.openDetails();
+    expect(hits((manifest.cells.names as { path: string }).path) - before).toBeLessThanOrEqual(1);
+  });
+});

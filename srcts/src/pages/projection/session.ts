@@ -10,6 +10,7 @@ import { computeMask, countShown, legendCounts, randomRank, selectionLevelCounts
 import type { Column, Columns, NumericColumn } from "@cnx/derive";
 import type { Manifest } from "@cnx/protocol";
 import type { PageReport, ProbePanel } from "@cnx/bridge";
+import { SUPERSEDED } from "@cnx/interact";
 import type { Box, Picker } from "@cnx/interact";
 import type { Renderer } from "@cnx/render";
 import { FLAG_HIDDEN, FLAG_SELECTED } from "@cnx/render";
@@ -42,15 +43,18 @@ import {
 import type { Appearance, Camera, Filter, Selection, ViewState } from "@cnx/state";
 import { DEFAULT_TOKENS, OTHER_COLOR } from "@cnx/ui";
 import type { LegendItem, Tokens } from "@cnx/ui";
+import { CellCard } from "./card";
 import { filterColumns, groupNames, initialChoice, loadGroup, loadNumeric, loadSpace } from "./data";
 import type { FilterColumn, GroupData, SpaceData } from "./data";
 
 export const PANEL_ID = "main";
+/** How far from a point a pointer still means that point, in pixels. */
+const HOVER_RADIUS = 8;
 
 export type RendererPort = Pick<Renderer, "addSpace" | "removeSpace" | "setFlags" | "setOrder" | "setPanel" | "invalidate"> & Partial<Pick<Renderer, "stats" | "device">>;
 
 /** What the session uses of the picker; the page gives the real one, a test its own. */
-export type PickerPort = Pick<Picker, "setSpace" | "dropSpace" | "setSkip" | "lasso" | "box">;
+export type PickerPort = Pick<Picker, "setSpace" | "dropSpace" | "setSkip" | "lasso" | "box"> & Partial<Pick<Picker, "hover">>;
 
 export type Tool = "lasso" | "box" | "pan" | "rotate";
 
@@ -98,6 +102,8 @@ export class ProjectionSession {
   private readonly numbers = new Map<string, NumericColumn>();
   /** The columns a filter may be put on (PRJ-126). */
   readonly filterable: readonly FilterColumn[];
+  /** What hovering and clicking a point shows (PRJ-111 to PRJ-113). */
+  readonly card: CellCard;
   private rank: Uint32Array;
   private size: Size = { width: 600, height: 400 };
   private latest = 0;
@@ -113,6 +119,17 @@ export class ProjectionSession {
     this.projections = manifest.projections.map((p) => ({ id: p.id, name: p.name, dims: p.dims }));
     this.groups = groupNames(manifest);
     this.filterable = filterColumns(manifest);
+    this.card = new CellCard({
+      dataset,
+      manifest,
+      colorColumn: () => this.colorColumn(),
+      position: (row) => {
+        const sp = this.space();
+        if (sp === undefined) return null;
+        return sp.z === null ? [sp.xy[row * 2] as number, sp.xy[row * 2 + 1] as number] : [sp.xy[row * 2] as number, sp.xy[row * 2 + 1] as number, sp.z[row] as number];
+      },
+      axes: () => this.space()?.axes ?? [],
+    });
     this.n = manifest.n_cells;
     this.compositionColumn = this.groups.includes("cell_type") ? "cell_type" : null;
     this.compositionColumn = this.groups.includes("cell_type") ? "cell_type" : null;
@@ -346,6 +363,7 @@ export class ProjectionSession {
         const mask = computeMask(this.n, this.activeHidden(s()), s().filters, s().appearance, columns, this.rank);
         return Array.from(mask.keys()).filter((i) => mask[i] === 1);
       },
+      card: () => this.card.report(),
       summary: () => ({ total: this.selected.value, composition: this.composition.value.map((r) => ({ level: r.label, count: r.count })) }),
       coords: (_panel, rows) => {
         const sp = this.space();
@@ -424,6 +442,34 @@ export class ProjectionSession {
   async box(box: Box): Promise<void> {
     const at = this.pickContext();
     if (at !== null) this.take(await at.picker.box(at.key, at.view, box));
+  }
+
+  /** The cell under a panel pixel, or `-1` (none within a few pixels, or no flat view yet). */
+  private async cellAt(x: number, y: number): Promise<number> {
+    const at = this.pickContext();
+    if (at === null || at.picker.hover === undefined) return -1;
+    const row = await at.picker.hover(at.key, at.view, x, y, HOVER_RADIUS);
+    return row === SUPERSEDED ? Number.NaN : row;
+  }
+
+  /** The pointer moved over the canvas: the card of the cell under it, if any (PRJ-111). */
+  async hoverAt(x: number, y: number): Promise<void> {
+    const row = await this.cellAt(x, y);
+    if (!Number.isNaN(row)) await this.card.hover(row, x, y);
+  }
+
+  /** A click: the cell under it becomes the selection and its card stays; a click on nothing closes the card (PRJ-112). */
+  async clickAt(x: number, y: number): Promise<void> {
+    const row = await this.cellAt(x, y);
+    if (Number.isNaN(row)) return;
+    if (row < 0) {
+      this.card.close();
+      return;
+    }
+    const words = new Uint32Array(Math.ceil(this.n / 32));
+    words[row >>> 5] = (1 << (row & 31)) >>> 0;
+    this.take({ n: this.n, words });
+    await this.card.pin(row, x, y);
   }
 
   clearSelection(): void {
