@@ -7,11 +7,15 @@ import type { Dataset } from "@cnx/dataset";
 import { DEFAULT_PALETTE, extendPalette, levelColors } from "@cnx/derive";
 import type { Manifest } from "@cnx/protocol";
 import type { PanelSpec, SpaceInput } from "@cnx/render";
+import { createPicker, pointInPolygon } from "@cnx/interact";
+import type { Picker } from "@cnx/interact";
 import { createStore } from "@cnx/store";
+import { dataToPanel, selectedRows } from "@cnx/state";
 import type { Store } from "@cnx/store";
 import { groupNames, initialChoice } from "../src/pages/projection/data";
 import { ProjectionSession } from "../src/pages/projection/session";
 import type { RendererPort } from "../src/pages/projection/session";
+import { pickWorkerFactory } from "./helpers/pick-harness";
 import { nodeWorkerFactory, startServer } from "./helpers/store-harness";
 import type { Server } from "./helpers/store-harness";
 
@@ -77,15 +81,18 @@ describe("the starting choices", () => {
 let server: Server;
 let factory: Awaited<ReturnType<typeof nodeWorkerFactory>>;
 let store: Store;
+let pickers: Awaited<ReturnType<typeof pickWorkerFactory>>;
 
 beforeAll(async () => {
   server = await startServer();
   factory = await nodeWorkerFactory();
   store = createStore({ createWorker: factory.create, workers: 2, maxBytes: 64 * 1024 * 1024 });
+  pickers = await pickWorkerFactory();
 }, 60_000);
 afterAll(async () => {
   store.close();
   factory.cleanup();
+  pickers.cleanup();
   await server.close();
 });
 
@@ -108,12 +115,17 @@ function fakeRenderer(): { port: RendererPort; calls: Calls } {
   return { port, calls };
 }
 
+const open: Picker[] = [];
+afterAll(() => open.forEach((p) => p.close()));
+
 async function opened(): Promise<{ ds: Dataset; session: ProjectionSession; calls: Calls }> {
   const catalog = new Catalog(store);
   catalog.setEntries([{ key: "tiny", label: "Tiny", fingerprint: "cnx1-aaaa", base_url: `${server.url}/tiny.cnx` }]);
   const ds = catalog.select("tiny");
   const { port, calls } = fakeRenderer();
-  const session = new ProjectionSession(ds, await ds.manifest(), port);
+  const picker = createPicker(pickers.create());
+  open.push(picker);
+  const session = new ProjectionSession(ds, await ds.manifest(), port, picker);
   session.resize({ width: 600, height: 400 });
   await session.open();
   return { ds, session, calls };
@@ -242,5 +254,109 @@ describe("the legend and hiding a level (P-02)", () => {
     expect(counts(session)).toEqual([75, 75, 75]);
     expect(session.shown.value).toBe(225);
     expect(session.legend.value.map((i) => i.hidden)).toEqual([false, false, false]);
+  });
+});
+
+
+describe("selecting, moving and the selection's summary (P-03)", () => {
+  /** The cells whose screen position is inside the polygon, by the CPU projection and the reference test. */
+  async function expected(session: ProjectionSession, polygon: number[], drawn?: (i: number) => boolean): Promise<number[]> {
+    const sp = (session as unknown as { spaces: Map<string, { xy: Float32Array; bounds: [[number, number], [number, number]] }> }).spaces.get("000") as { xy: Float32Array; bounds: [[number, number], [number, number]] };
+    const cam = session.state.value.panels[0]?.camera;
+    if (cam === undefined || cam.kind !== "2d") throw new Error("2D expected");
+    const out: number[] = [];
+    for (let i = 0; i < 300; i++) {
+      const [px, py] = dataToPanel(cam, sp.bounds, { width: 600, height: 400 }, false, sp.xy[i * 2] as number, sp.xy[i * 2 + 1] as number);
+      if ((drawn?.(i) ?? true) && pointInPolygon(px, py, polygon)) out.push(i);
+    }
+    return out;
+  }
+  const around = [150, 100, 450, 100, 450, 300, 150, 300];
+
+  it("lasso selects the cells inside the polygon, as a hand count of the screen positions says", async () => {
+    const { session } = await opened();
+    const want = await expected(session, around);
+    expect(want.length).toBeGreaterThan(20);
+    expect(want.length).toBeLessThan(300);
+    await session.lasso(Float32Array.from(around));
+    const sel = session.state.value.selection;
+    expect(sel).not.toBeNull();
+    expect(selectedRows(sel as NonNullable<typeof sel>)).toEqual(want);
+    expect(session.selected.value).toBe(want.length);
+  });
+
+  it("box selects the cells inside the rectangle", async () => {
+    const { session } = await opened();
+    await session.box({ x0: 150, y0: 100, x1: 450, y1: 300 });
+    expect(selectedRows(session.state.value.selection as NonNullable<ReturnType<typeof session.state.peek>["selection"]>)).toEqual(await expected(session, around));
+  });
+
+  it("keeps the selection when the colour column, size or share changes, and clears it on request", async () => {
+    const { session } = await opened();
+    await session.lasso(Float32Array.from(around));
+    const rows = selectedRows(session.state.value.selection as NonNullable<ReturnType<typeof session.state.peek>["selection"]>);
+    await session.setColumn("sample");
+    session.setAppearance({ pointSize: 2, opacity: 0.5 });
+    expect(selectedRows(session.state.value.selection as NonNullable<ReturnType<typeof session.state.peek>["selection"]>)).toEqual(rows);
+    session.clearSelection();
+    expect(session.state.value.selection).toBeNull();
+    expect(session.selected.value).toBe(0);
+    expect(session.composition.value).toEqual([]);
+  });
+
+  it("does not pick cells that are hidden or not drawn, and does not count them as selected", async () => {
+    const { session } = await opened();
+    const codes = (session.group("cell_type") as { column: { codes: Uint8Array } }).column.codes;
+    session.toggleLevel(3);
+    await session.lasso(Float32Array.from(around));
+    const want = await expected(session, around, (i) => codes[i] !== 3);
+    expect(selectedRows(session.state.value.selection as NonNullable<ReturnType<typeof session.state.peek>["selection"]>)).toEqual(want);
+    // showing the level again does not bring the cells back into a selection already made
+    session.toggleLevel(3);
+    expect(session.selected.value).toBe(want.length);
+    // hiding a level after the selection leaves the selection and drops them from the count
+    session.toggleLevel(0);
+    const without = want.filter((i) => codes[i] !== 0);
+    expect(session.selected.value).toBe(without.length);
+  });
+
+  it("sums the composition to the selection, with the biggest levels first", async () => {
+    const { session } = await opened();
+    await session.lasso(Float32Array.from(around));
+    await new Promise((r) => setTimeout(r, 0));
+    const rows = session.composition.value;
+    expect(rows.reduce((a, r) => a + r.count, 0)).toBe(session.selected.value);
+    expect(rows.map((r) => r.count)).toEqual([...rows.map((r) => r.count)].sort((a, b) => b - a));
+    expect(rows.reduce((a, r) => a + r.percent, 0)).toBeCloseTo(100, 5);
+    expect(session.compositionColumn).toBe("cell_type");
+  });
+
+  it("zooms about a point without moving it, resets, and focuses on the selection", async () => {
+    const { session } = await opened();
+    const cam0 = session.state.value.panels[0]?.camera;
+    if (cam0?.kind !== "2d") throw new Error("2D expected");
+    session.zoom(2, 100, 80);
+    const cam1 = session.state.value.panels[0]?.camera;
+    if (cam1?.kind !== "2d") throw new Error("2D expected");
+    expect(cam1.zoom).toBeCloseTo(2);
+    session.resetView();
+    expect(session.state.value.panels[0]?.camera).toEqual(cam0);
+    session.panPixels(30, 0);
+    expect((session.state.value.panels[0]?.camera as { cx: number }).cx).not.toBe(cam0.cx);
+    session.resetView();
+    await session.box({ x0: 250, y0: 150, x1: 350, y1: 250 });
+    session.focusSelection();
+    const focused = session.state.value.panels[0]?.camera;
+    expect(focused?.kind === "2d" && focused.zoom).toBeGreaterThan(1.5);
+  });
+
+  it("shows a selection but does not make one on a 3D view; there the picture is turned", async () => {
+    const { session } = await opened();
+    await session.setProjection("001");
+    await session.lasso(Float32Array.from(around));
+    expect(session.state.value.selection).toBeNull();
+    const before = session.state.value.panels[0]?.camera;
+    session.rotatePixels(40, 10);
+    expect(session.state.value.panels[0]?.camera).not.toEqual(before);
   });
 });

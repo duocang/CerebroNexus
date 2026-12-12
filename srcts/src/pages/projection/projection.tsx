@@ -1,18 +1,34 @@
-// The Projection page (PRJ-001 to PRJ-003, PRJ-103 to PRJ-105): a projection,
-// coloured by a grouping column, with the point size, the opacity and the share
-// of cells shown. The controls come from the manifest.
+// The Projection page (PRJ-001 to PRJ-003, PRJ-103 to PRJ-105, PRJ-121 to
+// PRJ-124, PRJ-131, PRJ-132): a projection coloured by a grouping column, with
+// its controls from the manifest, a tool bar, and a selection that other pages
+// and R can read.
 import { useEffect, useRef, useState } from "preact/hooks";
+import { createPicker } from "@cnx/interact";
+import { browserPickWorker } from "@cnx/interact";
+import type { Picker } from "@cnx/interact";
 import { createRenderer } from "@cnx/render";
 import type { Renderer } from "@cnx/render";
 import { Legend, Select, Slider } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { ProjectionSession } from "./session";
+import type { Tool } from "./session";
 
-export function ProjectionPage({ dataset }: PageProps) {
+interface Drag {
+  kind: "lasso" | "box" | "pan" | "rotate";
+  points: number[];
+  x: number;
+  y: number;
+}
+
+const TOOL_LABEL: Record<Tool, string> = { lasso: "Lasso", box: "Box", pan: "Pan", rotate: "Rotate" };
+
+export function ProjectionPage({ dataset, bridge }: PageProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const [session, setSession] = useState<ProjectionSession | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const dragRef = useRef<Drag | null>(null);
 
   useEffect(() => {
     const el = canvas.current;
@@ -25,6 +41,7 @@ export function ProjectionPage({ dataset }: PageProps) {
       setFailure(e instanceof Error ? e.message : String(e));
       return;
     }
+    const picker: Picker = createPicker(browserPickWorker() as unknown as Parameters<typeof createPicker>[0]);
     let live = true;
     let made: ProjectionSession | null = null;
     const fit = (): void => {
@@ -36,7 +53,7 @@ export function ProjectionPage({ dataset }: PageProps) {
     };
     void dataset.manifest().then(async (m) => {
       if (!live) return;
-      made = new ProjectionSession(dataset, m, renderer);
+      made = new ProjectionSession(dataset, m, renderer, picker);
       fit();
       setSession(made);
       await made.open();
@@ -47,6 +64,7 @@ export function ProjectionPage({ dataset }: PageProps) {
       live = false;
       watch.disconnect();
       made?.dispose();
+      picker.close();
       renderer.dispose();
       setSession(null);
     };
@@ -55,6 +73,83 @@ export function ProjectionPage({ dataset }: PageProps) {
   const state = session?.state.value;
   const status = session?.status.value;
   const panel = state?.panels[0];
+  const threeD = panel?.camera.kind === "3d";
+
+  // tell the statistics pages what is selected (spec 9.1); the bridge waits and sends the newest
+  const selection = state?.selection ?? null;
+  const colors = panel?.colorBy.kind === "meta" ? session?.group(panel.colorBy.column)?.colors : undefined;
+  useEffect(() => {
+    if (bridge === null || session === null || state === undefined) return;
+    bridge.publishView({
+      page: "projection",
+      fingerprint: dataset.fingerprint,
+      selection,
+      palette: panel?.colorBy.kind === "meta" && colors !== undefined ? { [panel.colorBy.column]: colors } : {},
+    });
+  }, [bridge, session, selection, colors]);
+
+  const at = (e: PointerEvent): [number, number] => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+  const toolFor = (e: PointerEvent): Drag["kind"] | null => {
+    if (session === null) return null;
+    // the middle button and Shift always move the picture
+    if (e.button === 1 || e.shiftKey) return "pan";
+    if (e.button !== 0) return null;
+    const t = session.tool.value;
+    return threeD ? (t === "pan" ? "pan" : "rotate") : t === "rotate" ? "pan" : t;
+  };
+  const down = (e: PointerEvent): void => {
+    const kind = toolFor(e);
+    if (kind === null) return;
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const [x, y] = at(e);
+    const d: Drag = { kind, points: [x, y], x, y };
+    dragRef.current = d;
+    setDrag(d);
+  };
+  const move = (e: PointerEvent): void => {
+    const d = dragRef.current;
+    if (d === null || session === null) return;
+    const [x, y] = at(e);
+    if (d.kind === "pan") {
+      session.panPixels(x - d.x, y - d.y);
+      d.x = x;
+      d.y = y;
+    } else if (d.kind === "rotate") {
+      session.rotatePixels(x - d.x, y - d.y);
+      d.x = x;
+      d.y = y;
+    } else if (d.kind === "lasso") {
+      const px = d.points[d.points.length - 2] as number;
+      const py = d.points[d.points.length - 1] as number;
+      if (Math.hypot(x - px, y - py) >= 2) {
+        d.points.push(x, y);
+        setDrag({ ...d, points: [...d.points] });
+      }
+    } else {
+      d.x = x;
+      d.y = y;
+      setDrag({ ...d });
+    }
+  };
+  const up = (e: PointerEvent): void => {
+    const d = dragRef.current;
+    dragRef.current = null;
+    setDrag(null);
+    if (d === null || session === null) return;
+    if (d.kind === "lasso" && d.points.length >= 6) void session.lasso(Float32Array.from(d.points));
+    if (d.kind === "box") {
+      const [x, y] = at(e);
+      const [x0, y0] = d.points as [number, number];
+      if (Math.abs(x - x0) > 1 && Math.abs(y - y0) > 1) void session.box({ x0: Math.min(x0, x), y0: Math.min(y0, y), x1: Math.max(x0, x), y1: Math.max(y0, y) });
+    }
+  };
+
+  const tools: Tool[] = threeD ? ["rotate", "pan"] : ["lasso", "box", "pan"];
+  const rubber = drag?.kind === "box" ? { x: Math.min(drag.points[0] as number, drag.x), y: Math.min(drag.points[1] as number, drag.y), w: Math.abs(drag.x - (drag.points[0] as number)), h: Math.abs(drag.y - (drag.points[1] as number)) } : null;
   return (
     <section class="cnx-projection" data-status={status ?? "loading"}>
       <div class="cnx-controls">
@@ -86,20 +181,65 @@ export function ProjectionPage({ dataset }: PageProps) {
         )}
       </div>
       {session !== null && state !== undefined && (
-        <p class="cnx-status" role="status">
-          {session.shown.value === session.n ? "" : `Showing ${session.shown.value.toLocaleString("en-US")} of ${session.n.toLocaleString("en-US")} cells`}
-        </p>
+        <div class="cnx-bar">
+          <div class="cnx-tools" role="toolbar" aria-label="Tools">
+            {tools.map((t) => (
+              <button type="button" key={t} aria-pressed={session.tool.value === t || (threeD && t === "rotate" && session.tool.value !== "pan")} onClick={() => (session.tool.value = t)}>
+                {TOOL_LABEL[t]}
+              </button>
+            ))}
+            <button type="button" onClick={() => session.zoom(1.5)}>
+              Zoom in
+            </button>
+            <button type="button" onClick={() => session.zoom(1 / 1.5)}>
+              Zoom out
+            </button>
+            <button type="button" onClick={() => session.resetView()}>
+              Reset view
+            </button>
+          </div>
+          <p class="cnx-status" role="status">
+            {session.shown.value === session.n ? "" : `Showing ${session.shown.value.toLocaleString("en-US")} of ${session.n.toLocaleString("en-US")} cells`}
+          </p>
+          {selection !== null && (
+            <div class="cnx-selection-bar">
+              <span>{session.selected.value.toLocaleString("en-US")} cells selected</span>
+              <button type="button" disabled={threeD} onClick={() => session.focusSelection()}>
+                Focus
+              </button>
+              <button type="button" onClick={() => session.clearSelection()}>
+                Clear
+              </button>
+            </div>
+          )}
+        </div>
       )}
       <div class="cnx-canvas-frame" ref={frame}>
-        <canvas ref={canvas} />
+        <canvas ref={canvas} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
+        <svg class="cnx-overlay" aria-hidden="true">
+          {drag?.kind === "lasso" && <polygon points={drag.points.join(",")} />}
+          {rubber !== null && <rect x={rubber.x} y={rubber.y} width={rubber.w} height={rubber.h} />}
+        </svg>
         {session !== null && session.legend.value.length > 0 && panel?.colorBy.kind === "meta" && (
           <div class="cnx-legend-box">
-            <Legend
-              title={panel.colorBy.column}
-              items={session.legend.value}
-              onToggle={(i) => session.toggleLevel(i)}
-              onIsolate={(i) => session.isolateLevel(i)}
-            />
+            <Legend title={panel.colorBy.column} items={session.legend.value} onToggle={(i) => session.toggleLevel(i)} onIsolate={(i) => session.isolateLevel(i)} />
+          </div>
+        )}
+        {session !== null && selection !== null && session.composition.value.length > 0 && (
+          <div class="cnx-composition" aria-label="Selection composition">
+            <h4>
+              {session.selected.value.toLocaleString("en-US")} / {session.shown.value.toLocaleString("en-US")}
+            </h4>
+            <ul>
+              {session.composition.value.map((r) => (
+                <li key={r.label}>
+                  <span class="cnx-dot" style={{ background: r.color }} aria-hidden="true" />
+                  <span class="cnx-legend-label">{r.label}</span>
+                  <span>{r.count.toLocaleString("en-US")}</span>
+                  <span class="cnx-percent">{r.percent.toFixed(1)}%</span>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
         {status === "loading" && <p class="cnx-loading">Loading…</p>}
