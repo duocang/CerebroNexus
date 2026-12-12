@@ -498,7 +498,7 @@
   - 参考：`R/exportToH5ad.R:527`
   - 验收：导出再用 `readH5adAsSCE()` 读回，细胞、基因、表达值、元数据一致
 
-- [ ] **X-08 全部样本数据集重新导出**（M）
+- [x] **X-08 全部样本数据集重新导出**（M） `ca1f95f5c` — WSL 导出 11 个（ren 除外，Q-010），全部 full 校验通过并对上 tests/reference：visium-prostate 71.7s/208，visium-breast 175.7s/210，visium-mouse_brain 1139.4s/252，visium-dlpfc 120.8s/361，xenium-prime 81.7s/231，cosmx 204.7s/276，ms 225.7s/473，eae 503.9s/1171，allen 739.3s/1070，tcell 1579.0s/173，1m 5550.2s/164（用时/核对条数）。成品在 data/large-examples/cnx/（一份，位置和重新生成命令见 datasets.md）；页面参考核对 11/11 通过。eae 第一次核对 y 全不符：参考保留像素 y，已给核对加 ref_y_down，导出文件没动。allen 峰值内存 5,722 MB 已接受
   - 依赖：X-01 至 X-06
   - 产物：`tools/reexport_all.R`；每个样本数据集的 `.cnx`（放在数据目录，不进仓库）
   - 验收：全部通过 `full` 级校验并符合数值参考
