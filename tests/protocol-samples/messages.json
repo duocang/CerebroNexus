@@ -1,0 +1,17 @@
+{
+  "note": "One example of every message of spec 9.1 and 9.2. The TypeScript bridge test checks them; the R side reads the same file (V group). The selection hash is opaque to R: it is only a key.",
+  "cnx_datasets": [
+    {"key": "pbmc", "label": "PBMC 3k", "fingerprint": "f3a9c1d27b", "base_url": "/data/f3a9c1d27b"},
+    {"key": "brain", "label": "Mouse brain", "fingerprint": "09be44aa10", "base_url": "/data/09be44aa10"}
+  ],
+  "cnx_derive": {"rid": 7, "fingerprint": "f3a9c1d27b", "kind": "expr_mean", "params": {"space": "RNA", "genes": ["CD3D", "CD3E", "CD4", "CD8A", "CD8B", "IL7R", "CCR7", "LTB", "GZMK", "NKG7"]}},
+  "cnx_derived_ok": {"rid": 7, "res": {"url": "/derived/f3a9c1d27b/5d41402abc4b2a76.f32", "dtype": "f32", "length": 2700}},
+  "cnx_derived_error": {"rid": 8, "error": "gene not found: XYZ"},
+  "cnx_view": {
+    "page": "projection",
+    "fingerprint": "f3a9c1d27b",
+    "selection": {"n": 100, "enc": "rows", "data": "AwAAAAUAAABNAAAA", "hash": "319534ba3f9aeceb"},
+    "palette": {"cell_type": ["#e41a1c", "#377eb8"]}
+  },
+  "selection_bits": {"n": 100, "enc": "bits", "data": "DwAAAAAAAAABAAAACA==", "hash": "359b2cb902ccc0bb"}
+}

@@ -1586,6 +1586,7 @@ S-13 实测（Chrome 158、Edge 158、Firefox 162，RTX 4060 加 Intel UHD 770�
 | `selection_table` | 选区、列名数组、格式（csv 或 xlsx） | 文件下载地址 | 大表导出 |
 | `morans_i` | section、基因 | 一个数 | 现有的统计（`inst/viewer/spatial/out_morans_i.R`） |
 
+- `cnx_derived` 的 `res`：`expr_mean` 是 `{url, dtype: "f32", length}`；`selection_table` 是 `{url, name}`；`morans_i` 是 `{value}`。`rid` 由浏览器按会话内递增编号；断线时所有未答的请求被拒绝，重连后的请求用新编号，旧编号的迟到回答被忽略（`srcts/src/bridge/`，样本 `tests/protocol-samples/messages.json`）。
 - 9 个及以下基因的均值在浏览器里算（阈值沿用现状）。
 - 派生量的 key = `指纹 / kind / 规范化参数的哈希`。会话、控件值、颜色不进 key。
 - 结果写进缓存目录，用与数据集相同的方式提供；浏览器拿到描述后走普通的 `store.get`。
