@@ -18,5 +18,5 @@ export { Slider } from "./slider";
 export type { SliderProps } from "./slider";
 export { VirtualTable, visibleRange } from "./virtualtable";
 export type { Column, VirtualTableProps } from "./virtualtable";
-export { applyTheme, DEFAULT_TOKENS, OTHER_COLOR, readTokens, THEME_EVENT, TOKEN_VARIABLES, tokensFrom } from "./theme";
+export { applyTheme, CHART_VARIABLES, chartStyleFrom, DEFAULT_CHART_STYLE, DEFAULT_TOKENS, OTHER_COLOR, readChartStyle, readTokens, THEME_EVENT, TOKEN_VARIABLES, tokensFrom } from "./theme";
 export type { ThemeMode, Tokens } from "./theme";

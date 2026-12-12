@@ -710,7 +710,7 @@
   - 依赖：W-11
   - 验收：外观设置属于视图状态，可序列化
 
-- [ ] **C-06 统计图模块**（L）
+- [x] **C-06 统计图模块**（L） `d8fa5d03d` — srcts/src/charts/：小提琴、柱（堆叠/百分比）、密度线、散点、桑基；输入是纯数据（BarSpec 等），颜色只从 --cnx-* 读；SVG 导出和 PNG 导出（2 倍，经 render 的 chartHost）；Chart 组件带图例开关、悬停和两个导出键。单元 307 过（新增 47）。顺带加了 violinPanelOf/crossCounts/barOfCounts/sankeyOfCounts，统计页不必回 R。spec 8.2 已补。未测：真实浏览器里的悬停、ResizeObserver、dpr>1；svgToPng 真实 Image 路径；速度；小提琴统计量没和 R 参考核对
   - 规格：第 8.2 节
   - 依赖：W-01
   - 参考：`inst/viewer/www/cerebro-charts.js`（1,258 行）
