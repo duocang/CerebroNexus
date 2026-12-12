@@ -765,41 +765,41 @@
 
 ## M4 Spatial（SP 组）
 
-- [ ] **SP-01 单 section 视图**（L）
+- [x] **SP-01 单 section 视图**（L） `a847d2d6c` — tiny 与 9 个真实数据集 e2e：点位置、底图、按像素选层
   - 依赖：GATE-A
   - 产物：按 section 坐标画点；底图作为纹理；按屏幕像素选图片层；透明度
   - 验收：点与底图的对齐在已知样本上用像素核对
 
-- [ ] **SP-02 对齐与变换**（M）
+- [x] **SP-02 对齐与变换**（M） `a847d2d6c` — 变换不发请求，可序列化；SPT-C-06
   - 依赖：SP-01
   - 参考：`inst/viewer/www/background-model.js`
   - 产物：作者预设的变换；用户临时的旋转、翻转、偏移、缩放（都是 uniform）
   - 验收：变换不发任何请求；状态可序列化
 
-- [ ] **SP-03 section 网格**（L）
+- [x] **SP-03 section 网格**（L） `a847d2d6c` — 只读视口内 section；窄画布单元与 e2e
   - 规格：P-C8、P-C9
   - 依赖：SP-01、W-10
   - 产物：多 section 网格；按可见性决定取数先后；先取小图；滚出视口的不取不画
   - 验收：59 个 section 的数据集上，首屏只发出可见 section 的请求（用调试接口核对）
 
-- [ ] **SP-04 空间上的基因着色与 RGB**（M）
+- [x] **SP-04 空间上的基因着色与 RGB**（M） `a847d2d6c` — 9 个数据集 reference e2e，颜色对数值参考
   - 依赖：SP-01、G-02
   - 验收：一个 section 上的值与数值参考一致
 
-- [ ] **SP-05 边界与分子点**（M）
+- [x] **SP-05 边界与分子点**（M） `a847d2d6c` — b6397a8ff；顶点逐个对 bounds.bin，分子点按基因过滤；大数据未测
   - 依赖：SP-01
   - 验收：一个已知细胞的边界顶点与数值参考一致；分子点按基因过滤
 
-- [ ] **SP-06 Moran's I**（S）
+- [x] **SP-06 Moran's I**（S） `a847d2d6c` — 20 个 section 对旧函数 1e-6
   - 依赖：SP-04、V-03
   - 参考：`inst/viewer/spatial/out_morans_i.R`
   - 验收：与 S-09 的参考一致（抽样用固定种子）
 
-- [ ] **SP-07 Spatial 的选区、过滤、选中细胞表**（M）
+- [x] **SP-07 Spatial 的选区、过滤、选中细胞表**（M） `a847d2d6c` — 与 Projection 共用同一套代码
   - 依赖：SP-01、C-01、C-02
   - 验收：与 Projection 页用的是同一套代码
 
-- [ ] **SP-08 契约测试与性能**（L）
+- [x] **SP-08 契约测试与性能**（L） `a847d2d6c` — measure-spatial.md；reference.e2e 9/9
   - 依赖：SP-01 至 SP-07
   - 产物：`tests/e2e/spatial/`；`docs/rebuild/measure-spatial.md`
   - 验收：契约全过；网格首图等预算满足
