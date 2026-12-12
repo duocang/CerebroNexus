@@ -10,3 +10,4 @@ tests/protocol-samples/** -text
 # The front end checks its build products byte by byte against what the sources build: never rewrite their line endings.
 inst/web/dist/** -text
 srcts/src/protocol/manifest.gen.ts text eol=lf
+srcts/src/protocol/recipe.gen.ts text eol=lf

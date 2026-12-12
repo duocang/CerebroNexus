@@ -6,7 +6,10 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { DEFAULT_TOKENS, OTHER_COLOR, TOKEN_VARIABLES, tokensFrom } from "../src/ui/theme.ts";
 
-const css = (await readFile(path.resolve(import.meta.dirname, "../src/pages/style.css"), "utf8")).replace(/\/\*[\s\S]*?\*\//g, "");
+// The Viewer's stylesheet defines the variables; the Builder's holds rules only and uses the same variables.
+const strip = (text) => text.replace(/\/\*[\s\S]*?\*\//g, "");
+const css = strip(await readFile(path.resolve(import.meta.dirname, "../src/pages/style.css"), "utf8"));
+const builderCss = strip(await readFile(path.resolve(import.meta.dirname, "../src/builder/style.css"), "utf8"));
 
 function block(selector) {
   const at = css.indexOf(`${selector} {`);
@@ -17,7 +20,8 @@ function block(selector) {
 
 const light = block(":root");
 const dark = block(':root[data-theme="dark"]');
-const rules = css.replace(/:root(\[[^\]]*\])?\s*\{[^}]*\}/g, "").replace(/@media[^{]*\{/g, "{");
+const withoutRoot = (text) => text.replace(/:root(\[[^\]]*\])?\s*\{[^}]*\}/g, "");
+const rules = withoutRoot(css).replace(/@media[^{]*\{/g, "{") + "\n" + withoutRoot(builderCss).replace(/@media[^{]*\{/g, "{");
 const used = new Set([...rules.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1]));
 const read = new Set([...Object.values(TOKEN_VARIABLES), OTHER_COLOR.slice(4, -1)]);
 
@@ -35,10 +39,11 @@ const tokens = tokensFrom((v) => light[v] ?? "");
 for (const k of Object.keys(DEFAULT_TOKENS)) {
   if (tokens[k] !== DEFAULT_TOKENS[k]) problems.push(`${TOKEN_VARIABLES[k]} is ${tokens[k]} in :root, DEFAULT_TOKENS says ${DEFAULT_TOKENS[k]}`);
 }
+if (/:root/.test(builderCss)) problems.push("the Builder's stylesheet defines variables: they belong to src/pages/style.css");
 if (used.size < 30) problems.push("fewer than 30 variables are used: the stylesheet was not read");
 
 if (problems.length > 0) {
   console.error(problems.join("\n"));
   process.exit(1);
 }
-console.log(`style.css: ${used.size} variables used, ${Object.keys(dark).length} in the dark theme`);
+console.log(`style.css and builder/style.css: ${used.size} variables used, ${Object.keys(dark).length} in the dark theme`);
