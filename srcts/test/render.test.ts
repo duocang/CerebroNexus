@@ -349,6 +349,64 @@ describe("render (pixels)", () => {
     [214, 163, 204].forEach((want, k) => expect(Math.abs((dim[k] as number) - want)).toBeLessThanOrEqual(2));
   });
 
+  maybe("draws a 3D space where the CPU projection says, for any turn", async () => {
+    const got = await page().evaluate(() => {
+      const r = L.mount(100, 100);
+      const xy = new Float32Array([0, 0, 10, 2, 1, 10, 5, 5]);
+      const z = new Float32Array([0, 1, 10, 5]);
+      r.addSpace("s", { xy, z, rank: new Uint32Array([0, 1, 2, 3]), bounds: [[0, 10], [0, 10]], yDown: false });
+      const sphere = L.sphereOf(xy, z);
+      const space = { bounds: [[0, 10], [0, 10]] as [[number, number], [number, number]], yDown: false, sphere };
+      const base = {
+        space: "s",
+        rect: { x: 0, y: 0, width: 100, height: 100 },
+        coloring: { kind: "cat" as const, codes: new Uint8Array([0, 1, 2, 3]), colors: ["#ff0000", "#00ff00", "#0000ff", "#000000"] },
+        size: 6,
+        opacity: 1,
+        share: 1,
+        background: "#ffffff",
+      };
+      const wants = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [0, 0, 0]];
+      const misses: string[] = [];
+      for (const [yaw, pitch] of [[0, 0], [30, 0], [90, 0], [200, 20], [-45, -35]] as const) {
+        const spec = { ...base, camera: { kind: "3d" as const, yaw, pitch, zoom: 1, target: [5, 5, 5] as [number, number, number] } };
+        r.setPanel("p", spec);
+        r.flush();
+        // the point that is nearest to the viewer is drawn last in a tie, so test the corners that are apart
+        for (let i = 0; i < 3; i++) {
+          const [x, y] = L.where(spec, space, xy[i * 2] as number, xy[i * 2 + 1] as number, z[i] as number);
+          const px = L.pixel(r, x, y);
+          if (px[0] !== wants[i]![0] || px[1] !== wants[i]![1] || px[2] !== wants[i]![2]) misses.push(`${yaw},${pitch}:${i}:${px.join()}`);
+        }
+      }
+      return misses;
+    });
+    expect(got).toEqual([]);
+  });
+
+  maybe("rejects a camera that does not fit the space", async () => {
+    const msg = await page().evaluate(() => {
+      const r = L.mount(100, 100);
+      r.addSpace("s", { xy: new Float32Array([1, 1]), rank: new Uint32Array([0]), bounds: [[0, 2], [0, 2]], yDown: false });
+      r.setPanel("p", {
+        space: "s",
+        rect: { x: 0, y: 0, width: 50, height: 50 },
+        camera: { kind: "3d", yaw: 0, pitch: 0, zoom: 1, target: [0, 0, 0] },
+        coloring: { kind: "none" },
+        size: 4,
+        opacity: 1,
+        share: 1,
+      });
+      try {
+        r.flush();
+        return "";
+      } catch (e) {
+        return (e as Error).message;
+      }
+    });
+    expect(msg).toContain("3d camera");
+  });
+
   maybe("names the renderer and reports a software one", async () => {
     const got = await page().evaluate(() => {
       const r = L.mount(10, 10);

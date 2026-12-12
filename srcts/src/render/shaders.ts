@@ -10,6 +10,12 @@ precision highp int;
 in vec2 aXY;
 in float aRank;
 in uint aFlag;
+#if defined(SPACE3D)
+in float aZ;
+uniform mat3 uRot;
+uniform vec3 uTarget;
+uniform float uRadius;
+#endif
 #if defined(MODE_CAT)
 in uint aCode;
 uniform highp sampler2D uPalette;
@@ -55,9 +61,17 @@ void main() {
   bool hidden = (aFlag & 1u) != 0u || aRank >= uShare || c.a <= 0.0;
   bool selected = (aFlag & 2u) != 0u;
   vColor = vec4(c.rgb, c.a * (selected ? 1.0 : uDim));
+#if defined(SPACE3D)
+  // orthographic: the view offset is turned from the data offset, and the
+  // distance towards the viewer only makes near points a little larger
+  vec3 q = uRot * (vec3(aXY, aZ) - uTarget);
+  vec3 p = uView * vec3(q.xy, 1.0);
+  gl_PointSize = uSize * (1.0 + 0.25 * clamp(q.z / uRadius, -1.0, 1.0));
+#else
   vec3 p = uView * vec3(aXY, 1.0);
-  gl_Position = hidden ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(p.xy, 0.0, 1.0);
   gl_PointSize = uSize;
+#endif
+  gl_Position = hidden ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(p.xy, 0.0, 1.0);
 }
 `;
 
@@ -75,8 +89,8 @@ void main() {
 }
 `;
 
-export function vertexSource(mode: Mode): string {
-  const define = mode === "none" ? "" : `#define MODE_${mode.toUpperCase()}\n`;
+export function vertexSource(mode: Mode, space3d = false): string {
+  const define = (mode === "none" ? "" : `#define MODE_${mode.toUpperCase()}\n`) + (space3d ? "#define SPACE3D\n" : "");
   return VERTEX.replace("#version 300 es\n", `#version 300 es\n${define}`);
 }
 

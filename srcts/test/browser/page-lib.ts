@@ -1,9 +1,12 @@
 // Runs inside the browser page: the render module plus a few helpers that
 // make a canvas and read one pixel back.
-import { createRenderer, toPanelPixel, viewMatrix } from "@cnx/render";
-import type { Bounds, PanelSpec, Renderer, RendererOptions, SpaceInput } from "@cnx/render";
+import { createRenderer } from "@cnx/render";
+import type { PanelSpec, Renderer, RendererOptions, SpaceInput } from "@cnx/render";
+import { dataToPanel, project3, sphereOf } from "@cnx/state";
+import type { Sphere } from "@cnx/state";
 
 export * from "@cnx/render";
+export { sphereOf };
 
 export function mount(width: number, height: number, options?: RendererOptions): Renderer {
   const canvas = document.createElement("canvas");
@@ -21,9 +24,18 @@ export function pixel(r: Renderer, x: number, y: number): Px {
   return [d[0] as number, d[1] as number, d[2] as number, d[3] as number];
 }
 
-/** The canvas pixel (CSS) where data point (x, y) is drawn in `spec`. */
-export function where(spec: PanelSpec, space: Pick<SpaceInput, "bounds" | "yDown">, x: number, y: number): [number, number] {
-  const view = viewMatrix(spec.camera, space.bounds as Bounds, spec.rect, space.yDown);
-  const [px, py] = toPanelPixel(view, spec.rect, x, y);
+/** The canvas pixel (CSS) where data point (x, y, z) is drawn in `spec`, by the CPU projection. */
+export function where(
+  spec: PanelSpec,
+  space: Pick<SpaceInput, "bounds" | "yDown"> & { sphere?: Sphere },
+  x: number,
+  y: number,
+  z = 0,
+): [number, number] {
+  const size = { width: spec.rect.width, height: spec.rect.height };
+  const [px, py] =
+    spec.camera.kind === "3d"
+      ? ((p) => [p.px, p.py] as [number, number])(project3(spec.camera, space.sphere as Sphere, size, x, y, z))
+      : dataToPanel(spec.camera, space.bounds, size, space.yDown, x, y);
   return [Math.floor(spec.rect.x + px), Math.floor(spec.rect.y + py)];
 }
