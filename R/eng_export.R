@@ -143,7 +143,9 @@ eng_export_transforms <- function(transforms) {
 
 #' The recipe of an export, and the build of it
 #'
-#' @param object A Seurat or SingleCellExperiment object.
+#' @param object A Seurat or SingleCellExperiment object, or the path of a file
+#'   the engine reads (an h5ad file). For a file, the name, the organism and the
+#'   groups may be left out: the engine's defaults take over.
 #' @param file The `.cnx` directory to write.
 #' @param ... The choices of the export (see `exportFromSeurat()`).
 #' @return The path of the data set, invisibly.
@@ -171,20 +173,32 @@ eng_export_build <- function(
   verbose = FALSE
 ) {
   target <- eng_export_target(file)
-  name <- eng_export_text(experiment_name, "experiment_name")
+  from_file <- is.character(object) && length(object) == 1L
+  name <- eng_export_text(experiment_name, "experiment_name", from_file)
   if (
-    !is.character(organism) ||
-      length(organism) != 1L ||
-      !organism %in% c("hg", "mm", "other")
+    !(is.null(organism) && from_file) &&
+      (!is.character(organism) ||
+        length(organism) != 1L ||
+        !organism %in% c("hg", "mm", "other"))
   ) {
     eng_abort(
       "`organism` must be \"hg\", \"mm\" or \"other\"",
       class = "eng_bad_args"
     )
   }
-  source <- eng_object_register(object)
-  on.exit(eng_object_release(source$id), add = TRUE)
-  src <- eng_source(object)
+  if (from_file) {
+    src <- eng_source(object)
+    source <- list(
+      kind = "file",
+      path = normalizePath(object, winslash = "/"),
+      format = src$format(),
+      identity = eng_identity(object)
+    )
+  } else {
+    source <- eng_object_register(object)
+    on.exit(eng_object_release(source$id), add = TRUE)
+    src <- eng_source(object)
+  }
   columns <- names(src$meta())
   groups <- as.character(groups)
   # the usual names of the two counts are only asked for when they exist
@@ -204,7 +218,7 @@ eng_export_build <- function(
       class = "eng_bad_args"
     )
   }
-  if (!length(groups)) {
+  if (!length(groups) && !from_file) {
     eng_abort("`groups` needs at least one column", class = "eng_bad_args")
   }
   if (!is.null(main_group) && !main_group %in% groups) {
@@ -215,7 +229,11 @@ eng_export_build <- function(
     roles$cell_cycle <- as.list(as.character(cell_cycle))
   }
   roles <- roles[!vapply(roles, is.null, NA)]
-  meta <- list(groups = as.list(groups), main_group = main_group, roles = roles)
+  meta <- list(
+    groups = if (length(groups)) as.list(groups),
+    main_group = main_group,
+    roles = roles
+  )
   if (!isTRUE(add_all_meta_data)) {
     meta$exclude <- as.list(eng_export_exclude(
       columns,
@@ -257,4 +275,21 @@ eng_export_build <- function(
     }
   }
   invisible(built$datasets[[1L]]$path)
+}
+
+# The organism as the recipe names it: the long names of the old functions
+# ("Human", "Mouse") are taken too. `NULL` is left to the engine.
+eng_export_organism <- function(organism) {
+  if (is.null(organism)) {
+    return(NULL)
+  }
+  if (!is.character(organism) || length(organism) != 1L || is.na(organism)) {
+    eng_abort("`organism` must be one text", class = "eng_bad_args")
+  }
+  switch(
+    tolower(organism),
+    human = "hg",
+    mouse = "mm",
+    organism
+  )
 }
