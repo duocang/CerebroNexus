@@ -172,3 +172,19 @@ test_that("the committed copy is what the writer makes", {
     expect_identical(got[["manifest.json"]], want[["manifest.json"]])
   }
 })
+
+test_that("expected.json holds what R reads out of the committed sample", {
+  source(file.path(tiny_root(), "make-expected.R"), local = TRUE)
+  again <- withr::local_tempfile(fileext = ".json")
+  jsonlite::write_json(
+    cnx_make_expected(tiny_committed()),
+    again,
+    auto_unbox = TRUE,
+    digits = NA,
+    na = "null"
+  )
+  expect_identical(
+    unname(tools::md5sum(again)),
+    unname(tools::md5sum(file.path(tiny_root(), "expected.json")))
+  )
+})
