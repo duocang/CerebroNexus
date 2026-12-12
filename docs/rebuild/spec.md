@@ -1171,6 +1171,16 @@ src$spatial(); src$trajectories(); src$immune(); src$hla(); src$trekker(); src$e
 - **没有**协调进程、写入进程、拷贝进程、单独的发布进程，也没有 epoch、token、generation、ack。
 - Builder 和引擎的代码都在包的命名空间里（`R/eng_*.R`、`R/bapp_*.R`），工作进程加载的就是已安装的包。所以没有运行时文件清单、没有字节码缓存、没有文件身份核对。
 
+#### 6.9.1 任务队列的实现（E-19，`R/eng_jobs.R`）
+
+- `eng_jobs_start(cache, workers, init, tries)` 用 mirai 起 `workers` 个常驻工作进程（每个有自己的计算档案名，所以一个界面进程里可以有几组）；`init` 默认 `loadNamespace("CerebroNexus")`，测试里换成 `pkgload::load_all`。
+- `eng_jobs_want(jobs, owner, plan, targets, priority)`：登记要哪些步骤（含它们依赖的）。`owner` 是谁在要（一份配方、一个按钮）；同一个 owner 再次登记就整份替换它原来要的，没人要了的排队任务直接从队列拿掉，正在跑的让它跑完（取消是 E-22），结果仍存进缓存。`priority` 是 `"wanted"`（用户在等）或 `"background"`（提前算）。
+- 任务以输入键为身份：缓存里已有的键直接是"完成"；同一个键已经排队或在跑，不再起第二个，优先级取较高的。结果"按键登记"就是写进缓存，不需要另外的登记表，所以**配方在任务运行中被改掉，迟到的结果只是落在它自己的键下，不影响新配方的任何状态**：新配方要的键里没有它，状态里也不出现它。
+- 调度：依赖的键都在缓存里才能开始；先 `wanted` 后 `background`，同级按登记的先后；依赖失败的任务随之失败。同时运行的任务数不超过 `workers`。
+- 发给工作进程的只是数据：配方、外部输入、步骤编号、缓存目录；工作进程用已加载的包重新生成计划再运行那一步。步骤自己的错误以结果返回（`state = failed`，带信息），所以 mirai 返回错误值就一定是进程本身没了（崩溃、被杀）：这时若还有人要这个步骤、且运行次数小于 `tries`（默认 2），就重新排队，否则失败。没有别的恢复逻辑。
+- `eng_jobs_poll(jobs)` 不阻塞：收回完成的、派出能开始的；`eng_jobs_status(jobs, owner)` 给出每个任务的 `key, id, step, dataset, state, priority, tries, reused, error`；`eng_jobs_wait(jobs, owner, timeout)` 是唯一会等的函数，给脚本和测试用，界面定时调 `poll`。
+- 规则检查禁止 epoch、generation、nonce、token 这类字段，这里没有。
+
 ### 6.10 Project
 
 Project 是一个目录：

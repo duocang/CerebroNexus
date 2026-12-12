@@ -200,6 +200,9 @@ eng_field_drop_relative <- function(value, drop, base) {
 #'   `name`, `dataset`, `deps` (ids), `key` and the definition `step`.
 #' @noRd
 eng_plan <- function(recipe, steps = eng_steps(), inputs = list()) {
+  # a plan made of the registered steps can be remade from its recipe and
+  # inputs, so a worker needs only those (spec 6.9)
+  registered <- missing(steps)
   eng_steps_check(steps)
   nodes <- list()
   by_dataset <- list()
@@ -270,7 +273,15 @@ eng_plan <- function(recipe, steps = eng_steps(), inputs = list()) {
       step = step
     )
   }
-  structure(list(nodes = nodes, recipe = recipe), class = "eng_plan")
+  structure(
+    list(
+      nodes = nodes,
+      recipe = recipe,
+      inputs = inputs,
+      steps = if (!registered) steps
+    ),
+    class = "eng_plan"
+  )
 }
 
 # The names a step has in one data set: none, one, or one per value.
