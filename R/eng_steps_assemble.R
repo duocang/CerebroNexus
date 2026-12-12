@@ -196,15 +196,40 @@ eng_assemble_args <- function(eff, frags) {
   } else {
     sections
   }
+  pictures <- list()
+  for (img in eff$spatial$images) {
+    if (is.null(img$file) || length(img$align)) {
+      notes <- c(
+        notes,
+        sprintf(
+          "spatial.images %s of section %s: %s is not applied by this step yet",
+          img$label,
+          img$section,
+          if (is.null(img$file)) {
+            "a picture the source has"
+          } else {
+            "align (the picture is placed without it)"
+          }
+        )
+      )
+    }
+    if (!is.null(img$file)) {
+      pictures[[length(pictures) + 1L]] <- list(
+        section = img$section,
+        label = img$label,
+        file = eng_attach_path(img$file),
+        range = img$range
+      )
+    }
+  }
   if (
-    length(unlist(eff$spatial$images)) ||
-      length(eff$spatial$transform) ||
+    length(eff$spatial$transform) ||
       length(eff$spatial$point) ||
       length(eff$spatial$roi)
   ) {
     notes <- c(
       notes,
-      "spatial.images, transform, point and roi are not applied by this step yet"
+      "spatial.transform, point and roi are not applied by this step yet"
     )
   }
 
@@ -317,7 +342,8 @@ eng_assemble_args <- function(eff, frags) {
         main_group = main,
         cell_cycle = if (length(cycle)) cycle[[1L]]
       ),
-      sample_column = sample
+      sample_column = sample,
+      pictures = if (length(pictures)) pictures
     ),
     notes = notes
   )

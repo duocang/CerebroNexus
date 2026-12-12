@@ -676,7 +676,7 @@ cnxAssemble(path, fragments,
             rename = list(...), levels = list(...), colors = list(...),
             dataset = list(...), defaults = list(...),
             groups = list(columns, main_group, cell_cycle), sample_column = NULL,
-            link = TRUE, overwrite = FALSE)
+            pictures = NULL, link = TRUE, overwrite = FALSE)
 ```
 
 `select`、`rename`、`levels`、`colors` 里的名字是片段里的名字，`defaults` 里的名字是最终的名字；`dataset` 和 `defaults` 是写入器同名方法的参数（列表）。`select` 是按名字的列表（`meta`、`projections`、`expression`、`sections`、`trajectories`（`"<方法>/<名字>"`）、`tables`（按 `kind`）用名字向量，`immune`、`hla`、`trekker`、`gene_lists` 用 `TRUE`/`FALSE`），没提到的全留；只取不排序，各部分的顺序是片段的顺序、片段内的写入顺序。`levels` 是按列名的列表，每项是"新 level 名到它取走的旧 level 的向量"的有序列表（如 `list(B = "A", A = c("B", "C"))`；每个旧 level 恰好出现一次；缺失值的 level `N/A` 可以移动，不能改名或合并）。
@@ -1034,7 +1034,7 @@ cnxAssemble(path, fragments,
 **色板**（`eng_palette_colors(id, n)`）：`cerebro`（Viewer 自己的 40 色）、`distinct`（25 个手调的颜色）、`okabe_ito`（8 色）都是"先用它自己的颜色，不够时每多一个 level 取离已选颜色最远的候选"（CIELAB 距离，候选是 sRGB 网格去掉太暗、太亮和灰色的），`hue` 是均匀色相（`grDevices::hcl`）。与旧 Builder 的 `.cerebroExtendPalette()` 同一算法，但这里自成一份，不调用 `inst/`；超过 2,000 个 level 循环使用。颜色在清单里按写入器的规则存成小写。
 
 还没做的，记在 `left_out`（不静默丢）：
-- `spatial.images`、`transform`、`point`、`roi`：要改 section 的图片和预设，`cnxAssemble()` 还没有这个参数，随 B-13 和空间页一起做。
+- `spatial.images`：有 `file` 的条目由 `cnxAssemble(pictures = )` 把图片放到 section 后面（`file` 是 PNG 或 JPEG，第 0 层就是这个文件，超过 8192 像素才减半；section 已有同名图片是错误，不替换）。`range` 说图片落在哪里，坐标是已存的（y 向下）：`pixels` 一个图片像素等于一个单位、左上角在原点，`units` 同上但一个像素是 `per_pixel` 个单位，`cell_box`（默认）铺满该 section 点的外框。`align` 和没有 `file` 的条目（要改源自带图片的对齐）还不应用，记在 `left_out`，随 B-13 和空间页的对齐一起做；`transform`、`point`、`roi` 同样还不应用。成像数据（Xenium）的图片与点的对齐靠 `align`，不靠 `range`。
 - `content.exclude` 的 `mean_expression`：分组统计是 Groups 页和 Expression 页读的，排除它们没有意义，记一条说明。
 - `projections.linked`：清单没有位置。
 - **HLA 的分组汇总**（6.6.2 留给本步的那一项）：`ingest` 写 HLA 网络时没有传元数据，所以节点上没有按分组列的汇总；在装配时补要重算网络，需要源里的免疫数据，本步不读它们，留作后续（记入 `open-questions.md`）。

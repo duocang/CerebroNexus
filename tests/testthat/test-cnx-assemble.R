@@ -656,3 +656,111 @@ test_that("`select` can name the fragment that brings the immune data", {
     class = "cnx_bad_assemble"
   )
 })
+
+test_that("pictures are put behind a section where the range says", {
+  skip_if_not_installed("png")
+  d <- asm_data()
+  dir <- asm_dir()
+  frags <- asm_fragments(dir, d)
+  he <- file.path(dir, "he.png")
+  png::writePNG(array(0.4, c(60, 80, 3)), he)
+  made <- file.path(dir, "made.cnx")
+  asm_assemble(
+    made,
+    frags,
+    pictures = list(
+      list(section = "s_a", label = "he", file = he),
+      list(
+        section = "s_a",
+        label = "he2",
+        file = he,
+        range = list(mode = "units", per_pixel = 2)
+      ),
+      list(
+        section = "s_b",
+        label = "he",
+        file = he,
+        range = list(mode = "pixels")
+      )
+    )
+  )
+  expect_true(validateCerebro(made, "full")$ok)
+  ds <- cnx_open_dataset(made)
+  a <- ds$section("s_a")
+  expect_identical(
+    vapply(a$entry$images, function(i) i$label, ""),
+    c("he", "he2")
+  )
+  # the picture is the file, byte for byte
+  for (img in a$entry$images) {
+    expect_identical(
+      unname(tools::md5sum(ds$resource_path(img$levels[[1L]]$res))),
+      unname(tools::md5sum(he))
+    )
+  }
+  # the points' box is the picture's: 80 x 60 pixels over their range
+  xy <- a$xy
+  box <- c(diff(range(xy[, 1L])), diff(range(xy[, 2L])))
+  expect_equal(
+    unlist(a$entry$images[[1L]]$affine),
+    c(box[[1L]] / 80, 0, 0, box[[2L]] / 60, min(xy[, 1L]), min(xy[, 2L])),
+    tolerance = 1e-6
+  )
+  expect_equal(unlist(a$entry$images[[2L]]$affine), c(2, 0, 0, 2, 0, 0))
+  expect_equal(
+    unlist(ds$section("s_b")$entry$images[[1L]]$affine),
+    c(1, 0, 0, 1, 0, 0)
+  )
+  # the same call twice is the same data set
+  again <- file.path(dir, "again.cnx")
+  asm_assemble(
+    again,
+    frags,
+    pictures = list(
+      list(section = "s_a", label = "he", file = he),
+      list(
+        section = "s_a",
+        label = "he2",
+        file = he,
+        range = list(mode = "units", per_pixel = 2)
+      ),
+      list(
+        section = "s_b",
+        label = "he",
+        file = he,
+        range = list(mode = "pixels")
+      )
+    )
+  )
+  expect_identical(
+    asm_without_build(asm_files(again)),
+    asm_without_build(asm_files(made))
+  )
+})
+
+test_that("a picture that cannot be put is refused before anything is written", {
+  skip_if_not_installed("png")
+  d <- asm_data()
+  dir <- asm_dir()
+  frags <- asm_fragments(dir, d)
+  he <- file.path(dir, "he.png")
+  png::writePNG(array(0.4, c(60, 80, 3)), he)
+  made <- file.path(dir, "made.cnx")
+  pic <- function(...) {
+    utils::modifyList(list(section = "s_a", label = "he", file = he), list(...))
+  }
+  for (bad in list(
+    list(pic(section = "nope")),
+    list(pic(file = file.path(dir, "gone.png"))),
+    list(pic(range = list(mode = "stretch"))),
+    list(pic(range = list(mode = "units"))),
+    list(pic(), pic())
+  )) {
+    expect_error(
+      asm_assemble(made, frags, pictures = bad),
+      class = "cnx_error",
+      info = deparse(bad)
+    )
+    expect_false(file.exists(made))
+  }
+})
