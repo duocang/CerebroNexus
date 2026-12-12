@@ -56,6 +56,40 @@ h5ad 只读 HDF5 元数据（不读矩阵），每个不到 1 秒；Seurat/SPE �
 | HLA 与 motif 网络 | 10x 5′ VDJ + Dextramer 公开数据（`data-raw/bundled/hla_tcr_dextramer.R` 下载约 1.6 GB 到 `data-raw/vdj_10x_dextramer/`，再构建） | **本机没有源对象，未取得**。X-04 前要下载并生成；在此之前 HLA 页的数值参考（S-09）无法抓取 |
 | 外部 marker、附加表和图片 | `inst/builder/fixtures/complete_viewer/` | 源对象可用（小夹具） |
 
+## 导出的 CNX 数据集（X-08）
+
+所有样本数据集的 CNX 都在一个固定目录：`C:\Users\wangx\Projects\data\large-examples\cnx\<名>.cnx`（WSL：`/mnt/c/Users/wangx/Projects/data/large-examples/cnx/`），一份，不进仓库。**以后的验证（参考核对、页面 e2e、性能）都读这个目录**，不要读 `catch\` 或 `~/tmp_cerebro/` 里的临时副本。这个目录里只放通过 `full` 校验并对上 `tests/reference/<名>.json` 的；没通过的不放进来。
+
+导出：2026-12-12，WSL（nix，R 4.6.2），生成它们的代码是分支 `rebuild/x08-logical-levels` 的 `0c702f61f`（它之后的提交只改核对辅助和文档，不改导出）。每个数据集一行：用时、`full` 校验、核对条数。
+
+| 名 | 用时 | full | 核对条数 | 结果 |
+|---|---:|---|---:|---|
+| `visium-prostate` | 71.7 s | ok | 208 | 通过 |
+| `visium-breast` | 175.7 s | ok | 210 | 通过 |
+| `visium-mouse_brain` | 1,139.4 s | ok | 252 | 通过 |
+| `visium-dlpfc` | 120.8 s | ok | 361 | 通过 |
+| `xenium-prime` | 81.7 s | ok | 231 | 通过 |
+| `cosmx` | 204.7 s | ok | 276 | 通过 |
+| `ms` | 225.7 s | ok | 473 | 通过 |
+| `eae` | 503.9 s | ok | 1,171 | 通过（见下） |
+| `allen` | 739.3 s | ok | 1,070 | 通过 |
+| `tcell` | 1,579.0 s | ok | 173 | 通过 |
+| `1m` | 5,550.2 s | ok | 164 | 通过 |
+
+`ren` 没有导出：它的免疫表来自 tsv 文件，导出脚本不读（Q-010）。
+
+`eae` 的参考是旧导出取的，旧导出把图片像素当作 y（向下）原样保留，其余数据集的参考是向上的 y（存储值取负）。所以 `eae` 的 section 坐标核对用 `ref_y_down = TRUE`（存储的 y 直接和参考比），其余不变。第一次导出时这一项没有，52 个 section 的 y 都对不上；导出文件没有问题，是核对辅助的符号约定不适用于它。
+
+用时只是这一次的记录，不是在受控条件下的测量；`1m` 在 Windows 上同一代码用过 2,231 s，WSL 这次是 5,550 s，差别没有查。
+
+重新生成（三个参数必给，后面可跟数据集名；已有的 `<名>.cnx` 会被替换）：
+
+```
+Rscript tools/reexport_all.R <工作副本> <large-examples 目录> <输出目录> [名 ...]
+```
+
+按规范在 WSL 里跑（先把工作副本同步到 `~/tmp_cerebro/`），输出目录用 WSL 本地盘，跑完再复制到上面的固定目录。每个数据集一行：用时、`full` 校验、核对条数、OK 或 FAILED，失败时跟着失败的核对。
+
 ## 覆盖核对
 
 | 内容类型 | 被覆盖 | 说明 |
