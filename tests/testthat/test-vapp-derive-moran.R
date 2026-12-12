@@ -162,3 +162,32 @@ test_that("the session is sent the value, not a file address", {
   expect_type(sent[[1]]$res$value, "double")
   expect_null(sent[[1]]$res$url)
 })
+
+# SP-06 / SPT-C-07: the score the old function gave on the same cells, taken
+# with tools/reference/capture_moran.R (tests/reference/spatial/<name>.json).
+test_that("the score is the old function's on the real sections, sampled the same way", {
+  files <- list.files(
+    testthat::test_path("..", "reference", "spatial"),
+    pattern = "\\.json$",
+    full.names = TRUE
+  )
+  expect_gt(length(files), 0L)
+  for (f in files) {
+    ref <- jsonlite::fromJSON(f, simplifyVector = FALSE)
+    ds <- cnx_open_dataset(ref_sample_file(file.path(
+      "cnx",
+      paste0(ref$dataset, ".cnx")
+    )))
+    for (r in ref$moran) {
+      canonical <- vapp_moran_canonical(
+        list(section = r$section, gene = r$gene),
+        ds
+      )
+      got <- vapp_moran_work(ds, canonical)
+      info <- sprintf("%s section %s", ref$dataset, r$section_name)
+      expect_equal(got$of, r$of, info = info)
+      expect_equal(got$n, r$n, info = info)
+      expect_equal(got$value, r$value, tolerance = 1e-6, info = info)
+    }
+  }
+})

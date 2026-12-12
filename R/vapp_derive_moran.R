@@ -66,6 +66,106 @@ vapp_moran_sample <- function(n) {
   sort(sample.int(n, VAPP_MORAN_MAX_CELLS))
 }
 
+# The `k` nearest points of each point as `from`/`to` pairs. Few points: all
+# distances. Many: the points go into a grid of buckets and each point looks in
+# rings of buckets round its own until the `k`-th nearest is nearer than the next
+# ring could hold, so the time is linear in the points. A point that is equally
+# near as another is taken in the order of the points (small sets) or of the
+# rings (large), and the same ties are broken the same way every time.
+vapp_moran_neighbours <- function(x, y, k) {
+  n <- length(x)
+  from <- integer(n * k)
+  to <- integer(n * k)
+  rx <- range(x)
+  ry <- range(y)
+  dx <- rx[2L] - rx[1L]
+  dy <- ry[2L] - ry[1L]
+  if (n <= 128L || (dx == 0 && dy == 0)) {
+    dmat <- as.matrix(stats::dist(cbind(x, y)))
+    for (i in seq_len(n)) {
+      di <- dmat[i, ]
+      di[i] <- Inf
+      off <- (i - 1L) * k
+      from[off + seq_len(k)] <- i
+      to[off + seq_len(k)] <- order(di)[seq_len(k)]
+    }
+    return(list(from = from, to = to))
+  }
+  g <- max(2L, as.integer(floor(sqrt(n / max(k, 4L)))))
+  gx_n <- if (dx > 0) g else 1L
+  gy_n <- if (dy > 0) g else 1L
+  cell_w <- if (dx > 0) dx / gx_n else Inf
+  cell_h <- if (dy > 0) dy / gy_n else Inf
+  min_step <- min(cell_w, cell_h)
+  gx <- if (dx > 0) {
+    pmin(gx_n, pmax(1L, as.integer(floor((x - rx[1L]) / cell_w)) + 1L))
+  } else {
+    rep(1L, n)
+  }
+  gy <- if (dy > 0) {
+    pmin(gy_n, pmax(1L, as.integer(floor((y - ry[1L]) / cell_h)) + 1L))
+  } else {
+    rep(1L, n)
+  }
+  buckets <- split(
+    seq_len(n),
+    factor(gx + (gy - 1L) * gx_n, levels = seq_len(gx_n * gy_n))
+  )
+  max_ring <- max(gx_n, gy_n)
+  for (i in seq_len(n)) {
+    cx <- gx[[i]]
+    cy <- gy[[i]]
+    cand <- integer()
+    for (r in 0L:max_ring) {
+      ids <- vapp_moran_ring(cx, cy, r, gx_n, gy_n)
+      added <- unlist(buckets[ids], use.names = FALSE)
+      if (r == 0L) {
+        added <- added[added != i]
+      }
+      cand <- c(cand, added)
+      if (length(cand) >= k) {
+        d2 <- (x[cand] - x[[i]])^2 + (y[cand] - y[[i]])^2
+        ord <- order(d2)
+        if (r == max_ring || d2[[ord[[k]]]] < (r * min_step)^2) {
+          off <- (i - 1L) * k
+          from[off + seq_len(k)] <- i
+          to[off + seq_len(k)] <- cand[ord[seq_len(k)]]
+          break
+        }
+      }
+    }
+  }
+  list(from = from, to = to)
+}
+
+# The buckets at distance `r` (in buckets) from bucket (`cx`, `cy`): the one
+# itself for 0, else the square ring round it, cut at the grid's edge.
+vapp_moran_ring <- function(cx, cy, r, gx_n, gy_n) {
+  if (r == 0L) {
+    return(cx + (cy - 1L) * gx_n)
+  }
+  x0 <- max(1L, cx - r)
+  x1 <- min(gx_n, cx + r)
+  ids <- integer()
+  if (cy - r >= 1L) {
+    ids <- c(ids, (x0:x1) + (cy - r - 1L) * gx_n)
+  }
+  if (cy + r <= gy_n) {
+    ids <- c(ids, (x0:x1) + (cy + r - 1L) * gx_n)
+  }
+  ym0 <- max(1L, cy - r + 1L)
+  ym1 <- min(gy_n, cy + r - 1L)
+  if (ym0 <= ym1) {
+    if (cx - r >= 1L) {
+      ids <- c(ids, (cx - r) + (ym0:ym1 - 1L) * gx_n)
+    }
+    if (cx + r <= gx_n) {
+      ids <- c(ids, (cx + r) + (ym0:ym1 - 1L) * gx_n)
+    }
+  }
+  ids
+}
+
 # Moran's I of `values` at the points (`x`, `y`). `NA` when there are too few
 # points for `k` neighbours, 0 when the values are all equal.
 vapp_morans_i <- function(x, y, values, k = VAPP_MORAN_K) {
@@ -80,12 +180,9 @@ vapp_morans_i <- function(x, y, values, k = VAPP_MORAN_K) {
   if (stats::sd(values) == 0) {
     return(0)
   }
-  d <- (outer(x, x, "-"))^2 + (outer(y, y, "-"))^2
-  diag(d) <- Inf
-  # the k nearest of each cell, the nearer first, equals by position
-  near <- t(apply(d, 1L, function(r) order(r)[seq_len(k)]))
-  from <- rep(seq_len(n), times = k)
-  to <- as.vector(near)
+  nn <- vapp_moran_neighbours(x, y, k)
+  from <- nn$from
+  to <- nn$to
   # an edge from either side is one edge
   lo <- pmin(from, to)
   hi <- pmax(from, to)

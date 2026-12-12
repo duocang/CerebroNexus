@@ -1,0 +1,29 @@
+{
+  "dataset": "eae",
+  "moran": [
+    {
+      "section": "001",
+      "section_name": "R01_B_CNTRL_PEAK",
+      "gene": "Stmn2",
+      "of": 29500,
+      "n": 2000,
+      "value": 0.167845227310503
+    },
+    {
+      "section": "000",
+      "section_name": "R00_L_EAE_EARLY",
+      "gene": "Stmn2",
+      "of": 6281,
+      "n": 2000,
+      "value": 0.128030656560894
+    },
+    {
+      "section": "051",
+      "section_name": "R10_C_EAE_LATE",
+      "gene": "Stmn2",
+      "of": 9804,
+      "n": 2000,
+      "value": 0.169190386940666
+    }
+  ]
+}

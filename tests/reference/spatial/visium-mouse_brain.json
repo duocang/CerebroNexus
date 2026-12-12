@@ -1,0 +1,29 @@
+{
+  "dataset": "visium-mouse_brain",
+  "moran": [
+    {
+      "section": "001",
+      "section_name": "Anterior_2",
+      "gene": "Tbc1d9b",
+      "of": 2825,
+      "n": 2000,
+      "value": 0.044531094404956
+    },
+    {
+      "section": "000",
+      "section_name": "Anterior_1",
+      "gene": "Tbc1d9b",
+      "of": 2695,
+      "n": 2000,
+      "value": 0.0491834230722619
+    },
+    {
+      "section": "003",
+      "section_name": "Posterior_2",
+      "gene": "Tbc1d9b",
+      "of": 3289,
+      "n": 2000,
+      "value": 0.0318605935831252
+    }
+  ]
+}
