@@ -102,6 +102,34 @@ test_that("the same recipe twice gives the same bytes, and with a cache nothing 
   expect_false(any(grepl("previous|tmp", list.files(one))))
 })
 
+test_that("a build with a cache records the keys it needs, and cleaning keeps them", {
+  bld_skip()
+  cache <- withr::local_tempdir()
+  one <- withr::local_tempdir()
+  file <- bld_source()
+  built <- buildCerebro(
+    bld_recipe(file, one),
+    cache = cache,
+    progress = FALSE
+  )
+  keys <- built$datasets[[1L]]$steps$key
+  expect_true(all(keys %in% eng_cache_referenced(cache)))
+  expect_true(all(file.exists(file.path(cache, "used", keys))))
+  # a result that no recipe needs goes; the ones the build needs stay
+  stray <- file.path(cache, "res", strrep("0", 24L))
+  dir.create(stray)
+  writeLines("{}", file.path(stray, "step.json"))
+  removed <- eng_cache_clean(cache, keep_recent = 0L)
+  expect_identical(removed$key, strrep("0", 24L))
+  expect_true(all(keys %in% eng_cache_keys(cache)))
+  again <- buildCerebro(
+    bld_recipe(file, withr::local_tempdir()),
+    cache = cache,
+    progress = FALSE
+  )
+  expect_true(all(again$datasets[[1L]]$steps$reused))
+})
+
 test_that("a published data set is replaced, and the old one is not left behind", {
   bld_skip()
   file <- bld_source()
