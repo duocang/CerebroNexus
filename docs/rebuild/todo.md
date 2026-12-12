@@ -532,7 +532,7 @@
   - 产物：`srcts/src/protocol/`：由 JSON Schema 生成的清单类型；类型化数组的解码；gzip 解压；差分还原；表达块里取一个基因
   - 验收：用 `tests/protocol-samples/tiny.cnx/` 解出的每个数组与 R 端写出时一致（样本里附带期望值的 JSON）
 
-- [ ] **W-03 资源仓库**（L）
+- [x] **W-03 资源仓库**（L） `d4fbe984f` — 21 个存储测试（真实 worker 线程加真实 HTTP 服务）：20 次并发一次请求、按字节淘汰、出错重试、排队和运行中取消、同块的基因只下载一次；主线程只 import 协议的类型（eslint 规则）；Linux 上同样通过
   - 规格：第 8.3、8.5 节
   - 依赖：W-02
   - 产物：`srcts/src/store/`：`get(key)`、同一 key 并发只发一次请求、失败可重试、按字节数淘汰、Web Worker 池、数组转移
