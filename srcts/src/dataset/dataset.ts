@@ -1,0 +1,141 @@
+// One data set: its manifest, the addresses of its resources and its arrays,
+// fetched through the store. Everything it asks for is tied to its own
+// controller, so closing it (a switch to another data set) cancels what is
+// still on its way (spec 8.2).
+import { checkManifest, chunkPath, geneIndexOf, isDtype, ProtocolError } from "@cnx/protocol";
+import type { DatasetEntry, Dtype, GeneIndex, GeneRecord, Manifest, PackedPart, TypedArray, TypedArrayOf } from "@cnx/protocol";
+import type { Store } from "@cnx/store";
+
+/** What a resource description in the manifest says, as far as fetching goes. */
+export interface ResourceRef {
+  path: string;
+  dtype: string;
+  codec: "none" | "gzip";
+  parts?: readonly PackedPart[];
+}
+
+type ExpressionSpace = Manifest["expression"][number];
+
+export class Dataset {
+  private readonly controller = new AbortController();
+  private manifestPromise: Promise<Manifest> | undefined;
+  private readonly memo = new Map<string, Promise<unknown>>();
+
+  constructor(
+    readonly entry: DatasetEntry,
+    private readonly store: Store,
+  ) {}
+
+  get key(): string {
+    return this.entry.key;
+  }
+
+  get fingerprint(): string {
+    return this.entry.fingerprint;
+  }
+
+  /** True once the data set was closed. */
+  get closed(): boolean {
+    return this.controller.signal.aborted;
+  }
+
+  /** Cancelled with the data set: pass it to anything else that fetches for it. */
+  get signal(): AbortSignal {
+    return this.controller.signal;
+  }
+
+  /** The address of a resource. */
+  url(res: { path: string }): string {
+    return `${this.entry.base_url}/${res.path}`;
+  }
+
+  /** Cancels everything on its way. Answers already in the store stay there. */
+  close(): void {
+    this.controller.abort();
+  }
+
+  /** The manifest; a data set of another version is refused. */
+  manifest(): Promise<Manifest> {
+    this.manifestPromise ??= this.store
+      .get({ kind: "json", url: `${this.entry.base_url}/manifest.json`, codec: "none" }, { signal: this.signal })
+      .then(checkManifest);
+    return this.manifestPromise;
+  }
+
+  array<D extends Dtype>(res: ResourceRef & { dtype: D }): Promise<TypedArrayOf[D]>;
+  array(res: ResourceRef): Promise<TypedArray>;
+  array(res: ResourceRef): Promise<TypedArray> {
+    if (!isDtype(res.dtype)) {
+      return Promise.reject(new ProtocolError(`${res.path} is not an array (${res.dtype})`));
+    }
+    return this.store.get(
+      { kind: "array", url: this.url(res), dtype: res.dtype, codec: res.codec },
+      { signal: this.signal },
+    );
+  }
+
+  text(res: ResourceRef): Promise<string[]> {
+    return this.store.get({ kind: "text", url: this.url(res), codec: res.codec }, { signal: this.signal });
+  }
+
+  json(res: ResourceRef): Promise<unknown> {
+    return this.store.get({ kind: "json", url: this.url(res), codec: res.codec }, { signal: this.signal });
+  }
+
+  packed(res: ResourceRef): Promise<Record<string, TypedArray>> {
+    if (res.parts === undefined) {
+      return Promise.reject(new ProtocolError(`${res.path} is not a packed file`));
+    }
+    return this.store.get(
+      { kind: "packed", url: this.url(res), codec: res.codec, parts: [...res.parts] },
+      { signal: this.signal },
+    );
+  }
+
+  /** The cell names, in row order. */
+  async cellNames(): Promise<string[]> {
+    return this.text((await this.manifest()).cells.names);
+  }
+
+  private space(m: Manifest, id: string): ExpressionSpace {
+    const e = m.expression.find((x) => x.id === id);
+    if (e === undefined) throw new ProtocolError(`the data set has no feature space ${id}`);
+    return e;
+  }
+
+  /** Gene names of a feature space, in gene order. */
+  async geneNames(id: string): Promise<string[]> {
+    return this.text(this.space(await this.manifest(), id).genes);
+  }
+
+  /** The gene index of a feature space (chunk, offset, number of cells, max, mean). */
+  geneIndex(id: string): Promise<GeneIndex> {
+    const key = `index|${id}`;
+    let p = this.memo.get(key) as Promise<GeneIndex> | undefined;
+    if (p === undefined) {
+      p = this.manifest().then(async (m) => {
+        const e = this.space(m, id);
+        return geneIndexOf(await this.packed({ ...e.index, parts: e.index.parts as PackedPart[] }));
+      });
+      this.memo.set(key, p);
+      p.catch(() => this.memo.delete(key));
+    }
+    return p;
+  }
+
+  /** The rows and values of gene number `gene` (0-based) of a feature space. */
+  async geneRecord(id: string, gene: number): Promise<GeneRecord> {
+    const m = await this.manifest();
+    const e = this.space(m, id);
+    const index = await this.geneIndex(id);
+    const nnz = index.nnz[gene];
+    const chunk = index.chunk[gene];
+    const offset = index.offset[gene];
+    if (nnz === undefined || chunk === undefined || offset === undefined) {
+      throw new ProtocolError(`feature space ${id} has no gene number ${gene}`);
+    }
+    if (nnz === 0) return { rows: new Uint32Array(0), values: new Float32Array(0) };
+    const url = this.url({ path: chunkPath(e.chunk_path, chunk) });
+    return this.store.get({ kind: "gene", url, offset, nnz }, { signal: this.signal });
+  }
+}
