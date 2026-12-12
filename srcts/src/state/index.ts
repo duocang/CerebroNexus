@@ -22,6 +22,32 @@ export {
   setSpace,
   toggleHidden,
 } from "./ops";
+export {
+  axes2d,
+  axesFor,
+  dataToPanel,
+  defaultCamera3dFor,
+  fitCamera,
+  fitScale,
+  FIT_MARGIN,
+  orbit,
+  ORBIT_DEGREES_PER_PIXEL,
+  pan3,
+  panBy,
+  panelToData,
+  PITCH_LIMIT,
+  project3,
+  projectAll,
+  rotateBy,
+  rotation3,
+  scale3,
+  sphereOf,
+  zoomAt,
+  zoomAt3,
+  ZOOM_MAX,
+  ZOOM_MIN,
+} from "./camera";
+export type { Axes, Bounds, Size, Sphere } from "./camera";
 export { restoreState, serializeState } from "./serialize";
 export { STATE_VERSION, StateError } from "./types";
 export type {

@@ -1,14 +1,15 @@
 // The one WebGL2 context of a page (spec 8.4). Panels are viewports of it.
 // Coordinates go to the GPU once per space; colouring only changes small
 // textures and uniforms; a frame draws the panels that changed.
-import type { Camera2D } from "@cnx/state";
+import { rotation3, sphereOf } from "@cnx/state";
+import type { Camera, Sphere } from "@cnx/state";
 import { BufferCache, compileProgram, makeTexture, newStats, rendererName, SOFTWARE_RENDERER, uploadRgba } from "./gl";
 import type { UploadStats } from "./gl";
 import { paletteBytes, parseColor, RAMPS, rampBytes, RenderError } from "./palette";
 import type { RampName } from "./palette";
 import { fragmentSource, vertexSource } from "./shaders";
 import type { Mode } from "./shaders";
-import { viewMatrix } from "./view";
+import { viewMatrix, viewMatrix3 } from "./view";
 import type { Bounds, Rect } from "./view";
 
 export type Coloring =
@@ -37,13 +38,15 @@ export interface SpaceInput {
   rank: Uint32Array;
   bounds: Bounds;
   yDown: boolean;
+  /** The third coordinate; a space that has it is drawn with a 3D camera. */
+  z?: Float32Array;
 }
 
 export interface PanelSpec {
   space: string;
   /** CSS pixels from the top left of the canvas. */
   rect: Rect;
-  camera: Camera2D;
+  camera: Camera;
   coloring: Coloring;
   /** Point diameter in CSS pixels. */
   size: number;
@@ -71,6 +74,7 @@ export interface RendererOptions {
 
 interface Space extends SpaceInput {
   n: number;
+  sphere: Sphere | null;
   rankF: Float32Array;
   flags: Uint8Array;
   order: Uint32Array | null;
@@ -87,8 +91,8 @@ interface ProgramInfo {
   attr: Record<string, number>;
 }
 
-const UNIFORMS = ["uView", "uSize", "uShare", "uBase", "uDim", "uOpacity", "uPalette", "uRamp", "uRange", "uMax"];
-const ATTRIBUTES = ["aXY", "aRank", "aFlag", "aCode", "aVal", "aV0", "aV1", "aV2"];
+const UNIFORMS = ["uRot", "uTarget", "uRadius", "uView", "uSize", "uShare", "uBase", "uDim", "uOpacity", "uPalette", "uRamp", "uRange", "uMax"];
+const ATTRIBUTES = ["aXY", "aRank", "aFlag", "aZ", "aCode", "aVal", "aV0", "aV1", "aV2"];
 
 export interface Renderer {
   readonly stats: UploadStats & { frames: number; panelDraws: number };
@@ -130,7 +134,7 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
   const device = { name, software: SOFTWARE_RENDERER.test(name) };
   const maxPoint = (gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array)[1] ?? 1;
 
-  const programs = new Map<Mode, ProgramInfo>();
+  const programs = new Map<string, ProgramInfo>();
   const spaces = new Map<string, Space>();
   const panels = new Map<string, PanelSpec>();
   const gpu = new Map<string, PanelGpu>();
@@ -141,16 +145,17 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
   const raf = options.raf ?? ((cb: () => void) => globalThis.requestAnimationFrame(cb));
   const cancelRaf = options.cancelRaf ?? ((h: number) => globalThis.cancelAnimationFrame(h));
 
-  function program(mode: Mode): ProgramInfo {
-    const have = programs.get(mode);
+  function program(mode: Mode, space3d: boolean): ProgramInfo {
+    const key = `${mode}${space3d ? "3" : "2"}`;
+    const have = programs.get(key);
     if (have !== undefined) return have;
-    const prog = compileProgram(gl as WebGL2RenderingContext, vertexSource(mode), fragmentSource());
+    const prog = compileProgram(gl as WebGL2RenderingContext, vertexSource(mode, space3d), fragmentSource());
     const loc: ProgramInfo["loc"] = {};
     for (const u of UNIFORMS) loc[u] = (gl as WebGL2RenderingContext).getUniformLocation(prog, u);
     const attr: ProgramInfo["attr"] = {};
     for (const a of ATTRIBUTES) attr[a] = (gl as WebGL2RenderingContext).getAttribLocation(prog, a);
     const info = { program: prog, loc, attr };
-    programs.set(mode, info);
+    programs.set(key, info);
     return info;
   }
 
@@ -198,11 +203,23 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     g.clear(g.COLOR_BUFFER_BIT);
 
     const c = spec.coloring;
-    const info = program(modeOf(c));
+    const camera = spec.camera;
+    if ((camera.kind === "3d") !== (space.sphere !== null)) {
+      throw new RenderError(`panel ${id}: a ${camera.kind} camera on a space ${space.sphere === null ? "without" : "with"} z`);
+    }
+    const info = program(modeOf(c), space.sphere !== null);
     g.useProgram(info.program);
     for (let k = 0; k < ATTRIBUTES.length; k++) g.disableVertexAttribArray(k);
-    const view = viewMatrix(spec.camera, space.bounds, rect, space.yDown);
-    g.uniformMatrix3fv(info.loc.uView ?? null, false, view.matrix);
+    if (camera.kind === "3d" && space.sphere !== null && space.z !== undefined) {
+      const view = viewMatrix3(camera, space.sphere, rect);
+      g.uniformMatrix3fv(info.loc.uView ?? null, false, view.matrix);
+      g.uniformMatrix3fv(info.loc.uRot ?? null, true, rotation3(camera.yaw, camera.pitch));
+      g.uniform3f(info.loc.uTarget ?? null, camera.target[0], camera.target[1], camera.target[2]);
+      g.uniform1f(info.loc.uRadius ?? null, space.sphere.radius);
+      attrib(info.attr.aZ ?? -1, buffers.get(space.z), 1, g.FLOAT, false);
+    } else if (camera.kind === "2d") {
+      g.uniformMatrix3fv(info.loc.uView ?? null, false, viewMatrix(camera, space.bounds, rect, space.yDown).matrix);
+    }
     g.uniform1f(info.loc.uSize ?? null, Math.min(maxPoint, Math.max(1, spec.size * dpr)));
     g.uniform1f(info.loc.uShare ?? null, spec.share);
     g.uniform1f(info.loc.uOpacity ?? null, spec.opacity);
@@ -299,6 +316,7 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
 
   function dropSpace(space: Space): void {
     buffers.release(space.xy);
+    if (space.z !== undefined) buffers.release(space.z);
     buffers.release(space.rankF);
     buffers.release(space.flags);
     if (space.order !== null) buffers.release(space.order);
@@ -321,7 +339,9 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       if (old !== undefined) dropSpace(old);
       const rankF = new Float32Array(n);
       for (let i = 0; i < n; i++) rankF[i] = (input.rank[i] as number) / n;
-      spaces.set(id, { ...input, n, rankF, flags: new Uint8Array(n), order: null });
+      if (input.z !== undefined) check("z", n, input.z.length);
+      const sphere = input.z === undefined ? null : sphereOf(input.xy, input.z);
+      spaces.set(id, { ...input, n, sphere, rankF, flags: new Uint8Array(n), order: null });
       invalidateSpace(id);
     },
     removeSpace(id) {
