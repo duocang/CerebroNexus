@@ -72,7 +72,8 @@ samples <- list(
   "eae" = list(
     fun = "convertH5adToCerebro",
     file = "eae/builder/EAE_rev_ingest_only_new_v4_with_images_tmap.h5ad",
-    more_images = TRUE
+    more_images = TRUE,
+    ref_y_down = TRUE
   ),
   "allen" = list(
     fun = "convertH5adToCerebro",
@@ -90,6 +91,8 @@ samples <- list(
 )
 # `more_images`: the reference was taken from an old export that left out the
 # pictures a h5ad file carries; the new one keeps them.
+# `ref_y_down`: the reference of `eae` kept the picture pixels (y down), the
+# others kept y up (the negated stored y).
 # `ren` is not here: its immune tables come from tsv files this script does
 # not read (docs/rebuild/open-questions.md, Q-010).
 
@@ -99,7 +102,7 @@ if (length(unknown)) {
   stop("no such data set: ", paste(unknown, collapse = ", "))
 }
 
-check <- function(path, name, rename, more_images) {
+check <- function(path, name, rename, more_images, ref_y_down) {
   ref <- ref_read_file(name)
   test <- function() {
     ref_expect_cnx(path, ref, rename = rename)
@@ -107,7 +110,8 @@ check <- function(path, name, rename, more_images) {
       ref_expect_sections(
         cnx_open_dataset(path),
         ref$tables$spatial,
-        more_images = more_images
+        more_images = more_images,
+        ref_y_down = ref_y_down
       )
     }
   }
@@ -159,7 +163,13 @@ for (name in names_run) {
     next
   }
   v <- validateCerebro(out, "full")
-  res <- check(out, name, s$rename %||% character(), isTRUE(s$more_images))
+  res <- check(
+    out,
+    name,
+    s$rename %||% character(),
+    isTRUE(s$more_images),
+    isTRUE(s$ref_y_down)
+  )
   ok <- isTRUE(v$ok) && !length(res$fails)
   cat(sprintf(
     "%-20s %7.1f s  full=%s  expectations=%d  %s\n",

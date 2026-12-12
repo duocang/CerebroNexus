@@ -224,7 +224,16 @@ ref_expect_section <- function(section, ref) {
 # A section as the file keeps it against the reference: the file keeps y down,
 # the reference keeps y up, so the reference y is the negated stored y. The
 # file keeps 32-bit floats, so the sums agree to about 1e-6 of their scale.
-ref_expect_section_stored <- function(ds, name, ref, more_images = FALSE) {
+# `ref_y_down`: the reference kept the picture pixels as they are (y down, as a
+# h5ad frame `pixels_y_negated` is read back), so the stored y is the reference
+# y itself.
+ref_expect_section_stored <- function(
+  ds,
+  name,
+  ref,
+  more_images = FALSE,
+  ref_y_down = FALSE
+) {
   s <- ds$section(name)
   expect_identical(
     as.integer(s$n),
@@ -233,7 +242,10 @@ ref_expect_section_stored <- function(ds, name, ref, more_images = FALSE) {
   )
   expect_identical(nrow(s$xy), as.integer(ref$coordinates$nrow), info = name)
   for (axis in c("x", "y")) {
-    v <- if (axis == "x") s$xy[, 1L] else -s$xy[, 2L]
+    v <- s$xy[, if (axis == "x") 1L else 2L]
+    if (axis == "y" && !ref_y_down) {
+      v <- -v
+    }
     got <- ref_num_sig(v)
     want <- ref$coordinates$columns[[axis]]
     scale <- max(want$abs_sum, 1)
@@ -275,7 +287,12 @@ ref_expect_section_stored <- function(ds, name, ref, more_images = FALSE) {
 # holds (the cell names, in order) instead of by its name: the name of a
 # section comes from the column the writer split by, and a source with several
 # such columns may not use the one the reference was taken with.
-ref_expect_sections <- function(ds, ref_spatial, more_images = FALSE) {
+ref_expect_sections <- function(
+  ds,
+  ref_spatial,
+  more_images = FALSE,
+  ref_y_down = FALSE
+) {
   want <- ref_spatial
   names(want) <- sub("^spatial \\[(.*)\\]$", "\\1", names(want))
   testthat::expect_identical(length(ds$section_names()), length(want))
@@ -287,7 +304,7 @@ ref_expect_sections <- function(ds, ref_spatial, more_images = FALSE) {
     testthat::expect_false(is.na(hit), info = nm)
     if (!is.na(hit)) {
       seen <- c(seen, names(want)[[hit]])
-      ref_expect_section_stored(ds, nm, want[[hit]], more_images)
+      ref_expect_section_stored(ds, nm, want[[hit]], more_images, ref_y_down)
     }
   }
   testthat::expect_setequal(seen, names(want))
