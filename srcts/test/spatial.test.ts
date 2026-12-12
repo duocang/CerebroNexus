@@ -272,6 +272,17 @@ describe("the session of the Spatial page", () => {
     expect(hits("spatial/001/xy.f32")).toBe(uploads);
   });
 
+  it("starts a section that is chosen again at its full view, not at the camera of a new panel", async () => {
+    const { session } = await opened();
+    await settle();
+    await session.setSections(["000"]);
+    await session.setSections(["000", "001"]);
+    const cam = session.state.value.panels[1]?.camera;
+    const m = session.section("001");
+    expect(cam?.kind === "2d" && cam.cx).toBeCloseTo(((m?.bounds[0][0] ?? 0) + (m?.bounds[0][1] ?? 0)) / 2, 3);
+    expect(cam?.kind === "2d" && cam.zoom).toBe(1);
+  });
+
   it("zooms the panels together when asked, and one panel alone otherwise", async () => {
     const { session } = await opened();
     await settle();

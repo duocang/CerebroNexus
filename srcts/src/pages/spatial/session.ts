@@ -221,7 +221,13 @@ export class SpatialSession {
     if (next.length === 0) return;
     const old = this.state.value;
     const color = old.panels[0]?.colorBy ?? ({ kind: "none" } as const);
-    const panels = next.map((id) => old.panels.find((p) => p.space.kind === "section" && p.space.id === id) ?? newPanel({ kind: "section", id }, color));
+    const panels = next.map((id) => {
+      const kept = old.panels.find((p) => p.space.kind === "section" && p.space.id === id);
+      if (kept !== undefined) return kept;
+      // a section read before starts at its full view again; one not read yet gets it when it arrives
+      const sec = this.loaded.get(id);
+      return newPanel({ kind: "section", id }, color, sec === undefined ? undefined : this.homeCamera(sec));
+    });
     this.state.value = { ...old, panels };
     this.chosen.value = next;
     this.scrollTop = 0;

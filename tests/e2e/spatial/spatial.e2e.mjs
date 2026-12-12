@@ -1,0 +1,223 @@
+// Behaviour contracts of the Spatial page on the tiny sample (docs/rebuild/contracts.md): SPT-C-01, 02, 03, 05, 06,
+// and the grid's reading only what is in view (SP-03). The sample has two sections of 150 cells; the first has two
+// pictures (a tissue picture and a mask with its own placement) and the author's preset of 90 degrees and a flip on x.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { after, before, describe, test } from "node:test";
+import { canvasBox, closeSettings, f32, openSettings, settled, setSlider, startApp, startBrowser, useTool } from "../projection/harness.mjs";
+
+let app;
+let browser;
+before(async () => {
+  app = await startApp();
+  browser = await startBrowser();
+});
+after(async () => {
+  await browser?.close();
+  await app?.stop();
+});
+
+const u32 = (file) => {
+  const b = readFileSync(file);
+  return new Uint32Array(b.buffer, b.byteOffset, b.byteLength / 4);
+};
+const section = (id) => ({ rows: u32(path.join(app.a.dir, "spatial", id, "rows.u32")), xy: f32(path.join(app.a.dir, "spatial", id, "xy.f32")) });
+
+async function open(width = 1200, height = 900) {
+  const page = await browser.newPage({ viewport: { width, height } });
+  page.problems = [];
+  page.on("pageerror", (e) => page.problems.push(`pageerror: ${e.message}`));
+  page.on("console", (m) => {
+    if (m.type() === "error") page.problems.push(`console: ${m.text()}`);
+  });
+  await page.goto(`${app.url}?page=spatial&dataset=a`, { waitUntil: "networkidle" });
+  await settled(page, 600);
+  return page;
+}
+
+const state = (page) =>
+  page.evaluate(() => {
+    const p = window.__cnxProbe;
+    return { panels: p.panels(), controls: p.controls(), selection: p.selection(), requests: p.requests(), errors: p.errors(), legend: p.legend(), table: p.table() };
+  });
+const clean = (page) => assert.deepEqual(page.problems, []);
+const sectionBox = (page, name) => page.locator(".cnx-multiselect label, .cnx-multiselect .cnx-option", { hasText: name }).locator("input").first();
+async function chooseSections(page, names) {
+  for (const [name, on] of names) {
+    const box = sectionBox(page, name);
+    if ((await box.isChecked()) !== on) await box.click();
+  }
+  await settled(page, 600);
+}
+
+describe("SPT-C-01 one section", () => {
+  test("one panel with the cells of the section, at the coordinates of the file, in the section's own picture", async () => {
+    const page = await open();
+    let s = await state(page);
+    // the author's preset is a grid of both sections
+    assert.deepEqual(s.controls.sections, ["000", "001"]);
+    await chooseSections(page, [["s_b", false]]);
+    s = await state(page);
+    assert.equal(s.panels.length, 1);
+    assert.equal(s.panels[0].nPoints, 150);
+    assert.equal(s.panels[0].space, "section:000");
+    const sec = section("000");
+    const rows = [0, 17, 149].map((i) => sec.rows[i]);
+    const got = await page.evaluate((r) => window.__cnxProbe.coords(0, r), rows);
+    [0, 17, 149].forEach((i, k) => {
+      assert.ok(Math.abs(got[k][0] - sec.xy[i * 2]) < 1e-3 && Math.abs(got[k][1] - sec.xy[i * 2 + 1]) < 1e-3, `point ${i}`);
+    });
+    assert.equal(s.panels[0].image.id, "000");
+    // the other section has no preset: its full view covers its bounds
+    await chooseSections(page, [["s_b", true]]);
+    await chooseSections(page, [["s_a", false]]);
+    s = await state(page);
+    assert.equal(s.panels.length, 1);
+    assert.equal(s.panels[0].space, "section:001");
+    const m = app.a.manifest.spatial.sections[1];
+    const cam = s.panels[0].camera;
+    assert.ok(cam.x0 <= m.bounds[0][0] && cam.x1 >= m.bounds[0][1] && cam.y0 <= m.bounds[1][0] && cam.y1 >= m.bounds[1][1], JSON.stringify(cam));
+    assert.equal(s.panels[0].image, undefined, "a section without pictures has none");
+    assert.deepEqual(s.errors, []);
+    clean(page);
+    await page.close();
+  });
+});
+
+describe("SPT-C-02 a selection in a grid is of cells", () => {
+  test("a box in one panel selects cells of that section, and every panel reports how many of them it has", async () => {
+    const page = await open();
+    await useTool(page, "Box");
+    const b = await canvasBox(page);
+    // the first panel is the left half; drag over a part of it
+    await page.mouse.move(b.x + b.w * 0.05, b.y + b.h * 0.2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.w * 0.4, b.y + b.h * 0.8, { steps: 6 });
+    await page.mouse.up();
+    await settled(page, 500);
+    const s = await state(page);
+    const mine = new Set(Array.from(section("000").rows));
+    assert.ok(s.selection.n > 0, "something was selected");
+    assert.ok(s.selection.rows.every((r) => mine.has(r)), "the rows are cells of the section that was boxed");
+    assert.equal(s.panels[0].nSelected, s.selection.n);
+    assert.equal(s.panels[1].nSelected, 0);
+    // the table lists the same cells
+    await page.locator(".cnx-selection-bar button", { hasText: "Table" }).click();
+    await settled(page, 500);
+    const t = (await state(page)).table;
+    assert.equal(t.nRows, s.selection.visibleN);
+    clean(page);
+    await page.close();
+  });
+});
+
+describe("SP-03 and SPT-C-03 a grid reads what is in view and re-arranging asks for nothing", () => {
+  test("a narrow window reads the first section only, and scrolling reads the second", async () => {
+    const page = await open(560, 700);
+    let s = await state(page);
+    const xy = (r) => r.url.includes("spatial/") && r.url.endsWith("xy.f32");
+    // 560 px: one panel per row, the second below the fold
+    const first = s.requests.filter(xy).map((r) => r.url);
+    assert.equal(s.panels.length, 2);
+    if (s.panels[1].state === "loading") {
+      assert.equal(first.length, 1, `requests for coordinates: ${first}`);
+      await page.locator(".cnx-canvas-frame canvas").hover();
+      await page.mouse.wheel(0, 1500);
+      await settled(page, 600);
+      await new Promise((r) => setTimeout(r, 500));
+      s = await state(page);
+      assert.equal(s.requests.filter(xy).length, 2);
+    }
+    clean(page);
+    await page.close();
+  });
+
+  test("the order, the columns and zooming together change nothing that is read", async () => {
+    const page = await open();
+    const before = (await state(page)).requests.length;
+    await chooseSections(page, [["s_a", false]]);
+    await chooseSections(page, [["s_a", true]]);
+    let s = await state(page);
+    // s_b was chosen first and s_a was added after it
+    assert.deepEqual(s.controls.sections, ["001", "000"]);
+    assert.deepEqual(s.panels.map((p) => p.section), ["001", "000"]);
+    await page.locator(".cnx-select", { has: page.locator(".cnx-label", { hasText: "Columns" }) }).locator("button").click();
+    await page.locator("[role=option]", { hasText: /^\s*1\s*$/ }).first().click();
+    await settled(page, 500);
+    const tops = await page.$$eval(".cnx-panel-label", (els) => els.map((e) => e.getBoundingClientRect().top));
+    assert.equal(tops.length, 1, "one column puts the second panel below the fold");
+    await page.locator("label", { hasText: "Zoom together" }).locator("input").check();
+    await page.locator(".cnx-tools button", { hasText: "Zoom in" }).click();
+    s = await state(page);
+    const spans = s.panels.map((p) => p.camera.x1 - p.camera.x0);
+    assert.ok(spans.every((x) => x > 0));
+    // nothing of the data was asked for again, and nothing was derived
+    const after = s.requests.slice(before);
+    assert.deepEqual(after.filter((r) => r.kind === "derive" || r.url.endsWith("xy.f32")), []);
+    clean(page);
+    await page.close();
+  });
+});
+
+describe("SPT-C-05 pictures", () => {
+  test("none asks for nothing, a chosen one is asked for once, one picture at most for a section", async () => {
+    const page = await open();
+    await chooseSections(page, [["s_b", false]]);
+    await openSettings(page);
+    const pick = async (option) => {
+      await page.locator(".cnx-select", { has: page.locator(".cnx-label", { hasText: "Picture" }) }).first().locator("button").click();
+      await page.locator("[role=option]", { hasText: option }).first().click();
+      await settled(page, 500);
+    };
+    await pick("None");
+    let s = await state(page);
+    assert.equal(s.panels[0].image, undefined);
+    const images = (st) => st.requests.filter((r) => r.kind === "image");
+    const n0 = images(s).length;
+    await pick("mask");
+    await new Promise((r) => setTimeout(r, 400));
+    s = await state(page);
+    assert.equal(s.panels[0].image.id, "001");
+    assert.ok(images(s).length > n0, "the mask was asked for");
+    assert.ok(images(s).slice(n0).every((r) => r.url.includes("spatial/000/img/001/")), "and only the mask");
+    // a picture that was read is not read again
+    const n1 = images(s).length;
+    await pick("None");
+    await pick("mask");
+    s = await state(page);
+    assert.equal(images(s).length, n1);
+    assert.ok(s.panels.every((p) => p.image === undefined || typeof p.image.id === "string"));
+    await closeSettings(page);
+    clean(page);
+    await page.close();
+  });
+});
+
+describe("SPT-C-06 alignment", () => {
+  test("moving a picture asks for nothing, shows in the transform, and reset restores the preset; a new visit starts from it", async () => {
+    const page = await open();
+    await chooseSections(page, [["s_b", false]]);
+    const n0 = (await state(page)).requests.length;
+    await setSlider(page, "Scale X", 1.5);
+    await setSlider(page, "Move right", 20);
+    await setSlider(page, "Rotation", 30);
+    let s = await state(page);
+    const t = s.panels[0].image.transform;
+    assert.equal(t.sx, 1.5);
+    assert.ok(Math.abs(t.dx - 20) < 2, `dx ${t.dx}`);
+    assert.equal(t.rot, 30);
+    assert.equal(s.requests.length, n0, "no request for a change of placement");
+    await openSettings(page);
+    await page.locator("button", { hasText: "Reset to the preset" }).click();
+    s = await state(page);
+    assert.deepEqual(s.panels[0].image.transform, { opacity: 1, dx: 0, dy: 0, sx: 1, sy: 1, rot: 0, flipX: false, flipY: false });
+    await setSlider(page, "Scale X", 2);
+    await page.reload({ waitUntil: "networkidle" });
+    await settled(page, 600);
+    s = await state(page);
+    assert.equal(s.panels[0].image.transform.sx, 1, "the change was not written back");
+    clean(page);
+    await page.close();
+  });
+});
