@@ -1,0 +1,114 @@
+// The pictures behind the sections (SPT-021 to SPT-025): which one each section
+// shows, how the user moved it, and which level of its pyramid is drawn. A
+// picture is read only once it is chosen and only as fine as the screen needs.
+import { signal } from "@preact/signals";
+import type { Dataset } from "@cnx/dataset";
+import type { ImageLayer, Renderer } from "@cnx/render";
+import { chooseLevel, imageMatrix, NO_ALIGN } from "./data";
+import type { ImageAlign, SectionData, SectionImage } from "./data";
+
+export type ImagePort = Pick<Renderer, "addImage" | "hasImage" | "removeImage">;
+
+/** The picture a section shows: an id of its images, or `null` for none. Unset means the first it has. */
+export class SectionImages {
+  /** The choice of the user, by section id; a section without an entry shows its first picture. */
+  readonly choice = signal<Readonly<Record<string, string | null>>>({});
+  /** The changes the user made, by `section/picture`. */
+  readonly align = signal<Readonly<Record<string, ImageAlign>>>({});
+  /** Every level asked for, by key, for tests and the probe. */
+  readonly asked: string[] = [];
+  private readonly loading = new Set<string>();
+  private readonly have = new Map<string, number[]>();
+  private disposed = false;
+
+  constructor(
+    private readonly dataset: Dataset,
+    private readonly renderer: ImagePort,
+    /** Called when a level arrives, so the page draws again. */
+    private readonly changed: () => void,
+  ) {}
+
+  dispose(): void {
+    this.disposed = true;
+  }
+
+  /** The picture of a section that is on show, or `null`. */
+  current(sec: SectionData): SectionImage | null {
+    const c = this.choice.value[sec.id];
+    if (c === null) return null;
+    return sec.images.find((i) => i.id === (c ?? sec.images[0]?.id)) ?? null;
+  }
+
+  alignOf(sec: SectionData, img: SectionImage): ImageAlign {
+    return this.align.value[`${sec.id}/${img.id}`] ?? NO_ALIGN;
+  }
+
+  choose(section: string, image: string | null): void {
+    this.choice.value = { ...this.choice.value, [section]: image };
+    this.changed();
+  }
+
+  setAlign(sec: SectionData, patch: Partial<ImageAlign>): void {
+    const img = this.current(sec);
+    if (img === null) return;
+    const key = `${sec.id}/${img.id}`;
+    this.align.value = { ...this.align.value, [key]: { ...(this.align.value[key] ?? NO_ALIGN), ...patch } };
+    this.changed();
+  }
+
+  /** Back to the placement the author gave (SPT-024). */
+  reset(sec: SectionData): void {
+    const img = this.current(sec);
+    if (img === null) return;
+    const rest = { ...this.align.value };
+    delete rest[`${sec.id}/${img.id}`];
+    this.align.value = rest;
+    this.changed();
+  }
+
+  private key(sec: SectionData, img: SectionImage, level: number): string {
+    return `${this.dataset.fingerprint}:${sec.id}:${img.id}:${level}`;
+  }
+
+  /**
+   * The layer to draw behind a section's points. `across` is how many screen pixels the picture's first level spans;
+   * the level that matches is asked for, and until it is here the nearest one that is.
+   */
+  layer(sec: SectionData, across: number): ImageLayer | undefined {
+    const img = this.current(sec);
+    if (img === null) return undefined;
+    const align = this.alignOf(sec, img);
+    if (!align.shown) return undefined;
+    const want = chooseLevel(img, across);
+    this.ask(sec, img, want);
+    const mine = this.have.get(`${sec.id}/${img.id}`) ?? [];
+    if (mine.length === 0) return undefined;
+    const level = mine.includes(want) ? want : mine.reduce((a, b) => (Math.abs(b - want) < Math.abs(a - want) ? b : a));
+    return { id: this.key(sec, img, level), matrix: imageMatrix(img, level, align), opacity: align.opacity };
+  }
+
+  /** The levels of a picture that are on the GPU, finest first. */
+  levels(sec: SectionData, img: SectionImage): number[] {
+    return [...(this.have.get(`${sec.id}/${img.id}`) ?? [])].sort((a, b) => a - b);
+  }
+
+  private ask(sec: SectionData, img: SectionImage, level: number): void {
+    const key = this.key(sec, img, level);
+    if (this.renderer.hasImage(key) || this.loading.has(key)) return;
+    const lv = img.levels[level];
+    if (lv === undefined) return;
+    this.loading.add(key);
+    this.asked.push(key);
+    void this.dataset.image(lv.res).then(
+      (bitmap) => {
+        this.loading.delete(key);
+        if (this.disposed || this.dataset.closed) return;
+        this.renderer.addImage(key, bitmap, lv.width, lv.height);
+        const id = `${sec.id}/${img.id}`;
+        this.have.set(id, [...(this.have.get(id) ?? []), level]);
+        this.changed();
+      },
+      () => this.loading.delete(key),
+    );
+  }
+}

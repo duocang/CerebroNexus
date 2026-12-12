@@ -55,6 +55,10 @@ export interface ProbePanel {
   color?: { ramp: string; range: [number, number] };
   /** The part of the data the panel shows; a 3D panel has `rot` (yaw, pitch in degrees). */
   camera: { x0: number; x1: number; y0: number; y1: number; rot?: [number, number] };
+  /** The picture behind the points of a section: which one, and what the user changed about it. */
+  image?: { id: string; level: number; transform: { opacity: number; dx: number; dy: number; sx: number; sy: number; rot: number; flipX: boolean; flipY: boolean } };
+  /** The panel is a section of the data set (its id), as opposed to a projection. */
+  section?: string;
 }
 
 export interface ProbeLegend {
