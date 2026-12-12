@@ -1,7 +1,7 @@
 export { ByteCache } from "./cache";
 export { defaultPoolSize, WorkerPool } from "./pool";
 export { createStore } from "./store";
-export type { GetOptions, Store, StoreOptions, StoreStats } from "./store";
+export type { GetOptions, Store, StoreOptions, StoreRequest, StoreStats } from "./store";
 export { StoreError, taskKey } from "./types";
 export type { Answer, AnswerOf, Codec, FromWorker, Task, ToWorker, WorkerLike } from "./types";
 
