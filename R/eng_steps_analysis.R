@@ -33,12 +33,11 @@ eng_staged_open <- function(ctx, deps = c("ingest", "expression")) {
     lapply(deps, function(d) file.path(ctx$deps[[d]], "fragment")),
     dataset = list(name = "staged")
   )
+  manifest <- cnx_read_json(file.path(staged, "manifest.json"))
   list(
     ds = cnx_open_dataset(staged),
     scratch = scratch,
-    expression = cnx_read_json(file.path(staged, "manifest.json"))$expression[[
-      1L
-    ]]
+    expression = if (length(manifest$expression)) manifest$expression[[1L]]
   )
 }
 

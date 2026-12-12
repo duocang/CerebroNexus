@@ -166,7 +166,12 @@ steps_effects <- list(
   list(
     c("analyses", "markers"),
     list(mode = "none"),
-    c("d01/analysis:markers", "d01/analysis:pathways", "d01/assemble")
+    c(
+      "d01/attach",
+      "d01/analysis:markers",
+      "d01/analysis:pathways",
+      "d01/assemble"
+    )
   ),
   list(
     c("analyses", "pathways"),
@@ -222,11 +227,11 @@ test_that("a change of the source reaches every step that reads the source", {
         "d01/probe",
         "d01/ingest",
         expr_users,
+        "d01/attach",
         "d01/assemble",
         "package"
       )
     )
-    expect_false("d01/attach" %in% changed)
   }
 })
 

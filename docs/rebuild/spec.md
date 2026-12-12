@@ -943,6 +943,22 @@ cnxAssemble(path, fragments,
 - **`analysis:pathways`**：把每个 marker 表里每个分组水平的基因发给 Enrichr 的九个库，取校正 p 值 ≤ 0.05 的条目，每库最多 100 条（并列都留，与旧 `getEnrichedPathways()` 相同），写成表 `enriched_pathways`，键 `{method: "<marker 方法>_enrichr", group: <列>}`，列顺序是分组列、`db`、Enrichr 的各列；没有 marker 或没有条目通过的分组写零行的表，状态 `no_pathways_found`。marker 表取自 `analysis:markers`，导入 marker 时取自 `attach`（所以 `attach` 排在分析步骤之前，且 `analyses.markers.mode = "import"` 时一定有）。
 - **联网的错误**：Enrichr 的地址是选项 `cerebro.enrichr_url`（默认 `https://maayanlab.cloud/Enrichr`，不进键）。发第一个请求前先探一次地址（超时 15 秒），连不上就以 `eng_enrichr_unreachable` 失败，消息里有地址；之后每个请求最多三次，答案格式不对（不是各库的表）以 `eng_enrichr_failed` 失败。旧实现在这两种情况下把该分组悄悄当成"没有通路"，新实现不这样：没有网络就是错误，不是空结果。每个请求自带 60 秒超时，所以不会挂起。
 
+#### 6.6.7 `attach`：用户另外提供的东西（E-13，`R/eng_steps_attach.R`、`R/eng_attach_table.R`）
+
+读配方里的附件，检查，写成一个片段。**依赖 `ingest`**：片段要有细胞名（免疫组库要对条形码），marker 导入要对分组列的水平；所以源变了，`attach` 也重做（旧规格写"不含 `attach`"，改成经 `ingest`），它很快，不读表达。附件的文件身份（`file.identity`）与源的处理一样：变了以 `eng_source_changed` 失败，文件没了以 `eng_bad_attachment` 失败。
+
+| 配方 | 写成 | 规则 |
+|---|---|---|
+| `attachments.tables`（`[{file, sheet, name}]`） | 表 `extra_table`，键 `{name}` | 格式 `.csv`、`.tsv`、`.txt`、`.xls`、`.xlsx`、`.xlsm`。分隔符：`.tsv` 是制表符，其他看首行里逗号、分号、制表符哪个最多；分号分隔时小数点是逗号。所有单元格先按文本读，一列的值全部无损才转成数字（前导零、十六进制、位数太多的保持文本）；制表符文件不处理引号，其他文件有未闭合的引号就报错。Excel 的 `sheet` 缺省取第一个工作表，类型按全部行猜。显示名：配方的 `name`，没有就取文件名去扩展名（工作簿是"工作簿名 · 工作表名"），重名加 ` 2`、` 3`。空表跳过并记一笔；全部为空是错误 |
+| `analyses.markers` 的 `mode = "import"` | 表 `marker_genes`，键 `{method, group}` | 来源是 `.csv`、`.tsv`、`.xlsx`，每个来源 ≤ 100 MiB、≤ 1,000,000 行。`single` 的来源整个属于配方的 `level`，`multiple` 的来源用 `column` 那一列的值作水平（该列不再保留）。所有来源合成一张表，第一列是分组列（因子，水平按数据集里的顺序，只留有行的水平），其余列保持各来源的列，各来源的列名集合必须一致。水平必须是数据集该分组列的水平，两个 `single` 来源不能指向同一个水平；数据集里有水平在导入里没有行时只记一笔（"no imported rows for …"），不是错误 |
+| `attachments.immune`（`[{file}]`） | 免疫组库 | 文件是 `.rds`，内容是命名列表，每个样本一张表（与 `immune_repertoire` 相同，也就是旧 `addImmuneRepertoire()` 的结果），多个文件的样本合并，样本名不能重复。条形码按数据集的细胞名核对，与 `ingest` 对源里的免疫组库做的一样 |
+| `attachments.hla`（`[{file}]`，最多一个） | HLA 分型 | 文件是 `.rds`、`.csv`、`.tsv`、`.txt`，内容是 `hla_normalize_typing()` 接受的任一种形状。同一步里有免疫组库时写成 motif 网络，否则写成表 `hla_typing` |
+| `attachments.images`（`[{file, name}]`） | 不写，只检查 | PNG 或 JPEG（TIFF 明确拒绝并提示先转格式），读头部确认不是被截断或改了扩展名的文件；宽、高、字节数记在 `analysis.json`。图片作为 section 背景由配方的 `spatial.images` 指定，这里不重复登记（见 open-questions Q-007） |
+
+- 出错的文件以 `eng_bad_attachment` 失败，消息是 `<文件名>: line <行号>: <原因>`（行号能确定时才有：未闭合的引号指向没闭合的那一行，列数与表头不符指向那一行），错误对象带 `file` 和 `line`。
+- 同一类内容在 `ingest` 里已经带了，`attach` 又带一份时（免疫组库、HLA、基因列表），装配（E-16）按 `content.sources` 选一份；片段本身不判断。
+- 配方里**没有**富集表导入：S-19 没有这一项，`enriched_pathways` 只来自源（`ingest`）和 `analysis:pathways`。
+
 #### 6.6.1 步骤的登记与输入键（E-07，`R/eng_steps*.R`）
 
 每个步骤登记：名字、依赖的步骤、读配方的哪些字段（`fields`，路径相对数据集，`.` 是整个数据集；`except` 扣掉的路径）、版本号、常量参数。**输入键**是这些东西的哈希（`rlang::hash()` 的前 24 个十六进制字符，96 位）：字段的取值（键按字节序排序）、依赖步骤的键、步骤名、版本号、参数、以及从配方之外传入的一个值（`groupstats` 用列内容的哈希）。没有登记的字段改了，任何键都不变。键不含数据集的 `id`，所以两个数据集用同样的源和同样的设置时共用缓存。键的哈希值在 Windows 和 WSL 下相同（测试里钉死了一个值；这个值变了，所有缓存作废，要改的是步骤的版本号）。
@@ -957,7 +973,7 @@ cnxAssemble(path, fragments,
 | `ingest` | — | `source` | 适配器版本 `ENG_ADAPTER_VERSION` |
 | `expression` | — | `source`、`expression.assay`、`expression.layer` | 块大小、CNX 版本 |
 | `groupstats:<列>` | `ingest`、`expression` | —（列内容的哈希由外部传入） | — |
-| `attach` | — | `attachments`；导入 marker 时还有 `analyses.markers` 的文件 | — |
+| `attach` | `ingest` | `attachments`、`analyses.markers` | — |
 | `analysis:percent_mt_ribo` | `expression` | `organism`、`expression.nomenclature` | — |
 | `analysis:most_expressed` | `ingest`、`expression` | `meta.main_group` | 前几名的个数（100） |
 | `analysis:markers` | `ingest`、`expression` | `analyses.markers`、`meta.groups`、`organism` | 方法名 `cerebro_seurat` 与 Seurat 的参数 |
@@ -976,10 +992,10 @@ cnxAssemble(path, fragments,
 | `expression.nomenclature` | `analysis:percent_mt_ribo`、`assemble`、`package` |
 | `expression.assay`、`expression.layer` | `expression`、`groupstats:*`、全部 `analysis:*`、`assemble`、`package` |
 | `analyses.percent_mt_ribo`、`analyses.most_expressed` | 该分析（出现或消失）、`assemble`、`package` |
-| `analyses.markers` | `analysis:markers`、`analysis:pathways`、`assemble`、`package` |
+| `analyses.markers` | `attach`、`analysis:markers`、`analysis:pathways`、`assemble`、`package` |
 | `analyses.pathways` | `analysis:pathways`、`assemble`、`package` |
 | `attachments.*` | `attach`、`assemble`、`package` |
-| `source`（身份、路径、格式） | `probe`、`ingest`、`expression`、`groupstats:*`、全部 `analysis:*`、`assemble`、`package`；**不含 `attach`** |
+| `source`（身份、路径、格式） | `probe`、`ingest`、`expression`、`groupstats:*`、`attach`（经 `ingest`）、全部 `analysis:*`、`assemble`、`package` |
 | 分组列的内容（外部传入的哈希） | 该列的 `groupstats:<列>`、`assemble`、`package` |
 | 新增一个分组列 | 新增一步 `groupstats:<列>`；`expression` 的键不变 |
 | `output.*`（除 `output.dir`） | `package` |

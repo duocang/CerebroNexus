@@ -81,3 +81,14 @@
 1. 只有 `8.7.0`/`8.8.0` 与规格冲突。若所有者要把"瓦片和多通道图像"放进 9.0.0，需要改决定 15 并新开 M 里程碑；**默认不纳入**。
 2. `fix/spatial-legend-unique-cells` 的行为直接放进 S-16（见 SPT 契约）。
 3. 区域子集（`builder-region-subset`）若要纳入，需要在 S-19 的清单里补能力并扩 `spatial` 配方；**默认不纳入**。
+
+## Q-007 `attachments.images` 与 `spatial.images` 重复，附件里的免疫组库和 HLA 文件格式规格没写（2026-12-12，E-13）
+
+规格 6.5 的配方有两处图片：`spatial.images`（`{section, file, label, range, align}`，给 section 当背景）和 `attachments.images`（`{file, name}`）。S-19 里图片只有一种用途（BI-F21，空间对齐的显微图片）。E-13 的做法：`attach` 只检查 `attachments.images` 的图片并把宽高记进 `analysis.json`，不写进数据集；背景图只由 `spatial.images` 指定。**建议**：取消 `attachments.images`（它没有对应的功能，也没有页面会显示它），Schema 同步删除；不取消就要说明它的用途。
+
+`attachments.immune`、`attachments.hla` 的 `[{file}]` 规格没有写文件格式，S-19 也没有（旧 Builder 没有"另外提供免疫组库文件"的输入，BI-I01 只列了来源名 `attachment`）。E-13 的做法写在规格 6.6.7：免疫组库是 `.rds` 的命名列表（每个样本一张表），HLA 分型是 `.rds`、`.csv`、`.tsv`。Cell Ranger 的 `filtered_contig_annotations.csv` 要先用 `addImmuneRepertoire()` 转成这个列表；要不要让 Builder 直接收 contig 文件，是 B 组的事。
+
+## Q-008 计算线粒体与核糖体占比要计数层，而新引擎只存一层表达（2026-12-12，E-11）
+
+旧 `addPercentMtRibo()` 读 `counts`，新引擎的 `expression` 步骤只存一层（默认是归一化的 `data`）。`analysis:percent_mt_ribo` 在暂存的那一层不是计数（有负数或非整数）时失败，并提示改 `expression.layer`。所以勾选这个分析的数据集必须把表达层选成计数层，而 marker（`analysis:markers`）在计数层上算出的是计数的对数倍数变化。两个分析要的层相反。E-14（默认值）和 Builder 要决定：勾选线粒体占比时是否自动选计数层并提醒"marker 也将在计数层上计算"，或者把占比的计算挪到 `ingest` 里读源的计数层（那样占比步骤要读源，与"分析不读源"的决定 19 相左）。**默认**：不自动改，按现状失败并说明。
+
