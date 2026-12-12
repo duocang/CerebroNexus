@@ -186,7 +186,8 @@ describe("a request that is cancelled", () => {
     server.delay(`/tiny.cnx/${rel}`, 300);
     const ctl = new AbortController();
     const running = store.get(array(rel, "u8"), { signal: ctl.signal });
-    await new Promise((r) => setTimeout(r, 80));
+    // the request is on the way once the server has seen it
+    for (let i = 0; i < 200 && hitsOf(rel) === 0; i++) await new Promise((r) => setTimeout(r, 10));
     ctl.abort();
     await expect(running).rejects.toMatchObject({ name: "AbortError" });
     server.delay(`/tiny.cnx/${rel}`, 0);

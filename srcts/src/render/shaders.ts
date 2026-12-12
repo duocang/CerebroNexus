@@ -1,0 +1,85 @@
+// GLSL ES 3.00 for the points (spec 8.4). One source, four programs: the
+// colouring decides what is looked up, nothing else differs.
+
+export type Mode = "none" | "cat" | "num" | "rgb";
+
+const VERTEX = `#version 300 es
+precision highp float;
+precision highp int;
+
+in vec2 aXY;
+in float aRank;
+in uint aFlag;
+#if defined(MODE_CAT)
+in uint aCode;
+uniform highp sampler2D uPalette;
+#elif defined(MODE_NUM)
+in float aVal;
+uniform highp sampler2D uRamp;
+uniform vec2 uRange;
+#elif defined(MODE_RGB)
+in float aV0;
+in float aV1;
+in float aV2;
+uniform vec3 uMax;
+#endif
+
+uniform mat3 uView;
+uniform float uSize;
+uniform float uShare;
+uniform vec4 uBase;
+uniform float uDim;
+
+out vec4 vColor;
+
+void main() {
+  vec4 c = uBase;
+#if defined(MODE_CAT)
+  int k = int(aCode);
+  c = texelFetch(uPalette, ivec2(k & 255, k >> 8), 0);
+#elif defined(MODE_NUM)
+  if (isnan(aVal)) {
+    c = uBase;
+  } else {
+    float t = clamp((aVal - uRange.x) / max(uRange.y - uRange.x, 1e-30), 0.0, 1.0);
+    c = vec4(texture(uRamp, vec2(t, 0.5)).rgb, 1.0);
+  }
+#elif defined(MODE_RGB)
+  vec3 v = vec3(aV0, aV1, aV2);
+  if (isnan(v.x) || isnan(v.y) || isnan(v.z)) {
+    c = uBase;
+  } else {
+    c = vec4(clamp(v / max(uMax, vec3(1e-30)), 0.0, 1.0), 1.0);
+  }
+#endif
+  bool hidden = (aFlag & 1u) != 0u || aRank >= uShare || c.a <= 0.0;
+  bool selected = (aFlag & 2u) != 0u;
+  vColor = vec4(c.rgb, c.a * (selected ? 1.0 : uDim));
+  vec3 p = uView * vec3(aXY, 1.0);
+  gl_Position = hidden ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(p.xy, 0.0, 1.0);
+  gl_PointSize = uSize;
+}
+`;
+
+const FRAGMENT = `#version 300 es
+precision highp float;
+in vec4 vColor;
+uniform float uOpacity;
+out vec4 outColor;
+
+void main() {
+  float r = length(gl_PointCoord - vec2(0.5)) * 2.0;
+  if (r > 1.0) discard;
+  float a = vColor.a * uOpacity * (1.0 - smoothstep(0.85, 1.0, r));
+  outColor = vec4(vColor.rgb * a, a);
+}
+`;
+
+export function vertexSource(mode: Mode): string {
+  const define = mode === "none" ? "" : `#define MODE_${mode.toUpperCase()}\n`;
+  return VERTEX.replace("#version 300 es\n", `#version 300 es\n${define}`);
+}
+
+export function fragmentSource(): string {
+  return FRAGMENT;
+}
