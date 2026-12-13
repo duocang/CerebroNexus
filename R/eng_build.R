@@ -34,6 +34,12 @@
 #'   with those columns. They are used for this call only and are written
 #'   nowhere but into the login database of the app; with no login in the
 #'   recipe they are not used.
+#' @param ran The keys of steps that were computed for this build by a queue
+#'   before the call (the Builder runs the steps in worker processes and calls
+#'   this function when they are done). This call finds them in the cache; the
+#'   report says they were run, not that the cache had them from an earlier
+#'   build. With the default, a step found in the cache is reported as taken
+#'   from it.
 #' @return A `cerebro_build`: a list with `datasets` (for each data set `id`,
 #'   `name`, `fingerprint`, `path`, `n_cells`, `expression`, `files`, `bytes`,
 #'   and `steps`, a data frame of the steps with their key, whether the cache
@@ -48,7 +54,8 @@ buildCerebro <- function(
   cache = NULL,
   workers = 1L,
   progress = interactive(),
-  accounts = NULL
+  accounts = NULL,
+  ran = character()
 ) {
   if (is.character(recipe) && length(recipe) == 1L) {
     recipe <- eng_recipe_read(recipe)
@@ -147,6 +154,12 @@ buildCerebro <- function(
   # needed it, however many later calls found it in the cache
   all_results <- c(head, staged, done)
   all_results <- all_results[!duplicated(names(all_results))]
+  all_results <- lapply(all_results, function(r) {
+    if (r$key %in% ran) {
+      r$reused <- FALSE
+    }
+    r
+  })
   out <- lapply(seq_along(ids), function(i) {
     eng_build_report(
       recipe$datasets[[i]],

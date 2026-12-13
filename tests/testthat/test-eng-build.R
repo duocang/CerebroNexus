@@ -243,3 +243,43 @@ test_that("a medium sample data set built from its recipe agrees with its numeri
     "xenium-prime"
   )
 })
+
+# FP-08: steps a queue ran for this build are not reported as taken from the cache
+
+test_that("`ran` says which steps were computed for this build, not found in the cache", {
+  bld_skip()
+  file <- bld_source()
+  cache <- withr::local_tempdir()
+  one <- withr::local_tempdir()
+  two <- withr::local_tempdir()
+  three <- withr::local_tempdir()
+  # a queue did the work: the cache is full when the build is called
+  first <- buildCerebro(bld_recipe(file, one), cache = cache, progress = FALSE)
+  keys <- first$datasets[[1L]]$steps$key
+  names(keys) <- first$datasets[[1L]]$steps$step
+  plain <- buildCerebro(bld_recipe(file, two), cache = cache, progress = FALSE)
+  expect_true(all(plain$datasets[[1L]]$steps$reused))
+  some <- buildCerebro(
+    bld_recipe(file, three),
+    cache = cache,
+    progress = FALSE,
+    ran = keys[c("probe", "expression")]
+  )
+  steps <- some$datasets[[1L]]$steps
+  expect_equal(
+    steps$reused[steps$step %in% c("probe", "expression")],
+    c(FALSE, FALSE)
+  )
+  expect_true(all(steps$reused[!steps$step %in% c("probe", "expression")]))
+  # the report carries the same
+  report <- some$report$datasets[[1L]]$steps
+  reused <- vapply(report, function(s) s$reused, NA)
+  names(reused) <- vapply(report, function(s) s$step, "")
+  expect_false(reused[["probe"]])
+  expect_true(reused[["assemble"]])
+  # nothing else changed: the same bytes
+  expect_identical(
+    first$datasets[[1L]]$fingerprint,
+    some$datasets[[1L]]$fingerprint
+  )
+})

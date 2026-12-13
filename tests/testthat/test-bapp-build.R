@@ -86,6 +86,15 @@ test_that("without a folder the build asks for one, once, and a second build doe
   url <- state$build$result$url
   expect_match(url, "^http://127\\.0\\.0\\.1:[0-9]+/$")
   expect_equal(readLines(url, warn = FALSE), "ok")
+  # the report is the text R gives: every step was run by the queue for this
+  # build, so none is reported as taken from the cache
+  report <- bapp_action_report(ws, list(), "page1")
+  expect_true(report$ok)
+  parsed <- jsonlite::fromJSON(report$text, simplifyVector = FALSE)
+  steps <- parsed$datasets[[1L]]$steps
+  expect_true(length(steps) >= 4L)
+  expect_false(any(vapply(steps, function(s) s$reused, NA)))
+  expect_length(eng_report_leaks(parsed), 0L)
   # a second build: the folder is not asked for again
   second <- bapp_action_build(ws, list(), "page1")
   expect_true(second$ok)
@@ -96,6 +105,38 @@ test_that("without a folder the build asks for one, once, and a second build doe
   )
   expect_equal(state$build$phase, "done", info = state$build$error)
   expect_equal(asked, 1L)
+  # nothing was run for the second one: it found everything in the cache
+  again <- jsonlite::fromJSON(
+    bapp_action_report(ws, list(), "page1")$text,
+    simplifyVector = FALSE
+  )
+  expect_true(all(vapply(
+    again$datasets[[1L]]$steps,
+    function(s) s$reused,
+    NA
+  )))
+})
+
+test_that("the result is written by a process of its own, while this one goes on", {
+  build_skip()
+  out <- withr::local_tempdir()
+  ws <- bapp_test_ws(workers = 2L)
+  bapp_ws_add_paths(ws, bapp_test_example("pbmc_seurat.rds"))
+  expect_true(bapp_ws_set(ws, c("output", "dir"), out)$ok)
+  expect_true(bapp_action_build(ws, list(), "p")$ok)
+  # the look that finds the steps done only starts the writing
+  bapp_test_settle(
+    ws,
+    function(state) state$build$phase %in% c("publishing", "done", "failed"),
+    timeout = 240
+  )
+  if (identical(ws$build$phase, "publishing")) {
+    expect_s3_class(ws$build_job$publish, "mirai")
+  }
+  state <- until_phase(ws, c("done", "failed"))
+  expect_equal(state$build$phase, "done", info = state$build$error)
+  expect_null(ws$build_job)
+  expect_true(file.exists(file.path(state$build$result$path, "app.R")))
 })
 
 test_that("a build that is asked for while data sets are read waits for them", {
