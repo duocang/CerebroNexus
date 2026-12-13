@@ -881,20 +881,20 @@
 - [x] **ST-04 Most expressed genes**（S）— 依赖：V-04。数据来自 `tables/` 和 `groupstats/` `284710ced` — 5c525e9cf
 - [x] **ST-05 Marker genes**（M）— 依赖：V-04。参考：`inst/viewer/marker_genes/server.R` `284710ced` — 5c525e9cf；ms、eae 标记基因表 11 张对 S-09 参考
 - [x] **ST-06 Enriched pathways**（M）— 依赖：V-04 `284710ced` — 5c525e9cf；无真实富集表，只测 tiny
-- [ ] **ST-07 免疫组库：丰度、稳态、同种型**（L）— 依赖：V-04、C-06。参考：`inst/viewer/immune_repertoire/visualizations.R:1206,1946,2337`
-- [ ] **ST-08 免疫组库：多样性、克隆共享、大小分布、比较**（L）— 依赖：ST-07。这几项用 plotly
-- [ ] **ST-09 免疫组库：配对散点**（M）— 依赖：ST-07。点是克隆型，不是细胞
-- [ ] **ST-10 HLA：分型质控与下载**（M）— 依赖：V-04。参考：`inst/viewer/hla_tcr_motifs/data_qc.R`
-- [ ] **ST-11 HLA：关联分析与等位基因矩阵**（L）— 依赖：ST-10。参考：`R/hla_association_core.R`
+- [x] **ST-07 免疫组库：丰度、稳态、同种型**（L） `fbd85e81d` — 丰度、稳态、同型；tcell 对 S-09 参考字段对表— 依赖：V-04、C-06。参考：`inst/viewer/immune_repertoire/visualizations.R:1206,1946,2337`
+- [x] **ST-08 免疫组库：多样性、克隆共享、大小分布、比较**（L） `fbd85e81d` — 多样性差 3.5e-13；共享、大小分布、比较— 依赖：ST-07。这几项用 plotly
+- [x] **ST-09 免疫组库：配对散点**（M） `fbd85e81d` — 配对散点；IMR-019 分面与两层配对未做— 依赖：ST-07。点是克隆型，不是细胞
+- [x] **ST-10 HLA：分型质控与下载**（M） `fbd85e81d` — tiny+合成数据，与旧 hla_* 逐项相等；无真实 HLA 数据— 依赖：V-04。参考：`inst/viewer/hla_tcr_motifs/data_qc.R`
+- [x] **ST-11 HLA：关联分析与等位基因矩阵**（L） `fbd85e81d` — 关联分析与等位基因矩阵；scope、队列过滤、Class I×II 配对未做— 依赖：ST-10。参考：`R/hla_association_core.R`
 - [ ] **ST-12 HLA：网络表与分析包下载**（M）— 依赖：ST-10、T-03
-- [ ] **ST-13 Extra material**（M）— 依赖：V-04。参考：`inst/viewer/extra_material/content.R`
-- [ ] **ST-14 Gene ID conversion、About**（S）— 依赖：V-04
-- [ ] **ST-15 登录**（M）
+- [x] **ST-13 Extra material**（M） `fbd85e81d` — Extra material；只测了 tiny— 依赖：V-04。参考：`inst/viewer/extra_material/content.R`
+- [x] **ST-14 Gene ID conversion、About**（S） `fbd85e81d` — Gene ID 整表送浏览器；About— 依赖：V-04
+- [x] **ST-15 登录**（M） `fbd85e81d` — 登录；一次性授权加固未做
   - 依赖：V-02
   - 参考：`R/viewer-auth.R`、`inst/viewer/auth.R:219-330,442-625`
   - 产物：shinymanager 的接入；失败限速；界面品牌
   - 验收：未登录时取不到任何数据集文件；登录后的静态前缀按会话隔离
-- [ ] **ST-16 长计算的后台执行**（M）
+- [x] **ST-16 长计算的后台执行**（M） `fbd85e81d` — 后台 worker：A 算时 B 最长等待 8244→3188 ms，A 自己 22.9→40.9 s（见 issues-st.md）
   - 依赖：ST-07、ST-11
   - 产物：对实测超过 1 秒的计算改用 `ExtendedTask` 加 mirai
   - 验收：计算进行时另一个会话的页面切换不受影响（写下数字）
