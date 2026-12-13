@@ -115,6 +115,14 @@ perf_datasets <- list(
       organism = "Mouse",
       spatial_split_by = "sample_id"
     )
+  ),
+  # the data set X-08 found slow in WSL (12 thousand cells, 1,139 s); the new engine only
+  "visium-mouse_brain" = list(
+    file = "visium-mouse_brain/builder/mouse_brain_spatialdata.zip",
+    fun = "convertSpatialDataToCerebro",
+    tier = "small",
+    old = list(),
+    new = list()
   )
 )
 
@@ -123,7 +131,8 @@ perf_arg_names <- function(fun, side) {
   source_arg <- switch(
     fun,
     convertSeuratToCerebro = "seurat_file",
-    convertH5adToCerebro = "h5ad_file"
+    convertH5adToCerebro = "h5ad_file",
+    convertSpatialDataToCerebro = "path"
   )
   list(
     source = source_arg,

@@ -243,6 +243,8 @@ cnx_expr_feed_stream <- function(chunker, src, budget, scratch, what) {
   n_slices <- min(n_genes, 1024L)
   slice_of <- cnx_gene_slices(n_genes, n_slices)
   slice_file <- function(s) file.path(scratch, sprintf("s%05d.bin", s))
+  # the first gene (1-based) of each slice
+  first_gene <- c(1L, which(diff(slice_of) > 0) + 1L)
   target <- max(1, floor(budget / 4))
   # a task that can be cancelled looks between blocks, so its blocks are small
   # enough for a cancel request to be met within a few seconds
@@ -267,13 +269,13 @@ cnx_expr_feed_stream <- function(chunker, src, budget, scratch, what) {
     n <- length(blk$gene)
     if (n) {
       gene_nnz <- gene_nnz + tabulate(blk$gene + 1L, nbins = n_genes)
-      runs <- rle(slice_of[blk$gene + 1L])
-      ends <- cumsum(runs$lengths)
-      starts <- ends - runs$lengths + 1L
-      for (r in seq_along(ends)) {
-        at <- starts[r]:ends[r]
+      # the values are sorted by gene, so each slice's values are a run; its
+      # ends are found among the genes, not by walking over every value
+      below <- findInterval(c(first_gene, n_genes + 1L) - 2L, blk$gene)
+      for (r in which(diff(below) > 0L)) {
+        at <- (below[r] + 1L):below[r + 1L]
         cnx_slice_append(
-          slice_file(runs$values[r]),
+          slice_file(r),
           blk$gene[at],
           blk$cell[at] + (from - 1),
           blk$x[at]
@@ -300,7 +302,6 @@ cnx_expr_feed_stream <- function(chunker, src, budget, scratch, what) {
     sum,
     0
   )
-  first_gene <- c(1L, which(diff(slice_of) > 0) + 1L)
   s <- 1L
   while (s <= n_slices) {
     e <- s

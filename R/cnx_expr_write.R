@@ -32,14 +32,46 @@ cnx_expr_chunker <- function(
   st$used <- 0
   st$next_gene <- 1L
   # per group: genes x levels sums of values and counts of non-zero values
-  # (each in an environment of its own, so a row is set in place and the whole
-  # matrix is not copied for every gene)
   acc <- lapply(groups, function(g) {
     e <- new.env(parent = emptyenv())
     e$sum <- matrix(0, n_genes, g$n_levels)
     e$nnz <- matrix(0, n_genes, g$n_levels)
     e
   })
+  # What is known of each gene waits in small matrices (a row per gene) and goes
+  # into the long vectors and big matrices a batch of genes at a time. Setting
+  # one element of a long vector, or one row of a big matrix, from inside this
+  # closure copies the whole of it, whatever it is held in (measured on 17,943
+  # genes: 11 s for the sums of one grouping column of 13 levels, as much for
+  # its counts, and about 5 s for the five vectors of the gene index).
+  batch <- 512L
+  pend <- new.env(parent = emptyenv())
+  pend_reset <- function(from) {
+    pend$from <- from
+    # per gene: non-zero count, maximum, mean, chunk, offset in the chunk
+    pend$gene <- matrix(0, batch, 5L)
+    pend$sum <- lapply(groups, function(g) matrix(0, batch, g$n_levels))
+    pend$nnz <- lapply(groups, function(g) matrix(0, batch, g$n_levels))
+  }
+  pend_reset(1L)
+  # the genes `pend$from` to `upto`
+  pend_flush <- function(upto) {
+    if (upto < pend$from) {
+      return(invisible(NULL))
+    }
+    at <- seq_len(upto - pend$from + 1L)
+    to <- pend$from + at - 1L
+    st$nnz[to] <- pend$gene[at, 1L]
+    st$max[to] <- pend$gene[at, 2L]
+    st$mean[to] <- pend$gene[at, 3L]
+    st$chunk[to] <- as.integer(pend$gene[at, 4L])
+    st$offset[to] <- pend$gene[at, 5L]
+    for (k in seq_along(groups)) {
+      acc[[k]]$sum[to, ] <- pend$sum[[k]][at, , drop = FALSE]
+      acc[[k]]$nnz[to, ] <- pend$nnz[[k]][at, , drop = FALSE]
+    }
+    pend_reset(upto + 1L)
+  }
 
   if (is.null(compressor)) {
     compressor <- cnx_expr_compressor(root, 1L)
@@ -69,26 +101,29 @@ cnx_expr_chunker <- function(
       )
     }
     st$next_gene <- g + 1L
+    if (g - pend$from >= batch) {
+      pend_flush(g - 1L)
+    }
     n <- length(rows)
-    st$nnz[g] <- n
     if (!n) {
+      # (its row of `pend$gene` stays zero: no values, chunk 0, offset 0)
       return(invisible(NULL))
     }
-    st$max[g] <- if (n < n_cells) max(0, max(vals)) else max(vals)
-    st$mean[g] <- sum(vals) / n_cells
+    i <- g - pend$from + 1L
+    vmax <- if (n < n_cells) max(0, max(vals)) else max(vals)
+    vmean <- sum(vals) / n_cells
     for (k in seq_along(groups)) {
       level <- groups[[k]]$codes[rows + 1L]
       by <- rowsum(vals, level, reorder = FALSE)
       at <- as.integer(rownames(by)) + 1L
-      acc[[k]]$sum[g, at] <- by[, 1L]
-      acc[[k]]$nnz[g, ] <- tabulate(level + 1L, nbins = groups[[k]]$n_levels)
+      pend$sum[[k]][i, at] <- by[, 1L]
+      pend$nnz[[k]][i, ] <- tabulate(level + 1L, nbins = groups[[k]]$n_levels)
     }
     size <- 8 * n
     if (size >= target && st$used > 0) {
       seal()
     }
-    st$chunk[g] <- st$k
-    st$offset[g] <- st$used
+    pend$gene[i, ] <- c(n, vmax, vmean, st$k, st$used)
     st$pieces[[length(st$pieces) + 1L]] <- cnx_expr_encode_record(rows, vals)
     st$used <- st$used + size
     if (st$used >= target) {
@@ -109,6 +144,7 @@ cnx_expr_chunker <- function(
       )
     }
     seal()
+    pend_flush(n_genes)
     written <- compressor$finish()
     list(
       chunk = st$chunk,

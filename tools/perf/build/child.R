@@ -55,6 +55,44 @@ if (side == "new") {
   )
 }
 
+# CNX_PERF_TRACE=1: when each step, the publishing and the validation start and end (epoch ms, to
+# <result>.steps.tsv), so that the monitor's series can be cut by step; CNX_PERF_PROFILE=1 also runs R's
+# sampling profiler over the export (<result>.prof; with one worker the whole build is in this process).
+trace_on <- side == "new" && identical(Sys.getenv("CNX_PERF_TRACE"), "1")
+if (trace_on) {
+  steplog <- sub("[.]json$", ".steps.tsv", result)
+  stamp <- function(what, name) {
+    cat(
+      sprintf("%.0f\t%s\t%s\n", as.numeric(Sys.time()) * 1000, what, name),
+      file = steplog,
+      append = TRUE
+    )
+  }
+  wrap_trace <- function(fname, label) {
+    if (!exists(fname, ns, inherits = FALSE)) {
+      return(invisible())
+    }
+    original <- get(fname, ns)
+    unlockBinding(fname, ns)
+    assign(
+      fname,
+      function(...) {
+        name <- label(...)
+        stamp("start", name)
+        on.exit(stamp("end", name))
+        original(...)
+      },
+      ns
+    )
+  }
+  wrap_trace("eng_run_step", function(plan, node, ...) node$name)
+  wrap_trace("eng_publish", function(...) "publish")
+  wrap_trace("validateCerebro", function(...) "validate")
+}
+profile_file <- if (identical(Sys.getenv("CNX_PERF_PROFILE"), "1")) {
+  sub("[.]json$", ".prof", result)
+}
+
 source_path <- file.path(data_dir, spec$file)
 names_arg <- perf_arg_names(spec$fun, side)
 call_args <- c(
@@ -70,7 +108,13 @@ dir.create(dirname(target), recursive = TRUE, showWarnings = FALSE)
 
 fun <- get(spec$fun, ns)
 t <- now()
+if (!is.null(profile_file)) {
+  Rprof(profile_file, interval = 0.02, filter.callframes = FALSE)
+}
 path <- do.call(fun, call_args)
+if (!is.null(profile_file)) {
+  Rprof(NULL)
+}
 times$export <- now() - t
 
 if (side == "old") {

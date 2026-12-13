@@ -88,6 +88,9 @@ buildCerebro <- function(
   notify <- if (isTRUE(progress)) eng_build_notify else NULL
   ids <- vapply(recipe$datasets, function(d) d$id, "")
 
+  # the file of a source is read once for the steps that open it
+  eng_read_cache_begin()
+  on.exit(eng_read_cache_end(), add = TRUE)
   eng_build_check_sources(recipe)
 
   # 1. the heads of the sources
@@ -107,6 +110,8 @@ buildCerebro <- function(
     targets = c(paste0(ids, "/ingest"), paste0(ids, "/expression")),
     progress = notify
   )
+  # nothing after this step opens a source
+  eng_read_cache_end()
   facts <- eng_stage_facts(recipe, head, staged)
   recipe <- eng_stage_resolve(recipe, facts)
 
