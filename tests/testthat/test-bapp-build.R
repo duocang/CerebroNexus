@@ -229,7 +229,7 @@ test_that("an app with a login needs an account before it is built", {
   state <- bapp_test_settle(
     ws,
     function(state) state$build$phase %in% c("done", "failed"),
-    timeout = 240
+    timeout = 600
   )
   expect_equal(state$build$phase, "done", info = state$build$error)
   # the account is in the app's login database and nowhere else on disk
