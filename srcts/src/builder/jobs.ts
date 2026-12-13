@@ -2,7 +2,7 @@
 // how far a data set is. The queue is R's. The page is given the list in
 // `bld_jobs` and shows it; it keeps no list of its own and decides nothing
 // from it.
-import type { BldJob } from "@cnx/bridge";
+import type { BldBuild, BldJob } from "@cnx/bridge";
 
 export type { BldJob, JobState } from "@cnx/bridge";
 
@@ -53,6 +53,24 @@ export function progressOf(jobs: readonly BldJob[], dataset: string): Progress {
     fraction: first?.progress ?? null,
     text: first === undefined ? null : (first.phase ?? stepLabel(first.step)),
   };
+}
+
+/** The line of the status bar about the build, or `null` when none is on. */
+export function buildText(build: BldBuild): string | null {
+  switch (build.phase) {
+    case "locating":
+      return "Choose the folder for the result";
+    case "waiting":
+      return "Building: waiting for the steps before it";
+    case "running":
+      return "Building";
+    case "publishing":
+      return "Building: writing the result";
+    case "done":
+      return "Built";
+    default:
+      return null;
+  }
 }
 
 /** The line of the status bar about the work in the background, or `null` when there is none. */

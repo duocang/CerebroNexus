@@ -88,3 +88,71 @@ bapp_test_server <- function(ws) {
     bapp_sync_session(ws, input, session)
   }
 }
+
+# -- a workspace with a queue of workers (B-05 on) -----------------------------
+
+# What a worker runs first: the package from its source, as the tests do.
+bapp_test_init <- function() {
+  root <- normalizePath(test_path("..", ".."), winslash = "/")
+  init <- function() NULL
+  body(init) <- bquote(
+    suppressMessages(pkgload::load_all(.(root), quiet = TRUE))
+  )
+  environment(init) <- baseenv()
+  init
+}
+
+# A workspace with a folder of its own and workers; both go when the test ends.
+bapp_test_ws <- function(recipe = NULL, workers = 2L, env = parent.frame()) {
+  root <- withr::local_tempdir(.local_envir = env)
+  scratch <- bapp_scratch_create(root)
+  ws <- bapp_workspace(
+    recipe,
+    scratch = scratch,
+    queue = list(
+      workers = workers,
+      init = bapp_test_init(),
+      estimate = function(task, cache) 0
+    )
+  )
+  withr::defer(bapp_ws_close(ws), envir = env)
+  ws
+}
+
+# Look at the queue until `done(state)` is true, or give up. Returns the last
+# state; `seen` collects what each look showed, for the tests that ask what
+# happened on the way.
+bapp_test_settle <- function(ws, done, timeout = 180, seen = NULL) {
+  start <- Sys.time()
+  repeat {
+    bapp_ws_tick(ws)
+    state <- bapp_ws_state(ws)
+    if (!is.null(seen)) {
+      seen$log[[length(seen$log) + 1L]] <- list(
+        state = state,
+        tasks = ws$tasks()
+      )
+    }
+    if (isTRUE(done(state))) {
+      return(state)
+    }
+    if (as.numeric(difftime(Sys.time(), start, units = "secs")) > timeout) {
+      return(state)
+    }
+    Sys.sleep(0.1)
+  }
+}
+
+bapp_test_statuses <- function(state) {
+  stats::setNames(
+    vapply(state$datasets, function(d) d$status, ""),
+    vapply(state$datasets, function(d) d$id, "")
+  )
+}
+
+bapp_test_example <- function(name = "pbmc_seurat.rds") {
+  normalizePath(
+    system.file("extdata", "examples", name, package = "CerebroNexus"),
+    winslash = "/"
+  )
+}

@@ -1,6 +1,9 @@
 // A fake Shiny for the tests of the Builder's page: what the page sends is
 // kept, what R would send is pushed by the test.
-import type { BldDataset, BldIssue, ShinyPort } from "@cnx/bridge";
+import type { BldDataset, BldIssue, BldPreview, ShinyPort } from "@cnx/bridge";
+
+/** A data set as the tests write it: the preview is left out unless it matters. */
+export type DatasetRow = Omit<BldDataset, "preview"> & { preview?: BldPreview | null };
 
 export class FakeBuilderPort implements ShinyPort {
   handlers = new Map<string, (p: unknown) => void>();
@@ -58,7 +61,7 @@ export function recipeJson(names: string[] = ["PBMC", "Brain"], output: Record<s
 }
 
 /** A `bld_state` payload as R sends it. */
-export function statePayload(over: Partial<{ version: number; names: string[]; datasets: BldDataset[]; issues: BldIssue[]; enabled: boolean; blocking: number; warnings: number; running: boolean; reply: unknown; output: Record<string, unknown> }> = {}): Record<string, unknown> {
+export function statePayload(over: Partial<{ version: number; names: string[]; datasets: DatasetRow[]; issues: BldIssue[]; enabled: boolean; blocking: number; warnings: number; running: boolean; reply: unknown; output: Record<string, unknown>; upload: { url: string; max_bytes: number | null }; accounts: string[]; result: unknown }> = {}): Record<string, unknown> {
   const names = over.names ?? ["PBMC", "Brain"];
   const issues = over.issues ?? [];
   const blocking = over.blocking ?? issues.filter((i) => i.level === "blocking").length;
@@ -66,10 +69,11 @@ export function statePayload(over: Partial<{ version: number; names: string[]; d
     version: over.version ?? 0,
     recipe: recipeJson(names, over.output ?? {}),
     issues,
-    datasets: over.datasets ?? names.map((name, i) => ({ id: `d${String(i + 1).padStart(2, "0")}`, name, status: "ready", detail: null })),
-    build: { enabled: over.enabled ?? blocking === 0, blocking, warnings: over.warnings ?? 0, running: over.running ?? false },
+    datasets: over.datasets ?? names.map((name, i) => ({ id: `d${String(i + 1).padStart(2, "0")}`, name, status: "ready", detail: null, preview: null })),
+    build: { enabled: over.enabled ?? blocking === 0, blocking, warnings: over.warnings ?? 0, running: over.running ?? false, phase: over.running ? "running" : "idle", error: null, accounts: over.accounts ?? [], result: over.result ?? null },
   };
   if (over.reply !== undefined) payload.reply = over.reply;
+  if (over.upload !== undefined) payload.upload = over.upload;
   return payload;
 }
 

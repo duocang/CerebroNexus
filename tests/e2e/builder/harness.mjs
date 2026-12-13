@@ -72,11 +72,13 @@ export async function startBuilder({ setup = null, key = randomBytes(32).toStrin
   };
 }
 
-export async function startBrowser() {
+/** Chrome; `args` are its flags (a page that draws with WebGL needs the software renderer in a headless run). */
+export async function startBrowser({ args = [] } = {}) {
   const { chromium } = require("playwright-core");
   return chromium.launch({
     channel: process.env.CNX_E2E_CHANNEL ?? "chrome",
     headless: true,
+    args,
   });
 }
 

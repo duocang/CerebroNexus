@@ -20,8 +20,8 @@ describe("bld_state", () => {
     expect(s.json).toContain('"recipe":1');
     expect(s.issues[0]).toMatchObject({ code: "BI-S02", level: "blocking", dataset: "d01" });
     expect(s.issues[1]?.dataset).toBeNull();
-    expect(s.datasets[0]).toEqual({ id: "d01", name: "PBMC", status: "blocked", detail: "the file does not exist" });
-    expect(s.build).toEqual({ enabled: false, blocking: 1, warnings: 0, running: false });
+    expect(s.datasets[0]).toEqual({ id: "d01", name: "PBMC", status: "blocked", detail: "the file does not exist", preview: null });
+    expect(s.build).toEqual({ enabled: false, blocking: 1, warnings: 0, running: false, phase: "idle", error: null, accounts: [], result: null });
     expect(s.reply).toBeNull();
   });
 
@@ -191,8 +191,9 @@ describe("the probe", () => {
         problems: () => [],
         datasets: () => [{ id: "d01", name: "a", status: "ready" as const, statusHistory: ["queued" as const, "ready" as const] }],
         jobs: () => [],
-        buildState: () => ({ enabled: true, blocking: 0, running: false }),
+        buildState: () => ({ enabled: true, blocking: 0, running: false, phase: "idle", phases: ["idle"], accounts: [] }),
         output: () => null,
+        preview: () => null,
         selected: () => "d01",
         notice: () => null,
         connected: () => true,

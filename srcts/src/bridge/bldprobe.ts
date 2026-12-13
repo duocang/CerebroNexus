@@ -26,6 +26,11 @@ export interface ProbeBuildState {
   enabled: boolean;
   blocking: number;
   running: boolean;
+  phase: string;
+  /** The phases shown since the page opened: a build that ended adds `done` or `failed`. */
+  phases: string[];
+  /** The user names of the login accounts (never the passwords). */
+  accounts: string[];
 }
 
 /** The output bar's summary, as far as the page has one. */
@@ -34,6 +39,21 @@ export interface ProbeOutput {
   kind: string | null;
   dir: string | null;
   datasets: number;
+}
+
+/** The preview of the open data set, as far as the page can say: numbers and names, never the objects behind them. */
+export interface ProbePreview {
+  dataset: string;
+  status: "loading" | "ready" | "error";
+  /** Cells in the data set, and cells drawn after the filters; equal while nothing is filtered. */
+  cells: number;
+  drawn: number;
+  projection: string | null;
+  colorBy: string | null;
+  legend: Array<{ label: string; color: string; count: number }>;
+  /** What the store has asked of the server for the preview so far: every file, once. */
+  requests: number;
+  errors: string[];
 }
 
 /** What the open page tells the probe about itself. */
@@ -45,6 +65,8 @@ export interface BuilderProbeSource {
   jobs(): BldJob[];
   buildState(): ProbeBuildState | null;
   output(): ProbeOutput | null;
+  /** `null` when the open data set has no preview (yet). */
+  preview(): ProbePreview | null;
   /** The data set whose page is open. */
   selected(): string | null;
   /** The text of the notice, e.g. why a change was refused. */
@@ -61,6 +83,7 @@ export interface BuilderProbe {
   readonly jobs: BldJob[];
   readonly buildState: ProbeBuildState | null;
   readonly output: ProbeOutput | null;
+  readonly preview: ProbePreview | null;
   readonly selected: string | null;
   readonly notice: string | null;
   readonly connected: boolean;
@@ -91,6 +114,9 @@ export function installBuilderProbe(source: BuilderProbeSource, target: object =
     },
     get output() {
       return copy(source.output());
+    },
+    get preview() {
+      return copy(source.preview());
     },
     get selected() {
       return source.selected();

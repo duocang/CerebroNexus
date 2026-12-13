@@ -7,8 +7,10 @@
 #' Checks first that the file is the one the recipe saw (its identity), so a
 #' changed file is never read as if it were the old one.
 #' @param source A recipe's `d.source`.
+#' @param check_format Whether the format the recipe names must be what the
+#'   source holds. `probe` does not check: it is the step that finds out.
 #' @noRd
-eng_source_open <- function(source) {
+eng_source_open <- function(source, check_format = TRUE) {
   if (identical(source$kind, "object")) {
     return(eng_source(eng_object_get(source$id)))
   }
@@ -34,6 +36,9 @@ eng_source_open <- function(source) {
   if (!is.null(format) && !is.character(format)) {
     format <- NULL
   }
+  if (!check_format) {
+    format <- NULL
+  }
   eng_source(path, format = format)
 }
 
@@ -54,7 +59,7 @@ eng_example_path <- function(id) {
 # What the source is, without reading a matrix: the format, the sizes, the
 # assays and layers, the metadata columns and the embeddings.
 eng_run_probe <- function(ctx) {
-  src <- eng_source_open(ctx$dataset$source)
+  src <- eng_source_open(ctx$dataset$source, check_format = FALSE)
   on.exit(src$release(), add = TRUE)
   meta <- src$meta()
   embeddings <- src$embeddings()

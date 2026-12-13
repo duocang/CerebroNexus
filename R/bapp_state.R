@@ -86,6 +86,8 @@ bapp_dataset_status <- function(id, issues, tasks) {
   mine_issues <- issues[issues$dataset %in% id, , drop = FALSE]
   blocking <- mine_issues[mine_issues$level == "blocking", , drop = FALSE]
   mine <- tasks[tasks$dataset %in% id, , drop = FALSE]
+  # a step asked to stop that still runs is still working on the data set
+  mine$state[mine$state == "cancelling"] <- "running"
   say <- function(status, detail = NULL) list(status = status, detail = detail)
 
   failed <- mine[mine$state == "failed", , drop = FALSE]
@@ -98,14 +100,14 @@ bapp_dataset_status <- function(id, issues, tasks) {
   }
   pipeline <- mine[mine$step %in% BAPP_PIPELINE, , drop = FALSE]
   if (any(pipeline$state == "cancelled")) {
+    step <- pipeline$step[pipeline$state == "cancelled"][[1L]]
     return(say(
       "failed",
-      sprintf(
-        "%s was cancelled",
-        pipeline$step[
-          pipeline$state == "cancelled"
-        ][[1L]]
-      )
+      if (identical(step, "expression")) {
+        "Writing the expression matrix was cancelled"
+      } else {
+        "Reading the file was cancelled"
+      }
     ))
   }
   if ("BI-S07" %in% blocking$code) {
@@ -149,13 +151,16 @@ bapp_dataset_status <- function(id, issues, tasks) {
 #' It is offered when no problem blocks the build and no build is running
 #' (BC-06). `warnings` are the warnings the user has not acknowledged.
 #' @noRd
-bapp_build_state <- function(issues, running = FALSE) {
+bapp_build_state <- function(issues, running = FALSE, extra = list()) {
   blocking <- sum(issues$level == "blocking")
-  list(
-    enabled = blocking == 0L && !isTRUE(running),
-    blocking = blocking,
-    warnings = sum(issues$level == "warning" & !issues$acknowledged),
-    running = isTRUE(running)
+  c(
+    list(
+      enabled = blocking == 0L && !isTRUE(running),
+      blocking = blocking,
+      warnings = sum(issues$level == "warning" & !issues$acknowledged),
+      running = isTRUE(running)
+    ),
+    extra
   )
 }
 
@@ -169,19 +174,32 @@ bapp_state_message <- function(
   version,
   issues,
   tasks = bapp_tasks_empty(),
-  running = FALSE
+  running = FALSE,
+  build = list(),
+  previews = list()
 ) {
   datasets <- unname(lapply(recipe$datasets, function(d) {
     s <- bapp_dataset_status(d$id, issues, tasks)
-    list(id = d$id, name = d$name, status = s$status, detail = s$detail)
+    list(
+      id = d$id,
+      name = d$name,
+      status = s$status,
+      detail = s$detail,
+      preview = previews[[d$id]]
+    )
   }))
   list(
     version = version,
     recipe = eng_recipe_json(recipe),
     issues = bapp_issue_rows(issues),
     datasets = datasets,
-    build = bapp_build_state(issues, running)
+    build = bapp_build_state(issues, running, build)
   )
+}
+
+# The text of what a step is doing; none when it said nothing.
+bapp_phase <- function(x) {
+  if (length(x) != 1L || is.na(x) || !nzchar(x)) NULL else x
 }
 
 #' The `bld_jobs` message: the tasks and how far they are
@@ -199,12 +217,14 @@ bapp_jobs_message <- function(tasks) {
         dataset = bapp_null(tasks$dataset[[i]]),
         state = tasks$state[[i]],
         cached = isTRUE(tasks$reused[[i]]),
+        # a thousandth is finer than a page can show; a rounded number is
+        # also the same from one look to the next while little changes
         progress = if (is.na(done) || is.na(total) || total <= 0) {
           NULL
         } else {
-          min(1, done / total)
+          round(min(1, done / total), 3)
         },
-        phase = bapp_null(tasks$phase[[i]]),
+        phase = bapp_phase(tasks$phase[[i]]),
         error = if (!is.na(tasks$error[[i]]) && nzchar(tasks$error[[i]])) {
           tasks$error[[i]]
         }

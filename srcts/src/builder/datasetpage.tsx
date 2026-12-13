@@ -18,11 +18,15 @@ export interface DatasetPageProps {
   jobs: readonly BldJob[];
   refusals: number;
   connected: boolean;
+  /** The preview of the data set (`<Preview>`), where there is one. */
+  preview?: VNode | null;
   onRename(id: string, name: string): void;
+  onCancel(id: string): void;
+  onRetry(id: string): void;
   onAcknowledge(issue: BldIssue): void;
 }
 
-export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected, onRename, onAcknowledge }: DatasetPageProps): VNode {
+export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected, preview, onRename, onCancel, onRetry, onAcknowledge }: DatasetPageProps): VNode {
   if (dataset === undefined || recipe === undefined) {
     return (
       <main class="bld-page" id="bld-page" tabIndex={-1}>
@@ -32,6 +36,9 @@ export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected
   }
   const source = sourceText(recipe.source);
   const mine = jobsOf(jobs, dataset.id).filter((j) => j.state !== "done");
+  // what R is doing for this data set: the buttons follow the tasks and the state R reports, not a state of the page
+  const working = dataset.status === "queued" || dataset.status === "probing" || dataset.status === "ingesting";
+  const stopping = mine.some((j) => j.state === "cancelling");
   return (
     <main class="bld-page" id="bld-page" tabIndex={-1} aria-label={dataset.name}>
       <header class="bld-page-head">
@@ -43,12 +50,23 @@ export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected
           {STATUS_LABEL[dataset.status]}
           {dataset.detail !== null && <small> {dataset.detail}</small>}
         </p>
+        {working && (
+          <button type="button" data-action="cancel" disabled={!connected || stopping} onClick={() => onCancel(dataset.id)}>
+            {stopping ? "Cancelling" : "Cancel"}
+          </button>
+        )}
+        {dataset.status === "failed" && (
+          <button type="button" data-action="retry" disabled={!connected} onClick={() => onRetry(dataset.id)}>
+            Try again
+          </button>
+        )}
       </header>
       <p class="bld-source" data-field="source" tabIndex={-1}>
         <span>{source.kind}</span> <strong>{source.name}</strong>
         {source.path !== null && <small class="bld-path"> {source.path}</small>}
       </p>
       <IssueList id="bld-issues-page" title="To look at" issues={issues} onAcknowledge={onAcknowledge} />
+      {preview}
       {mine.length > 0 && (
         <section class="bld-tasks" aria-label="Tasks">
           <h3>Tasks</h3>
