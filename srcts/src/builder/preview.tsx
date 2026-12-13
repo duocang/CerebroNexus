@@ -35,6 +35,9 @@ export interface PreviewProps {
   onSession(session: ProjectionSession | null): void;
 }
 
+/** What the colour choice needs of a session; the projection and the spatial sessions both have it. */
+export type ColumnSession = Pick<ProjectionSession, "state" | "filterable" | "setColumn" | "levelsOf" | "usePalette">;
+
 /** Bring the session to what the recipe says. Nothing is asked of the server: what is not read yet is read from the files, once. */
 export async function applyChoice(session: ProjectionSession, choice: PreviewChoice): Promise<void> {
   const panel = session.state.value.panels[0];
@@ -42,6 +45,11 @@ export async function applyChoice(session: ProjectionSession, choice: PreviewCho
     const wanted = session.projections.find((p) => p.name === choice.projection);
     if (wanted !== undefined && panel?.space.id !== wanted.id) await session.setProjection(wanted.id);
   }
+  await applyColumn(session, choice);
+}
+
+/** The column that colours the points, and the colours of its levels: the same for the projection and for the sections. */
+export async function applyColumn(session: ColumnSession, choice: PreviewChoice): Promise<void> {
   const by = session.state.value.panels[0]?.colorBy;
   const current = by !== undefined && by.kind === "meta" ? by.column : null;
   if (choice.column !== null && choice.column !== current && session.filterable.some((c) => c.name === choice.column && c.kind === "categorical")) {

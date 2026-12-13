@@ -305,6 +305,7 @@
 | BI-S08 | 数据集名为空，或与另一个数据集同名（忽略大小写和首尾空格） | 阻塞 | `name` | `builder_dataset_name_problem`、`invalid_dataset_name`、`duplicate_dataset_id` | 合并成一条：名字问题 |
 | BI-S09 | 数据集个数为 0 | 阻塞 | `datasets` | 旧 `builder_collect_checks` 的"没有数据集" | 阻塞 |
 | BI-S10 | 一个文件读入后细胞数为 0 | 阻塞 | `source` | 旧：`inspect` 时的 `ncol == 0` | 阻塞 |
+| BI-S11 | 数据集的某一步读失败或被停止（任务出错、被取消） | 阻塞 | `source` | 旧：读入出错时数据集卡片上的错误 | 新增（FP-08）；由 Builder 按队列的状态加入问题列表，不是 `eng_issues()` 的输出；说明是任务的原话；重试或取消后消失 |
 
 ### 3.2 核心（C）
 

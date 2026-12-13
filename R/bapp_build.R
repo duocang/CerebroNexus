@@ -3,8 +3,11 @@
 # "Build" waits for the steps that are not done, then runs `assemble` and
 # `package` through the same queue as everything else, and publishes. The work
 # ahead is done by then, so what is left is short; the publishing itself is
-# `buildCerebro()` on the same cache, in this process, where every step is
-# found done. The state of the build is the workspace's (`ws$build`); the page
+# `buildCerebro()` on the same cache, in a process of its own (the copies of
+# dozens of data sets must not hold up the page), where every step is found
+# done. The keys of the steps the queue ran since the last build are given to
+# it (`ran`), so the report says they were run and not taken from the cache.
+# The state of the build is the workspace's (`ws$build`); the page
 # is told its phase in `bld_state.build` and keeps nothing of its own.
 #
 # The folder is asked for once: a recipe that has an `output$dir` builds into
@@ -17,6 +20,8 @@ BAPP_BUILD_RUNNING <- c("locating", "waiting", "running", "publishing")
 bapp_build_init <- function(ws) {
   ws$build <- list(phase = "idle", error = NULL, result = NULL)
   ws$build_job <- NULL
+  ws$ran <- list()
+  ws$spent <- list()
   ws$accounts <- list()
   ws$app <- NULL
   ws$pickers$output_folder <- bapp_picked_output
@@ -59,6 +64,14 @@ bapp_action_build <- function(ws, message, origin) {
   if (bapp_build_running(ws)) {
     return(refuse("a build is running"))
   }
+  # a data set that failed is also a blocking problem; the more exact words come first
+  failed <- bapp_build_failed_datasets(ws)
+  if (length(failed)) {
+    return(refuse(sprintf(
+      "%s could not be read; try again or take it out",
+      paste(failed, collapse = ", ")
+    )))
+  }
   issues <- bapp_ws_issues(ws)
   blocking <- sum(issues$level == "blocking")
   if (blocking > 0L) {
@@ -69,13 +82,6 @@ bapp_action_build <- function(ws, message, origin) {
         sprintf("%d items need attention before the build", blocking)
       }
     ))
-  }
-  failed <- bapp_build_failed_datasets(ws)
-  if (length(failed)) {
-    return(refuse(sprintf(
-      "%s could not be read; try again or take it out",
-      paste(failed, collapse = ", ")
-    )))
   }
   if (isTRUE(ws$recipe$output$login) && !length(ws$accounts)) {
     return(refuse("the app asks for a login: add at least one account"))
@@ -195,6 +201,19 @@ bapp_action_reveal <- function(ws, message, origin) {
   list(ok = TRUE, scope = "none")
 }
 
+#' `report`: the text of the report of the last build
+#'
+#' The page copies it. It is the report the build made (no absolute paths, no
+#' machine names, no passwords), as the JSON text `eng_report_json()` gives.
+#' @noRd
+bapp_action_report <- function(ws, message, origin) {
+  text <- ws$build$report
+  if (is.null(text)) {
+    return(list(ok = FALSE, error = "nothing has been built", scope = "origin"))
+  }
+  list(ok = TRUE, scope = "origin", text = text)
+}
+
 # -- looking at the build -----------------------------------------------------------------
 
 # Called by `bapp_ws_tick()`: where is the build, and what is the next step.
@@ -204,6 +223,7 @@ bapp_ws_build_tick <- function(ws) {
     ws$build$phase,
     waiting = bapp_build_wait(ws),
     running = bapp_build_look(ws),
+    publishing = bapp_build_published(ws),
     NULL
   )
   bapp_app_tick(ws)
@@ -297,47 +317,96 @@ bapp_build_look <- function(ws) {
   invisible(NULL)
 }
 
+# What the process that publishes runs: `buildCerebro()` on the cache the queue
+# filled. The answer is small (the report as text, not the build object).
+bapp_publish_run <- function(recipe, cache, accounts, ran) {
+  tryCatch(
+    {
+      built <- buildCerebro(
+        recipe,
+        cache = cache,
+        accounts = accounts,
+        progress = FALSE,
+        ran = ran
+      )
+      list(
+        ok = TRUE,
+        app = built$app,
+        datasets = length(built$datasets),
+        report = eng_report_json(built$report)
+      )
+    },
+    error = function(e) list(ok = FALSE, error = conditionMessage(e))
+  )
+}
+
 # Everything is in the cache: the build is `buildCerebro()` finding it there,
-# and publishing.
+# and publishing. That is started in a process of its own and looked at by the
+# timer (`bapp_build_published()`), so this process goes on serving the page.
 bapp_build_publish <- function(ws) {
   ws$build$phase <- "publishing"
-  bapp_ws_publish(ws)
   jobs <- bapp_ws_jobs(ws)
   job <- ws$build_job
   accounts <- if (isTRUE(job$recipe$output$login)) ws$accounts
-  built <- tryCatch(
-    buildCerebro(
-      job$recipe,
-      cache = jobs$cache,
-      accounts = accounts,
-      progress = FALSE
-    ),
-    error = function(e) e
+  ws$build_job$publish <- mirai::mirai(
+    {
+      init()
+      run(recipe, cache, accounts, ran)
+    },
+    init = jobs$init,
+    run = bapp_publish_run,
+    recipe = job$recipe,
+    cache = jobs$cache,
+    accounts = accounts,
+    ran = names(ws$ran) %||% character(),
+    .compute = paste0(jobs$profile, "-publish")
   )
+  invisible(NULL)
+}
+
+# The process that publishes has answered, or has not yet.
+bapp_build_published <- function(ws) {
+  job <- ws$build_job$publish
+  if (is.null(job) || mirai::unresolved(job)) {
+    return(invisible(NULL))
+  }
+  answer <- job$data
+  jobs <- bapp_ws_jobs(ws)
   eng_jobs_release(jobs, "build")
+  output <- ws$build_job$recipe$output
   ws$build_job <- NULL
-  if (inherits(built, "error")) {
+  if (mirai::is_error_value(answer) || !isTRUE(answer$ok)) {
     ws$build <- list(
       phase = "failed",
-      error = conditionMessage(built),
+      error = if (mirai::is_error_value(answer)) {
+        paste("the process that writes the result ended:", as.character(answer))
+      } else {
+        answer$error %||% "the result could not be written"
+      },
       result = NULL
     )
     return(invisible(NULL))
   }
-  output <- job$recipe$output
-  kind <- output$kind %||% "app"
   ws$build <- list(
     phase = "done",
     error = NULL,
     result = list(
-      path = built$app %||%
+      path = answer$app %||%
         file.path(output$dir, paste0(output$name %||% "cerebro", ".cnx")),
-      kind = kind,
-      datasets = length(built$datasets)
-    )
+      kind = output$kind %||% "app",
+      datasets = answer$datasets
+    ),
+    report = answer$report
   )
-  if (!is.null(built$app)) {
-    bapp_app_start(ws, built$app)
+  # the next build starts again from what the queue runs after this one: the
+  # steps this build reported stay done in the queue's table, and are not
+  # noted again
+  for (key in names(ws$ran)) {
+    ws$spent[[key]] <- TRUE
+  }
+  ws$ran <- list()
+  if (!is.null(answer$app)) {
+    bapp_app_start(ws, answer$app)
   }
   invisible(NULL)
 }

@@ -383,3 +383,121 @@ test_that("a plan runs both steps from the staging fragments, without the source
   expect_true("d01/analysis:most_expressed" %in% changed)
   expect_false("d01/expression" %in% changed)
 })
+
+test_that("a normalised layer stored for the data set does not stop the share: the counts are taken from the source", {
+  skip_if_not_installed("Seurat")
+  genes <- c(
+    "ACTB",
+    eng_percent_genes("mt", "hg", "name")[1:4],
+    "GAPDH",
+    eng_percent_genes("ribo", "hg", "name")[1:5],
+    "MALAT1"
+  )
+  obj <- suppressWarnings(Seurat::CreateSeuratObject(
+    percent_counts(genes, n_cells = 20L, seed = 3L),
+    min.cells = 0,
+    min.features = 0
+  ))
+  obj <- suppressWarnings(Seurat::NormalizeData(obj, verbose = FALSE))
+  old <- addPercentMtRibo(
+    obj,
+    assay = "RNA",
+    organism = "hg",
+    gene_nomenclature = "name"
+  )
+  file <- withr::local_tempfile(fileext = ".rds")
+  saveRDS(obj, file)
+  recipe <- eng_recipe_single(list(
+    kind = "file",
+    path = normalizePath(file, winslash = "/"),
+    format = "seurat_rds",
+    identity = eng_identity(file)
+  ))
+  recipe <- eng_recipe_edit(recipe, c("datasets", "d01", "organism"), "hg")
+  recipe <- eng_recipe_edit(
+    recipe,
+    c("datasets", "d01", "analyses", "percent_mt_ribo"),
+    TRUE
+  )
+  # the layer is the one the engine picks (the normalised values), not counts
+  cache <- withr::local_tempdir()
+  head <- eng_run(eng_plan(recipe), cache, targets = "d01/probe")
+  recipe <- eng_stage_expression(recipe, head)
+  expect_identical(recipe$datasets[[1L]]$expression$layer, "data")
+  res <- eng_run(
+    eng_plan(recipe),
+    cache,
+    targets = c("d01/ingest", "d01/analysis:percent_mt_ribo")
+  )
+  path <- fragment_dataset(list(
+    file.path(res[["d01/ingest"]]$dir, "fragment"),
+    file.path(res[["d01/analysis:percent_mt_ribo"]]$dir, "fragment")
+  ))
+  ds <- cnx_open_dataset(path)
+  order <- match(ds$cell_names(), colnames(old))
+  expect_equal(
+    ds$meta("percent_mt"),
+    old$percent_mt[order],
+    tolerance = 1e-5,
+    ignore_attr = TRUE
+  )
+  expect_equal(
+    ds$meta("percent_ribo"),
+    old$percent_ribo[order],
+    tolerance = 1e-5,
+    ignore_attr = TRUE
+  )
+  # what is stored for the data set is still the normalised layer
+  expr <- eng_run(eng_plan(recipe), cache, targets = "d01/expression")
+  manifest <- cnx_read_json(file.path(
+    expr[["d01/expression"]]$dir,
+    "fragment",
+    "fragment.json"
+  ))
+  expect_identical(manifest$expression[[1L]]$layer, "data")
+  info <- cnx_read_json(file.path(
+    res[["d01/analysis:percent_mt_ribo"]]$dir,
+    "analysis.json"
+  ))
+  expect_identical(info$genes_found$mt, 4L)
+})
+
+test_that("a source without a layer of counts still stops the share, and says so", {
+  skip_if_not_installed("Seurat")
+  genes <- c("ACTB", eng_percent_genes("mt", "hg", "name")[1:2], "GAPDH")
+  counts <- percent_counts(genes, n_cells = 10L)
+  obj <- suppressWarnings(Seurat::CreateSeuratObject(
+    counts,
+    min.cells = 0,
+    min.features = 0
+  ))
+  obj <- suppressWarnings(Seurat::NormalizeData(obj, verbose = FALSE))
+  # only the normalised values are left
+  obj <- SeuratObject::SetAssayData(
+    obj,
+    layer = "counts",
+    new.data = methods::as(counts * 0.5, "CsparseMatrix")
+  )
+  file <- withr::local_tempfile(fileext = ".rds")
+  saveRDS(obj, file)
+  recipe <- eng_recipe_single(list(
+    kind = "file",
+    path = normalizePath(file, winslash = "/"),
+    format = "seurat_rds",
+    identity = eng_identity(file)
+  ))
+  recipe <- eng_recipe_edit(recipe, c("datasets", "d01", "organism"), "hg")
+  recipe <- eng_recipe_edit(
+    recipe,
+    c("datasets", "d01", "analyses", "percent_mt_ribo"),
+    TRUE
+  )
+  cache <- withr::local_tempdir()
+  head <- eng_run(eng_plan(recipe), cache, targets = "d01/probe")
+  recipe <- eng_stage_expression(recipe, head)
+  err <- expect_error(
+    eng_run(eng_plan(recipe), cache, targets = "d01/analysis:percent_mt_ribo"),
+    class = "eng_step_failed"
+  )
+  expect_match(conditionMessage(err), "whole numbers|counts", perl = TRUE)
+})

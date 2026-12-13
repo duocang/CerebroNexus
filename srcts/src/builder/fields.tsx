@@ -13,10 +13,12 @@ export interface TextFieldProps {
   /** Counts the refusals; a new count puts R's value back into the field. */
   refusals: number;
   disabled?: boolean;
+  /** What applies while the box is empty. */
+  placeholder?: string;
   onCommit(value: string): void;
 }
 
-export function TextField({ field, label, value, refusals, disabled, onCommit }: TextFieldProps): VNode {
+export function TextField({ field, label, value, refusals, disabled, placeholder, onCommit }: TextFieldProps): VNode {
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value, refusals]);
   const commit = (): void => {
@@ -30,6 +32,7 @@ export function TextField({ field, label, value, refusals, disabled, onCommit }:
         data-field={field}
         value={draft}
         disabled={disabled}
+        placeholder={placeholder}
         onInput={(e) => setDraft((e.currentTarget as HTMLInputElement).value)}
         onBlur={commit}
         onKeyDown={(e) => {
@@ -90,11 +93,12 @@ export interface NumberFieldProps {
   max: number;
   refusals: number;
   disabled?: boolean;
+  placeholder?: string;
   /** `null` when the box was emptied: the default applies again. */
   onCommit(value: number | null): void;
 }
 
-export function NumberField({ field, label, value, min, max, refusals, disabled, onCommit }: NumberFieldProps): VNode {
+export function NumberField({ field, label, value, min, max, refusals, disabled, placeholder, onCommit }: NumberFieldProps): VNode {
   const shown = value === null ? "" : String(value);
   const [draft, setDraft] = useState(shown);
   useEffect(() => setDraft(shown), [shown, refusals]);
@@ -115,6 +119,7 @@ export function NumberField({ field, label, value, min, max, refusals, disabled,
         step={1}
         value={draft}
         disabled={disabled}
+        placeholder={placeholder}
         onInput={(e) => setDraft((e.currentTarget as HTMLInputElement).value)}
         onBlur={commit}
         onKeyDown={(e) => {

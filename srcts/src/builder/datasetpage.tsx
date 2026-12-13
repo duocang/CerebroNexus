@@ -67,6 +67,11 @@ export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected
       </p>
       <IssueList id="bld-issues-page" title="To look at" issues={issues} onAcknowledge={onAcknowledge} />
       {preview}
+      {dataset.preview_error !== null && (
+        <p class="bld-error" role="alert" data-field="preview.error">
+          The preview could not be made: {dataset.preview_error}
+        </p>
+      )}
       {mine.length > 0 && (
         <section class="bld-tasks" aria-label="Tasks">
           <h3>Tasks</h3>

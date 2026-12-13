@@ -44,6 +44,10 @@ export interface ProbeOutput {
 /** The preview of the open data set, as far as the page can say: numbers and names, never the objects behind them. */
 export interface ProbePreview {
   dataset: string;
+  /** Which of the two views is drawn: the projection, or the spatial sections. */
+  kind: "projection" | "spatial";
+  /** The sections drawn, by name (empty for the projection). */
+  sections: string[];
   status: "loading" | "ready" | "error";
   /** Cells in the data set, and cells drawn after the filters; equal while nothing is filtered. */
   cells: number;

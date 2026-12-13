@@ -215,3 +215,95 @@ test_that("the state message carries the recipe as the JSON of recipe.json", {
   # and it is JSON a page can read back to the same recipe
   expect_equal(eng_recipe_read(message$recipe), recipe)
 })
+
+# FP-08: a data set that failed to be read is a blocking problem
+
+test_that("a data set that failed to be read is in the problem list and blocks the build", {
+  dir <- withr::local_tempdir()
+  recipe <- bapp_test_recipe(c(PBMC = bapp_test_file(dir, "a.rds")))
+  issues <- eng_issues(recipe, list(d01 = list(source = list(state = "ok"))))
+  failed <- task_table(task(
+    "probe",
+    "failed",
+    error = "step probe failed: unknown input format"
+  ))
+  with <- bapp_issues_with_failed(issues, recipe, failed)
+  expect_equal(nrow(with), 1L)
+  expect_equal(with$code, BAPP_READ_FAILED)
+  expect_equal(with$level, "blocking")
+  expect_equal(with$dataset, "d01")
+  expect_equal(with$field, "source")
+  expect_equal(with$message, "step probe failed: unknown input format")
+  message <- bapp_state_message(recipe, 1L, with, failed)
+  expect_equal(message$datasets[[1L]]$status, "failed")
+  expect_equal(message$build$blocking, 1L)
+  expect_false(message$build$enabled)
+  expect_equal(message$issues[[1L]]$code, "BI-S11")
+  # stopped by the user counts too; trying again (no task) takes it away
+  cancelled <- task_table(task("ingest", "cancelled"))
+  expect_equal(
+    nrow(bapp_issues_with_failed(issues, recipe, cancelled)),
+    1L
+  )
+  expect_equal(
+    nrow(bapp_issues_with_failed(issues, recipe, bapp_tasks_empty())),
+    0L
+  )
+  # a data set that is only being read has none
+  running <- task_table(task("probe", "running"))
+  expect_equal(nrow(bapp_issues_with_failed(issues, recipe, running)), 0L)
+})
+
+test_that("a preview that could not be made says why, in the data set's entry", {
+  dir <- withr::local_tempdir()
+  recipe <- bapp_test_recipe(c(PBMC = bapp_test_file(dir, "a.rds")))
+  issues <- eng_issues(recipe)
+  message <- bapp_state_message(
+    recipe,
+    1L,
+    issues,
+    preview_errors = list(d01 = "the fragment has no projection")
+  )
+  expect_equal(
+    message$datasets[[1L]]$preview_error,
+    "the fragment has no projection"
+  )
+  expect_null(
+    bapp_state_message(recipe, 1L, issues)$datasets[[1L]]$preview_error
+  )
+  json <- as.character(jsonlite::toJSON(
+    message$datasets[[1L]],
+    auto_unbox = TRUE,
+    null = "null"
+  ))
+  expect_match(json, "\"preview_error\":\"the fragment has no projection\"")
+  # the workspace gives it from what the preview recorded
+  ws <- bapp_workspace(recipe)
+  ws$previews <- list(d01 = list(key = "k", name = "n", error = "boom"))
+  expect_equal(bapp_ws_state(ws)$datasets[[1L]]$preview_error, "boom")
+  expect_null(bapp_ws_state(ws)$datasets[[1L]]$preview)
+})
+
+test_that("the steps a queue ran are noted, and only those", {
+  ws <- bapp_workspace()
+  tasks <- task_table(
+    task("probe", "done", key = "k1"),
+    task("ingest", "done", key = "k2", reused = TRUE),
+    task("expression", "running", key = "k3"),
+    task("assemble", "failed", key = "k4")
+  )
+  bapp_ws_note_ran(ws, tasks)
+  expect_equal(names(ws$ran), "k1")
+  # once a build has reported them they are not noted again, unless the queue
+  # runs the step anew
+  ws$spent[["k1"]] <- TRUE
+  ws$ran <- list()
+  bapp_ws_note_ran(ws, tasks)
+  expect_length(ws$ran, 0L)
+  tasks$state[tasks$key == "k1"] <- "running"
+  bapp_ws_note_ran(ws, tasks)
+  expect_null(ws$spent[["k1"]])
+  tasks$state[tasks$key == "k1"] <- "done"
+  bapp_ws_note_ran(ws, tasks)
+  expect_equal(names(ws$ran), "k1")
+})

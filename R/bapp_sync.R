@@ -91,7 +91,8 @@ bapp_workspace <- function(
     build = bapp_action_build,
     add_account = bapp_action_add_account,
     remove_account = bapp_action_remove_account,
-    reveal = bapp_action_reveal
+    reveal = bapp_action_reveal,
+    report = bapp_action_report
   )
   bapp_build_init(ws)
   if (is.null(tasks) && !is.null(scratch)) {
@@ -135,23 +136,37 @@ bapp_ws_sources <- function(ws, before = list(), all = FALSE) {
   invisible(ws)
 }
 
-bapp_ws_issues <- function(ws) {
-  eng_issues(ws$recipe, bapp_ws_staged(ws))
+# The problems of the recipe, and a blocking one for each data set that failed
+# to be read.
+bapp_ws_issues <- function(
+  ws,
+  tasks = bapp_ws_tasks_by_dataset(ws, ws$tasks())
+) {
+  bapp_issues_with_failed(
+    eng_issues(ws$recipe, bapp_ws_staged(ws)),
+    ws$recipe,
+    tasks
+  )
 }
 
 #' The state of the workspace as the `bld_state` message
 #' @noRd
 bapp_ws_state <- function(ws) {
+  tasks <- bapp_ws_tasks_by_dataset(ws, ws$tasks())
   bapp_state_message(
     ws$recipe,
     ws$version,
-    bapp_ws_issues(ws),
-    bapp_ws_tasks_by_dataset(ws, ws$tasks()),
+    bapp_ws_issues(ws, tasks),
+    tasks,
     running = bapp_build_running(ws),
     build = bapp_build_extra(ws),
     previews = lapply(
       stats::setNames(nm = vapply(ws$recipe$datasets, function(d) d$id, "")),
       function(id) bapp_preview_entry(ws, id)
+    ),
+    preview_errors = lapply(
+      stats::setNames(nm = vapply(ws$recipe$datasets, function(d) d$id, "")),
+      function(id) bapp_preview_error(ws, id)
     )
   )
 }
@@ -254,8 +269,8 @@ bapp_parse_message <- function(text) {
   list(ok = TRUE, rid = rid, message = parsed)
 }
 
-bapp_reply <- function(rid, ok, error = NULL) {
-  list(rid = rid, ok = ok, error = error)
+bapp_reply <- function(rid, ok, error = NULL, text = NULL) {
+  list(rid = rid, ok = ok, error = error, text = text)
 }
 
 # The path of an edit: a list of non-empty texts, as a character vector.
@@ -294,7 +309,7 @@ bapp_ws_edit <- function(ws, text) {
     return(bapp_reply(rid, FALSE, "the edit has no value (null removes a key)"))
   }
   edited <- tryCatch(
-    eng_recipe_edit(ws$recipe, path, message$value),
+    eng_recipe_edit(ws$recipe, path, bapp_edit_value(path, message$value)),
     error = function(e) e
   )
   if (inherits(edited, "error")) {
@@ -302,6 +317,23 @@ bapp_ws_edit <- function(ws, text) {
   }
   bapp_ws_replace(ws, edited)
   bapp_reply(rid, TRUE)
+}
+
+# What an edit puts in the recipe where it is not what the page typed: the
+# server the app listens on takes an address, not the name "localhost" (httpuv
+# binds addresses only), so that name means this machine's own address.
+bapp_edit_value <- function(path, value) {
+  if (
+    identical(path, c("output", "host")) &&
+      is.character(value) &&
+      length(value) == 1L
+  ) {
+    value <- trimws(value)
+    if (identical(tolower(value), "localhost")) {
+      value <- "127.0.0.1"
+    }
+  }
+  value
 }
 
 # The recipe is now `edited`. Nothing happens when it is the same recipe.
@@ -381,7 +413,7 @@ bapp_ws_action <- function(ws, text, origin) {
     error = function(e) list(ok = FALSE, error = conditionMessage(e))
   )
   list(
-    reply = bapp_reply(parsed$rid, isTRUE(done$ok), done$error),
+    reply = bapp_reply(parsed$rid, isTRUE(done$ok), done$error, done$text),
     scope = done$scope %||% "all",
     name = name
   )

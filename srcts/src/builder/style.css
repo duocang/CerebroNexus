@@ -96,3 +96,5 @@
 .bld-preview-frame { position: relative; height: var(--cnx-preview-height); margin: var(--cnx-space-3) 0; border: var(--cnx-line-width) solid var(--cnx-color-border-soft); }
 .bld-preview-frame canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 .bld-preview-legend { position: absolute; top: var(--cnx-space-1); right: var(--cnx-space-1); max-height: 90%; overflow: auto; background: var(--cnx-color-surface); }
+.bld-preview-views { display: flex; gap: var(--cnx-space-2); margin-bottom: var(--cnx-space-2); }
+.bld-preview-views button[aria-pressed="true"] { border-color: var(--cnx-color-accent); }

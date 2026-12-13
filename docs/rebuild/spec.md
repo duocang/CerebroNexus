@@ -942,7 +942,7 @@ cnxAssemble(path, fragments,
 规则：
 - 一个内容类别被 `content.exclude` 列出时，属于该类别的问题（P*、I*、T12 带的 `content`）不出现——"不带入"是清单里给出的出路。
 - 提醒（`warning`）在配方 `acknowledged` 里有同编号且同 `fact` 的条目时 `acknowledged` 为真；`fact` 变了就不再匹配，问题重新出现。阻塞问题永远不算已确认。
-- 配方内部能判断的：S08（名字为空或与前面的重名）、S09、M03、M05（被引用的列被排除、不在文件里、不是分组候选，或主分组不在分组里）、M06、M07、J04 至 J06、P12、P15、A10（pathways 要有 marker；percent_mt_ribo 要有整数计数层；物种须为 hg 或 mm）、K13 至 K19。
+- 配方内部能判断的：S08（名字为空或与前面的重名）、S09、M03、M05（被引用的列被排除、不在文件里、不是分组候选，或主分组不在分组里）、M06、M07、J04 至 J06、P12、P15、A10（pathways 要有 marker；percent_mt_ribo 要有整数计数层：暂存层不是计数时由步骤读源的 `counts` 层补，见 6.6.5；物种须为 hg 或 mm）、K13 至 K19。
 - 质控列（nUMI、nGene）缺失是提醒 C09（6.5.1）；物种识别不出是 C07，勾选了依赖物种的分析（`percent_mt_ribo`、`pathways`）时升为阻塞 C06。
 - 清单里标为"说明""删除"的条目（M11、M12、M13、M14、J07、P16、P17、I21、I22、T10、T11、A12、X05、C08）不进问题列表。
 - 级别表在 `ENG_ISSUE_LEVELS`，不在表里的编号是调用方的错（`eng_bad_plan`）。
@@ -1022,7 +1022,7 @@ cnxAssemble(path, fragments,
 
 两步都不打开源：把依赖步骤的片段装成暂存数据集（`eng_staged_open()`，放在步骤目录的 `scratch/`，用完删掉），从表达块算。结果各是一个片段。
 
-- **`analysis:percent_mt_ribo`**（读 `expression`）：每个细胞里线粒体基因、核糖体基因的计数和占该细胞全部计数的比例，写成数值列 `percent_mt`、`percent_ribo`（0–1），旧 `addPercentMtRibo()` 的同一个量（测试用同一个 Seurat 对象对照，容差 1e-5，差来自 f32）。基因表是 `inst/extdata/genes_<mt|ribo>_<hg|mm>_<name|ensembl>.tsv.gz`；`expression.nomenclature` 是 `id` 时用 Ensembl 那张，数据里的标识符去掉 `.<数字>` 版本后缀再比，基因表里有而数据里没有的不算。找到的基因按基因表的顺序写成基因列表 `mitochondrial_genes`、`ribosomal_genes`（`add_gene_lists`）。
+- **`analysis:percent_mt_ribo`**（读 `expression`）：每个细胞里线粒体基因、核糖体基因的计数和占该细胞全部计数的比例，写成数值列 `percent_mt`、`percent_ribo`（0–1），旧 `addPercentMtRibo()` 的同一个量（测试用同一个 Seurat 对象对照，容差 1e-5，差来自 f32）。基因表是 `inst/extdata/genes_<mt|ribo>_<hg|mm>_<name|ensembl>.tsv.gz`；`expression.nomenclature` 是 `id` 时用 Ensembl 那张，数据里的标识符去掉 `.<数字>` 版本后缀再比，基因表里有而数据里没有的不算。找到的基因按基因表的顺序写成基因列表 `mitochondrial_genes`、`ribosomal_genes`（`add_gene_lists`）。**计数从哪里来（FP-08，Q-008）**：先看暂存的那一层，是计数（非负整数）就直接用，不多读一遍源；不是计数（默认的 `data` 层是归一化的）时，这一步**自己**再打开 `source`，读 assay 的 `counts` 层，只累加每个细胞的总计数和线粒体、核糖体基因的计数和，不把这一层写进暂存数据集，也不改 `expression.layer`。所以用户勾选这个分析不必手改 `expression.layer`，`analysis:markers` 仍在暂存的归一化层上算（与旧实现相同：基因集合与 marker 在归一化层、占比在计数层）。源里没有 `counts` 层、或那一层不是整数时，步骤失败并说明原因（"关掉 percent_mt_ribo，或换一个有计数的来源"）。**代价**：只对"勾选了且暂存层不是计数"的数据集多读一遍源（决定 19 的一处例外，原因是旧行为要求占比取自计数而 marker 取自归一化层，两者不能共用一层）；默认配置（不勾选）仍是读一遍，S-20 的文件访问次数里要把这种数据集单列测定（未测）。
   - 物种只支持 `hg`、`mm`；别的（含没有）以 `eng_bad_recipe` 失败。
   - **只对原始计数有意义**：暂存的那一层只要有负数或非整数，步骤以 `eng_bad_recipe` 失败，原因里写层名并提示改 `expression.layer` 或关掉这个分析。这是旧 `.getValidatedExpression(…, "counts")` 的对应：新引擎只存一层表达，所以勾选这个分析时配方的 `expression.layer` 必须是计数层（默认值推断 E-14 与 Builder 要据此选层或提醒）。
   - 某一类基因在数据里一个都没有时，不写那一列和那个基因列表，原因记在 `analysis.json` 的 `left_out`（旧实现写全 0 的列和一句"没有找到"的文字，不沿用）。总计数为 0 的细胞该列为 NA。

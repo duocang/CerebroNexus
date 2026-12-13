@@ -93,14 +93,32 @@ bapp_preview_make <- function(ws, dataset, ingest) {
           args
         )
       )
-      frags$infos[[1L]]$n_cells
+      manifest <- cnx_read_json(file.path(dir, name, "manifest.json"))
+      list(
+        cells = frags$infos[[1L]]$n_cells,
+        sections = length(manifest$spatial$sections)
+      )
     },
     error = function(e) e
   )
   if (inherits(made, "error")) {
     return(list(key = ingest$key, name = name, error = conditionMessage(made)))
   }
-  list(key = ingest$key, name = name, cells = as.integer(made))
+  list(
+    key = ingest$key,
+    name = name,
+    cells = as.integer(made$cells),
+    sections = as.integer(made$sections)
+  )
+}
+
+#' Why the preview of a data set could not be made, or `NULL`
+#'
+#' The page shows this where the preview would be, so a data set that is read
+#' but cannot be drawn says why instead of showing nothing.
+#' @noRd
+bapp_preview_error <- function(ws, id) {
+  ws$previews[[id]]$error
 }
 
 #' What `bld_state.datasets[].preview` says of a data set
@@ -113,6 +131,9 @@ bapp_preview_entry <- function(ws, id) {
   list(
     base_url = paste0(ws$preview_prefix, "/", p$name),
     fingerprint = p$key,
-    cells = p$cells
+    cells = p$cells,
+    # the spatial sections the data set has: the page offers the spatial view
+    # (drawn by the Viewer's Spatial module) when there are any
+    sections = p$sections
   )
 }
