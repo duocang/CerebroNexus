@@ -3,7 +3,7 @@
 import type { BldDataset, BldIssue, BldPreview, ShinyPort } from "@cnx/bridge";
 
 /** A data set as the tests write it: the preview is left out unless it matters. */
-export type DatasetRow = Omit<BldDataset, "preview" | "preview_error" | "values" | "columns" | "reductions" | "content" | "attached" | "files"> & { content?: BldDataset["content"]; attached?: BldDataset["attached"]; files?: BldDataset["files"]; preview?: BldPreview | null; preview_error?: string | null; values?: BldDataset["values"]; columns?: BldDataset["columns"]; reductions?: BldDataset["reductions"] };
+export type DatasetRow = Omit<BldDataset, "preview" | "preview_error" | "values" | "columns" | "reductions" | "assays" | "detected" | "content" | "attached" | "files"> & { content?: BldDataset["content"]; attached?: BldDataset["attached"]; files?: BldDataset["files"]; preview?: BldPreview | null; preview_error?: string | null; values?: BldDataset["values"]; columns?: BldDataset["columns"]; reductions?: BldDataset["reductions"]; assays?: BldDataset["assays"]; detected?: BldDataset["detected"] };
 
 export class FakeBuilderPort implements ShinyPort {
   handlers = new Map<string, (p: unknown) => void>();
@@ -47,6 +47,7 @@ export class FakeBuilderPort implements ShinyPort {
   }
 }
 
+/** `extra` is what the recipe holds of a data set besides its source, by id: the assay and layer, the species, the projections. */
 export function recipeJson(names: string[] = ["PBMC", "Brain"], output: Record<string, unknown> = {}, extra: Record<string, Record<string, unknown>> = {}): string {
   return JSON.stringify({
     recipe: 1,

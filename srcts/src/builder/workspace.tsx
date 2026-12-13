@@ -134,6 +134,7 @@ export function Workspace({ model, title, store }: WorkspaceProps): VNode {
         preview={previewOf(model, store, state.datasets.find((d) => d.id === current), current === null ? undefined : datasetOf(state.recipe, current), doc)}
         panels={panelsOf(model, state.datasets.find((d) => d.id === current), current === null ? undefined : datasetOf(state.recipe, current))}
         onRename={(id, name) => model.edit(editDatasetName(id, name))}
+        onEdit={(edit) => model.edit(edit)}
         onCancel={(id) => model.action("cancel", { dataset: id })}
         onRetry={(id) => model.action("retry", { dataset: id })}
         onAcknowledge={ack}

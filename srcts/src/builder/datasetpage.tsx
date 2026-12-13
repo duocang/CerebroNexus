@@ -4,10 +4,12 @@
 // tasks that own them.
 import type { VNode } from "preact";
 import type { BldDataset, BldIssue, BldJob } from "@cnx/bridge";
+import { ExpressionPanel } from "./expressionpanel";
 import { TextField } from "./fields";
 import { IssueList } from "./issuelist";
 import { jobsOf, stepLabel } from "./jobs";
-import type { RecipeDataset } from "./recipe";
+import { ProjectionPanel } from "./projectionpanel";
+import type { Edit, RecipeDataset } from "./recipe";
 import { sourceText } from "./recipe";
 import { STATUS_LABEL, STATUS_MARK, STATUS_TONE } from "./statuses";
 
@@ -23,12 +25,14 @@ export interface DatasetPageProps {
   /** The groups of settings of the data set (what the source brought and what is attached to it). */
   panels?: VNode | null;
   onRename(id: string, name: string): void;
+  /** Any change of the recipe: the panels of the page send theirs through this one. */
+  onEdit(edit: Edit): void;
   onCancel(id: string): void;
   onRetry(id: string): void;
   onAcknowledge(issue: BldIssue): void;
 }
 
-export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected, preview, panels, onRename, onCancel, onRetry, onAcknowledge }: DatasetPageProps): VNode {
+export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected, preview, panels, onRename, onEdit, onCancel, onRetry, onAcknowledge }: DatasetPageProps): VNode {
   if (dataset === undefined || recipe === undefined) {
     return (
       <main class="bld-page" id="bld-page" tabIndex={-1}>
@@ -76,6 +80,8 @@ export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected
         </p>
       )}
       <IssueList id="bld-issues-page" title="To look at" issues={issues} onAcknowledge={onAcknowledge} />
+      <ExpressionPanel dataset={dataset} recipe={recipe} connected={connected} onEdit={onEdit} />
+      <ProjectionPanel dataset={dataset} recipe={recipe} connected={connected} onEdit={onEdit} />
       {preview}
       {panels}
       {dataset.preview_error !== null && (
@@ -100,12 +106,11 @@ export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected
   );
 }
 
-/** What the file's head says, which is known before the values are: the columns with their types and the projections. */
+/** What the file's head says, which is known before the values are: the columns with their types (the projections are on their own panel). */
 function Head({ dataset }: { dataset: BldDataset }): VNode {
   const columns = dataset.columns ?? [];
-  const reductions = dataset.reductions ?? [];
   return (
-    <section class="bld-head" aria-label="Columns and projections" data-field="head">
+    <section class="bld-head" aria-label="Columns" data-field="head">
       <h3>
         Columns <small data-field="head.columns">{columns.length}</small>
       </h3>
@@ -113,16 +118,6 @@ function Head({ dataset }: { dataset: BldDataset }): VNode {
         {columns.map((c) => (
           <li key={c.name} data-column={c.name}>
             <span>{c.name}</span> <small>{c.type}</small>
-          </li>
-        ))}
-      </ul>
-      <h3>
-        Projections <small data-field="head.reductions">{reductions.length}</small>
-      </h3>
-      <ul data-list="reductions">
-        {reductions.map((r) => (
-          <li key={r.name} data-reduction={r.name}>
-            <span>{r.name}</span> <small>{r.dims} dimensions</small>
           </li>
         ))}
       </ul>

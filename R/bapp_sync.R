@@ -165,10 +165,13 @@ bapp_ws_issues <- function(
 #' @noRd
 bapp_ws_state <- function(ws) {
   tasks <- bapp_ws_tasks_by_dataset(ws, ws$tasks())
+  # the problems first: working them out reads what the staging holds, which
+  # the heads then report on (what the gene names say)
+  issues <- bapp_ws_issues(ws, tasks)
   bapp_state_message(
     ws$recipe,
     ws$version,
-    bapp_ws_issues(ws, tasks),
+    issues,
     tasks,
     running = bapp_build_running(ws),
     build = bapp_build_extra(ws),
