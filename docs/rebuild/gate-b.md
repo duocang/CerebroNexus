@@ -174,3 +174,18 @@
 - `tests/testthat/test-bapp-recipe-bytes.R`：条件 4 的测试（`c3b210fdc`）。
 - `tools/perf/builder/count-skeleton.R`：条件 5 的行数脚本。
 - `tools/perf/builder/new.mjs`：驱动现在点 Open App、核对弹窗；给工作进程设 `R_LIBS`（不设则任务队列的工作进程找不到装在非默认库里的包，第一次尝试因此 20 分钟没有任何任务开始，已杀掉重来）。
+
+## 所有者对遗留问题的决定（2026-12-13，分支 `rebuild/gb-followup`）
+
+状态：1、2、4、6 做完并提交；3、5 **没做代码**，只定了设计（机器重启，不再开长测试）。本分支没有改 TypeScript、没有重建 `inst/web/dist`，没有跑 `npm run all`、规则检查和 e2e。
+
+1. **预算形式 `T_start + 1.5 × T_adapter` 接受。** 规格 10.5 已写明两个量各指什么、怎么量（`tools/perf/builder/time-adapter.R`，新增，在装有包的库上跑，只在 3 KB 级的小 h5ad 上试过能出数，1m 未测）。条件：GB-06 在空闲机器上再量一次，（分子减 T_start）除以 T_adapter 仍在 1.5 以内。我把"比值在 1.5 以内"读成这个意思；如果你指的是别的比值，改规格 10.5 那一格的末尾。提交 `3d3dd3243`。
+2. **"probe 只从 obs 的列属性取类型"先不做。** 记进 `docs/backlog.md` 的 C1（想法、价值、代价、前提），规格 10.5 指向它。提交 `3d3dd3243`。
+3. **接受去掉 `ingesting`（8 个状态）。条件：界面显示"元数据还在后台写"，写完之前不让点构建。——未做。** 现状（读代码得出）：页面已有 `values.pending` 提示（`datasetpage.tsx`，要 `columns` 非空且状态 `configurable` 或 `ready`）；但 R 端 `bapp_build_state()`（`R/bapp_state.R`）的 `enabled` 只看阻塞问题和是否在构建，**值没写完时构建按钮是可点的**（规格 6.11 还写着"值没写完时点构建只是等得更久"），要改。另外规格 6.12.1 的状态表还写着九种、含 `ingesting`，要同步改成八种。设计：
+   - R：`bapp_state_message()` 算出有没有数据集的 `values` 是 `pending`，传给 `bapp_build_state()`，`enabled` 在有 pending 时为假（构建按钮仍只看 `enabled`）；在 `tests/testthat/test-bapp-state.R` 加测试（值 pending 时 `enabled` 为假、阻塞数仍为 0；值 ready 后为真）。已有的 `test-bapp-sync.R`、`test-bapp-jobs.R` 里断言 `enabled` 为真的地方要核对是否在值写完之后。
+   - e2e 夹具：`tests/e2e/builder/states.R` 用 `tasks` 函数造任务，但 `bapp_ws_heads()` 在没有队列时返回空，所以夹具里数据集没有 `columns`，页面不显示 `values.pending`。给 `bapp_workspace()` 加一个只给夹具用的 `heads` 参数（和 `tasks` 一样的做法），新建夹具 `tests/e2e/builder/values.R`：一个数据集，`probe` 做完、`ingest` 一直 running，直到工作目录里出现某个文件才变 done（不靠时机）。`workspace.e2e.mjs` 断言：`datasets[0].values === "pending"`，页面有 `[data-field="values.pending"]`，`buildState.enabled === false` 且 `blocking === 0`，`.bld-build` 禁用；写出那个文件后 `values === "ready"`、提示消失、构建可用。
+   - 规格 6.11 的"构建不受影响"一条和 6.12.1 的状态表（九种改八种）、`todo.md` 的 GB-03 行同步改。
+   - `tools/perf/builder/new.mjs` 在 `configurable` 时就点 Build；构建键现在要等值写完，Playwright 的 click 会自动等到可点，但 `click_build` 的时刻会后移，GB-06 重测前要让它先等 `values === "ready"`。
+5. **前端对缺少 `values` 的状态消息按 ready 处理——未做，原则和结论已定。** 读 R 端：`bapp_state_message()` 对每个数据集、每个状态都写 `values`（`pending` 或 `ready`），`bapp_ws_state()` 是唯一出口，所以同一版本里**不存在**"启动阶段 `values` 还没到"的消息；缺 `values` 只可能来自旧版本或 bug。按"不做向后兼容"的原则：`parseDataset`（`srcts/src/bridge/bldbridge.ts`）去掉 `x.values === undefined ? "ready"`，改成必须有，缺了抛 `BridgeError("bld_state.datasets[i].values is missing or of the wrong kind")`；`columns`、`reductions` 在 `probe` 做完前本来就是空，保持可空。要补：页面要把这条错误显示出来（现在 `model.faults` 只在探针里能看到，界面不显示）——在状态条的提示里显示最后一条协议错误，状态还没到时在"Waiting for R"下面显示；`srcts/test/builder-bridge.test.ts` 加"缺 values 报错"，`builder.test.tsx` 加"错误显示在界面上"；`srcts/test/helpers/builder-port.ts` 的 `statePayload` 默认数据集行没有 `values`，要补上。代码注释里写清楚原因。
+4. **会话空闲保留默认 10 秒，选项 `cerebro.session_grace` 保持可配置。** 已在规格 6.9.2 与 `cerebro.workers`、`cerebro.memory_budget` 并列写明（这个包没有单独的面向用户的选项说明页）；测试 `tests/testthat/test-eng-jobs-session.R` 新增两个：默认 10、设选项后生效；按选项值判断扫描时结束与否（用假会话记录，不起进程，不靠时机）。整个文件在 Windows R 里通过。提交 `966cac60b`。
+6. **取消竞态的确定性测试。** 原来的 `test-bapp-build.R` 里"a build that is cancelled"允许构建太快没取消到，不算覆盖。新增 `tests/testthat/test-bapp-build-look.R`：手工造队列（上游 `expression` 已取消，下游 `assemble` 随后 failed），断言 `bapp_build_look()` 报"the build was cancelled"；另有无取消时报原失败、只有取消、仍在进行三个对照。撤掉 `R/bapp_build.R` 里先看取消的那段后，第一个测试失败（实际 "assemble failed: a step it needs did not finish"），恢复后 6 条断言全部通过。提交 `361facffa`。
