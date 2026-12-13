@@ -64,3 +64,64 @@ export function ChoiceField({ field, label, value, options, disabled, onCommit }
     </label>
   );
 }
+
+export interface CheckFieldProps {
+  field: string;
+  label: string;
+  checked: boolean;
+  disabled?: boolean;
+  onCommit(value: boolean): void;
+}
+
+export function CheckField({ field, label, checked, disabled, onCommit }: CheckFieldProps): VNode {
+  return (
+    <label class="bld-check">
+      <input type="checkbox" data-field={field} checked={checked} disabled={disabled} onChange={(e) => onCommit((e.currentTarget as HTMLInputElement).checked)} />
+      <span>{label}</span>
+    </label>
+  );
+}
+
+export interface NumberFieldProps {
+  field: string;
+  label: string;
+  value: number | null;
+  min: number;
+  max: number;
+  refusals: number;
+  disabled?: boolean;
+  /** `null` when the box was emptied: the default applies again. */
+  onCommit(value: number | null): void;
+}
+
+export function NumberField({ field, label, value, min, max, refusals, disabled, onCommit }: NumberFieldProps): VNode {
+  const shown = value === null ? "" : String(value);
+  const [draft, setDraft] = useState(shown);
+  useEffect(() => setDraft(shown), [shown, refusals]);
+  const commit = (): void => {
+    if (draft === shown) return;
+    const n = draft.trim() === "" ? null : Number(draft);
+    if (n !== null && !Number.isInteger(n)) setDraft(shown);
+    else onCommit(n);
+  };
+  return (
+    <label class="bld-field">
+      <span class="bld-field-label">{label}</span>
+      <input
+        type="number"
+        data-field={field}
+        min={min}
+        max={max}
+        step={1}
+        value={draft}
+        disabled={disabled}
+        onInput={(e) => setDraft((e.currentTarget as HTMLInputElement).value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit();
+          else if (e.key === "Escape") setDraft(shown);
+        }}
+      />
+    </label>
+  );
+}
