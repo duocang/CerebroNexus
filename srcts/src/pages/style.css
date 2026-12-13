@@ -73,6 +73,7 @@
   --cnx-row-height: 24px;
   --cnx-list-max: 240px;
   --cnx-dialog-width: 360px;
+  --cnx-about-logo-width: 280px;
   --cnx-layer-float: 5;
   --cnx-layer-nav: 20;
   --cnx-layer-scrim: 25;
@@ -358,3 +359,20 @@ input[type="range"] { accent-color: var(--cnx-color-accent); }
 .cnx-result .dataTables_filter input, .cnx-result .dataTables_length select { margin: 0 var(--cnx-space-1); }
 .cnx-result .dataTables_paginate .paginate_button { padding: var(--cnx-space-0) var(--cnx-space-1); cursor: pointer; }
 .cnx-result .dataTables_paginate .paginate_button.current { font-weight: var(--cnx-font-weight-strong); }
+.cnx-immune-tabs .shiny-options-group { display: flex; flex-wrap: wrap; gap: var(--cnx-space-1); }
+.cnx-immune-tabs .shiny-input-container { width: auto; }
+.cnx-immune-tabs label { display: inline-flex; gap: var(--cnx-space-1); align-items: center; margin: 0; padding: var(--cnx-space-1) var(--cnx-space-3); border: var(--cnx-line-width) solid var(--cnx-color-border-soft); border-radius: var(--cnx-radius); cursor: pointer; }
+.cnx-immune-tabs label:has(input:checked) { border-color: var(--cnx-color-accent-line); background: var(--cnx-color-accent-soft); font-weight: var(--cnx-font-weight-strong); }
+.cnx-immune-tabs .shiny-label-null { display: none; }
+.cnx-immune .html-widget { width: 100%; }
+.cnx-immune .cnx-result-controls select[multiple] { min-width: var(--cnx-control-min); }
+.cnx-about { display: block; }
+.cnx-about-logo { float: right; width: var(--cnx-about-logo-width); max-width: 50%; margin: 0 0 var(--cnx-space-3) var(--cnx-space-4); }
+.cnx-about-logo svg { width: 100%; height: auto; }
+.cnx-about-section h3 { margin: var(--cnx-space-3) 0 var(--cnx-space-1); font-size: calc(var(--cnx-font-size) * 1.1); }
+.cnx-about ul { margin: 0; padding-left: var(--cnx-space-4); }
+.cnx-hla-subtitle { margin: 0; color: var(--cnx-color-muted); }
+.cnx-hla-section { display: flex; flex-direction: column; gap: var(--cnx-space-1); margin-top: var(--cnx-space-2); }
+.cnx-hla-section h3 { margin: 0; font-size: calc(var(--cnx-font-size) * 1.1); }
+.cnx-hla-warning, .cnx-hla-notice { margin: 0; padding: var(--cnx-space-1) var(--cnx-space-2); border: var(--cnx-line-width) solid var(--cnx-color-notice-line); border-radius: var(--cnx-radius); background: var(--cnx-color-notice); }
+.cnx-hla .shiny-input-container:has(input[type="file"]) { width: auto; }

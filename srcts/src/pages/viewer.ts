@@ -23,5 +23,5 @@ if (text) {
     cores: navigator.hardwareConcurrency,
     maxBytes: 512 * 1024 * 1024,
   });
-  startViewer({ doc: document, boot, store, port: shinyPort(), components: { data_info: DataInfoPage, groups: GroupsPage, marker_genes: rPage("marker_genes"), most_expressed_genes: rPage("most_expressed_genes"), enriched_pathways: rPage("enriched_pathways"), projection: ProjectionPage, gene_expression: ExpressionPage, spatial: SpatialPage, color_management: ColourManagementPage }, log, probeTarget: window });
+  startViewer({ doc: document, boot, store, port: shinyPort(), components: { data_info: DataInfoPage, groups: GroupsPage, marker_genes: rPage("marker_genes"), most_expressed_genes: rPage("most_expressed_genes"), enriched_pathways: rPage("enriched_pathways"), immune_repertoire: rPage("immune_repertoire"), hla_tcr_motifs: rPage("hla_tcr_motifs"), extra_material: rPage("extra_material"), gene_id_conversion: rPage("gene_id_conversion"), about: rPage("about"), projection: ProjectionPage, gene_expression: ExpressionPage, spatial: SpatialPage, color_management: ColourManagementPage }, log, probeTarget: window });
 }
