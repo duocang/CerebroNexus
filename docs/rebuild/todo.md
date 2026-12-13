@@ -1441,7 +1441,7 @@
   - 验收：对应契约（CP、C-xx）逐条通过；原/新并排截图；Projection 图例移出画布后首帧和切换用时在 Windows 真 GPU 上不超过规格 10.5 预算
 
   - 2026-12-13 部分合入 `73be655a8`：选中细胞表、悬停/钉住卡、详情框、组成卡、Settings 抽屉、chip 菜单、Split by、Session 超时框已做；未做：Split 图例分组行（C-12）、GPU acceleration 开关、CP-20/21/24、其他页换用新选中细胞表与组成卡、其他页图表悬停 SVG/PNG 钮、`e2e:reference`；性能与真 GPU 项在 `issues-fp12.md` 标“未测”。所以不勾选。
-- [ ] **FP-13 轨迹进 Projection 下拉；Gene expression 的 Share PNG**（S）
+- [x] **FP-13 轨迹进 Projection 下拉；Gene expression 的 Share PNG**（S） `07760f257` — 轨迹进两页下拉（旧 Projection 页本无，旧 Gene expression 页有），Share PNG；e2e:fp13 17/17；并排截图未做；真数据只有 fixture-trajectory 和 complete-viewer；
   - 依赖：P 组、G-08、T-01、VP-05（框架、Gene expression）
   - 来源：所有者决定（2026-12-13，经协调会话转达）：1. 轨迹（trajectory）要进 Projection 页的下拉；2. Gene expression 页要有 Share 里的 PNG 导出
   - 内容：Projection 页的投影下拉里列出轨迹（有轨迹的数据集），选中后按轨迹坐标画，与 Trajectory 页一致；Gene expression 页的 Share 对话框里有 PNG 下载，导出当前面板（含图例与色标），与 Projection 页的 PNG 导出一致
