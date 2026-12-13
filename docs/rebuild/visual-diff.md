@@ -321,6 +321,50 @@
 
 原有而新无：页头 + 动态副标题 + Info；Clonal layout 与 clone 面板；Panel colours 与多基因网格；Split by；Background images（工具栏）；per-pane Enlarge/Restore、Back to overview；Linked workspace 引导与 Active cohort 条；Readout（clonotype 表）；Trekker insights；Share 对话框；"Colour range" 在 Data 区；Appearance 的 Group labels、Draw border、Outline points、Keep plots square；Auto 开关。新有而原无：Enlarge 下拉与缩略条；Save/Copy link/Load view 与横幅；"Show all panels…" 与 "Highest expression on top" 复选框；Colour by 的 hint 小字。
 
+### C 组处理结果（分支 `rebuild/lnk-parity-linked`，VP-05 Linked views）
+
+下面逐项写这一轮对 Linked views 页做了什么、没做什么、哪里因新架构偏离了原设计。"已做"指代码和单元测试（`srcts/test/linked-ui.test.tsx`、`linked-parity.test.ts`）到位；并排截图没有做，所以颜色、字号、间距类的"待截图确认"仍然开着。
+
+| 编号 | 处理 | 说明 |
+|---|---|---|
+| LV-01 | 已做 | `linked/header.tsx`：h1 "Linked views"、副标题 "N cells · K linked spaces (a · b)"（载入前是 "Load a single-cell data set to explore its modalities together."）、Info、Share、Settings |
+| LV-02 | 已做，改了文字 | 六段保留。因新版有 Trekker、没有 CDR3 文本（CNX 里克隆只有编号，CDR3 在表里），所以第一段加了 Trekker，Readout 段去掉 CDR3，Navigating 段的 PNG 改成"在 Share 里存" |
+| LV-03 | 部分 | 拆成三个 `MultiSelect`："Projection"、"Sections"、"Clonal and Trekker"。仍是常开的复选列表，不是 chips 字段：chips 控件属共用 `ui/`（C-26），这一轮不动 |
+| LV-04 | 部分 | 有 "Separate panels"、"RGB co-expression"。没做：optgroup 分组（`Select` 不支持分组，改 `ui/` 不在范围内）、"Mean expression"（多基因均值没做，见 issues-lnk-parity.md） |
+| LV-05 | 已做 | 基因分面板模式下是多选的 "Gene(s)"（沿用 `GeneSelector`，外观是 C-25 的老样子），基因 × 空间展开，总数最多 12，裁掉时页面写明 |
+| LV-06 | 已做 | "Panel colours"：Shared scale / Distinct colours。Shared 用同一色带和同一范围（0 到各基因最大值），Distinct 每个基因一条色带（Reds、Blues、Greens、YlOrRd，与旧版一致），面板标题后附迷你渐变 |
+| LV-07 | 未动 | 仍是三个文本框（C-24 是共用部件） |
+| LV-08 | 未做 | Split by，见 issues-lnk-parity.md |
+| LV-09 | 未做 | "Background images" 仍在 Settings 抽屉里（`spatial/alignment.tsx`，属 Spatial 一侧的改动） |
+| LV-10 | 已做 | "Clonal layout"：Rank stack / Expansion bands；克隆面板的坐标轴名和扩张层标签画在面板上。**偏离**：克隆和 Trekker 面板要在 "Clonal and Trekker" 里勾选才出现，旧版是数据集有就一直显示。原因：契约 LNK-C-02 要求 tiny 样例（有免疫和 Trekker 数据）选 2 投影 2 section 时 `panels.length` = 4 |
+| LV-11 | 已做 | Auto、1 至 8 |
+| LV-12 | 已做 | 每个面板标题栏有 "Enlarge" / "Restore"，引导条里有 "Back to overview"；其余面板仍是同一 canvas 上的缩略条（单上下文架构的自然结果，保留）。原来的 Enlarge 下拉去掉了 |
+| LV-13 | 已做 | `Switch`，标签 "Cross-view highlight"，说明文字用原文 |
+| LV-14 | 已做，加了一项 | 共用的 "Share" 钮和对话框（Image、View JSON）；"Copy link"（新版新增）是 Share 旁边单独的钮，链接框显示在它后面。"Download PNG" 存的是整块画布，不带图例和坐标范围说明（`composeImage` 不带图例时的样子） |
+| LV-15 | 已做，少一项 | "Linked workspace" 引导条（带 "Back to overview"）和共用的 `SelectionStatus`（Active cohort）。没做：覆盖说明；引导条图标原版是 link，`ui/icons.ts` 没有，暂用 share-alt |
+| LV-16 | 已做 | 小写 "showing N of M cells" |
+| LV-17 | 已做，少一项 | "Top clonotypes in selection"：表头 "#"、"Clonotype"、"in sel."、"clone size"、"% of sel."，点一行选中该克隆的所有细胞。克隆名写 "Clone N"（N 是按大小排的名次），不是 CDR3。另有 Trekker 点击后的 "Neighbourhood" 读数。没做：选区的字段摘要 |
+| LV-18 | 部分 | Appearance：Point size、Point opacity；Data："Show % of cells"（步长 10）、"Colour range"（只在连续色时出现，已从工具栏移进来）、"Show all panels…"；新增 "Spatial mapping"（Dissolve least-confident (%)、Niche radius (µm)、Mark positioning evidence，只在有 Trekker 面板时出现）。没做：Group labels、Draw border around cells、Outline points on dark pictures、Keep plots square、Point size 的 Auto。"Cell tooltips" 和 "Highest expression on top" 去掉了，由外壳的 Preferences 开关驱动（`shell.prefs`） |
+| LV-19 | 已做 | 页顶 "No GPU in this browser: showing N panels at a time." 加 "Show all (slow)" 链接钮；Settings 里仍有同名开关 |
+| LV-20 | 部分 | 标题 + 较淡的 " · N cells" + Enlarge 钮 + 右上 panebar（共用 `PaneBar`）。没做：角色徽标、Trekker 信息钮、Moran 角标 |
+| LV-21 | 未做 | Trekker insights 的三个 tab、Positioning evidence 弹窗、Moran 弹窗。只做了邻域读数和 Spatial mapping 三个控件 |
+| LV-22 | 未做 | 选中细胞的 Plot 区；Table 保持原样 |
+| C-01、C-02、C-05 | 已做 | 页头、Info 弹窗、Settings 钮用共用 `PageHeader`、`Dialog`、`SettingsButton` |
+| C-06 | 已做（Linked 一侧） | |
+| C-09、C-10、C-11 | 已做 | 用共用 `Legend`（一行 chips，"列名:" 前缀，"(计数)"，超过 24 项折叠）。双击孤立保留 |
+| C-13 | 已做，一处偏离 | 色标在画布上方：左端数值、渐变条、右端数值、说明。数值写一位小数（`toFixed(1)`）；**偏离**：范围小于 1 时写两位有效数字，否则 0 到 0.05 的基因都显示成 "0.0" 到 "0.1"，读不出范围 |
+| C-14 | 已做 | 裁剪端点 "≤"、"≥" 无空格；基因分面板时写 "Shared expression range: lo–hi"；Distinct 时面板标题后有迷你渐变 |
+| C-15 | 部分 | 见 LV-20 |
+| C-16 | 已做（少 PNG 钮） | 每个面板一条共用 `PaneBar`：Box、Lasso、Pan、Rotate（三维面板）、Zoom in/out、Zoom this panel to the selection、Reset view、Clear selection。每面板的 PNG 钮没做，PNG 在 Share 里（整块画布）。三维面板没有 Box、Lasso（只显示选区）。**偏离**：面板条在画布框悬停时所有面板同时亮起（共用样式 `.cnx-canvas-frame:hover .cnx-panebar`），不是只亮指针所在的那一块 |
+| C-17 | 已做 | 共用 `SelectionStatus`："Selected N / M cells in X"、Focus、Clear；另加主要类型和 Table 钮 |
+| C-18 | 已做 | |
+| C-20、C-21 | 部分 | 标签改成 "Point opacity"、"Show % of cells"；点大小量程（0.25–4）没动；Auto 没做 |
+| C-22 | 未做 | 同 LV-18 |
+| C-23 | 未动 | 属 Spatial 一侧 |
+| C-24、C-25、C-26 | 未动 | 共用部件（RGB 组合字段、基因下拉、chips 多选）。Linked 页仍用现成的 `GeneSelector`、`MultiSelect` |
+| C-27 | 已做（Linked 一侧） | Cross-view highlight、Mark positioning evidence、Show all panels… 都是 `Switch` |
+| C-28 至 C-31 | 未动 | Plot 区、Box 容器、悬停卡、加载文案 |
+
 ## D. Gene expression
 
 | 编号 | 项 | 原 Viewer | 新 Viewer | 判定 | 备注 |
