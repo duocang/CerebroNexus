@@ -66,6 +66,29 @@ async function choosePanels(page, names) {
   await settled(page, 700);
 }
 
+/** "Enlarge" on the head of the panel with this title; with `null`, "Back to overview". */
+async function enlarge(page, title) {
+  if (title === null) await page.locator("[data-action=overview]").click();
+  else await page.locator(".cnx-lk-pane", { has: page.locator(".cnx-lk-pane-title", { hasText: title }) }).locator(".cnx-lk-pane-enlarge").click();
+}
+
+/** The colour range is in the Data part of the Settings drawer. */
+async function colourRange(page, label) {
+  await openSettings(page);
+  await choose(page, "Colour range", label);
+  await closeSettings(page);
+}
+
+/** Share, then "Download JSON" in the dialog; the dialog is closed again. */
+async function downloadJson(page) {
+  await page.locator(".cnx-share-button").click();
+  const wait = page.waitForEvent("download");
+  await page.locator("dialog button", { hasText: "Download JSON" }).click();
+  const d = await wait;
+  await page.keyboard.press("Escape");
+  return d;
+}
+
 /** A rectangle of a panel, as fractions of that panel, in page pixels. */
 async function inPanel(page, k, [fx0, fy0], [fx1, fy1]) {
   const s = await state(page);
@@ -114,7 +137,7 @@ const A = () => reference(app.a);
 /** The graphics here are software (SwiftShader), which draws two panels at most (LNK-006); "show all" lifts that. */
 async function showAll(page) {
   await openSettings(page);
-  await page.locator(".cnx-drawer label", { hasText: "Show all panels" }).locator("input").check();
+  await page.locator(".cnx-drawer .cnx-switch[data-switch^='Show all panels'] input").check();
   await closeSettings(page);
   await settled(page, 700);
 }
@@ -129,7 +152,7 @@ describe("LNK-C-02 several panels, projections and sections", () => {
     s = await state(page);
     assert.equal(s.panels.length, 2);
     assert.equal(s.controls.panels.length, 4);
-    assert.match(s.controls.notice, /showing 2 of 4 panels/);
+    assert.match(s.controls.notice, /showing 2 panels at a time/);
     await showAll(page);
     s = await state(page);
     assert.equal(s.panels.length, 4);
@@ -222,7 +245,7 @@ describe("LNK-C-04 enlarge and back", () => {
     await page.waitForFunction(() => window.__cnxProbe.selection().n > 0);
     let s = await state(page);
     const rows0 = s.selection.rows;
-    await choose(page, "Enlarge", "s_a");
+    await enlarge(page, "s_a");
     await settled(page, 700);
     s = await state(page);
     assert.equal(s.controls.enlarged, "section:000");
@@ -242,7 +265,7 @@ describe("LNK-C-04 enlarge and back", () => {
     assert.equal(s.panels[umap].nSelected, rows1.length, "the thumbnail of the projection follows");
     assert.equal(s.selection.source, "s_a");
     // back to the overview
-    await choose(page, "Enlarge", "None");
+    await enlarge(page, null);
     await settled(page, 700);
     s = await state(page);
     assert.equal(s.controls.enlarged, null);
@@ -254,7 +277,7 @@ describe("LNK-C-04 enlarge and back", () => {
 
   test("a click on a small panel enlarges it", async () => {
     const page = await open();
-    await choose(page, "Enlarge", "umap");
+    await enlarge(page, "umap");
     await settled(page, 500);
     let s = await state(page);
     const t = s.controls.rects.findIndex((r) => r.thumb);
@@ -278,7 +301,7 @@ describe("LNK-C-05 the colour range", () => {
     let s = await state(page);
     const asked = s.requests.length;
     for (const [label, clip] of [["1-99%", 0.01], ["2-98%", 0.02], ["5-95%", 0.05], ["Full range", 0]]) {
-      await choose(page, "Colour range", label);
+      await colourRange(page, label);
       await settled(page, 400);
       s = await state(page);
       const want = clip === 0 ? [sorted[0], sorted[sorted.length - 1]] : [quantile7(sorted, clip), quantile7(sorted, 1 - clip)];
@@ -289,7 +312,7 @@ describe("LNK-C-05 the colour range", () => {
       }
       const bar = s.legend[0].bar;
       assert.equal(bar.clipped, clip !== 0);
-      const text = await page.locator(".cnx-linked-bar .cnx-colorbar").innerText();
+      const text = await page.locator(".cnx-lk-cbar .cnx-colorbar").innerText();
       assert.equal(text.includes("≤"), clip !== 0, text);
       assert.equal(text.includes("≥"), clip !== 0, text);
       if (clip === 0.01) await shot(page, "lnk-c-05-clip-1-99");
@@ -338,7 +361,7 @@ describe("LNK-C-06 the cell under the pointer in every panel", () => {
     assert.deepEqual(s.panels[0].overlays.highlight, [], "the panel the pointer is in marks nothing of its own");
     await shot(page, "lnk-c-06-highlight");
     await page.mouse.move(px + 200, py + 200);
-    await page.locator("label", { hasText: "Mark the cell under the pointer" }).locator("input").click();
+    await page.locator(".cnx-switch[data-switch='Cross-view highlight'] input").click();
     await page.mouse.move(px, py, { steps: 4 });
     await new Promise((r2) => setTimeout(r2, 400));
     s = await state(page);
@@ -395,9 +418,7 @@ describe("LNK-C-07 focus on the selection", () => {
 
 describe("LNK-C-08, CT-11, CT-22 save and load the view", () => {
   async function download(page) {
-    const wait = page.waitForEvent("download");
-    await page.locator("[data-action=save-view]").click();
-    const d = await wait;
+    const d = await downloadJson(page);
     const file = path.join(process.env.CNX_E2E_TMP ?? ".", `view-${Date.now()}.json`);
     await d.saveAs(file);
     return { file, name: d.suggestedFilename() };
@@ -417,14 +438,14 @@ describe("LNK-C-08, CT-11, CT-22 save and load the view", () => {
     await choosePanels(page, [["pca (3-D)", true]]);
     await showAll(page);
     await choose(page, "Colour by", "nUMI");
-    await choose(page, "Colour range", "5-95%");
+    await colourRange(page, "5-95%");
     await useTool(page, "Box");
     await boxIn(page, 0, [0.2, 0.2], [0.7, 0.7]);
     await waitFor(page, () => window.__cnxProbe.selection().n > 0);
-    const save = page.locator("[data-action=save-view]");
+    const save = page.locator(".cnx-share-button");
     assert.equal(await save.isDisabled(), true, "disabled while the names are on their way");
     assert.match(await page.locator("[data-view-wait]").innerText(), /names of the selected cells/);
-    await waitFor(page, () => !document.querySelector("[data-action=save-view]").disabled);
+    await waitFor(page, () => !document.querySelector(".cnx-share-button").disabled);
     const saved = await download(page);
     const s = await state(page);
     assert.equal(s.exported.kind, "json");
@@ -464,7 +485,7 @@ describe("LNK-C-08, CT-11, CT-22 save and load the view", () => {
     await useTool(page, "Box");
     await boxIn(page, 0, [0.2, 0.2], [0.7, 0.7]);
     await waitFor(page, () => window.__cnxProbe.selection().n > 0);
-    await waitFor(page, () => !document.querySelector("[data-action=save-view]").disabled);
+    await waitFor(page, () => !document.querySelector(".cnx-share-button").disabled);
     const saved = await download(page);
     const text = readFileSync(saved.file, "utf8");
     const before = await state(page);
@@ -518,7 +539,7 @@ describe("L-04 the shared link", () => {
     await choosePanels(page, [["pca (3-D)", true]]);
     await showAll(page);
     await choose(page, "Colour by", "nGene");
-    await choose(page, "Colour range", "2-98%");
+    await colourRange(page, "2-98%");
     await useTool(page, "Box");
     await boxIn(page, 0, [0.2, 0.2], [0.7, 0.7]);
     await page.waitForFunction(() => window.__cnxProbe.selection().n > 0);
@@ -574,7 +595,7 @@ describe("L-05 leaving the page and coming back", () => {
     await useTool(page, "Box");
     await boxIn(page, 0, [0.2, 0.2], [0.7, 0.7]);
     await page.waitForFunction(() => window.__cnxProbe.selection().n > 0);
-    await choose(page, "Enlarge", "s_b");
+    await enlarge(page, "s_b");
     await settled(page, 700);
     const before = await state(page);
     await page.locator("nav button", { hasText: "Data info" }).click();
