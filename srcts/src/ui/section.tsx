@@ -1,28 +1,28 @@
-// A titled part of a panel with a button that tells what it is for.
+// A titled part of a panel with an "info" button that tells what it is for; the
+// text opens in a dialog, as in the old Viewer.
 import type { ComponentChildren } from "preact";
-import { useId, useState } from "preact/hooks";
+import { useId } from "preact/hooks";
+import { InfoButton } from "./dialog";
 
 export interface SectionProps {
   title: string;
-  /** What the section is for; shown when the info button is pressed. */
+  /** What the section is for; shown in a dialog when the info button is pressed. */
   info: string;
+  /** The title of that dialog; default the title of the section. */
+  infoTitle?: string;
   children?: ComponentChildren;
 }
 
-export function Section({ title, info, children }: SectionProps) {
+export function Section({ title, info, infoTitle, children }: SectionProps) {
   const uid = useId();
-  const [shown, setShown] = useState(false);
   return (
     <section class="cnx-section" aria-labelledby={`${uid}-title`}>
       <header>
         <h4 id={`${uid}-title`}>{title}</h4>
-        <button type="button" class="cnx-info-button" aria-label={`About ${title}`} aria-expanded={shown} aria-controls={`${uid}-info`} onClick={() => setShown(!shown)}>
-          i
-        </button>
+        <InfoButton title={infoTitle ?? title} label={`About ${title}`}>
+          {info}
+        </InfoButton>
       </header>
-      <p id={`${uid}-info`} class="cnx-info" hidden={!shown}>
-        {info}
-      </p>
       {children}
     </section>
   );
