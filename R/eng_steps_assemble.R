@@ -175,10 +175,19 @@ eng_assemble_args <- function(eff, frags) {
   } else {
     setdiff(traj, unlist(eff$trajectories$exclude))
   }
-  if (!is.null(eff$trajectories$default)) {
-    notes <- c(
-      notes,
-      "trajectories.default is not written: the manifest has no place for it"
+  # The Viewer opens on the first trajectory, and the manifest has no place for
+  # a default: the default one is written first.
+  default_traj <- eff$trajectories$default
+  if (!is.null(default_traj) && length(select$trajectories)) {
+    if (!default_traj %in% select$trajectories) {
+      bad(sprintf(
+        "the default trajectory '%s' is not one that is kept",
+        default_traj
+      ))
+    }
+    select$trajectories <- c(
+      default_traj,
+      setdiff(select$trajectories, default_traj)
     )
   }
 
