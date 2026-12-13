@@ -62,6 +62,9 @@ export async function build(ctx) {
   // Playwright's click gave up waiting; the time between the two marks is the wait the user has
   const written = await until(page, (s) => s.values.every((v) => v === "ready"), { timeout: ctx.timeouts.read });
   mark("values_ready", written.t);
+  // CNX_STOP_AT=values_ready: only the time to "can configure" is wanted (GB-06 takes it three times on 1m),
+  // so the Builder is stopped here and nothing is built
+  if (process.env.CNX_STOP_AT === "values_ready") return;
 
   const before = written.s.ended;
   await click("Build", () => page.locator(".bld-build").click());
