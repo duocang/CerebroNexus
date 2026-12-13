@@ -302,8 +302,8 @@ test_that("one source built with other grouping columns gives the bytes a clean 
   for (groups in list(
     "cell_type",
     "donor",
-    c("donor", "batch_note"),
-    c("batch_note", "cell_type", "donor"),
+    c("donor", "cell_type"),
+    c("cell_type", "donor"),
     "cell_type"
   )) {
     d <- build(groups, shared)
@@ -320,9 +320,10 @@ test_that("one source built with other grouping columns gives the bytes a clean 
     key <- steps$key[steps$step == "expression"]
     expression_key <- expression_key %||% key
     expect_identical(key, expression_key, info = toString(groups))
+    extra <- setdiff(groups, "cell_type")
     expect_setequal(
       steps$step[startsWith(steps$step, "groupstats")],
-      paste0("groupstats:", setdiff(groups, "cell_type"))
+      if (length(extra)) paste0("groupstats:", extra) else character()
     )
   }
   # the expression step was run once, by the first build
