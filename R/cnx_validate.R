@@ -393,7 +393,8 @@ cnx_full_checks <- function(dir, manifest, acc) {
       length_ok(s[["xy"]], xy[, 1], length(rows), "the positions")
     }
     for (pic in s[["images"]]) {
-      if (!identical(pic[["kind"]], "rgb")) {
+      if (identical(pic[["kind"]], "tiled")) {
+        cnx_full_tiled(dir, pic, acc, read)
         next
       }
       for (lv in pic[["levels"]]) {

@@ -203,3 +203,109 @@ cnx_tile_index_problems <- function(index, img) {
   }
   out
 }
+
+# The picture a `tiled` image's files describe, or NULL for a source that has
+# no file to read (a url or a link) or a format this check does not read yet.
+# `error` is the message of a file that cannot be read.
+cnx_tiled_file_image <- function(dir, img) {
+  src <- img[["source"]]
+  res <- src[["res"]]
+  if (is.null(res) || !(src[["format"]] %in% c("ome-tiff", "tiff", "qptiff"))) {
+    return(NULL)
+  }
+  f <- file.path(dir, res[["path"]])
+  if (!file.exists(f)) {
+    return(NULL)
+  }
+  tryCatch(
+    img_tiff_open(f),
+    error = function(e) list(error = conditionMessage(e))
+  )
+}
+
+# What the files of a `tiled` picture say that the manifest says differently.
+cnx_tiled_file_differences <- function(img, file) {
+  out <- character()
+  same <- function(what, in_manifest, in_file) {
+    if (!isTRUE(all.equal(in_manifest, in_file, check.attributes = FALSE))) {
+      out <<- c(
+        out,
+        sprintf(
+          "%s is %s in the manifest, %s in the file",
+          what,
+          paste(format(in_manifest), collapse = " "),
+          paste(format(in_file), collapse = " ")
+        )
+      )
+    }
+  }
+  same("width", img[["width"]], file$width)
+  same("height", img[["height"]], file$height)
+  same("dtype", img[["dtype"]], file$dtype)
+  same("samples per pixel", img[["samples"]], file$samples)
+  same("byte order", img[["byte_order"]], file$byte_order)
+  same("number of channels", length(img[["channels"]]), length(file$channels))
+  same("number of z planes", img[["size_z"]], file$size_z)
+  same("number of time points", img[["size_t"]], file$size_t)
+  same("number of levels", length(img[["levels"]]), length(file$levels))
+  for (i in seq_len(min(length(img[["levels"]]), length(file$levels)))) {
+    a <- img[["levels"]][[i]]
+    b <- file$levels[[i]]
+    for (field in c("width", "height", "tile_w", "tile_h", "compression")) {
+      same(sprintf("level %d %s", i - 1L, field), a[[field]], b[[field]])
+    }
+  }
+  out
+}
+
+# The full-level check of one `tiled` picture: its files are TIFF files that
+# say what the manifest says, and its tile index lists the tiles those files
+# hold. Problems are added to `acc` as `image` (the files) and `index`. `read`
+# reads a resource of the dataset.
+cnx_full_tiled <- function(dir, img, acc, read) {
+  file <- cnx_tiled_file_image(dir, img)
+  if (is.null(file)) {
+    return(invisible(NULL))
+  }
+  path <- img[["source"]][["res"]][["path"]]
+  if (!is.null(file$error)) {
+    acc$add(path, "image", sprintf("%s cannot be read: %s", path, file$error))
+    return(invisible(NULL))
+  }
+  on.exit(file$close(), add = TRUE)
+  for (message in cnx_tiled_file_differences(img, file)) {
+    acc$add(path, "image", sprintf("%s: %s", path, message))
+  }
+  index <- img[["index"]]
+  if (is.null(index)) {
+    return(invisible(NULL))
+  }
+  stored <- read(index, "index")
+  if (is.null(stored)) {
+    return(invisible(NULL))
+  }
+  made <- tryCatch(
+    img_tiff_index_parts(file),
+    error = function(e) NULL
+  )
+  if (is.null(made)) {
+    return(invisible(NULL))
+  }
+  for (name in CNX_TILE_INDEX_PARTS$name) {
+    if (
+      !isTRUE(all.equal(as.numeric(stored[[name]]), as.numeric(made[[name]])))
+    ) {
+      acc$add(
+        index[["path"]],
+        "index",
+        sprintf(
+          "%s: %s does not list the tiles %s holds",
+          index[["path"]],
+          name,
+          path
+        )
+      )
+    }
+  }
+  invisible(NULL)
+}

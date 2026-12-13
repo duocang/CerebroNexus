@@ -609,3 +609,138 @@ test_that("describing a tree measures its files, sorted, and refuses what cannot
     expect_false(cnx_tree_member_ok(bad), info = bad)
   }
 })
+
+# A copy of the test data set whose first section has a real tiled picture: the
+# TIFF file written by write_test_tiff(), described and indexed the way the
+# writer does it.
+td_real_dataset <- function(index = TRUE, envir = parent.frame()) {
+  path <- td_dataset("ome-tiff", envir = envir)
+  file <- file.path(path, "spatial/000/img/001/src/a.ome.tif")
+  write_test_tiff(
+    file,
+    tiff_test_planes(64L, 48L, 2L),
+    levels = 2L,
+    names = c("DAPI", "CD3"),
+    colors = c("65535", "16711935"),
+    compression = "deflate"
+  )
+  image <- img_tiff_open(file)
+  withr::defer(image$close(), envir = envir)
+  res <- cnx_describe_file(path, "spatial/000/img/001/src/a.ome.tif", "tiff")
+  entry <- NULL
+  if (index) {
+    parts <- img_tiff_index_parts(image)
+    entry <- cnx_write_packed(
+      path,
+      "spatial/000/img/001/tiles.bin",
+      list(
+        offsets = list(dtype = "f64", x = parts$offsets),
+        counts = list(dtype = "u32", x = parts$counts),
+        dirs = list(dtype = "u32", x = parts$dirs),
+        tables = list(dtype = "u8", x = as.integer(parts$tables))
+      )
+    )
+  }
+  td_with_image(path, function(img) {
+    img$source$res <- res
+    img$width <- image$width
+    img$height <- image$height
+    img$dtype <- image$dtype
+    img$byte_order <- image$byte_order
+    img$channels <- lapply(image$channels, function(ch) {
+      td_channel(ch$name, ch$color)
+    })
+    img$levels <- lapply(image$levels, function(lv) {
+      list(
+        width = lv$width,
+        height = lv$height,
+        tile_w = lv$tile_w,
+        tile_h = lv$tile_h,
+        compression = lv$compression,
+        predictor = lv$predictor,
+        photometric = lv$photometric,
+        strips = lv$strips,
+        strip_h = lv$strip_h
+      )
+    })
+    img$physical_size <- list(
+      x = image$physical_size$x,
+      y = image$physical_size$y,
+      z = image$physical_size$z,
+      unit = image$physical_size$unit
+    )
+    img["index"] <- list(entry)
+    img
+  })
+  path
+}
+
+test_that("a real TIFF picture with its tile index passes the full level", {
+  path <- td_real_dataset()
+  v <- validateCerebro(path, level = "full")
+  expect_true(v$ok, info = paste(v$problems$message, collapse = "; "))
+})
+
+test_that("the full level compares the manifest with the headers of the TIFF", {
+  path <- td_real_dataset()
+  td_with_image(path, function(img) {
+    img$width <- 100
+    img$levels[[1]]$width <- 100
+    img$dtype <- "u8"
+    img
+  })
+  v <- validateCerebro(path, level = "full")
+  messages <- v$problems$message[v$problems$check == "image"]
+  expect_true(any(grepl(
+    "width is 100 in the manifest, 64 in the file",
+    messages
+  )))
+  expect_true(any(grepl(
+    "dtype is u8 in the manifest, u16 in the file",
+    messages
+  )))
+  expect_true(any(grepl("level 0 width", messages)))
+})
+
+test_that("the full level reports a tile index that does not list the tiles of the TIFF", {
+  path <- td_real_dataset()
+  m <- td_manifest(path)
+  index <- td_image(m)$index
+  tiles <- file.path(path, index$path)
+  parts <- cnx_read_packed(tiles, index$parts)
+  parts$offsets[[1L]] <- parts$offsets[[1L]] + 1
+  entry <- cnx_write_packed(
+    path,
+    index$path,
+    list(
+      offsets = list(dtype = "f64", x = parts$offsets),
+      counts = list(dtype = "u32", x = parts$counts),
+      dirs = list(dtype = "u32", x = parts$dirs),
+      tables = list(dtype = "u8", x = as.integer(parts$tables))
+    )
+  )
+  td_with_image(path, function(img) {
+    img$index <- entry
+    img
+  })
+  v <- validateCerebro(path, level = "full")
+  expect_true(has_problem(v, index$path, "index"))
+  expect_match(messages(v, "index"), "offsets does not list the tiles")
+})
+
+test_that("a TIFF picture that is not a TIFF is an image problem at the full level", {
+  path <- td_real_dataset(index = FALSE)
+  file <- file.path(path, "spatial/000/img/001/src/a.ome.tif")
+  writeBin(charToRaw("this is text, not a picture"), file)
+  td_with_image(path, function(img) {
+    img$source$res <- cnx_describe_file(
+      path,
+      "spatial/000/img/001/src/a.ome.tif",
+      "tiff"
+    )
+    img
+  })
+  v <- validateCerebro(path, level = "full")
+  expect_true(has_problem(v, "spatial/000/img/001/src/a.ome.tif", "image"))
+  expect_match(messages(v, "image"), "not a TIFF")
+})
