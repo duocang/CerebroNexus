@@ -30,9 +30,11 @@ export function CellCardView({ session, frame }: { session: Pick<ProjectionSessi
         ))}
         {pinned && (
           <div class="cnx-cellcard-actions">
-            <button type="button" onClick={() => void session.card.openDetails()}>
-              Details
-            </button>
+            {session.card.hasRecord && (
+              <button type="button" onClick={() => void session.card.openDetails()}>
+                Details
+              </button>
+            )}
             <button type="button" onClick={() => session.card.close()}>
               Close
             </button>

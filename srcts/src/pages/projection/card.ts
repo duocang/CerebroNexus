@@ -39,17 +39,24 @@ export interface CardSource {
   reader?: ColumnReader;
   /** What the card tells of a cell instead of the colour column's value (a page whose points have values of their own). */
   summary?(row: number): Promise<Array<[string, string]>> | Array<[string, string]>;
+  /** The title of the card, instead of the cell's name; `null` for the name. */
+  title?(row: number): string | null;
+  /** The card has a record of the cell to open (default yes). */
+  details?: boolean;
   /** Rows only the record of the cell has, besides the metadata columns: the size of the clone of the cell, say. */
   record?(row: number): Array<[string, string]>;
 }
 
 export class CellCard {
   readonly view = signal<CardView>(NONE);
+  /** The card has a record of the cell to open. */
+  readonly hasRecord: boolean;
   private readonly reader: ColumnReader;
   private latest = 0;
 
   constructor(private readonly src: CardSource) {
     this.reader = src.reader ?? new ColumnReader(src.dataset, src.manifest);
+    this.hasRecord = src.details !== false;
   }
 
   /** The value of a metadata column for a row, as text. */
@@ -90,7 +97,7 @@ export class CellCard {
     const now = this.view.value;
     if (ticket !== this.latest || now.row !== row || now.stage === "none") return;
     const base: Array<[string, string]> = Array.isArray(value) ? value : column === null || value === null ? [] : [[column, value]];
-    this.view.value = { ...now, title: names[row] ?? String(row), summary: [...base, ...(this.src.extra?.(row) ?? [])] };
+    this.view.value = { ...now, title: this.src.title?.(row) ?? names[row] ?? String(row), summary: [...base, ...(this.src.extra?.(row) ?? [])] };
   }
 
   /** Closes the card; the selection is not the card's to change. */

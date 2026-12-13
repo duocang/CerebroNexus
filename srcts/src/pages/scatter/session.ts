@@ -137,6 +137,8 @@ export abstract class ScatterSession {
       axes: () => this.axisNames(),
       summary: (row) => this.cardSummary(row),
       record: (row) => this.cardExtra(row),
+      title: (row) => this.cardTitle(row),
+      details: this.cardDetails(),
     });
   }
 
@@ -146,6 +148,21 @@ export abstract class ScatterSession {
   protected async cardSummary(row: number): Promise<Array<[string, string]>> {
     const column = this.colorColumn();
     return column === null ? [] : [[column, await this.reader.value(column, row)]];
+  }
+
+  /** The title of the card of a point: the cell's name, unless the page says what a point is. */
+  protected cardTitle(_row: number): string | null {
+    return null;
+  }
+
+  /** Whether the card has the record of the cell (a point that stands for several cells has none). */
+  protected cardDetails(): boolean {
+    return true;
+  }
+
+  /** What is counted in the selection bar. */
+  selectionNoun(): string {
+    return "cells";
   }
 
   /** Lines the record of a cell has besides the metadata. */
@@ -245,7 +262,7 @@ export abstract class ScatterSession {
   protected upload(set: PointSet): void {
     if (this.added.has(set.key)) return;
     this.added.add(set.key);
-    this.renderer.addSpace(set.key, { xy: set.xy, rank: set.rank, bounds: set.bounds, yDown: set.yDown });
+    this.renderer.addSpace(set.key, { xy: set.xy, rank: set.rank, bounds: set.bounds, yDown: set.yDown, ...(set.sizes === undefined ? {} : { sizes: set.sizes }) });
     this.picker?.setSpace({ id: set.key, xy: set.xy, z: null, rows: set.rows, total: this.n, bounds: set.bounds, yDown: set.yDown });
     this.uploads.push(set.key);
   }

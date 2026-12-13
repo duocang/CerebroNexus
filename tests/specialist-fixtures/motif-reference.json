@@ -1,0 +1,272 @@
+{
+  "note": "made-up sequences; counts from sequences only (make-motif.R)",
+  "n_cells": 4000,
+  "chains": {
+    "TRA": {
+      "n_nodes": 240,
+      "n_edges": 0,
+      "n_components": 240,
+      "views": [
+        {
+          "min": 2,
+          "unconnected": false,
+          "nodes": 0,
+          "edges": 0,
+          "motifs": 0
+        },
+        {
+          "min": 2,
+          "unconnected": true,
+          "nodes": 240,
+          "edges": 0,
+          "motifs": 0
+        },
+        {
+          "min": 3,
+          "unconnected": false,
+          "nodes": 0,
+          "edges": 0,
+          "motifs": 0
+        },
+        {
+          "min": 3,
+          "unconnected": true,
+          "nodes": 240,
+          "edges": 0,
+          "motifs": 0
+        },
+        {
+          "min": 4,
+          "unconnected": false,
+          "nodes": 0,
+          "edges": 0,
+          "motifs": 0
+        },
+        {
+          "min": 4,
+          "unconnected": true,
+          "nodes": 240,
+          "edges": 0,
+          "motifs": 0
+        },
+        {
+          "min": 5,
+          "unconnected": false,
+          "nodes": 0,
+          "edges": 0,
+          "motifs": 0
+        },
+        {
+          "min": 5,
+          "unconnected": true,
+          "nodes": 240,
+          "edges": 0,
+          "motifs": 0
+        },
+        {
+          "min": 6,
+          "unconnected": false,
+          "nodes": 0,
+          "edges": 0,
+          "motifs": 0
+        },
+        {
+          "min": 6,
+          "unconnected": true,
+          "nodes": 240,
+          "edges": 0,
+          "motifs": 0
+        },
+        {
+          "min": 7,
+          "unconnected": false,
+          "nodes": 0,
+          "edges": 0,
+          "motifs": 0
+        },
+        {
+          "min": 7,
+          "unconnected": true,
+          "nodes": 240,
+          "edges": 0,
+          "motifs": 0
+        },
+        {
+          "min": 8,
+          "unconnected": false,
+          "nodes": 0,
+          "edges": 0,
+          "motifs": 0
+        },
+        {
+          "min": 8,
+          "unconnected": true,
+          "nodes": 240,
+          "edges": 0,
+          "motifs": 0
+        },
+        {
+          "min": 9,
+          "unconnected": false,
+          "nodes": 0,
+          "edges": 0,
+          "motifs": 0
+        },
+        {
+          "min": 9,
+          "unconnected": true,
+          "nodes": 240,
+          "edges": 0,
+          "motifs": 0
+        },
+        {
+          "min": 10,
+          "unconnected": false,
+          "nodes": 0,
+          "edges": 0,
+          "motifs": 0
+        },
+        {
+          "min": 10,
+          "unconnected": true,
+          "nodes": 240,
+          "edges": 0,
+          "motifs": 0
+        }
+      ]
+    },
+    "TRB": {
+      "n_nodes": 1369,
+      "n_edges": 714,
+      "n_components": 819,
+      "views": [
+        {
+          "min": 2,
+          "unconnected": false,
+          "nodes": 671,
+          "edges": 714,
+          "motifs": 121
+        },
+        {
+          "min": 2,
+          "unconnected": true,
+          "nodes": 1369,
+          "edges": 714,
+          "motifs": 121
+        },
+        {
+          "min": 3,
+          "unconnected": false,
+          "nodes": 589,
+          "edges": 673,
+          "motifs": 80
+        },
+        {
+          "min": 3,
+          "unconnected": true,
+          "nodes": 1287,
+          "edges": 673,
+          "motifs": 80
+        },
+        {
+          "min": 4,
+          "unconnected": false,
+          "nodes": 514,
+          "edges": 620,
+          "motifs": 55
+        },
+        {
+          "min": 4,
+          "unconnected": true,
+          "nodes": 1212,
+          "edges": 620,
+          "motifs": 55
+        },
+        {
+          "min": 5,
+          "unconnected": false,
+          "nodes": 454,
+          "edges": 567,
+          "motifs": 40
+        },
+        {
+          "min": 5,
+          "unconnected": true,
+          "nodes": 1152,
+          "edges": 567,
+          "motifs": 40
+        },
+        {
+          "min": 6,
+          "unconnected": false,
+          "nodes": 404,
+          "edges": 524,
+          "motifs": 30
+        },
+        {
+          "min": 6,
+          "unconnected": true,
+          "nodes": 1102,
+          "edges": 524,
+          "motifs": 30
+        },
+        {
+          "min": 7,
+          "unconnected": false,
+          "nodes": 356,
+          "edges": 478,
+          "motifs": 22
+        },
+        {
+          "min": 7,
+          "unconnected": true,
+          "nodes": 1054,
+          "edges": 478,
+          "motifs": 22
+        },
+        {
+          "min": 8,
+          "unconnected": false,
+          "nodes": 356,
+          "edges": 478,
+          "motifs": 22
+        },
+        {
+          "min": 8,
+          "unconnected": true,
+          "nodes": 1054,
+          "edges": 478,
+          "motifs": 22
+        },
+        {
+          "min": 9,
+          "unconnected": false,
+          "nodes": 292,
+          "edges": 414,
+          "motifs": 14
+        },
+        {
+          "min": 9,
+          "unconnected": true,
+          "nodes": 990,
+          "edges": 414,
+          "motifs": 14
+        },
+        {
+          "min": 10,
+          "unconnected": false,
+          "nodes": 292,
+          "edges": 414,
+          "motifs": 14
+        },
+        {
+          "min": 10,
+          "unconnected": true,
+          "nodes": 990,
+          "edges": 414,
+          "motifs": 14
+        }
+      ]
+    }
+  }
+}

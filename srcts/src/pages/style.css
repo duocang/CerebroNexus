@@ -329,9 +329,11 @@ input[type="range"] { accent-color: var(--cnx-color-accent); }
 .cnx-source p { margin: var(--cnx-space-1) 0 0; overflow-wrap: anywhere; }
 
 /* pages with boxes under the picture: Trajectory, Immune repertoire, HLA motifs, Trekker */
-.cnx-trajectory, .cnx-clonal, .cnx-specialist { overflow-y: auto; }
-.cnx-trajectory .cnx-canvas-frame, .cnx-clonal .cnx-canvas-frame, .cnx-specialist .cnx-canvas-frame { flex: none; height: var(--cnx-canvas-specialist); }
-.cnx-trajectory .cnx-controls, .cnx-clonal .cnx-controls, .cnx-specialist .cnx-controls { flex: none; }
+.cnx-trajectory, .cnx-clonal, .cnx-hla, .cnx-specialist { overflow-y: auto; }
+.cnx-trajectory .cnx-canvas-frame, .cnx-clonal .cnx-canvas-frame, .cnx-hla .cnx-canvas-frame, .cnx-specialist .cnx-canvas-frame { flex: none; height: var(--cnx-canvas-specialist); }
+.cnx-trajectory .cnx-controls, .cnx-clonal .cnx-controls, .cnx-hla .cnx-controls, .cnx-specialist .cnx-controls { flex: none; }
+.cnx-subtitle, .cnx-note { margin: 0; color: var(--cnx-color-muted); font-size: var(--cnx-font-size-small); }
+.cnx-readout { align-self: end; color: var(--cnx-color-muted); font-size: var(--cnx-font-size-small); }
 
 /* statistics pages: Groups and the tables of the stats pages */
 .cnx-groups { display: flex; flex-direction: column; gap: var(--cnx-space-3); }

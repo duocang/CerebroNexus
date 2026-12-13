@@ -18,6 +18,8 @@ export interface PointSet {
   yDown: boolean;
   /** The place of each point in a fixed random order (a permutation of 0..n-1). */
   rank: Uint32Array;
+  /** The diameter of every point relative to the panel's size, for a set whose points differ in size (nodes of a network). */
+  sizes?: Float32Array;
 }
 
 /** One panel of the page. */

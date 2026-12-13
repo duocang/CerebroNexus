@@ -64,3 +64,28 @@ ksmooth 在 2 万个细胞以内逐细胞算（R 的做法），超过就先把�
 ### e2e
 
 `tests/e2e/specialist/clonal.e2e.mjs`：CLN-C-01 到 CLN-C-05、CLN-C-07 共 9 个用例；与 Trajectory 一起跑 `npm run e2e:specialist`，20 个用例全部通过。CLN-C-06、CLN-C-08 未覆盖（见 issues-specialist.md 第 2 节）。
+
+## T-03 Motif network
+
+机器与时机同上：**有其它任务同时在跑**（Builder、Expression、ST2）。
+
+### 对数值参考
+
+现有的真实数据里没有 HLA 或 TCR 序列网络，`tests/reference/` 里也没有它的参考。所以参考是另做的：`tests/specialist-fixtures/make-motif.R` 造一份合成 TCR 组库（4,000 个细胞，3 个样本，`cell_type` 三类），用 R 写入器的 `add_hla()` 建网络，同时**不用写入器的函数**（不用 igraph、不用 stringdist）另算一遍：同长度的序列逐字母比较 Hamming 距离 1，用并查集求连通分量，对两条链、最小基序大小 2 到 10、"显示孤立点"开与关共 18 个视图各数出节点、边、基序数，写成 `tests/specialist-fixtures/motif-reference.json`。
+
+| 对法 | 数据 | 结果 |
+|---|---|---|
+| 写入器的清单数字对另算的数 | fixture-motif.cnx | TRA 240 个节点 / 0 条边；TRB 1,369 个节点 / 714 条边 / 819 个连通分量；与参考相等（make-motif.R 里断言） |
+| 页面（vitest）对参考 | 两条链 x 18 个视图，共 36 个 | 每个视图的可见节点数、`lines.segments`（边条数）、基序数与参考相等；默认视图的节点数等于清单的 `n_shown`（TRB 514，默认最小基序 4） |
+| 页面（真 Chrome e2e）对参考 | 同一夹具，TRB，最小基序 2、3、4、6、10 各开关孤立点 | 节点、边、基序数、读数文字 "N motifs, M nodes, K edges" 与参考相等；滑块和开关改变视图期间 `requests` 没有增加（网络由写入器一次建好，页面只选显示哪些） |
+| 页面（vitest）对 tiny 样例 | tiny.cnx（TRB 6 节点 / 3 边 / 3 分量 / 2 基序，默认最小基序 2 显示 5 个） | 相等 |
+
+节点直径：`2 x min(8 x sqrt(n), 40) x 比例`，n <= 25 时面积与细胞数成正比；夹具里最小 16、最大 80（比例 1，探针 `stats().network.diameters`）。
+
+### 耗时
+
+**未测。** 夹具只有 1,369 个节点，没有真实的大网络，页面首次画出、滑块改动的耗时没有量，不给数字。整个 hla.e2e.mjs（9 个用例，含启动 R 服务和浏览器）在 SwiftShader 下约 65 s，包括 30 s 以上的滑块循环，不是预算。
+
+### e2e
+
+`tests/e2e/specialist/hla.e2e.mjs`：HLA-C-01 至 HLA-C-07 共 9 个用例（契约编号是我定的，见 contracts.md "T 组覆盖"）全部通过。

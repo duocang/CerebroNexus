@@ -8,7 +8,7 @@
 |---|---|---|
 | Trajectory | `tests/specialist-fixtures/fixture-trajectory.cnx`（新引擎从 `small_trajectory.h5ad` 建出，120 细胞，6 条轨迹）；`tests/protocol-samples/tiny.cnx`（R 写入器造的，两种受支持方法加一种不受支持的） | 数值参考是旧 Viewer 对同一 `.h5ad` 抓的 |
 | Clonal UMAP | `tests/protocol-samples/tiny.cnx`（R 写入器造的，TCR 120 个细胞、BCR 60 个，四种定义的克隆号不全相同）；大数据只有**合成**的：tcell.cnx 加 17 万个细胞的合成克隆（`catch\rebuild\t\make-tcell-immune.R`） | 现有真实数据里没有能用的 TCR：`large-examples/tcell/builder/tcr.rds` 的 `Cell_Name` 与 h5ad 的细胞名对不上（0 / 168,901），`data-raw` 里的脚本读的 `clone.id` 列这个文件里没有；`ren` 的 TCR/BCR 没试 |
-| Motif network | （T-03 补） | |
+| Motif network | `tests/specialist-fixtures/fixture-motif.cnx`（**合成**的 TCR 序列，4,000 个细胞，R 写入器 `add_hla()` 建网络）加 `motif-reference.json`；`tiny.cnx`（TRA 1 个节点、TRB 6 个节点） | 现有真实数据里没有 HLA/TCR 网络；参考由 `make-motif.R` 不用 igraph/stringdist 另算（见 measure-specialist.md）。没有 HLA 分型数据，HLA 携带者着色只靠清单的 `typing` 字段，没有夹具覆盖 |
 | Trekker | （T-04 补） | |
 
 没有大规模轨迹数据，所以大数据下的页面耗时、内存没有量。
@@ -36,3 +36,14 @@
 6. **页面没有只在有 GPU 时才画的"所有面板"。** 没有图形硬件时分屏只画前 2 个面板，并写明"No graphics hardware: showing 2 of N panels"；设置里的 "Show all panels, even without graphics hardware" 打开后全画（PRJ-118 的规则）。测试用的 Chrome 是 SwiftShader（软件渲染），所以 e2e 里要勾选这一项才看得到 k + 2 个面板。
 7. **选项卡只有 Clonal UMAP。** `Abundance`、`Diversity` 等统计选项卡归 ST-07 至 ST-09；页面按 `defaults.immune_tabs` 过滤，当前只注册了 "Clonal UMAP"，别的名字会被忽略（登记表在 `srcts/src/pages/clonal/immunepage.tsx` 的 `TABS`，别的页面往里加）。
 8. **共享层的两处修正（与 Trajectory 共用）：** (a) 图例没有"没有细胞的等级"那一行，点图例行的下标因此和着色的等级下标错位（Clonal UMAP 的 tiny 样例里首次出现：点 "Medium" 隐藏的是 "Single"）；改成图例行记着它对应的等级下标。(b) 画布没有给被撤掉的面板清空它占过的位置，从一个面板换成拆分的多个面板后，旧画面留在没有新面板的格子里；`removePanel` 与面板换了位置的 `setPanel` 现在先清空旧矩形（`srcts/src/render/renderer.ts`）。这条改动在渲染器里，所有页都受影响；改后重跑了 Projection 的 e2e（21 个用例）和 Spatial 的 e2e（7 个用例），全部通过，`npm run all`（501 个单元测试）也通过。
+
+## 3. Motif network（HLA & TCR motifs 页的第一个选项卡）
+
+1. **只有 Motif Network 一个选项卡。** 页面有 `[data-subtitle=hla]` 的固定副标题和选项卡注册表（`hla/hlapage.tsx` 的 `TABS`），Network data、Associations、Data & QC 归 ST-10 至 ST-12（别的分支在做），可以直接往注册表里加。
+2. **没有的功能：** 按 V 基因拆分、范围 allele/pair、队列筛选、HLA 携带者着色（需要清单里的分型，当前页面只列基序、来源样本、MHC 类别和清单里声明的分组列）、信息/分享/下载按钮。
+3. **颜色的取舍。** "Motif cluster"按节点表的 `motif_group` 着色，基序编号是任意的，所以基序多于 12 个时图例 Auto 模式隐藏并写明原因（Always show / Hide 可改）；一个节点的分组列取值不止一个时显示 "Mixed"（颜色 `#8a8f98`）；孤立点 `#b8bcc4`；来源样本里多个样本共有的是黑色 "Shared"。
+4. **默认视图的最小基序大小按链取清单里的 `default_min_nodes`**（TRA 2、TRB 4、其它 6，沿用旧 R 的规则），不是全局 2。
+5. **节点太密时边几乎看不见。** 节点直径按规格 `2 x min(8 x sqrt(n), 40)` 像素，夹具（514 个节点，最大的代表 40 个细胞）在 560 px 高的画布上互相盖住，边被盖在点下面。可以在设置里把 "Node size" 调到 0.3，或缩放；没有为密集网络自动缩小节点，因为规格没写，改了会和旧 Viewer 不同。
+6. **节点上限 5,000。** 超过就不画并写明规定的提示；这条只有 vitest 用合成数字覆盖，没有 5,000 个节点以上的真实网络。
+7. **"1 nodes selected" 语法：** 选了一个节点时选区条写 "1 nodes selected"（沿用共享层的名词，没做单复数）。选区的细胞是各节点代表的全部细胞（`take()` 展开），所以 `selection.n` 是细胞数，`stats().network.selectedNodes` 才是节点数。
+8. **共享层与渲染器的新增：** `SpaceInput.sizes`（每点直径乘数，着色器变体 `SIZED`）和 `OverlayLayer.lines.below`（线画在点下面）；这两项有像素测试（render.test.ts），Trajectory 与 Clonal UMAP 不用，不受影响。

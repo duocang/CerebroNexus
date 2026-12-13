@@ -256,7 +256,7 @@ export function ScatterStage({ session, canvas, frame, failure, bridge, tools, o
           </p>
           {selection !== null && (
             <div class="cnx-selection-bar">
-              <span>{session.selected.value.toLocaleString("en-US")} cells selected</span>
+              <span>{session.selected.value.toLocaleString("en-US")} {session.selectionNoun()} selected</span>
               {table && (
                 <button type="button" aria-pressed={session.table.open.value} onClick={() => (session.table.open.value ? session.table.hide() : void session.table.show())}>
                   Table
