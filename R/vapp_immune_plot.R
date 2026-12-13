@@ -102,7 +102,7 @@ vapp_immune_abundance_plot <- function(
       fig,
       type = "scatter",
       mode = if (scale) "lines" else "lines+markers",
-      marker = list(size = 5, color = colors[[k]]),
+      marker = if (scale) NULL else list(size = 5, color = colors[[k]]),
       x = x,
       y = y,
       name = units[[k]],

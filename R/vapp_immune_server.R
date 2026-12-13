@@ -35,18 +35,17 @@ vapp_immune_server <- function(id, dataset, selection, palette) {
     }
     fingerprint <- shiny::reactive(open_ds()$fingerprint)
     info <- shiny::reactive(vapp_immune_info(open_ds()))
-    all_rows <- shiny::reactive({
-      ds <- open_ds()
-      if (!info()$available) NULL else vapp_immune_rows(ds)
-    })
-    has_repertoire <- shiny::reactive(!is.null(all_rows()))
+    has_repertoire <- shiny::reactive(info()$available)
+    # the stacked rows come from a worker process when this process has not
+    # got them (ST-16); the controls do not wait for them
+    loader <- vapp_immune_loader(
+      open_ds,
+      shiny::reactive(has_repertoire())
+    )
+    all_rows <- loader$rows
 
     # --- the choices follow the data set
-    receptor_choices <- shiny::reactive({
-      rows <- all_rows()
-      shiny::req(rows)
-      intersect(names(info()$receptors), unique(rows$receptor))
-    })
+    receptor_choices <- shiny::reactive(names(info()$receptors))
     shiny::observeEvent(receptor_choices(), {
       choices <- receptor_choices()
       shiny::updateSelectInput(
@@ -220,6 +219,10 @@ vapp_immune_server <- function(id, dataset, selection, palette) {
     output$message <- shiny::renderText({
       if (!has_repertoire()) {
         "This data set has no immune repertoire."
+      } else if (nzchar(loader$failed())) {
+        loader$failed()
+      } else if (loader$reading()) {
+        "Reading the immune repertoire..."
       } else {
         ""
       }
@@ -236,7 +239,7 @@ vapp_immune_server <- function(id, dataset, selection, palette) {
     output$figure_host <- shiny::renderUI(
       plotly::plotlyOutput(ns("figure"), height = "520px")
     )
-    output$figure <- plotly::renderPlotly(view()$figure)
+    output$figure <- plotly::renderPlotly(vapp_immune_figure(view()$figure))
     invisible(NULL)
   })
 }

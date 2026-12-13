@@ -16,11 +16,7 @@ vapp_immune_rows <- function(ds) {
   }
   x <- vapp_immune_read(ds)
   if (!is.null(x)) {
-    kept <- utils::tail(names(vapp_immune_store$rows), VAPP_IMMUNE_KEEP - 1L)
-    vapp_immune_store$rows <- c(
-      vapp_immune_store$rows[kept],
-      stats::setNames(list(x), fingerprint)
-    )
+    vapp_immune_keep(fingerprint, x)
   }
   x
 }
