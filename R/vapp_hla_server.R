@@ -273,8 +273,11 @@ vapp_hla_server <- function(
         shiny::req(associations(), has_typing())
         vapp_hla_segments(loader$rows(), shiny::req(chain()))
       }),
+      # a cached value has dependencies only in its key: the rows that arrive
+      # later must be in it, or the tables stay as they were drawn, empty
       fingerprint(),
-      chain()
+      chain(),
+      loader$ready()
     )
     overlap <- shiny::reactive({
       shiny::req(has_typing())

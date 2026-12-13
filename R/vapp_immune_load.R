@@ -67,8 +67,9 @@ vapp_immune_figure <- function(figure) {
 # The loader of one module. `open_ds` gives the data set, `needed` says whether
 # the page wants the rows now (a page that is not open, or a tab that does not
 # count from them, does not ask). Returns `rows` (the rows once they are there;
-# the reactive waits until then), `reading` (TRUE while they are being read) and
-# `failed` (the sentence that says why they could not be).
+# the reactive waits until then), `reading` (TRUE while they are being read),
+# `failed` (the sentence that says why they could not be) and `ready` (the
+# fingerprint of the data set whose rows are there, "" before any).
 vapp_immune_loader <- function(open_ds, needed) {
   ready <- shiny::reactiveVal("")
   failed <- shiny::reactiveVal("")
@@ -117,5 +118,5 @@ vapp_immune_loader <- function(open_ds, needed) {
       !identical(ready(), ds$fingerprint) &&
       !nzchar(failed())
   })
-  list(rows = rows, reading = reading, failed = failed)
+  list(rows = rows, reading = reading, failed = failed, ready = ready)
 }
