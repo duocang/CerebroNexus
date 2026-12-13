@@ -19,6 +19,7 @@ import type { Camera, Filter, Selection, ViewState } from "@cnx/state";
 import { CellCard } from "../projection/card";
 import { ColumnReader } from "../projection/columnreader";
 import { filterColumns } from "../projection/data";
+import { onlyOnSpace, trajectoryCard } from "../projection/trajectoryspace";
 import type { FilterColumn, GroupData, SpaceData } from "../projection/data";
 import type { PickerPort, Tool } from "../projection/session";
 import { SelectionTable } from "../projection/table";
@@ -92,7 +93,7 @@ export class CellTools {
         return sp.z === null ? [sp.xy[row * 2] as number, sp.xy[row * 2 + 1] as number] : [sp.xy[row * 2] as number, sp.xy[row * 2 + 1] as number, sp.z[row] as number];
       },
       axes: () => src.space()?.data.axes ?? [],
-      extra: (row) => src.extra.card(row),
+      extra: (row) => [...trajectoryCard(src.space()?.data, row), ...src.extra.card(row)],
     });
   }
 
@@ -162,9 +163,11 @@ export class CellTools {
   apply(what: "mask" | "selection" = "mask"): void {
     const s = this.state.value;
     const pct = s.appearance.pct;
-    this.mask = s.filters.length === 0 && pct === 100 ? null : computeMask(this.n, {}, s.filters, { pct }, this.columns(), this.src.rank);
-    this.shown.value = this.mask === null ? this.n : countShown(this.mask);
     const at = this.src.space();
+    // a trajectory has only some of the cells: the others are not drawn, so they are in the mask as hidden
+    const some = at?.data.trajectory !== undefined;
+    this.mask = s.filters.length === 0 && pct === 100 && !some ? null : onlyOnSpace(computeMask(this.n, {}, s.filters, { pct }, this.columns(), this.src.rank), at?.data);
+    this.shown.value = this.mask === null ? this.n : countShown(this.mask);
     if (at !== null) {
       const flags = new Uint8Array(this.n);
       if (this.mask !== null) for (let i = 0; i < this.n; i++) if (this.mask[i] === 0) flags[i] = FLAG_HIDDEN;

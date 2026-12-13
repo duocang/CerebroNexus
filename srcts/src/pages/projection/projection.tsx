@@ -20,6 +20,7 @@ import { CompositionCard, Drawer, Legend, PageHeader, PaneBar, readTokens, Secti
 import type { PaneTool } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { ProjectionSession } from "./session";
+import { spaceOptions } from "./trajectoryspace";
 import type { Tool } from "./session";
 import { COLUMN_CHOICES } from "./split";
 
@@ -292,7 +293,7 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
             <Select
               label="Projection"
               value={split !== null ? split.projection.value : panel.space.id}
-              options={(split ?? session).projections.map((p) => ({ value: p.id, label: p.name }))}
+              options={split !== null ? split.projections.map((p) => ({ value: p.id, label: p.name })) : spaceOptions(session.choices, false)}
               onChange={(id) => void (split ?? session).setProjection(id)}
             />
             <Select label="Colour by" value={colour} options={session.groups.map((g) => ({ value: g, label: g }))} onChange={(g) => void (split ?? session).setColumn(g)} />

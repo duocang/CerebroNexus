@@ -28,8 +28,20 @@ export interface ExportLabel {
   size: number;
 }
 
+/** What a panel is called, written at its top left, and the colour scale of its values (the Gene expression page's panels). */
+export interface ExportKey {
+  /** Where the panel is in the picture, in CSS pixels. */
+  x: number;
+  y: number;
+  label: string;
+  /** The ends of the scale as they are written, and the colours between them; `null` for a panel with no scale. */
+  scale: { min: string; max: string; ramp: readonly string[] } | null;
+}
+
 export interface ExportSpec {
   legend: ExportLegend | null;
+  /** The name and the colour scale of every panel. */
+  keys?: ReadonlyArray<ExportKey>;
   /** Names written over the points (the group names of the Spatial page). */
   labels?: ReadonlyArray<ExportLabel>;
   /** A line at the bottom left: what the axes are and the extent of the data. */
@@ -47,6 +59,8 @@ const PAD = 8;
 const SMALL = 12;
 const GAP = 6;
 const DIM = 0.35;
+const BAR_WIDTH = 80;
+const BAR_HEIGHT = 8;
 
 const defaultMake: MakeCanvas = (w, h) => {
   const c = document.createElement("canvas");
@@ -142,6 +156,28 @@ export function composeImage(source: HTMLCanvasElement | OffscreenCanvas, spec: 
       g.textAlign = "left";
       g.fillText(`… ${more.toLocaleString("en-US")} more`, x0 + PAD * s, y0 + head + shown.length * row + row / 2);
     }
+  }
+  for (const k of spec.keys ?? []) {
+    const x = (k.x + PAD) * s;
+    const y = (k.y + PAD) * s + (SMALL * 0.75 * s);
+    g.textAlign = "left";
+    g.font = font(SMALL, true);
+    g.fillStyle = spec.style.text;
+    g.fillText(k.label, x, y);
+    if (k.scale === null) continue;
+    let at = x + g.measureText(k.label).width + GAP * 2 * s;
+    g.font = font(SMALL);
+    g.fillStyle = spec.style.muted;
+    g.fillText(k.scale.min, at, y);
+    at += g.measureText(k.scale.min).width + GAP * s;
+    const bar = BAR_WIDTH * s;
+    const gradient = g.createLinearGradient(at, 0, at + bar, 0);
+    k.scale.ramp.forEach((c, i, all) => gradient.addColorStop(all.length === 1 ? 0 : i / (all.length - 1), c));
+    g.fillStyle = gradient;
+    g.fillRect(at, y - (BAR_HEIGHT * s) / 2, bar, BAR_HEIGHT * s);
+    at += bar + GAP * s;
+    g.fillStyle = spec.style.muted;
+    g.fillText(k.scale.max, at, y);
   }
   if (spec.note !== null && spec.note !== "") {
     g.font = font(SMALL);

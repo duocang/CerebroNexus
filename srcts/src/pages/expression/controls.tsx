@@ -4,6 +4,7 @@
 // layout fell back.
 import type { VNode } from "preact";
 import { Select } from "@cnx/ui";
+import { spaceOptions } from "../projection/trajectoryspace";
 import { GeneSelector } from "./geneselector";
 import { RGB_NOTE } from "./info";
 import { PreviewCard } from "./summaryview";
@@ -27,7 +28,7 @@ export function ExpressionToolbar({ session: s }: { session: ExpressionSession }
   return (
     <>
       <div class="cnx-controls cnx-expression-toolbar">
-        <Select label="Projection" value={s.projection.value} options={s.projections.map((p) => ({ value: p.id, label: p.name }))} onChange={(id) => void s.setProjection(id)} />
+        <Select label="Projection" value={s.projection.value} options={spaceOptions(s.choices, true)} onChange={(id) => void s.setProjection(id)} />
         <Select label="Display mode" value={mode} options={MODES} onChange={(v) => isMode(v) && void s.setDisplayMode(v)} />
         {mode !== "rgb" && (
           <div class="cnx-gene-box">

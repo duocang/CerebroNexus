@@ -1,6 +1,7 @@
 // A drop-down with one choice. Everything comes in as props; the one change it
 // makes goes out through `onChange`. Keyboard: arrows, Home, End, Enter,
 // Space, Escape, and typing the start of a label.
+import { Fragment } from "preact";
 import { useId, useRef, useState } from "preact/hooks";
 
 export interface Option {
@@ -9,6 +10,8 @@ export interface Option {
   disabled?: boolean;
   /** Small text after the label, e.g. "too many levels". */
   hint?: string;
+  /** The heading the option is listed under; a heading is written where the group begins, so the options of a group are next to each other. */
+  group?: string;
 }
 
 /** The index of the next enabled option from `from` in direction `dir` (+1 or -1), or `from` if there is none. */
@@ -109,21 +112,27 @@ export function Select({ label, options, value, onChange, placeholder = "" }: Se
       {open && (
         <ul role="listbox" id={listId} aria-labelledby={`${uid}-label`} class="cnx-select-list">
           {options.map((o, i) => (
-            <li
-              key={o.value}
-              id={`${uid}-o${i}`}
-              role="option"
-              aria-selected={i === selected}
-              aria-disabled={o.disabled === true}
-              class={i === active ? "cnx-active" : undefined}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                choose(i);
-              }}
-            >
-              {o.label}
-              {o.hint !== undefined && <small> {o.hint}</small>}
-            </li>
+            <Fragment key={o.value}>
+              {o.group !== undefined && o.group !== options[i - 1]?.group && (
+                <li role="presentation" class="cnx-select-group">
+                  {o.group}
+                </li>
+              )}
+              <li
+                id={`${uid}-o${i}`}
+                role="option"
+                aria-selected={i === selected}
+                aria-disabled={o.disabled === true}
+                class={i === active ? "cnx-active" : undefined}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  choose(i);
+                }}
+              >
+                {o.label}
+                {o.hint !== undefined && <small> {o.hint}</small>}
+              </li>
+            </Fragment>
           ))}
         </ul>
       )}

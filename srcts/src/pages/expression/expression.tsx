@@ -7,13 +7,14 @@ import { browserPickWorker, createPicker } from "@cnx/interact";
 import type { Picker } from "@cnx/interact";
 import { createRenderer, RAMPS } from "@cnx/render";
 import type { Renderer } from "@cnx/render";
-import { Box, PageHeader, PaneBar, readTokens, SelectionStatus, SettingsButton, THEME_EVENT } from "@cnx/ui";
+import { Box, PageHeader, PaneBar, readTokens, SelectionStatus, SettingsButton, ShareButton, ShareDialog, THEME_EVENT } from "@cnx/ui";
 import type { PaneTool } from "@cnx/ui";
 import { CellCardView } from "../projection/cardview";
 import type { Tool } from "../projection/session";
 import { TableView } from "../projection/tableview";
 import type { PageProps } from "../shell/shell";
 import { ExpressionToolbar } from "./controls";
+import { downloadExpressionPng } from "./exportpng";
 import { DETAILS_TITLE, DetailsInfo, PAGE_SUBTITLE, PAGE_TITLE, PageInfo } from "./info";
 import { ExpressionSettings } from "./settings";
 import { ExpressionSession, RAMP } from "./session";
@@ -41,6 +42,8 @@ export function ExpressionPage({ shell, dataset, bridge, report }: PageProps): V
   const [failure, setFailure] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [settings, setSettings] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const rendererRef = useRef<Renderer | null>(null);
   const dragRef = useRef<Drag | null>(null);
 
   useEffect(() => {
@@ -54,6 +57,7 @@ export function ExpressionPage({ shell, dataset, bridge, report }: PageProps): V
       setFailure(e instanceof Error ? e.message : String(e));
       return;
     }
+    rendererRef.current = renderer;
     const picker: Picker = createPicker(browserPickWorker() as unknown as Parameters<typeof createPicker>[0]);
     let live = true;
     let made: ExpressionSession | null = null;
@@ -179,6 +183,12 @@ export function ExpressionPage({ shell, dataset, bridge, report }: PageProps): V
   const tools: Tool[] = threeD ? ["rotate", "pan"] : ["lasso", "box", "pan"];
   const rubber = drag?.kind === "box" ? { x: Math.min(drag.points[0] as number, drag.x), y: Math.min(drag.points[1] as number, drag.y), w: Math.abs(drag.x - (drag.points[0] as number)), h: Math.abs(drag.y - (drag.points[1] as number)) } : null;
 
+  const png = (): void => {
+    const el = canvas.current;
+    const r = rendererRef.current;
+    if (s !== null && el !== null && r !== null) void downloadExpressionPng(s, el, () => void r.flush(), window.devicePixelRatio || 1);
+  };
+
   const paneTools: PaneTool[] = [
     ...(threeD
       ? [{ icon: "cube", label: TOOL_LABEL.rotate, pressed: s?.tools.tool.value !== "pan", onClick: () => void (s !== null && (s.tools.tool.value = "rotate")) }]
@@ -191,7 +201,14 @@ export function ExpressionPage({ shell, dataset, bridge, report }: PageProps): V
 
   return (
     <section class="cnx-expression" data-status={s?.status.value ?? "loading"}>
-      <PageHeader title={PAGE_TITLE} subtitle={PAGE_SUBTITLE} info={{ title: "Dimensional reduction", body: <PageInfo /> }} actions={<SettingsButton open={settings} onClick={() => setSettings(true)} />} />
+      <PageHeader title={PAGE_TITLE} subtitle={PAGE_SUBTITLE} info={{ title: "Dimensional reduction", body: <PageInfo /> }} actions={
+          <>
+            {s !== null && <ShareButton onClick={() => setSharing(true)} />}
+            <SettingsButton open={settings} onClick={() => setSettings(true)} />
+          </>
+        }
+      />
+      <ShareDialog open={sharing} onClose={() => setSharing(false)} onPng={png} />
       {s !== null && names !== null && (
         <>
           <ExpressionSettings session={s} open={settings} onClose={() => setSettings(false)} />

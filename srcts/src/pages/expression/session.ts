@@ -16,8 +16,10 @@ import type { Camera, Filter } from "@cnx/state";
 import type { Tokens } from "@cnx/ui";
 import { DEFAULT_TOKENS } from "@cnx/ui";
 import { shownNumber } from "../projection/columnreader";
-import { groupNames, loadSpace } from "../projection/data";
+import { groupNames } from "../projection/data";
 import type { SpaceData } from "../projection/data";
+import { loadAnySpace, spaceChoices } from "../projection/trajectoryspace";
+import type { SpaceChoice } from "../projection/trajectoryspace";
 import type { PickerPort } from "../projection/session";
 import { CellTools } from "./cells";
 import { colorOfRows, probePanelsOf, RAMP, uniqueNames } from "./drawn";
@@ -66,6 +68,8 @@ export class ExpressionSession {
   readonly status = signal<"loading" | "ready" | "error">("loading");
   readonly error = signal<string | null>(null);
   readonly projections: { id: string; name: string; dims: number }[];
+  /** What the Projection drop-down lists: the projections, then the trajectories (FP-13). */
+  readonly choices: SpaceChoice[];
   readonly projection = signal("");
   /** The genes chosen, in the data set's spelling. */
   readonly genes = signal<string[]>([]);
@@ -131,6 +135,7 @@ export class ExpressionSession {
     private readonly picker: PickerPort | null = null,
   ) {
     this.projections = manifest.projections.map((p) => ({ id: p.id, name: p.name, dims: p.dims }));
+    this.choices = spaceChoices(manifest);
     this.rank = randomRank(manifest.n_cells, dataset.fingerprint);
     this.spaceName = manifest.expression[0]?.id ?? "";
     const text = (c: ExprColumn, row: number): string => shownNumber(c.values[row] as number);
@@ -272,7 +277,7 @@ export class ExpressionSession {
     this.projection.value = id;
     this.status.value = "loading";
     try {
-      const space = await loadSpace(this.dataset, this.manifest, id);
+      const space = await loadAnySpace(this.dataset, this.manifest, id);
       if (ticket !== this.ticket || this.disposed) return;
       if (this.space !== null) {
         this.renderer.removeSpace(this.space_key);
@@ -546,7 +551,7 @@ export class ExpressionSession {
     // the order belongs to the space, so the first panel's order is the one used; several panels with different orders draw in the first's
     this.renderer.setOrder(this.space_key, this.rows[0]?.order ?? null);
     for (const r of this.rows) {
-      this.renderer.setPanel(r.id, { space: this.space_key, rect: r.rect, camera, coloring: r.coloring, size: this.pointSize.value, opacity: this.opacity.value, share: this.tools.state.value.appearance.pct / 100, dimUnselected: this.tools.state.value.selection !== null });
+      this.renderer.setPanel(r.id, { space: this.space_key, rect: r.rect, camera, coloring: r.coloring, size: this.pointSize.value, opacity: this.opacity.value, share: this.tools.state.value.appearance.pct / 100, dimUnselected: this.tools.state.value.selection !== null, ...(this.space?.trajectory?.overlay != null ? { overlay: this.space.trajectory.overlay } : {}) });
       this.renderer.invalidate(r.id);
     }
   }
@@ -608,6 +613,11 @@ export class ExpressionSession {
     const sp = this.space;
     if (sp === null) return;
     this.move(sp.z === null ? fitCamera(sp.bounds) : defaultCamera3dFor(sphereOf(sp.xy, sp.z)));
+  }
+
+  /** The projection or trajectory on show, once it is read. */
+  currentSpace(): SpaceData | null {
+    return this.space;
   }
 
   get threeD(): boolean {
