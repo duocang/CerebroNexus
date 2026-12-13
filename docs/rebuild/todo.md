@@ -1330,6 +1330,7 @@
   - 参考：`inst/builder/recommend.R:306`、`inst/builder/profile.R`
   - 产物：列的排除与改名、分组列的选择、主分组、level 的改名和排序、颜色、指标列的角色
   - 验收：这里的每一种修改都只触发 `assemble`（新增分组列另加 `groupstats`）；1,000 列的数据集上面板可用（虚拟滚动）
+  - 备注（B-11 实现者）：level 的排序已做（`meta.level_order`，BI-M15，只改 `assemble` 和 `package` 的键）；level 的改名**没做**，待所有者定（`open-questions.md` Q-013，理由见 `issues-builder.md` B-11）；其余产物已做；1,000 列画 11 行（vitest 与 Chrome e2e）；分析打开时 `main_group`/`groups` 对分析 key 的影响未测。
 
 - [x] **B-12 投影**（S） `18097b0cb` — 保留/排除/默认投影，只触发 assemble；投影改名与三维轴配方里没有、未做（待所有者定）
   - 依赖：GATE-B

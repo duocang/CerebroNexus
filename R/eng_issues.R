@@ -42,6 +42,7 @@ ENG_ISSUE_LEVELS <- c(
   `BI-M05` = "blocking",
   `BI-M06` = "blocking",
   `BI-M07` = "blocking",
+  `BI-M15` = "blocking",
   # projections
   `BI-J04` = "warning",
   `BI-J05` = "warning",
@@ -573,6 +574,23 @@ eng_meta_issues <- function(id, d, eff, manifest) {
     )
   }
 
+  for (col in names(eff$meta$level_order)) {
+    why <- eng_level_order_fault(
+      col,
+      as.character(unlist(eff$meta$level_order[[col]])),
+      manifest$meta[match(col, columns)][[1L]],
+      col %in% excluded
+    )
+    if (!is.null(why)) {
+      add(
+        "BI-M15",
+        "meta.level_order",
+        sprintf("the order of the levels of '%s': %s", col, why[[2L]]),
+        paste0(why[[1L]], ":", col)
+      )
+    }
+  }
+
   lacking <- c(nUMI = is.null(roles$nUMI), nGene = is.null(roles$nGene))
   if (any(lacking)) {
     add(
@@ -612,6 +630,43 @@ eng_meta_issues <- function(id, d, eff, manifest) {
     )
   }
   rows
+}
+
+# What is wrong with the order given for the levels of a column: `NULL`, or
+# the fact and the words. A column that is left out is not looked at (as for
+# its colours).
+eng_level_order_fault <- function(col, wanted, entry, left_out) {
+  if (is.null(entry)) {
+    return(c("absent", "the column is not in the file"))
+  }
+  if (left_out) {
+    return(NULL)
+  }
+  if (!identical(entry$kind, "categorical")) {
+    return(c("not_categorical", "the column is not a category column"))
+  }
+  have <- eng_meta_orderable(entry)
+  if (is.null(have)) {
+    return(c(
+      "too_many",
+      "the column has more levels than can be put in order here"
+    ))
+  }
+  if (setequal(wanted, have)) {
+    return(NULL)
+  }
+  extra <- setdiff(wanted, have)
+  if (length(extra)) {
+    return(c(
+      paste0("unknown:", extra[[1L]]),
+      sprintf("'%s' is not a level of the column", extra[[1L]])
+    ))
+  }
+  lost <- setdiff(have, wanted)
+  c(
+    paste0("missing:", lost[[1L]]),
+    sprintf("the level '%s' is not in the order", lost[[1L]])
+  )
 }
 
 # -- projections ---------------------------------------------------------------

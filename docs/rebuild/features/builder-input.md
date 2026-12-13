@@ -108,6 +108,7 @@
 | BI-M06 | 重命名元数据列 | 新名字（同一数据集内不重名、非空） | 不改 | 唯一、非空 | 清单里的列名；不影响资源路径（规格第 4.1 节：路径不含名字） | `d.meta.rename` |
 | BI-M08 | 选细胞周期列 | 分组候选里列名匹配 `(^|[._ -])(cell[._ -]?cycle|phase)([._ -]|$)`（不区分大小写）的列的子集 | **全选这些候选**（不存在则空） | 只能从候选里选 | 清单 `groups.cell_cycle`（Viewer 的细胞周期图用） | ＊`d.meta.cell_cycle` |
 | BI-M09 | 选调色板 | `dataset`（来自数据集自带颜色，仅在数据集带颜色时提供）、`cerebro`（Viewer 默认色板）、`distinct`（25 色种子色，之后生成拉开距离的颜色，任意多个 level）、`hue`（Seurat/ggplot2 默认色相）、`okabe_ito`（色盲友好，只有 8 色） | 数据集自带颜色 → `dataset`；否则 `cerebro` | 色板 id 必须在列表里 | 各 level 的默认颜色，清单 `meta[].colors` | ＊`d.meta.palette` |
+| BI-M15 | 改一列 level 的顺序 | 该列除缺失值外全部 level 的一个排列（页面上一次把一个 level 前移或后移一位，或回到文件的顺序） | 文件里的顺序（配方里没有这一项） | 必须正好是该列的 level，否则阻塞 BI-M15；缺失值 level 不在里面，固定排最后；不换色（颜色跟 level 名走） | 清单 `meta[].levels`、`counts`、`colors` 的顺序，这一列的编码和分组统计重写 | `d.meta.level_order` |
 | BI-M10 | 改个别 level 的颜色 | 分组 → level → `#RRGGBB` | 不改 | 值必须是合法十六进制颜色（`#RGB` 或 `#RRGGBB` 规范化成大写 `#RRGGBB`），非法值在编辑时就拒绝 | 清单 `defaults` 里"各列颜色的覆盖" | `d.meta.colors` |
 
 **BI-M01 分组候选条件**（`.builder_profile_group_reason`；每个不入选的列要说明原因，原因文本见下）：
@@ -332,6 +333,7 @@
 | BI-M11 | 分组列里有 level 个数 > 100 的列被用户强行选中 | **删除** | — | 候选条件已限制，用户选不出来 |
 | BI-M12 | 元数据列不能写成 CNX（列表列、数据框列） | 说明（自动排除，不是问题） | `unsupported_metadata` | 说明；只有被依赖时才升级成 BI-M05 |
 | BI-M13 | 颜色值不合法 | 阻塞（编辑时拒绝，不会进配方） | `builder_normalize_color_overrides` | 编辑时拒绝 |
+| BI-M15 | 一列 level 的顺序与这一列的 level 对不上（列不在文件里、不是分类列、level 超过 256 个、缺 level 或多出 level） | 阻塞（被排除的列不查） | 无 | 新增（B-11） |
 | BI-M14 | 自带分组颜色不完整或有非法值 | 说明（该分组改用所选色板） | `builder_profile_group_colors` | 说明 |
 
 ### 3.4 投影（J）
