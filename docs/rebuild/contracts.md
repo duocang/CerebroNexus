@@ -254,7 +254,7 @@
 |---|---|---|
 | `recipe.version`、`recipe.json` | 配方版本；当前配方的 JSON（只读副本） | 规格 |
 | `problems[]` | `{code, level: "block"｜"warn", dataset, field, acknowledged}` | 规格 |
-| `datasets[i]` | `{id, name, status, statusHistory[]}`；`status` 取值见规格第 6.11 节末尾的八种；另有 `values`（`pending`、`ready`）、`columns`、`reductions` | 规格 |
+| `datasets[i]` | `{id, name, status, statusHistory[]}`；`status` 取值见规格第 6.11 节末尾的八种；另有 `values`（`pending`、`ready`）、`columns`、`reductions`、`assays`、`detected` | 规格 |
 | `jobs[]` | `{id, step, dataset, state: "queued"｜"running"｜"done"｜"failed"｜"cancelled", cached: bool, progress}` | 规格 |
 | `buildState` | `{enabled: bool, blocking: n, running: bool}` | 补 |
 | `output` | 输出栏的只读摘要和位置 | 补 |

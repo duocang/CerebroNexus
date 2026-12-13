@@ -68,6 +68,20 @@ eng_guess_organism <- function(features) {
   "other"
 }
 
+# `id` when most of the feature names are Ensembl gene identifiers (the same
+# test as the species', more than half), else `name`: how the genes of the
+# matrix are written, which decides which table of mitochondrial and
+# ribosomal genes fits (`expression.nomenclature`). The page shows it as a
+# hint; the recipe holds what the user chose.
+eng_guess_nomenclature <- function(features) {
+  features <- features[!is.na(features) & nzchar(features)]
+  if (length(features) && mean(grepl("^ENS[A-Z]*G[0-9]{6,}", features)) > 0.5) {
+    "id"
+  } else {
+    "name"
+  }
+}
+
 # -- expression ----------------------------------------------------------------
 
 # The assay and layer the `expression` step reads when the recipe names none:
