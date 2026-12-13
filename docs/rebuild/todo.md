@@ -1323,6 +1323,7 @@
   - 依赖：GATE-B
   - 产物：assay 和 layer 的选择（改动会取消并重排 `expression`）；物种的自动识别和手动选择
   - 验收：只有启用了依赖物种的分析时，物种才是必填
+  - 备注（2026-12-13，分支 `rebuild/b-10-12-expression-projection`，细节见 `issues-builder.md` 的 "B-10 表达来源与物种、B-12 投影"）：assay、layer（一条修改带上新 assay 的层）、基因写法、物种已做，e2e 15/15 与 R 测试覆盖验收；没有做按基因名自动设 `nomenclature`
 
 - [ ] **B-11 元数据、分组与颜色**（L）
   - 依赖：GATE-B
@@ -1334,6 +1335,7 @@
   - 依赖：GATE-B
   - 产物：投影的排除、改名、默认投影、三维投影的轴
   - 验收：只触发 `assemble`
+  - 备注（2026-12-13，同上分支）：保留与否、默认投影已做，只有 `assemble` 与 `package` 的键变（`test-bapp-expression.R`），e2e 里任务列表不变；**没做**：投影改名、三维投影的轴（配方和旧 Builder 都没有这两项）、`projections.linked`（清单没有位置），原因和待所有者决定的事见 `issues-builder.md`
 
 - **B-13 空间**（XL，2026-12-13 拆成 B-13a 至 B-13l 共 12 项；本条自己没有勾选框，12 项全部勾选才算完成）
   - 规格：第 4.8、6.5.1、6.6.8、6.11 节；功能清单 `features/builder-input.md` 2.6 的 BI-P01 至 BI-P08、3.5 的 BI-P02、P11 至 P15、P17、BI-X03 的图片部分；`features/images-viv.md` 的 H 组（VIV-701 至 703、707、708 的 PNG/JPEG 部分）；Viewer 一侧的 `features/spatial.md` SPT-019、SPT-021 至 SPT-024
