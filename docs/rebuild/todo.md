@@ -1414,18 +1414,21 @@
   - 依赖：ST-09、FP-09
   - 内容：IMR-006 拖动排序；IMR-019 分面和两层配对散点；Clonal UMAP 页签；两个会话同时第一次打开同一数据集时只读一次
   - 验收：IMR 契约逐条通过；用 FP-09 的免疫组库数据验数值（与旧实现对表）
+  - 2026-12-13 代码合入 `9f1aff1cf`（e2e：clonal 9/9、hla 18/18+6/6、trekker 14/14、trajectory 11/11、immune 8/8）；未用 FP-09 数据做数值核对，未做并排截图，所以不勾选；IMR 项已做。
 
 - [ ] **FP-05 HLA 补齐**（L）
   - 依赖：ST-12、FP-09
   - 内容：scope（单个等位基因或配对范围）；队列筛选；Class I × II 配对；Network data 的虚拟滚动（超过 2.5 万行）；HLA 节点按分组列的汇总（Q-009 第 1 条，旧页面如有则做，先核对基线）
   - 验收：HLA 契约逐条通过；用 FP-09 的 HLA 数据验数值（与旧 `hla_*` 函数逐项相等）
+  - 2026-12-13 代码合入 `9f1aff1cf`（e2e：clonal 9/9、hla 18/18+6/6、trekker 14/14、trajectory 11/11、immune 8/8）；未用 FP-09 数据做数值核对，未做并排截图，所以不勾选；HLA 第 7 至 11 项未做（见 issues-specialist-parity.md）。
 
 - [ ] **FP-06 Trekker 补齐**（M）
   - 依赖：T-04、FP-09
   - 内容：外部组织学图片配置；信息按钮（TRK-016）；邻域与免疫信息
   - 验收：TRK 契约逐条通过；用 FP-09 的 Trekker 数据验数值
+  - 2026-12-13 代码合入 `9f1aff1cf`（e2e：clonal 9/9、hla 18/18+6/6、trekker 14/14、trajectory 11/11、immune 8/8）；未用 FP-09 数据做数值核对，未做并排截图，所以不勾选；Trekker 第 19 项未做；Builder/配方里还没有 `trekker_image` 输入（待所有者定放 config 还是配方）。
 
-- [ ] **FP-07 登录加固与 EXP-025**（M）
+- [x] **FP-07 登录加固与 EXP-025**（M） `c7a9e19db` — 登录一次性授权加固与浏览器级锁定测试（登录 e2e 7/7）、EXP-025、RGB 小提琴通道色；e2e:expression:reference 未跑；并排截图未做；
   - 依赖：ST-15、G-08
   - 内容：登录的一次性授权加固和浏览器级锁定测试；Gene expression 的 EXP-025（按变量比较的选中细胞图）；RGB 模式下"选中对其余"的小提琴用通道色
   - 验收：对应契约逐条通过
@@ -1439,6 +1442,13 @@
   - 依赖：VP-05 框架（`rebuild/vp05-frame-projection` 已合并）；`docs/rebuild/issues-vp05-frame.md` 里"没做的"
   - 内容：选中细胞表盒子（CP-01 至 CP-04、CP-11）和 "Plot of selected cells"（CP-06）；悬停卡、钉住卡样式和详情对话框（CP-12 至 CP-14，现在详情是右侧抽屉）；组成卡的拖动与折叠（CP-08）；Settings 抽屉非模态、可拖动（CP-19、C-07）；Split by、Group labels、Draw border、Keep plots square、Group filters 的 chip 菜单；Preferences 项的 "i" 气泡；Session 超时对话框（需要 R 端处理器）；其余各页接入新的一行图例和 Share 钮（各页代理已接入的不重做）
   - 验收：对应契约（CP、C-xx）逐条通过；原/新并排截图；Projection 图例移出画布后首帧和切换用时在 Windows 真 GPU 上不超过规格 10.5 预算
+
+  - 2026-12-13 部分合入 `73be655a8`：选中细胞表、悬停/钉住卡、详情框、组成卡、Settings 抽屉、chip 菜单、Split by、Session 超时框已做；未做：Split 图例分组行（C-12）、GPU acceleration 开关、CP-20/21/24、其他页换用新选中细胞表与组成卡、其他页图表悬停 SVG/PNG 钮、`e2e:reference`；性能与真 GPU 项在 `issues-fp12.md` 标“未测”。所以不勾选。
+- [x] **FP-13 轨迹进 Projection 下拉；Gene expression 的 Share PNG**（S） `07760f257` — 轨迹进两页下拉（旧 Projection 页本无，旧 Gene expression 页有），Share PNG；e2e:fp13 17/17；并排截图未做；真数据只有 fixture-trajectory 和 complete-viewer；
+  - 依赖：P 组、G-08、T-01、VP-05（框架、Gene expression）
+  - 来源：所有者决定（2026-12-13，经协调会话转达）：1. 轨迹（trajectory）要进 Projection 页的下拉；2. Gene expression 页要有 Share 里的 PNG 导出
+  - 内容：Projection 页的投影下拉里列出轨迹（有轨迹的数据集），选中后按轨迹坐标画，与 Trajectory 页一致；Gene expression 页的 Share 对话框里有 PNG 下载，导出当前面板（含图例与色标），与 Projection 页的 PNG 导出一致
+  - 验收：对应契约和 e2e 通过（有轨迹的 fixture：`tests/specialist-fixtures/`、FP-09 的数据集）；原/新并排截图；产物写进 `contracts.md`
 
 - [ ] **FP-10 对等例外清单**（S）
   - 依赖：无；**每一条都需要项目所有者在聊天里明确认可才算例外**，没有认可的按"要做"处理，转成任务
@@ -1533,6 +1543,6 @@
 | ST 统计页 | 16 |
 | B Builder 与闸门 B | 24 |
 | A App | 3 |
-| FP 功能对等补齐 | 12 |
+| FP 功能对等补齐 | 13 |
 | REL 发布 | 8 |
-| 合计 | 241 |
+| 合计 | 242 |

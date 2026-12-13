@@ -5,7 +5,9 @@ import type { VNode } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { Chart } from "@cnx/charts";
 import type { ChartSpec, ChartStyle } from "@cnx/charts";
-import { Section, Select } from "@cnx/ui";
+import { Select } from "@cnx/ui";
+import { Switch } from "@cnx/ui";
+import { Box } from "../scatter/box";
 import { CHART_HOST, useNearScreen } from "../stats/chartstyle";
 import { PagedTable } from "../stats/pagedtable";
 import { axisOf, groupingColumns, loadAxis } from "../stats/groups/axes";
@@ -14,7 +16,7 @@ import type { Axis, Cross, Wide } from "../stats/groups/composition";
 import { tableText } from "../stats/groups/groups";
 import type { TrajectorySession } from "./session";
 
-export const STATES_INFO = "Compare how the states of the trajectory divide among the groups of another variable. Use percentages to compare states of different sizes. Click a legend item to hide or show a group.";
+export const STATES_INFO = "Compare trajectory states with the selected group using bars or a Sankey plot. Show the table for exact values. Percentages apply to bars and the table; Sankey links show cell counts.";
 
 export interface StatesProps {
   session: TrajectorySession;
@@ -77,12 +79,12 @@ export function StatesBox({ session, style, palette }: StatesProps): VNode {
 
   return (
     <div ref={box as { current: HTMLDivElement | null }} class="cnx-states">
-      <Section title="States by group" info={STATES_INFO}>
+      <Box title="States by group" info={{ title: "Composition of states by another group", body: <p>{STATES_INFO}</p> }}>
         {groups.length === 0 && <p class="cnx-hint">No grouping variables are available.</p>}
         {groups.length > 0 && (
           <>
             <div class="cnx-controls">
-              <Select label="Compare with" value={name} options={groups.map((g) => ({ value: g, label: g }))} onChange={setGroup} />
+              <Select label="Group to compare to" value={name} options={groups.map((g) => ({ value: g, label: g }))} onChange={setGroup} />
               <Select
                 label="Plot type"
                 value={plot}
@@ -103,9 +105,7 @@ export function StatesBox({ session, style, palette }: StatesProps): VNode {
                   onChange={(v) => setPercent(v === "percent")}
                 />
               )}
-              <label class="cnx-check">
-                <input type="checkbox" checked={table} onChange={(e) => setTable((e.currentTarget as HTMLInputElement).checked)} /> Show table
-              </label>
+              <Switch label="Show table" checked={table} onChange={setTable} />
             </div>
             <div class="cnx-chart-frame">
               {failure !== null && (
@@ -119,7 +119,7 @@ export function StatesBox({ session, style, palette }: StatesProps): VNode {
             {table && wide !== null && <PagedTable columns={wide.columns} rows={tableText(wide, asPercent)} label="States by group table" />}
           </>
         )}
-      </Section>
+      </Box>
     </div>
   );
 }

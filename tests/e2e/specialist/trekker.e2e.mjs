@@ -39,7 +39,7 @@ const open = async (id = "k") => {
 };
 const slider = (page, label) => page.locator(".cnx-slider", { has: page.locator("label", { hasText: label }) }).locator("input");
 const view = async (page, name) => {
-  await choose(page, "View", name);
+  await choose(page, "View", { Spatial: "Spatial only", UMAP: "UMAP only" }[name] ?? name);
   await page.waitForFunction((v) => window.__cnxProbe.controls().view === v, { Spatial: "space", UMAP: "umap", Transition: "morph", "Side by side": "pair" }[name]);
   await settled(page, 300);
 };

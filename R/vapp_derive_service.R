@@ -5,7 +5,13 @@
 # One request is worked on per turn of the event loop, the sessions take turns,
 # and the same request made twice is made once.
 
-VAPP_DERIVE_KINDS <- c("expr_mean", "selection_table", "morans_i")
+VAPP_DERIVE_KINDS <- c(
+  "expr_mean",
+  "selection_table",
+  "morans_i",
+  "hla_typing",
+  "trekker_image"
+)
 
 # Where the results are kept while the process lives.
 vapp_derived_dir <- function() {
@@ -72,6 +78,12 @@ vapp_derive_canonical <- function(kind, params, dataset) {
   }
   if (identical(kind, "morans_i")) {
     return(vapp_moran_canonical(params, dataset))
+  }
+  if (identical(kind, "hla_typing")) {
+    return(vapp_hla_context_canonical(params, dataset))
+  }
+  if (identical(kind, "trekker_image")) {
+    return(vapp_trekker_image_canonical(params, dataset))
   }
   vapp_derive_error(
     sprintf("the derived value %s is not available yet", kind),
@@ -179,7 +191,7 @@ vapp_queue <- function() {
 vapp_derive_ext <- function(kind, canonical) {
   if (identical(kind, "selection_table")) {
     canonical$format
-  } else if (identical(kind, "morans_i")) {
+  } else if (kind %in% c("morans_i", "hla_typing", "trekker_image")) {
     "json"
   } else {
     "f32"
@@ -201,6 +213,12 @@ vapp_derive_compute <- function(registry, key, canonical, dir) {
   table <- identical(key$kind, "selection_table")
   if (identical(key$kind, "morans_i")) {
     return(vapp_moran_result(dataset, file, canonical))
+  }
+  if (identical(key$kind, "trekker_image")) {
+    return(vapp_trekker_image_result(registry, key, file, dir))
+  }
+  if (identical(key$kind, "hla_typing")) {
+    return(vapp_hla_context_result(dataset, file, canonical))
   }
   if (!file.exists(file)) {
     dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)

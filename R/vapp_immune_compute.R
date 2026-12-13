@@ -105,7 +105,8 @@ vapp_immune_chains_of <- function(x) {
 }
 
 # Units in the order of the page: sorted, or by their letters and then their
-# number ("alphanumeric").
+# number ("alphanumeric"), or in the order the reader gave (IMR-006): `order_by`
+# is then the units in that order, the ones it does not name follow, sorted.
 vapp_immune_order_units <- function(units, order_by = NULL) {
   units <- sort(unique(as.character(units)))
   if (identical(order_by, "alphanumeric")) {
@@ -113,8 +114,29 @@ vapp_immune_order_units <- function(units, order_by = NULL) {
       gsub("[0-9]", "", units),
       suppressWarnings(as.numeric(gsub("[^0-9]", "", units)))
     )]
+  } else if (
+    is.character(order_by) &&
+      length(order_by) > 0L &&
+      !identical(order_by, "data") &&
+      !anyNA(order_by)
+  ) {
+    given <- unique(order_by[order_by %in% units])
+    units <- c(given, setdiff(units, given))
   }
   units
+}
+
+# The order the reader dragged the groups into: the text the list keeps (a JSON
+# array of the groups, as `[]` for none) as a vector, empty when it says none.
+vapp_immune_custom_order <- function(text) {
+  if (!is.character(text) || length(text) != 1L || !nzchar(text)) {
+    return(character())
+  }
+  parsed <- tryCatch(
+    jsonlite::fromJSON(text, simplifyVector = TRUE),
+    error = function(e) character()
+  )
+  if (is.character(parsed)) parsed else character()
 }
 
 # The values of a grouping column for the rows: the level of the cell the row

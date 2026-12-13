@@ -103,6 +103,10 @@ export abstract class ScatterSession {
   /** Which points of each panel are drawn, from the last `push`. */
   readonly lastDrawn = new Map<string, Uint8Array>();
   scrollTop = 0;
+  /** The legend and the counts are of every panel together, not of the leading one (panels that hold the same cells). */
+  protected readonly pooledCounts: boolean = false;
+  /** A grey ring around every point. */
+  readonly border = signal(false);
 
   constructor(
     protected readonly dataset: Dataset,
@@ -599,6 +603,7 @@ export abstract class ScatterSession {
     const list = this.panels.value;
     let lead: { panel: Panel; paint: Paint; drawn: Uint8Array } | undefined;
     const inView = new Uint8Array(n);
+    const pool = this.pooledCounts ? new Uint8Array(n) : null;
     for (const b of this.layout().boxes) {
       const panel = list[b.index];
       if (panel === undefined) continue;
@@ -621,6 +626,7 @@ export abstract class ScatterSession {
         if (out) flags[k] = (flags[k] as number) | FLAG_HIDDEN;
       }
       this.lastDrawn.set(panel.id, drawn);
+      if (pool !== null) for (let k = 0; k < n; k++) if (drawn[k] === 1) pool[k] = 1;
       this.renderer.setFlags(set.key, flags);
       this.renderer.setOrder(set.key, paint.order ?? null);
       const rect = { x: b.rect.x, y: b.rect.y - this.scrollTop, width: b.rect.width, height: b.rect.height };
@@ -635,6 +641,7 @@ export abstract class ScatterSession {
         opacity: s.appearance.opacity,
         share: s.appearance.pct / 100,
         ...(set.xy2 === undefined ? {} : { mix: this.mixOf(panel) }),
+        border: this.border.value,
       };
       const extra = this.decorate(panel, spec, scale);
       if (extra?.image !== undefined) spec.image = extra.image;
@@ -653,6 +660,8 @@ export abstract class ScatterSession {
         for (let k = 0; k < set.n; k++) if (drawn[k] === 1) inView[set.rows === null ? k : (set.rows[k] as number)] = 1;
       }
     }
+    if (pool !== null && lead !== undefined) lead = { ...lead, drawn: pool };
+    if (pool !== null) inView.set(pool);
     for (const old of this.drawn) if (!now.has(old)) this.renderer.removePanel(old);
     this.drawn = now;
     this.shown.value = countShown(inView);

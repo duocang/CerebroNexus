@@ -9,7 +9,9 @@ import type { Manifest } from "@cnx/protocol";
 import type { PageReport } from "@cnx/bridge";
 import type { PageProps } from "../src/pages/shell/shell";
 import { HlaLink } from "../src/pages/hla/link";
-import { NetworkData, NO_ROWS, PAGE_LENGTH, SampleCell } from "../src/pages/hla/networktable";
+import { NetworkData, nodesOf, NO_ROWS, PAGE_LENGTH, SampleCell, VIRTUAL_ROWS } from "../src/pages/hla/networktable";
+import { cellTable, nodeTable } from "../src/pages/hla/nettable";
+import { restrict } from "../src/pages/hla/scope";
 
 type Stats = Record<string, unknown> & { ready: boolean; chain: string; columns: string[]; total: number; pageLength: number; page: number; grain: string; message: string | null; selectedNodes: number | null; exported: { file: string; rows: number } | null };
 
@@ -68,9 +70,9 @@ async function settle(): Promise<void> {
   for (let i = 0; i < 6; i++) await act(async () => new Promise<void>((r) => setTimeout(r, 0)));
 }
 
-async function show(link = new HlaLink()): Promise<{ link: HlaLink; stats: () => Stats }> {
+async function show(link = new HlaLink(), virtualFrom?: number): Promise<{ link: HlaLink; stats: () => Stats }> {
   const { ds } = made();
-  const props = { dataset: ds, shell: {}, bridge: null, report: (r: PageReport | null) => reports.push(r), link } as unknown as PageProps & { link: HlaLink };
+  const props = { dataset: ds, shell: {}, bridge: null, report: (r: PageReport | null) => reports.push(r), link, ...(virtualFrom === undefined ? {} : { virtualFrom }) } as unknown as PageProps & { link: HlaLink; virtualFrom?: number };
   await act(async () => render(<NetworkData {...props} />, host));
   await settle();
   return { link, stats: () => (reports.at(-1) as PageReport).stats?.() as Stats };
@@ -216,5 +218,81 @@ describe("the Network data tab", () => {
     } finally {
       HTMLAnchorElement.prototype.click = click;
     }
+  });
+});
+
+describe("a table of more rows than the page holds in view (FP-05)", () => {
+  it("is scrolled, not paged, above 25,000 rows, and draws only the rows in view", async () => {
+    expect(VIRTUAL_ROWS).toBe(25_000);
+    // the same 50 rows, with the limit put at 10
+    const { stats } = await show(new HlaLink(), 10);
+    expect(stats().total).toBe(50);
+    expect(stats().pageLength).toBeNull();
+    expect(host.querySelector("[data-scrolled]")).not.toBeNull();
+    expect(host.querySelector(".cnx-paged-nav")).toBeNull();
+    expect(host.querySelector(".cnx-paged-info")?.textContent).toBe("Showing all 50 entries, scrolled");
+    const drawn = host.querySelectorAll(".cnx-body [role=row]").length;
+    expect(drawn).toBeGreaterThan(0);
+    expect(drawn).toBeLessThanOrEqual(50);
+    expect(host.querySelector(".cnx-body [role=row] [role=gridcell]")?.textContent).toBe("CASS000F");
+  });
+
+  it("filters and sorts as the paged table does, and says how many of the rows are left", async () => {
+    await show(new HlaLink(), 10);
+    await type(host.querySelector('input[aria-label="Filter CDR3"]') as HTMLInputElement, "CASS04");
+    await settle();
+    expect(host.querySelector(".cnx-paged-info")?.textContent).toBe("Showing all 10 entries, scrolled (filtered from 50)");
+    await type(host.querySelector('input[aria-label="Filter CDR3"]') as HTMLInputElement, "nothing");
+    await settle();
+    expect(host.textContent).toContain("No matching entries");
+  });
+
+  it("is the paged table again at or below the limit", async () => {
+    await show(new HlaLink(), 50);
+    expect(host.querySelector("[data-scrolled]")).toBeNull();
+    expect(host.querySelector(".cnx-paged-nav")).not.toBeNull();
+  });
+});
+
+describe("the rows of a scope (FP-05)", () => {
+  // three nodes of one cell each, joined 0-1-2; the middle one has no cell in scope
+  const net = {
+    n: 3,
+    xy: new Float32Array(6),
+    count: Uint32Array.from([1, 1, 1]),
+    comp: Uint32Array.from([0, 0, 0]),
+    cluster: new Int32Array(3),
+    edges: Uint32Array.from([0, 1, 1, 2]),
+    start: Uint32Array.from([0, 1, 2, 3]),
+    rows: Uint32Array.from([0, 1, 2]),
+    table: new Map<string, readonly string[]>([
+      ["cdr3", ["AAA", "BBB", "CCC"]],
+      ["v_gene", ["V1", "V1", "V1"]],
+      ["j_gene", ["J1", "J1", "J1"]],
+      ["samples_all", ["s1", "s1", "s2"]],
+      ["sample_origin", ["s1", "s1", "s2"]],
+    ]),
+  };
+  const hla = { observation_unit: "cell", lineage_column: null, color_levels: {} } as never;
+
+  it("lists the nodes that have a cell in scope, and not a motif the scope has split below the smallest size", () => {
+    const scoped = restrict(net, Uint8Array.from([1, 0, 1]));
+    expect(Array.from(nodesOf(scoped.net, 2, true, null).nodes)).toEqual([0, 2]);
+    expect(Array.from(nodesOf(scoped.net, 2, false, null).nodes)).toEqual([]);
+    // the network of all cells has all three as one motif
+    expect(Array.from(nodesOf(net, 2, false, null).nodes)).toEqual([0, 1, 2]);
+  });
+
+  it("has the side of a pair as a column of the node rows and of the cell rows, and only the cells in scope", async () => {
+    const scoped = restrict(net, Uint8Array.from([1, 2, 0]));
+    const nodes = Uint32Array.from([0, 1]);
+    const pair = { one: "A*02:01", two: "DRB1*15:01", sides: scoped.sides };
+    const t = nodeTable(scoped.net, hla, nodes, Int32Array.from([1, 1, 0]), pair);
+    const side = t.columns.indexOf("allele side");
+    expect([t.text(side, 0), t.text(side, 1)]).toEqual(["A*02:01", "DRB1*15:01"]);
+    const cells = await cellTable(net, hla, Uint32Array.from([0, 1, 2]), { has: () => false, text: async () => () => "" }, { side: Uint8Array.from([1, 2, 0]), pair });
+    expect(cells.rows).toBe(2);
+    const at = cells.columns.indexOf("allele side");
+    expect([cells.text(at, 0), cells.text(at, 1)]).toEqual(["A*02:01", "DRB1*15:01"]);
   });
 });

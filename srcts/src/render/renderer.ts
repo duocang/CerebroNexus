@@ -63,6 +63,8 @@ export interface PanelSpec {
   mix?: number;
   /** Draw the points not selected faint. */
   dimUnselected?: boolean;
+  /** A thin grey ring around every point (the old Viewer's "Draw border around cells"). */
+  border?: boolean;
   /** `#rrggbb[aa]`; default transparent. */
   background?: string;
   /** A picture drawn behind the points. */
@@ -151,7 +153,10 @@ interface ProgramInfo {
   attr: Record<string, number>;
 }
 
-const UNIFORMS = ["uMix", "uRot", "uTarget", "uRadius", "uView", "uSize", "uShare", "uBase", "uDim", "uOpacity", "uPalette", "uRamp", "uRange", "uMax", "uMaxPoint", "uRim", "uRimFrac"];
+/** The width of the ring of a point with a border, in CSS pixels (the old Viewer's 0.7). */
+const BORDER_PX = 0.7;
+
+const UNIFORMS = ["uMix", "uRot", "uTarget", "uRadius", "uView", "uSize", "uShare", "uBase", "uDim", "uOpacity", "uBorder", "uPalette", "uRamp", "uRange", "uMax", "uMaxPoint", "uRim", "uRimFrac"];
 const ATTRIBUTES = ["aXY", "aRank", "aFlag", "aZ", "aCode", "aVal", "aV0", "aV1", "aV2", "aSize", "aXY2"];
 
 export interface Renderer {
@@ -343,6 +348,7 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     g.uniform1f(info.loc.uShare ?? null, spec.share);
     g.uniform1f(info.loc.uOpacity ?? null, spec.opacity);
     g.uniform1f(info.loc.uDim ?? null, spec.dimUnselected === true ? 0.2 : 1);
+    g.uniform1f(info.loc.uBorder ?? null, spec.border === true ? BORDER_PX * dpr : 0);
     const base = parseColor(c.kind === "none" && c.color !== undefined ? c.color : "#b3b3b3");
     g.uniform4f(info.loc.uBase ?? null, base[0] / 255, base[1] / 255, base[2] / 255, 1);
 

@@ -53,7 +53,11 @@ test_that("a data set without extra material says so (EXM-012)", {
   shiny::testServer(vapp_extra_server, args = extra_args(none), {
     session$flushReact()
     expect_equal(output$has_extra, "no")
-    expect_equal(output$message, "This data set has no extra material.")
+    expect_equal(
+      output$message,
+      "No extra material is included in this data set."
+    )
+    expect_equal(output$choose_message, "No extra material available.")
   })
 })
 

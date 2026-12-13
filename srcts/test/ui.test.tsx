@@ -3,7 +3,7 @@
 import { act } from "preact/test-utils";
 import { render } from "preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Box, Card, ColorPicker, Dialog, Drawer, drawerSide, Icon, IconSprite, Legend, MultiSelect, nextEnabled, NumberRange, PageHeader, PaneBar, SelectionStatus, ShareButton, ShareDialog, Section, Select, SettingsButton, Slider, Switch, typeAhead, VirtualTable, visibleRange } from "@cnx/ui";
+import { Box, Card, ColorPicker, CompositionCard, compositionAt, compositionFolded, PopMenu, Dialog, Drawer, drawerOffset, Icon, IconSprite, Legend, MultiSelect, nextEnabled, NumberRange, PageHeader, PaneBar, SelectionStatus, ShareButton, ShareDialog, Section, Select, SettingsButton, Slider, Switch, typeAhead, VirtualTable, visibleRange } from "@cnx/ui";
 import type { Option } from "@cnx/ui";
 
 let host: HTMLElement | null = null;
@@ -277,8 +277,16 @@ describe("Card", () => {
   });
 });
 
+/** A window as wide as `width` for the media query of the drawer. */
+function windowOf(width: number): void {
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width") ? width <= 900 : query.includes("min-width: 1400") && width >= 1400, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+}
+
 describe("Drawer", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it("draws nothing when closed, takes the focus when opened and gives it back", () => {
+    windowOf(1400);
     const outer = document.createElement("button");
     document.body.append(outer);
     outer.focus();
@@ -292,7 +300,9 @@ describe("Drawer", () => {
       </Drawer>,
     );
     const dialog = q(root, "[role=dialog]");
-    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    // a wide window leaves the page in use
+    expect(dialog.getAttribute("aria-modal")).toBe("false");
+    expect(root.querySelector(".cnx-drawer-scrim")).toBeNull();
     expect(dialog.getAttribute("aria-label")).toBe("Settings");
     expect(document.activeElement).toBe(dialog);
     key(dialog, "Escape");
@@ -302,13 +312,35 @@ describe("Drawer", () => {
     outer.remove();
   });
 
-  it("keeps Tab inside", () => {
+  it("makes room for itself on a window of 1400 px and more, and only while it sits at the edge", () => {
+    windowOf(1500);
+    const root = mount(<Drawer open movable title="Settings" onClose={() => undefined} />);
+    expect(document.documentElement.classList.contains("cnx-drawer-docked")).toBe(true);
+    again(<Drawer open={false} movable title="Settings" onClose={() => undefined} />);
+    expect(document.documentElement.classList.contains("cnx-drawer-docked")).toBe(false);
+    windowOf(1200);
+    mount(<Drawer open movable title="Settings" onClose={() => undefined} />);
+    expect(document.documentElement.classList.contains("cnx-drawer-docked")).toBe(false);
+    void root;
+  });
+
+  it("closes on Escape pressed anywhere on a wide window", () => {
+    windowOf(1400);
+    const onClose = vi.fn();
+    mount(<Drawer open title="Settings" onClose={onClose} />);
+    key(document.body, "Escape");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps Tab inside on a narrow window", () => {
+    windowOf(600);
     const root = mount(
       <Drawer open title="Settings" onClose={() => undefined}>
         <input id="one" />
         <button id="two">ok</button>
       </Drawer>,
     );
+    expect(q(root, "[role=dialog]").getAttribute("aria-modal")).toBe("true");
     const items = [...root.querySelectorAll<HTMLElement>("button, input")];
     const last = items[items.length - 1] as HTMLElement;
     last.focus();
@@ -319,30 +351,102 @@ describe("Drawer", () => {
   });
 });
 
-describe("Drawer, moved and covered", () => {
-  it("shuts the page behind it, and a click there closes it", () => {
+describe("Drawer, covered and moved", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    drawerOffset.value = 0;
+  });
+
+  it("covers the page on a narrow window, and a click there closes it", () => {
+    windowOf(600);
     const onClose = vi.fn();
     const root = mount(<Drawer open title="Settings" onClose={onClose} />);
     click(q(root, ".cnx-drawer-scrim"));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("sits on the right until the button moves it, and stays where it was put", () => {
-    drawerSide.value = "right";
+  it("moves sideways with the arrow keys, and stays where it was put for the next one", () => {
+    windowOf(1400);
+    Object.defineProperty(document.documentElement, "clientWidth", { value: 1400, configurable: true });
+    drawerOffset.value = 0;
     const root = mount(<Drawer open title="Settings" movable onClose={() => undefined} />);
-    expect(q(root, "[role=dialog]").getAttribute("data-side")).toBe("right");
-    click(q(root, "button[aria-label='Move to the left']"));
-    expect(q(root, "[role=dialog]").getAttribute("data-side")).toBe("left");
-    expect(drawerSide.value).toBe("left");
-    // another drawer of the same kind opens on that side
+    const handle = q(root, "button.cnx-drawer-handle");
+    expect(handle.getAttribute("aria-label")).toBe("Move the panel sideways");
+    key(handle, "End");
+    expect(drawerOffset.value).toBe(0);
+    key(handle, "Home");
+    // the room is the width of the window less the width of the drawer (none in the test: the whole width)
+    expect(drawerOffset.value).toBe(1);
+    key(handle, "ArrowRight");
+    expect(drawerOffset.value).toBeLessThan(1);
+    // another drawer of the same kind opens where this one was left
     const second = mount(<Drawer open title="Again" movable onClose={() => undefined} />);
-    expect(q(second, "[role=dialog]").getAttribute("data-side")).toBe("left");
-    click(q(second, "button[aria-label='Move to the right']"));
-    expect(drawerSide.value).toBe("right");
-    // a drawer that is not movable has no button and stays on the right
+    expect(q(second, "[role=dialog]").style.getPropertyValue("--cnx-drawer-right")).not.toBe("0px");
+    // a drawer that cannot be moved has no handle
     const fixed = mount(<Drawer open title="Fixed" onClose={() => undefined} />);
-    expect(fixed.querySelector("button[aria-label^='Move']")).toBeNull();
-    expect(q(fixed, "[role=dialog]").getAttribute("data-side")).toBe("right");
+    expect(fixed.querySelector(".cnx-drawer-handle")).toBeNull();
+    expect(q(fixed, "[role=dialog]").style.getPropertyValue("--cnx-drawer-right")).toBe("0px");
+  });
+});
+
+describe("CompositionCard (CP-08)", () => {
+  const rows = [
+    { label: "T", color: "#112233", count: 1234, percent: 61.7 },
+    { label: "B", color: "#445566", count: 766, percent: 38.3 },
+  ];
+  afterEach(() => {
+    compositionAt.value = null;
+    compositionFolded.value = false;
+  });
+
+  it("says n / total, what the groups are of, and a bar with 'count · percent' for each group", () => {
+    const root = mount(<CompositionCard rows={rows} selected={2000} total={50000} column="cell_type" />);
+    expect(q(root, "h4").textContent).toBe("Composition");
+    expect(q(root, ".cnx-compcard-count").textContent).toBe("2,000 / 50,000");
+    expect(q(root, ".cnx-compcard-sub").textContent).toBe("Selected cells · by cell_type");
+    expect(Array.from(root.querySelectorAll(".cnx-compcard-value"), (e) => e.textContent)).toEqual(["1,234 · 62%", "766 · 38%"]);
+    expect(q(root, ".cnx-compcard-track > span").getAttribute("style")).toContain("61.7%");
+  });
+  it("folds to its title and opens again", () => {
+    const root = mount(<CompositionCard rows={rows} selected={2000} total={50000} column={null} />);
+    expect(q(root, ".cnx-compcard-sub").textContent).toBe("Selected cells");
+    click(q(root, ".cnx-compcard-fold"));
+    expect(root.querySelector("ul")).toBeNull();
+    expect(q(root, ".cnx-compcard-fold").getAttribute("aria-expanded")).toBe("false");
+    click(q(root, ".cnx-compcard-fold"));
+    expect(root.querySelector("ul")).not.toBeNull();
+  });
+  it("moves with the arrow keys on its handle and keeps its place", () => {
+    const root = mount(<CompositionCard rows={rows} selected={1} total={2} column="x" />);
+    key(q(root, ".cnx-compcard-handle"), "ArrowRight");
+    key(q(root, ".cnx-compcard-handle"), "ArrowDown");
+    expect(compositionAt.value).toEqual({ x: 0, y: 0 });
+    expect(q(root, ".cnx-compcard").getAttribute("style")).toContain("left: 0px");
+  });
+});
+
+describe("PopMenu", () => {
+  const menu = (): preact.VNode => <PopMenu trigger={(t) => <button type="button" aria-haspopup="true" aria-expanded={t.open} onClick={t.toggle}>Open</button>}>{(close) => <button type="button" class="item" onClick={close}>Item</button>}</PopMenu>;
+
+  it("opens under its button, closes on a choice, on a press outside and on Escape that goes no further", () => {
+    const root = mount(menu());
+    const outer = vi.fn();
+    document.addEventListener("keydown", outer);
+    expect(root.querySelector(".cnx-popmenu-list")).toBeNull();
+    click(q(root, "[aria-haspopup]"));
+    expect(root.querySelector(".cnx-popmenu-list")).not.toBeNull();
+    click(q(root, ".item"));
+    expect(root.querySelector(".cnx-popmenu-list")).toBeNull();
+    click(q(root, "[aria-haspopup]"));
+    act(() => {
+      document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    });
+    expect(root.querySelector(".cnx-popmenu-list")).toBeNull();
+    click(q(root, "[aria-haspopup]"));
+    key(document.body, "Escape");
+    expect(root.querySelector(".cnx-popmenu-list")).toBeNull();
+    expect(outer).not.toHaveBeenCalled();
+    document.removeEventListener("keydown", outer);
   });
 });
 

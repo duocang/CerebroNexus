@@ -157,6 +157,8 @@ export interface ProbePngExport {
   note: string | null;
   /** The names written over the points (the group names of the Spatial page). */
   labels?: string[];
+  /** The name and the ends of the colour scale of every panel (the Gene expression page). */
+  keys?: Array<{ label: string; min: string | null; max: string | null }>;
 }
 
 /** A table file R made of the selected cells (PRJ-006): where it is, how many rows and which columns it was asked for. */

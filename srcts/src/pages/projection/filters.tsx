@@ -40,12 +40,24 @@ function Row({ session, filter }: { session: FilterSession; filter: Filter }): V
   );
 }
 
-export function Filters({ session }: { session: FilterSession }): VNode | null {
+/** The words of the section can be the page's own (Gene expression has its own title and Info text). */
+export interface FiltersProps {
+  session: FilterSession;
+  title?: string;
+  info?: string;
+  infoTitle?: string;
+}
+
+export function Filters({ session, title = "Filters", info, infoTitle }: FiltersProps): VNode | null {
   if (session.filterable.length === 0) return null;
   const active = session.state.value.filters;
   const free = session.filterable.filter((c) => !active.some((f) => f.column === c.name));
   return (
-    <Section title="Filters" info="Keep only the cells that pass every filter. A filter on a category keeps the levels you tick; a filter on a number keeps the cells between the two bounds. The picture, the legend counts and the selection follow.">
+    <Section
+      title={title}
+      {...(infoTitle === undefined ? {} : { infoTitle })}
+      info={info ?? "Keep only the cells that pass every filter. A filter on a category keeps the levels you tick; a filter on a number keeps the cells between the two bounds. The picture, the legend counts and the selection follow."}
+    >
       <div class="cnx-filters">
         {active.length === 0 && <p class="cnx-hint">Every cell is shown. Add a filter to keep some of them.</p>}
         {active.map((f) => (

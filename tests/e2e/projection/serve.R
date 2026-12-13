@@ -15,6 +15,11 @@ workers <- Sys.getenv("CNX_TASK_WORKERS", "")
 if (nzchar(workers)) {
   options(cerebro.viewer_task_workers = as.integer(workers))
 }
+# CNX_IDLE_SECONDS sets the seconds of no use after which a session ends (F-23)
+idle <- Sys.getenv("CNX_IDLE_SECONDS", "")
+if (nzchar(idle)) {
+  options(cerebro.viewer_idle_seconds = as.numeric(idle))
+}
 # CNX_HEARTBEAT=1 writes a line for every stretch longer than half a second in
 # which this process answered nobody (ST-16)
 if (nzchar(Sys.getenv("CNX_HEARTBEAT", ""))) {

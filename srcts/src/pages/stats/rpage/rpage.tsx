@@ -8,6 +8,7 @@ import type { VNode } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import type { PageProps } from "../../shell/shell";
 import { statsReport } from "../report";
+import { foldBox } from "./fold";
 import { rPageStats } from "./stats";
 
 export function RPage({ page, shell, dataset, bridge, report }: PageProps & { page: string }): VNode {
@@ -45,7 +46,7 @@ export function RPage({ page, shell, dataset, bridge, report }: PageProps & { pa
   if (block === null || bridge === null) {
     return <p class="cnx-placeholder">This page is made by R and is not available without it.</p>;
   }
-  return <div ref={host} class="cnx-r-page" />;
+  return <div ref={host} class="cnx-r-page" onClick={(e) => void foldBox(e.target)} />;
 }
 
 /** The component of one page, as the Viewer's page table wants it. */

@@ -99,3 +99,19 @@ export async function loadTrajectory(ds: Dataset, m: Manifest, id: string): Prom
     edges,
   };
 }
+
+/** The lines between the states as vertices and segments for the renderer; `null` when there are none. */
+export function edgeLines(data: TrajectoryData): { xy: Float32Array; segments: Uint32Array } | null {
+  const e = data.edges;
+  if (e === null || e.length === 0) return null;
+  const m = e.length / 4;
+  const segments = new Uint32Array(m * 2);
+  for (let i = 0; i < m; i++) {
+    segments[i * 2] = i * 2;
+    segments[i * 2 + 1] = i * 2 + 1;
+  }
+  return { xy: e, segments };
+}
+
+/** The colour of the lines between the states (TRJ-004). */
+export const EDGE_COLOR = "#303030";

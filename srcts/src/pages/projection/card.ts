@@ -21,9 +21,20 @@ export interface CardView {
   title: string | null;
   summary: Array<[string, string]>;
   details: Array<[string, string]> | null;
+  /** The same record in the sections the dialog shows (Position, Meta data, ...); `null` until it is opened. */
+  sections: CardSection[] | null;
+  /** What the dialog is called: the value of the colour column, or "Cell". */
+  heading: string;
+  /** Written before the title on the card ("Cell: "). */
+  lead: string;
 }
 
-const NONE: CardView = { stage: "none", row: -1, x: 0, y: 0, title: null, summary: [], details: null };
+export interface CardSection {
+  title: string;
+  rows: Array<[string, string]>;
+}
+
+const NONE: CardView = { stage: "none", row: -1, x: 0, y: 0, title: null, summary: [], details: null, sections: null, heading: "Cell", lead: "" };
 
 export interface CardSource {
   dataset: Dataset;
@@ -45,6 +56,8 @@ export interface CardSource {
   details?: boolean;
   /** Rows only the record of the cell has, besides the metadata columns: the size of the clone of the cell, say. */
   record?(row: number): Array<[string, string]>;
+  /** Written before the title on the card ("Cell: "); nothing by default. */
+  titleLead?: string;
 }
 
 export class CellCard {
@@ -87,7 +100,7 @@ export class CellCard {
 
   private async show(stage: "hover" | "pinned", row: number, x: number, y: number): Promise<void> {
     const ticket = ++this.latest;
-    this.view.value = { stage, row, x, y, title: null, summary: [], details: null };
+    this.view.value = { stage, row, x, y, title: null, summary: [], details: null, sections: null, heading: "Cell", lead: this.src.titleLead ?? "" };
     const column = this.src.colorColumn();
     const own = this.src.summary;
     const [names, value] = await Promise.all([
@@ -124,13 +137,21 @@ export class CellCard {
     if (ticket !== this.latest || this.view.value.row !== row || this.view.value.stage !== "pinned") return;
     const axes = this.src.axes();
     const where: Array<[string, string]> = at === null ? [] : at.map((v, i) => [axes[i] ?? ["x", "y", "z"][i] ?? `axis ${i + 1}`, shownNumber(v)]);
-    this.view.value = { ...this.view.value, stage: "detail", title: names[row] ?? String(row), details: [["Barcode", names[row] ?? String(row)], ...where, ...(this.src.extra?.(row) ?? []), ...(this.src.record?.(row) ?? []), ...meta.map((c, i): [string, string] => [c.name, values[i] as string])] };
+    const barcode = names[row] ?? String(row);
+    const own = [...(this.src.extra?.(row) ?? []), ...(this.src.record?.(row) ?? [])];
+    const metaRows = meta.map((c, i): [string, string] => [c.name, values[i] as string]);
+    const sections: CardSection[] = [];
+    if (where.length > 0) sections.push({ title: "Position", rows: where });
+    if (own.length > 0) sections.push({ title: "Details", rows: own });
+    if (metaRows.length > 0) sections.push({ title: "Meta data", rows: metaRows });
+    const named = this.src.colorColumn();
+    const colour = named === null ? undefined : this.view.value.summary.find(([k]) => k === named)?.[1];
+    this.view.value = { ...this.view.value, stage: "detail", title: barcode, heading: colour ?? "Cell", sections, details: [["Barcode", barcode], ...where, ...own, ...metaRows] };
   }
 
-  /** Back from the record to the pinned card. */
+  /** Closes the record; the card of the cell goes with it (the old Viewer's dialog un-pins the card when it opens). */
   closeDetails(): void {
-    const now = this.view.value;
-    if (now.stage === "detail") this.view.value = { ...now, stage: "pinned", details: null };
+    if (this.view.value.stage === "detail") this.close();
   }
 
   report(): ProbeCard {

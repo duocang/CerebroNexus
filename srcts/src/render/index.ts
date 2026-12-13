@@ -5,7 +5,7 @@ export type { RampName } from "./palette";
 export { fitCamera, fitScale, FIT_MARGIN, toPanelPixel, viewMatrix, viewMatrix3 } from "./view";
 export type { Bounds, Rect, View } from "./view";
 export { composeImage, cropImage, legendRows, pngOf } from "./export";
-export type { ExportLabel, ExportLegend, ExportSpec, ExportStyle, MakeCanvas } from "./export";
+export type { ExportKey, ExportLabel, ExportLegend, ExportSpec, ExportStyle, MakeCanvas } from "./export";
 export { SOFTWARE_RENDERER } from "./gl";
 export type { UploadStats } from "./gl";
 export { chartHost, paintCanvas, pointsImage, svgToPng } from "./chartimage";

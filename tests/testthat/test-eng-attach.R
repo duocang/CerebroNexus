@@ -317,6 +317,36 @@ test_that("an attached immune repertoire and HLA typing give the immune and HLA 
   expect_true(validateCerebro(x$path, "full")$ok)
 })
 
+test_that("what the recipe declares of the receptors goes with an attached repertoire (FP-05)", {
+  skip_if_not_installed("igraph")
+  skip_if_not_installed("stringdist")
+  dir <- withr::local_tempdir()
+  rep_file <- file.path(dir, "ir.rds")
+  saveRDS(immune_repertoire(), rep_file)
+  hla_file <- file.path(dir, "hla.rds")
+  saveRDS(list(s1 = c("HLA-A*02:01", "HLA-B*07:02")), hla_file)
+  ctx <- attach_ctx(list(
+    attachments = list(
+      immune = list(list(file = file_ref(rep_file))),
+      hla = list(list(file = file_ref(hla_file)))
+    ),
+    content = list(
+      hla = list(
+        receptor_key = "v_gene+cdr3",
+        tcr_selection = "synthetic",
+        observation_unit = "cell",
+        lineage_column = "g"
+      )
+    )
+  ))
+  x <- attach_result(ctx)
+  expect_identical(x$manifest$hla$receptor_key, "v_gene+cdr3")
+  expect_identical(x$manifest$hla$tcr_selection, "synthetic")
+  expect_identical(x$manifest$hla$lineage_column, "g")
+  expect_true(x$manifest$hla$lineage_declared)
+  expect_true(validateCerebro(x$path, "full")$ok)
+})
+
 test_that("an HLA typing alone is kept as a table, in any of its file forms", {
   dir <- withr::local_tempdir()
   csv <- file.path(dir, "typing.csv")

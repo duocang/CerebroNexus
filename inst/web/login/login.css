@@ -19,6 +19,8 @@
   --cnx-login-danger-bg: #fff2f1;
   --cnx-login-danger-line: #efc8c4;
   --cnx-login-danger-text: #963a30;
+  --cnx-login-progress: #24242440;
+  --cnx-login-handoff-text: #51545c;
   --cnx-login-font: "Source Sans Pro", "Segoe UI", Arial, sans-serif;
   --cnx-login-width: 432px;
   --cnx-login-logo-width: 232px;
@@ -91,7 +93,34 @@
 .panel-auth .btn-primary:focus { border-color: var(--cnx-login-accent-hover); background: var(--cnx-login-accent-hover); color: var(--cnx-login-accent-text); }
 .panel-auth .btn-primary:active { border-color: var(--cnx-login-accent-active); background: var(--cnx-login-accent-active); color: var(--cnx-login-accent-text); }
 .panel-auth .btn[disabled] { opacity: .65; cursor: wait; }
+/* the provider's GIF stays out of the layout; the feedback is in the button */
 .panel-auth #auth-spinner_msg_ok { display: none !important; }
+.panel-auth #auth-go_auth { position: relative; display: grid; place-items: center; overflow: hidden; }
+.panel-auth #auth-go_auth > span { grid-area: 1 / 1; }
+.panel-auth .cnx-login-busy-label { visibility: hidden; }
+.panel-auth #auth-go_auth.is-signing-in { opacity: 1; cursor: progress; }
+.panel-auth #auth-go_auth.is-signing-in .action-label { visibility: hidden; }
+.panel-auth #auth-go_auth.is-signing-in .cnx-login-busy-label { visibility: visible; }
+.panel-auth #auth-go_auth.is-signing-in::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  height: 3px;
+  background: var(--cnx-login-progress);
+  animation: cnx-login-progress 1.2s ease-in-out infinite;
+}
+@keyframes cnx-login-progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(350%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel-auth #auth-go_auth.is-signing-in::after { animation: none; width: 100%; }
+}
+.cnx-login-handoff { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; background: var(--cnx-login-page); color: var(--cnx-login-handoff-text); font: 16px Arial, sans-serif; text-align: center; }
+.cnx-login-handoff .cnx-login-brand { width: 200px; margin: 0 auto 24px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .panel-auth #auth-result_auth:empty { display: none; }
 .panel-auth .alert { margin: 16px 0 0; border-radius: var(--cnx-login-radius); overflow-wrap: anywhere; }
 .panel-auth .alert-danger {

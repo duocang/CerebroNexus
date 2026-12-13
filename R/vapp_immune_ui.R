@@ -5,63 +5,53 @@
 # so that plotly's script is loaded when the first figure is drawn, not with
 # every page of every data set.
 
-# The tabs of the page (IMR-002): id, label, and the hint on hover. Clonal UMAP
-# is a cell view and belongs to the Projection page.
+# The tabs of the page (IMR-002): id, label, and the hint on hover. The row of
+# tabs the reader sees is the page's own (`immunepage.tsx`, which also holds the
+# Clonal projection); the radio here is what that row sets, and it is hidden.
 vapp_immune_tabs <- function() {
   list(
     list(
       id = "abundance",
       label = "Abundance",
-      tip = "How many clones there are of each size"
+      tip = "Clonal abundance distribution"
     ),
     list(
       id = "diversity",
       label = "Diversity",
-      tip = "A diversity measure per sample, resampled"
+      tip = "Repertoire diversity"
     ),
     list(
       id = "homeostasis",
       label = "Homeostasis",
-      tip = "The share of cells in rare to hyperexpanded clones"
+      tip = "Clonal homeostasis"
     ),
     list(
       id = "isotype",
       label = "Isotype",
-      tip = "The heavy-chain isotypes of the B cells (BCR only)"
+      tip = "BCR isotype distribution"
     ),
     list(
       id = "scatter",
       label = "Paired Scatter",
-      tip = "Each clone's abundance in two groups"
+      tip = "Paired or manual clone scatter"
     ),
     list(
       id = "sharing",
       label = "Clone Sharing",
-      tip = "Clones private to one unit, or shared"
+      tip = "Cross-group clonotype sharing"
     ),
     list(
       id = "compare",
       label = "Compare",
-      tip = "The top clones followed from group to group"
+      tip = "Clonotype tracking"
     ),
     list(
       id = "sizes",
       label = "SizeDist",
-      tip = "Samples clustered by their clone-size profiles"
+      tip = "Clone size distribution clustering"
     )
   )
 }
-
-VAPP_IMMUNE_INFO <- paste0(
-  "<p>The clones of the T-cell and B-cell receptors, counted from the tables ",
-  "the data set keeps for every sample. <b>Clone definition</b> says what makes ",
-  "two cells one clone: the same V and J genes (gene), the same nucleotide or ",
-  "amino-acid sequence of the CDR3 (nt, aa), or both genes and sequence (strict). ",
-  "<b>Chain</b> counts the clone of one chain only. <b>Group by</b> counts per ",
-  "level of a column of the cells instead of per sample.</p>",
-  "<p>The page counts the clones of the data set's samples; it does not follow ",
-  "a selection of cells.</p>"
-)
 
 vapp_immune_ui <- function(id) {
   ns <- shiny::NS(id)
@@ -75,15 +65,6 @@ vapp_immune_ui <- function(id) {
   tabs <- vapp_immune_tabs()
   htmltools::tags$div(
     class = "cnx-result cnx-immune",
-    htmltools::tags$div(
-      class = "cnx-result-head",
-      htmltools::tags$h2("Immune repertoire"),
-      htmltools::tags$details(
-        class = "cnx-result-info",
-        htmltools::tags$summary("Info"),
-        htmltools::HTML(VAPP_IMMUNE_INFO)
-      )
-    ),
     htmltools::tags$p(
       class = "cnx-result-message",
       shiny::textOutput(ns("message"))
@@ -101,12 +82,12 @@ vapp_immune_ui <- function(id) {
         ),
         shiny::selectInput(
           ns("definition"),
-          "Clone definition",
+          "Clone call:",
           choices = c(
-            "Gene" = "gene",
-            "Nucleotide" = "nt",
-            "Amino acid" = "aa",
-            "Strict" = "strict"
+            "gene" = "gene",
+            "nt" = "nt",
+            "aa" = "aa",
+            "strict" = "strict"
           ),
           selected = "gene",
           selectize = FALSE
@@ -119,7 +100,7 @@ vapp_immune_ui <- function(id) {
         ),
         shiny::selectInput(
           ns("group"),
-          "Group by",
+          "Group results by",
           choices = character(),
           selectize = FALSE
         ),
@@ -130,6 +111,7 @@ vapp_immune_ui <- function(id) {
           selectize = FALSE
         )
       ),
+      shiny::uiOutput(ns("order_list")),
       htmltools::tags$div(
         class = "cnx-immune-tabs",
         shiny::radioButtons(
@@ -150,18 +132,25 @@ vapp_immune_ui <- function(id) {
         "diversity",
         shiny::selectInput(
           ns("metric"),
-          "Measure",
+          "Metric",
           choices = names(vapp_immune_metrics),
           selected = "shannon",
           selectize = FALSE
         ),
         shiny::selectInput(
           ns("x_axis"),
-          "X axis",
+          "X axis (metadata)",
           choices = character(),
           selectize = FALSE
         ),
-        shiny::numericInput(ns("n_boots"), "Bootstrap runs", 20, 3, 100, 1)
+        shiny::numericInput(
+          ns("n_boots"),
+          "Bootstrap iterations",
+          20,
+          3,
+          100,
+          1
+        )
       ),
       panel(
         "homeostasis",
@@ -174,16 +163,39 @@ vapp_immune_ui <- function(id) {
       panel(
         "scatter",
         shiny::selectInput(
-          ns("scatter_x"),
-          "X",
-          choices = character(),
+          ns("pair_by"),
+          "Pair by:",
+          choices = c("Manual group comparison" = ""),
           selectize = FALSE
         ),
-        shiny::selectInput(
-          ns("scatter_y"),
-          "Y",
-          choices = character(),
-          selectize = FALSE
+        shiny::conditionalPanel(
+          "input.pair_by === ''",
+          ns = ns,
+          htmltools::tags$div(
+            class = "cnx-result-controls",
+            shiny::selectInput(
+              ns("scatter_x"),
+              "X group:",
+              choices = character(),
+              selectize = FALSE
+            ),
+            shiny::selectInput(
+              ns("scatter_y"),
+              "Y group:",
+              choices = character(),
+              selectize = FALSE
+            )
+          )
+        ),
+        shiny::conditionalPanel(
+          "input.pair_by !== ''",
+          ns = ns,
+          shiny::selectInput(
+            ns("facet_by"),
+            "Facet by:",
+            choices = c("(none)" = ""),
+            selectize = FALSE
+          )
         ),
         shiny::selectInput(
           ns("graph"),
@@ -202,7 +214,7 @@ vapp_immune_ui <- function(id) {
         "sharing",
         shiny::selectInput(
           ns("unit"),
-          "Sharing unit",
+          "Sharing unit:",
           choices = character(),
           selectize = FALSE
         )
@@ -211,7 +223,7 @@ vapp_immune_ui <- function(id) {
         "compare",
         shiny::selectInput(
           ns("compare_units"),
-          "Groups to compare",
+          "Groups to compare (select \u2265 2):",
           choices = character(),
           multiple = TRUE,
           selectize = FALSE,
