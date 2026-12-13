@@ -39,7 +39,7 @@ describe("canvas 2d renderer against the WebGL2 renderer", () => {
     });
     expect(rows.length).toBeGreaterThan(10);
     // the edges of the points are not the same pixels (the shader's fade and the canvas's anti-aliasing are two things)
-    for (const r of rows) expect(r.far, r.name).toBeLessThan(0.1);
+    for (const r of rows) expect(r.far, r.name).toBeLessThan(0.05);
   });
 
   maybeGl("puts an isolated point at the same place, with the same ink, under every camera", async () => {
