@@ -167,12 +167,24 @@ test_that("the file is read once for the steps of a session", {
   expect_length(unique(read$extra), 1L)
 })
 
-test_that("a source that is not read as one object keeps a process for each step", {
+test_that("`probe` and `ingest` of an h5ad file run in one process too", {
   cache <- withr::local_tempdir()
   log <- file.path(withr::local_tempdir(), "log")
   jobs <- sess_start(cache, 1L, log)
   steps <- list(sess_step("probe"), sess_step("ingest"))
   plan <- eng_plan(sess_recipe("D:/x/a.h5ad", "h5ad"), steps)
+  eng_jobs_want(jobs, "x", plan)
+  status <- eng_jobs_wait(jobs, "x", timeout = 120)
+  expect_true(all(status$state == "done"))
+  expect_length(unique(sess_log(log)$pid), 1L)
+})
+
+test_that("a source that is not a file read as one object keeps a process for each step", {
+  cache <- withr::local_tempdir()
+  log <- file.path(withr::local_tempdir(), "log")
+  jobs <- sess_start(cache, 1L, log)
+  steps <- list(sess_step("probe"), sess_step("ingest"))
+  plan <- eng_plan(sess_recipe("D:/x/a.zarr", "spatialdata"), steps)
   eng_jobs_want(jobs, "x", plan)
   eng_jobs_wait(jobs, "x", timeout = 120)
   entries <- sess_log(log)

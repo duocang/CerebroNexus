@@ -2,9 +2,10 @@
 #
 # `probe`, `ingest` and `expression` each open the source file. For a source
 # that is read as one object (a Seurat or SingleCellExperiment `.rds` or
-# `.qs2`), that is the whole file each time. So the steps of one data set that
-# open its source run one after the other in the same worker process, and the
-# object the first step read is the one the next steps use (`eng_read_cache`):
+# `.qs2`), that is the whole file each time; for an h5ad or h5mu file it is the
+# cell and gene data (the slow part of opening one). So the steps of one data
+# set that open its source run one after the other in the same worker process,
+# and what the first step read is what the next steps use (`eng_read_cache`):
 # the file is read once. The tasks stay what they were: one step, one key, one
 # result in the cache each, and a step's progress and its cancel request are
 # its own. What is shared is the process.
@@ -16,8 +17,9 @@
 # is counted as one worker and, for the memory budget, as the biggest of the
 # tasks it has run (R keeps what a step used).
 
-# The containers whose files are read as one object.
-ENG_SESSION_CONTAINERS <- c("rds", "qs2")
+# The containers whose files are read once for the steps of a data set: an object
+# read from an `.rds` or `.qs2`, the cell and gene data of an h5ad or h5mu file.
+ENG_SESSION_CONTAINERS <- c("rds", "qs2", "h5ad", "h5mu")
 
 # Whether the steps that open this source (a recipe's `source`) share one
 # worker process.

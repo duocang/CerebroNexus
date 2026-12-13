@@ -3,12 +3,13 @@
 # problems and the tasks; nothing sends anything (that is `bapp_sync.R`).
 
 # The states a data set shows in the data set bar (spec 6.11), in the order the
-# page lists them: the three that wait or read, the two that can be configured,
-# and the four that need the user.
+# page lists them: the two that wait or read the file's head, the two that can
+# be configured (`configurable` from when the head is read; whether the values
+# of the metadata are written yet is `values`, not a state), and the four that
+# need the user.
 BAPP_STATUSES <- c(
   "queued",
   "probing",
-  "ingesting",
   "configurable",
   "ready",
   "blocked",
@@ -113,11 +114,15 @@ bapp_issues_with_failed <- function(issues, recipe, tasks) {
 #' From the problems of the recipe and the tasks of the queue; both are looked
 #' at again whenever either changes, so nothing is remembered between calls.
 #' The order decides which of several true things is shown: an error, a source
-#' that cannot be read, the step that is running or waiting, a source that has
-#' changed, a problem that blocks the build, and last how far the data set is
-#' (configurable while the expression is still being written, then ready).
-#' A data set that has no task yet is queued.
-#' @return `list(status, detail)`; `detail` is text for the page or `NULL`.
+#' that cannot be read, the head being read or waiting, a source that has
+#' changed, a problem that blocks the build, and last how far the data set is:
+#' configurable from when `probe` is done (the columns and the projections are
+#' known), then ready when the expression is written. Whether `ingest` has
+#' written the values of the metadata is `values`; the page offers what needs
+#' them (colours, the preview, the defaults) when it has. A data set that has
+#' no task yet is queued.
+#' @return `list(status, detail, values)`; `detail` is text for the page or
+#'   `NULL`, `values` is `TRUE` when `ingest` is done.
 #' @noRd
 bapp_dataset_status <- function(id, issues, tasks) {
   mine_issues <- issues[issues$dataset %in% id, , drop = FALSE]
@@ -125,7 +130,11 @@ bapp_dataset_status <- function(id, issues, tasks) {
   mine <- tasks[tasks$dataset %in% id, , drop = FALSE]
   # a step asked to stop that still runs is still working on the data set
   mine$state[mine$state == "cancelling"] <- "running"
-  say <- function(status, detail = NULL) list(status = status, detail = detail)
+  pipeline <- mine[mine$step %in% BAPP_PIPELINE, , drop = FALSE]
+  values <- identical(bapp_step_state(pipeline, "ingest"), "done")
+  say <- function(status, detail = NULL) {
+    list(status = status, detail = detail, values = values)
+  }
 
   failed <- mine[mine$state == "failed", , drop = FALSE]
   if (nrow(failed)) {
@@ -135,7 +144,6 @@ bapp_dataset_status <- function(id, issues, tasks) {
       if (length(text)) text[[1L]] else sprintf("%s failed", failed$step[[1L]])
     ))
   }
-  pipeline <- mine[mine$step %in% BAPP_PIPELINE, , drop = FALSE]
   if (any(pipeline$state == "cancelled")) {
     step <- pipeline$step[pipeline$state == "cancelled"][[1L]]
     return(say(
@@ -155,13 +163,12 @@ bapp_dataset_status <- function(id, issues, tasks) {
     return(say("blocked", blocking$message[at_source][[1L]]))
   }
 
-  ingest <- bapp_step_state(pipeline, "ingest")
-  if (!identical(ingest, "done")) {
-    if (identical(bapp_step_state(pipeline, "probe"), "running")) {
+  # the head is read: `probe` is done, or a step that comes after it is
+  probe <- bapp_step_state(pipeline, "probe")
+  head <- identical(probe, "done") || values
+  if (!head) {
+    if (identical(probe, "running")) {
       return(say("probing"))
-    }
-    if (identical(ingest, "running")) {
-      return(say("ingesting"))
     }
     return(say("queued"))
   }
@@ -214,7 +221,8 @@ bapp_state_message <- function(
   running = FALSE,
   build = list(),
   previews = list(),
-  preview_errors = list()
+  preview_errors = list(),
+  heads = list()
 ) {
   datasets <- unname(lapply(recipe$datasets, function(d) {
     s <- bapp_dataset_status(d$id, issues, tasks)
@@ -223,6 +231,9 @@ bapp_state_message <- function(
       name = d$name,
       status = s$status,
       detail = s$detail,
+      values = if (s$values) "ready" else "pending",
+      columns = heads[[d$id]]$columns,
+      reductions = heads[[d$id]]$reductions,
       preview = previews[[d$id]],
       preview_error = preview_errors[[d$id]]
     )
