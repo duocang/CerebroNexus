@@ -37,7 +37,9 @@ export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected
   const source = sourceText(recipe.source);
   const mine = jobsOf(jobs, dataset.id).filter((j) => j.state !== "done");
   // what R is doing for this data set: the buttons follow the tasks and the state R reports, not a state of the page
-  const working = dataset.status === "queued" || dataset.status === "probing" || dataset.status === "ingesting";
+  // the values of the metadata are still being written: the page offers what does not need them (the name, the lists of columns and projections) and says so for the rest
+  const waitingValues = dataset.values === "pending" && dataset.columns !== null && (dataset.status === "configurable" || dataset.status === "ready");
+  const working = dataset.status === "queued" || dataset.status === "probing" || waitingValues;
   const stopping = mine.some((j) => j.state === "cancelling");
   return (
     <main class="bld-page" id="bld-page" tabIndex={-1} aria-label={dataset.name}>
@@ -65,6 +67,12 @@ export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected
         <span>{source.kind}</span> <strong>{source.name}</strong>
         {source.path !== null && <small class="bld-path"> {source.path}</small>}
       </p>
+      {dataset.columns !== null && <Head dataset={dataset} />}
+      {waitingValues && (
+        <p class="bld-values-pending" role="status" data-field="values.pending">
+          The values of the metadata are being written. The colours, the preview and the defaults come when they are.
+        </p>
+      )}
       <IssueList id="bld-issues-page" title="To look at" issues={issues} onAcknowledge={onAcknowledge} />
       {preview}
       {dataset.preview_error !== null && (
@@ -86,5 +94,35 @@ export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected
         </section>
       )}
     </main>
+  );
+}
+
+/** What the file's head says, which is known before the values are: the columns with their types and the projections. */
+function Head({ dataset }: { dataset: BldDataset }): VNode {
+  const columns = dataset.columns ?? [];
+  const reductions = dataset.reductions ?? [];
+  return (
+    <section class="bld-head" aria-label="Columns and projections" data-field="head">
+      <h3>
+        Columns <small data-field="head.columns">{columns.length}</small>
+      </h3>
+      <ul data-list="columns">
+        {columns.map((c) => (
+          <li key={c.name} data-column={c.name}>
+            <span>{c.name}</span> <small>{c.type}</small>
+          </li>
+        ))}
+      </ul>
+      <h3>
+        Projections <small data-field="head.reductions">{reductions.length}</small>
+      </h3>
+      <ul data-list="reductions">
+        {reductions.map((r) => (
+          <li key={r.name} data-reduction={r.name}>
+            <span>{r.name}</span> <small>{r.dims} dimensions</small>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

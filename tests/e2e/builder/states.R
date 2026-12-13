@@ -1,4 +1,5 @@
-# A Builder with one data set in each of the nine states (spec 6.11). The task
+# A Builder with nine data sets, one in each of the eight states and one more
+# that is configurable while its values are still written (spec 6.11). The task
 # table is what R's queue would say; the files are in the run folder.
 source(file.path(root, "tests", "testthat", "helper-bapp.R"), local = TRUE)
 
@@ -6,7 +7,7 @@ file_for <- function(name) bapp_test_file(scratch, paste0(name, ".rds"))
 names_of <- c(
   "queued",
   "probing",
-  "ingesting",
+  "values_pending",
   "configurable",
   "ready",
   "blocked",

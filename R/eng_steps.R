@@ -33,6 +33,10 @@
 #'   name and enters the key.
 #' @param scope `"dataset"` or `"recipe"` (a step that reads the whole recipe
 #'   and needs the steps of every data set).
+#' @param opens_source Whether the step opens the data set's source file
+#'   (`probe`, `ingest`, `expression`). The steps of one source that is read as
+#'   a whole object run in one worker process one after the other and share the
+#'   object they read (spec 6.9).
 #' @param run The function that does the work, `function(ctx)`; `NULL` for a
 #'   step that is declared but not written yet.
 #' @noRd
@@ -47,6 +51,7 @@ eng_step <- function(
   each = NULL,
   input = FALSE,
   scope = "dataset",
+  opens_source = FALSE,
   run = NULL
 ) {
   stopifnot(
@@ -69,6 +74,7 @@ eng_step <- function(
       each = each,
       input = input,
       scope = scope,
+      opens_source = isTRUE(opens_source),
       run = run
     ),
     class = "eng_step"

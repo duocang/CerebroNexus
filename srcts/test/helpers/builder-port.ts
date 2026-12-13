@@ -3,7 +3,7 @@
 import type { BldDataset, BldIssue, BldPreview, ShinyPort } from "@cnx/bridge";
 
 /** A data set as the tests write it: the preview is left out unless it matters. */
-export type DatasetRow = Omit<BldDataset, "preview" | "preview_error"> & { preview?: BldPreview | null; preview_error?: string | null };
+export type DatasetRow = Omit<BldDataset, "preview" | "preview_error" | "values" | "columns" | "reductions"> & { preview?: BldPreview | null; preview_error?: string | null; values?: BldDataset["values"]; columns?: BldDataset["columns"]; reductions?: BldDataset["reductions"] };
 
 export class FakeBuilderPort implements ShinyPort {
   handlers = new Map<string, (p: unknown) => void>();

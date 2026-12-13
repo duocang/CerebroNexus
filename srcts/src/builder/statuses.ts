@@ -5,7 +5,6 @@ import type { DatasetStatus } from "@cnx/bridge";
 export const STATUS_LABEL: Readonly<Record<DatasetStatus, string>> = {
   queued: "Waiting",
   probing: "Reading the file header",
-  ingesting: "Reading the content",
   configurable: "Ready to configure",
   ready: "Ready",
   blocked: "Needs attention",
@@ -20,7 +19,6 @@ export type StatusTone = "wait" | "work" | "ok" | "attention" | "error";
 export const STATUS_TONE: Readonly<Record<DatasetStatus, StatusTone>> = {
   queued: "wait",
   probing: "work",
-  ingesting: "work",
   configurable: "ok",
   ready: "ok",
   blocked: "attention",
@@ -33,7 +31,6 @@ export const STATUS_TONE: Readonly<Record<DatasetStatus, StatusTone>> = {
 export const STATUS_MARK: Readonly<Record<DatasetStatus, string>> = {
   queued: "\u25CB",
   probing: "\u25D4",
-  ingesting: "\u25D1",
   configurable: "\u25D5",
   ready: "\u25CF",
   blocked: "!",

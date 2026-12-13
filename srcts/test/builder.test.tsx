@@ -200,12 +200,12 @@ describe("the probe", () => {
   it("keeps the states a data set went through", async () => {
     const { port, target } = page();
     port.connect();
-    const states = ["queued", "queued", "probing", "ingesting", "configurable", "configurable", "ready"] as const;
+    const states = ["queued", "queued", "probing", "configurable", "configurable", "ready"] as const;
     for (const status of states) {
       port.receive("bld_state", statePayload({ names: ["PBMC"], datasets: [{ id: "d01", name: "PBMC", status, detail: null }] }));
     }
     await flush();
-    expect(probeOf(target).datasets[0]?.statusHistory).toEqual(["queued", "probing", "ingesting", "configurable", "ready"]);
+    expect(probeOf(target).datasets[0]?.statusHistory).toEqual(["queued", "probing", "configurable", "ready"]);
   });
 
   it("has the notice, the jobs and the faults", async () => {
@@ -301,10 +301,10 @@ describe("the tasks", () => {
   });
 });
 
-describe("the nine states", () => {
+describe("the eight states", () => {
   it("each have a label, a mark and a tone, and no two share a label or a mark", () => {
-    expect(new Set(DATASET_STATUSES.map((s) => STATUS_LABEL[s])).size).toBe(9);
-    expect(new Set(DATASET_STATUSES.map((s) => STATUS_MARK[s])).size).toBe(9);
+    expect(new Set(DATASET_STATUSES.map((s) => STATUS_LABEL[s])).size).toBe(8);
+    expect(new Set(DATASET_STATUSES.map((s) => STATUS_MARK[s])).size).toBe(8);
     for (const s of DATASET_STATUSES) expect(STATUS_TONE[s]).toBeTruthy();
   });
 });

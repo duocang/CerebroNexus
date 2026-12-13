@@ -25,6 +25,7 @@ eng_steps <- function() {
       version = 2L,
       fields = "source",
       except = "source.format",
+      opens_source = TRUE,
       run = eng_run_probe
     ),
     eng_step(
@@ -32,12 +33,14 @@ eng_steps <- function() {
       fields = c("source", "spatial.split_by", "spatial.reductions"),
       except = "source.format",
       params = function() list(adapter = ENG_ADAPTER_VERSION),
+      opens_source = TRUE,
       run = eng_run_ingest
     ),
     eng_step(
       "expression",
       fields = c("source", "expression.assay", "expression.layer"),
       except = "source.format",
+      opens_source = TRUE,
       run = eng_run_expression,
       params = function() {
         list(chunk_bytes = cnx_chunk_bytes(), cnx_version = CNX_VERSION)

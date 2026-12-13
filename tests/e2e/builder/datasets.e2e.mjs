@@ -77,7 +77,7 @@ describe("adding data sets", () => {
     const s = await statuses(page);
     assert.ok(["configurable", "ready"].includes(s.d01), JSON.stringify(s));
     const history = await probe(page, (p) => p.datasets[0].statusHistory);
-    assert.ok(history.includes("probing") || history.includes("ingesting"), history.join(">"));
+    assert.ok(history.includes("probing") || history.includes("configurable"), history.join(">"));
     await page.screenshot({ path: path.join(shots, "03-typed-read.png") });
   });
 
@@ -197,7 +197,7 @@ describe("adding and editing while others are read", () => {
     await typePath(page, SEURAT);
     await page.waitForSelector('[data-dataset="d01"]');
     const state = await page.locator('[data-dataset="d01"]').getAttribute("data-status");
-    assert.ok(["queued", "probing", "ingesting"].includes(state), `d01 is still being read: ${state}`);
+    assert.ok(["queued", "probing", "configurable"].includes(state), `d01 is still being read: ${state}`);
     await page.locator('[data-field="name"]').fill("First");
     await page.locator('[data-field="name"]').press("Enter");
     await typePath(page, H5AD);

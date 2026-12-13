@@ -138,7 +138,7 @@ eng_source <- function(x, format = NULL) {
         rds = ,
         qs2 = eng_adapter(eng_read_object(x, container)),
         h5ad = ,
-        h5mu = eng_h5_adapter(x, container),
+        h5mu = eng_read_adapter(x, container),
         spatialdata = eng_spatialdata_adapter(x)
       )
     }
@@ -253,11 +253,15 @@ eng_nonempty <- function(x) {
   if (is.null(x) || (is.list(x) && !length(x))) NULL else x
 }
 
-# One object read from a file is kept while a build runs in this process, so
-# that the steps that each open the source (the checks before them, `ingest`,
-# `expression`) read the file once and not once each. It is the last file
-# read, found again by its path, size and modification time, and it is dropped
-# when the build no longer needs it (`eng_read_cache_end()`).
+# What was read from a file is kept while a build runs in this process, so
+# that the steps that each open the source (the checks before them, `probe`,
+# `ingest`, `expression`) read the file once and not once each: the object of
+# an `.rds` or `.qs2` file, or the adapter of an h5ad or h5mu file (its cell
+# and gene data, which is what is slow to read). It is the last file read,
+# found again by its path, size and modification time, and it is dropped when
+# the build no longer needs it (`eng_read_cache_end()`). A worker that stays
+# for the next steps of one source (`R/eng_jobs_session.R`) keeps it the same
+# way.
 eng_read_cache <- new.env(parent = emptyenv())
 eng_read_cache$on <- FALSE
 
@@ -273,9 +277,12 @@ eng_read_cache_end <- function() {
   invisible(NULL)
 }
 
-eng_read_object <- function(path, container) {
+# `make()` the value for the file, or what the last call kept when it was for
+# the same file (`what` tells an object from an adapter).
+eng_read_kept <- function(path, container, what, make) {
   info <- file.info(path)
   key <- paste(
+    what,
     normalizePath(path, winslash = "/"),
     container,
     info$size,
@@ -284,17 +291,29 @@ eng_read_object <- function(path, container) {
   if (eng_read_cache$on && identical(eng_read_cache$key, key)) {
     return(eng_read_cache$object)
   }
-  object <- switch(
-    container,
-    rds = readRDS(path),
-    qs2 = qs2::qs_read(path),
-    eng_abort("not an R object file", class = "eng_bad_source")
-  )
+  object <- make()
   if (eng_read_cache$on) {
     eng_read_cache$key <- key
     eng_read_cache$object <- object
   }
   object
+}
+
+eng_read_object <- function(path, container) {
+  eng_read_kept(path, container, "object", function() {
+    switch(
+      container,
+      rds = readRDS(path),
+      qs2 = qs2::qs_read(path),
+      eng_abort("not an R object file", class = "eng_bad_source")
+    )
+  })
+}
+
+eng_read_adapter <- function(path, container) {
+  eng_read_kept(path, container, "adapter", function() {
+    eng_h5_adapter(path, container)
+  })
 }
 
 # Whether a recipe format can be what a container holds.
