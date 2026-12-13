@@ -5,14 +5,17 @@ import type { Signal } from "@preact/signals";
 import { SUPERSEDED } from "@cnx/interact";
 import type { Box } from "@cnx/interact";
 import type { Layout } from "@cnx/layout";
-import { fitScale, panBy, setCamera, zoomAt } from "@cnx/state";
+import { fitScale, panBy, selectedRows, setCamera, zoomAt } from "@cnx/state";
 import type { Camera, Camera2D, Selection, ViewState } from "@cnx/state";
 import type { CellCard } from "../projection/card";
 import type { PickerPort, Size } from "../projection/session";
+import { pointOf } from "./data";
 import type { SectionData } from "./data";
 import { viewOfPanel } from "./views";
 
 const HOVER_RADIUS = 8;
+/** The part of a panel the selected cells fill after Focus. */
+const FOCUS_FILL = 0.9;
 
 export interface PointerHost {
   readonly state: Signal<ViewState>;
@@ -99,6 +102,32 @@ export class SpatialPointer {
 
   resetView(key: string, home: (sec: SectionData) => Camera2D): void {
     this.moveEach(key, (_cam, sec) => home(sec));
+  }
+
+  /** Zooms the panel (and the ones that move with it) to the selected cells that it holds; one that holds none stays. */
+  focusSelection(key: string): void {
+    const sel = this.host.state.value.selection;
+    if (sel === null) return;
+    const rows = selectedRows(sel);
+    this.moveEach(key, (cam, sec, size) => {
+      let x0 = Infinity;
+      let x1 = -Infinity;
+      let y0 = Infinity;
+      let y1 = -Infinity;
+      for (const r of rows) {
+        const i = pointOf(sec.rows, r);
+        if (i < 0) continue;
+        const x = sec.xy[i * 2] as number;
+        const y = sec.xy[i * 2 + 1] as number;
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y);
+        y1 = Math.max(y1, y);
+      }
+      if (x0 === Infinity) return cam;
+      const zoom = (Math.min(size.width / Math.max(x1 - x0, 1e-9), size.height / Math.max(y1 - y0, 1e-9)) * FOCUS_FILL) / fitScale(sec.bounds, size);
+      return { ...cam, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, zoom: Math.min(Math.max(zoom, 0.1), 1e5) };
+    });
   }
 
   /** How many CSS pixels a unit of the data is at the camera of a panel. */

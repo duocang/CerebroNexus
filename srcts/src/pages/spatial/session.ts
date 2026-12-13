@@ -629,6 +629,7 @@ export class SpatialSession {
   panelAt = (x: number, y: number): ReturnType<SpatialPointer["panelAt"]> => this.pointer.panelAt(x, y);
   panPixels = (key: string, dx: number, dy: number): void => this.pointer.panPixels(key, dx, dy);
   zoom = (key: string, factor: number, px?: number, py?: number): void => this.pointer.zoom(key, factor, px, py);
+  focusSelection = (key: string): void => this.pointer.focusSelection(key);
   resetView = (key: string): void => this.pointer.resetView(key, (sec) => this.homeCamera(sec));
 
   select(result: Selection): void {

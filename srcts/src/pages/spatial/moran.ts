@@ -4,10 +4,6 @@
 import { signal } from "@preact/signals";
 import type { Bridge } from "@cnx/bridge";
 
-/** What the number means, for the information button. */
-export const MORAN_INFO =
-  "Moran's I tells how clustered a gene's expression is across the section, using each cell's 6 nearest neighbours. Close to +1: high and low cells sit in patches. Close to 0: no spatial structure. Negative: high and low cells alternate.";
-
 export class MoranShown {
   /** The text for the corner of the canvas, or `null` when there is none to show. */
   readonly text = signal<string | null>(null);

@@ -5,7 +5,7 @@ import type { VNode } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Chart } from "@cnx/charts";
 import type { ChartSpec } from "@cnx/charts";
-import { Section, Select } from "@cnx/ui";
+import { Box, LoadingCard, PageHeader, Select, Switch } from "@cnx/ui";
 import type { PageProps } from "../../shell/shell";
 import { ColumnReader } from "../../projection/columnreader";
 import { CHART_HOST, useChartStyle } from "../chartstyle";
@@ -20,6 +20,7 @@ import { MetricsBox } from "./metricsbox";
 import type { MetricsReport } from "./metricsbox";
 
 export const COMPOSITION_INFO = "Compare cell groups as bars, a Sankey plot, or a table. Use percentages to compare groups of different sizes. Click a legend item to hide or show a group.";
+export const COMPOSITION_INFO_TITLE = "Composition of group by another group";
 export const NO_GROUPS = "No grouping variables are available.";
 export const ONE_GROUP = "At least two grouping variables are needed to compare composition.";
 
@@ -160,63 +161,62 @@ export function GroupsPage({ shell, dataset, report }: PageProps): VNode {
       </p>
     );
   }
-  if (groups === null) return <p class="cnx-loading">Loading…</p>;
+  if (groups === null) return <LoadingCard />;
+  // the controls are a toolbar card of their own above the boxes, as in the old Viewer
   return (
     <section class="cnx-groups" aria-label="Groups">
-      <Section title="Composition by other group" info={COMPOSITION_INFO}>
-        {groups.length === 0 ? (
+      <PageHeader title="Groups" />
+      {groups.length > 0 && (
+        <div class="cnx-controls cnx-groups-controls">
+          <Select label="Grouping variable" value={first} options={groups.map((g) => ({ value: g, label: g }))} onChange={pickFirst} />
+          {groups.length >= 2 && (
+            <>
+              <Select label="Group to compare to" value={second} options={choices.map((g) => ({ value: g, label: g }))} onChange={setSecond} />
+              <Select
+                label="Plot type"
+                value={plot === "bar" ? "Bar chart" : "Sankey plot"}
+                options={[
+                  { value: "Bar chart", label: "Bar chart" },
+                  { value: "Sankey plot", label: "Sankey plot" },
+                ]}
+                onChange={(v) => setPlot(v === "Sankey plot" ? "sankey" : "bar")}
+              />
+              {plot === "bar" && (
+                <Select
+                  label="Bars show"
+                  value={percent ? "percent" : "count"}
+                  options={[
+                    { value: "count", label: "Number of cells" },
+                    { value: "percent", label: "Percent of cells" },
+                  ]}
+                  onChange={(v) => setPercent(v === "percent")}
+                />
+              )}
+              <Switch label="Show table" checked={showTable} onChange={setShowTable} />
+            </>
+          )}
+        </div>
+      )}
+      <Box title="Composition by other group" info={COMPOSITION_INFO} infoTitle={COMPOSITION_INFO_TITLE}>
+        {groups.length === 0 && (
           <p class="cnx-hint" data-composition-unavailable>
             {NO_GROUPS}
           </p>
-        ) : (
+        )}
+        {groups.length === 1 && (
+          <p class="cnx-hint" data-composition-unavailable>
+            {ONE_GROUP}
+          </p>
+        )}
+        {groups.length >= 2 && (
           <>
-            <div class="cnx-controls">
-              <Select label="Grouping variable" value={first} options={groups.map((g) => ({ value: g, label: g }))} onChange={pickFirst} />
-              {groups.length >= 2 && (
-                <>
-                  <Select label="Group to compare to" value={second} options={choices.map((g) => ({ value: g, label: g }))} onChange={setSecond} />
-                  <Select
-                    label="Plot type"
-                    value={plot === "bar" ? "Bar chart" : "Sankey plot"}
-                    options={[
-                      { value: "Bar chart", label: "Bar chart" },
-                      { value: "Sankey plot", label: "Sankey plot" },
-                    ]}
-                    onChange={(v) => setPlot(v === "Sankey plot" ? "sankey" : "bar")}
-                  />
-                  {plot === "bar" && (
-                    <Select
-                      label="Bars show"
-                      value={percent ? "percent" : "count"}
-                      options={[
-                        { value: "count", label: "Number of cells" },
-                        { value: "percent", label: "Percent of cells" },
-                      ]}
-                      onChange={(v) => setPercent(v === "percent")}
-                    />
-                  )}
-                  <label class="cnx-check">
-                    <input type="checkbox" checked={showTable} onChange={(e) => setShowTable((e.currentTarget as HTMLInputElement).checked)} /> Show table
-                  </label>
-                </>
-              )}
+            <div class="cnx-chart-frame">
+              {spec === null || !ready ? <LoadingCard /> : <Chart spec={spec} style={style} host={CHART_HOST} filename={`composition_${first}_by_${second}`} empty="No cells to display." />}
             </div>
-            {groups.length === 1 && (
-              <p class="cnx-hint" data-composition-unavailable>
-                {ONE_GROUP}
-              </p>
-            )}
-            {groups.length >= 2 && (
-              <>
-                <div class="cnx-chart-frame">
-                  {spec === null || !ready ? <p class="cnx-loading">Loading…</p> : <Chart spec={spec} style={style} host={CHART_HOST} filename={`composition_${first}_by_${second}`} empty="No cells to display." />}
-                </div>
-                {showTable && wide !== null && ready && <PagedTable columns={wide.columns} rows={tableText(wide, asPercent)} label="Composition table" />}
-              </>
-            )}
+            {showTable && wide !== null && ready && <PagedTable columns={wide.columns} rows={tableText(wide, asPercent)} label="Composition table" />}
           </>
         )}
-      </Section>
+      </Box>
       <MetricsBox dataset={dataset} reader={reader} groups={groups} group={loaded} palette={palette} style={style} onReport={setMetrics} />
     </section>
   );

@@ -147,7 +147,7 @@ describe("SP-03 and SPT-C-03 a grid reads what is in view and re-arranging asks 
     await settled(page, 500);
     const tops = await page.$$eval(".cnx-panel-label", (els) => els.map((e) => e.getBoundingClientRect().top));
     assert.equal(tops.length, 1, "one column puts the second panel below the fold");
-    await page.locator("label", { hasText: "Zoom together" }).locator("input").check();
+    await page.locator("label", { hasText: "Sync zoom" }).locator("input").check();
     await page.locator(".cnx-tools button", { hasText: "Zoom in" }).click();
     s = await state(page);
     const spans = s.panels.map((p) => p.camera.x1 - p.camera.x0);

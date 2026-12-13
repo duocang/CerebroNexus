@@ -83,8 +83,9 @@ describe("the committed sample", () => {
     const page = await openStats(browser, app, "data_info");
     const before = await page.locator(".cnx-share-fill").first().evaluate((e) => getComputedStyle(e).backgroundColor);
     await page.locator("[data-page=color_management]").click();
-    await page.locator(".cnx-colour-column", { hasText: "sample" }).first().locator("button", { hasText: "Show" }).click();
-    const input = page.locator(".cnx-colour-column", { hasText: "sample" }).first().locator("input[type=text]").first();
+    // the box is open already; a colour is changed in the pop-up of its button
+    await page.locator(".cnx-colour-column", { hasText: "sample" }).first().locator(".cnx-color-button").first().click();
+    const input = page.locator(".cnx-colour-column", { hasText: "sample" }).first().locator(".cnx-color-pop input[type=text]").first();
     await input.fill("#112233");
     await input.press("Enter");
     await page.locator("[data-page=data_info]").click();

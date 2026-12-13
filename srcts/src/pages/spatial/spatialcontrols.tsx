@@ -106,6 +106,9 @@ export function Marks({ session }: { session: SpatialSession }): VNode {
         <input type="checkbox" checked={d.darkOutline.value} onChange={flip(d.darkOutline)} /> Outline points on dark pictures
       </label>
       <label class="cnx-check">
+        <input type="checkbox" checked={d.square.value} onChange={flip(d.square)} /> Keep plots square
+      </label>
+      <label class="cnx-check">
         <input type="checkbox" checked={d.autoSize.value} onChange={flip(d.autoSize)} /> Auto point size
       </label>
     </Section>

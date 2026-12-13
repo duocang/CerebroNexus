@@ -7,7 +7,7 @@ import { browserPickWorker, createPicker } from "@cnx/interact";
 import type { Picker } from "@cnx/interact";
 import { createRenderer } from "@cnx/render";
 import type { Renderer } from "@cnx/render";
-import { Drawer, Legend, readTokens, Section, Select, Slider, THEME_EVENT } from "@cnx/ui";
+import { Drawer, Legend, PageHeader, PaneBar, readTokens, Section, Select, SelectionStatus, SettingsButton, ShareButton, ShareDialog, Slider, THEME_EVENT } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { CellCardView } from "../projection/cardview";
 import { Filters } from "../projection/filters";
@@ -22,7 +22,23 @@ import { downloadPanelPng } from "./spatialpng";
 import { SectionThumbs } from "./thumbs";
 
 const CLICK_SLOP = 3;
-const TOOL_LABEL: Record<Tool, string> = { lasso: "Lasso", box: "Box", pan: "Pan", rotate: "Rotate" };
+const TOOL_LABEL: Record<Tool, string> = { lasso: "Lasso select", box: "Box select", pan: "Pan · or shift-drag", rotate: "Rotate" };
+const TOOL_ICON: Record<Tool, string> = { lasso: "draw-polygon", box: "vector-square", pan: "up-down-left-right", rotate: "cube" };
+const PAGE_SUBTITLE = "Explore spatial organization, expression, and tissue context.";
+/** The text of the Info dialog of the old page (the same as the Projection page's, for the two-dimensional embeddings). */
+function SpatialInfo() {
+  return (
+    <>
+      <p>Interactive view of cells at their positions in a tissue section, or of several sections side by side, with the embedding of the cells beside them if you like.</p>
+      <ul>
+        <li>Cells can be coloured by the sample they came from, the cluster they were assigned, a cell type or any other group, or by the expression of a gene, or of three genes at once.</li>
+        <li>A group can be hidden or isolated from the legend; a filter in Settings keeps only some of its levels.</li>
+        <li>Point size, point opacity, and the percentage of displayed cells can be changed in Settings.</li>
+      </ul>
+      <p>The plot is interactive (drag and zoom) but depending on the computer of the user and the number of cells displayed it can become very slow.</p>
+    </>
+  );
+}
 const COLUMN_OPTIONS = [{ value: "auto", label: "Auto" }, ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: String(n), label: String(n) }))];
 
 interface Drag {
@@ -45,6 +61,7 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const [settings, setSettings] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const drawing = useRef<Renderer | null>(null);
 
   useEffect(() => {
@@ -215,9 +232,35 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
   const rubber = drag?.kind === "box" ? { x: drag.ox + Math.min(drag.points[0] as number, drag.x), y: drag.oy + Math.min(drag.points[1] as number, drag.y), w: Math.abs(drag.x - (drag.points[0] as number)), h: Math.abs(drag.y - (drag.points[1] as number)) } : null;
   const lasso = drag?.kind === "lasso" ? drag.points.map((v, i) => v + (i % 2 === 0 ? drag.ox : drag.oy)).join(",") : null;
   const tools: Tool[] = ["lasso", "box", "pan"];
+  const paneTools =
+    session === null
+      ? null
+      : [
+          ...tools.map((t) => ({ icon: TOOL_ICON[t], label: TOOL_LABEL[t], pressed: session.tool.value === t, onClick: () => (session.tool.value = t) })),
+          { icon: "search-plus", label: "Zoom in", onClick: () => session.zoom(session.focusId(), 1.5) },
+          { icon: "search-minus", label: "Zoom out", onClick: () => session.zoom(session.focusId(), 1 / 1.5) },
+          { icon: "crop-simple", label: "Zoom this panel to the selection", hidden: selection === null, onClick: () => session.focusSelection(session.focusId()) },
+          { icon: "rotate-left", label: "Reset view", onClick: () => session.resetView(session.focusId()) },
+          { icon: "eraser", label: "Clear selection", hidden: selection === null, onClick: () => session.clearSelection() },
+          { icon: "download", label: "Download PNG", onClick: () => savePng(session.focusId()) },
+        ];
 
   return (
     <section class="cnx-projection cnx-spatial" data-status={status ?? "loading"}>
+      <PageHeader
+        title="Spatial"
+        subtitle={PAGE_SUBTITLE}
+        info={{ title: "Dimensional reduction", body: <SpatialInfo /> }}
+        actions={
+          session !== null && (
+            <>
+              <ShareButton onClick={() => setSharing(true)} />
+              <SettingsButton open={settings} onClick={() => setSettings(true)} />
+            </>
+          )
+        }
+      />
+      <ShareDialog open={sharing} onClose={() => setSharing(false)} onPng={() => savePng(session?.focusId() ?? "")} />
       <div class="cnx-controls">
         {session !== null && state !== undefined && (
           <>
@@ -236,9 +279,6 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
                 </label>
               </>
             )}
-            <button type="button" class="cnx-settings-button" aria-haspopup="dialog" onClick={() => setSettings(true)}>
-              Settings
-            </button>
           </>
         )}
       </div>
@@ -262,37 +302,25 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
         </Drawer>
       )}
       {session !== null && state !== undefined && (
-        <div class="cnx-bar">
-          <div class="cnx-tools" role="toolbar" aria-label="Tools">
-            {tools.map((t) => (
-              <button type="button" key={t} aria-pressed={session.tool.value === t} onClick={() => (session.tool.value = t)}>
-                {TOOL_LABEL[t]}
-              </button>
-            ))}
-            <button type="button" onClick={() => session.zoom(session.focusId(), 1.5)}>
-              Zoom in
+        <>
+          <SelectionStatus
+            count={selection === null ? 0 : session.selected.value}
+            total={session.shown.value}
+            onFocus={() => session.focusSelection(session.focusId())}
+            onClear={() => session.clearSelection()}
+          >
+            <button type="button" aria-pressed={session.table.open.value} onClick={() => (session.table.open.value ? session.table.hide() : void session.table.show())}>
+              Table
             </button>
-            <button type="button" onClick={() => session.zoom(session.focusId(), 1 / 1.5)}>
-              Zoom out
-            </button>
-            <button type="button" onClick={() => session.resetView(session.focusId())}>
-              Reset view
-            </button>
-          </div>
+          </SelectionStatus>
           <p class="cnx-status" role="status">
             {session.notice.value ?? ""}
           </p>
-          {selection !== null && (
-            <div class="cnx-selection-bar">
-              <span>{session.selected.value.toLocaleString("en-US")} cells selected</span>
-              <button type="button" aria-pressed={session.table.open.value} onClick={() => (session.table.open.value ? session.table.hide() : void session.table.show())}>
-                Table
-              </button>
-              <button type="button" onClick={() => session.clearSelection()}>
-                Clear
-              </button>
-            </div>
-          )}
+        </>
+      )}
+      {session !== null && session.legend.value.length > 0 && colorBy?.kind === "meta" && (
+        <div class="cnx-legend-row">
+          <Legend title={colorBy.column} items={session.legend.value} onToggle={(i) => session.toggleLevel(i)} onIsolate={(i) => session.isolateLevel(i)} />
         </div>
       )}
       <div class="cnx-canvas-frame" ref={frame}>
@@ -303,12 +331,8 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
         </svg>
         {session !== null && layout !== undefined && <PanelTitles session={session} />}
         {session !== null && layout !== undefined && <GroupLabels session={session} />}
-        {session !== null && layout !== undefined && <PanelBar session={session} onPng={savePng} />}
-        {session !== null && session.legend.value.length > 0 && colorBy?.kind === "meta" && (
-          <div class="cnx-legend-box">
-            <Legend title={colorBy.column} items={session.legend.value} onToggle={(i) => session.toggleLevel(i)} onIsolate={(i) => session.isolateLevel(i)} />
-          </div>
-        )}
+        {paneTools !== null && <PaneBar tools={paneTools} />}
+        {session !== null && layout !== undefined && ids.length > 1 && <PanelBar session={session} onPng={savePng} />}
         {session !== null && selection !== null && session.composition.value.length > 0 && (
           <div class="cnx-composition" aria-label="Selection composition">
             <h4>

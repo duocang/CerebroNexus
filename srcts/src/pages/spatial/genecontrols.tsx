@@ -4,11 +4,10 @@
 import { useState } from "preact/hooks";
 import type { VNode } from "preact";
 import { RAMPS } from "@cnx/render";
-import { Select } from "@cnx/ui";
+import { Dialog, Icon, Select } from "@cnx/ui";
 import { GeneSelector } from "../expression/geneselector";
 import { RAMP } from "./genes";
 import type { Mode } from "./genes";
-import { MORAN_INFO } from "./moran";
 import type { SpatialSession } from "./session";
 
 const MODES: { value: Mode; label: string }[] = [
@@ -85,13 +84,20 @@ export function GeneOverlay({ session }: { session: SpatialSession }): VNode | n
       )}
       {moran !== null && (
         <span class="cnx-moran">
-          Moran's I {moran}
-          <button type="button" class="cnx-info-button" aria-label="About Moran's I" aria-expanded={info} onClick={() => setInfo(!info)}>
-            i
+          <strong>Moran's I:</strong> {moran}
+          <button type="button" class="cnx-info-button" title="What is Moran's I?" aria-label="What is Moran's I?" aria-haspopup="dialog" onClick={() => setInfo(true)}>
+            <Icon name="circle-info" />
           </button>
         </span>
       )}
-      {info && moran !== null && <p class="cnx-hint">{MORAN_INFO}</p>}
+      <Dialog open={info && moran !== null} title="Spatial autocorrelation (Moran's I)" onClose={() => setInfo(false)}>
+        <p>Moran's I tells how clustered a gene's expression is across the section, using each cell's 6 nearest neighbours.</p>
+        <ul>
+          <li>Near +1: high and low cells sit in patches.</li>
+          <li>Near 0: no spatial structure.</li>
+          <li>Negative: high and low cells alternate.</li>
+        </ul>
+      </Dialog>
     </div>
   );
 }
