@@ -158,3 +158,15 @@ B-11 的产物里有"level 的改名和排序"。排序已做（`meta.level_orde
 4. **缺失值 level（`N/A`）不能改名**（`cnxAssemble()` 已拒绝），页面上它本来就不可编辑。
 
 **默认处理**：不做，直到 1 和 2 有答案。
+
+## Q-015 导入的附加输入（B-14、B-16，2026-12-14，待所有者定）
+
+B-14（轨迹、免疫、HLA、Trekker）和 B-16（附加材料）做完后留下的七件事。每条写了现在按什么处理；这些都是待所有者定，没有一条改了规格。
+
+1. **Trekker 的外部图像放 `config.json` 还是配方。** **默认处理**：没做，也没有界面；Trekker 面板只显示源里有的、`ingest` 没能读的（`left_out`），可整体开关（`content.exclude` 的 `trekker`）。
+2. **默认轨迹（BI-T02）——已实现，待确认。** 协调会话的意见是让装配按 `trajectories.default` 排序。**默认处理**：`assemble` 把默认的那条写在最前面（清单里没有"默认"的位置，Viewer 打开第一条）；其余保持原来的顺序；默认的那条被 `trajectories.exclude` 排除时步骤以 `eng_bad_recipe` 失败，整体排除轨迹时不查。`cnxAssemble(select = list(trajectories = ))` 的顺序现在就是写入的顺序。规格 6.6.8 的表里"`trajectories.default` 在 `left_out` 记一条"那一行因此过时，未改（规格不由 B-14 改）。
+3. **免疫和 HLA 附件在配方里没有列对应、样本对应的字段。** 配方 schema 是封闭的，`attachments.immune`、`attachments.hla` 只有文件。**默认处理**：引擎按文件里固定的列名读（缺列时 `attach` 以 `eng_bad_attachment` 失败，写明文件和行）；页面显示附件读出的样本；HLA 的谱系列、受体键等声明走 `content.hla`。要不要给附件加列对应、样本对应的字段，要所有者定，加了要改 schema 和 `attach`。
+4. **`ingest` 读不了 `metadata`、`legacy_bcr`、`legacy_tcr` 这几种免疫来源（Q-010）。** **默认处理**：面板只给"源自带"和"附加文件"两种，不列读不了的来源；源里单独的 TCR、BCR 表 `ingest` 在 `left_out` 里说"请附加"，页面原样显示。
+5. **`attachments.images` 与 `spatial.images` 重复（Q-007）。** **默认处理**：不做界面，也不起作用；图像走 `spatial.images`（B-13）。
+6. **浏览器上传附加文件没做。** 要给上传接口加数据集和用途，并把 `sources/` 下的相对路径映射成配方里的文件引用。**默认处理**：附加文件只能用系统对话框或键入的路径（在 Builder 可读的根之下）；没有本机对话框的环境只剩键入路径。
+7. **标记基因导入放在 B-16，免疫库选 tab（BI-I05）属于 B-17；BI-K04 的"确认一次"改成了"认不出就拒绝"。** **默认处理**：B-15 管计算的开关和 `mode`，B-16 管 `import`；文件的水平对应由文件名、工作表名或水平列推出，推不出就拒绝并说怎么办，也可以先指定水平再加，对应写进配方后可改。
