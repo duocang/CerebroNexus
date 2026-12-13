@@ -1,0 +1,1443 @@
+{
+  "dataset": "complete-viewer",
+  "n_cells": 180,
+  "n_genes": 164,
+  "projections": {
+    "umap": {
+      "dims": 2,
+      "n": 180,
+      "columns": {
+        "UMAP_1": {
+          "n": 180,
+          "n_na": 0,
+          "min": -5.12492174301,
+          "max": 5.4069762845,
+          "sum": 63.3936349414,
+          "abs_sum": 516.855740957,
+          "wsum": 5717.86039483
+        },
+        "UMAP_2": {
+          "n": 180,
+          "n_na": 0,
+          "min": -3.42392350108,
+          "max": 5.77154684362,
+          "sum": 145.528264733,
+          "abs_sum": 447.532420496,
+          "wsum": 13875.0462909
+        }
+      }
+    },
+    "tsne": {
+      "dims": 2,
+      "n": 180,
+      "columns": {
+        "TSNE_1": {
+          "n": 180,
+          "n_na": 0,
+          "min": -8.126907569,
+          "max": 8.57216513746,
+          "sum": 95.7858730588,
+          "abs_sum": 740.653146137,
+          "wsum": 8769.61828656
+        },
+        "TSNE_2": {
+          "n": 180,
+          "n_na": 0,
+          "min": -5.33969771452,
+          "max": 7.9431919344,
+          "sum": 201.415800355,
+          "abs_sum": 639.999013882,
+          "wsum": 19658.4597632
+        }
+      }
+    }
+  },
+  "meta": {
+    "cell_barcode": {
+      "type": "character",
+      "n": 180,
+      "n_na": 0,
+      "n_unique": 180,
+      "md5": "6f38bcf7eacd6849e8d00c78cfbd30a6",
+      "levels": {
+        "n_levels": 180,
+        "md5": "4f54a188ba347dee378fa2f0b3578ad3",
+        "counts": {}
+      }
+    },
+    "cell_type": {
+      "type": "factor",
+      "n": 180,
+      "n_na": 0,
+      "n_unique": 5,
+      "md5": "8a374bb0aa7e0cfaac05db2c7cba9a6e",
+      "levels": {
+        "n_levels": 5,
+        "md5": "fc013b75090fb3296fe1042b0f3c5af4",
+        "counts": {
+          "Epithelial": 36,
+          "Fibroblast": 36,
+          "Macrophage": 36,
+          "T cell": 36,
+          "B cell": 36
+        }
+      }
+    },
+    "patient_id": {
+      "type": "factor",
+      "n": 180,
+      "n_na": 0,
+      "n_unique": 3,
+      "md5": "8bff7e9ffa9c65634a5e4d6a656154b2",
+      "levels": {
+        "n_levels": 3,
+        "md5": "f2743f922684ae19eedb13a1a8b953b0",
+        "counts": {
+          "patient_a": 60,
+          "patient_b": 60,
+          "patient_c": 60
+        }
+      }
+    },
+    "nUMI": {
+      "type": "numeric",
+      "n": 180,
+      "n_na": 0,
+      "min": 23,
+      "max": 54,
+      "sum": 7118,
+      "abs_sum": 7118,
+      "wsum": 647290
+    },
+    "nGene": {
+      "type": "integer",
+      "n": 180,
+      "n_na": 0,
+      "min": 12,
+      "max": 34,
+      "sum": 4017,
+      "abs_sum": 4017,
+      "wsum": 363855
+    },
+    "orig.ident": {
+      "type": "factor",
+      "n": 180,
+      "n_na": 0,
+      "n_unique": 1,
+      "md5": "f2b1462855031aef53b1ae4e5e4272fc",
+      "levels": {
+        "n_levels": 1,
+        "md5": "ecba4fe6cddf58decc756d950650841f",
+        "counts": {
+          "patient": 180
+        }
+      }
+    },
+    "section_id": {
+      "type": "factor",
+      "n": 180,
+      "n_na": 0,
+      "n_unique": 6,
+      "md5": "b3d495655c029e1ea4aa5555df89438a",
+      "levels": {
+        "n_levels": 6,
+        "md5": "de11403bc92a18b05274f6cc658c2b49",
+        "counts": {
+          "section_a_1": 30,
+          "section_a_2": 30,
+          "section_b_1": 20,
+          "section_b_2": 20,
+          "section_b_3": 20,
+          "section_c_1": 60
+        }
+      }
+    },
+    "fov_id": {
+      "type": "factor",
+      "n": 180,
+      "n_na": 0,
+      "n_unique": 6,
+      "md5": "1dcf186f757dc1ff1f824faf26c9e7c2",
+      "levels": {
+        "n_levels": 6,
+        "md5": "0b8502fa2870c18c46569330aa2ed466",
+        "counts": {
+          "section_a_1_fov_1": 30,
+          "section_a_2_fov_1": 30,
+          "section_b_1_fov_1": 20,
+          "section_b_2_fov_1": 20,
+          "section_b_3_fov_1": 20,
+          "section_c_1_fov_1": 60
+        }
+      }
+    },
+    "sample_id": {
+      "type": "factor",
+      "n": 180,
+      "n_na": 0,
+      "n_unique": 6,
+      "md5": "b22823c49dce018d3e1cdd500a0734d4",
+      "levels": {
+        "n_levels": 6,
+        "md5": "8b186cffee665d669f769079523f4056",
+        "counts": {
+          "xenium_a_1": 30,
+          "xenium_a_2": 30,
+          "xenium_b_1": 20,
+          "xenium_b_2": 20,
+          "xenium_b_3": 20,
+          "xenium_c_1": 60
+        }
+      }
+    },
+    "condition": {
+      "type": "factor",
+      "n": 180,
+      "n_na": 0,
+      "n_unique": 2,
+      "md5": "0fb69e499ae001b79c8e2a0fa713b5bc",
+      "levels": {
+        "n_levels": 2,
+        "md5": "d6399ff854a2c57d2a42fd92b25a904d",
+        "counts": {
+          "baseline": 120,
+          "treated": 60
+        }
+      }
+    },
+    "cluster": {
+      "type": "factor",
+      "n": 180,
+      "n_na": 0,
+      "n_unique": 5,
+      "md5": "0b9805ff6f92ff94e8d9cb9337dcfb29",
+      "levels": {
+        "n_levels": 5,
+        "md5": "5b48e2edac75370fb978bab402769a17",
+        "counts": {
+          "cluster_1": 36,
+          "cluster_2": 36,
+          "cluster_3": 36,
+          "cluster_4": 36,
+          "cluster_5": 36
+        }
+      }
+    },
+    "region": {
+      "type": "factor",
+      "n": 180,
+      "n_na": 0,
+      "n_unique": 3,
+      "md5": "ce49904aa9a7d01034d2e46c3b3375f8",
+      "levels": {
+        "n_levels": 3,
+        "md5": "143425bb46004c5af2587b6af7119455",
+        "counts": {
+          "epithelial_zone": 36,
+          "stroma": 36,
+          "immune_zone": 108
+        }
+      }
+    },
+    "Phase": {
+      "type": "factor",
+      "n": 180,
+      "n_na": 0,
+      "n_unique": 3,
+      "md5": "103903994f56dbbe7862223f1c39e571",
+      "levels": {
+        "n_levels": 3,
+        "md5": "8b65c3b70cc280eb54050c8d547456c0",
+        "counts": {
+          "G1": 60,
+          "S": 60,
+          "G2M": 60
+        }
+      }
+    }
+  },
+  "expression": {
+    "n_genes_total": 164,
+    "genes": ["CD163", "CSF1R", "GENE006", "GENE015", "GENE023", "GENE032", "GENE040", "GENE049", "GENE058", "GENE066", "GENE075", "GENE083", "GENE092", "GENE101", "GENE109", "GENE118", "GENE126", "GENE135", "GENE143", "TRBC1"],
+    "cell_index_1based": [1, 21, 41, 61, 81, 100, 120, 140, 160, 180],
+    "values": {
+      "CD163": {
+        "nnz": 47,
+        "sum": 312.259099426,
+        "max": 8.04750951098,
+        "cells": [0, 5.60311563117, 0, 0, 0, 0, 0, 0, 0, 0],
+        "nz_head": {
+          "index_1based": [3, 8, 13, 16, 18],
+          "value": [7.16342222845, 7.39179840517, 6.26779959009, 5.60311563117, 7.47630582276]
+        }
+      },
+      "CSF1R": {
+        "nnz": 52,
+        "sum": 345.553871508,
+        "max": 8.05797747858,
+        "cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "nz_head": {
+          "index_1based": [3, 5, 8, 10, 13],
+          "value": [7.3864108878, 5.57654701049, 6.9866413929, 5.40816778748, 8.05797747858]
+        }
+      },
+      "GENE006": {
+        "nnz": 21,
+        "sum": 116.12831502,
+        "max": 5.8459403451,
+        "cells": [0, 5.60311563117, 0, 0, 0, 0, 0, 0, 0, 5.71712737746],
+        "nz_head": {
+          "index_1based": [15, 21, 25, 40, 58],
+          "value": [5.50085992318, 5.60311563117, 5.38628842782, 5.47686195831, 5.57654701049]
+        }
+      },
+      "GENE015": {
+        "nnz": 20,
+        "sum": 110.802252841,
+        "max": 6.29441793075,
+        "cells": [0, 5.60311563117, 0, 0, 0, 0, 0, 5.63041496903, 0, 0],
+        "nz_head": {
+          "index_1based": [3, 21, 33, 42, 48],
+          "value": [5.7794483724, 5.60311563117, 5.52545293913, 5.52545293913, 5.38628842782]
+        }
+      },
+      "GENE023": {
+        "nnz": 18,
+        "sum": 100.616596776,
+        "max": 6.05568719389,
+        "cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 5.71712737746],
+        "nz_head": {
+          "index_1based": [4, 9, 17, 25, 28],
+          "value": [5.57654701049, 5.57654701049, 5.74779936007, 5.38628842782, 5.8459403451]
+        }
+      },
+      "GENE032": {
+        "nnz": 20,
+        "sum": 110.066517932,
+        "max": 5.8459403451,
+        "cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "nz_head": {
+          "index_1based": [6, 10, 14, 18, 26],
+          "value": [5.55067114056, 5.40816778748, 5.24533446285, 5.68737408043, 5.71712737746]
+        }
+      },
+      "GENE040": {
+        "nnz": 17,
+        "sum": 94.3162604527,
+        "max": 6.21660610108,
+        "cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "nz_head": {
+          "index_1based": [5, 9, 16, 28, 34],
+          "value": [5.57654701049, 5.57654701049, 5.60311563117, 5.8459403451, 5.7794483724]
+        }
+      },
+      "GENE049": {
+        "nnz": 23,
+        "sum": 125.199740545,
+        "max": 5.65848619974,
+        "cells": [0, 5.60311563117, 0, 0, 0, 5.52545293913, 0, 0, 0, 0],
+        "nz_head": {
+          "index_1based": [15, 21, 44, 45, 46],
+          "value": [5.50085992318, 5.60311563117, 5.43054108636, 5.22674179769, 5.26428318008]
+        }
+      },
+      "GENE058": {
+        "nnz": 22,
+        "sum": 122.572955527,
+        "max": 6.26779959009,
+        "cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "nz_head": {
+          "index_1based": [23, 25, 27, 28, 31],
+          "value": [5.81213849929, 5.38628842782, 5.57654701049, 5.8459403451, 5.2836017783]
+        }
+      },
+      "GENE066": {
+        "nnz": 17,
+        "sum": 95.0510960079,
+        "max": 6.21660610108,
+        "cells": [5.71712737746, 0, 0, 0, 0, 0, 0, 5.63041496903, 0, 0],
+        "nz_head": {
+          "index_1based": [1, 9, 30, 45, 53],
+          "value": [5.71712737746, 5.57654701049, 5.65848619974, 5.22674179769, 5.50085992318]
+        }
+      },
+      "GENE075": {
+        "nnz": 19,
+        "sum": 106.66970228,
+        "max": 6.47104914804,
+        "cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "nz_head": {
+          "index_1based": [20, 23, 34, 46, 53],
+          "value": [5.63041496903, 5.81213849929, 6.47104914804, 5.26428318008, 5.50085992318]
+        }
+      },
+      "GENE083": {
+        "nnz": 21,
+        "sum": 117.141490921,
+        "max": 6.19196338745,
+        "cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "nz_head": {
+          "index_1based": [8, 12, 14, 28, 29],
+          "value": [5.60311563117, 5.50085992318, 5.24533446285, 5.8459403451, 5.38628842782]
+        }
+      },
+      "GENE092": {
+        "nnz": 26,
+        "sum": 143.627083675,
+        "max": 6.12149550216,
+        "cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "nz_head": {
+          "index_1based": [16, 39, 40, 42, 44],
+          "value": [5.60311563117, 5.65848619974, 5.47686195831, 5.52545293913, 5.43054108636]
+        }
+      },
+      "GENE101": {
+        "nnz": 19,
+        "sum": 106.092339925,
+        "max": 6.48184342313,
+        "cells": [0, 0, 0, 0, 0, 5.52545293913, 0, 0, 0, 0],
+        "nz_head": {
+          "index_1based": [10, 14, 26, 38, 47],
+          "value": [5.40816778748, 5.24533446285, 5.71712737746, 5.4534310377, 5.60311563117]
+        }
+      },
+      "GENE109": {
+        "nnz": 30,
+        "sum": 168.591494262,
+        "max": 6.32176699602,
+        "cells": [0, 0, 0, 0, 0, 0, 0, 5.63041496903, 6.32176699602, 5.71712737746],
+        "nz_head": {
+          "index_1based": [12, 15, 17, 31, 32],
+          "value": [5.50085992318, 5.50085992318, 5.74779936007, 5.2836017783, 6.01411425807]
+        }
+      },
+      "GENE118": {
+        "nnz": 22,
+        "sum": 122.053748131,
+        "max": 6.26779959009,
+        "cells": [0, 0, 0, 0, 0, 0, 0, 5.63041496903, 0, 0],
+        "nz_head": {
+          "index_1based": [4, 6, 11, 16, 25],
+          "value": [5.57654701049, 5.55067114056, 5.43054108636, 5.60311563117, 5.38628842782]
+        }
+      },
+      "GENE126": {
+        "nnz": 15,
+        "sum": 83.1004676338,
+        "max": 5.8459403451,
+        "cells": [0, 0, 0, 0, 0, 0, 0, 5.63041496903, 0, 0],
+        "nz_head": {
+          "index_1based": [28, 73, 76, 79, 82],
+          "value": [5.8459403451, 5.30330490806, 5.68737408043, 5.4534310377, 5.60311563117]
+        }
+      },
+      "GENE135": {
+        "nnz": 22,
+        "sum": 122.208283868,
+        "max": 6.1444351289,
+        "cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "nz_head": {
+          "index_1based": [4, 9, 22, 30, 35],
+          "value": [5.57654701049, 5.57654701049, 5.74779936007, 5.65848619974, 5.55067114056]
+        }
+      },
+      "GENE143": {
+        "nnz": 14,
+        "sum": 77.6520044511,
+        "max": 5.74779936007,
+        "cells": [5.71712737746, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "nz_head": {
+          "index_1based": [1, 8, 9, 17, 25],
+          "value": [5.71712737746, 5.60311563117, 5.57654701049, 5.74779936007, 5.38628842782]
+        }
+      },
+      "TRBC1": {
+        "nnz": 45,
+        "sum": 307.090235287,
+        "max": 8.02108482256,
+        "cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "nz_head": {
+          "index_1based": [2, 4, 9, 14, 19],
+          "value": [5.60311563117, 7.18295183603, 6.67263236604, 7.54316341102, 7.33918798392]
+        }
+      }
+    }
+  },
+  "tables": {
+    "spatial": {
+      "section_a_1_fov_1": {
+        "coordinates": {
+          "nrow": 30,
+          "ncol": 2,
+          "columns": {
+            "x": {
+              "type": "numeric",
+              "n": 30,
+              "n_na": 0,
+              "min": 11.6847651545,
+              "max": 946.809949365,
+              "sum": 12948.4683844,
+              "abs_sum": 12948.4683844,
+              "wsum": 211152.786063
+            },
+            "y": {
+              "type": "numeric",
+              "n": 30,
+              "n_na": 0,
+              "min": 265.140180569,
+              "max": 959.690125659,
+              "sum": 17502.5652408,
+              "abs_sum": 17502.5652408,
+              "wsum": 287056.412672
+            }
+          }
+        },
+        "cell_names": {
+          "n": 30,
+          "n_na": 0,
+          "n_unique": 30,
+          "md5": "7baa58809122d3e52ea87d31d227b60e"
+        },
+        "n_images": 0
+      },
+      "section_a_2_fov_1": {
+        "coordinates": {
+          "nrow": 30,
+          "ncol": 2,
+          "columns": {
+            "x": {
+              "type": "numeric",
+              "n": 30,
+              "n_na": 0,
+              "min": 1204.34774361,
+              "max": 2091.64269862,
+              "sum": 50048.4038001,
+              "abs_sum": 50048.4038001,
+              "wsum": 781152.418445
+            },
+            "y": {
+              "type": "numeric",
+              "n": 30,
+              "n_na": 0,
+              "min": 6.62535181269,
+              "max": 719.847023394,
+              "sum": 10522.3882455,
+              "abs_sum": 10522.3882455,
+              "wsum": 159270.533533
+            }
+          }
+        },
+        "cell_names": {
+          "n": 30,
+          "n_na": 0,
+          "n_unique": 30,
+          "md5": "90dfadbc1c779775e525612208ed6a2c"
+        },
+        "n_images": 0
+      },
+      "section_b_1_fov_1": {
+        "coordinates": {
+          "nrow": 20,
+          "ncol": 2,
+          "columns": {
+            "x": {
+              "type": "numeric",
+              "n": 20,
+              "n_na": 0,
+              "min": 2443.440292,
+              "max": 3283.788855,
+              "sum": 55945.2204437,
+              "abs_sum": 55945.2204437,
+              "wsum": 580538.634123
+            },
+            "y": {
+              "type": "numeric",
+              "n": 20,
+              "n_na": 0,
+              "min": 277.697449178,
+              "max": 929.230813235,
+              "sum": 12456.0158001,
+              "abs_sum": 12456.0158001,
+              "wsum": 126286.769963
+            }
+          }
+        },
+        "cell_names": {
+          "n": 20,
+          "n_na": 0,
+          "n_unique": 20,
+          "md5": "cd250c6681d6196de8f6c1c0e60145b3"
+        },
+        "n_images": 0
+      },
+      "section_b_2_fov_1": {
+        "coordinates": {
+          "nrow": 20,
+          "ncol": 2,
+          "columns": {
+            "x": {
+              "type": "numeric",
+              "n": 20,
+              "n_na": 0,
+              "min": 3605.9363342,
+              "max": 4519.75188447,
+              "sum": 81729.4687003,
+              "abs_sum": 81729.4687003,
+              "wsum": 867261.367706
+            },
+            "y": {
+              "type": "numeric",
+              "n": 20,
+              "n_na": 0,
+              "min": 11.4585870132,
+              "max": 683.776188567,
+              "sum": 6100.69201346,
+              "abs_sum": 6100.69201346,
+              "wsum": 64295.1001798
+            }
+          }
+        },
+        "cell_names": {
+          "n": 20,
+          "n_na": 0,
+          "n_unique": 20,
+          "md5": "ac698d7c3fdd1b5769e7092a13ddf159"
+        },
+        "n_images": 0
+      },
+      "section_b_3_fov_1": {
+        "coordinates": {
+          "nrow": 20,
+          "ncol": 2,
+          "columns": {
+            "x": {
+              "type": "numeric",
+              "n": 20,
+              "n_na": 0,
+              "min": 4812.12802659,
+              "max": 5747.25232515,
+              "sum": 105438.65288,
+              "abs_sum": 105438.65288,
+              "wsum": 1112093.97652
+            },
+            "y": {
+              "type": "numeric",
+              "n": 20,
+              "n_na": 0,
+              "min": 266.199044604,
+              "max": 967.163539659,
+              "sum": 10975.8345983,
+              "abs_sum": 10975.8345983,
+              "wsum": 111052.523705
+            }
+          }
+        },
+        "cell_names": {
+          "n": 20,
+          "n_na": 0,
+          "n_unique": 20,
+          "md5": "9c57cc8f7686343c248eb9ce2615c83c"
+        },
+        "n_images": 0
+      },
+      "section_c_1_fov_1": {
+        "coordinates": {
+          "nrow": 60,
+          "ncol": 2,
+          "columns": {
+            "x": {
+              "type": "numeric",
+              "n": 60,
+              "n_na": 0,
+              "min": 6008.0307259,
+              "max": 6949.31120096,
+              "sum": 389115.140906,
+              "abs_sum": 389115.140906,
+              "wsum": 11825409.1895
+            },
+            "y": {
+              "type": "numeric",
+              "n": 60,
+              "n_na": 0,
+              "min": 18.1397980079,
+              "max": 707.42803758,
+              "sum": 21913.201118,
+              "abs_sum": 21913.201118,
+              "wsum": 685670.914323
+            }
+          }
+        },
+        "cell_names": {
+          "n": 60,
+          "n_na": 0,
+          "n_unique": 60,
+          "md5": "b1cb7cffad19ab74c49d8c67002b0712"
+        },
+        "n_images": 0
+      }
+    }
+  },
+  "source": "old exportFromSeurat() of complete_viewer_data.rds (the old data set carries the immune repertoire, HLA typing, Trekker, extra material and sections of the object); the side files read with readxl and read.csv",
+  "expect": {
+    "rename": {
+      "nCount_RNA": "nUMI",
+      "nFeature_RNA": "nGene"
+    }
+  },
+  "content": {
+    "immune": {
+      "samples": ["xenium_a_1", "xenium_a_2", "xenium_b_1", "xenium_b_2", "xenium_b_3", "xenium_c_1"],
+      "n_rows": 180,
+      "per_sample": {
+        "xenium_a_1": {
+          "n": 30,
+          "barcode": {
+            "n": 30,
+            "n_na": 0,
+            "n_unique": 30,
+            "md5": "7baa58809122d3e52ea87d31d227b60e"
+          },
+          "CTgene": {
+            "n": 30,
+            "n_na": 0,
+            "n_unique": 3,
+            "md5": "a0c5fe524ff20f0a7d401fffb3d12424"
+          },
+          "CTnt": {
+            "n": 30,
+            "n_na": 0,
+            "n_unique": 30,
+            "md5": "c824ddce8957e99d1be5675ad808ffa0"
+          },
+          "CTaa": {
+            "n": 30,
+            "n_na": 0,
+            "n_unique": 30,
+            "md5": "89599d8316587de81bfe862f51f56e67"
+          },
+          "CTstrict": {
+            "n": 30,
+            "n_na": 0,
+            "n_unique": 30,
+            "md5": "0560bad34f27526e75b182e63504f00a"
+          }
+        },
+        "xenium_a_2": {
+          "n": 30,
+          "barcode": {
+            "n": 30,
+            "n_na": 0,
+            "n_unique": 30,
+            "md5": "90dfadbc1c779775e525612208ed6a2c"
+          },
+          "CTgene": {
+            "n": 30,
+            "n_na": 0,
+            "n_unique": 3,
+            "md5": "a0c5fe524ff20f0a7d401fffb3d12424"
+          },
+          "CTnt": {
+            "n": 30,
+            "n_na": 0,
+            "n_unique": 30,
+            "md5": "6d7e9a7bfbfef53ceedc6272c39ccfc2"
+          },
+          "CTaa": {
+            "n": 30,
+            "n_na": 0,
+            "n_unique": 30,
+            "md5": "8366d3ac8f35eb22a82a803739d91487"
+          },
+          "CTstrict": {
+            "n": 30,
+            "n_na": 0,
+            "n_unique": 30,
+            "md5": "a8c1ef8d80093ba14ebe0449b2251ce1"
+          }
+        },
+        "xenium_b_1": {
+          "n": 20,
+          "barcode": {
+            "n": 20,
+            "n_na": 0,
+            "n_unique": 20,
+            "md5": "cd250c6681d6196de8f6c1c0e60145b3"
+          },
+          "CTgene": {
+            "n": 20,
+            "n_na": 0,
+            "n_unique": 3,
+            "md5": "29cacda1a573b6c9eca8b83b41f55f55"
+          },
+          "CTnt": {
+            "n": 20,
+            "n_na": 0,
+            "n_unique": 20,
+            "md5": "74dd83eeeac253b871a2ff109485e0ec"
+          },
+          "CTaa": {
+            "n": 20,
+            "n_na": 0,
+            "n_unique": 20,
+            "md5": "4233ff0d23ad822ee3575a9efccdc174"
+          },
+          "CTstrict": {
+            "n": 20,
+            "n_na": 0,
+            "n_unique": 20,
+            "md5": "641b0e0b88788dcbb33759626179057b"
+          }
+        },
+        "xenium_b_2": {
+          "n": 20,
+          "barcode": {
+            "n": 20,
+            "n_na": 0,
+            "n_unique": 20,
+            "md5": "ac698d7c3fdd1b5769e7092a13ddf159"
+          },
+          "CTgene": {
+            "n": 20,
+            "n_na": 0,
+            "n_unique": 3,
+            "md5": "29cacda1a573b6c9eca8b83b41f55f55"
+          },
+          "CTnt": {
+            "n": 20,
+            "n_na": 0,
+            "n_unique": 20,
+            "md5": "873621bafbbe22ef8dfff46a3f80d465"
+          },
+          "CTaa": {
+            "n": 20,
+            "n_na": 0,
+            "n_unique": 20,
+            "md5": "ee617c8628bdd54ecd472266887727e9"
+          },
+          "CTstrict": {
+            "n": 20,
+            "n_na": 0,
+            "n_unique": 20,
+            "md5": "f70d1ced74c74486b9069a45aeee3933"
+          }
+        },
+        "xenium_b_3": {
+          "n": 20,
+          "barcode": {
+            "n": 20,
+            "n_na": 0,
+            "n_unique": 20,
+            "md5": "9c57cc8f7686343c248eb9ce2615c83c"
+          },
+          "CTgene": {
+            "n": 20,
+            "n_na": 0,
+            "n_unique": 3,
+            "md5": "29cacda1a573b6c9eca8b83b41f55f55"
+          },
+          "CTnt": {
+            "n": 20,
+            "n_na": 0,
+            "n_unique": 20,
+            "md5": "8e325cb1ecbb7ed35e7deb3c508532e0"
+          },
+          "CTaa": {
+            "n": 20,
+            "n_na": 0,
+            "n_unique": 20,
+            "md5": "14a46be2c5a2fb7c62f0bf36b7a528b0"
+          },
+          "CTstrict": {
+            "n": 20,
+            "n_na": 0,
+            "n_unique": 20,
+            "md5": "64893178133911ece74c3ec61fb93f79"
+          }
+        },
+        "xenium_c_1": {
+          "n": 60,
+          "barcode": {
+            "n": 60,
+            "n_na": 0,
+            "n_unique": 60,
+            "md5": "b1cb7cffad19ab74c49d8c67002b0712"
+          },
+          "CTgene": {
+            "n": 60,
+            "n_na": 0,
+            "n_unique": 3,
+            "md5": "57f101f82d98918af93044256773a063"
+          },
+          "CTnt": {
+            "n": 60,
+            "n_na": 0,
+            "n_unique": 60,
+            "md5": "813d40dc0f5a96a9809dd400a9c936d0"
+          },
+          "CTaa": {
+            "n": 60,
+            "n_na": 0,
+            "n_unique": 60,
+            "md5": "4d53334c715a6b7a9b1d31d6489a06ea"
+          },
+          "CTstrict": {
+            "n": 60,
+            "n_na": 0,
+            "n_unique": 60,
+            "md5": "523ba7eb957a9d69523df5ea8827fb70"
+          }
+        }
+      },
+      "receptors": {
+        "TCR": {
+          "n": 122,
+          "n_unique": {
+            "gene": 2,
+            "nt": 122,
+            "aa": 122,
+            "strict": 122
+          }
+        },
+        "BCR": {
+          "n": 58,
+          "n_unique": {
+            "gene": 1,
+            "nt": 58,
+            "aa": 58,
+            "strict": 58
+          }
+        }
+      }
+    },
+    "hla": {
+      "typing": {
+        "n_rows": 36,
+        "source_type": "synthetic",
+        "columns": {
+          "sample": {
+            "n": 36,
+            "n_na": 0,
+            "n_unique": 6,
+            "md5": "515acc6e947cdfdc247d7eb0f6307e28"
+          },
+          "donor_id": {
+            "n": 36,
+            "n_na": 0,
+            "n_unique": 3,
+            "md5": "3576dc2d96c755d218c8569ebeb2ea37"
+          },
+          "locus": {
+            "n": 36,
+            "n_na": 0,
+            "n_unique": 3,
+            "md5": "76b6f04b6082c7f5ae7d128bc7553857"
+          },
+          "copy": {
+            "n": 36,
+            "n_na": 0,
+            "min": 1,
+            "max": 2,
+            "sum": 54,
+            "abs_sum": 54,
+            "wsum": 1161
+          },
+          "allele": {
+            "n": 36,
+            "n_na": 0,
+            "n_unique": 6,
+            "md5": "5bc38ad3e4c54fa6d3e2fb8257d1ba94"
+          },
+          "resolution": {
+            "n": 36,
+            "n_na": 0,
+            "n_unique": 1,
+            "md5": "0eb317a1684b3e6b697d54f70c3144ad"
+          }
+        },
+        "carriers": {
+          "HLA-A*03:01": ["xenium_a_1", "xenium_a_2", "xenium_b_1", "xenium_b_2", "xenium_b_3", "xenium_c_1"],
+          "HLA-A*04:02": ["xenium_a_1", "xenium_a_2", "xenium_b_1", "xenium_b_2", "xenium_b_3", "xenium_c_1"],
+          "HLA-B*05:01": ["xenium_a_1", "xenium_a_2", "xenium_b_1", "xenium_b_2", "xenium_b_3", "xenium_c_1"],
+          "HLA-B*06:02": ["xenium_a_1", "xenium_a_2", "xenium_b_1", "xenium_b_2", "xenium_b_3", "xenium_c_1"],
+          "HLA-C*07:01": ["xenium_a_1", "xenium_a_2", "xenium_b_1", "xenium_b_2", "xenium_b_3", "xenium_c_1"],
+          "HLA-C*08:02": ["xenium_a_1", "xenium_a_2", "xenium_b_1", "xenium_b_2", "xenium_b_3", "xenium_c_1"]
+        },
+        "carrier_summary": {
+          "allele": ["HLA-A*03:01", "HLA-A*04:02", "HLA-B*05:01", "HLA-B*06:02", "HLA-C*07:01", "HLA-C*08:02"],
+          "locus": ["HLA-A", "HLA-A", "HLA-B", "HLA-B", "HLA-C", "HLA-C"],
+          "mhc_class": ["Class I", "Class I", "Class I", "Class I", "Class I", "Class I"],
+          "n_carrier": [3, 3, 3, 3, 3, 3],
+          "n_noncarrier": [0, 0, 0, 0, 0, 0],
+          "n_untyped": [0, 0, 0, 0, 0, 0],
+          "carriers": ["patient_a, patient_b, patient_c", "patient_a, patient_b, patient_c", "patient_a, patient_b, patient_c", "patient_a, patient_b, patient_c", "patient_a, patient_b, patient_c", "patient_a, patient_b, patient_c"],
+          "analysis_unit": ["donor", "donor", "donor", "donor", "donor", "donor"]
+        }
+      },
+      "networks": {
+        "TRA": {
+          "cdr3": {
+            "status": "ok",
+            "n_cells": 61,
+            "n_segments": 61,
+            "initial_samples": ["xenium_a_1", "xenium_a_2", "xenium_b_1", "xenium_b_2", "xenium_b_3", "xenium_c_1"],
+            "n_nodes": 1,
+            "n_edges": 0,
+            "n_components": 1,
+            "n_motifs": 0
+          },
+          "v_gene_cdr3": {
+            "status": "ok",
+            "n_cells": 61,
+            "n_segments": 61,
+            "initial_samples": ["xenium_a_1", "xenium_a_2", "xenium_b_1", "xenium_b_2", "xenium_b_3", "xenium_c_1"],
+            "n_nodes": 1,
+            "n_edges": 0,
+            "n_components": 1,
+            "n_motifs": 0
+          }
+        },
+        "TRB": {
+          "cdr3": {
+            "status": "ok",
+            "n_cells": 61,
+            "n_segments": 61,
+            "initial_samples": ["xenium_a_1", "xenium_a_2", "xenium_b_1", "xenium_b_2", "xenium_b_3", "xenium_c_1"],
+            "n_nodes": 1,
+            "n_edges": 0,
+            "n_components": 1,
+            "n_motifs": 0
+          },
+          "v_gene_cdr3": {
+            "status": "ok",
+            "n_cells": 61,
+            "n_segments": 61,
+            "initial_samples": ["xenium_a_1", "xenium_a_2", "xenium_b_1", "xenium_b_2", "xenium_b_3", "xenium_c_1"],
+            "n_nodes": 1,
+            "n_edges": 0,
+            "n_components": 1,
+            "n_motifs": 0
+          }
+        }
+      }
+    },
+    "trekker": {
+      "n": 90,
+      "barcodes": {
+        "n": 90,
+        "n_na": 0,
+        "n_unique": 90,
+        "md5": "44f98f20674f156450414491a4c18a1d"
+      },
+      "x": {
+        "n": 90,
+        "n_na": 0,
+        "min": 14.48,
+        "max": 4145.91,
+        "sum": 186127.67,
+        "abs_sum": 186127.67,
+        "wsum": 8304769.97
+      },
+      "y": {
+        "n": 90,
+        "n_na": 0,
+        "min": 7.89,
+        "max": 3189.45,
+        "sum": 135838.36,
+        "abs_sum": 135838.36,
+        "wsum": 6451787.94
+      },
+      "ux": {
+        "n": 90,
+        "n_na": 0,
+        "min": -4.936,
+        "max": 4.921,
+        "sum": 31.007,
+        "abs_sum": 265.615,
+        "wsum": 1876.481
+      },
+      "uy": {
+        "n": 90,
+        "n_na": 0,
+        "min": -3.315,
+        "max": 5.483,
+        "sum": 71.728,
+        "abs_sum": 225.262,
+        "wsum": 3245.891
+      },
+      "cluster": {
+        "n": 90,
+        "n_na": 0,
+        "n_unique": 5,
+        "md5": "a57a19cfdb088e534260bb30e5f0a1ce"
+      },
+      "type": {
+        "n": 90,
+        "n_na": 0,
+        "n_unique": 5,
+        "md5": "63b9973f6d403d3e3c5c9bae03d8b4c1"
+      },
+      "n_types": 5,
+      "fields": {
+        "spatial_purity": {
+          "label": "Spatial purity",
+          "n": 90,
+          "bytes": {
+            "n": 90,
+            "n_na": 0,
+            "min": 118,
+            "max": 248,
+            "sum": 16926,
+            "abs_sum": 16926,
+            "wsum": 771626
+          },
+          "min": 0,
+          "max": 1,
+          "n_by_type": 0
+        }
+      },
+      "conf": {
+        "prop_top": {
+          "n": 90,
+          "n_na": 0,
+          "min": 0.701,
+          "max": 0.989,
+          "sum": 77.258,
+          "abs_sum": 77.258,
+          "wsum": 3482.204
+        },
+        "prop_noise": {
+          "n": 90,
+          "n_na": 0,
+          "min": 0.001,
+          "max": 0.2,
+          "sum": 8.879,
+          "abs_sum": 8.879,
+          "wsum": 392.936
+        },
+        "sb_total": {
+          "n": 90,
+          "n_na": 0,
+          "min": 100,
+          "max": 100,
+          "sum": 9000,
+          "abs_sum": 9000,
+          "wsum": 409500
+        },
+        "sb_umi_top": {
+          "n": 90,
+          "n_na": 0,
+          "min": 80,
+          "max": 80,
+          "sum": 7200,
+          "abs_sum": 7200,
+          "wsum": 327600
+        }
+      },
+      "moran": {
+        "n": 8,
+        "gene": {
+          "n": 8,
+          "n_na": 0,
+          "n_unique": 8,
+          "md5": "757bedda5cc4a7e078ac5f16e99fade1"
+        },
+        "I": {
+          "n": 8,
+          "n_na": 0,
+          "min": 0.48,
+          "max": 0.76,
+          "sum": 4.96,
+          "abs_sum": 4.96,
+          "wsum": 20.64
+        }
+      },
+      "evidence": {
+        "n": 0,
+        "barcode": {
+          "n": 0,
+          "n_na": 0,
+          "n_unique": 0,
+          "md5": "d41d8cd98f00b204e9800998ecf8427e"
+        }
+      },
+      "examples": {
+        "n": 0,
+        "class": [],
+        "count": []
+      },
+      "qc": {
+        "sample_id": "xenium_omnibus",
+        "assay": "synthetic_xenium",
+        "tile_id": "all_fovs",
+        "eps": "25",
+        "min_sb": "5",
+        "total_nuclei": 180,
+        "in_lib": 180,
+        "pct_in_lib": 100,
+        "pct_valid_sb": 100,
+        "positioned": 90,
+        "pct_positioned": 50,
+        "conf": 90,
+        "pct_conf": 50,
+        "pct_2plus": 0,
+        "o_1": 90,
+        "n_0": 0,
+        "n_1": 90,
+        "n_2": 0,
+        "n_3": 0,
+        "n_4p": 0,
+        "salv_2": 0,
+        "salv_3": 0
+      },
+      "meta": {
+        "n_cells_full": 180,
+        "n_cells": 90,
+        "n_genes_obj": 164,
+        "unit": "um",
+        "coord_source": "synthetic_xenium",
+        "r": 25,
+        "seurat": "TRUE",
+        "generated": "2026-08-10T00:00:00+0000"
+      }
+    },
+    "extra": {
+      "tables": {
+        "cohort_summary": {
+          "nrow": 3,
+          "columns": ["patient_id", "condition"],
+          "signatures": {
+            "patient_id": {
+              "n": 3,
+              "n_na": 0,
+              "n_unique": 3,
+              "md5": "114365ec0716fe926c74dfebea2892cf"
+            },
+            "condition": {
+              "n": 3,
+              "n_na": 0,
+              "n_unique": 2,
+              "md5": "fd4a70c653e3b4014a187adb0120c2f6"
+            }
+          }
+        }
+      },
+      "plots": "overview"
+    },
+    "attachments": {
+      "tables": {
+        "supplementary_clinical": {
+          "nrow": 3,
+          "columns": ["patient_id", "condition", "age"],
+          "signatures": {
+            "patient_id": {
+              "n": 3,
+              "n_na": 0,
+              "n_unique": 3,
+              "md5": "114365ec0716fe926c74dfebea2892cf"
+            },
+            "condition": {
+              "n": 3,
+              "n_na": 0,
+              "n_unique": 2,
+              "md5": "fd4a70c653e3b4014a187adb0120c2f6"
+            },
+            "age": {
+              "n": 3,
+              "n_na": 0,
+              "min": 34,
+              "max": 51,
+              "sum": 128,
+              "abs_sum": 128,
+              "wsum": 265
+            }
+          }
+        },
+        "supplementary_tables · Clinical": {
+          "nrow": 3,
+          "columns": ["patient_id", "response"],
+          "signatures": {
+            "patient_id": {
+              "n": 3,
+              "n_na": 0,
+              "n_unique": 3,
+              "md5": "114365ec0716fe926c74dfebea2892cf"
+            },
+            "response": {
+              "n": 3,
+              "n_na": 0,
+              "n_unique": 2,
+              "md5": "32e16cb7f8bb3825a027b2e63acb4a84"
+            }
+          }
+        },
+        "supplementary_tables · QC": {
+          "nrow": 6,
+          "columns": ["sample_id", "median_counts"],
+          "signatures": {
+            "sample_id": {
+              "n": 6,
+              "n_na": 0,
+              "n_unique": 6,
+              "md5": "532a4c86717ef31e57b3a9a9d3d173c9"
+            },
+            "median_counts": {
+              "n": 6,
+              "n_na": 0,
+              "min": 800,
+              "max": 1300,
+              "sum": 6300,
+              "abs_sum": 6300,
+              "wsum": 23800
+            }
+          }
+        }
+      },
+      "markers": {
+        "method": "imported",
+        "group": "cell_type",
+        "levels": {
+          "T cell": {
+            "n": 4,
+            "gene": {
+              "n": 4,
+              "n_na": 0,
+              "n_unique": 4,
+              "md5": "2c743e4507516eb4f87d23fecb51c957"
+            },
+            "score": {
+              "n": 4,
+              "n_na": 0,
+              "min": 1,
+              "max": 4,
+              "sum": 10,
+              "abs_sum": 10,
+              "wsum": 20
+            }
+          },
+          "B cell": {
+            "n": 4,
+            "gene": {
+              "n": 4,
+              "n_na": 0,
+              "n_unique": 4,
+              "md5": "002e3b24b88da0194af8c8bed30c1f58"
+            },
+            "score": {
+              "n": 4,
+              "n_na": 0,
+              "min": 1,
+              "max": 4,
+              "sum": 10,
+              "abs_sum": 10,
+              "wsum": 20
+            }
+          },
+          "Epithelial": {
+            "n": 2,
+            "gene": {
+              "n": 2,
+              "n_na": 0,
+              "n_unique": 2,
+              "md5": "33a0a9abd9300dac445e81a67166ae82"
+            },
+            "score": {
+              "n": 2,
+              "n_na": 0,
+              "min": 3,
+              "max": 4,
+              "sum": 7,
+              "abs_sum": 7,
+              "wsum": 10
+            }
+          },
+          "Fibroblast": {
+            "n": 2,
+            "gene": {
+              "n": 2,
+              "n_na": 0,
+              "n_unique": 2,
+              "md5": "7a84a26ff355f2ef482c6b519f17d6ff"
+            },
+            "score": {
+              "n": 2,
+              "n_na": 0,
+              "min": 3,
+              "max": 4,
+              "sum": 7,
+              "abs_sum": 7,
+              "wsum": 10
+            }
+          },
+          "Macrophage": {
+            "n": 2,
+            "gene": {
+              "n": 2,
+              "n_na": 0,
+              "n_unique": 2,
+              "md5": "16e66090f667a69440ef24031ac76261"
+            },
+            "score": {
+              "n": 2,
+              "n_na": 0,
+              "min": 3,
+              "max": 4,
+              "sum": 7,
+              "abs_sum": 7,
+              "wsum": 10
+            }
+          }
+        }
+      },
+      "pictures": {
+        "section_a_1_fov_1": {
+          "H&E": {
+            "file": "section_a_1_he.png",
+            "width": 320,
+            "height": 240,
+            "md5": "84a4ea3ee25178e0ace61d96e8c419aa"
+          },
+          "DAPI": {
+            "file": "section_a_1_dapi.png",
+            "width": 280,
+            "height": 300,
+            "md5": "2b775a88543b533613dbd2da704a1b6a"
+          }
+        },
+        "section_a_2_fov_1": {
+          "H&E": {
+            "file": "section_a_2_he.png",
+            "width": 300,
+            "height": 260,
+            "md5": "e0a20805c92b82a6edb4f7243843aac8"
+          },
+          "DAPI": {
+            "file": "section_a_2_dapi.png",
+            "width": 260,
+            "height": 320,
+            "md5": "3fbae090aa8a6831e16a563f5caa3127"
+          }
+        },
+        "section_b_1_fov_1": {
+          "H&E": {
+            "file": "section_b_1_he.png",
+            "width": 360,
+            "height": 220,
+            "md5": "7094bcc05e336f05245fbd330398976d"
+          },
+          "IF": {
+            "file": "section_b_1_if.jpg",
+            "width": 340,
+            "height": 280,
+            "md5": "1fef9d2587c069b0bdacbfeb1391f313"
+          },
+          "PAS": {
+            "file": "section_b_1_pas.png",
+            "width": 320,
+            "height": 240,
+            "md5": "84a4ea3ee25178e0ace61d96e8c419aa"
+          }
+        }
+      }
+    }
+  }
+}
