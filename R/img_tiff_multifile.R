@@ -163,8 +163,8 @@ img_tiff_companion <- function(files, path, xml) {
 # it; the picture is read from the master. `follow` is FALSE for the master
 # itself, so a master that points back does not loop.
 img_tiff_follow_master <- function(files, primary, master, follow) {
-  target <- file.path(dirname(primary$path), basename(master))
-  if (!follow || !nzchar(master) || !file.exists(target)) {
+  target <- img_tiff_neighbour(files, primary$path, master)
+  if (!follow || !nzchar(master) || (!files$remote && !file.exists(target))) {
     img_abort(
       sprintf(
         "%s holds pixels only; its description is in `%s`, which must sit next to it.",

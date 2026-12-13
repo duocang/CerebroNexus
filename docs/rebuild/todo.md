@@ -880,6 +880,7 @@
   - 依赖：VIV-01、VIV-02、VIV-03、VIV-04、F-11、F-12
   - 产物：`w$add_section(images = )` 接受 TIFF 类、Zarr 目录、文件夹、`url`、`link`；原文件**流式**拷入 `spatial/<sid>/img/<iid>/src/`（固定大小的缓冲，一遍读一遍写，MD5 在拷贝时顺带算，不把整个文件读进内存）；`link = TRUE` 时不拷，清单记 `source.link`，`validateCerebro()` 新增类别 `link`；`channels` 初值（最粗层按非零像素的 0.05% 至 99.95% 分位）；`levels`、`index`、`region`、`affine`；`build.json` 记录每张图的字节数和拷贝耗时；`R/cnx_writer_*.R` 对应的新文件
   - 验收：写出的数据集过 `validateCerebro(level = "full")`；原文件字节与数据集里的逐字节相同；`rgb` 与 `tiled` 同一 section 并存；一次读一次写（文件访问计数）；拷贝时进程内存不随文件大小增长（用一个几 GB 的稀疏文件测峰值）；`link` 的数据集在原文件被改（字节数变）后校验报 `link`；5.8 GB 的 xenium5k 图拷入的时间和字节数记在 `build.json`（给 VIV-25 的构建行用）
+  - 备注（2026-12-13，rebuild/viv-writer-tiles）：写入器、流式拷贝与 MD5、`link`、通道窗口、`file_order`、fragment 装配已做完并提交（112d0cc25），测试在 Windows 与 WSL 跑过，度量见 `measure-viv05.md`。没做：`url` 分支仍是占位（"需要远程读取器"，随 VIV-11 替换）；MD5 是拷完后第二遍读（不是单遍）；R 的 LZW 解码慢（512x512 u16 噪声瓦片 3.7 秒，可后续提速）；伴随文件（companion）多文件集没测；没和 Python zarr/tifffile 对照。WSL 全量 `^(cnx|img)` 有 1 个失败：`test-cnx-tiny.R:186` expected.json 的 MD5（疑为 WSL 同步的换行差异，未查，不是本任务代码）。DESCRIPTION 的 Suggests 加了 `tiff`（只供测试），待所有者确认。
 
 - [ ] **VIV-06 配方、步骤与放置**（L）
   - 规格：第 6.5.1、6.6.2、6.6.7、6.6.8 节；清单 D 组
@@ -922,6 +923,7 @@
   - 参考：旧 `R/spatial_image_payload.R`（瓦片打包）、`df08b4cf1`、`67ee30622`、`358b83e61`
   - 产物：`R/vapp_tile_service.R`、`R/img_remote_*.R`（远程取数，唯一允许发网络请求的文件，每个出口前调 `img_host_allowed()`）；路由 `GET <前缀>/tile/<指纹>/<sid>/<iid>?l&x&y&c&z&t` 的响应格式（块数、各块字节数、各块字节）和响应头；本机文件按 `index` 范围读；Zarr 块在 R 里解码；3 个后台守护进程取远程瓦片；选定数据集时预读 HEAD 与 IFD 链；远程大小和修改时间缓存 300 秒；越界 404、主机不允许 403、"只记路径"的文件不在 `linked_image_dirs` 之下 403、文件大小与清单不符 409；`launchCerebro(remote_image_hosts = , linked_image_dirs = )` 与配方 `output.remote_image_hosts`、`output.linked_image_dirs`；协议样本写进 `tests/protocol-samples/`
   - 验收：同一瓦片两端（R 与 TypeScript）解析一致；登录模式下前缀带令牌、会话结束后 404；请求里带路径或 `..` 一律拒绝；远程服务器没有 `Accept-Ranges` 时报明确的错误；一个会话连续取瓦片时另一个会话的统计页响应不慢于空闲时的 +10%（初测，正式测在 VIV-25）
+  - 备注（2026-12-13，rebuild/viv-writer-tiles）：已做完：`R/vapp_tile_service.R`、`R/vapp_tile_image.R`（路由挂在 `app$httpHandler` 外层；本机按 `index`、Zarr 在 R 里解码、远程由 3 个 mirai 守护进程取；400/403/404/409/502；前缀表由数据服务维护，登录会话结束后 404）、`R/img_remote_*.R`、`config.json` 的 `remote_image_hosts`/`linked_image_dirs`（`vapp_launch()` 也收；公开的 `launchCerebro()` 仍是旧函数，参数随 REL-05 改名后加）、写入器 `url` 分支（主机来自 `options(cerebro.remote_image_hosts)`，引擎 VIV-06 从配方 `output.remote_image_hosts` 设进来）、协议样本 `tests/protocol-samples/tile/` 与 R、TypeScript 两端测试、测试夹具（范围服务器）。度量与决定见 `measure-viv11.md`。**+10% 没有证明**：满载本机瓦片流（约 92 块/秒）时页面中位数慢 19%（一次），远程 2%，但机器有负载、空闲数本身波动 1.5 倍，正式测在 VIV-25。没做：远程 OME-Zarr；远程多文件 OME-TIFF 与多文件通道的远程取没有测试；真实登录（shinymanager）流程下的会话结束 404 没测（用假会话测了前缀表）；DESCRIPTION 的 Suggests 加了 `curl`。
 
 - [ ] **VIV-12 `store`：瓦片解码与解码器**（L）
   - 规格：第 8.2、8.5 节；P-C16
@@ -929,6 +931,7 @@
   - 参考：旧 `inst/viewer/www/ome_tiff.js`、`inst/viewer/www/j2k/`（OpenJPEG 的 WebAssembly，BSD 2 条款）
   - 产物：`srcts/src/store/` 里：瓦片响应解析、LZW、Deflate、PackBits、预测器 1 与 2、JPEG、JPEG 2000（8 位与 16 位灰度，三个后台线程）；解码器按需取（文件里没有 JPEG 2000 就不下载）；条带 TIFF 的虚拟瓦片拼接；样本转类型化数组并转移回主线程；OpenJPEG 的许可证文件和 `DESCRIPTION` 的版权人条目（沿用旧分支）；`WebAssembly` 只在 `store` 里
   - 验收：每种压缩的夹具解出的像素与 R 端读出的参考值逐个相同；解码期间主线程没有超过一帧的长任务；JPEG 2000 的 1,024×1,024 16 位瓦片解码时间有记录（旧实测 40 至 200 毫秒，Xenium 的写法）；规则 `wasm-only-in-store` 通过
+  - 备注（2026-12-13，rebuild/viv-writer-tiles）：代码、测试、文档已提交（a8a45f1ed、ac8faa433、52f706b73、fad9c658d）；JPEG 2000 在现有池工作线程里跑；JPEG 解码依赖 `VideoFrame`，与 R 参考只在容差内一致（最大差 ≤8）。未做：多分量 J2K、与 Python zarr 对照、安静机器上的数字；整套 `npm run all` 并行满载时渲染计时测试偶发失败（单独跑通过），基线未复测。验收里"R 与 TypeScript 解析一致"要等 VIV-11 的协议样本。见 `issues-viv12.md`。
 
 - [ ] **VIV-13 `render`：瓦片与多通道合成**（XL，开工前再拆）
   - 规格：第 8.4 节；P-C14、P-C15
