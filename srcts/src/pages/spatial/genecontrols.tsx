@@ -22,7 +22,7 @@ const shown = (v: number): string => String(Number(v.toPrecision(4)));
 /** The display mode, when the data set has expression to colour by. */
 export function ModeSelect({ session }: { session: Pick<SpatialSession, "genes" | "setMode"> }): VNode | null {
   if (session.genes.names.value === null) return null;
-  return <Select label="Show" value={session.genes.mode.value} options={MODES} onChange={(m) => void session.setMode(m === "gene" ? "gene" : m === "rgb" ? "rgb" : "groups")} />;
+  return <Select label="Display mode" value={session.genes.mode.value} options={MODES} onChange={(m) => void session.setMode(m === "gene" ? "gene" : m === "rgb" ? "rgb" : "groups")} />;
 }
 
 /** The gene box of the gene mode, or the three channel boxes of the RGB mode. */

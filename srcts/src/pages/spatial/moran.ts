@@ -19,20 +19,23 @@ export class MoranShown {
     private readonly fingerprint: string,
   ) {}
 
-  /** Shows the value for a section and a gene, or hides it for `null`. */
-  show(section: string | null, gene: string | null): void {
+  /**
+   * Shows the value for a gene on the cells of a section, or hides it for `null`. `only` names the cells of the section
+   * that are in view when the view is a part of it: the columns and the levels they have (a sample, a ROI, a split).
+   */
+  show(section: string | null, gene: string | null, only: ReadonlyArray<{ column: string; level: string }> = []): void {
     if (this.bridge === null || section === null || gene === null) {
       this.key = "";
       this.text.value = null;
       return;
     }
-    const key = `${section}\u0001${gene}`;
+    const key = `${section}\u0001${gene}\u0001${JSON.stringify(only)}`;
     if (key === this.key) return;
     this.key = key;
     let p = this.answers.get(key);
     if (p === undefined) {
       this.text.value = null;
-      p = this.bridge.derive({ fingerprint: this.fingerprint, kind: "morans_i", params: { section, gene } }).then((res) => words(res));
+      p = this.bridge.derive({ fingerprint: this.fingerprint, kind: "morans_i", params: only.length === 0 ? { section, gene } : { section, gene, only: only.map((o) => ({ column: o.column, level: o.level })) } }).then((res) => words(res));
       this.answers.set(key, p);
       p.catch(() => this.answers.delete(key));
     }

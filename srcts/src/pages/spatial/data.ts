@@ -10,7 +10,18 @@ type Section = NonNullable<Manifest["spatial"]>["sections"][number];
 export type SectionImage = Section["images"][number];
 
 export interface SectionData {
+  /** The key of the view: the section's id when the view is the whole section (see `views.ts`). */
   id: string;
+  /** The id of the section the cells come from; `id` when not given (the whole section). */
+  base?: string;
+  /** What a picture choice and its alignment are kept under; `id` when not given. */
+  pictureKey?: string;
+  /** The title of the panel when the view is a part of the section. */
+  label?: string | null;
+  /** The diameter of a point in CSS pixels, for a panel that does not scale it with the zoom (the embedding beside the sections). */
+  fixedSize?: number;
+  /** Whether y grows downwards (a section does, a projection does not); a section when not given. */
+  yDown?: boolean;
   name: string;
   /** The feature space the section's expression is in; empty when it has none. */
   exprId: string;
@@ -30,6 +41,9 @@ export interface SectionData {
   /** The place of each point in a fixed random order, from the order of the whole data set. */
   rank: Uint32Array;
 }
+
+/** The id of the section a view's cells and boundaries come from. */
+export const baseOf = (sec: Pick<SectionData, "id" | "base">): string => sec.base ?? sec.id;
 
 /** The renderer's id of the panel of a section. */
 export const panelId = (section: string): string => `sec:${section}`;

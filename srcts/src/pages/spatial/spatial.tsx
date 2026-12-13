@@ -1,13 +1,13 @@
 // The Spatial page (SPT-001 to SPT-008, SPT-012, SPT-019, SPT-021 to SPT-025):
 // the cells of one section, or a grid of sections, on their tissue pictures,
 // with the selection, filters and table of the Projection page.
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { VNode } from "preact";
 import { browserPickWorker, createPicker } from "@cnx/interact";
 import type { Picker } from "@cnx/interact";
 import { createRenderer } from "@cnx/render";
 import type { Renderer } from "@cnx/render";
-import { Drawer, Legend, MultiSelect, readTokens, Section, Select, Slider, THEME_EVENT } from "@cnx/ui";
+import { Drawer, Legend, readTokens, Section, Select, Slider, THEME_EVENT } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { CellCardView } from "../projection/cardview";
 import { Filters } from "../projection/filters";
@@ -17,6 +17,9 @@ import { SpatialSession } from "./session";
 import { Alignment } from "./alignment";
 import { Overlays } from "./overlaycontrols";
 import { GeneOverlay, GenePanel, ModeSelect } from "./genecontrols";
+import { GroupLabels, LayoutControls, Marks, PanelBar, PanelTitles, ScopeControls, SectionPreview } from "./spatialcontrols";
+import { downloadPanelPng } from "./spatialpng";
+import { SectionThumbs } from "./thumbs";
 
 const CLICK_SLOP = 3;
 const TOOL_LABEL: Record<Tool, string> = { lasso: "Lasso", box: "Box", pan: "Pan", rotate: "Rotate" };
@@ -42,6 +45,7 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const [settings, setSettings] = useState(false);
+  const drawing = useRef<Renderer | null>(null);
 
   useEffect(() => {
     const el = canvas.current;
@@ -54,6 +58,7 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
       setFailure(e instanceof Error ? e.message : String(e));
       return;
     }
+    drawing.current = renderer;
     const picker: Picker = createPicker(browserPickWorker() as unknown as Parameters<typeof createPicker>[0]);
     let live = true;
     let made: SpatialSession | null = null;
@@ -84,10 +89,31 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
       made?.dispose();
       report(null);
       picker.close();
+      drawing.current = null;
       renderer.dispose();
       setSession(null);
     };
   }, [dataset]);
+
+  const thumbs = useMemo(
+    () =>
+      session === null
+        ? null
+        : new SectionThumbs(
+            (id) => session.baseOf(id),
+            () => session.tokens.pointNone,
+            () => {
+              const by = session.state.peek().panels[0]?.colorBy;
+              return by !== undefined && by.kind === "meta" ? session.groupData.get(by.column) : undefined;
+            },
+          ),
+    [session],
+  );
+  const savePng = (key: string): void => {
+    const el = canvas.current;
+    const r = drawing.current;
+    if (session !== null && el !== null && r !== null) void downloadPanelPng(session, key, el, () => void r.flush(), window.devicePixelRatio || 1);
+  };
 
   const chosen = shell.palette.value;
   useEffect(() => session?.usePalette(chosen), [session, chosen]);
@@ -195,18 +221,18 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
       <div class="cnx-controls">
         {session !== null && state !== undefined && (
           <>
-            {session.sections.length > 1 && (
-              <MultiSelect label="Sections" options={session.sections.map((s) => ({ value: s.id, label: s.name }))} values={ids} onChange={(v) => void session.setSections(v)} />
-            )}
+            {session.sections.length > 1 && thumbs !== null && <SectionPreview session={session} thumbs={thumbs} />}
+            <ScopeControls session={session} />
             <ModeSelect session={session} />
             {session.genes.mode.value === "groups" && (
               <Select label="Colour by" value={colorBy?.kind === "meta" ? colorBy.column : null} options={session.groups.map((g) => ({ value: g, label: g }))} onChange={(g) => void session.setColumn(g)} />
             )}
+            <LayoutControls session={session} />
             {ids.length > 1 && (
               <>
                 <Select label="Columns" value={String(session.columns.value)} options={COLUMN_OPTIONS} onChange={(v) => session.setColumns(v === "auto" ? "auto" : Number(v))} />
-                <label class="cnx-check">
-                  <input type="checkbox" checked={session.sync.value} onChange={(e) => session.setSync((e.currentTarget as HTMLInputElement).checked)} /> Zoom together
+                <label class="cnx-check" title="Zoom and pan every section together">
+                  <input type="checkbox" checked={session.sync.value} onChange={(e) => session.setSync((e.currentTarget as HTMLInputElement).checked)} /> Sync zoom
                 </label>
               </>
             )}
@@ -219,16 +245,17 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
       {session !== null && state !== undefined && <GenePanel session={session} />}
       {session !== null && state !== undefined && (
         <Drawer open={settings} title="Settings" movable onClose={() => setSettings(false)}>
-          <Section title="Appearance" info="How the cells are drawn: the size of a point (1 is the size the data set suggests) and how see-through it is. These are the Spatial page's own settings.">
+          <Section title="Appearance" info="Point size: Controls how large the observations should be. Point opacity: Controls the transparency of the observations. These are the Spatial page's own settings, and apply across the whole tab.">
             <Slider label="Point size" min={0.25} max={4} step={0.25} value={state.appearance.pointSize} onChange={(v) => session.setAppearance({ pointSize: v })} />
-            <Slider label="Opacity" min={0.1} max={1} step={0.05} value={state.appearance.opacity} onChange={(v) => session.setAppearance({ opacity: v })} />
+            <Slider label="Point opacity" min={0.1} max={1} step={0.05} value={state.appearance.opacity} onChange={(v) => session.setAppearance({ opacity: v })} />
           </Section>
-          <Section title="Data" info="How many of the cells are drawn. The same cells are drawn every time, and the counts of the legend follow what is drawn.">
-            <Slider label="Cells shown (%)" min={10} max={100} step={5} value={state.appearance.pct} onChange={(v) => session.setAppearance({ pct: v })} />
+          <Section title="Data" info="Show % of cells: Randomly subsamples cells or spots after the active Sample, FOV / section, ROI, and group filters. The same cells are drawn every time, and the counts of the legend follow what is drawn.">
+            <Slider label="Show % of cells" min={10} max={100} step={5} value={state.appearance.pct} onChange={(v) => session.setAppearance({ pct: v })} />
             <label class="cnx-check">
               <input type="checkbox" checked={session.showAll.value} onChange={(e) => session.setShowAll((e.currentTarget as HTMLInputElement).checked)} /> Show all panels, even without graphics hardware
             </label>
           </Section>
+          <Marks session={session} />
           <Alignment session={session} />
           <Overlays session={session} />
           <Filters session={session} />
@@ -274,18 +301,9 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
           {lasso !== null && <polygon points={lasso} />}
           {rubber !== null && <rect x={rubber.x} y={rubber.y} width={rubber.w} height={rubber.h} />}
         </svg>
-        {session !== null &&
-          layout !== undefined &&
-          ids.length > 1 &&
-          layout.boxes.map((b) => {
-            const id = ids[b.index];
-            const name = session.sections.find((s) => s.id === id)?.name;
-            return b.visible && name !== undefined ? (
-              <div key={id} class="cnx-panel-label" style={{ left: `${b.rect.x}px`, top: `${b.rect.y - session.scrollTop}px` }}>
-                {name}
-              </div>
-            ) : null;
-          })}
+        {session !== null && layout !== undefined && <PanelTitles session={session} />}
+        {session !== null && layout !== undefined && <GroupLabels session={session} />}
+        {session !== null && layout !== undefined && <PanelBar session={session} onPng={savePng} />}
         {session !== null && session.legend.value.length > 0 && colorBy?.kind === "meta" && (
           <div class="cnx-legend-box">
             <Legend title={colorBy.column} items={session.legend.value} onToggle={(i) => session.toggleLevel(i)} onIsolate={(i) => session.isolateLevel(i)} />
