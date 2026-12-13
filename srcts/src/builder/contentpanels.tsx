@@ -27,7 +27,8 @@ const notesOf = (notes: readonly string[], prefix: RegExp): string[] => notes.fi
 /** Why `attach` failed for this data set, in the engine's words; `null` when it did not. */
 export function attachError(jobs: readonly BldJob[], dataset: string): string | null {
   const failed = jobs.find((j) => j.dataset === dataset && j.step === "attach" && j.state === "failed");
-  return failed?.error ?? null;
+  // the queue words the failure as "step attach failed: <reason> Caused by error: <reason>"; the page says the reason once
+  return failed?.error == null ? null : failed.error.replace(/^step \S+ failed:\s*/, "").split(/\s+Caused by error/)[0] ?? null;
 }
 
 export type ErrorKind = "tables" | "markers" | "immune" | "hla";

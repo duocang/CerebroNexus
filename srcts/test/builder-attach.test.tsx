@@ -128,9 +128,9 @@ describe("the immune repertoire", () => {
 
   it("shows the error of `attach` under the file it names", async () => {
     const port = await open({ recipe: { d01: { attachments: { immune: [{ file: file("/data/vdj.csv") }], tables: [{ file: file("/data/t.csv") }] } } } });
-    port.receive("bld_jobs", { jobs: [{ id: "k", step: "attach", dataset: "d01", state: "failed", cached: false, progress: null, phase: null, error: "vdj.csv: line 3: no column named barcode" }] });
+    port.receive("bld_jobs", { jobs: [{ id: "k", step: "attach", dataset: "d01", state: "failed", cached: false, progress: null, phase: null, error: "step attach failed: vdj.csv: line 3: no column named barcode Caused by error: ! vdj.csv: line 3: no column named barcode" }] });
     await flush();
-    expect(q('[data-field="attach.immune.error"]').textContent).toContain("line 3");
+    expect(q('[data-field="attach.immune.error"]').textContent).toBe("vdj.csv: line 3: no column named barcode");
     expect(document.querySelector('[data-field="attach.tables.error"]')).toBeNull();
   });
 });
