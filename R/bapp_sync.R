@@ -174,7 +174,11 @@ bapp_ws_state <- function(ws) {
       stats::setNames(nm = vapply(ws$recipe$datasets, function(d) d$id, "")),
       function(id) bapp_preview_error(ws, id)
     ),
-    heads = bapp_ws_heads(ws)
+    heads = bapp_ws_heads(ws),
+    metas = lapply(
+      stats::setNames(nm = vapply(ws$recipe$datasets, function(d) d$id, "")),
+      function(id) bapp_meta_entry(ws, id)
+    )
   )
 }
 

@@ -49,6 +49,12 @@ export interface BldPreview {
   sections: number;
 }
 
+/** Where the file that lists the columns of the staged data set is (under the page's own address): what the page configures the metadata from, and the key of the staged result it describes. */
+export interface BldMeta {
+  url: string;
+  fingerprint: string;
+}
+
 export interface BldDataset {
   id: string;
   name: string;
@@ -65,6 +71,8 @@ export interface BldDataset {
   preview: BldPreview | null;
   /** Why the content was read but the preview could not be made from it; `null` when it could, or when it is not read yet. */
   preview_error: string | null;
+  /** `null` until the values are written. */
+  meta: BldMeta | null;
 }
 
 /** Where the build is (spec 6.11): `locating` waits for the output folder, `waiting` for the steps that are not done. */
@@ -219,6 +227,12 @@ function parseDataset(x: unknown, i: number): BldDataset {
       sections: need(p, "sections", isNumber, `${where}.preview`),
     };
   }
+  let meta: BldMeta | null = null;
+  if (x.meta !== null && x.meta !== undefined) {
+    const m = x.meta;
+    if (!isObject(m)) throw new BridgeError(`${where}.meta is not an object`);
+    meta = { url: need(m, "url", isText, `${where}.meta`), fingerprint: need(m, "fingerprint", isText, `${where}.meta`) };
+  }
   // R sends `values` with every data set in every state (`bapp_state_message()`
   // is the only way out and always writes it), so a message without it comes from
   // another version of the app or is a bug. It is refused, not read as `ready`:
@@ -235,6 +249,7 @@ function parseDataset(x: unknown, i: number): BldDataset {
     reductions: parseHeadList(x.reductions, `${where}.reductions`, (c, w) => ({ name: need(c, "name", isText, w), dims: need(c, "dims", isNumber, w) })),
     preview,
     preview_error: orNull(x.preview_error, isText, `${where}.preview_error`),
+    meta,
   };
 }
 
