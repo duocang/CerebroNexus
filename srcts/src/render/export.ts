@@ -19,8 +19,19 @@ export interface ExportStyle {
   font: string;
 }
 
+/** A name written on the picture, at a place of the panel in CSS pixels. */
+export interface ExportLabel {
+  text: string;
+  x: number;
+  y: number;
+  /** Font size in CSS pixels. */
+  size: number;
+}
+
 export interface ExportSpec {
   legend: ExportLegend | null;
+  /** Names written over the points (the group names of the Spatial page). */
+  labels?: ReadonlyArray<ExportLabel>;
   /** A line at the bottom left: what the axes are and the extent of the data. */
   note: string | null;
   style: ExportStyle;
@@ -52,6 +63,15 @@ export function legendRows(items: ExportLegend["items"], room: number, rowHeight
   return { shown: items.slice(0, keep), more: items.length - keep };
 }
 
+/** The part of `source` that is `w` x `h` device pixels at (`x`, `y`): one panel of a canvas that holds several. */
+export function cropImage(source: HTMLCanvasElement | OffscreenCanvas, x: number, y: number, w: number, h: number, make: MakeCanvas = defaultMake): HTMLCanvasElement | OffscreenCanvas {
+  const out = make(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
+  const g = out.getContext("2d") as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+  if (g === null) throw new Error("this browser cannot draw a picture");
+  g.drawImage(source, Math.round(x), Math.round(y), Math.round(w), Math.round(h), 0, 0, out.width, out.height);
+  return out;
+}
+
 /** The picture: `source` (the points) on the background, then the legend and the note. Same size as `source`. */
 export function composeImage(source: HTMLCanvasElement | OffscreenCanvas, spec: ExportSpec, make: MakeCanvas = defaultMake): HTMLCanvasElement | OffscreenCanvas {
   const W = source.width;
@@ -65,6 +85,19 @@ export function composeImage(source: HTMLCanvasElement | OffscreenCanvas, spec: 
   g.drawImage(source, 0, 0);
   const font = (px: number, bold = false) => `${bold ? "bold " : ""}${px * s}px ${spec.style.font}`;
   g.textBaseline = "middle";
+
+  if (spec.labels !== undefined && spec.labels.length > 0) {
+    g.textAlign = "center";
+    g.lineJoin = "round";
+    for (const l of spec.labels) {
+      g.font = `600 ${l.size * s}px ${spec.style.font}`;
+      g.lineWidth = 3 * s;
+      g.strokeStyle = spec.style.background;
+      g.strokeText(l.text, l.x * s, l.y * s);
+      g.fillStyle = spec.style.text;
+      g.fillText(l.text, l.x * s, l.y * s);
+    }
+  }
 
   if (spec.legend !== null && spec.legend.items.length > 0) {
     const row = SMALL * 1.5 * s;
