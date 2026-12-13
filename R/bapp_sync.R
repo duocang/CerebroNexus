@@ -23,6 +23,9 @@
 #'   `eng_jobs_status()` does. Without it a workspace that has a `scratch`
 #'   folder runs the engine's queue (`bapp_queue.R`); one that is given tasks
 #'   shows them and runs nothing (tests, and the pages' fixtures).
+#' @param heads Only for fixtures, like `tasks`: what `probe` found of each data
+#'   set, as `bapp_ws_heads()` gives it (a list by data set id of
+#'   `list(columns, reductions)`), for a workspace that runs no queue.
 #' @param read_before The ids of data sets that were read once, so a source
 #'   that is gone has been moved.
 #' @param queue Options of the queue: `workers`, `init`, `tries`, `budget`,
@@ -32,6 +35,7 @@ bapp_workspace <- function(
   recipe = NULL,
   scratch = NULL,
   tasks = NULL,
+  heads = NULL,
   read_before = character(),
   name = "CerebroNexus",
   queue = list()
@@ -60,6 +64,7 @@ bapp_workspace <- function(
   ws$current <- NULL
   ws$facts <- list()
   ws$heads <- list()
+  ws$given_heads <- heads
   ws$ended <- list()
   ws$plan_nodes <- bapp_plan_nodes(NULL)
   ws$plan <- NULL

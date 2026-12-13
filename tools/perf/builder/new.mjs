@@ -25,6 +25,7 @@ const probe = (page) =>
     const p = window.__bldProbe;
     return {
       ds: p.datasets.map((d) => d.status),
+      values: p.datasets.map((d) => d.values),
       phase: p.buildState.phase,
       ended: p.buildState.phases.filter((x) => x === "done" || x === "failed").length,
       notice: document.querySelector(".bld-notice")?.textContent ?? "",
@@ -56,8 +57,13 @@ export async function build(ctx) {
     },
   });
   mark("configurable", ready.t);
+  // the build button is off until the values of the metadata of every data set are written (spec 6.11):
+  // wait for that before pressing it, so `click_build` is the moment the user could press it, not the moment
+  // Playwright's click gave up waiting; the time between the two marks is the wait the user has
+  const written = await until(page, (s) => s.values.every((v) => v === "ready"), { timeout: ctx.timeouts.read });
+  mark("values_ready", written.t);
 
-  const before = ready.s.ended;
+  const before = written.s.ended;
   await click("Build", () => page.locator(".bld-build").click());
   mark("click_build");
   const seenPhase = new Set();

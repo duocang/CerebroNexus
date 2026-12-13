@@ -69,8 +69,29 @@ test_that("a series of edits gives the recipe that eng_recipe_edit gives", {
   expect_equal(ws$version, length(edits))
 })
 
+# the tasks of two data sets whose values are written (the build is offered
+# only then, spec 6.11)
+two_written <- function() {
+  rows <- bapp_tasks_empty()
+  for (d in c("d01", "d02")) {
+    rows[nrow(rows) + 1L, ] <- list(
+      paste(d, "ingest"),
+      paste(d, "ingest"),
+      "ingest",
+      d,
+      "done",
+      NA_real_,
+      NA_real_,
+      NA_character_,
+      FALSE,
+      ""
+    )
+  }
+  rows
+}
+
 test_that("each edit works the problems out again and sends them", {
-  ws <- bapp_workspace(bapp_test_recipe(two_files()))
+  ws <- bapp_workspace(bapp_test_recipe(two_files()), tasks = two_written)
   shiny::testServer(bapp_test_server(ws), {
     log <- bapp_test_log(session)
     # a name that is only blanks: the recipe allows it, the problems do not

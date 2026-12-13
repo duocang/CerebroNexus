@@ -197,6 +197,9 @@ bapp_ws_staged <- function(ws) {
 #'   of `list(name, type)`, `reductions` a list of `list(name, dims)`.
 #' @noRd
 bapp_ws_heads <- function(ws) {
+  if (!is.null(ws$given_heads)) {
+    return(ws$given_heads)
+  }
   out <- list()
   nodes <- ws$plan_nodes
   if (is.null(ws$jobs) || is.null(nodes) || !nrow(nodes)) {
@@ -211,7 +214,10 @@ bapp_ws_heads <- function(ws) {
     hit <- ws$heads[[key]]
     if (is.null(hit)) {
       hit <- tryCatch(
-        bapp_head_of(file.path(eng_result_dir(ws$jobs$cache, key), "probe.json")),
+        bapp_head_of(file.path(
+          eng_result_dir(ws$jobs$cache, key),
+          "probe.json"
+        )),
         error = function(e) NULL
       )
       ws$heads[[key]] <- hit %||% list()

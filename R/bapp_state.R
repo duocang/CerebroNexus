@@ -192,14 +192,23 @@ bapp_dataset_status <- function(id, issues, tasks) {
 
 #' What the build button may do
 #'
-#' It is offered when no problem blocks the build and no build is running
-#' (BC-06). `warnings` are the warnings the user has not acknowledged.
+#' It is offered when no problem blocks the build, no build is running (BC-06)
+#' and the values of the metadata of every data set are written (spec 6.11:
+#' `ingest` has no status of its own, so the button waits for it instead). That
+#' wait is not a problem of the recipe, so `blocking` does not count it.
+#' `warnings` are the warnings the user has not acknowledged.
+#' @param values_pending `TRUE` when some data set's `values` is still pending.
 #' @noRd
-bapp_build_state <- function(issues, running = FALSE, extra = list()) {
+bapp_build_state <- function(
+  issues,
+  running = FALSE,
+  extra = list(),
+  values_pending = FALSE
+) {
   blocking <- sum(issues$level == "blocking")
   c(
     list(
-      enabled = blocking == 0L && !isTRUE(running),
+      enabled = blocking == 0L && !isTRUE(running) && !isTRUE(values_pending),
       blocking = blocking,
       warnings = sum(issues$level == "warning" & !issues$acknowledged),
       running = isTRUE(running)
@@ -238,12 +247,17 @@ bapp_state_message <- function(
       preview_error = preview_errors[[d$id]]
     )
   }))
+  values_pending <- any(vapply(
+    datasets,
+    function(d) identical(d$values, "pending"),
+    NA
+  ))
   list(
     version = version,
     recipe = eng_recipe_json(recipe),
     issues = bapp_issue_rows(issues),
     datasets = datasets,
-    build = bapp_build_state(issues, running, build)
+    build = bapp_build_state(issues, running, build, values_pending)
   )
 }
 
