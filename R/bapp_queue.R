@@ -150,6 +150,11 @@ bapp_ws_results <- function(ws, plan, id) {
 #' @noRd
 bapp_ws_staged <- function(ws) {
   out <- lapply(ws$source_state, function(state) list(source = state))
+  # an analysis that ended without a result is a problem of the list
+  problems <- bapp_analysis_problems(ws)
+  for (id in names(problems)) {
+    out[[id]]$problems <- problems[[id]]
+  }
   if (!isTRUE(ws$engine) || is.null(ws$jobs) || !length(ws$recipe$datasets)) {
     return(out)
   }
@@ -397,6 +402,7 @@ bapp_ws_refresh <- function(ws) {
     eng_jobs_release(jobs, "builder/ahead")
     ws$plan_nodes <- bapp_plan_nodes(NULL)
     ws$plan <- NULL
+    bapp_ws_forget_left_analyses(ws)
     return(invisible(FALSE))
   }
   current <- if (!is.null(ws$current) && ws$current %in% ids) {
@@ -416,6 +422,8 @@ bapp_ws_refresh <- function(ws) {
   }
   ws$plan_nodes <- bapp_plan_nodes(pre$plan)
   ws$plan <- pre$plan
+  # an analysis the recipe no longer asks for starts afresh when it does again
+  bapp_ws_forget_left_analyses(ws)
   invisible(bapp_ws_adopt(ws, pre$recipe))
 }
 

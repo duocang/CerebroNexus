@@ -21,6 +21,9 @@ BAPP_STATUSES <- c(
 # The steps that make a data set usable: its state follows them.
 BAPP_PIPELINE <- c("probe", "ingest", "expression")
 
+# The steps of the optional analyses are named `analysis:<name>`.
+BAPP_ANALYSIS_PREFIX <- "analysis:"
+
 # Problems of the source file itself: while one stands the data set is not read.
 BAPP_SOURCE_CODES <- c("BI-S01", "BI-S02", "BI-S03", "BI-S04", "BI-S05")
 
@@ -136,7 +139,13 @@ bapp_dataset_status <- function(id, issues, tasks) {
     list(status = status, detail = detail, values = values)
   }
 
-  failed <- mine[mine$state == "failed", , drop = FALSE]
+  # an analysis that failed is the analysis's: the data set is as usable as it
+  # was, and the page says which analysis failed (B-15)
+  failed <- mine[
+    mine$state == "failed" & !startsWith(mine$step, BAPP_ANALYSIS_PREFIX),
+    ,
+    drop = FALSE
+  ]
   if (nrow(failed)) {
     text <- failed$error[!is.na(failed$error) & nzchar(failed$error)]
     return(say(
