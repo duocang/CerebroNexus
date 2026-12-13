@@ -156,6 +156,77 @@ test_that("several columns added later each get their step and all reach the dat
   expect_true(validateCerebro(file.path(out, "x.cnx"), "full")$ok)
 })
 
+test_that("the statistics are listed in the same order whether the expression pass or a later step made them", {
+  skip_if_no_h5ad()
+  file <- copied_source()
+  columns <- group_columns(file)
+  skip_if(length(columns) < 2L)
+  columns <- columns[1:2]
+  manifest_bytes <- function(dir) {
+    readBin(
+      file.path(dir, "x.cnx", "manifest.json"),
+      "raw",
+      file.size(file.path(dir, "x.cnx", "manifest.json"))
+    )
+  }
+  # both columns counted in the pass over the blocks, in the order of the
+  # recipe: the second column first
+  together <- eng_plan(
+    recipe_for(file, rev(columns)),
+    inputs = list(d01 = list())
+  )
+  one <- eng_run(
+    together,
+    withr::local_tempdir(),
+    targets = c("d01/ingest", "d01/expression")
+  )
+  out_one <- withr::local_tempdir()
+  cnxAssemble(
+    file.path(out_one, "x.cnx"),
+    lapply(one[c("d01/ingest", "d01/expression")], function(r) {
+      file.path(r$dir, "fragment")
+    }),
+    dataset = list(name = "x")
+  )
+  # no column counted in the pass; one step for each column, the second
+  # column's fragment first
+  apart <- eng_plan(
+    recipe_for(file),
+    inputs = list(
+      d01 = stats::setNames(
+        as.list(c("h1", "h2")),
+        paste0("groupstats:", columns)
+      )
+    )
+  )
+  ids <- paste0("d01/groupstats:", rev(columns))
+  two <- eng_run(apart, withr::local_tempdir(), targets = ids)
+  out_two <- withr::local_tempdir()
+  cnxAssemble(
+    file.path(out_two, "x.cnx"),
+    c(
+      lapply(two[c("d01/ingest", "d01/expression")], function(r) {
+        file.path(r$dir, "fragment")
+      }),
+      lapply(ids, function(id) file.path(two[[id]]$dir, "fragment"))
+    ),
+    dataset = list(name = "x")
+  )
+  ids_of <- function(dir) {
+    vapply(
+      cnx_read_json(file.path(dir, "x.cnx", "manifest.json"))$expression[[
+        1
+      ]]$groupstats,
+      function(g) g$id,
+      ""
+    )
+  }
+  expect_length(ids_of(out_one), 2L)
+  expect_identical(ids_of(out_one), sort(ids_of(out_one), method = "radix"))
+  expect_identical(ids_of(out_two), ids_of(out_one))
+  expect_identical(manifest_bytes(out_two), manifest_bytes(out_one))
+})
+
 test_that("a column that is numeric is refused with its name", {
   skip_if_no_h5ad()
   file <- copied_source()

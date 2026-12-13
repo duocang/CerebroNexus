@@ -111,6 +111,7 @@ eng_steps <- function() {
     ),
     eng_step(
       "assemble",
+      version = 2L,
       fields = ".",
       except = "acknowledged",
       deps = function(present) {
