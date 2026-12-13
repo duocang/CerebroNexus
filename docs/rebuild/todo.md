@@ -4,6 +4,7 @@
 - 本文自 S-02 起存放在仓库 `docs/rebuild/todo.md`，**以仓库里的副本为准**；勾选任务、记提交号都改这一份（原件 `viewer-rebuild-todo-v2.md` 不再更新）。
 - 读者：负责实现的工程师或 AI。动手前必须先读规格第 12 节（工程规则）。
 - 本文里的行号基于提交 `801bd38f8`。行号会漂移，以函数名为准。
+- 2026-12-13：规格决定 15 改判，旧分支 8.7.0、8.8.0 的金字塔 OME-TIFF 和多通道图像并入 9.0，新增 M4b（VIV 组，27 个任务），能力清单 `features/images-viv.md`；REL-01 的功能清单并入它；"附：任务数量"一并改正（原表漏了 VP、FP 两组）。
 - 任务大小：S（半天内）、M（一到两天）、L（三到五天）、XL（一周以上，开工前应再拆）。都是推测。
 
 ---
@@ -29,6 +30,7 @@
 | 前端基础 | W | `srcts/` | F-22、F-23 之后 |
 | Viewer 的 R 端 | V | `R/vapp_*.R` | F-19 之后 |
 | 页面 | P、C、G、SP、L、T | `srcts/src/pages/`、`R/vapp_*.R` | 闸门 A 之前只做 P |
+| 大显微图与多通道 | VIV | `R/img_*.R`、`R/cnx_*.R`、`R/vapp_tile_service.R`、`srcts/src/render/`、`srcts/src/store/` | 格式与读取器（VIV-01 至 08）M1 之后；Viewer 部分（VIV-11 至 19）SP 之后；Builder（VIV-09、10）GATE-B 之后；数据与基线测量（VIV-20、21、24）随时 |
 | 统计页 | ST | `R/vapp_<页>_*.R` | V-04 之后，可与页面并行 |
 | Builder 骨架 | B-01 至 B-09、GATE-B | `R/bapp_*.R`、`srcts/src/builder*/` | E-19、W-12、P-01 之后 |
 | Builder 面板与 Project | B-10 至 B-23 | 同上 | GATE-B 之后 |
@@ -673,11 +675,29 @@
   - 产物：规格里的样式约定一节；`srcts/src/pages/style.css` 和各控件按变量重写
   - 验收：现有功能测试（单元和 `tests/e2e/projection/`）全过；改前改后各测一次首帧和切换数据集（`tools/perf/viewer/measure.mjs`），不得超过第 10.5 节预算
 
-- [ ] **VP-02 Viewer 视觉打磨**（M）
+- [ ] **VP-02 Viewer 视觉打磨**（M）— 被 VP-03 至 VP-06 取代：用户的新指示是"原 Viewer 的设计是基线"，不再另选视觉风格；用户的不满意清单作为 VP-04 差异清单的补充输入
   - 依赖：VP-01；GATE-A 评审里用户列出的不满意清单（作为输入）
-  - 范围：配色、字体和字号、间距、点的大小和透明度、图例和控件的样式、深色和浅色。不改数据格式和交互行为
-  - 产物：逐条改清单里的每一项，每项附改前改后截图（`docs/rebuild/visual-polish.md`）
-  - 验收：逐条对照用户的清单给出前后截图；不改变现有功能测试；改完样式后重测首帧、切换数据集等，不超过第 10.5 节 Viewer 预算
+
+- [ ] **VP-03 样式约定改成"原设计为基线"，变量值取自原 CSS**（M） — 已合并于 `71569e15d`（样式取值、style-map.md、规格 8.8）；**未勾**：全量 vitest 和首帧、切换数据集重测排在测量空档
+  - 规格：第 8.8 节改写：写明"原 Viewer（`inst/viewer/`、`inst/viewer/www/*.css`）的设计是基线，新 Viewer 与它保持一致，偏离须记录原因"；删掉"取值依据：Okabe–Ito"那类自选配色的依据，改成变量值与原 CSS 的对应表
+  - 范围：只读参考原 CSS（`custom.css`、`coordviews.css`、`hla_motifs.css`、`trekker.css`、AdminLTE/shinydashboard 皮肤、R 里内联的样式）；VP-01 的 53 个变量值按原 CSS 重取（颜色、字体、字号、间距、圆角、线宽、控件尺寸），原来散乱的样式整理成统一一套（变量、去重、去死样式、命名一致），整理后外观与原来一致
+  - 产物：规格 8.8；`srcts/src/pages/style.css` 与 `srcts/src/ui` 各控件按变量重写；`docs/rebuild/style-map.md`（每个变量的值来自原 CSS 的哪一条规则；原设计无法保留的地方及原因）
+  - 验收：`npm run all` 全绿；`check-style` 仍通过；首帧和切换数据集用 `tools/perf/viewer/measure.mjs` 重测，不超过第 10.5 节预算
+
+- [ ] **VP-04 逐页对照：差异清单**（M） — 静态差异清单已合并于 `71569e15d`（visual-diff.md）；**未勾**：并排截图未做
+  - 依赖：VP-03
+  - 范围：页面 Projection、Data info、Linked views、Groups、Gene expression、Spatial、Gene ID conversion、Colour management、About，以及选中细胞表、导出、详情卡片等公共部件；以及已做完的 P、C、G、SP、L、T、ST 各页。原 Viewer 与新 Viewer 同一数据集、同一状态并排截图
+  - 产物：`docs/rebuild/visual-diff.md`：每页一张差异清单（整体布局、菜单与页面的组织、控件的位置和样子、颜色、字体、间距、图例、按钮、各页版式、术语和文案），每条标"保留原设计/因新架构必须改（写原因）"；原 Viewer 截图放 `C:\Users\wangx\Projects\catch\rebuild\vp\`
+  - 验收：每页都有清单和并排截图；"必须改"的每一条有原因
+
+- [ ] **VP-05 按差异清单对齐各页**（XL，开工前按页组拆）
+  - 依赖：VP-04
+  - 范围：凡原设计里有的默认保留；只有为了新架构（单上下文、store/render/interact 分层、性能预算）确实无法保留的地方才改，每处记原因。不改数据格式和交互行为；已有测试契约仍要满足
+  - 验收：每页对齐后给出原/新并排截图；现有单元和 e2e 全过；改完重测首帧、切换数据集等，不超过第 10.5 节 Viewer 预算
+
+- [ ] **VP-06 对齐的最终核对**（S）
+  - 依赖：VP-05
+  - 产物：`docs/rebuild/visual-polish.md`：逐页并排截图，差异清单逐条的处理结果；剩余偏离及原因
 
 ---
 
@@ -803,6 +823,200 @@
   - 依赖：SP-01 至 SP-07
   - 产物：`tests/e2e/spatial/`；`docs/rebuild/measure-spatial.md`
   - 验收：契约全过；网格首图等预算满足
+
+---
+
+## M4b 大显微图与多通道（VIV 组）
+
+2026-12-13 起（规格决定 15 改判）：旧分支 `8.7.0`、`8.8.0` 里的金字塔 OME-TIFF、多通道、Zarr、Z/T、概览、拆分、轮廓、配准、远程图像等，9.0 都要有。能力清单是 `docs/rebuild/features/images-viv.md`（133 条，全部"做"）；格式见规格第 4.8.1 节，瓦片服务见第 7.2 节第 4 项，预算见第 10.5 节，取舍见决定 27、28 和 `open-questions.md` Q-011。
+
+- 旧分支只读：本机仓库 `C:\Users\wangx\Projects\CerebroNexus`，用 `git -C C:/Users/wangx/Projects/CerebroNexus show 8.8.0:<路径>` 读，不 checkout、不改。要**运行**旧分支（VIV-24 的测量、VIV-22 的对照）时，另建 worktree `C:\Users\wangx\Projects\worktrees\CerebroNexus\old-8.8.0`（`git worktree add`），用完 `git worktree remove`。
+- 新 R 文件前缀 `img_`（读取：TIFF、Zarr、远程），每个文件不超过 1,000 行；旧 `ome_tiff_core.R`（2,296 行）要拆开，不整块搬。
+- 验收数据：旧分支带的演示（`run-demo.R --data=xenium`、`--data=xenium5k`）和 `C:\Users\wangx\Projects\data\large-examples` 里已有的 xenium-prime、cosmx 等（清单见 VIV-20）。缺的数据按"走官方读取路径"构造，**不用私有的中间对象**；构造不出的写清查过哪里。
+- 性能一律在 Windows 真 GPU 上测，分母是 8.8.0 在同一机器、同一场景的实测（VIV-24）；数字先记"推测，实测后定"。
+- 可以并行的线：格式与读取器（VIV-01 至 04）→ 写入器与引擎（05 至 08）；Viewer 的瓦片服务、解码、渲染（11 至 13）→ 各功能（14 至 19）；Builder（09、10，GATE-B 之后）；数据与基线测量（20、21、24，随时可以开始）。
+
+- [ ] **VIV-01 格式：清单字段、资源类型、校验、规则脚本**（M）
+  - 规格：第 4.3、4.4、4.8.1、4.13 节；第 12.3 节
+  - 依赖：F-12、F-20、F-22、W-02、S-17
+  - 参考：旧 `R/spatial_image_manifest.R`（8.8.0）；`inst/cnx/manifest.schema.json`
+  - 产物：`manifest.schema.json` 加 `kind: "tiled"` 的全部字段（`source`、`width`、`height`、`dtype`、`rgb`、`size_z`、`size_t`、`physical_size`、`channels`、`levels`、`region`、`index`，`affine` 允许剪切）；资源类型 `tiff`、`tree`（含 `<目录>.index.json.gz`）；`validateCerebro()` 的 `manifest` 与 `full` 两级对它们的检查；`index`（瓦片位置索引）的布局定稿并写进 `docs/rebuild/cnx-format.md`；TypeScript 类型随 schema 生成；`tools/check_rebuild_rules.R` 加前缀 `img_`、规则 `wasm-only-in-store`、`remote-fetch-only-in-img-remote` 及其样例
+  - 验收：schema 的通过与不通过样例各一组；每类损坏（缺原文件、字节数不符、`tree` 索引与目录不一致、`tiled` 图片没有 `channels`）都被对应级别的校验报出且 `check` 类别正确；规则脚本的样例测试通过
+
+- [ ] **VIV-02 TIFF 读取器：文件头、IFD 链、金字塔、OME-XML、QPTIFF**（L）
+  - 规格：第 4.8.1 节；清单 A 组
+  - 依赖：VIV-01
+  - 参考：旧 `inst/viewer/spatial/ome_tiff_core.R`、`R/ome_tiff.R`、`inst/viewer/www/ome_tiff.js`；测试 `tests/testthat/test-ome-tiff.R`；Viv 的 MIT 夹具 `tests/testthat/fixtures/viv`
+  - 产物：`R/img_tiff_*.R`（头与 IFD、金字塔识别、条带到虚拟瓦片、OME-XML 解析、QPTIFF 通道元数据、瓦片位置索引的生成），每个文件不超过 1,000 行；`readOmeTiffInfo()` 的新实现（公开函数去留见 VIV-26）
+  - 验收：经典 TIFF 与 BigTIFF、两种字节序、瓦片与条带、SubIFD 与主 IFD 链缩小页与 Bio-Formats 逐层排法、各种样本类型和 RGB、各种压缩（只认编号，解码在 VIV-12）都有夹具，读出的层数、尺寸、瓦片大小、通道名和颜色、物理像素、Z/T 个数与旧 `readOmeTiffInfo()` 在同一批夹具上逐项一致；最粗层瓦片超过 400 的文件拒绝并给出错误码和转换办法；坏文件（截断、不是 TIFF、IFD 环）报明确的错误，不崩
+
+- [ ] **VIV-03 多文件 OME-TIFF 与单通道 TIFF 文件夹**（M）
+  - 规格：第 4.8.1 节；清单 A 组（多文件）
+  - 依赖：VIV-02
+  - 参考：旧 `ome_tiff_core.R` 里的多文件部分；`aa7792394`、`49c8dbdd1`
+  - 产物：`R/img_tiff_multifile.R`：UUID 关联的多文件 OME-TIFF（主文件、仅二进制的 companion、`*.companion.ome`）、文件夹里每通道一个 TIFF；所有文件同尺寸同类型的检查；通道顺序和名字的规则
+  - 验收：xenium5k 的 4 通道文件和一个合成的 companion 夹具读出的通道、顺序与旧版一致；不同尺寸或类型的文件混在一起报错并指明是哪个文件；多个文件各自描述整组通道时不重复计数（旧缺陷 `49c8dbdd1`）
+
+- [ ] **VIV-04 OME-Zarr 读取器**（L）
+  - 规格：第 4.8.1 节；清单 A 组（Zarr）
+  - 依赖：VIV-01
+  - 参考：旧 `inst/viewer/spatial/ome_zarr_core.R`、`R/zarr.R`；`tests/testthat/fixtures/anndata/` 里的 Zarr 夹具
+  - 产物：`R/img_zarr_*.R`：NGFF 0.1 至 0.5、Zarr v2 与 v3；编码 Blosc（lz4、zstd、zlib，无重排与字节重排）、zstd、zlib、gzip，v3 的 bytes、zstd、gzip、blosc、crc32c；块在 R 里解码成原始样本（f64 转 f32）；`multiscales` 与坐标变换；不新增 Imports，需要新增 Suggests 时在任务里列出由所有者看
+  - 验收：每种编码一个夹具，解码后的样本与用 Python（zarr）读出的逐个值相同；缺失的块按填充值；v2 与 v3 各一个多尺度存储；格式不认识时报错并列出支持的编码
+
+- [ ] **VIV-05 写入器：`tiled` 图片**（L）
+  - 规格：第 4.8.1、5.1 节；P-B18
+  - 依赖：VIV-01、VIV-02、VIV-03、VIV-04、F-11、F-12
+  - 产物：`w$add_section(images = )` 接受 TIFF 类、Zarr 目录、文件夹、`url`；原文件拷入 `spatial/<sid>/img/<iid>/src/`，MD5 在拷贝时顺带算；`channels` 初值（最粗层按非零像素的 0.05% 至 99.95% 分位）；`levels`、`index`、`region`、`affine`；`build.json` 记录拷贝耗时；`R/cnx_writer_*.R` 对应的新文件
+  - 验收：写出的数据集过 `validateCerebro(level = "full")`；原文件字节与数据集里的逐字节相同；`rgb` 与 `tiled` 同一 section 并存；一次读一次写（文件访问计数）；5.8 GB 的 xenium5k 图拷入的时间有记录（给 VIV-25 的构建行用）
+
+- [ ] **VIV-06 配方、步骤与放置**（L）
+  - 规格：第 6.5.1、6.6.2、6.6.7、6.6.8 节；清单 D 组
+  - 依赖：VIV-05、E-01、E-13、E-15、E-16
+  - 参考：旧 `R/spatial_image_reference.R`、`R/spatial_image_payload.R`；`677f54961`、`2a751737c`、`b91474300`、`c67c51f1e`、`ccc56c77f`、`bcd554eed`、`db33017e3`
+  - 产物：`recipe.schema.json` 的 `spatial.images` 新键（`url`、`channels`、`region`、`registration`；内部键在这里定稿并同步规格 6.5.1 的表）；`ingest`、`attach`、`assemble` 对这些键的处理；放置（按像素尺寸与细胞范围判定"物理单位"或"按像素"）；配准矩阵与 Xenium `*_imagealignment.csv`（方向相反，求逆）、MERSCOPE `micron_to_mosaic_pixel_transform.csv` 换成 `affine`（含剪切）；问题列表新增的编码（图读不了、最粗层过大、尺寸或类型不一致、主机不在名单、网址带口令）
+  - 验收：同一张图在三种放置（像素、微米、细胞包围盒）下 `affine` 与旧版一致；剪切矩阵画出来的位置与旧版一致（用固定点的像素核对）；每个新错误码有一个夹具和一条测试；配方往返不丢键
+
+- [ ] **VIV-07 平台源：Xenium、CosMx、MERSCOPE 的图像与对齐文件**（L）
+  - 规格：第 6.8 节；清单 F 组（平台）
+  - 依赖：VIV-06、E-02、E-03、E-04
+  - 参考：旧 `99f005820`、`6f971d226`、`db33017e3`、`67ee30622`；`data-raw/DATASETS.md`
+  - 产物：源适配器从 Seurat、SCE 的约定位置取出 Xenium morphology 图（多文件 OME-TIFF 与 `morphology_focus_*.ome.tif`）、`*_imagealignment.csv`，CosMx 每个 fov 的图和 `fov_positions`（`region` 与 `roi_column`），MERSCOPE 的 mosaic 图与变换，Visium 之外的显微图；h5ad 路径里的同类约定
+  - 验收：`xenium-prime`、`cosmx` 两个本机数据集经官方读取路径导出后，图的 `affine` 与旧版同一数据的结果一致；CosMx 每个 fov 的图属于自己的区域；MERSCOPE 用小裁剪夹具（本机没有完整数据时在 VIV-20 记原因）
+
+- [ ] **VIV-08 SpatialData 适配器：图像、坐标系、区域并成 section、mask**（L）
+  - 规格：第 6.8 节；清单 F 组（SpatialData）
+  - 依赖：VIV-04、VIV-05、E-05
+  - 参考：旧 `761b8f6e6`、`f32043f4a`；`man/readSpatialDataAsSCE.Rd`
+  - 产物：`readSpatialDataAsSCE()` 的图像参数在新引擎里的对应（`spatial_images = "auto"|"reference"|labels|FALSE` 的取舍见 VIV-26）；Image 与 Labels 元素作为 `tiled` 图片；多个坐标系各成一组 section；同一坐标系的区域并成一个 section；mask 区域按 mask 中心放点；带标签的表按标签号对到细胞（MIBI-TOF、IMC）；`regions =` 选择
+  - 验收：旧分支用过的 SpatialData 样例（SpaceM、MIBI-TOF、IMC，本机缺的在 VIV-20 里下载或记原因）的 section 数、点数、图的 `affine` 与旧版一致；没有图像的存储行为不变（E-05 的测试仍通过）
+
+- [ ] **VIV-09 Builder 的 R 端：选图、描述、预览会话**（M）
+  - 规格：第 6.11 节；清单 H 组（H 的服务端部分）
+  - 依赖：B-05、B-09、VIV-02、VIV-06
+  - 参考：旧 `cf70b23c1`、`aa7792394`（Builder）
+  - 产物：`R/bapp_*.R`：系统文件选择器选 png、jpg、jpeg、tif、tiff；选文件夹、Zarr 目录、输入网址；用 `R/img_*.R` 描述图（尺寸、通道、层数、物理像素）；预览用的瓦片会话（Builder 内置的瓦片路由，与 VIV-11 同一套代码）；错误和限制的提示进问题列表
+  - 验收：Windows 上选一个本机 TIFF 到界面显示描述的时间有记录；拒绝的情况（最粗层过大、多文件不同尺寸、网址带口令、主机不在名单）都进问题列表而不是弹错；Builder 里没有任何整图读入
+
+- [ ] **VIV-10 Builder 面板：显微图的配置**（L）
+  - 规格：第 6.11 节；清单 H、D 组
+  - 依赖：GATE-B、B-13、VIV-09、VIV-13、VIV-14
+  - 参考：旧 `inst/builder/` 里图像相关的改动（`cf70b23c1`、`aa7792394`）；`inst/builder/www/builder-spatial-canvas.js`
+  - 产物：B-13 里"图片的添加和替换"对大显微图的部分：添加（本机文件、文件夹、Zarr、网址）、通道的颜色与范围预设、配准矩阵、区域归属、自动朝向存成作者预设、预览画真实瓦片；不新开渲染代码，用 Viewer 的模块
+  - 验收：同一组参数在 Builder 预览和最终 Viewer 里的显示逐像素一致（固定视口截图比对）；改通道预设到预览更新一帧内、不发请求；配方里只有参数，没有本机绝对路径之外的状态
+
+- [ ] **VIV-11 瓦片服务（R）**（L）
+  - 规格：第 7.2 节第 4 项、第 9.1 节、第 6.13 节；决定 27、28
+  - 依赖：V-02、VIV-02、VIV-04、VIV-05
+  - 参考：旧 `R/spatial_image_payload.R`（瓦片打包）、`df08b4cf1`、`67ee30622`、`358b83e61`
+  - 产物：`R/vapp_tile_service.R`、`R/img_remote_*.R`（远程取数，唯一允许发网络请求的文件，每个出口前调 `img_host_allowed()`）；路由 `GET <前缀>/tile/<指纹>/<sid>/<iid>?l&x&y&c&z&t` 的响应格式（块数、各块字节数、各块字节）和响应头；本机文件按 `index` 范围读；Zarr 块在 R 里解码；3 个后台守护进程取远程瓦片；选定数据集时预读 HEAD 与 IFD 链；远程大小和修改时间缓存 300 秒；越界 404、主机不允许 403；`launchCerebro(remote_image_hosts = )` 与配方 `output.remote_image_hosts`；协议样本写进 `tests/protocol-samples/`
+  - 验收：同一瓦片两端（R 与 TypeScript）解析一致；登录模式下前缀带令牌、会话结束后 404；请求里带路径或 `..` 一律拒绝；远程服务器没有 `Accept-Ranges` 时报明确的错误；一个会话连续取瓦片时另一个会话的统计页响应不慢于空闲时的 +10%（初测，正式测在 VIV-25）
+
+- [ ] **VIV-12 `store`：瓦片解码与解码器**（L）
+  - 规格：第 8.2、8.5 节；P-C16
+  - 依赖：W-02、W-03、VIV-11
+  - 参考：旧 `inst/viewer/www/ome_tiff.js`、`inst/viewer/www/j2k/`（OpenJPEG 的 WebAssembly，BSD 2 条款）
+  - 产物：`srcts/src/store/` 里：瓦片响应解析、LZW、Deflate、PackBits、预测器 1 与 2、JPEG、JPEG 2000（8 位与 16 位灰度，三个后台线程）；解码器按需取（文件里没有 JPEG 2000 就不下载）；条带 TIFF 的虚拟瓦片拼接；样本转类型化数组并转移回主线程；OpenJPEG 的许可证文件和 `DESCRIPTION` 的版权人条目（沿用旧分支）；`WebAssembly` 只在 `store` 里
+  - 验收：每种压缩的夹具解出的像素与 R 端读出的参考值逐个相同；解码期间主线程没有超过一帧的长任务；JPEG 2000 的 1,024×1,024 16 位瓦片解码时间有记录（旧实测 40 至 200 毫秒，Xenium 的写法）；规则 `wasm-only-in-store` 通过
+
+- [ ] **VIV-13 `render`：瓦片与多通道合成**（XL，开工前再拆）
+  - 规格：第 8.4 节；P-C14、P-C15
+  - 依赖：W-07、W-08、VIV-12、SP-01、SP-02
+  - 参考：旧 `inst/viewer/www/cell_views.js` 里的 Viv 部分、`ome_tiff.js`；常量 `MEMORY_BUDGET`（256 MB）、`MAX_INFLIGHT`（6）、`MAX_TILES_PER_DRAW`（256）、`OME_RENDERER_LIMIT`（4）
+  - 产物：`srcts/src/render/` 里的瓦片层：按视口和缩放选金字塔层、视口内瓦片的请求、每个通道一次绘制的加色叠加、着色器里的对比度窗口与颜色或九种色带、仿射含剪切、最粗层先画、纹理按字节预算淘汰、每帧与在途上限、一个页面最多同时画的图数量；RGB 图（`rgb: true`）的画法；设备像素与高分屏
+  - 验收：合成 4 通道夹具的读像素结果与独立实现的参考（CPU 逐像素，只在测试里）一致；改通道的开关、颜色、范围、色带不发请求（调试接口核对）；纹理占用不超过预算且淘汰后再回来能重画；开工前拆成子任务时，每个子任务各有读像素测试
+
+- [ ] **VIV-14 通道控件**（L）
+  - 规格：第 8.3 节；清单 B 组
+  - 依赖：VIV-13、W-05、W-06、W-11
+  - 参考：旧 Viv/Avivator 的通道控件（`aa7792394`）
+  - 产物：通道列表（开关、颜色）、对比度范围滑块（数据范围与满量程两档）、自动对比度（`derive`，非零像素的 0.05% 至 99.95% 分位）、直方图、九种色带、指针处的像素值读数、比例尺（有物理像素时）、"重置"；状态写进 `imageViews`，随保存视图、分享链接走；作者预设（清单 `channels`）是初值
+  - 验收：自动对比度与旧版在同一图同一视野的结果一致；读数与 R 端读出的像素值一致；状态可序列化，还原后画面逐像素相同；64 通道的图不卡（控件虚拟滚动或分页）
+
+- [ ] **VIV-15 Z/T、概览、拆分**（L）
+  - 规格：第 8.3、8.4 节；清单 C 组
+  - 依赖：VIV-13、VIV-14、W-09
+  - 参考：`49c8dbdd1`
+  - 产物：Z 与 T 滑块（切换只换瓦片，不重建纹理）；概览（整图缩略与视野框，点击或拖动移动视野）；拆分（可拖动的分割线，左右各一组通道）；三者的状态进 `imageViews`
+  - 验收：切 Z/T 后画面与 R 端按同一 z、t 读出的瓦片一致；概览里点一处视野中心落在该处；拆分线两侧各只画自己的通道（读像素）；三者的状态往返不变
+
+- [ ] **VIV-16 轮廓**（M）
+  - 规格：第 4.8（`bounds.bin`）、8.4 节；清单 E 组
+  - 依赖：VIV-13、SP-05
+  - 参考：旧 `cell_views.js` 里 `cv_spatial_outlines` 的部分；`49c8dbdd1`
+  - 产物：轮廓、填充、关闭三态（"Cells"按钮循环）；屏幕上小于 4 像素的不画、最多画 30,000 个、超过 3×10^6 个顶点不显示并提示；点击轮廓内选中该细胞；在 Spatial 页和 Linked views 都可用（Q-011 第 2 条）
+  - 验收：xenium5k（63,162 个细胞、约 158 万个顶点）上与旧版同视野的轮廓数一致；选中的细胞与 `bounds.bin` 里的行号一致；大数据集不拖慢首次打开（SP-05 的预算仍满足）
+
+- [ ] **VIV-17 放置、朝向、配准与区域参考的显示**（L）
+  - 规格：第 4.8.1 节；清单 D 组
+  - 依赖：VIV-13、SP-02、VIV-06
+  - 参考：`677f54961`、`bcd554eed`、`db33017e3`；`matchOrientation`
+  - 产物：按 `affine` 画含剪切的图；用户的手动对齐（SP-02）叠在作者变换上，剪切不能手调；自动朝向（四种翻转，图亮度与细胞密度的相关，纯函数放 `derive`，只在没有作者预设时首次显示时算一次，可撤销）；一张图属于某个区域（`region`）时只在该区域画；多个 ROI 各配各的图
+  - 验收：固定点的像素核对（图上的标志点与对应细胞对齐）；自动朝向在旧版的 4 个测试夹具上选出与旧版相同的翻转；有作者预设时不再自动猜；CosMx 每个 fov 的图落在自己的区域
+
+- [ ] **VIV-18 远程图像**（M）
+  - 规格：第 4.8.1、6.13 节；决定 28；清单 G 组
+  - 依赖：VIV-11、VIV-13
+  - 参考：`358b83e61`、`df08b4cf1`、`67ee30622`
+  - 产物：Viewer 侧远程图像的状态、错误提示与"重试"（主机不在名单、服务器不支持范围请求、超时、限速）；测试用的本机范围请求服务器（`tests/` 里的小脚本，行为可复现：可设延迟、可设失败）；远程多文件按主文件网址、远程 Zarr 按存储地址
+  - 验收：本机范围请求服务器上打开 OME-TIFF、多文件 OME-TIFF、OME-Zarr 都能显示；断开后已画的瓦片保留、失败瓦片可重试；网址带用户名口令的被拒绝；TIFF 文件夹不能远程，提示明确
+
+- [ ] **VIV-19 页面与网格集成**（L）
+  - 规格：第 8.3、8.6 节；P-C8、P-C9；清单 J 组
+  - 依赖：VIV-13、VIV-14、SP-03、L-01、L-03、C-04
+  - 参考：旧 Linked views 与 Spatial 页的图像部分；`49c8dbdd1`
+  - 产物：Spatial 页单 section 与 section 网格里的显微图（每个 section 各自的图与通道状态；先显示最粗层；滚出视口的不取不画）；Linked views 的底图多选；图像状态进保存视图和分享链接（校验沿用 L-03 的规则）；导出 PNG（C-04）含底图的通道合成；多个 section 同时有大图时的数量上限与提示
+  - 验收：59 个 section 的数据集里只有一部分带大图，首屏只请求可见 section 的瓦片；保存视图再载入，通道与 Z/T 状态一致；PNG 导出与屏幕逐像素一致；换数据集后旧瓦片请求的结果被丢弃且不报错
+
+- [ ] **VIV-20 验收数据清点与构造**（L）
+  - 依赖：FP-09、VIV-05
+  - 范围：（1）旧分支演示：`xenium5k`（63,162 个细胞、5,006 个基因、158 万轮廓顶点、4 通道多文件 OME-TIFF，5,786,076,936 字节，MD5 `2689ba7a7be7b73d70484a6aa9211e13`）、`xenium`（2.1 GB 图，MD5 `f4cf6eb8469b95df228c089e63092b7e`）；（2）`C:\Users\wangx\Projects\data\large-examples` 里已有的：`xenium-prime`（`outs.zip` 里的 `morphology_focus_000{0..3}.ome.tif` 与 `morphology.ome.tif`）、`cosmx`（`Lung13_SMI_Flat_data.tar.gz` 里的 fov 图）；（3）本机没有的：LuCa-7color QPTIFF、MERSCOPE 裁剪、Xenium 2.0 肺 H&E、Vanderbilt 远程图像、SpatialData 样例（SpaceM、MIBI-TOF、IMC）
+  - 做法：用它们走官方读取路径（Seurat、SCE、SpatialData 官方 reader）得到输入对象，经新引擎导出成 CNX；**不用私有的中间对象当输入**；缺的先查旧分支 `data-raw/DATASETS.md`、`large-demo/README.md` 写的下载地址和校验和，要下载的先向项目所有者说明文件名、来源和大小；核对 `CellComposite` 与 `CellOverlay` 的文件夹名（Q-011 第 3 条）
+  - 产物：`docs/rebuild/datasets.md` 新增"大显微图的验收数据"一节：每份数据的位置、构造方法、导出后的 CNX、数值参考；`tools/reference/` 与 `tests/` 里的构造脚本；每一类（单文件金字塔、多文件、QPTIFF、Zarr、strip、JPEG 2000、RGB、远程）至少一份可用数据，找不到的类别写清查过哪里
+  - 验收：每份 CNX 过 `validateCerebro(level = "full")`；校验和与旧文档一致；不能获得的数据列出来给所有者
+
+- [ ] **VIV-21 演示数据与第三方夹具**（M）
+  - 依赖：A-03、VIV-20
+  - 参考：旧 `run-demo.R`、`large-demo/`；`tests/testthat/fixtures/viv`；ATTRIBUTION 文件
+  - 产物：`xenium5k` 与 `xenium` 演示改为 CNX 并并入 `downloadDemoData()`（托管地址由所有者定）；Viv 的 MIT 夹具带上它们的许可证与 ATTRIBUTION；`DESCRIPTION` 的版权人条目（OpenJPEG）
+  - 验收：下载后 `launchCerebro()` 能直接打开并显示图、通道、轮廓；ATTRIBUTION 与许可证文件齐全
+
+- [ ] **VIV-22 契约、数值参考与回归测试**（L）
+  - 规格：第 11 节
+  - 依赖：VIV-02 至 VIV-08、VIV-14 至 VIV-17
+  - 参考：旧 `tests/testthat/test-ome-tiff.R`；`NEWS.md` 8.7.0、8.8.0 条目里每条"修复了"的缺陷
+  - 产物：`docs/rebuild/contracts.md` 新增"大显微图与多通道（VIV-C）"一节，每条契约有编号与 `features/images-viv.md` 的对应；数值参考（用旧分支同一夹具产出：瓦片字节、通道初值、轮廓顶点、`affine`）放 `tools/reference/`；旧测试按名字逐个迁移或写明取消原因；每个旧缺陷一条回归测试（清单 K 组）
+  - 验收：契约编号无漏无重；旧 `test-ome-tiff.R` 的每个测试名在新测试里有对应；回归测试能在去掉对应修复时失败（用一次变异检查）
+
+- [ ] **VIV-23 端到端测试**（L）
+  - 依赖：VIV-13 至 VIV-19、VIV-20
+  - 产物：`tests/e2e/viv/`：打开大图、缩放平移、开关通道与改色、Z/T、概览、拆分、轮廓、配准、区域参考、远程（本机范围请求服务器）、各种错误提示；固定视口截图比对；规则与 `npm run e2e` 一致
+  - 验收：清单每一条"验收线索"至少被一个 e2e 或单元测试覆盖，覆盖表放在 `docs/rebuild/measure-viv.md`；全部通过
+
+- [ ] **VIV-24 旧分支 8.8.0 的基线测量**（M）
+  - 规格：第 10.5 节；待验证 23
+  - 依赖：S-10、VIV-20
+  - 做法：另建 worktree `C:\Users\wangx\Projects\worktrees\CerebroNexus\old-8.8.0`（`git worktree add`），不要在旧仓库里 checkout；在 **Windows 真 GPU** 上测（Chrome 参数 `--use-angle=d3d11`；会话 600 秒空闲就登出，脚本要保活）；用 S-10 的计时工具
+  - 产物：`docs/rebuild/measure-viv-baseline.md`：8.8.0 在 xenium5k 和 large-examples 里的 xenium-prime 上的用时：打开大图到第一块瓦片、缩放平移的帧率、开关通道与改色、第一次打开某通道、切 Z/T、带轮廓的打开与缩放、远程图像（本机范围请求服务器）、构建拷贝图的时间；每项重复次数、机器、浏览器版本；脚本放 `tools/perf/viv/`
+  - 验收：每项有数字和重复次数；两个独立会话的结果差在 10% 以内，超出的写明原因；用完 `git worktree remove`
+
+- [ ] **VIV-25 性能预算核对**（L）
+  - 规格：第 10.5 节"大显微图和多通道"；决定 27 的改判条件
+  - 依赖：VIV-24、VIV-11 至 VIV-19、VIV-05
+  - 产物：`docs/rebuild/measure-viv.md`：新实现在同一机器、同一场景的数字，逐项对 VIV-24；瓦片路由对另一会话统计页响应的实测（决定 27 的改判条件）；构建拷贝加 MD5 的时间与磁盘占用；预算里"推测"的数字改成实测值或改判；不满足的项有处理结论
+  - 验收：规格 10.5 里大显微图的每一行都有数字；不满足的有结论；若触发决定 27 的改判条件，写明改判方案并转成任务
+
+- [ ] **VIV-26 R 接口与文档**（M）
+  - 规格：第 5、6.14 节；附录 B；清单 I 组
+  - 依赖：VIV-06、VIV-08
+  - 参考：旧 `man/readOmeTiffInfo.Rd`、`man/readSpatialDataAsSCE.Rd`、`man/createShinyApp.Rd`；`NEWS.md` 8.7.0、8.8.0
+  - 产物：公开函数的去留表（`readOmeTiffInfo()`、`readSpatialDataAsSCE(spatial_images =)`、`launchCerebro(remote_image_hosts =)`、导出函数里图像的参数）写进规格附录 B；用 roxygen2 8.1.1 重新生成文档（不手改 `man/*.Rd`）；`NEWS.md` 与 vignette 里图像部分按新接口改写
+  - 验收：清单 I 组每一条有对应的函数或配方键和一个例子；文档构建不报警告；旧参数的取消写进发布说明草稿（REL-06 用）
+
+- [ ] **VIV-27 对等核对**（M）
+  - 依赖：VIV-01 至 VIV-26
+  - 产物：`docs/rebuild/viv-checklist.md`：`features/images-viv.md` 的 133 条逐条对照，每条标"通过"和证据（测试名、截图、数字）；不通过的转成任务；Q-011 各条的所有者答复写进规格和清单
+  - 验收：没有未通过项；清单里标"做"的没有一条被改成"不做"，除非项目所有者在聊天里明确认可并记进 FP-10 的对等例外清单
 
 ---
 
@@ -1134,12 +1348,73 @@
 
 ---
 
+## 功能对等补齐（FP 组）
+
+规格第 3.1 节"对等"：冻结基线 `cc06cf5e8` 里旧 Viewer 和旧 Builder 能做的，9.0 都要有；没有"以后再说"。下面是各页做完后记下的"没做"项，现在是正式任务。每个任务的验收都要用 FP-09 清点出的数据（官方读取路径得到、导出成 CNX），不用"没有真实数据"当理由；原 Viewer 与新 Viewer 的并排截图和 VP 组的样式约定同样适用（先做 VP-05 的页面，再补功能页的样式，不要重复改）。
+
+- [x] **FP-09 验收数据清点**（M） `6c91318a0` — 七套内容验收数据（免疫、HLA、Trekker、附加表与图、带图片的空间）经 buildCerebro 导出，full 校验通过，核对 2385 条；真实 HLA 队列和 Trekker 数据仍无，tcell 免疫页需重建（26 分钟）；差距清单写进 datasets.md 与 Q-010；
+  - 依赖：无（先做，FP-04 至 FP-06 的验收依赖它）
+  - 范围：清点旧仓库（基线 checkout `C:\Users\wangx\Projects\CerebroNexus`，只读）里人工构造的免疫组库、HLA、Trekker、Extra material、带图片的 Spatial 等数据和构造方法：`tests/`、`tools/`、`data-raw/`、`inst/extdata/` 下的测试夹具、演示数据、旧测试里构造这些数据的辅助函数；旧 `.crb` 里的真实内容
+  - 做法：用它们走官方读取路径（Seurat、SCE、h5ad、SpatialData 的官方 reader）得到输入对象，经新引擎导出成 CNX，作为验收数据；**不用私有的中间对象当输入**
+  - 产物：`docs/rebuild/datasets.md` 新增"专科内容的验收数据"一节：每类内容有哪些数据、位置、怎么构造、导出后的 CNX 位置和数值参考；`tools/reference/` 与 `tests/` 里的构造脚本
+  - 验收：免疫组库、HLA、Trekker、Extra material 每类至少有一份可用的 CNX；找不到的类别写清查过哪里
+
+- [ ] **FP-01 Spatial 页补齐**（L）
+  - 依赖：SP-08、VP-05（Spatial 页）
+  - 内容：Sample/ROI；分组轮廓和分组标签；RGB 拆分面板；PNG 导出；悬停缩略图；线宽（WebGL 线宽 1 设备像素，高分屏上更粗要改成三角形画线）
+  - 验收：对照功能清单 SPT 各条和 `docs/rebuild/issues-spatial.md` 的"未做"项逐条做完；每项有 e2e；并排截图
+
+- [ ] **FP-02 大数据集上的细胞边界和分子点**（M）
+  - 依赖：SP-05、FP-09
+  - 内容：在 allen（394 万点、59 个 section）、cosmx、xenium-prime 等大数据集上测边界和分子点的读取与绘制，修到不拖慢首次打开和切换
+  - 验收：大数据集上有实测数字（Windows 真 GPU），不超过规格 10.5 的 Viewer 预算；没有边界或分子点的数据集不受影响
+
+- [ ] **FP-03 Linked views 补齐**（L）
+  - 依赖：L-06、T-04、FP-09
+  - 内容：克隆面板；Trekker 面板；按基因分面板（含"分面板基因数 × 空间数 > 12"的上限处理，LNK-C-09）；悬停提示开关（LNK-C-06 的"提示关着时仍高亮"）；LNK-C-01、LNK-C-10
+  - 验收：LNK 契约逐条通过，含上面几条；并排截图
+
+- [ ] **FP-04 免疫组库补齐**（L）
+  - 依赖：ST-09、FP-09
+  - 内容：IMR-006 拖动排序；IMR-019 分面和两层配对散点；Clonal UMAP 页签；两个会话同时第一次打开同一数据集时只读一次
+  - 验收：IMR 契约逐条通过；用 FP-09 的免疫组库数据验数值（与旧实现对表）
+
+- [ ] **FP-05 HLA 补齐**（L）
+  - 依赖：ST-12、FP-09
+  - 内容：scope（单个等位基因或配对范围）；队列筛选；Class I × II 配对；Network data 的虚拟滚动（超过 2.5 万行）；HLA 节点按分组列的汇总（Q-009 第 1 条，旧页面如有则做，先核对基线）
+  - 验收：HLA 契约逐条通过；用 FP-09 的 HLA 数据验数值（与旧 `hla_*` 函数逐项相等）
+
+- [ ] **FP-06 Trekker 补齐**（M）
+  - 依赖：T-04、FP-09
+  - 内容：外部组织学图片配置；信息按钮（TRK-016）；邻域与免疫信息
+  - 验收：TRK 契约逐条通过；用 FP-09 的 Trekker 数据验数值
+
+- [ ] **FP-07 登录加固与 EXP-025**（M）
+  - 依赖：ST-15、G-08
+  - 内容：登录的一次性授权加固和浏览器级锁定测试；Gene expression 的 EXP-025（按变量比较的选中细胞图）；RGB 模式下"选中对其余"的小提琴用通道色
+  - 验收：对应契约逐条通过
+
+- [ ] **FP-08 Builder 补齐**（L）
+  - 依赖：B-09；与 B-10 至 B-23 的页面并行时先看是否已被它们覆盖
+  - 内容：复制报告；host、port、`max_upload_mb` 三个控件；预览组装失败时页面显示原因；读失败的数据集进问题列表；发布一步不阻塞主进程；经构建队列做出的报告里各步骤不显示为"取自缓存"；勾选 `percent_mt_ribo` 时不要求用户手工改 `expression.layer`（Q-008，旧 `addPercentMtRibo()` 读计数层，要对等）；空间预览
+  - 验收：对照 S-06、S-19 清单逐条做完；e2e；并排截图
+
+- [ ] **FP-10 对等例外清单**（S）
+  - 依赖：无；**每一条都需要项目所有者在聊天里明确认可才算例外**，没有认可的按"要做"处理，转成任务
+  - 现在列出的、与基线不一致的决定（来自规格或 `open-questions.md`，目前没有查到所有者的明确认可，待确认）：
+    1. 旧的"显示细胞百分比"（抽样显示）随全量 GPU 绘制取消（规格 6.5.1）；闸门 A 上最大数据集的帧率不达标时再议
+    2. Projection 页按连续数值列着色：旧界面选不到，只有 Linked views 有（Q-003 第 2 条）
+    3. Gene expression 的"基因集"模式（msigdbr）：旧代码有分支，控件整体隐藏（Q-003 第 3 条）
+    4. 页面说明里的"95% 置信椭圆"：旧实现里没有（Q-003 第 4 条）
+  - 产物：所有者逐条的答复写进本节和规格；不同意的转成 FP 任务
+
 ## M8 发布（REL 组）
 
 - [ ] **REL-01 功能清单逐项核对**（L）
   - 依赖：全部页面和统计页任务
-  - 产物：`docs/rebuild/release-checklist.md`：S-03 至 S-06 的每一条标"通过"及证据
-  - 验收：没有未通过项；确认不做的项有项目所有者的认可
+  - 依赖补充：FP 组全部任务；VP-06；VIV 组全部任务（VIV-27 的核对表并入这份清单）
+  - 产物：`docs/rebuild/release-checklist.md`：以旧 Viewer 和旧 Builder 的功能清单（S-03 至 S-06、S-19，加 `features/images-viv.md`）为准，逐项对照，每一条标"通过"及证据；VP-04 差异清单里属于"功能缺失"的项并入这个清单
+  - 验收：任何一项没做都不能勾；没有未通过项；不做的项只有"对等例外"（FP-10）里项目所有者在聊天里明确认可的
 
 - [ ] **REL-02 全部预算核对**（L）
   - 规格：第 10.5 节
@@ -1186,6 +1461,8 @@
 
 ## 附：任务数量
 
+2026-12-13 重数：此前的表是 192，漏了 VP（6）和 FP（10）两组，实际是 208；加 VIV 组 27 个后是 235。
+
 | 组 | 任务数 |
 |---|---|
 | S 规格与基线 | 21 |
@@ -1195,13 +1472,16 @@
 | W 前端基础 | 13 |
 | V Viewer 的 R 端 | 5 |
 | P Projection 与闸门 A | 6 |
+| VP Viewer 样式 | 6 |
 | C 公共功能 | 7 |
 | G Gene expression | 8 |
 | SP Spatial | 8 |
+| VIV 大显微图与多通道 | 27 |
 | L Linked views | 6 |
 | T 专科散点 | 5 |
 | ST 统计页 | 16 |
 | B Builder 与闸门 B | 24 |
 | A App | 3 |
+| FP 功能对等补齐 | 10 |
 | REL 发布 | 8 |
-| 合计 | 192 |
+| 合计 | 235 |

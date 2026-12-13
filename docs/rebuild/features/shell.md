@@ -178,7 +178,7 @@
 | 17 | `point_opacity` | 删除 | 同上 |
 | 18 | `percentage_cells_to_show` | 删除 | 同上（规格缺口见第 13 节第 7 项） |
 | 19 | `variable_to_compare` | 保留，并入数据集的作者预设 | 它让 Trajectory 页的"比较变量"选择只列分组列（真）或列全部元数据列（假）；旧实现是全局值或按数据集命名的值。新设计按数据集存（配方 `datasets[].appearance`，默认假）。该页是否保留此能力由 S-04 的 Trajectory 条目最终裁定 |
-| 20 | `spatial_images` | 删除 | 图片是数据集的资源（清单 `spatial` 里的图片），在配方 `datasets[].spatial` 里配置 |
+| 20 | `spatial_images` | 删除 | 图片是数据集的资源（清单 `spatial` 里的图片），在配方 `datasets[].spatial` 里配置；大显微图（`tiled`）同样，见 `images-viv.md` 的 I 组 |
 | 21 | `spatial_image_settings` | 删除 | 对齐变换是 section 的预设（配方 `datasets[].spatial`） |
 | 22 | `spatial_plot_rotation` | 删除 | 同上，section 的旋转预设 |
 | 23 | `auth` | 保留（`createShinyApp(auth =)` 的形状不变：登录库路径、口令环境变量名、超时分钟） | 规格第 7.4 节继续用 shinymanager；配方只记"是否启用登录"，不记账户和口令 |
@@ -193,6 +193,8 @@
 | 32 | `spatial_percentage_cells_to_show` | 删除 | 并入数据集的作者预设（规格缺口同第 13 节第 7 项） |
 
 统计：保留 10（`result_dir`、`max_request_size`、`port`、`host`、`welcome_message`、`variable_to_compare`、`auth`、`dataset_labels`、`initial_dataset`、`initial_page`），改名 2（`cerebro_data`→`datasets`、`show_upload_ui`→`output.upload_ui`），删除 20。共 32。
+
+2026-12-13（决定 28）：新增一个参数 `remote_image_hosts`（配方 `output.remote_image_hosts`；`launchCerebro()` 也接受），允许远程图像的主机名，默认空；它不在上面 32 个旧参数里，见 `images-viv.md` 的 G 组（VIV-601 至 607）。
 
 ## 15. `Cerebro.options` 的键（旧实现的运行时配置，写在 `cerebro_config.rds`）
 
