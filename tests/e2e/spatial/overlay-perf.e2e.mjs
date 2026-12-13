@@ -1,0 +1,182 @@
+// FP-02: what the cell boundaries and the molecule points cost on the big spatial data sets. Not a pass/fail test of
+// correctness (the unit and e2e tests do that); it writes down times and frame rates to compare with the budget of
+// spec 10.5. Run it on a machine that has a real GPU and is not doing anything else:
+//
+//   CNX_E2E_CNX=<folder with <name>.cnx> [CNX_E2E_NAMES=allen,cosmx,xenium-prime] [CNX_PERF_ANGLE=d3d11] \
+//   [CNX_PERF_OUT=<file.json>] node --test --test-timeout=1200000 tests/e2e/spatial/overlay-perf.e2e.mjs
+//
+// For each data set it takes the section with the most boundary polygons and writes:
+//   open_ms           page open until the first section is drawn and quiet
+//   boundaries_ms     the switch "Cell boundaries" until the outlines are counted in the probe and the panel was drawn
+//   boundaries        polygons and vertices drawn
+//   molecules_ms      the molecule switch and the first gene until its points are counted and drawn
+//   molecules         points drawn, whether the file is a sample (`truncated`)
+//   gene_again_ms     a second gene of the same file (the file is read once; budget 100 ms with the block cached)
+//   fps_boundaries    frames a second while the panel is panned with the outlines on
+//   fps_plain         the same without them (the points alone), for the comparison
+//   long_task_ms      the longest task of the page's main thread during the toggles
+import assert from "node:assert/strict";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { gunzipSync } from "node:zlib";
+import { after, before, describe, test } from "node:test";
+import { createRequire } from "node:module";
+import { closeSettings, openSettings, ROOT, settled, startAppOn } from "../projection/harness.mjs";
+
+const require = createRequire(path.join(ROOT, "srcts", "package.json"));
+const folder = process.env.CNX_E2E_CNX;
+if (folder === undefined) throw new Error("set CNX_E2E_CNX to the folder with the .cnx data sets");
+const names = (process.env.CNX_E2E_NAMES ?? "allen,cosmx,xenium-prime").split(",").filter((n) => existsSync(path.join(folder, `${n}.cnx`)));
+const angle = process.env.CNX_PERF_ANGLE ?? "d3d11";
+const results = {};
+let browser;
+before(async () => {
+  const { chromium } = require("playwright-core");
+  browser = await chromium.launch({ channel: process.env.CNX_E2E_CHANNEL ?? "chrome", headless: true, args: [`--use-angle=${angle}`, "--ignore-gpu-blocklist", "--enable-gpu-rasterization"] });
+});
+after(async () => {
+  await browser?.close();
+  const out = process.env.CNX_PERF_OUT;
+  if (out !== undefined) writeFileSync(out, `${JSON.stringify(results, null, 2)}\n`);
+  console.log(JSON.stringify(results, null, 2));
+});
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const state = (page) =>
+  page.evaluate(() => {
+    const p = window.__cnxProbe;
+    return { panels: p.panels(), controls: p.controls(), errors: p.errors() };
+  });
+
+/** Waits for `ready(state)` and for a draw after `t0` (a `performance.now()` of the page) and returns the time it took. */
+const drawsNow = async (page) => (await state(page)).panels[0].drawCount;
+async function until(page, t0, draws0, ready, limit = 120_000) {
+  for (;;) {
+    const s = await state(page);
+    if (ready(s) && s.panels[0].drawCount > draws0) return Math.round((await page.evaluate(() => performance.now())) - t0);
+    if ((await page.evaluate(() => performance.now())) - t0 > limit) throw new Error("the page did not get there");
+    await sleep(5);
+  }
+}
+
+/** Frames a second over a pan of `steps` moves with the shift key (a pan on any tool). */
+async function fps(page, steps = 90) {
+  const box = await page.$eval(".cnx-canvas-frame canvas", (c) => {
+    const r = c.getBoundingClientRect();
+    return { x: r.x, y: r.y, w: r.width, h: r.height };
+  });
+  await page.evaluate(() => {
+    window.__frames = 0;
+    window.__run = true;
+    const tick = () => {
+      window.__frames++;
+      if (window.__run) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  const t0 = Date.now();
+  await page.keyboard.down("Shift");
+  await page.mouse.move(box.x + box.w * 0.3, box.y + box.h * 0.5);
+  await page.mouse.down();
+  for (let i = 1; i <= steps; i++) await page.mouse.move(box.x + box.w * (0.3 + 0.4 * (i / steps)), box.y + box.h * (0.5 + 0.1 * Math.sin(i / 8)));
+  await page.mouse.up();
+  await page.keyboard.up("Shift");
+  const seconds = (Date.now() - t0) / 1000;
+  const frames = await page.evaluate(() => {
+    window.__run = false;
+    return window.__frames;
+  });
+  return Math.round((frames / seconds) * 10) / 10;
+}
+
+for (const name of names) {
+  describe(`overlay cost on ${name}`, () => {
+    test("boundaries and molecules", async () => {
+      const dir = path.join(folder, `${name}.cnx`);
+      const manifest = JSON.parse(readFileSync(path.join(dir, "manifest.json"), "utf8"));
+      const sections = manifest.spatial.sections;
+      const withBoundaries = sections.filter((s) => s.boundaries !== null);
+      const withMolecules = sections.filter((s) => s.molecules !== null);
+      const row = { sections: sections.length, cells: manifest.n_cells };
+      results[name] = row;
+      if (withBoundaries.length === 0 && withMolecules.length === 0) {
+        row.note = "no boundaries and no molecules in this data set";
+        return;
+      }
+      const target = [...withBoundaries].sort((a, b) => b.boundaries.n_polygons - a.boundaries.n_polygons)[0] ?? withMolecules[0];
+      const app = await startAppOn(dir);
+      try {
+        const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+        page.problems = [];
+        page.on("pageerror", (e) => page.problems.push(`pageerror: ${e.message}`));
+        const t0 = Date.now();
+        await page.goto(`${app.url}?page=spatial&dataset=a`, { waitUntil: "networkidle" }).catch(() => undefined);
+        await page.evaluate(() => window.__cnxProbe?.page());
+        await settled(page, 600);
+        row.open_ms = Date.now() - t0;
+        // the section with the most outlines, alone
+        if (sections.length > 1) {
+          const want = sections.find((s) => s.id === target.id);
+          const box = (n) => page.locator(".cnx-multiselect label", { hasText: new RegExp(`^\\s*${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`) }).locator("input").first();
+          if (!(await box(want.name).isChecked())) await box(want.name).click();
+          for (const id of (await state(page)).controls.sections) {
+            if (id === target.id) continue;
+            const o = sections.find((s) => s.id === id);
+            if (await box(o.name).isChecked()) await box(o.name).click();
+          }
+          await settled(page, 800);
+        }
+        row.section = { id: target.id, cells: target.n, polygons: target.boundaries?.n_polygons ?? 0, vertices: target.boundaries?.n_vertices ?? 0, molecules: target.molecules?.n ?? 0 };
+        await page.evaluate(() => {
+          window.__long = 0;
+          new PerformanceObserver((l) => {
+            for (const e of l.getEntries()) window.__long = Math.max(window.__long, e.duration);
+          }).observe({ entryTypes: ["longtask"] });
+        });
+        row.fps_plain = await fps(page);
+        if (target.boundaries !== null) {
+          await openSettings(page);
+          const d1 = await drawsNow(page);
+          const t1 = await page.evaluate(() => performance.now());
+          await page.locator("label", { hasText: "Cell boundaries" }).locator("input").check();
+          row.boundaries_ms = await until(page, t1, d1, (s) => s.panels[0].overlays?.boundaries.polygons > 0);
+          const s = await state(page);
+          row.boundaries = { polygons: s.panels[0].overlays.boundaries.polygons, vertices: s.panels[0].overlays.boundaries.vertices };
+          await closeSettings(page);
+          row.fps_boundaries = await fps(page);
+          await openSettings(page);
+          await page.locator("label", { hasText: "Cell boundaries" }).locator("input").uncheck();
+          await closeSettings(page);
+        }
+        if (target.molecules !== null) {
+          const genes = gunzipSync(readFileSync(path.join(dir, target.molecules.genes.path))).toString("utf8").split(/\r?\n/).filter((g) => g !== "");
+          await openSettings(page);
+          await page.locator("label", { hasText: /^\s*Molecules\s*$/ }).locator("input").check();
+          const input = page.locator("#cnx-molecule-input");
+          await input.waitFor();
+          const d2 = await drawsNow(page);
+          const t2 = await page.evaluate(() => performance.now());
+          await input.fill(genes[0]);
+          await input.press("Enter");
+          row.molecules_ms = await until(page, t2, d2, (s) => s.panels[0].overlays?.molecules.points > 0);
+          const m = (await state(page)).panels[0].overlays.molecules;
+          row.molecules = { genes: m.genes, points: m.points, truncated: m.truncated };
+          const d3 = await drawsNow(page);
+          const t3 = await page.evaluate(() => performance.now());
+          const before = m.points;
+          await input.fill(genes[Math.min(1, genes.length - 1)]);
+          await input.press("Enter");
+          row.gene_again_ms = await until(page, t3, d3, (s) => s.panels[0].overlays?.molecules.points !== before || genes.length < 2);
+          await closeSettings(page);
+          row.fps_molecules = await fps(page);
+        }
+        row.long_task_ms = Math.round(await page.evaluate(() => window.__long));
+        assert.deepEqual(page.problems, []);
+        assert.deepEqual((await state(page)).errors, []);
+        await page.close();
+      } finally {
+        await app.stop();
+      }
+    });
+  });
+}

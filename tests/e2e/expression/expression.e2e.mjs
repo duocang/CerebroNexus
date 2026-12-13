@@ -51,7 +51,7 @@ describe("EXP-C-04 a panel for each gene", () => {
     assert.deepEqual(s.panels.map((p) => p.label), ["G001", "G002", "G003", "G004"]);
     const r0 = JSON.stringify(s.panels[0].color.range);
     for (const p of s.panels) assert.equal(JSON.stringify(p.color.range), r0, "shared scale");
-    await choose(page, "Panel colours", "Each its own");
+    await choose(page, "Panel colours", "Distinct colours");
     await settled(page, 600);
     s = await state(page);
     assert.equal(s.panels.length, 4);
@@ -60,7 +60,7 @@ describe("EXP-C-04 a panel for each gene", () => {
     // zoom one panel: the others follow
     const cams = (st) => st.panels.map((p) => JSON.stringify(p.camera));
     const before = cams(s);
-    await page.locator("button", { hasText: "Zoom in" }).click();
+    await page.locator("button[aria-label=\"Zoom in\"]").click();
     await settled(page, 600);
     const after = cams(await state(page));
     assert.notDeepEqual(after, before);
@@ -75,9 +75,11 @@ describe("EXP-C-05 where the panels cannot be split", () => {
     const page = await openExpression(browser, app);
     await addGenes(page, Array.from({ length: 10 }, (_, i) => `G${String(i + 1).padStart(3, "0")}`).join(","));
     await check(page, "A panel for each gene", true);
+    // the mean of ten genes is made by R: the notice comes with it, which can take a while on a busy machine
+    await page.waitForFunction(() => window.__cnxProbe.controls().notice !== null, undefined, { timeout: 60_000 });
     const s = await state(page);
     assert.equal(s.panels.length, 1);
-    assert.match(s.controls.notice, /2 to 9 genes/);
+    assert.match(s.controls.notice, /Separate panels supports 2–9 genes/);
     clean(page);
     await page.close();
   });
@@ -104,7 +106,7 @@ describe("EXP-C-06 names", () => {
     assert.deepEqual(s.controls.missing, ["nosuchgene"]);
     assert.equal(s.panels.length, 1);
     assert.equal(s.panels[0].colorBy.kind, "gene");
-    assert.match(await page.locator("body").innerText(), /Not found in the data set: nosuchgene/);
+    assert.match(await page.locator("body").innerText(), /Not found in this data set:\s*nosuchgene/);
     clean(page);
     await page.close();
   });

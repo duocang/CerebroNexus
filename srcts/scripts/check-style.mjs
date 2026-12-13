@@ -2,7 +2,7 @@
 // variable defined once, the dark theme only gives colour and point variables
 // new values, and what the canvas reads is what the defaults in theme.ts say.
 // Exit status 1 when one of them is broken.
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { CHART_VARIABLES, DEFAULT_CHART_STYLE, DEFAULT_TOKENS, OTHER_COLOR, TOKEN_VARIABLES, tokensFrom } from "../src/ui/theme.ts";
 
@@ -10,6 +10,14 @@ import { CHART_VARIABLES, DEFAULT_CHART_STYLE, DEFAULT_TOKENS, OTHER_COLOR, TOKE
 const strip = (text) => text.replace(/\/\*[\s\S]*?\*\//g, "");
 const css = strip(await readFile(path.resolve(import.meta.dirname, "../src/pages/style.css"), "utf8"));
 const builderCss = strip(await readFile(path.resolve(import.meta.dirname, "../src/builder/style.css"), "utf8"));
+// a page may keep rules of its own in a stylesheet next to it (src/pages/<page>/*.css); they use the same variables
+const pagesDir = path.resolve(import.meta.dirname, "../src/pages");
+const pageSheets = [];
+for (const dir of await readdir(pagesDir, { withFileTypes: true })) {
+  if (!dir.isDirectory()) continue;
+  for (const file of await readdir(path.join(pagesDir, dir.name))) if (file.endsWith(".css")) pageSheets.push(strip(await readFile(path.join(pagesDir, dir.name, file), "utf8")));
+}
+const pageCss = pageSheets.join("\n");
 
 function block(selector) {
   const at = css.indexOf(`${selector} {`);
@@ -21,7 +29,7 @@ function block(selector) {
 const light = block(":root");
 const dark = block(':root[data-theme="dark"]');
 const withoutRoot = (text) => text.replace(/:root(\[[^\]]*\])?\s*\{[^}]*\}/g, "");
-const rules = withoutRoot(css).replace(/@media[^{]*\{/g, "{") + "\n" + withoutRoot(builderCss).replace(/@media[^{]*\{/g, "{");
+const rules = withoutRoot(css).replace(/@media[^{]*\{/g, "{") + "\n" + withoutRoot(builderCss).replace(/@media[^{]*\{/g, "{") + "\n" + withoutRoot(pageCss).replace(/@media[^{]*\{/g, "{");
 const used = new Set([...rules.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1]));
 const read = new Set([...Object.values(TOKEN_VARIABLES), ...Object.values(CHART_VARIABLES), OTHER_COLOR.slice(4, -1)]);
 
@@ -43,11 +51,11 @@ for (const k of Object.keys(DEFAULT_TOKENS)) {
 for (const k of Object.keys(DEFAULT_CHART_STYLE)) {
   if (light[CHART_VARIABLES[k]] !== DEFAULT_CHART_STYLE[k]) problems.push(`${CHART_VARIABLES[k]} is ${light[CHART_VARIABLES[k]]} in :root, DEFAULT_CHART_STYLE.${k} says ${DEFAULT_CHART_STYLE[k]}`);
 }
-if (/:root/.test(builderCss)) problems.push("the Builder's stylesheet defines variables: they belong to src/pages/style.css");
+if (/:root/.test(builderCss) || /:root/.test(pageCss)) problems.push("a stylesheet other than the Viewer's defines variables: they belong to src/pages/style.css");
 if (used.size < 30) problems.push("fewer than 30 variables are used: the stylesheet was not read");
 
 if (problems.length > 0) {
   console.error(problems.join("\n"));
   process.exit(1);
 }
-console.log(`style.css and builder/style.css: ${used.size} variables used, ${Object.keys(dark).length} in the dark theme`);
+console.log(`style.css, builder/style.css and the stylesheets of the pages: ${used.size} variables used, ${Object.keys(dark).length} in the dark theme`);

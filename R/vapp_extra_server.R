@@ -3,7 +3,8 @@
 # it is chosen, not when the page opens (EXM-006).
 
 VAPP_EXTRA_MESSAGES <- list(
-  none = "This data set has no extra material.",
+  none = "No extra material is included in this data set.",
+  toolbar = "No extra material available.",
   no_tables = "No non-empty tables available."
 )
 
@@ -27,9 +28,7 @@ vapp_extra_server <- function(id, dataset, selection, palette) {
       shiny::updateSelectInput(
         session,
         "category",
-        choices = c(Tables = "tables", Plots = "plots")[
-          c("tables", "plots") %in% categories()
-        ],
+        choices = categories(),
         selected = vapp_first_choice(categories()) %||% character()
       )
     })
@@ -85,7 +84,8 @@ vapp_extra_server <- function(id, dataset, selection, palette) {
         x,
         format = !isFALSE(input$format),
         highlight = !isFALSE(input$highlight),
-        filter = vapp_extra_filter(nrow(x), ncol(x))
+        filter = vapp_extra_filter(nrow(x), ncol(x)),
+        downloads = c(csv = ns("csv"), xlsx = ns("xlsx"))
       )
     })
     download_frame <- function() {
@@ -120,6 +120,10 @@ vapp_extra_server <- function(id, dataset, selection, palette) {
       filename = function() paste0(stem(), ".xlsx"),
       content = write("xlsx")
     )
+    # the links are out of sight (the table's "Download" button presses them), and a download
+    # of a hidden output stays disabled unless it is kept running
+    shiny::outputOptions(output, "csv", suspendWhenHidden = FALSE)
+    shiny::outputOptions(output, "xlsx", suspendWhenHidden = FALSE)
 
     # --- the figure: a ggplot made interactive, or as it is; an object that
     # is no ggplot draws nothing and says nothing (EXM-010)
@@ -138,11 +142,7 @@ vapp_extra_server <- function(id, dataset, selection, palette) {
       }
     })
     output$figure <- plotly::renderPlotly(
-      plotly::config(
-        plotly::ggplotly(figure()),
-        displaylogo = FALSE,
-        modeBarButtonsToRemove = c("lasso2d", "select2d")
-      )
+      vapp_extra_toolbar(plotly::ggplotly(figure()))
     )
     output$plain <- shiny::renderPlot(figure())
 
@@ -156,6 +156,10 @@ vapp_extra_server <- function(id, dataset, selection, palette) {
         ""
       }
     })
+    output$choose_message <- shiny::renderText(
+      if (length(categories())) "" else VAPP_EXTRA_MESSAGES$toolbar
+    )
+    shiny::outputOptions(output, "choose_message", suspendWhenHidden = FALSE)
     flag <- function(name, value) {
       output[[name]] <- shiny::renderText(if (isTRUE(value())) "yes" else "no")
       shiny::outputOptions(output, name, suspendWhenHidden = FALSE)

@@ -7,15 +7,17 @@ import { browserPickWorker, createPicker } from "@cnx/interact";
 import type { Picker } from "@cnx/interact";
 import { createRenderer, RAMPS } from "@cnx/render";
 import type { Renderer } from "@cnx/render";
-import { Drawer, readTokens, Select, THEME_EVENT } from "@cnx/ui";
+import { Box, PageHeader, PaneBar, readTokens, SelectionStatus, SettingsButton, THEME_EVENT } from "@cnx/ui";
+import type { PaneTool } from "@cnx/ui";
 import { CellCardView } from "../projection/cardview";
-import { Filters } from "../projection/filters";
 import type { Tool } from "../projection/session";
 import { TableView } from "../projection/tableview";
 import type { PageProps } from "../shell/shell";
-import { GeneSelector } from "./geneselector";
-import { ExpressionSession, MOST_FACETS, RAMP } from "./session";
-import { PreviewCard, SummaryView } from "./summaryview";
+import { ExpressionToolbar } from "./controls";
+import { DETAILS_TITLE, DetailsInfo, PAGE_SUBTITLE, PAGE_TITLE, PageInfo } from "./info";
+import { ExpressionSettings } from "./settings";
+import { ExpressionSession, RAMP } from "./session";
+import { SummaryView } from "./summaryview";
 
 /** A press that moved less than this many pixels is a click. */
 const CLICK_SLOP = 3;
@@ -27,7 +29,7 @@ interface Drag {
   y: number;
 }
 
-const TOOL_LABEL: Record<Tool, string> = { lasso: "Lasso", box: "Box", pan: "Pan", rotate: "Rotate" };
+const TOOL_LABEL: Record<Tool, string> = { lasso: "Lasso select", box: "Box select", pan: "Pan · or shift-drag", rotate: "Rotate · 3-D embedding" };
 
 const gradient = `linear-gradient(to right, ${RAMPS[RAMP].join(", ")})`;
 const shown = (v: number): string => String(Number(v.toPrecision(4)));
@@ -91,9 +93,14 @@ export function ExpressionPage({ shell, dataset, bridge, report }: PageProps): V
   const chosen = shell.palette.value;
   useEffect(() => session?.usePalette(chosen), [session, chosen]);
 
+  // the Preferences switch "Highest expression on top" sets the page's own switch while the page is open
+  const topPref = shell.prefs.highestOnTop.value;
+  useEffect(() => {
+    if (session !== null && session.topFirst.value !== topPref) void session.setTopFirst(topPref);
+  }, [session, topPref]);
+
   const s = session;
   const names = s?.names.value ?? null;
-  const genes = s?.genes.value ?? [];
   const threeD = s?.threeD ?? false;
   const drawn = s?.drawn.value ?? [];
 
@@ -172,105 +179,32 @@ export function ExpressionPage({ shell, dataset, bridge, report }: PageProps): V
   const tools: Tool[] = threeD ? ["rotate", "pan"] : ["lasso", "box", "pan"];
   const rubber = drag?.kind === "box" ? { x: Math.min(drag.points[0] as number, drag.x), y: Math.min(drag.points[1] as number, drag.y), w: Math.abs(drag.x - (drag.points[0] as number)), h: Math.abs(drag.y - (drag.points[1] as number)) } : null;
 
+  const paneTools: PaneTool[] = [
+    ...(threeD
+      ? [{ icon: "cube", label: TOOL_LABEL.rotate, pressed: s?.tools.tool.value !== "pan", onClick: () => void (s !== null && (s.tools.tool.value = "rotate")) }]
+      : tools.filter((t) => t !== "pan").map((t) => ({ icon: t === "lasso" ? "draw-polygon" : "vector-square", label: TOOL_LABEL[t], pressed: s?.tools.tool.value === t, onClick: () => void (s !== null && (s.tools.tool.value = t)) }))),
+    { icon: "up-down-left-right", label: TOOL_LABEL.pan, pressed: s?.tools.tool.value === "pan", onClick: () => void (s !== null && (s.tools.tool.value = "pan")) },
+    { icon: "search-plus", label: "Zoom in", onClick: () => s?.zoom(1.5) },
+    { icon: "search-minus", label: "Zoom out", onClick: () => s?.zoom(1 / 1.5) },
+    { icon: "rotate-left", label: "Reset view", onClick: () => s?.resetView() },
+  ];
+
   return (
     <section class="cnx-expression" data-status={s?.status.value ?? "loading"}>
+      <PageHeader title={PAGE_TITLE} subtitle={PAGE_SUBTITLE} info={{ title: "Dimensional reduction", body: <PageInfo /> }} actions={<SettingsButton open={settings} onClick={() => setSettings(true)} />} />
       {s !== null && names !== null && (
         <>
-          <div class="cnx-controls">
-            <Select label="Projection" value={s.projection.value} options={s.projections.map((p) => ({ value: p.id, label: `${p.name} (${p.dims}D)` }))} onChange={(id) => void s.setProjection(id)} />
-            <label class="cnx-check">
-              <input type="checkbox" checked={s.topFirst.value} onChange={(e) => void s.setTopFirst((e.currentTarget as HTMLInputElement).checked)} /> Highest expression on top
-            </label>
-            <button type="button" class="cnx-settings-button" aria-haspopup="dialog" onClick={() => setSettings(true)}>
-              Settings
-            </button>
-          </div>
-          <Drawer open={settings} title="Settings" movable onClose={() => setSettings(false)}>
-            <Filters session={s} />
-          </Drawer>
-          <div class="cnx-gene-box">
-            <GeneSelector names={names} chosen={genes} missing={s.missing.value} onText={(t) => void s.addText(t)} onToggle={(g) => void (genes.includes(g) ? s.removeGene(g) : s.setGenes([...genes, g]))} onClear={() => void s.setGenes([])} onHover={(g) => s.hoverGene(g)} />
-            {s.preview.value !== null && <PreviewCard preview={s.preview.value} />}
-          </div>
-          <div class="cnx-modes">
-            <label class="cnx-check">
-              <input type="checkbox" checked={s.rgbOn.value} onChange={(e) => void s.setRgb((e.currentTarget as HTMLInputElement).checked)} /> RGB co-expression
-            </label>
-            {!s.rgbOn.value && (
-              <>
-                <label class="cnx-check">
-                  <input type="checkbox" checked={s.facets.value} disabled={genes.length < 2} onChange={(e) => void s.setFacets((e.currentTarget as HTMLInputElement).checked)} /> A panel for each gene
-                </label>
-                {s.facets.value && (
-                  <Select
-                    label="Panel colours"
-                    value={s.scale.value}
-                    options={[
-                      { value: "shared", label: "Shared scale" },
-                      { value: "own", label: "Each its own" },
-                    ]}
-                    onChange={(v) => void s.setScale(v === "own" ? "own" : "shared")}
-                  />
-                )}
-              </>
-            )}
-            {s.rgbOn.value && (
-              <div class="cnx-rgb">
-                {(["Red", "Green", "Blue"] as const).map((name, i) => (
-                  <label key={name} class="cnx-channel">
-                    {name}
-                    <input type="text" aria-label={`${name} channel gene`} value={s.channels.value[i] ?? ""} spellcheck={false} onChange={(e) => void s.setChannel(i as 0 | 1 | 2, (e.currentTarget as HTMLInputElement).value)} />
-                  </label>
-                ))}
-                <Select
-                  label="Layout"
-                  value={s.layout.value}
-                  options={[
-                    { value: "merged", label: "Merged" },
-                    { value: "split", label: "Separate channels" },
-                  ]}
-                  onChange={(v) => void s.setLayout(v === "split" ? "split" : "merged")}
-                />
-                <p class="cnx-hint">R + G is yellow, R + B magenta, G + B cyan. Each channel is scaled on its own, so brightness cannot be compared between genes.</p>
-              </div>
-            )}
-          </div>
-          {s.notice.value !== null && (
-            <p class="cnx-hint" role="status">
-              {s.notice.value} (at most {MOST_FACETS} genes).
-            </p>
-          )}
+          <ExpressionSettings session={s} open={settings} onClose={() => setSettings(false)} />
+          <ExpressionToolbar session={s} />
           <div class="cnx-bar">
-            <div class="cnx-tools" role="toolbar" aria-label="Tools">
-              {tools.map((t) => (
-                <button type="button" key={t} aria-pressed={s.tools.tool.value === t || (threeD && t === "rotate" && s.tools.tool.value !== "pan")} onClick={() => (s.tools.tool.value = t)}>
-                  {TOOL_LABEL[t]}
-                </button>
-              ))}
-              <button type="button" onClick={() => s.zoom(1.5)}>
-                Zoom in
+            <SelectionStatus count={s.tools.selected.value} total={s.tools.shown.value} onFocus={() => s.focusSelection()} focusDisabled={threeD} onClear={() => s.tools.clearSelection()}>
+              <button type="button" aria-pressed={s.table.open.value} onClick={() => (s.table.open.value ? s.table.hide() : void s.table.show())}>
+                Table
               </button>
-              <button type="button" onClick={() => s.zoom(1 / 1.5)}>
-                Zoom out
-              </button>
-              <button type="button" onClick={() => s.resetView()}>
-                Reset view
-              </button>
-            </div>
+            </SelectionStatus>
             <p class="cnx-status" role="status">
               {s.tools.shown.value === s.n ? "" : `Showing ${s.tools.shown.value.toLocaleString("en-US")} of ${s.n.toLocaleString("en-US")} cells`}
             </p>
-            {selection !== null && (
-              <div class="cnx-selection-bar">
-                <span>{s.tools.selected.value.toLocaleString("en-US")} cells selected</span>
-                <button type="button" aria-pressed={s.table.open.value} onClick={() => (s.table.open.value ? s.table.hide() : void s.table.show())}>
-                  Table
-                </button>
-                <button type="button" onClick={() => s.tools.clearSelection()}>
-                  Clear
-                </button>
-              </div>
-            )}
           </div>
         </>
       )}
@@ -292,6 +226,7 @@ export function ExpressionPage({ shell, dataset, bridge, report }: PageProps): V
             )}
           </div>
         ))}
+        {s !== null && <PaneBar tools={paneTools} />}
         {s !== null && <CellCardView session={s} frame={frame.current} />}
         {s?.status.value === "loading" && <p class="cnx-loading">Loading…</p>}
         {(failure ?? s?.error.value) != null && (
@@ -300,7 +235,11 @@ export function ExpressionPage({ shell, dataset, bridge, report }: PageProps): V
           </p>
         )}
       </div>
-      {s !== null && <TableView session={s} bridge={bridge} />}
+      {s !== null && s.table.open.value && selection !== null && (
+        <Box title={DETAILS_TITLE} info={<DetailsInfo />}>
+          <TableView session={s} bridge={bridge} />
+        </Box>
+      )}
       {s !== null && <SummaryView summary={s.summary} />}
     </section>
   );

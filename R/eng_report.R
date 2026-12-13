@@ -58,6 +58,7 @@ eng_report <- function(build, recipe, issues, app = NULL) {
       expression = d$expression,
       files = d$files,
       bytes = d$bytes,
+      left_out = as.list(d$left_out),
       steps = lapply(seq_len(nrow(d$steps)), function(i) {
         list(
           step = d$steps$step[[i]],

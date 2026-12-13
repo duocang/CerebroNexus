@@ -82,6 +82,15 @@ describe("readRPage", () => {
     expect(s.table?.filters).toBe(true);
   });
 
+  it("tells the Download button of the table's toolbar and the links it presses, which are out of sight", () => {
+    block(`${selects}${table("Showing 1 to 2 of 2 entries")}<div class="cnx-result-downloads" hidden><a class="shiny-download-link">Download CSV</a><a class="shiny-download-link">Download Excel</a></div>`);
+    (document.querySelector(`#${page}-table .dataTables_wrapper`) as HTMLElement).insertAdjacentHTML("afterbegin", `<button>Column visibility</button><button>Download</button>`);
+    const s = readRPage(page);
+    expect(s.table?.downloadMenu).toBe(true);
+    expect(s.table?.columnMenu).toBe(true);
+    expect(s.downloads).toEqual(["Download CSV", "Download Excel"]);
+  });
+
   it("has no table until the rows have loaded", () => {
     block(`${selects}${table("")}`);
     const s = readRPage(page);

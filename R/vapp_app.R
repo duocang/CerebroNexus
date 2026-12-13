@@ -84,7 +84,8 @@ vapp_server <- function(
   service,
   derive,
   registry,
-  limiter = vapp_login_limiter()
+  limiter = vapp_login_limiter(),
+  grants = vapp_login_grants()
 ) {
   function(input, output, session) {
     # the address prefix of this session, once it is known
@@ -102,10 +103,11 @@ vapp_server <- function(
     vapp_stat_pages_session(input, registry, config)
     vapp_idle_session(input, session)
     if (service$login) {
-      auth <- vapp_login_server(config, session, limiter)
-      # the data are shown only to a user who has signed in
+      access <- vapp_login_server(config, input, session, limiter, grants)
+      # the data are shown only to a user who has signed in and whose session
+      # holds the grant of its page (SHL-106)
       shiny::observeEvent(
-        auth$user,
+        if (isTRUE(access$ready())) TRUE,
         session_prefix(service$start_session(session)),
         ignoreNULL = TRUE,
         once = TRUE
@@ -188,9 +190,17 @@ vapp_app_object <- function(config) {
   service <- vapp_data_service(config, registry, derived_dir)
   derive <- vapp_derive_service(registry, derived_dir)
   ui <- vapp_ui(config, service)
+  # one store of grants for the pages and the sessions of this app
+  grants <- vapp_login_grants()
   shiny::shinyApp(
-    ui = if (service$login) vapp_login_ui(ui, config) else ui,
-    server = vapp_server(config, service, derive, registry),
+    ui = if (service$login) vapp_login_ui(ui, config, grants) else ui,
+    server = vapp_server(
+      config,
+      service,
+      derive,
+      registry,
+      grants = grants
+    ),
     onStart = function() {
       shiny::addResourcePath("cnx-web", web)
       shiny::onStop(function() shiny::removeResourcePath("cnx-web"))

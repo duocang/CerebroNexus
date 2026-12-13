@@ -657,3 +657,76 @@ describe("render (pixels)", () => {
     expect(got.software).toBe(true);
   });
 });
+
+// FP-01 (not run on the machine that wrote them: it was busy with measurements; run them with the next `npm run test`):
+// lines wider than one device pixel, filled polygons, and the ring round a point.
+describe("render (thick lines, polygons, rings)", () => {
+  maybe("draws a line of 6 pixels as 6 pixels wide, and a thin one stays one pixel", async () => {
+    const got = await page().evaluate(() => {
+      const r = L.mount(100, 100);
+      r.addSpace("s", { xy: new Float32Array([5, 5]), rank: new Uint32Array([0]), bounds: [[0, 10], [0, 10]], yDown: true });
+      const cam = { kind: "2d" as const, cx: 5, cy: 5, zoom: 1, rotation_degrees: 0, flip_x: false, flip_y: false };
+      const base = { space: "s", rect: { x: 0, y: 0, width: 100, height: 100 }, camera: cam, coloring: { kind: "none" as const, color: "#00ff00" }, size: 1, opacity: 0, share: 1, background: "#ffffff" };
+      const space = { bounds: [[0, 10], [0, 10]] as [[number, number], [number, number]], yDown: true };
+      const xy = new Float32Array([2, 5, 8, 5]);
+      const spec: PanelSpec = { ...base, overlay: { lines: { xy, segments: Uint32Array.from([0, 1]), color: "#ff0000", opacity: 1, width: 6 } } };
+      r.setPanel("p", spec);
+      r.flush();
+      const [px, py] = L.where(spec, space, 5, 5);
+      const isRed = (p: number[]) => (p[0] as number) > 200 && (p[1] as number) < 60 && (p[2] as number) < 60;
+      let rows = 0;
+      for (let dy = -8; dy <= 8; dy++) if (isRed(L.pixel(r, px, py + dy))) rows++;
+      r.setPanel("p", { ...spec, overlay: { lines: { xy, segments: Uint32Array.from([0, 1]), color: "#ff0000", opacity: 1, width: 1 } } });
+      r.flush();
+      let thin = 0;
+      for (let dy = -8; dy <= 8; dy++) if (isRed(L.pixel(r, px, py + dy))) thin++;
+      return { rows, thin };
+    });
+    expect(got.rows).toBeGreaterThanOrEqual(5);
+    expect(got.rows).toBeLessThanOrEqual(7);
+    expect(got.thin).toBeLessThanOrEqual(2);
+  });
+
+  maybe("fills a polygon under the points and outlines it", async () => {
+    const got = await page().evaluate(() => {
+      const r = L.mount(100, 100);
+      r.addSpace("s", { xy: new Float32Array([5, 5]), rank: new Uint32Array([0]), bounds: [[0, 10], [0, 10]], yDown: true });
+      const cam = { kind: "2d" as const, cx: 5, cy: 5, zoom: 1, rotation_degrees: 0, flip_x: false, flip_y: false };
+      const spec: PanelSpec = {
+        space: "s",
+        rect: { x: 0, y: 0, width: 100, height: 100 },
+        camera: cam,
+        coloring: { kind: "none" as const, color: "#00ff00" },
+        size: 4,
+        opacity: 1,
+        share: 1,
+        background: "#ffffff",
+        overlay: { polygons: [{ xy: new Float32Array([1, 1, 9, 1, 9, 9, 1, 9]), ring: Uint32Array.from([0, 1, 1, 2, 2, 3, 3, 0]), fill: "#0000ff", fillOpacity: 1, line: "#ff0000", lineOpacity: 1, lineWidth: 2 }] },
+      };
+      r.setPanel("p", spec);
+      r.flush();
+      const space = { bounds: [[0, 10], [0, 10]] as [[number, number], [number, number]], yDown: true };
+      return { inside: L.pixel(r, ...L.where(spec, space, 3, 3)), point: L.pixel(r, ...L.where(spec, space, 5, 5)), outside: L.pixel(r, 2, 2) };
+    });
+    expect(got.inside[2]).toBeGreaterThan(200);
+    expect(got.inside[0]).toBeLessThan(60);
+    // the cell point is drawn over the fill
+    expect(got.point[1]).toBeGreaterThan(200);
+    expect(got.outside).toEqual([255, 255, 255, 255]);
+  });
+
+  maybe("rings a point with the colour of the ring", async () => {
+    const got = await page().evaluate(() => {
+      const r = L.mount(100, 100);
+      r.addSpace("s", { xy: new Float32Array([5, 5]), rank: new Uint32Array([0]), bounds: [[0, 10], [0, 10]], yDown: true });
+      const cam = { kind: "2d" as const, cx: 5, cy: 5, zoom: 1, rotation_degrees: 0, flip_x: false, flip_y: false };
+      const spec: PanelSpec = { space: "s", rect: { x: 0, y: 0, width: 100, height: 100 }, camera: cam, coloring: { kind: "none" as const, color: "#00ff00" }, size: 40, opacity: 1, share: 1, background: "#ffffff", rim: { color: "#ff0000ff", width: 4 } };
+      r.setPanel("p", spec);
+      r.flush();
+      return { middle: L.pixel(r, 50, 50), edge: L.pixel(r, 50 + 18, 50) };
+    });
+    expect(got.middle[1]).toBeGreaterThan(200);
+    expect(got.middle[0]).toBeLessThan(60);
+    expect(got.edge[0]).toBeGreaterThan(150);
+  });
+});

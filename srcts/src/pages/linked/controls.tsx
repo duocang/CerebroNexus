@@ -1,139 +1,123 @@
-// The controls of the Linked views page: which panels, how they are laid out,
-// what colours them and how the colour range is cut, and the settings drawer
-// (LNK-001 to LNK-006, LNK-011 to LNK-014, LNK-032, LNK-033).
+// The controls of the Linked views page: which spaces have a panel, what colours them (one gene, a panel for each gene, three
+// genes, a column), the layout of the clones, the columns and the switches (LNK-001 to LNK-006, LNK-011 to LNK-014, LNK-032,
+// LNK-033, LNK-051), in the places and the words of the old Viewer (LV-03 to LV-13).
 import type { VNode } from "preact";
-import { RAMPS } from "@cnx/render";
-import { MultiSelect, Section, Select, Slider } from "@cnx/ui";
+import { MultiSelect, Select, Switch } from "@cnx/ui";
 import type { Option } from "@cnx/ui";
-import { Filters } from "../projection/filters";
-import { Alignment } from "../spatial/alignment";
+import type { SpaceRef } from "@cnx/state";
+import { GeneSelector } from "../expression/geneselector";
 import { GenePanel } from "../spatial/genecontrols";
-import { RAMP } from "../spatial/genes";
-import { GAP, STRIP } from "./arrange";
-import { GENE_CHOICE, RGB_CHOICE } from "./color";
-import { CLIPS, clipLabel, isClip } from "./range";
+import { CLONE_LAYOUTS } from "./clone";
+import { GENE_CHOICE, PANELS_CHOICE, RGB_CHOICE } from "./color";
+import { PANEL_SCALES, isPanelScale } from "./genepanels";
 import type { LinkedSession } from "./session";
+import { TREKKER_NAME, TREKKER_SPACE } from "./space";
 
-const COLUMN_OPTIONS: Option[] = [{ value: "auto", label: "Auto" }, ...[1, 2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: String(n) }))];
-const gradient = `linear-gradient(to right, ${RAMPS[RAMP].join(", ")})`;
-const shown = (v: number): string => String(Number(v.toPrecision(4)));
+const COLUMN_OPTIONS: Option[] = [{ value: "auto", label: "Auto" }, ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: String(n), label: String(n) }))];
 
-/** The panels that can be chosen: every projection and every section, a 3-D projection marked as such. */
-export function panelOptions(session: LinkedSession): Option[] {
-  return [
-    ...session.projections.map((p) => ({ value: `projection:${p.id}`, label: p.dims === 3 ? `${p.name} (3-D)` : p.name, hint: "projection" })),
-    ...session.sections.map((s) => ({ value: `section:${s.id}`, label: s.name, hint: "section" })),
-  ];
+const CROSS_HELP = "Highlight the same cell in other linked plots. Cell tooltips are controlled in Preferences; clicking and selection remain available.";
+
+type Group = "projection" | "section" | "other";
+const groupOf = (r: SpaceRef): Group => (r.kind === "projection" ? "projection" : r.kind === "section" ? "section" : "other");
+const valueOf = (r: SpaceRef): string => `${r.kind}:${r.id}`;
+function refOf(value: string): SpaceRef {
+  const at = value.indexOf(":");
+  const kind = value.slice(0, at);
+  const id = value.slice(at + 1);
+  return kind === "section" ? { kind: "section", id } : kind === "clonal" ? { kind: "clonal", id } : kind === "trekker" ? { kind: "trekker", id } : { kind: "projection", id };
 }
 
-function clipFrom(session: LinkedSession, text: string): void {
-  const c = Number(text);
-  if (isClip(c)) session.setClip(c);
+/** The spaces that can be chosen in one picker: the projections (a 3-D one marked as such), the sections, or the clone and Trekker spaces. */
+export function panelOptions(session: LinkedSession, group: Group | "all" = "all"): Option[] {
+  const out: Option[] = [];
+  if (group === "all" || group === "projection") out.push(...session.projections.map((p) => ({ value: `projection:${p.id}`, label: p.dims === 3 ? `${p.name} (3-D)` : p.name })));
+  if (group === "all" || group === "section") out.push(...session.sections.map((s) => ({ value: `section:${s.id}`, label: s.name })));
+  if (group === "all" || group === "other") {
+    out.push(...session.receptors.map((r) => ({ value: `clonal:${r.id}`, label: r.name })));
+    if (session.hasTrekker) out.push({ value: `trekker:${TREKKER_SPACE}`, label: TREKKER_NAME });
+  }
+  return out;
+}
+
+/** The chosen spaces with one picker's choice put in: the others of the same picker leave, the other pickers' spaces stay where they were. */
+export function withChoice(chosen: readonly SpaceRef[], group: Group, values: readonly string[]): SpaceRef[] {
+  const kept = chosen.filter((r) => groupOf(r) !== group || values.includes(valueOf(r)));
+  const added = values.filter((v) => !chosen.some((r) => valueOf(r) === v)).map(refOf);
+  return [...kept, ...added];
 }
 
 /** What the colour menu says now. */
 function colourValue(session: LinkedSession): string | null {
   const mode = session.genes.mode.value;
-  if (mode === "gene") return GENE_CHOICE;
+  if (mode === "gene") return session.genePanels.on.value ? PANELS_CHOICE : GENE_CHOICE;
   if (mode === "rgb") return RGB_CHOICE;
   return session.colorColumn();
 }
 
 function colourOptions(session: LinkedSession): Option[] {
   const out: Option[] = session.choices.map((c) => ({ value: c.value, label: c.label, hint: c.hint, ...(c.disabled === true ? { disabled: true } : {}) }));
-  if (session.genes.names.value !== null) out.push({ value: GENE_CHOICE, label: "Gene expression", hint: "one gene" }, { value: RGB_CHOICE, label: "RGB co-expression", hint: "three genes" });
+  if (session.genes.names.value !== null) out.push({ value: GENE_CHOICE, label: "Gene expression", hint: "one gene" }, { value: PANELS_CHOICE, label: "Separate panels", hint: "a panel for each gene" }, { value: RGB_CHOICE, label: "RGB co-expression", hint: "three genes" });
   return out;
 }
 
-/** The menus above the canvas. */
-export function LinkedControls({ session }: { session: LinkedSession }): VNode {
-  const refs = session.state.value.panels.map((p) => `${p.space.kind}:${p.space.id}`);
-  const enlarged = session.enlarged.value;
-  const colour = session.state.value.panels[0]?.colorBy;
-  const continuous = (colour?.kind === "meta" && session.manifest.meta.some((m) => m.name === colour.column && m.kind === "numeric")) || colour?.kind === "gene";
-  return (
-    <>
-      <MultiSelect
-        label="Panels"
-        options={panelOptions(session)}
-        values={refs}
-        onChange={(v) => {
-          const next = v.map((x) => {
-            const at = x.indexOf(":");
-            return { kind: x.slice(0, at) === "section" ? ("section" as const) : ("projection" as const), id: x.slice(at + 1) };
-          });
-          void session.setPanels(next);
-        }}
-      />
-      <Select
-        label="Colour by"
-        value={colourValue(session)}
-        options={colourOptions(session)}
-        onChange={(v) => void session.setChoice(v)}
-      />
-      {continuous && <Select label="Colour range" value={String(session.colour.clip.value)} options={CLIPS.map((c) => ({ value: String(c), label: clipLabel(c) }))} onChange={(v) => clipFrom(session, v)} />}
-      {refs.length > 1 && <Select label="Columns" value={String(session.columns.value)} options={COLUMN_OPTIONS} onChange={(v) => session.setColumns(v === "auto" ? "auto" : Number(v))} />}
-      {refs.length > 1 && (
-        <Select
-          label="Enlarge"
-          value={enlarged === null ? "none" : `${enlarged.kind}:${enlarged.id}`}
-          options={[{ value: "none", label: "None (all the same size)" }, ...panelOptions(session).filter((o) => refs.includes(o.value))]}
-          onChange={(v) => {
-            const at = v.indexOf(":");
-            session.enlarge(v === "none" ? null : { kind: v.slice(0, at) === "section" ? "section" : "projection", id: v.slice(at + 1) });
-          }}
-        />
-      )}
-      <label class="cnx-check">
-        <input type="checkbox" checked={session.crossHighlight.value} onChange={(e) => session.setCrossHighlight((e.currentTarget as HTMLInputElement).checked)} /> Mark the cell under the pointer in every panel
-      </label>
-    </>
-  );
+function Picker({ session, group, label }: { session: LinkedSession; group: Group; label: string }): VNode | null {
+  const options = panelOptions(session, group);
+  if (options.length === 0) return null;
+  const chosen = session.state.value.panels.map((p) => p.space);
+  return <MultiSelect label={label} options={options} values={chosen.filter((r) => groupOf(r) === group).map(valueOf)} onChange={(v) => void session.setPanels(withChoice(chosen, group, v))} />;
 }
 
-/** The gene boxes of the gene modes. */
-export function LinkedGenes({ session }: { session: LinkedSession }): VNode {
-  return <GenePanel session={session} />;
-}
-
-/** The colour bar of a number or a gene: the ends carry `≤` and `≥` when the range cuts off values (LNK-032). */
-export function ColourBar({ session }: { session: LinkedSession }): VNode | null {
-  const bar = session.bar.value;
-  if (bar === null) return null;
-  const lo = `${bar.clipped ? "≤ " : ""}${shown(bar.min)}`;
-  const hi = `${bar.clipped ? "≥ " : ""}${shown(bar.max)}`;
+/** "Rank stack" and "Expansion bands", as two buttons, when a clone panel is chosen (LV-10). */
+function CloneLayout({ session }: { session: LinkedSession }): VNode | null {
+  if (!session.state.value.panels.some((p) => p.space.kind === "clonal")) return null;
   return (
-    <div class="cnx-linked-bar" style={session.enlarged.value === null ? undefined : { bottom: `${STRIP + GAP + 2 * GAP}px` }}>
-      <span class="cnx-colorbar" aria-label={`${bar.label}: colour scale ${lo} to ${hi}`}>
-        <span>{bar.label}</span>
-        <span>{lo}</span>
-        <span class="cnx-ramp" style={{ background: gradient }} />
-        <span>{hi}</span>
-      </span>
+    <div class="cnx-segmented" role="group" aria-label="Clonal layout">
+      <span class="cnx-label">Clonal layout</span>
+      {CLONE_LAYOUTS.map((l) => (
+        <button type="button" key={l.value} aria-pressed={session.cloneLayout.value === l.value} onClick={() => session.setCloneLayout(l.value)}>
+          {l.label}
+        </button>
+      ))}
     </div>
   );
 }
 
-/** The settings drawer: appearance, data, the pictures and the filters. */
-export function LinkedSettings({ session }: { session: LinkedSession }): VNode {
-  const a = session.state.value.appearance;
+/** The menus above the canvas. */
+export function LinkedControls({ session }: { session: LinkedSession }): VNode {
+  const shown = session.shownPanels().length;
   return (
     <>
-      <Section title="Appearance" info="How the cells are drawn: the size of a point (1 is the size the data set suggests) and how see-through it is. The same in every panel.">
-        <Slider label="Point size" min={0.25} max={4} step={0.25} value={a.pointSize} onChange={(v) => session.setAppearance({ pointSize: v })} />
-        <Slider label="Opacity" min={0.1} max={1} step={0.05} value={a.opacity} onChange={(v) => session.setAppearance({ opacity: v })} />
-      </Section>
-      <Section title="Data" info="How many of the cells are drawn. The same cells are drawn every time, and the counts follow what is drawn.">
-        <Slider label="Cells shown (%)" min={10} max={100} step={5} value={a.pct} onChange={(v) => session.setAppearance({ pct: v })} />
-        <label class="cnx-check">
-          <input type="checkbox" checked={session.showAll.value} onChange={(e) => session.setShowAll((e.currentTarget as HTMLInputElement).checked)} /> Show all panels, even without graphics hardware
-        </label>
-        <label class="cnx-check">
-          <input type="checkbox" checked={session.genes.topFirst.value} onChange={(e) => session.genes.setTopFirst((e.currentTarget as HTMLInputElement).checked)} /> Highest expression on top
-        </label>
-      </Section>
-      <Alignment session={session} />
-      <Filters session={session} />
+      <Picker session={session} group="projection" label="Projection" />
+      <Picker session={session} group="section" label="Sections" />
+      <Picker session={session} group="other" label="Clonal and Trekker" />
+      <Select label="Colour by" value={colourValue(session)} options={colourOptions(session)} onChange={(v) => void session.setChoice(v)} />
+      <CloneLayout session={session} />
+      {shown > 1 && <Select label="Columns" value={String(session.columns.value)} options={COLUMN_OPTIONS} onChange={(v) => session.setColumns(v === "auto" ? "auto" : Number(v))} />}
+      <Switch label="Cross-view highlight" help={CROSS_HELP} checked={session.crossHighlight.value} onChange={(on) => session.setCrossHighlight(on)} />
+    </>
+  );
+}
+
+/** The gene boxes of the gene modes: the genes of "Separate panels" and how they are coloured, or the one gene, or the three (LV-05 to LV-07). */
+export function LinkedGenes({ session }: { session: LinkedSession }): VNode | null {
+  const names = session.genes.names.value;
+  const panels = session.genePanels;
+  if (!(session.genes.mode.value === "gene" && panels.on.value)) return <GenePanel session={session} />;
+  if (names === null) return null;
+  const chosen = panels.genes.value;
+  return (
+    <>
+      <GeneSelector
+        names={names}
+        chosen={chosen}
+        missing={session.genes.missing.value}
+        label="Gene(s)"
+        inputId="cnx-linked-genes"
+        onText={(t) => session.setPanelGenes([...chosen, ...t.split(/[\s,;]+/).filter((w) => w !== "")])}
+        onToggle={(g) => session.setPanelGenes(chosen.includes(g) ? chosen.filter((x) => x !== g) : [...chosen, g])}
+        onClear={() => session.setPanelGenes([])}
+      />
+      <Select label="Panel colours" value={panels.scale.value} options={PANEL_SCALES} onChange={(v) => isPanelScale(v) && session.setPanelScale(v)} />
     </>
   );
 }

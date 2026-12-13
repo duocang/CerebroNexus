@@ -10,12 +10,16 @@ test_that("the page offers the groupings that have a stored table or group stati
   )
   expect_equal(
     names(src$second(ds, "cluster")),
-    c("Stored expression score", "Mean expression")
+    c("Stored expression score (pct)", "Mean expression")
   )
   # a grouping with group statistics only offers the mean
   expect_equal(unname(src$second(ds, "sample")), "mean")
   expect_equal(src$labels[["first"]], "Grouping variable")
-  expect_equal(src$labels[["second"]], "Expression metric")
+  expect_equal(src$labels[["second"]], "Expression metric:")
+  # the metric is chosen in the box, the grouping in the toolbar
+  expect_equal(src$toolbar, "first")
+  expect_equal(src$switches, "show_all")
+  expect_false(src$hide_long)
 })
 
 test_that("a data set with neither has nothing to choose, and says so (MEG-002, MEG-003)", {
@@ -118,10 +122,22 @@ test_that("the note says what the stored score is, by the table's own metric (ME
     src$note(ds, "cluster", "stored"),
     "mean expression of each gene"
   )
-  expect_match(src$note(ds, "cluster", "mean"), "Mean expression = sum")
+  expect_match(
+    src$note(ds, "cluster", "mean"),
+    "Calculated from normalized read counts"
+  )
+  expect_match(
+    src$formula(ds, "cluster", "mean"),
+    "Mean Expression = \u03a3(counts)",
+    fixed = TRUE
+  )
+  expect_equal(src$formula(ds, "cluster", "stored"), "")
   expect_match(vapp_mostexpr_describe("share_of_expression"), "share")
   expect_match(vapp_mostexpr_describe("pct"), "percentage of cells")
-  expect_match(vapp_mostexpr_describe(NA_character_), "does not say")
+  expect_match(
+    vapp_mostexpr_describe(NA_character_),
+    "check the data set's analysis documentation"
+  )
 })
 
 test_that("the files are called after the metric and the grouping (MEG-007)", {
