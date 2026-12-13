@@ -20,13 +20,15 @@ export interface DatasetPageProps {
   connected: boolean;
   /** The preview of the data set (`<Preview>`), where there is one. */
   preview?: VNode | null;
+  /** What can be done about the source file (`<SourceActions>`), where anything can. */
+  sourceActions?: VNode | null;
   onRename(id: string, name: string): void;
   onCancel(id: string): void;
   onRetry(id: string): void;
   onAcknowledge(issue: BldIssue): void;
 }
 
-export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected, preview, onRename, onCancel, onRetry, onAcknowledge }: DatasetPageProps): VNode {
+export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected, preview, sourceActions, onRename, onCancel, onRetry, onAcknowledge }: DatasetPageProps): VNode {
   if (dataset === undefined || recipe === undefined) {
     return (
       <main class="bld-page" id="bld-page" tabIndex={-1}>
@@ -67,6 +69,7 @@ export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected
         <span>{source.kind}</span> <strong>{source.name}</strong>
         {source.path !== null && <small class="bld-path"> {source.path}</small>}
       </p>
+      {sourceActions}
       {dataset.columns !== null && <Head dataset={dataset} />}
       {waitingValues && (
         <p class="bld-values-pending" role="status" data-field="values.pending">

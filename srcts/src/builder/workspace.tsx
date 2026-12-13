@@ -4,7 +4,7 @@
 // action and the page shows what R answers.
 import { useState } from "preact/hooks";
 import type { VNode } from "preact";
-import type { BldDataset, BldIssue } from "@cnx/bridge";
+import type { BldDataset, BldIssue, BldProject } from "@cnx/bridge";
 import type { DatasetEntry } from "@cnx/protocol";
 import type { Store } from "@cnx/store";
 import { AddMenu } from "./addmenu";
@@ -17,6 +17,8 @@ import { OutputBar } from "./outputbar";
 import { Preview } from "./preview";
 import type { PreviewChoice } from "./preview";
 import { SpatialPreview } from "./spatialpreview";
+import { ProjectBar } from "./projectbar";
+import { SourceActions } from "./sourceactions";
 import type { RecipeDataset } from "./recipe";
 import { acknowledge, datasetOf, editDatasetName, editOutput } from "./recipe";
 import { FaultNote, StatusBar } from "./statusbar";
@@ -71,6 +73,12 @@ function previewOf(model: BuilderModel, store: Store | undefined, dataset: BldDa
   return <PreviewPane key={dataset.id} model={model} store={store} entry={entry} choice={choice} sections={dataset.preview.sections} />;
 }
 
+/** What can be done about the open data set's source file. */
+function sourceActionsOf(model: BuilderModel, project: BldProject | null, dataset: BldDataset | undefined, recipe: RecipeDataset | undefined, connected: boolean): VNode | null {
+  if (dataset === undefined || recipe === undefined) return null;
+  return <SourceActions dataset={dataset} recipe={recipe} project={project} connected={connected} onAction={(name, params) => model.action(name, params)} />;
+}
+
 export function Workspace({ model, title, store }: WorkspaceProps): VNode {
   const state = model.state.value;
   if (state === null) {
@@ -94,6 +102,7 @@ export function Workspace({ model, title, store }: WorkspaceProps): VNode {
   return (
     <div class="bld-shell">
       <h1 class="bld-title">{title}</h1>
+      <ProjectBar project={state.project} unsaved={state.project?.path === null && state.datasets.length > 0} connected={connected} onAction={(name, params) => model.action(name, params)} />
       <DatasetBar
         datasets={state.datasets}
         jobs={model.jobs.value}
@@ -118,6 +127,7 @@ export function Workspace({ model, title, store }: WorkspaceProps): VNode {
         refusals={model.refusals.value}
         connected={connected}
         preview={previewOf(model, store, state.datasets.find((d) => d.id === current), current === null ? undefined : datasetOf(state.recipe, current), doc)}
+        sourceActions={sourceActionsOf(model, state.project, state.datasets.find((d) => d.id === current), current === null ? undefined : datasetOf(state.recipe, current), connected)}
         onRename={(id, name) => model.edit(editDatasetName(id, name))}
         onCancel={(id) => model.action("cancel", { dataset: id })}
         onRetry={(id) => model.action("retry", { dataset: id })}
