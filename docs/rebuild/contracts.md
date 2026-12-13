@@ -51,6 +51,7 @@
 | `summary()` | `{total, composition: [{level, count}]}`：选区的组成卡，只计可见的细胞。即上表的 `selectionSummary`，P-04 定名为 `summary` | 补（P-04） |
 | `card()` | 细胞卡：`{stage: none｜hover｜pinned｜detail, row, title, values: {着色列: 取值}, details: {列: 值}｜null}`；`title` 是条码，名字取回前为 `null`；`details` 含 `Barcode`、投影坐标和每个元数据列。C-03 增加 | 补（C-03） |
 | `controls` | 控件的当前值：`{gene, genes, rgb, layout, split, columns, …}` | 补 |
+| `charts()` | 页面上统计图的数字（不是画出来的形状）：`[{id, kind: "bar"｜"violin", panels: [{title, categories, stats}], empty}]`；`stats` 的键：条形图 `mean`；小提琴 `n`、`mean`、`median`、`q1`、`q3`、`pct`（组内有值的细胞占百分之几），每项一个数，与 `categories` 同序。图还没做出来（不在视野里、没有基因）时没有这一项；没有细胞可画时 `empty` 是原因文字。G-06 增加 | 补（G-06） |
 | `statusLine` | 页面状态行 `{shown, total}` | 补 |
 | `requests[]` | 已发出的请求：`{kind: "resource"｜"derive"｜"ws", url｜derive, t0, t1, status}` | 规格 |
 | `errors[]` | 页面上显示的错误和控制台错误 | 补 |
@@ -157,6 +158,14 @@
 | EXP-C-08 | 基因列表 `A,B,C,D`；然后进入 RGB；手动把 G 通道清空；离开 RGB | 稳定 | （EXP-016）进入 RGB 时 `controls.rgb` = [A,B,C]；清空后 G 通道保持空；离开时通道里的基因追加进 `controls.genes`，不重排、不丢原有项 |
 | EXP-C-09 | 单基因着色，开"表达最高的在最上面"；取参考值里一对位置相同的细胞（一个高表达，一个低表达） | 稳定；再关开关 | （EXP-017）`drawOrder` 里高表达细胞排在低表达之后（盖在上面）；关开关后 `drawOrder` 回到数据集顺序；偏好设置里的同名开关同步变化（`controls`） |
 | EXP-C-10 | 单基因着色，块已在缓存里；再换另一个基因 | 换基因 | （规格第 10.5 节）换基因后 `drawCount` 在 100 毫秒内增加；该基因的块在缓存里时不产生新的 `resource` 请求 |
+| EXP-C-11 | 数据集 A，选 2 个基因（均值模式） | 悬停一个细胞；点击；点 Details；再勾"每个基因一个面板"悬停 | （EXP-024，CT-08 的一部分）卡的标题是该行条码；`card().values` 里有 `Mean of 2 genes`，这个数放到当前色带上就是 `colorOf` 给该细胞的颜色（误差 4 个 8 位级以内，数字只显示有限位）；详情里同一行有同样的值；分面板后每个基因一行（`G001`、`G002`）；卡不发 `derive` 请求 |
+| EXP-C-12 | 数据集 A，选 3 个基因；对 `sample` 设过滤只留一个 level | 框选；再换基因、勾分面板、去掉过滤；另试套索 | （CT-16、CT-10、EXP-024）`selection.rows` = 参考坐标里落在框内且通过过滤的细胞（按相机算）；`panels[0].nSelected` = 其个数；之后每一步 `selection.rows` 与之前逐项相同；套索围同一个矩形得到同一批行；Clear 后 `selection.n` = 0。选区是行号位图，与面板坐标无关 |
+| EXP-C-13 | 数据集 A，选 3 个基因，框选 | 打开表；勾分面板；下载 CSV | （EXP-024、CT-07 的表部分）表的行数 = `selection.visibleN`，最后一列是 `Mean of 3 genes`，其值放到色带上就是 `colorOf` 的颜色；分面板后最后三列是三个基因，三者的平均 = 均值列；R 生成的 CSV 表头 = 表的列（`@cell` 写成 `barcode`），行数 = `selection.n`，条码同参考，每个基因的值与表一致（0.01 以内）；`lastExport.columns` = 表的列；没有失败的 `derive` 请求 |
+| EXP-C-14 | 数据集 A，选 3 个基因，分面板，全选，打开表；然后换分组列、框选一部分、加过滤 | 把图下面的统计图滚到视野里 | （EXP-021 至 EXP-023）`charts()` 里有 `by_gene`、`by_group`、`in_selection`：条形图是三个基因按均值从高到低，均值 = 表里该基因全部细胞的平均；分组小提琴一个基因一个面板，每个 level 一个，`n` = 数据集里该 level 的细胞数（`counts`），`mean`、`median`、`pct` 与表里的值按分组算出的相同；换分组列后 `categories` 与 `n` 同参考；选区图的 `n` = [`selection.visibleN`，其余被画出的细胞数]；过滤后三张图都只含被画出的细胞；全部被过滤掉时 `empty` 非空、`errors` 为空 |
+| EXP-C-15 | 数据集 A，选 1 个基因 | 鼠标停在列表里另一个没选的基因上；移开再回来；然后清空并选它；另试选中的基因，和带过滤时的悬停 | （EXP-005，G-07）`controls.preview` 有 `{gene, n, nonzero, max, mean, bins}`，`n` = 被画出的细胞数，`bins` 之和 = `nonzero`；视图没变：`controls.genes`、`colorBy`、各面板 `drawCount` 不变，没有新的 `derive` 请求，只读该基因的 1 个块；再悬停同一个基因没有新的块请求；选中它不再读块，它的 `color.range[1]` 等于卡上的 `max`（基因索引里的最大值）；已选中的基因悬停没有卡；带过滤时卡的 `n` 是留下的细胞数 |
+| EXP-C-16 | 11 个数据集，选参考里的 3 个基因；再选 `stats/<名>/most-expressed-genes.json` 表里第一个 level 的基因（≤ 9 个），分面板，分组列选该表的列 | 看统计图 | （S-09、G-06）条形图每个基因的 `mean` = 参考里 `values[基因].sum / n_cells`（相对 1e-4）；分组小提琴里该 level 的 `n` = `tests/reference/<名>.json` 的 level 计数，`pct` = 参考表里该基因该 level 的百分数（绝对差 ≤ 1e-3） |
+| CT-06（Gene expression） | 数据集 A，坐标请求被拖慢 | 在 `loaded` 为假时框选；放行后再框选 | 第一次 `selection.n` = 0、`errors` 为空；第二次 `selection.rows` = 参考坐标里落在框内的细胞 |
+| CT-08（Gene expression） | 数据集 A，`cells/names` 被拖慢 | 悬停、点击、Details | 名字回来前卡标题为 `null`，回来后 = 条码；`cells/names` 只被请求 1 次 |
 
 ### 2.3 Spatial（SPT-C）
 
@@ -287,7 +296,7 @@
 | CT-21 | PRJ-118、规格 8.7 |
 | CT-22 | PRJ-134、LNK-081、LNK-082 |
 | PRJ-C-* | PRJ-001 至 PRJ-007、PRJ-101 至 PRJ-135 |
-| EXP-C-* | EXP-001 至 EXP-018 |
+| EXP-C-* | EXP-001 至 EXP-018、EXP-021 至 EXP-024 |
 | SPT-C-* | SPT-001 至 SPT-025、SPT-901、SPT-902 |
 | LNK-C-* | LNK-001 至 LNK-084 |
 | TRJ-C-* | TRJ-001 至 TRJ-020 |
@@ -354,6 +363,8 @@
 **M2 覆盖**：PRJ-C-01、02、03、04、06；CT-01、02、03、06、12、13。C-02 之后另有 PRJ-C-12（设置抽屉；点背景只关抽屉，不穿透；拖动表头换边的指针拖动没有自动测，只测了按钮换边）。C-02 之后另有 PRJ-C-11（选中细胞表：行与列、按需取列、R 生成的 CSV/Excel；这一条同时第一次在真实 Shiny 会话里走通了派生量，发现并修了"答复在事件循环里读 reactiveVal 而失败"的错，R 单元测试补了一条）。CT-07/CT-09 里的"流式网格、`cells/names` 被拖慢"部分要等 Spatial 页和测试夹具，未测。C-04 之后另有 PRJ-C-10（下载的 PNG 宽高与画布的设备像素一致，`lastExport.kind` = `png`，图上的图例与屏幕上的一致：标签、颜色、计数相同，颜色的实心点在图里能找到）。C-03 之后另有 PRJ-C-08（悬停卡、点击钉住并选中该细胞、关闭保留选区、详情含每一列，不发 derive 请求；免疫组库和 Trekker 的附加内容等那些页面做了再补）。C-01 之后另有 PRJ-C-05（分类过滤和数值过滤叠加；一个列全去掉得到空面板和原因文字，留一个 level 就恢复）。
 
 **G-01 至 G-05 覆盖**：EXP-C-01、04、05、06、08、10（tiny 样例，`tests/e2e/expression/expression.e2e.mjs`）；EXP-C-02、03、07、09 与 CT-17（11 个样例数据集，`tests/e2e/expression/reference.e2e.mjs`，逐数据集用数值参考里 20 个固定基因在 10 个固定细胞上的值核对 `colorOf`）。探针的 `legend` 在没选基因时是一条 "No gene chosen"；`controls` 的键：`projection`、`genes`、`missing`、`facets`、`scale`、`rgb`（RGB 关闭时为 `null`，空通道为 `null`）、`layout`、`topFirst`、`notice`。均值用的色带是 viridis，色阶下限固定为 0（没有"截取"，所以 CT-17 里的 clip 取默认）。多面板时 `drawOrder` 用第一个面板的顺序（绘制顺序按空间存，不按面板存）。EXP-C-10 的 100 ms 在测试里含探针往返，量到的是上界。EXP-C-09 的"一对位置相同的细胞"没有在参考里，改为对 10 个固定细胞两两比较：值大的一定排在后面。
+
+**G-06 至 G-08 覆盖**：EXP-C-11 至 EXP-C-15、CT-06 与 CT-08 的 Gene expression 页部分，CT-10、CT-16（tiny 样例，`tests/e2e/expression/cells.e2e.mjs`，`npm run e2e:expression` 一并跑）；EXP-C-16（11 个数据集，`reference.e2e.mjs`，`stats/<名>/most-expressed-genes.json` 的百分数与 `tests/reference/<名>.json` 的计数）。探针新增 `charts()`（见上表）；`controls` 增加键：`tool`、`groupColumn`（分组小提琴用的列）、`expressionColumns`（页面此刻给卡和表的表达列名）、`preview`（悬停基因的卡，没有时 `null`）。选区在画布上把没选中的细胞调暗（`dimUnselected`），所以选区看得见。**未覆盖**：EXP-025（选中细胞图按变量比较，即 PRJ-005 在本页的形式）没做；RGB 模式下"选中与其余"的小提琴按选中/其余着色而不是按通道着色；EXP-C-14 的过滤条件只测了分类过滤。表里的表达列只有显示用的有效位数，与 R 的 CSV 比较时允许 0.01 的误差。
 
 **SP-01 至 SP-08 覆盖**：SPT-C-01、02、03、05、06（tiny 样例，`tests/e2e/spatial/spatial.e2e.mjs`）；SPT-C-07 与基因着色、RGB（9 个空间数据集，`tests/e2e/spatial/reference.e2e.mjs`，颜色对数值参考里的固定细胞、Moran's I 对 `tests/reference/spatial/<name>.json`，后者由旧 `morans_i()` 在同样的细胞上算出）。SPT-C-09 的"两个面板共用隐藏状态"只有单元测试。**未覆盖**：SPT-C-04（Sample/ROI 未做）、SPT-C-08（组轮廓未做）、SPT-C-10（Spatial 的外观设置是页面自己的，未在 e2e 里与其他页对照）。探针新增：`panels[i].section`、`panels[i].image`（`id`、`level`、`transform`）；`controls` 的键：`sections`、`columns`、`sync`、`colorBy`、`mode`、`gene`、`channels`、`topFirst`、`moran`、`pointSize`、`opacity`、`pct`、`images`、`notice`。
 偏差：（1）section 带图片时默认显示第一张图，选"无"后保持无（SPT-021 如此，SPT-C-05 的"未选图时没有图片请求"指选了"无"之后）；（2）一个 section 重新勾选时回到它的完整视图（含作者预设的旋转和翻转），不沿用旧相机；（3）Moran's I 的结果是 `{value, n, of}`，不只是数；（4）无 GPU 时同时只画 2 个面板，网格里在视口外的面板不读不画。
