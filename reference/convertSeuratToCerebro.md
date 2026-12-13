@@ -236,39 +236,42 @@ them as `VisiumV2` images.
 
 ``` r
 # \donttest{
-input_dir <- system.file("extdata/examples", package = "CerebroNexus")
-result_dir <- file.path(tempdir(), "output")
-convertSeuratToCerebro(
-  seurat_file = file.path(input_dir, "pbmc_seurat.rds"),
-  result_dir = result_dir,
-  assay = "RNA",
-  slot = "data",
-  experiment_name = "PBMC example",
-  organism = "Human",
-  groups = c("sample", "seurat_clusters"),
-  groups_naming = list("seurat_clusters" = "cluster")
-)
-#> [13:19:00] Calculating most expressed genes and mean expression for each group...
-#> [13:19:00] Processing group: sample
-#> [13:19:00] Processing group: cluster
-#> [13:19:00] Most expressed genes and mean expression calculation completed.
+if (requireNamespace("SeuratObject", quietly = TRUE)) {
+  input_dir <- system.file("extdata/examples", package = "CerebroNexus")
+  result_dir <- file.path(tempdir(), "output")
+  convertSeuratToCerebro(
+    seurat_file = file.path(input_dir, "pbmc_seurat.rds"),
+    result_dir = result_dir,
+    assay = "RNA",
+    slot = "data",
+    experiment_name = "PBMC example",
+    organism = "Human",
+    groups = c("sample", "seurat_clusters"),
+    groups_naming = list("seurat_clusters" = "cluster")
+  )
+  # Creates cerebro_pbmc_seurat.crb in result_dir.
+}
+#> [15:03:57] Calculating most expressed genes and mean expression for each group...
+#> [15:03:57] Processing group: sample
+#> [15:03:57] Processing group: cluster
+#> [15:03:57] Most expressed genes and mean expression calculation completed.
 #> [INFO] No scRepertoire columns found in metadata, skipping repertoire extraction.
 #> [INFO] No immune repertoire data to add; object returned unchanged.
-#> [13:19:00] expression_matrix_mode = "auto": 80 cells, so "embedded".
-#> [13:19:01] Initializing Cerebro object...
-#> [13:19:01] Adding expression data (embedded)...
-#> [13:19:01] Collecting available meta data...
-#> [13:19:01] Extracting all meta data columns...
-#> [13:19:01] Extracting dimensional reductions...
-#> [13:19:01] Will export the following dimensional reductions: umap
-#> [13:19:01] Extracting tables of most expressed genes...
-#> [13:19:01] Extracting tables of mean expression...
-#> [13:19:01] Extracting marker genes table...
-#> [13:19:01] No trajectories to extract...
-#> [13:19:01] Checking for spatial data...
-#> [13:19:01] Overview of Cerebro object:
+#> [15:03:57] expression_matrix_mode = "auto": 80 cells, so "embedded".
+#> [15:03:57] Initializing Cerebro object...
+#> [15:03:57] Adding expression data (embedded)...
+#> [15:03:57] Collecting available meta data...
+#> [15:03:57] Extracting all meta data columns...
+#> [15:03:57] Extracting dimensional reductions...
+#> [15:03:57] Will export the following dimensional reductions: umap
+#> [15:03:57] Extracting tables of most expressed genes...
+#> [15:03:57] Extracting tables of mean expression...
+#> [15:03:57] Extracting marker genes table...
+#> [15:03:57] No trajectories to extract...
+#> [15:03:57] Checking for spatial data...
+#> [15:03:57] Overview of Cerebro object:
 #> class: Cerebro
-#> exporter package version: 8.5.19
+#> exporter package version: 8.5.21
 #> experiment name: PBMC example
 #> organism: Human
 #> date of analysis: 
@@ -288,9 +291,8 @@ convertSeuratToCerebro(
 #> Immune repertoire:
 #> HLA typing: none
 #> Spatial data:
-#> [13:19:01] Saving Cerebro object to: /tmp/nix-shell-4529-1740567622/Rtmp3gLXKH/output/cerebro_pbmc_seurat.crb
-#> [13:19:01] Done!
+#> [15:03:57] Saving Cerebro object to: /tmp/nix-shell-4253-398971901/RtmpQjrw43/output/cerebro_pbmc_seurat.crb
+#> [15:03:57] Done!
 #> Successfully exported: cerebro_pbmc_seurat.crb
-# Creates cerebro_pbmc_seurat.crb in result_dir.
 # }
 ```

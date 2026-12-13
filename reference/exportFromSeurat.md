@@ -278,33 +278,35 @@ typed one.
 
 ``` r
 # \donttest{
-## Reading the Seurat object loads SeuratObject, which takes a few seconds.
-pbmc <- readRDS(system.file("extdata/examples/pbmc_seurat.rds",
-  package = "CerebroNexus"))
-exportFromSeurat(
-  object = pbmc,
-  file = file.path(tempdir(), 'pbmc_Seurat.crb'),
-  experiment_name = 'PBMC',
-  organism = 'hg',
-  groups = c('sample','seurat_clusters'),
-  nUMI = 'nCount_RNA',
-  nGene = 'nFeature_RNA',
-  use_delayed_array = FALSE,
-  verbose = TRUE
-)
-#> [13:19:04] expression_matrix_mode = "auto": 80 cells, so "embedded".
-#> [13:19:04] Initializing Cerebro object...
-#> [13:19:04] Adding expression data (embedded)...
-#> [13:19:04] Collecting available meta data...
-#> [13:19:04] Extracting all meta data columns...
-#> [13:19:04] Extracting dimensional reductions...
-#> [13:19:04] Will export the following dimensional reductions: umap
-#> [13:19:04] Extracting marker genes table...
-#> [13:19:04] No trajectories to extract...
-#> [13:19:04] Checking for spatial data...
-#> [13:19:04] Overview of Cerebro object:
+if (requireNamespace("Seurat", quietly = TRUE)) {
+  ## Reading the Seurat object loads SeuratObject, which takes a few seconds.
+  pbmc <- readRDS(system.file("extdata/examples/pbmc_seurat.rds",
+    package = "CerebroNexus"))
+  exportFromSeurat(
+    object = pbmc,
+    file = file.path(tempdir(), 'pbmc_Seurat.crb'),
+    experiment_name = 'PBMC',
+    organism = 'hg',
+    groups = c('sample','seurat_clusters'),
+    nUMI = 'nCount_RNA',
+    nGene = 'nFeature_RNA',
+    use_delayed_array = FALSE,
+    verbose = TRUE
+  )
+}
+#> [15:04:00] expression_matrix_mode = "auto": 80 cells, so "embedded".
+#> [15:04:00] Initializing Cerebro object...
+#> [15:04:00] Adding expression data (embedded)...
+#> [15:04:00] Collecting available meta data...
+#> [15:04:00] Extracting all meta data columns...
+#> [15:04:00] Extracting dimensional reductions...
+#> [15:04:00] Will export the following dimensional reductions: umap
+#> [15:04:00] Extracting marker genes table...
+#> [15:04:00] No trajectories to extract...
+#> [15:04:00] Checking for spatial data...
+#> [15:04:00] Overview of Cerebro object:
 #> class: Cerebro
-#> exporter package version: 8.5.19
+#> exporter package version: 8.5.21
 #> experiment name: PBMC
 #> organism: hg
 #> date of analysis: 
@@ -324,7 +326,7 @@ exportFromSeurat(
 #> Immune repertoire:
 #> HLA typing: none
 #> Spatial data:
-#> [13:19:04] Saving Cerebro object to: /tmp/nix-shell-4529-1740567622/Rtmp3gLXKH/pbmc_Seurat.crb
-#> [13:19:04] Done!
+#> [15:04:00] Saving Cerebro object to: /tmp/nix-shell-4253-398971901/RtmpQjrw43/pbmc_Seurat.crb
+#> [15:04:00] Done!
 # }
 ```

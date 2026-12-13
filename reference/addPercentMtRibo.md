@@ -39,16 +39,18 @@ of mitochondrial and ribosomal gene expression for each cell.
 
 ``` r
 # \donttest{
-## Reading the Seurat object loads SeuratObject, which takes a few seconds.
-pbmc <- readRDS(system.file("extdata/examples/pbmc_seurat.rds",
-  package = "CerebroNexus"))
-pbmc <- addPercentMtRibo(
-  object = pbmc,
-  assay = 'RNA',
-  organism = 'hg',
-  gene_nomenclature = 'name'
-)
-#> [13:18:55] No mitochondrial genes found in data set.
-#> [13:18:55] Calculate percentage of 1 ribosomal transcript(s) present in the data set...
+if (requireNamespace("SeuratObject", quietly = TRUE)) {
+  ## Reading the Seurat object loads SeuratObject, which takes a few seconds.
+  pbmc <- readRDS(system.file("extdata/examples/pbmc_seurat.rds",
+    package = "CerebroNexus"))
+  pbmc <- addPercentMtRibo(
+    object = pbmc,
+    assay = 'RNA',
+    organism = 'hg',
+    gene_nomenclature = 'name'
+  )
+}
+#> [15:03:52] No mitochondrial genes found in data set.
+#> [15:03:52] Calculate percentage of 1 ribosomal transcript(s) present in the data set...
 # }
 ```

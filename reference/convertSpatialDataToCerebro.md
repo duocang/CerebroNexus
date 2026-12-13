@@ -58,19 +58,24 @@ The path of the `.crb`, invisibly.
 
 ``` r
 # \donttest{
-dir <- tempfile("cerebro-")
-dir.create(dir)
-convertSpatialDataToCerebro(
-  system.file("extdata/examples/small_spatialdata.zip", package = "CerebroNexus"),
-  result_dir = dir,
-  groups = "cell_type",
-  verbose = FALSE
-)
-#> [13:19:01] Start collecting data...
-#> [13:19:01] Adding expression data (embedded)...
-#> [13:19:01] Overview of Cerebro object:
+if (requireNamespace("SingleCellExperiment", quietly = TRUE) &&
+    requireNamespace("arrow", quietly = TRUE)) {
+  dir <- tempfile("cerebro-")
+  dir.create(dir)
+  convertSpatialDataToCerebro(
+    system.file("extdata/examples/small_spatialdata.zip", package = "CerebroNexus"),
+    result_dir = dir,
+    groups = "cell_type",
+    verbose = FALSE
+  )
+  list.files(dir)
+  unlink(dir, recursive = TRUE)
+}
+#> [15:03:57] Start collecting data...
+#> [15:03:57] Adding expression data (embedded)...
+#> [15:03:57] Overview of Cerebro object:
 #> class: Cerebro
-#> exporter package version: 8.5.19
+#> exporter package version: 8.5.21
 #> experiment name: small_spatialdata
 #> organism: Human
 #> date of analysis: 
@@ -89,11 +94,8 @@ convertSpatialDataToCerebro(
 #> Immune repertoire:
 #> HLA typing: none
 #> Spatial data:spatial
-#> [13:19:01] Saving Cerebro object to: /tmp/nix-shell-4529-1740567622/Rtmp3gLXKH/cerebro-11ee7d742790/cerebro_small_spatialdata.crb
-#> [13:19:01] Done!
+#> [15:03:57] Saving Cerebro object to: /tmp/nix-shell-4253-398971901/RtmpQjrw43/cerebro-10dc5102b3c/cerebro_small_spatialdata.crb
+#> [15:03:57] Done!
 #> Successfully exported: cerebro_small_spatialdata.crb
-list.files(dir)
-#> [1] "cerebro_small_spatialdata.crb"
-unlink(dir, recursive = TRUE)
 # }
 ```

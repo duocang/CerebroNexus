@@ -33,15 +33,17 @@ the specified groups stored in `object@misc$most_expressed_genes`.
 
 ``` r
 # \donttest{
-## Reading the Seurat object loads SeuratObject, which takes a few seconds.
-pbmc <- readRDS(system.file("extdata/examples/pbmc_seurat.rds",
-  package = "CerebroNexus"))
-pbmc <- getMostExpressedGenes(
-  object = pbmc,
-  assay = 'RNA',
-  groups = c('sample','seurat_clusters')
-)
-#> [13:19:07] Get most expressed genes for 2 groups in `sample`...
-#> [13:19:07] Get most expressed genes for 2 groups in `seurat_clusters`...
+if (requireNamespace("SeuratObject", quietly = TRUE)) {
+  ## Reading the Seurat object loads SeuratObject, which takes a few seconds.
+  pbmc <- readRDS(system.file("extdata/examples/pbmc_seurat.rds",
+    package = "CerebroNexus"))
+  pbmc <- getMostExpressedGenes(
+    object = pbmc,
+    assay = 'RNA',
+    groups = c('sample','seurat_clusters')
+  )
+}
+#> [15:04:03] Get most expressed genes for 2 groups in `sample`...
+#> [15:04:03] Get most expressed genes for 2 groups in `seurat_clusters`...
 # }
 ```

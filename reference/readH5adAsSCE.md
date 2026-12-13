@@ -182,36 +182,39 @@ cells. Other `uns`, `obsp`, `varm` and `varp` content is not read.
 
 ``` r
 # \donttest{
-h5ad <- tempfile(fileext = ".h5ad")
-exportToH5ad(
-  system.file("extdata/examples/example.crb", package = "CerebroNexus"),
-  h5ad
-)
+if (requireNamespace("rhdf5", quietly = TRUE) &&
+    requireNamespace("SingleCellExperiment", quietly = TRUE)) {
+  h5ad <- tempfile(fileext = ".h5ad")
+  exportToH5ad(
+    system.file("extdata/examples/example.crb", package = "CerebroNexus"),
+    h5ad
+  )
+  sce <- readH5adAsSCE(h5ad)
+  convertSCEToCerebro(
+    sce,
+    file.path(tempdir(), "output"),
+    assay = "X",
+    groups = "sample"
+  )
+}
 #> [INFO] Not exported to h5ad: immune repertoire (no chains found for the cells); trajectory layouts and edges (pseudotime is in obs); enriched pathways; extra material.
-sce <- readH5adAsSCE(h5ad)
-convertSCEToCerebro(
-  sce,
-  file.path(tempdir(), "output"),
-  assay = "X",
-  groups = "sample"
-)
-#> [13:19:20] Calculating most expressed genes and mean expression for each group...
-#> [13:19:20] Processing group: sample
-#> [13:19:20] Most expressed genes and mean expression calculation completed.
-#> [13:19:20] expression_matrix_mode = "auto": 1,000 cells, so "embedded".
-#> [13:19:20] Initializing Cerebro object...
-#> [13:19:20] Adding expression data (embedded)...
-#> [13:19:20] Collecting available meta data...
-#> [13:19:20] Extracting all meta data columns...
-#> [13:19:20] Extracting dimensional reductions...
-#> [13:19:20] Will export the following dimensional reductions: UMAP
-#> [13:19:20] Extracting tables of most expressed genes...
-#> [13:19:20] Extracting tables of mean expression...
-#> [13:19:20] Extracting marker genes table...
-#> [13:19:20] Will export the following trajectories: monocle2_B_cell_maturation_pseudotime
-#> [13:19:20] Overview of Cerebro object:
+#> [15:04:12] Calculating most expressed genes and mean expression for each group...
+#> [15:04:12] Processing group: sample
+#> [15:04:12] Most expressed genes and mean expression calculation completed.
+#> [15:04:12] expression_matrix_mode = "auto": 1,000 cells, so "embedded".
+#> [15:04:12] Initializing Cerebro object...
+#> [15:04:12] Adding expression data (embedded)...
+#> [15:04:12] Collecting available meta data...
+#> [15:04:12] Extracting all meta data columns...
+#> [15:04:12] Extracting dimensional reductions...
+#> [15:04:12] Will export the following dimensional reductions: UMAP
+#> [15:04:12] Extracting tables of most expressed genes...
+#> [15:04:12] Extracting tables of mean expression...
+#> [15:04:12] Extracting marker genes table...
+#> [15:04:12] Will export the following trajectories: monocle2_B_cell_maturation_pseudotime
+#> [15:04:12] Overview of Cerebro object:
 #> class: Cerebro
-#> exporter package version: 8.5.19
+#> exporter package version: 8.5.21
 #> experiment name: SingleCellExperiment
 #> organism: Human
 #> date of analysis: 
@@ -232,8 +235,8 @@ convertSCEToCerebro(
 #> Immune repertoire:
 #> HLA typing: none
 #> Spatial data:
-#> [13:19:20] Saving Cerebro object to: /tmp/nix-shell-4529-1740567622/Rtmp3gLXKH/output/cerebro_SingleCellExperiment.crb
-#> [13:19:20] Done!
+#> [15:04:12] Saving Cerebro object to: /tmp/nix-shell-4253-398971901/RtmpQjrw43/output/cerebro_SingleCellExperiment.crb
+#> [15:04:12] Done!
 #> Successfully exported: cerebro_SingleCellExperiment.crb
 # }
 ```
