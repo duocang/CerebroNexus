@@ -1440,6 +1440,7 @@
   - 内容：选中细胞表盒子（CP-01 至 CP-04、CP-11）和 "Plot of selected cells"（CP-06）；悬停卡、钉住卡样式和详情对话框（CP-12 至 CP-14，现在详情是右侧抽屉）；组成卡的拖动与折叠（CP-08）；Settings 抽屉非模态、可拖动（CP-19、C-07）；Split by、Group labels、Draw border、Keep plots square、Group filters 的 chip 菜单；Preferences 项的 "i" 气泡；Session 超时对话框（需要 R 端处理器）；其余各页接入新的一行图例和 Share 钮（各页代理已接入的不重做）
   - 验收：对应契约（CP、C-xx）逐条通过；原/新并排截图；Projection 图例移出画布后首帧和切换用时在 Windows 真 GPU 上不超过规格 10.5 预算
 
+  - 2026-12-13 部分合入 `73be655a8`：选中细胞表、悬停/钉住卡、详情框、组成卡、Settings 抽屉、chip 菜单、Split by、Session 超时框已做；未做：Split 图例分组行（C-12）、GPU acceleration 开关、CP-20/21/24、其他页换用新选中细胞表与组成卡、其他页图表悬停 SVG/PNG 钮、`e2e:reference`；性能与真 GPU 项在 `issues-fp12.md` 标“未测”。所以不勾选。
 - [ ] **FP-13 轨迹进 Projection 下拉；Gene expression 的 Share PNG**（S）
   - 依赖：P 组、G-08、T-01、VP-05（框架、Gene expression）
   - 来源：所有者决定（2026-12-13，经协调会话转达）：1. 轨迹（trajectory）要进 Projection 页的下拉；2. Gene expression 页要有 Share 里的 PNG 导出
