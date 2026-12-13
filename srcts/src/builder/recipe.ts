@@ -77,6 +77,11 @@ export interface OutputView {
   uploadUi: boolean;
   login: boolean;
   loginTimeout: number | null;
+  /** Where the built app listens; `null` leaves it to the app (the local host, a free port). */
+  host: string | null;
+  port: number | null;
+  /** The largest file a visitor may upload, in MB; only used when `uploadUi` is on. */
+  maxUploadMb: number | null;
 }
 
 export function outputOf(recipe: Recipe): OutputView {
@@ -92,5 +97,8 @@ export function outputOf(recipe: Recipe): OutputView {
     uploadUi: o.upload_ui ?? false,
     login: o.login ?? false,
     loginTimeout: o.login_timeout_minutes ?? null,
+    host: o.host ?? null,
+    port: o.port ?? null,
+    maxUploadMb: o.max_upload_mb ?? null,
   };
 }

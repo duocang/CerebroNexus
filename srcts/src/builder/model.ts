@@ -7,6 +7,7 @@
 import { computed, signal } from "@preact/signals";
 import type { BldJob, BldState, BuilderBridge } from "@cnx/bridge";
 import type { ProjectionSession } from "../pages/projection/session";
+import type { SpatialSession } from "../pages/spatial/session";
 import type { Edit } from "./recipe";
 
 /** A file on its way to R. */
@@ -15,6 +16,29 @@ export interface Sending {
   name: string;
   sent: number;
   size: number;
+}
+
+/** The clipboard, with the old way as the fallback where the page is not a secure context. */
+export async function copyToClipboard(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const box = document.createElement("textarea");
+    box.value = text;
+    box.setAttribute("readonly", "");
+    box.className = "bld-hidden";
+    document.body.appendChild(box);
+    box.select();
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch {
+      ok = false;
+    }
+    box.remove();
+    return ok;
+  }
 }
 
 export class BuilderModel {
@@ -31,8 +55,12 @@ export class BuilderModel {
   readonly faults = signal<readonly string[]>([]);
   /** Files this browser is sending to R. The transfer is the page's own (R cannot see the file until it has arrived), so this is the one list of work kept here. */
   readonly sending = signal<readonly Sending[]>([]);
+  /** What the last copy of the report came to, in words; `null` before the first. */
+  readonly copied = signal<string | null>(null);
   /** The projection session of the preview that is open, for the probe; the Viewer's own object. */
   readonly previewing = signal<ProjectionSession | null>(null);
+  /** The spatial session of the preview, when the preview is drawn as the sections; the Viewer's own object. */
+  readonly previewingSpatial = signal<SpatialSession | null>(null);
 
   /** The data set whose page is open. */
   readonly current = computed<string | null>(() => {
@@ -42,12 +70,18 @@ export class BuilderModel {
     return sets[0]?.id ?? null;
   });
 
-  constructor(private readonly bridge: BuilderBridge) {
+  constructor(
+    private readonly bridge: BuilderBridge,
+    /** Puts text on the clipboard; `false` when the browser would not. */
+    private readonly copyText: (text: string) => Promise<boolean> = copyToClipboard,
+  ) {
     this.connected.value = bridge.connected();
     bridge.onState((state) => {
       this.state.value = state;
       const reply = state.reply;
       if (reply === null) return;
+      // the text of the report comes back with the answer to the request for it; only that request has text
+      if (reply.text !== null) void this.copyText(reply.text).then((ok) => (this.copied.value = ok ? "Report copied." : "The report could not be copied; the browser did not allow it."));
       // an answer can accept a request and still say something (some of the files were not data sets)
       this.notice.value = reply.error ?? (reply.ok ? null : "The change was not accepted.");
       if (!reply.ok) this.refusals.value += 1;
@@ -71,6 +105,12 @@ export class BuilderModel {
   /** Ask R to do something. */
   action(name: string, params: Record<string, unknown> = {}): void {
     this.send(() => this.bridge.action(name, params));
+  }
+
+  /** Ask R for the report of the last build; it is copied when it arrives. */
+  copyReport(): void {
+    this.copied.value = null;
+    this.action("report");
   }
 
   /** Open a data set's page; R is told, so that the one the user looks at is read first. */

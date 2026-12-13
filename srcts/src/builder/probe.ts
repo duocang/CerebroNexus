@@ -38,11 +38,30 @@ export function installProbe(model: BuilderModel, log: StatusLog, target: object
       preview: (): ProbePreview | null => {
         const s = model.previewing.value;
         const id = model.current.value;
+        const sp = model.previewingSpatial.value;
+        if (sp !== null && id !== null) {
+          const by = sp.state.value.panels[0]?.colorBy;
+          return {
+            dataset: id,
+            kind: "spatial",
+            sections: sp.panelSections().map((p) => sp.sections.find((x) => x.id === p)?.name ?? p),
+            status: sp.status.value,
+            cells: sp.n,
+            drawn: sp.shown.value,
+            projection: null,
+            colorBy: by !== undefined && by.kind === "meta" ? by.column : null,
+            legend: sp.legend.value.map((i) => ({ label: i.label, color: i.color, count: i.count })),
+            requests: requests?.all().length ?? 0,
+            errors: sp.error.value === null ? [] : [sp.error.value],
+          };
+        }
         if (s === null || id === null) return null;
         const panel = s.state.value.panels[0];
         const by = panel?.colorBy;
         return {
           dataset: id,
+          kind: "projection",
+          sections: [],
           status: s.status.value,
           cells: s.n,
           drawn: s.shown.value,

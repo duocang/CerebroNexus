@@ -2,8 +2,10 @@
 // data set that is open, the output bar and the status bar. Everything on it is
 // drawn from what R last said (`model.state`); a control sends a change or an
 // action and the page shows what R answers.
+import { useState } from "preact/hooks";
 import type { VNode } from "preact";
 import type { BldDataset, BldIssue } from "@cnx/bridge";
+import type { DatasetEntry } from "@cnx/protocol";
 import type { Store } from "@cnx/store";
 import { AddMenu } from "./addmenu";
 import { DatasetBar } from "./datasetbar";
@@ -13,6 +15,8 @@ import { backgroundText, buildText } from "./jobs";
 import type { BuilderModel } from "./model";
 import { OutputBar } from "./outputbar";
 import { Preview } from "./preview";
+import type { PreviewChoice } from "./preview";
+import { SpatialPreview } from "./spatialpreview";
 import type { RecipeDataset } from "./recipe";
 import { acknowledge, datasetOf, editDatasetName, editOutput } from "./recipe";
 import { StatusBar } from "./statusbar";
@@ -35,12 +39,36 @@ function goTo(model: BuilderModel, issue: BldIssue, doc: Document): void {
   }, 0);
 }
 
+/** The two views of a data set that has sections: the projection, and the sections themselves. */
+function PreviewPane({ model, store, entry, choice, sections }: { model: BuilderModel; store: Store; entry: DatasetEntry; choice: PreviewChoice; sections: number }): VNode {
+  const [view, setView] = useState<"projection" | "spatial">("projection");
+  return (
+    <div class="bld-preview-pane">
+      {sections > 0 && (
+        <div class="bld-preview-views" role="group" aria-label="View of the preview">
+          {(["projection", "spatial"] as const).map((v) => (
+            <button key={v} type="button" data-action={`preview-view-${v}`} aria-pressed={view === v} onClick={() => setView(v)}>
+              {v === "projection" ? "Projection" : "Sections"}
+            </button>
+          ))}
+        </div>
+      )}
+      {view === "spatial" && sections > 0 ? (
+        <SpatialPreview store={store} entry={entry} choice={choice} onSession={(s) => (model.previewingSpatial.value = s)} />
+      ) : (
+        <Preview store={store} entry={entry} choice={choice} onSession={(s) => (model.previewing.value = s)} />
+      )}
+    </div>
+  );
+}
+
 /** The preview of the open data set: where R says it can be read, drawn with the recipe's choices. */
 function previewOf(model: BuilderModel, store: Store | undefined, dataset: BldDataset | undefined, recipe: RecipeDataset | undefined, doc: Document | null): VNode | null {
   if (store === undefined || dataset === undefined || recipe === undefined || dataset.preview === null || doc === null) return null;
   const column = recipe.meta?.main_group ?? null;
   const entry = { key: dataset.id, label: dataset.name, fingerprint: dataset.preview.fingerprint, base_url: new URL(dataset.preview.base_url, doc.baseURI).href };
-  return <Preview store={store} entry={entry} choice={{ projection: recipe.projections?.default ?? null, column, colors: column === null ? null : (recipe.meta?.colors?.[column] ?? null) }} onSession={(s) => (model.previewing.value = s)} />;
+  const choice = { projection: recipe.projections?.default ?? null, column, colors: column === null ? null : (recipe.meta?.colors?.[column] ?? null) };
+  return <PreviewPane key={dataset.id} model={model} store={store} entry={entry} choice={choice} sections={dataset.preview.sections} />;
 }
 
 export function Workspace({ model, title, store }: WorkspaceProps): VNode {
@@ -99,6 +127,8 @@ export function Workspace({ model, title, store }: WorkspaceProps): VNode {
         onAddAccount={(username, password) => model.action("add_account", { username, password })}
         onRemoveAccount={(username) => model.action("remove_account", { username })}
         onReveal={() => model.action("reveal")}
+        onCopyReport={() => model.copyReport()}
+        copied={model.copied.value}
       />
       <StatusBar
         build={state.build}

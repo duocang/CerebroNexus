@@ -78,7 +78,7 @@ describe("what the recipe says reaches the session", () => {
 });
 
 describe("where the preview is", () => {
-  const preview = { base_url: "bld-preview-abc/d01-1234.cnx", fingerprint: "k1", cells: 80 };
+  const preview = { base_url: "bld-preview-abc/d01-1234.cnx", fingerprint: "k1", cells: 80, sections: 0 };
 
   it("is told by R for a data set whose content is read, and read as the page's own address", () => {
     const s = parseState(statePayload({ datasets: [{ id: "d01", name: "PBMC", status: "configurable", detail: null, preview }], names: ["PBMC"] }));
