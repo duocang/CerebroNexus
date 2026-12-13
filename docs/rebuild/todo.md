@@ -1352,7 +1352,7 @@
 
 规格第 3.1 节"对等"：冻结基线 `cc06cf5e8` 里旧 Viewer 和旧 Builder 能做的，9.0 都要有；没有"以后再说"。下面是各页做完后记下的"没做"项，现在是正式任务。每个任务的验收都要用 FP-09 清点出的数据（官方读取路径得到、导出成 CNX），不用"没有真实数据"当理由；原 Viewer 与新 Viewer 的并排截图和 VP 组的样式约定同样适用（先做 VP-05 的页面，再补功能页的样式，不要重复改）。
 
-- [ ] **FP-09 验收数据清点**（M）
+- [x] **FP-09 验收数据清点**（M） `6c91318a0` — 七套内容验收数据（免疫、HLA、Trekker、附加表与图、带图片的空间）经 buildCerebro 导出，full 校验通过，核对 2385 条；真实 HLA 队列和 Trekker 数据仍无，tcell 免疫页需重建（26 分钟）；差距清单写进 datasets.md 与 Q-010；
   - 依赖：无（先做，FP-04 至 FP-06 的验收依赖它）
   - 范围：清点旧仓库（基线 checkout `C:\Users\wangx\Projects\CerebroNexus`，只读）里人工构造的免疫组库、HLA、Trekker、Extra material、带图片的 Spatial 等数据和构造方法：`tests/`、`tools/`、`data-raw/`、`inst/extdata/` 下的测试夹具、演示数据、旧测试里构造这些数据的辅助函数；旧 `.crb` 里的真实内容
   - 做法：用它们走官方读取路径（Seurat、SCE、h5ad、SpatialData 的官方 reader）得到输入对象，经新引擎导出成 CNX，作为验收数据；**不用私有的中间对象当输入**
