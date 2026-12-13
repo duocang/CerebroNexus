@@ -26,9 +26,9 @@
 #' @param free The free bytes on the cache's volume (`eng_disk_free()`); the
 #'   work ahead is not started when there is not room for it.
 #' @return A list: `recipe` (with the defaults the cache makes possible),
-#'   `now` and `ahead` (the ids of the steps wanted) and `skipped` (a data
+#'   `now` and `ahead` (the ids of the steps wanted), `skipped` (a data
 #'   frame of `id` and `reason`: `"disabled"`, `"disk"`, `"failed"`,
-#'   `"stopped"`).
+#'   `"stopped"`) and `plan` (the plan of that recipe).
 #' @noRd
 eng_precompute <- function(
   jobs,
@@ -124,6 +124,11 @@ eng_precompute <- function(
   skipped <- rbind(skipped, keep$skipped)
   ahead <- keep$ids
   plan_ids <- names(plan$nodes)
+  # what the user waits for is not asked for again either once it failed or was
+  # stopped: that would be a loop that fails every time the queue is looked at
+  held <- eng_precompute_filter(jobs, plan, intersect(now, plan_ids))
+  skipped <- rbind(skipped, held$skipped)
+  now <- c(setdiff(now, plan_ids), held$ids)
   eng_jobs_want(jobs, paste0(owner, "/now"), plan, intersect(now, plan_ids))
   eng_jobs_want(
     jobs,
@@ -132,7 +137,13 @@ eng_precompute <- function(
     intersect(ahead, plan_ids),
     priority = "background"
   )
-  list(recipe = recipe, now = now, ahead = ahead, skipped = skipped)
+  list(
+    recipe = recipe,
+    now = now,
+    ahead = ahead,
+    skipped = skipped,
+    plan = plan
+  )
 }
 
 eng_precompute_results <- function(plan, ids, have) {
