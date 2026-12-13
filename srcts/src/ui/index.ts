@@ -31,3 +31,6 @@ export { PageHeader, SettingsButton } from "./pageheader";
 export type { PageHeaderProps, SettingsButtonProps } from "./pageheader";
 export { Switch } from "./switch";
 export type { SwitchProps } from "./switch";
+export { LoadingCard } from "./loading";
+export { ColorField } from "./colorfield";
+export type { ColorFieldProps } from "./colorfield";

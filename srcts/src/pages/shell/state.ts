@@ -3,7 +3,7 @@
 // switching data set is a switch in the catalog, the manifest comes from the
 // store (spec 8.2, SHL-303).
 import { batch, computed, signal } from "@preact/signals";
-import type { ReadonlySignal } from "@preact/signals";
+import type { ReadonlySignal, Signal } from "@preact/signals";
 import type { Catalog } from "@cnx/dataset";
 import type { DatasetEntry } from "@cnx/protocol";
 import { HOME_PAGE, initialDataset, resolvePage, visiblePages } from "./pages";
@@ -16,14 +16,23 @@ export interface ShellOptions {
   /** The author's choice of data set and of first page. */
   initialDataset?: string | null;
   initialPage?: string;
-  /** Whether the app lets visitors upload (the Load data page). */
+  /** Whether the app lets visitors upload (the top of the Data info page). */
   upload?: boolean;
   where?: Where;
   /** What the address's fragment carried (`#view=...`): a page may take it once, as the start of its view. */
   link?: string | null;
 }
 
+/** The Preferences of the sidebar: they hold for every data set and every page. */
+export interface Preferences {
+  /** Whether a cell's details show while the pointer is over it; a click still pins them. */
+  readonly tooltips: Signal<boolean>;
+  /** Whether Gene expression draws the highest values on top. */
+  readonly highestOnTop: Signal<boolean>;
+}
+
 export interface Shell {
+  readonly prefs: Preferences;
   readonly entries: ReadonlySignal<readonly DatasetEntry[]>;
   readonly datasetKey: ReadonlySignal<string | null>;
   /** The pages of the open data set; empty until its manifest has been read. */
@@ -65,7 +74,7 @@ export function createShell(catalog: Catalog, options: ShellOptions = {}): Shell
   let link = options.link ?? null;
   const kept = new Map<string, string>();
 
-  const pages = computed<readonly PageInfo[]>(() => (manifestPages.value === null ? [] : visiblePages(manifestPages.value, options.upload === true)));
+  const pages = computed<readonly PageInfo[]>(() => (manifestPages.value === null ? [] : visiblePages(manifestPages.value)));
   const resolved = computed(() => (pages.value.length === 0 ? { page: wanted.value } : resolvePage(wanted.value, pages.value)));
   const page = computed(() => resolved.value.page);
 
@@ -102,6 +111,7 @@ export function createShell(catalog: Catalog, options: ShellOptions = {}): Shell
   }
 
   return {
+    prefs: { tooltips: signal(true), highestOnTop: signal(true) },
     entries,
     datasetKey,
     pages,
