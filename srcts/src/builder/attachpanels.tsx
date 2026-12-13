@@ -155,7 +155,8 @@ export function MarkersPanel(props: PanelProps & { error: string | null }): VNod
   const imported = markerImport(recipe);
   if (dataset.content === null && imported === null) return null;
   const groups = Object.keys(dataset.content?.levels ?? {});
-  const levels = dataset.content?.levels[imported?.group ?? groups[0] ?? ""] ?? [];
+  const shownGroup = imported?.group ?? (recipe.meta?.main_group != null && groups.includes(recipe.meta.main_group) ? recipe.meta.main_group : (groups[0] ?? ""));
+  const levels = dataset.content?.levels[shownGroup] ?? [];
   const groupOptions = (imported !== null && !groups.includes(imported.group) ? [imported.group] : []).concat(groups).map((g) => ({ value: g, label: g }));
   const made = dataset.attached?.markers ?? null;
   return (
