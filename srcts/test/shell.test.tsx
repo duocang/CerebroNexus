@@ -8,7 +8,8 @@ import { Catalog } from "@cnx/dataset";
 import type { DatasetEntry } from "@cnx/protocol";
 import type { Store } from "@cnx/store";
 import { initialDataset, linkPayload, locationSearch, parseLocation, resolvePage, visiblePages } from "../src/pages/shell/pages";
-import { ShellView } from "../src/pages/shell/shell";
+import { ShellView, UploadHost } from "../src/pages/shell/shell";
+import type { PageComponent } from "../src/pages/shell/shell";
 import { createShell } from "../src/pages/shell/state";
 import { absolute, startViewer } from "../src/pages/shell/start";
 import type { ShinyPort } from "@cnx/bridge";
@@ -21,22 +22,43 @@ describe("which pages are listed", () => {
   it("lists the pages every data set has, and those its manifest names, in sidebar order", () => {
     expect(ids(visiblePages([]))).toEqual(["data_info", "groups", "gene_id_conversion", "color_management", "about"]);
     expect(ids(visiblePages(["spatial", "projection"]))).toEqual(["data_info", "projection", "groups", "spatial", "gene_id_conversion", "color_management", "about"]);
+    // the old Viewer's order, the whole menu
+    expect(ids(visiblePages(ALL))).toEqual([
+      "data_info",
+      "projection",
+      "linked_views",
+      "groups",
+      "marker_genes",
+      "most_expressed_genes",
+      "enriched_pathways",
+      "extra_material",
+      "immune_repertoire",
+      "trajectory",
+      "spatial",
+      "trekker",
+      "hla_tcr_motifs",
+      "gene_expression",
+      "gene_id_conversion",
+      "color_management",
+      "about",
+    ]);
+    expect(visiblePages(ALL).find((p) => p.id === "hla_tcr_motifs")?.label).toBe("HLA & TCR Motifs");
     expect(visiblePages(ALL)).toHaveLength(17);
     // an unknown name in the manifest is not a page
     expect(ids(visiblePages(["nonsense"]))).not.toContain("nonsense");
   });
 
-  it("puts the Load data page first when visitors may upload", () => {
-    expect(ids(visiblePages([], true))[0]).toBe("load_data");
-    expect(ids(visiblePages([], false))).not.toContain("load_data");
+  it("has no Load data page: the upload is at the top of Data info, and the old address of the page leads there", () => {
+    expect(ids(visiblePages([]))).not.toContain("load_data");
+    expect(parseLocation("?page=load_data", "/")).toMatchObject({ page: "data_info" });
   });
 
   it("falls back to Data info, and from Linked views to Projection, with a notice", () => {
     const some = visiblePages(["projection"]);
     expect(resolvePage("projection", some)).toEqual({ page: "projection" });
     expect(resolvePage("spatial", some).page).toBe("data_info");
-    expect(resolvePage("spatial", some).notice).toMatch(/not available/);
-    expect(resolvePage("linked_views", some)).toMatchObject({ page: "projection", notice: expect.stringMatching(/one view/) });
+    expect(resolvePage("spatial", some).notice).toBe("This page is unavailable for the selected dataset. Showing Data info.");
+    expect(resolvePage("linked_views", some)).toMatchObject({ page: "projection", notice: "This dataset has a single view. Showing Projection." });
   });
 });
 
@@ -64,7 +86,10 @@ describe("the address", () => {
     expect(initialDataset(list, none, null, null).key).toBe("a");
     expect(initialDataset([], none, null, null).key).toBeNull();
     // a wrong name is said when it came from ?dataset=, and not when it is only the app's path
-    expect(initialDataset(list, { ...none, dataset: "zzz", asked: true }, null, null)).toMatchObject({ key: "a", notice: expect.stringMatching(/does not exist/) });
+    expect(initialDataset(list, { ...none, dataset: "zzz", asked: true }, null, null)).toMatchObject({
+      key: "a",
+      notice: 'The link names the dataset "zzz", which this app does not have, so another dataset is shown. Links use the dataset id, not the file name.',
+    });
     expect(initialDataset(list, { ...none, dataset: "app" }, null, null)).toEqual({ key: "a" });
   });
 
@@ -105,10 +130,10 @@ afterEach(() => {
   host = null;
 });
 
-function mount(shell: ReturnType<typeof createShell>, catalog: Catalog, upload: HTMLElement | null = null): HTMLElement {
+function mount(shell: ReturnType<typeof createShell>, catalog: Catalog, upload: HTMLElement | null = null, components: Record<string, PageComponent> = {}): HTMLElement {
   host = document.createElement("div");
   document.body.append(host);
-  act(() => render(<ShellView shell={shell} title="Test" components={{}} open={() => catalog.current()} uploadSlot={upload} />, host as HTMLElement));
+  act(() => render(<ShellView shell={shell} title="Test" version="9.0.0" components={components} open={() => catalog.current()} uploadSlot={upload} />, host as HTMLElement));
   return host;
 }
 const labels = (el: HTMLElement) => [...el.querySelectorAll<HTMLButtonElement>("nav button")].map((b) => b.textContent);
@@ -169,7 +194,7 @@ describe("switching data set", () => {
     act(() => shell.selectDataset("slim"));
     await flush();
     expect(shell.page.value).toBe("data_info");
-    expect(el.querySelector(".cnx-notice")?.textContent).toMatch(/not available/);
+    expect(el.querySelector(".cnx-notice")?.textContent).toMatch(/unavailable for the selected dataset/);
     act(() => shell.dismissNotice());
     expect(el.querySelector(".cnx-notice")).toBeNull();
   });
@@ -196,10 +221,10 @@ describe("switching data set", () => {
     const el = mount(shell, catalog);
     act(() => shell.setEntries(entries.slice(0, 1)));
     await flush();
-    expect(el.querySelector(".cnx-sidebar")?.textContent).not.toContain("Data set");
+    expect(el.querySelector(".cnx-sidebar")?.textContent).not.toContain("Dataset");
     act(() => shell.setEntries(entries));
     await flush();
-    expect(el.querySelector(".cnx-sidebar")?.textContent).toContain("Data set");
+    expect(el.querySelector(".cnx-sidebar")?.textContent).toContain("Dataset");
   });
 
   it("says why a data set cannot be read", async () => {
@@ -209,10 +234,11 @@ describe("switching data set", () => {
     const el = mount(shell, catalog);
     act(() => shell.setEntries(entries.slice(0, 1)));
     await flush();
+    expect(el.querySelector("[role='alert']")?.textContent).toMatch(/The dataset could not be loaded/);
     expect(el.querySelector("[role='alert']")?.textContent).toMatch(/no data set full/);
   });
 
-  it("shows the upload control on the Load data page", async () => {
+  it("shows the upload control where the page puts it (the top of Data info)", async () => {
     const { store } = fakeStore({ full: ALL });
     const catalog = new Catalog(store);
     const shell = createShell(catalog, { upload: true });
@@ -221,12 +247,11 @@ describe("switching data set", () => {
     slot.hidden = true;
     slot.textContent = "upload here";
     document.body.append(slot);
-    const el = mount(shell, catalog, slot);
+    const withUpload: PageComponent = ({ uploadSlot }) => (uploadSlot ? <UploadHost slot={uploadSlot} /> : null);
+    const el = mount(shell, catalog, slot, { data_info: withUpload });
     act(() => shell.setEntries(entries.slice(0, 1)));
     await flush();
-    expect(labels(el)[0]).toBe("Load data");
-    expect(el.textContent).not.toContain("upload here");
-    act(() => shell.goto("load_data"));
+    expect(labels(el)).not.toContain("Load data");
     expect(el.querySelector(".cnx-upload")?.contains(slot)).toBe(true);
     expect(slot.hidden).toBe(false);
     act(() => shell.goto("about"));

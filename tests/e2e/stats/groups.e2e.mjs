@@ -73,7 +73,7 @@ describe("the committed sample", () => {
 
   test("GRP-008: the table lists the counts of the first column's levels, paged", async () => {
     const page = await openStats(browser, app, "groups");
-    await page.locator("label.cnx-check", { hasText: "Show table" }).locator("input").check();
+    await page.locator(".cnx-switch[data-switch='Show table'] input").check();
     const s = await ready(page, (x) => x.table !== null);
     assert.equal(s.table.columns[0], "cluster");
     assert.equal(s.table.columns[1], "# of cells");
@@ -142,7 +142,7 @@ for (const name of names) {
           if (s.groups.includes(ref.pair[0]) && s.groups.includes(ref.pair[1])) {
             await choose(page, "Grouping variable", ref.pair[0]);
             await choose(page, "Group to compare to", ref.pair[1]);
-            await page.locator("label.cnx-check", { hasText: "Show table" }).locator("input").check();
+            await page.locator(".cnx-switch[data-switch='Show table'] input").check();
             const t = await ready(page, (x) => x.first === ref.pair[0] && x.second === ref.pair[1] && x.table !== null);
             assert.equal(t.table.rows.length, ref.composition.all.wide_counts.nrow);
             assert.equal(t.table.rows.reduce((a, r) => a + r[1], 0), ref.composition.all.wide_counts.checksums.total_cell_count.sum);

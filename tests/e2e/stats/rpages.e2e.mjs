@@ -178,7 +178,7 @@ describe("the committed sample", () => {
     await ready(page, (x) => x.table !== null);
     await pick(page, "marker_genes-second", "cell_type");
     await ready(page, (x) => x.table?.columns[0] === "cell_type");
-    await page.locator(".cnx-select", { has: page.locator(".cnx-label", { hasText: "Data set" }) }).locator("button").click();
+    await page.locator(".cnx-select", { has: page.locator(".cnx-label", { hasText: "Dataset" }) }).locator("button").click();
     await page.locator("[role=option]", { hasText: "Beta" }).first().click();
     const s = await ready(page, (x) => x.second?.value === "cluster" && x.table !== null);
     assert.equal(s.table.columns[0], "cluster");

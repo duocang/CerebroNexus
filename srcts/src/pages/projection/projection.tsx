@@ -12,7 +12,8 @@ import { CellCardView } from "./cardview";
 import { downloadPng } from "./exportpng";
 import { Filters } from "./filters";
 import { TableView } from "./tableview";
-import { Drawer, Legend, readTokens, Section, Select, Slider, THEME_EVENT } from "@cnx/ui";
+import { Drawer, Legend, PageHeader, PaneBar, readTokens, Section, Select, SelectionStatus, SettingsButton, ShareButton, ShareDialog, Slider, THEME_EVENT } from "@cnx/ui";
+import type { PaneTool } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { ProjectionSession } from "./session";
 import type { Tool } from "./session";
@@ -27,7 +28,26 @@ interface Drag {
   y: number;
 }
 
-const TOOL_LABEL: Record<Tool, string> = { lasso: "Lasso", box: "Box", pan: "Pan", rotate: "Rotate" };
+const TOOL_LABEL: Record<Tool, string> = { lasso: "Lasso select", box: "Box select", pan: "Pan · or shift-drag", rotate: "Rotate · 3-D embedding" };
+const TOOL_ICON: Record<Tool, string> = { lasso: "draw-polygon", box: "vector-square", pan: "up-down-left-right", rotate: "cube" };
+
+const PAGE_SUBTITLE = "Explore cells in dimensional-reduction space and colour them by registered groups.";
+const INFO_TITLE = "Dimensional reduction";
+/** The text of the old page's Info dialog, without the line about confidence ellipses (this page does not draw them). */
+function ProjectionInfo() {
+  return (
+    <>
+      <p>Interactive projection of cells into 2-dimensional space based on their expression profile.</p>
+      <ul>
+        <li>Both tSNE and UMAP are frequently used algorithms for dimensional reduction in single cell transcriptomics. While they generally allow to make similar conclusions, some differences exist between the two (please refer to Google and/or literature, such as Becht E. et al., Dimensionality reduction for visualizing single-cell data using UMAP. Nature Biotechnology, 2018, 37, 38-44).</li>
+        <li>Cells can be coloured by the sample they came from, the cluster they were assigned, the number of transcripts or expressed genes, percentage of mitochondrial and ribosomal gene expression, an apoptotic score (calculated based on the expression of few marker genes; more info in the 'Sample info' tab on the left), or cell cycle status (determined using the Seurat and Cyclone method).</li>
+        <li>Samples and clusters can be removed from the plot individually to highlight a contrast of interest.</li>
+        <li>Point size, point opacity, and the percentage of displayed cells can be changed in Settings.</li>
+      </ul>
+      <p>The plot is interactive (drag and zoom) but depending on the computer of the user and the number of cells displayed it can become very slow.</p>
+    </>
+  );
+}
 
 export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -38,6 +58,7 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
   const dragRef = useRef<Drag | null>(null);
   const rendererRef = useRef<Renderer | null>(null);
   const [settings, setSettings] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   useEffect(() => {
     const el = canvas.current;
@@ -136,7 +157,7 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
     if (session === null) return;
     const [x, y] = at(e);
     if (d === null) {
-      void session.hoverAt(x, y);
+      if (shell.prefs.tooltips.value) void session.hoverAt(x, y);
       return;
     }
     if (d.kind === "pan") {
@@ -175,16 +196,47 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
   };
 
   const tools: Tool[] = threeD ? ["rotate", "pan"] : ["lasso", "box", "pan"];
+  const png = (): void => {
+    const el = canvas.current;
+    const r = rendererRef.current;
+    if (session !== null && el !== null && r !== null) void downloadPng(session, el, () => void r.flush(), window.devicePixelRatio || 1);
+  };
+  const paneTools: PaneTool[] | null =
+    session === null
+      ? null
+      : [
+          ...tools.map((t) => ({ icon: TOOL_ICON[t], label: TOOL_LABEL[t], pressed: session.tool.value === t || (threeD && t === "rotate" && session.tool.value !== "pan"), onClick: () => (session.tool.value = t) })),
+          { icon: "search-plus", label: "Zoom in", onClick: () => session.zoom(1.5) },
+          { icon: "search-minus", label: "Zoom out", onClick: () => session.zoom(1 / 1.5) },
+          { icon: "crop-simple", label: "Zoom this panel to the selection", hidden: selection === null || threeD, onClick: () => session.focusSelection() },
+          { icon: "rotate-left", label: "Reset view", onClick: () => session.resetView() },
+          { icon: "eraser", label: "Clear selection", hidden: selection === null, onClick: () => session.clearSelection() },
+          { icon: "download", label: "Download PNG", onClick: png },
+        ];
   const rubber = drag?.kind === "box" ? { x: Math.min(drag.points[0] as number, drag.x), y: Math.min(drag.points[1] as number, drag.y), w: Math.abs(drag.x - (drag.points[0] as number)), h: Math.abs(drag.y - (drag.points[1] as number)) } : null;
   return (
     <section class="cnx-projection" data-status={status ?? "loading"}>
+      <PageHeader
+        title="Projection"
+        subtitle={PAGE_SUBTITLE}
+        info={{ title: INFO_TITLE, body: <ProjectionInfo /> }}
+        actions={
+          session !== null && (
+            <>
+              <ShareButton onClick={() => setSharing(true)} />
+              <SettingsButton open={settings} onClick={() => setSettings(true)} />
+            </>
+          )
+        }
+      />
+      <ShareDialog open={sharing} onClose={() => setSharing(false)} onPng={png} />
       <div class="cnx-controls">
         {session !== null && state !== undefined && panel !== undefined && (
           <>
             <Select
               label="Projection"
               value={panel.space.id}
-              options={session.projections.map((p) => ({ value: p.id, label: `${p.name} (${p.dims}D)` }))}
+              options={session.projections.map((p) => ({ value: p.id, label: p.name }))}
               onChange={(id) => void session.setProjection(id)}
             />
             <Select
@@ -193,9 +245,6 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
               options={session.groups.map((g) => ({ value: g, label: g }))}
               onChange={(g) => void session.setColumn(g)}
             />
-            <button type="button" class="cnx-settings-button" aria-haspopup="dialog" onClick={() => setSettings(true)}>
-              Settings
-            </button>
           </>
         )}
       </div>
@@ -210,59 +259,35 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
               value={session.pointSize.value}
               onChange={(v) => session.setAppearance({ pointSize: v / session.base.pointSize })}
             />
-            <Slider label="Opacity" min={0.1} max={1} step={0.05} value={state.appearance.opacity} onChange={(v) => session.setAppearance({ opacity: v })} />
+            <Slider label="Point opacity" min={0.1} max={1} step={0.05} value={state.appearance.opacity} onChange={(v) => session.setAppearance({ opacity: v })} />
           </Section>
           <Section title="Data" info="How many of the cells are drawn. A smaller share draws faster; the same cells are drawn every time, and the counts of the legend follow what is drawn.">
-            <Slider label="Cells shown (%)" min={10} max={100} step={5} value={state.appearance.pct} onChange={(v) => session.setAppearance({ pct: v })} />
+            <Slider label="Show % of cells" min={10} max={100} step={10} value={state.appearance.pct} onChange={(v) => session.setAppearance({ pct: v })} />
           </Section>
           <Filters session={session} />
         </Drawer>
       )}
       {session !== null && state !== undefined && (
-        <div class="cnx-bar">
-          <div class="cnx-tools" role="toolbar" aria-label="Tools">
-            {tools.map((t) => (
-              <button type="button" key={t} aria-pressed={session.tool.value === t || (threeD && t === "rotate" && session.tool.value !== "pan")} onClick={() => (session.tool.value = t)}>
-                {TOOL_LABEL[t]}
-              </button>
-            ))}
-            <button type="button" onClick={() => session.zoom(1.5)}>
-              Zoom in
+        <>
+          <SelectionStatus
+            count={selection === null ? 0 : session.selected.value}
+            total={session.shown.value}
+            onFocus={() => session.focusSelection()}
+            focusDisabled={threeD}
+            onClear={() => session.clearSelection()}
+          >
+            <button type="button" aria-pressed={session.table.open.value} onClick={() => (session.table.open.value ? session.table.hide() : void session.table.show())}>
+              Table
             </button>
-            <button type="button" onClick={() => session.zoom(1 / 1.5)}>
-              Zoom out
-            </button>
-            <button type="button" onClick={() => session.resetView()}>
-              Reset view
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const el = canvas.current;
-                const r = rendererRef.current;
-                if (el !== null && r !== null) void downloadPng(session, el, () => void r.flush(), window.devicePixelRatio || 1);
-              }}
-            >
-              Download PNG
-            </button>
-          </div>
+          </SelectionStatus>
           <p class="cnx-status" role="status">
-            {session.shown.value === session.n ? "" : `Showing ${session.shown.value.toLocaleString("en-US")} of ${session.n.toLocaleString("en-US")} cells`}
+            {session.shown.value === session.n ? "" : `showing ${session.shown.value.toLocaleString("en-US")} of ${session.n.toLocaleString("en-US")} cells`}
           </p>
-          {selection !== null && (
-            <div class="cnx-selection-bar">
-              <span>{session.selected.value.toLocaleString("en-US")} cells selected</span>
-              <button type="button" aria-pressed={session.table.open.value} onClick={() => (session.table.open.value ? session.table.hide() : void session.table.show())}>
-                Table
-              </button>
-              <button type="button" disabled={threeD} onClick={() => session.focusSelection()}>
-                Focus
-              </button>
-              <button type="button" onClick={() => session.clearSelection()}>
-                Clear
-              </button>
-            </div>
-          )}
+        </>
+      )}
+      {session !== null && session.legend.value.length > 0 && panel?.colorBy.kind === "meta" && (
+        <div class="cnx-legend-row">
+          <Legend title={panel.colorBy.column} items={session.legend.value} onToggle={(i) => session.toggleLevel(i)} onIsolate={(i) => session.isolateLevel(i)} />
         </div>
       )}
       <div class="cnx-canvas-frame" ref={frame}>
@@ -271,11 +296,7 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
           {drag?.kind === "lasso" && <polygon points={drag.points.join(",")} />}
           {rubber !== null && <rect x={rubber.x} y={rubber.y} width={rubber.w} height={rubber.h} />}
         </svg>
-        {session !== null && session.legend.value.length > 0 && panel?.colorBy.kind === "meta" && (
-          <div class="cnx-legend-box">
-            <Legend title={panel.colorBy.column} items={session.legend.value} onToggle={(i) => session.toggleLevel(i)} onIsolate={(i) => session.isolateLevel(i)} />
-          </div>
-        )}
+        {paneTools !== null && <PaneBar tools={paneTools} />}
         {session !== null && selection !== null && session.composition.value.length > 0 && (
           <div class="cnx-composition" aria-label="Selection composition">
             <h4>

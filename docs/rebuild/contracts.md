@@ -118,7 +118,7 @@
 | CT-18 | 流式网格 G，Spatial 页，选 m 个 section | 稳定 | `panels` 里 section 面板的个数 = m；每个面板的 `nPoints` = 参考值里该 section 的细胞数（逐面板相等，不是总和相等） | 18 |
 | CT-19 | 一个细胞被多个 section 包含的数据集（`Xenium` 小夹具里 fov 与它的着色副本；见 `open-questions.md` Q-006 的 `fix/spatial-legend-unique-cells`），Spatial 页，选这两个 section | 按分类列着色，读图例 | `legend` 各项 `count` 之和 = 这些 section 的**不同行号**的个数（一个细胞只算一次）；与 Linked views 里同一选择的图例计数相同；选区计数同样按细胞计 | 后补（Q-006） |
 | CT-20 | 任一散点页，稳定 | 改颜色（色板里改一个 level 的颜色）、隐藏一个 level、拖动显示比例滑块 | 每一步：`requests` 长度不变；对应面板 `drawCount` 在下一个动画帧内（≤ 100 毫秒）增加；规格第 10.5 节"一帧内完成，不发任何请求" | 规格 10.5 |
-| CT-21 | 任一散点页，没有可用 GPU（浏览器关硬件加速，`gpu.software` 为真）；选 3 个面板 | 稳定 | `panels.length` ≤ 2 并有提示；打开设置里的"显示全部面板"后 `panels.length` = 3；`gpu.webgl2` 为假（建不出 WebGL2）时散点页显示说明且统计页照常可用（PRJ-118、规格第 8.7 节） | 规格 8.7 |
+| CT-21 | 任一散点页，没有可用 GPU（浏览器关硬件加速，`gpu.software` 为真）；选 3 个面板 | 稳定 | `panels.length` ≤ 2 并有提示；打开设置里的"显示全部面板"后 `panels.length` = 3；`gpu.webgl2` 为假（建不出 WebGL2）时散点页用 Canvas 2D 后备画出（`gpu.backend` 为 `"canvas2d"`，点数有上限，FP-11），统计页照常可用（PRJ-118、规格第 8.7 节） | 规格 8.7 |
 | CT-22 | 任一散点页 | 导出分享 JSON；在一个新的会话里打开它 | `selection.rows`、`filters`、`panels[i].colorBy`、`camera` 与导出时相同；JSON 里没有表达值、图片像素、文件路径；JSON 超过 5 MB、嵌套深度超限、含未知字段、基因名或条码不存在时给出明确错误，`errors` 非空且页面状态不变（PRJ-134、LNK-082） | PRJ-134 |
 
 ---

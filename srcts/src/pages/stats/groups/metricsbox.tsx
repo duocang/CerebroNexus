@@ -6,7 +6,7 @@ import { useEffect, useState } from "preact/hooks";
 import { Chart } from "@cnx/charts";
 import type { ChartStyle, ViolinPanel, ViolinSpec } from "@cnx/charts";
 import type { Dataset } from "@cnx/dataset";
-import { Section } from "@cnx/ui";
+import { Box, LoadingCard } from "@cnx/ui";
 import type { ColumnReader } from "../../projection/columnreader";
 import { CHART_HOST, useNearScreen } from "../chartstyle";
 import { axisOf } from "./axes";
@@ -15,6 +15,8 @@ import { availableMetrics, metricPanel } from "./metrics";
 import type { MetricColumn } from "./metrics";
 
 export const METRICS_INFO = "Compare transcripts (nUMI/nCounts), expressed genes (nGene/nFeature), and mitochondrial or ribosomal transcript percentages by group.";
+/** The old Viewer titles this box's info with the name of its first tab (expression_metrics.R:138-145); kept as it was. */
+export const METRICS_INFO_TITLE = "Number of transcripts";
 export const NO_METRICS = "Expression metric columns are not available for this data set.";
 
 /** What the probe says of the box. */
@@ -123,7 +125,7 @@ export function MetricsBox({ dataset, reader, groups, group, palette, style, onR
 
   return (
     <div ref={box as { current: HTMLDivElement | null }} class="cnx-metrics">
-      <Section title="Expression metrics" info={METRICS_INFO}>
+      <Box title="Expression metrics" info={METRICS_INFO} infoTitle={METRICS_INFO_TITLE}>
         {tabs !== null && tabs.length === 0 && <p class="cnx-hint">{NO_METRICS}</p>}
         {tabs !== null && tabs.length > 0 && (
           <>
@@ -140,11 +142,11 @@ export function MetricsBox({ dataset, reader, groups, group, palette, style, onR
                   {failure}
                 </p>
               )}
-              {failure === null && (spec === null || group === null || groups.length === 0 ? <p class="cnx-loading">{!near || groups.length > 0 ? "Loading…" : "No grouping variable."}</p> : <Chart spec={spec} style={style} host={CHART_HOST} filename={`${tab ?? "metric"}_by_${group.name}`} empty="No cells to display." />)}
+              {failure === null && (spec === null || group === null || groups.length === 0 ? (!near || groups.length > 0 ? <LoadingCard /> : <p class="cnx-loading">No grouping variable.</p>) : <Chart spec={spec} style={style} host={CHART_HOST} filename={`${tab ?? "metric"}_by_${group.name}`} empty="No cells to display." />)}
             </div>
           </>
         )}
-      </Section>
+      </Box>
     </div>
   );
 }
