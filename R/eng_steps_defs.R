@@ -30,7 +30,12 @@ eng_steps <- function() {
     ),
     eng_step(
       "ingest",
-      fields = c("source", "spatial.split_by", "spatial.reductions"),
+      fields = c(
+        "source",
+        "spatial.split_by",
+        "spatial.reductions",
+        "content.hla"
+      ),
       except = "source.format",
       params = function() list(adapter = ENG_ADAPTER_VERSION),
       opens_source = TRUE,
@@ -64,7 +69,7 @@ eng_steps <- function() {
     eng_step(
       "attach",
       deps = "ingest",
-      fields = c("attachments", "analyses.markers"),
+      fields = c("attachments", "analyses.markers", "content.hla"),
       run = eng_run_attach,
       when = function(dataset, inputs) {
         length(unlist(dataset$attachments)) > 0L ||
