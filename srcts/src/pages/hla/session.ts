@@ -3,6 +3,7 @@
 // observations, coloured by motif, a grouping column, the MHC context or the sample. The smallest motif size and the
 // unconnected nodes only choose which nodes are drawn: nothing is built again.
 import { signal } from "@preact/signals";
+import type { Signal } from "@preact/signals";
 import type { Dataset } from "@cnx/dataset";
 import type { Manifest } from "@cnx/protocol";
 import type { ProbeColorBy, ProbePanel } from "@cnx/bridge";
@@ -18,8 +19,9 @@ import { lookupOf, pointIndex } from "../scatter/types";
 import type { Decoration, Paint, Panel, PointSet } from "../scatter/types";
 import { colouringOf, colourChoices, MOTIF } from "./colouring";
 import type { ColourChoice, Colouring } from "./colouring";
-import { defaultChain, loadNetwork, whyNoNetwork } from "./data";
+import { defaultChain, whyNoNetwork } from "./data";
 import type { Chain, Network, OkChain } from "./data";
+import { HlaLink } from "./link";
 import { clampScale, componentSizes, MAX_DRAWN, MAX_MOTIF, MIN_MOTIF, nodeDiameter, viewOf } from "./view";
 import type { View } from "./view";
 
@@ -37,16 +39,16 @@ export class NetworkSession extends ScatterSession {
   readonly chains: readonly Chain[];
   /** There is no chain to show. */
   readonly empty: boolean;
-  readonly chain = signal<string | null>(null);
-  readonly minSize = signal(MIN_MOTIF);
-  readonly unconnected = signal(false);
-  readonly colour = signal(MOTIF);
+  /** The chain and the settings are the link's, so the other tabs of the page see them (HLA-020). */
+  readonly chain: Signal<string | null>;
+  readonly minSize: Signal<number>;
+  readonly unconnected: Signal<boolean>;
+  readonly colour: Signal<string>;
   readonly legendMode = signal<LegendMode>("auto");
   readonly nodeScale = signal(1);
   /** Why nothing is drawn (a chain without a network, a view without nodes, too many nodes). */
   readonly message = signal<string | null>(null);
   readonly counts = signal<{ nodes: number; edges: number; motifs: number; unconnected: number }>({ nodes: 0, edges: 0, motifs: 0, unconnected: 0 });
-  private readonly nets = new Map<string, Promise<Network>>();
   private net: Network | null = null;
   private compSize: Uint32Array = new Uint32Array(0);
   private view: View | null = null;
@@ -55,15 +57,23 @@ export class NetworkSession extends ScatterSession {
   private set: PointSet | null = null;
   private loose: Uint8Array = new Uint8Array(0);
 
-  constructor(dataset: Dataset, manifest: Manifest, renderer: ScatterRenderer, picker: PickerPort | null, tokens: Tokens) {
+  constructor(dataset: Dataset, manifest: Manifest, renderer: ScatterRenderer, picker: PickerPort | null, tokens: Tokens, readonly link: HlaLink = new HlaLink()) {
     super(dataset, manifest, renderer, picker, tokens, "hla_tcr_motifs");
+    this.chain = link.chain;
+    this.minSize = link.minSize;
+    this.unconnected = link.unconnected;
+    this.colour = link.colour;
     this.chains = manifest.hla === null || manifest.hla === undefined ? [] : manifest.hla.chains;
     this.empty = this.chains.length === 0;
   }
 
-  /** Opens on the TRB chain (else the first) with the smallest motif size the writer chose for it (HLA-002, HLA-004). */
+  /**
+   * Opens on the TRB chain (else the first) with the smallest motif size the writer chose for it (HLA-002, HLA-004); when
+   * the page has been here before, on the chain, the settings and the selected nodes it left (HLA-021).
+   */
   async open(): Promise<void> {
-    const first = defaultChain(this.chains);
+    const kept = this.chains.find((c) => c.id === this.link.chain.value);
+    const first = kept ?? defaultChain(this.chains);
     if (first === undefined) {
       this.status.value = "ready";
       return;
@@ -72,21 +82,18 @@ export class NetworkSession extends ScatterSession {
     this.legendMode.value = display?.hla_legend_mode === "always" ? "always" : display?.hla_legend_mode === "never" ? "never" : "auto";
     this.nodeScale.value = clampScale(display?.hla_node_scale ?? 1);
     this.setAppearance({ opacity: 1, pointSize: 1 });
-    await this.choose(first.id);
+    await this.choose(first.id, kept !== undefined);
   }
 
   current(): Chain | undefined {
     return this.chains.find((c) => c.id === this.chain.value);
   }
 
-  /** Another chain: the whole network is another, so the view and the selection start again (HLA-002). */
-  async choose(id: string): Promise<void> {
+  /** Another chain: the whole network is another, so the view and the selection start again (HLA-002); `keep` goes on with the settings of the link. */
+  async choose(id: string, keep = false): Promise<void> {
     const chain = this.chains.find((c) => c.id === id);
     if (chain === undefined) return;
-    this.chain.value = id;
-    this.colour.value = MOTIF;
-    this.unconnected.value = false;
-    this.minSize.value = chain.status === "ok" ? chain.default_min_nodes : MIN_MOTIF;
+    if (!keep) this.link.setChain(chain);
     this.state.value = { ...this.state.value, selection: null, hidden: {} };
     const ticket = ++this.latest;
     this.status.value = "loading";
@@ -102,15 +109,10 @@ export class NetworkSession extends ScatterSession {
         this.push();
         return;
       }
-      let loading = this.nets.get(id);
-      if (loading === undefined) {
-        loading = loadNetwork(this.dataset, chain);
-        this.nets.set(id, loading);
-        loading.catch(() => this.nets.delete(id));
-      }
-      const net = await loading;
+      const net = await this.link.network(this.dataset, chain);
       if (ticket !== this.latest || this.disposed || this.dataset.closed) return;
       this.attach(chain, net);
+      if (keep) this.restore(chain.id);
       this.status.value = "ready";
       this.error.value = null;
       this.refresh();
@@ -150,6 +152,19 @@ export class NetworkSession extends ScatterSession {
     this.set = { key, n: net.n, rows, ...(inverse === undefined ? {} : { inverse }), xy: net.xy, bounds: [[x0, x1], [y0, y1]], yDown: false, rank: randomRank(net.n, `${this.dataset.fingerprint}:${key}`), sizes };
     const panel: Panel = { id: PANEL, set: this.set, label: null };
     this.setPanels([panel], { kind: "meta", column: "@network" }, (): SpaceRef => ({ kind: "network", id: chain.id }));
+  }
+
+  /** The nodes the page had selected before it went away are selected again. */
+  private restore(chain: string): void {
+    const kept = this.link.selected.value;
+    const set = this.set;
+    if (kept === null || kept.chain !== chain || set === null) return;
+    const words = new Uint32Array(Math.ceil(this.n / 32));
+    for (const i of kept.nodes) {
+      const r = (set.rows as Uint32Array)[i] as number;
+      words[r >>> 5] = ((words[r >>> 5] as number) | (1 << (r & 31))) >>> 0;
+    }
+    this.take({ n: this.n, words });
   }
 
   /** The nodes drawn for the smallest motif size and the unconnected switch, and what that leaves to say. */
@@ -284,6 +299,19 @@ export class NetworkSession extends ScatterSession {
     this.take({ n: this.n, words });
   }
 
+  /** What is selected goes to the link, where the table of the page reads it (HLA-021). */
+  private remember(): void {
+    const chain = this.current();
+    if (this.status.value !== "ready" || chain === undefined) return;
+    const nodes = this.selectedNodes();
+    const now = this.link.selected.peek();
+    if (nodes.length === 0) {
+      if (now !== null) this.link.selected.value = null;
+    } else if (now === null || now.chain !== chain.id || now.nodes.length !== nodes.length || now.nodes.some((v, k) => v !== nodes[k])) {
+      this.link.selected.value = { chain: chain.id, nodes };
+    }
+  }
+
   /** The nodes of the current selection, by number. */
   selectedNodes(): number[] {
     const sel = this.effective.peek();
@@ -354,6 +382,7 @@ export class NetworkSession extends ScatterSession {
     const view = this.view;
     const set = this.set;
     const lead = this.panels.value[0];
+    this.remember();
     this.boxes.value = {
       ...this.boxes.value,
       network: {
