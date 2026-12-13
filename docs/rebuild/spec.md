@@ -1623,13 +1623,13 @@ type ViewDocument = {
 |---|---|
 | 有集显或独显 | 正常 |
 | 浏览器用 CPU 模拟 WebGL2 | 同一套代码；检测到后自动限制同时画的点数并提示。检测规则：`failIfMajorPerformanceCaveat` 建不出上下文，**或**渲染器名匹配 `SwiftShader|Basic Render Driver|llvmpipe|softpipe|Software|WARP`（S-13 实测只靠前者不够：显式 SwiftShader 和 Firefox 的 WARP 上它都不失败）。点数上限初值 10 万（仅点的绘制，实测 10 万点时 WARP 约 48 帧/秒、SwiftShader 约 77 帧/秒；P-05 用真实页面重测） |
-| 建不出 WebGL2 | 用 Canvas 2D 后备（下面）画点、底图和显微图；统计页照常可用 |
+| 建不出 WebGL2 | 用 Canvas 2D 后备（下面）画点、底图和轮廓；显微图的 CPU 合成待 VIV-13 的图像接口；统计页照常可用 |
 
 **Canvas 2D 后备**（决定 8，FP-11）：建不出 WebGL2 时，`render` 改用同一个 `Renderer` 接口的 Canvas 2D 实现（`srcts/src/render/canvas2d*.ts`）。它只求功能对等，不求速度，也不另起一套渲染架构：状态、`derive`、`interact`、页面代码都不知道换了后端，只有 `render` 里多一组文件（目标合计不超过约 1,200 行，推测）。
 
-- 做：点（分类、数值、RGB 三种着色，隐藏和选区标志，绘制顺序，显示比例用同一个固定随机序号）、二维相机、三维投影（CPU 逐点投影）、`rgb` 底图（`drawImage` 加仿射）、边界与轮廓（折线）、`tiled` 图片的 CPU 合成（只合成视野内的瓦片，按屏幕分辨率逐通道加色，窗口和颜色或色带在 CPU 上算；交互时先画上一次合成的结果，停下后再合成）、`snapshot` 与 PNG 导出。
-- 限制（数字是推测，FP-11 实测后定）：每个面板最多画 10 万个点，超过时按显示比例的随机序号取前一部分并提示；平移缩放时再减到 2 万个点；同时显示的面板数沿用无 GPU 的上限 2（PRJ-118，可在设置里解除）；一次最多合成 8 个通道；不保证帧率；点的抗锯齿和叠加结果与 WebGL2 路径在像素级不要求相同（契约用容差，不逐像素比）。
-- 检测：`getContext("webgl2")` 返回 `null` 或抛错，或上下文丢失后重建失败。软件渲染的 WebGL2（SwiftShader、WARP）仍走 WebGL2 路径。`gpu` 探针里 `backend` 为 `"canvas2d"`。
+- 做：点（分类、数值、RGB 三种着色，隐藏和选区标志，绘制顺序，显示比例用同一个固定随机序号）、二维相机、三维投影（CPU 逐点投影）、`rgb` 底图（`drawImage` 加仿射）、边界与轮廓（折线）、`snapshot` 与 PNG 导出（FP-11，已做，`srcts/src/render/canvas2d*.ts`）。**未做**：`tiled` 图片的 CPU 合成（只合成视野内的瓦片，按屏幕分辨率逐通道加色，窗口和颜色或色带在 CPU 上算；交互时先画上一次合成的结果，停下后再合成），等 VIV-13 的 `Renderer` 图像接口。
+- 限制（FP-11 定）：每个面板最多画 10 万个点（`CANVAS2D_MAX_POINTS`），超过时在要画的点里按显示比例的随机序号取前 10 万个（顺序不变），并在面板右下角写 "Showing N of M cells (no WebGL2)"，这行字也在 PNG 里；相机在 200 毫秒内动过（平移、缩放、旋转）时再减到 2 万个点（`CANVAS2D_MOVING_POINTS`），停下 200 毫秒后重画一次补回；同时显示的面板数沿用无 GPU 的上限 2（PRJ-118，可在设置里解除；后备的 `device.software` 为真，页面当作没有 GPU）；一次最多合成 8 个通道（随 `tiled` 一起，未做）；不保证帧率；点的抗锯齿和叠加结果与 WebGL2 路径在像素级不要求相同（契约用容差，不逐像素比）。线和多边形（边界、轮廓）、底图没有数量上限。实测（本机 Chrome，另有别的任务同时在跑，只作量级，见 `issues-fp11.md`）：每点约 5 微秒；10 万点的首帧约 0.6 秒、重画约 0.5 秒，2 万点的一次移动重画约 0.1 秒。
+- 检测：`createRenderer` 里 `getContext("webgl2")` 返回 `null` 或抛错（含调用方要求 `failIfMajorPerformanceCaveat` 而被拒），同一个画布改取 2D 上下文，用 `createCanvas2dRenderer`；所有 `getContext` 调用仍只在 `render` 模块里，页面代码不变。上下文丢失后重建失败不处理：WebGL2 路径本来就不处理丢失（画布一旦取过 WebGL2 上下文就不能再取 2D，要换画布，是页面层的事），记在 `issues-fp11.md`。软件渲染的 WebGL2（SwiftShader、WARP）仍走 WebGL2 路径。`Renderer.device` 加 `backend`（`"webgl2"` 或 `"canvas2d"`），`gpu` 探针里 `backend` 为 `"canvas2d"`、`webgl2` 为假、`capped` 是上一帧留了点的面板数。
 - 不做：没有第二套"后备专用"的功能；WebGL2 路径里为性能做的缓冲复用、着色器内筛点，在后备里是简单的循环。后备若长到需要自己的渲染架构（超过上面的行数，或要改 `Renderer` 接口），按决定 8 的改判条件停下重估。
 
 这里的 GPU 指开浏览器的机器，与跑 R 的服务器无关。

@@ -27,12 +27,24 @@ export interface Session {
   page: Page;
 }
 
+/** Chrome without any WebGL: `getContext("webgl2")` gives null, the case of the Canvas 2D renderer (FP-11). */
+const NO_WEBGL_ARGS = ["--disable-3d-apis"];
+
 export async function openSession(script: string): Promise<Session | null> {
+  return open(script, ARGS, true);
+}
+
+/** A page of a Chrome that cannot make a WebGL2 context; null when this machine has no Chrome (or Chrome makes one anyway). */
+export async function openSessionWithoutWebgl(script: string): Promise<Session | null> {
+  return open(script, NO_WEBGL_ARGS, false);
+}
+
+async function open(script: string, args: string[], webgl2: boolean): Promise<Session | null> {
   // CNX_NO_BROWSER=1: do not start Chrome at all (the pixel tests skip), for machines that are busy with measurements
   if (process.env.CNX_NO_BROWSER === "1") return null;
   let browser: Browser;
   try {
-    browser = await chromium.launch({ channel: "chrome", headless: true, args: ARGS });
+    browser = await chromium.launch({ channel: "chrome", headless: true, args });
   } catch {
     return null;
   }
@@ -46,7 +58,7 @@ export async function openSession(script: string): Promise<Session | null> {
       return false;
     }
   });
-  if (!ok) {
+  if (ok !== webgl2) {
     await browser.close();
     return null;
   }
