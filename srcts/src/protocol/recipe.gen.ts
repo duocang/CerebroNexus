@@ -175,6 +175,7 @@ group: Column
 sources: [MarkerSource, ...(MarkerSource)[]]
 })
 pathways?: boolean
+must_succeed?: boolean
 }
 attachments?: {
 tables?: {
