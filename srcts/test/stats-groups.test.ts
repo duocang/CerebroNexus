@@ -249,3 +249,18 @@ describe.each(NAMES)("%s against the reference (S-09)", (name) => {
     }
   }, 120_000);
 });
+
+describe("the sort of a table by a click on its heading (GRP: the old table sorted)", () => {
+  const rows = [
+    ["b", "1,200", "5.00%"],
+    ["a", "30", "40.00%"],
+    ["c", "900", "40.00%"],
+  ];
+  it("orders numbers by value, text by letters, descending on the second click, and keeps ties in their order", async () => {
+    const { sortRows } = await import("../src/pages/stats/pagedtable");
+    expect(sortRows(rows, 1, true, false).map((r) => r[0])).toEqual(["a", "c", "b"]);
+    expect(sortRows(rows, 1, true, true).map((r) => r[0])).toEqual(["b", "c", "a"]);
+    expect(sortRows(rows, 0, false, false).map((r) => r[0])).toEqual(["a", "b", "c"]);
+    expect(sortRows(rows, 2, true, false).map((r) => r[0])).toEqual(["b", "a", "c"]);
+  });
+});
