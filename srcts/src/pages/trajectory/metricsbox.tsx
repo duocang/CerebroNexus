@@ -5,7 +5,7 @@ import type { VNode } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { Chart } from "@cnx/charts";
 import type { ChartStyle, ViolinPanel, ViolinSpec } from "@cnx/charts";
-import { Section } from "@cnx/ui";
+import { Box } from "../scatter/box";
 import type { Manifest } from "@cnx/protocol";
 import { CHART_HOST, useNearScreen } from "../stats/chartstyle";
 import type { Axis } from "../stats/groups/composition";
@@ -13,8 +13,16 @@ import { METRICS, metricPanel } from "../stats/groups/metrics";
 import type { MetricSpec } from "../stats/groups/metrics";
 import type { TrajectorySession } from "./session";
 
-export const METRICS_INFO = "Compare the number of transcripts, the number of expressed genes and the share of mitochondrial, ribosomal and erythrocyte transcripts between the states of the trajectory.";
-export const NO_COLUMN = "This data set has no such column.";
+export const METRICS_INFO = "Compare transcripts (nUMI/nCounts), expressed genes (nGene/nFeature), and mitochondrial, ribosomal or hemoglobin transcript percentages by state.";
+/** What a tab says when the data set has no column for it (the old Viewer's sentences). */
+export const NO_COLUMN: Readonly<Record<string, string>> = {
+  nUMI: "Column with number of transcript per cell not available.",
+  nGene: "Column with number of expressed genes per cell not available.",
+  mito: "Column with percentage of mitochondrial expression not available.",
+  ribo: "Column with percentage of ribosomal expression not available.",
+  ery: "Column with percentage of erythrocyte/hemoglobin expression not available.",
+};
+const missing = (key: string): string => NO_COLUMN[key] ?? "This data set has no such column.";
 
 export type TrajectoryMetricKey = MetricSpec["key"] | "ery";
 export interface TrajectoryMetric extends Omit<MetricSpec, "key"> {
@@ -88,7 +96,7 @@ export function MetricsBox({ session, style }: MetricsProps): VNode {
         opened: near,
         tabs: tabs.map((t) => ({ metric: t.key, column: t.column, title: t.title })),
         tab: active === null ? null : active.key,
-        empty: active !== null && active.column === null ? NO_COLUMN : null,
+        empty: active !== null && active.column === null ? missing(active.key) : null,
         groups:
           panel === undefined
             ? null
@@ -100,7 +108,7 @@ export function MetricsBox({ session, style }: MetricsProps): VNode {
 
   return (
     <div ref={box as { current: HTMLDivElement | null }} class="cnx-metrics">
-      <Section title="Expression metrics" info={METRICS_INFO}>
+      <Box title="Expression metrics" info={{ title: "Number of transcripts", body: <p>{METRICS_INFO}</p> }}>
         <div class="cnx-tabs" role="tablist" aria-label="Expression metrics">
           {tabs.map((t) => (
             <button key={t.key} type="button" role="tab" aria-selected={t.key === active?.key} data-metric={t.key} onClick={() => setTab(t.key)}>
@@ -114,10 +122,10 @@ export function MetricsBox({ session, style }: MetricsProps): VNode {
               {failure}
             </p>
           )}
-          {failure === null && active !== null && active.column === null && <p class="cnx-hint">{NO_COLUMN}</p>}
+          {failure === null && active !== null && active.column === null && <p class="cnx-hint">{missing(active.key)}</p>}
           {failure === null && active !== null && active.column !== null && (spec === null ? <p class="cnx-loading">Loading…</p> : <Chart spec={spec} style={style} host={CHART_HOST} filename={`${active.key}_by_state`} empty="No cells to display." />)}
         </div>
-      </Section>
+      </Box>
     </div>
   );
 }

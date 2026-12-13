@@ -1,0 +1,193 @@
+// The spatial preview of a data set (spec 6.11): the sections of a data set
+// that has them, drawn by the Viewer's own Spatial session. The points are
+// drawn by `render`, read through `store`, and kept by `SpatialSession`; this
+// file only owns a canvas, picks the section to look at, and turns the
+// pointer into the session's pan, zoom and scroll. There is no second set of
+// point-drawing code here.
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { VNode } from "preact";
+import { Dataset } from "@cnx/dataset";
+import type { DatasetEntry } from "@cnx/protocol";
+import { createRenderer } from "@cnx/render";
+import type { Renderer } from "@cnx/render";
+import type { Store } from "@cnx/store";
+import { Legend, readTokens, THEME_EVENT } from "@cnx/ui";
+import { SpatialSession } from "../pages/spatial/session";
+import { applyColumn } from "./preview";
+import type { PreviewChoice } from "./preview";
+
+export interface SpatialPreviewProps {
+  store: Store;
+  entry: DatasetEntry;
+  choice: PreviewChoice;
+  /** The probe is told of the session (`null` when it goes away). */
+  onSession(session: SpatialSession | null): void;
+}
+
+/** The value of the section picker that stands for every section. */
+const ALL = "*";
+
+export function SpatialPreview({ store, entry, choice, onSession }: SpatialPreviewProps): VNode {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const [session, setSession] = useState<SpatialSession | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const latest = useRef(choice);
+  latest.current = choice;
+  const drag = useRef<{ id: string; x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    const el = canvas.current;
+    const box = frame.current;
+    if (el === null || box === null) return;
+    setFailure(null);
+    let renderer: Renderer;
+    try {
+      renderer = createRenderer(el);
+    } catch (e) {
+      setFailure(e instanceof Error ? e.message : String(e));
+      return;
+    }
+    const dataset = new Dataset(entry, store);
+    let live = true;
+    let made: SpatialSession | null = null;
+    const fit = (): void => {
+      const r = box.getBoundingClientRect();
+      const w = Math.max(1, Math.floor(r.width));
+      const h = Math.max(1, Math.floor(r.height));
+      renderer.resize(w, h, window.devicePixelRatio || 1);
+      made?.resize({ width: w, height: h });
+    };
+    void dataset
+      .manifest()
+      .then(async (m) => {
+        if (!live) return;
+        made = new SpatialSession(dataset, m, renderer, null, readTokens(), null);
+        fit();
+        await made.open();
+        if (!live) return;
+        await applyColumn(made, latest.current);
+        if (!live) return;
+        setSession(made);
+        onSession(made);
+      })
+      .catch((e: unknown) => {
+        if (live) setFailure(e instanceof Error ? e.message : String(e));
+      });
+    const watch = new ResizeObserver(fit);
+    watch.observe(box);
+    const retheme = (): void => made?.setTokens(readTokens());
+    document.addEventListener(THEME_EVENT, retheme);
+    return () => {
+      live = false;
+      document.removeEventListener(THEME_EVENT, retheme);
+      watch.disconnect();
+      made?.dispose();
+      dataset.close();
+      onSession(null);
+      renderer.dispose();
+      setSession(null);
+    };
+  }, [entry.base_url, entry.fingerprint, store]);
+
+  const colorsKey = JSON.stringify(choice.colors);
+  useEffect(() => {
+    if (session !== null) void applyColumn(session, choice);
+  }, [session, choice.column, colorsKey]);
+
+  /** A grid taller than the frame is scrolled by the wheel; a single section is zoomed by it. */
+  const wheel = (e: WheelEvent): void => {
+    if (session === null) return;
+    e.preventDefault();
+    const room = session.layout().contentHeight - (frame.current?.clientHeight ?? 0);
+    if (room > 0) {
+      session.scroll(Math.min(room, Math.max(0, session.scrollTop + e.deltaY)));
+      return;
+    }
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const hit = session.panelAt(e.clientX - r.left, e.clientY - r.top);
+    if (hit !== null) session.zoom(hit.id, e.deltaY < 0 ? 1.25 : 1 / 1.25, hit.x, hit.y);
+  };
+  useEffect(() => {
+    const el = canvas.current;
+    if (el === null) return;
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  });
+
+  const move = (e: PointerEvent): void => {
+    const d = drag.current;
+    if (d === null || session === null) return;
+    session.panPixels(d.id, e.clientX - d.x, e.clientY - d.y);
+    drag.current = { id: d.id, x: e.clientX, y: e.clientY };
+  };
+  const by = session?.state.value.panels[0]?.colorBy;
+  const column = by !== undefined && by.kind === "meta" ? by.column : null;
+  const shown = session?.chosen.value ?? [];
+  const all = session === null ? [] : session.sections.map((s) => s.id);
+  const value = shown.length === all.length ? ALL : (shown[0] ?? ALL);
+  return (
+    <section class="bld-preview" aria-label="Preview of the sections" data-status={session?.status.value ?? "loading"}>
+      <p class="bld-preview-caption" data-field="preview.caption">
+        {session === null
+          ? "Preparing the preview"
+          : `${session.n.toLocaleString("en-US")} cells in ${session.sections.length} ${session.sections.length === 1 ? "section" : "sections"}${column === null ? "" : `, coloured by ${column}`}`}
+      </p>
+      {session !== null && session.sections.length > 1 && (
+        <label class="bld-field">
+          <span class="bld-field-label">Section</span>
+          <select
+            data-field="preview.section"
+            value={value}
+            onChange={(e) => {
+              const v = (e.currentTarget as HTMLSelectElement).value;
+              void session.setSections(v === ALL ? all : [v]);
+            }}
+          >
+            <option value={ALL}>All sections</option>
+            {session.sections.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div class="bld-preview-frame" ref={frame}>
+        <canvas
+          ref={canvas}
+          aria-label="Preview of the sections"
+          onPointerDown={(e) => {
+            const el = e.currentTarget as HTMLElement;
+            const r = el.getBoundingClientRect();
+            const hit = session?.panelAt(e.clientX - r.left, e.clientY - r.top) ?? null;
+            if (hit === null) return;
+            el.setPointerCapture(e.pointerId);
+            drag.current = { id: hit.id, x: e.clientX, y: e.clientY };
+          }}
+          onPointerMove={move}
+          onPointerUp={() => (drag.current = null)}
+          onPointerCancel={() => (drag.current = null)}
+        />
+        {session !== null && session.legend.value.length > 0 && column !== null && (
+          <div class="bld-preview-legend">
+            <Legend title={column} items={session.legend.value} onToggle={(i) => session.toggleLevel(i)} onIsolate={(i) => session.isolateLevel(i)} />
+          </div>
+        )}
+        {failure !== null && (
+          <p class="bld-error" role="alert">
+            The preview could not be drawn: {failure}
+          </p>
+        )}
+        {session?.error.value !== null && session?.error.value !== undefined && (
+          <p class="bld-error" role="alert">
+            The preview could not be drawn: {session.error.value}
+          </p>
+        )}
+      </div>
+      <button type="button" data-action="preview-reset" disabled={session === null} onClick={() => session?.resetView(session.focusId())}>
+        Reset view
+      </button>
+    </section>
+  );
+}

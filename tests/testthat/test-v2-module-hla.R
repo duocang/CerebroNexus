@@ -53,7 +53,8 @@ test_that("the page says what it is: the subtitle is the fixed sentence (HLA-035
     "Exploratory HLA context and association — not inferred restriction."
   )
   html <- as.character(vapp_hla_ui("hla"))
-  expect_match(html, VAPP_HLA_SUBTITLE, fixed = TRUE)
+  # the title, the subtitle and the Info button are the browser page's (HLA-001)
+  expect_false(grepl("cnx-result-head", html, fixed = TRUE))
   # nothing on the page says an allele restricts a motif
   expect_false(grepl("restricts|restricted by this", html))
 })

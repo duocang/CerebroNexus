@@ -3,6 +3,7 @@
 // picture is read only once it is chosen and only as fine as the screen needs.
 import { signal } from "@preact/signals";
 import type { Dataset } from "@cnx/dataset";
+import { pictureIsDark } from "@cnx/render";
 import type { ImageLayer, Renderer } from "@cnx/render";
 import { chooseLevel, imageMatrix, NO_ALIGN } from "./data";
 import type { ImageAlign, SectionData, SectionImage } from "./data";
@@ -10,7 +11,12 @@ import type { ImageAlign, SectionData, SectionImage } from "./data";
 export type ImagePort = Pick<Renderer, "addImage" | "hasImage" | "removeImage">;
 
 /** What the pictures need of what they are behind: its name and its pictures (a section, or the nuclei of a Trekker data set). */
-export type Pictured = Pick<SectionData, "id" | "images">;
+export type Pictured = Pick<SectionData, "id" | "images"> & { pictureKey?: string; base?: string };
+
+/** What a section's picture choice and alignment are kept under: a view of a section may share its section's. */
+const slot = (sec: Pictured): string => sec.pictureKey ?? sec.id;
+/** What a picture's pixels are kept under: they are the section's, whichever view shows them. */
+const pixels = (sec: Pictured): string => sec.base ?? sec.id;
 
 /** The picture a section shows: an id of its images, or `null` for none. Unset means the first it has. */
 export class SectionImages {
@@ -22,6 +28,8 @@ export class SectionImages {
   readonly asked: string[] = [];
   private readonly loading = new Set<string>();
   private readonly have = new Map<string, number[]>();
+  /** Whether each picture level that is on the GPU is dark, by the key the renderer has it under. */
+  private readonly dark = new Map<string, boolean>();
   private disposed = false;
 
   constructor(
@@ -37,13 +45,13 @@ export class SectionImages {
 
   /** The picture of a section that is on show, or `null`. */
   current(sec: Pictured): SectionImage | null {
-    const c = this.choice.value[sec.id];
+    const c = this.choice.value[slot(sec)];
     if (c === null) return null;
     return sec.images.find((i) => i.id === (c ?? sec.images[0]?.id)) ?? null;
   }
 
   alignOf(sec: Pictured, img: SectionImage): ImageAlign {
-    return this.align.value[`${sec.id}/${img.id}`] ?? NO_ALIGN;
+    return this.align.value[`${slot(sec)}/${img.id}`] ?? NO_ALIGN;
   }
 
   choose(section: string, image: string | null): void {
@@ -54,7 +62,7 @@ export class SectionImages {
   setAlign(sec: Pictured, patch: Partial<ImageAlign>): void {
     const img = this.current(sec);
     if (img === null) return;
-    const key = `${sec.id}/${img.id}`;
+    const key = `${slot(sec)}/${img.id}`;
     this.align.value = { ...this.align.value, [key]: { ...(this.align.value[key] ?? NO_ALIGN), ...patch } };
     this.changed();
   }
@@ -64,13 +72,13 @@ export class SectionImages {
     const img = this.current(sec);
     if (img === null) return;
     const rest = { ...this.align.value };
-    delete rest[`${sec.id}/${img.id}`];
+    delete rest[`${slot(sec)}/${img.id}`];
     this.align.value = rest;
     this.changed();
   }
 
   private key(sec: Pictured, img: SectionImage, level: number): string {
-    return `${this.dataset.fingerprint}:${sec.id}:${img.id}:${level}`;
+    return `${this.dataset.fingerprint}:${pixels(sec)}:${img.id}:${level}`;
   }
 
   /**
@@ -84,15 +92,23 @@ export class SectionImages {
     if (!align.shown) return undefined;
     const want = chooseLevel(img, across);
     this.ask(sec, img, want);
-    const mine = this.have.get(`${sec.id}/${img.id}`) ?? [];
+    const mine = this.have.get(`${pixels(sec)}/${img.id}`) ?? [];
     if (mine.length === 0) return undefined;
     const level = mine.includes(want) ? want : mine.reduce((a, b) => (Math.abs(b - want) < Math.abs(a - want) ? b : a));
     return { id: this.key(sec, img, level), matrix: imageMatrix(img, level, align), opacity: align.opacity };
   }
 
+  /** Whether the picture a view shows is dark, going by the finest level that is here. */
+  isDark(sec: Pictured): boolean {
+    const img = this.current(sec);
+    if (img === null || !this.alignOf(sec, img).shown) return false;
+    const level = this.levels(sec, img)[0];
+    return level !== undefined && this.dark.get(this.key(sec, img, level)) === true;
+  }
+
   /** The levels of a picture that are on the GPU, finest first. */
   levels(sec: Pictured, img: SectionImage): number[] {
-    return [...(this.have.get(`${sec.id}/${img.id}`) ?? [])].sort((a, b) => a - b);
+    return [...(this.have.get(`${pixels(sec)}/${img.id}`) ?? [])].sort((a, b) => a - b);
   }
 
   private ask(sec: Pictured, img: SectionImage, level: number): void {
@@ -107,7 +123,8 @@ export class SectionImages {
         this.loading.delete(key);
         if (this.disposed || this.dataset.closed) return;
         this.renderer.addImage(key, bitmap, lv.width, lv.height);
-        const id = `${sec.id}/${img.id}`;
+        this.dark.set(key, pictureIsDark(bitmap));
+        const id = `${pixels(sec)}/${img.id}`;
         this.have.set(id, [...(this.have.get(id) ?? []), level]);
         this.changed();
       },

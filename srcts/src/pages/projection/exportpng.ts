@@ -19,7 +19,25 @@ export function exportStyle(root: Element = document.documentElement): ExportSty
   };
 }
 
-const stamp = (d: Date): string => d.toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
+export const stamp = (d: Date): string => d.toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
+
+/** Hands a file to the browser as a download. */
+export function saveBlob(blob: Blob, file: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = file;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** The note at the bottom left of a picture: the axes and the extent of the data. */
+export function extentNote(sp: { axes: readonly string[]; bounds: ReadonlyArray<readonly [number, number]> }): string {
+  const range = (axis: string, [lo, hi]: readonly [number, number]) => `${axis} ${Number(lo.toPrecision(4))} to ${Number(hi.toPrecision(4))}`;
+  return [range(sp.axes[0] ?? "x", sp.bounds[0] as readonly [number, number]), range(sp.axes[1] ?? "y", sp.bounds[1] as readonly [number, number])].join("   ");
+}
 
 /** What the picture says: the legend of the colour column, and the extent of the axes. */
 export function exportContent(session: ProjectionSession): { title: string; legend: ProbePngExport["legend"]; note: string | null; name: string } {
@@ -27,8 +45,7 @@ export function exportContent(session: ProjectionSession): { title: string; lege
   const sp = panel === undefined ? undefined : session.spaceOf(panel.space.id);
   const title = panel?.colorBy.kind === "meta" ? panel.colorBy.column : "";
   const items = session.legend.value.map((i) => ({ label: i.label, color: i.color, count: i.count, hidden: i.hidden }));
-  const range = (axis: string, [lo, hi]: readonly [number, number]) => `${axis} ${Number(lo.toPrecision(4))} to ${Number(hi.toPrecision(4))}`;
-  const note = sp === undefined ? null : [range(sp.axes[0] ?? "x", sp.bounds[0]), range(sp.axes[1] ?? "y", sp.bounds[1])].join("   ");
+  const note = sp === undefined ? null : extentNote(sp);
   return { title, legend: items.length === 0 ? null : { title, items }, note, name: sp?.name ?? "projection" };
 }
 
@@ -43,13 +60,6 @@ export async function downloadPng(session: ProjectionSession, canvas: HTMLCanvas
   const picture = composeImage(canvas, { legend: content.legend, note: content.note, style: exportStyle(), scale });
   const blob = await pngOf(picture);
   const file = `projection-${content.name.replace(/[^\w.-]+/g, "_")}-${stamp(new Date())}.png`;
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = file;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  saveBlob(blob, file);
   session.lastExport.value = { kind: "png", file, width: picture.width, height: picture.height, legend: content.legend, note: content.note };
 }

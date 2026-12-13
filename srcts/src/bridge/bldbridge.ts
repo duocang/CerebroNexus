@@ -30,6 +30,8 @@ export interface BldPreview {
   base_url: string;
   fingerprint: string;
   cells: number;
+  /** Spatial sections the data set has; the preview can be drawn as them when there are any. */
+  sections: number;
 }
 
 export interface BldDataset {
@@ -40,6 +42,8 @@ export interface BldDataset {
   detail: string | null;
   /** `null` until the content is read. */
   preview: BldPreview | null;
+  /** Why the content was read but the preview could not be made from it; `null` when it could, or when it is not read yet. */
+  preview_error: string | null;
 }
 
 /** Where the build is (spec 6.11): `locating` waits for the output folder, `waiting` for the steps that are not done. */
@@ -81,6 +85,8 @@ export interface BldReply {
   rid: number | null;
   ok: boolean;
   error: string | null;
+  /** Text R hands back for the request (the build report); `null` for the requests that have none. */
+  text: string | null;
 }
 
 export interface BldState {
@@ -180,6 +186,7 @@ function parseDataset(x: unknown, i: number): BldDataset {
       base_url: need(p, "base_url", isText, `${where}.preview`),
       fingerprint: need(p, "fingerprint", isText, `${where}.preview`),
       cells: need(p, "cells", isNumber, `${where}.preview`),
+      sections: need(p, "sections", isNumber, `${where}.preview`),
     };
   }
   return {
@@ -188,6 +195,7 @@ function parseDataset(x: unknown, i: number): BldDataset {
     status: status as DatasetStatus,
     detail: orNull(x.detail, isText, `${where}.detail`),
     preview,
+    preview_error: orNull(x.preview_error, isText, `${where}.preview_error`),
   };
 }
 
@@ -236,6 +244,7 @@ function parseReply(x: unknown): BldReply | null {
     rid: orNull(x.rid, isNumber, "bld_state.reply.rid"),
     ok: need(x, "ok", isBool, "bld_state.reply"),
     error: orNull(x.error, isText, "bld_state.reply.error"),
+    text: orNull(x.text, isText, "bld_state.reply.text"),
   };
 }
 

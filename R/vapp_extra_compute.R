@@ -101,6 +101,26 @@ vapp_extra_neutralize <- function(table) {
   table
 }
 
+# The tool bar of an interactive figure, the old page's: the drag mode is the
+# lasso, and the buttons are select, lasso, pan, zoom in, zoom out, reset and
+# the picture.
+vapp_extra_toolbar <- function(figure) {
+  plotly::config(
+    plotly::layout(figure, dragmode = "lasso"),
+    displayModeBar = TRUE,
+    displaylogo = FALSE,
+    modeBarButtons = list(list(
+      "select2d",
+      "lasso2d",
+      "pan2d",
+      "zoomIn2d",
+      "zoomOut2d",
+      "resetScale2d",
+      "toImage"
+    ))
+  )
+}
+
 # The name of the downloaded file (EXM-004).
 vapp_extra_stem <- function(group, label) {
   paste0(

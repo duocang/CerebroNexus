@@ -8,7 +8,9 @@ import type { Manifest } from "@cnx/protocol";
 import type { Dataset } from "@cnx/dataset";
 import { encodeSelection } from "@cnx/bridge";
 import type { Selection } from "@cnx/state";
-import type { ColumnReader } from "./columnreader";
+import type { ColumnReader, TypedColumn } from "./columnreader";
+import type { DataColumn, RowFilter, Sort } from "./tablemodel";
+import { PAGE_SIZES } from "./tablemodel";
 
 /** The name of the cell names among the columns; R writes the header `barcode` for it. */
 export const CELL_COLUMN = "@cell";
@@ -88,11 +90,21 @@ export class SelectionTable {
   /** Columns being read now. */
   private readonly reading = signal(0);
   private readonly texts = new Map<string, (row: number) => string>();
+  private readonly typed = new Map<string, TypedColumn>();
   private names: readonly string[] | null = null;
   private rowsFor: { sel: Selection; rows: Uint32Array } | null = null;
   /** The extra columns the table listed the last time, so that the ones that went away are taken out. */
   private extras: readonly string[] = [];
   private latest = 0;
+  /** What the table in view shows: kept while the table is hidden and shown again. */
+  readonly look = {
+    format: signal(true),
+    highlight: signal(true),
+    sort: signal<Sort | null>(null),
+    filters: signal<ReadonlyMap<string, RowFilter>>(new Map()),
+    page: signal(0),
+    size: signal<number>(PAGE_SIZES[0] ?? 15),
+  };
   /** What hands a file to the browser to save; a test puts its own here. */
   saver: (url: string, name: string) => void = saveFile;
 
@@ -162,6 +174,27 @@ export class SelectionTable {
     return key.startsWith("@x:") ? this.src.extras?.().find((x) => x.key === key) : undefined;
   }
 
+  /** The value of a column the page holds as numbers; not a number when the page has none for the row. */
+  private number(key: string, row: number): number {
+    const text = this.src.extra?.text(key, row) ?? "";
+    return text === "" ? Number.NaN : Number(text);
+  }
+
+  /** The chosen columns as the table filters, sorts and colours them: row `i` of a column is the `i`-th row of the table. */
+  dataColumns(): DataColumn[] {
+    const rows = this.rows();
+    return this.columns.value.map((key): DataColumn => {
+      if (key === CELL_COLUMN) return { key, name: "Barcode", kind: "text", value: (i) => this.names?.[rows[i] as number] ?? "" };
+      const own = this.extra(key);
+      if (own !== undefined) return { key, name: own.label, kind: "text", value: (i) => own.text(rows[i] as number) };
+      if (this.isExtra(key)) return { key, name: key, kind: "numeric", value: (i) => this.number(key, rows[i] as number) };
+      const t = this.typed.get(key);
+      if (t === undefined) return { key, name: key, kind: "text", value: () => "" };
+      if (t.kind === "numeric") return { key, name: key, kind: "numeric", value: (i) => t.values[rows[i] as number] as number };
+      return { key, name: key, kind: "categorical", value: (i) => t.codes[rows[i] as number] as number, levels: t.levels, colors: t.colors };
+    });
+  }
+
   /** The header of a column as the page and the files write it. */
   title(key: string): string {
     if (key === CELL_COLUMN) return "Barcode";
@@ -177,7 +210,10 @@ export class SelectionTable {
       const jobs: Array<Promise<unknown>> = [];
       if (wanted.includes(CELL_COLUMN) && this.names === null) jobs.push(this.src.dataset.cellNames().then((n) => (this.names = n)));
       for (const name of wanted) {
-        if (name !== CELL_COLUMN && this.extra(name) === undefined && !this.isExtra(name) && !this.texts.has(name)) jobs.push(this.src.reader.text(name).then((t) => this.texts.set(name, t)));
+        if (name !== CELL_COLUMN && this.extra(name) === undefined && !this.isExtra(name) && !this.texts.has(name)) {
+          jobs.push(this.src.reader.text(name).then((t) => this.texts.set(name, t)));
+          jobs.push(this.src.reader.typed(name).then((t) => (t === null ? undefined : this.typed.set(name, t))));
+        }
       }
       await Promise.all(jobs);
       if (ticket === this.latest) {

@@ -28,6 +28,8 @@ export interface Session {
 }
 
 export async function openSession(script: string): Promise<Session | null> {
+  // CNX_NO_BROWSER=1: do not start Chrome at all (the pixel tests skip), for machines that are busy with measurements
+  if (process.env.CNX_NO_BROWSER === "1") return null;
   let browser: Browser;
   try {
     browser = await chromium.launch({ channel: "chrome", headless: true, args: ARGS });

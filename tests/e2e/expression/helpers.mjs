@@ -1,5 +1,5 @@
 // What the Gene expression e2e tests share: a page on the app, the gene input and the colour ramp.
-import { canvasBox, settled } from "../projection/harness.mjs";
+import { canvasBox, openSettings, settled } from "../projection/harness.mjs";
 
 /** A page on the Gene expression page of a started app, settled. */
 export async function openExpression(browser, app, dataset = "a") {
@@ -26,7 +26,29 @@ export async function clearGenes(page, quiet = 600) {
   await settled(page, quiet);
 }
 
+/** Picks a mode of the "Display mode" drop-down. */
+export async function displayMode(page, option) {
+  await page.locator(".cnx-select", { has: page.locator(".cnx-label", { hasText: "Display mode" }) }).locator("button").click();
+  await page.locator("[role=option]", { hasText: option }).first().click();
+  await settled(page, 600);
+}
+
+/** Opens the genes pop-up (the list shows while the focus is in the gene field). */
+export async function showGeneList(page) {
+  await page.locator("#cnx-gene-input").focus();
+}
+
 export const check = async (page, label, on) => {
+  // the three modes are one drop-down now, and the switch of the drawer is "Highest expression on top"
+  if (label === "A panel for each gene") return displayMode(page, on ? "Separate panels" : "Mean expression");
+  if (label === "RGB co-expression") return displayMode(page, on ? "RGB co-expression" : "Mean expression");
+  if (label === "Highest expression on top") {
+    await openSettings(page);
+    const sw = page.locator(".cnx-switch", { hasText: label }).locator("input");
+    if ((await sw.isChecked()) !== on) await sw.click();
+    await settled(page, 600);
+    return undefined;
+  }
   const box = page.locator("label", { hasText: label }).locator("input").first();
   if ((await box.isChecked()) !== on) await box.click();
   await settled(page, 600);

@@ -71,6 +71,43 @@ bapp_step_state <- function(mine, step) {
   if (length(state)) state[[length(state)]] else NA_character_
 }
 
+# The code of the problem "this data set could not be read" (or a step of it
+# failed, or was stopped). The engine lists problems of the recipe and of what
+# was staged; a read that went wrong is neither, it is what the queue says, so
+# the Builder adds it to the list (a data set that failed blocks the build like
+# any other blocking problem, and the status bar counts it).
+BAPP_READ_FAILED <- "BI-S11"
+
+#' The problems with one more for each data set whose reading failed
+#'
+#' @param issues The problems of the recipe (`eng_issues()`).
+#' @param recipe The recipe, for the order and the ids of its data sets.
+#' @param tasks The tasks as the data sets see them.
+#' @noRd
+bapp_issues_with_failed <- function(issues, recipe, tasks) {
+  rows <- list()
+  for (d in recipe$datasets) {
+    s <- bapp_dataset_status(d$id, issues, tasks)
+    if (!identical(s$status, "failed")) {
+      next
+    }
+    rows[[length(rows) + 1L]] <- data.frame(
+      code = BAPP_READ_FAILED,
+      level = "blocking",
+      dataset = d$id,
+      field = "source",
+      message = s$detail %||% "the data set could not be read",
+      fact = "failed",
+      acknowledged = FALSE,
+      stringsAsFactors = FALSE
+    )
+  }
+  if (!length(rows)) {
+    return(issues)
+  }
+  rbind(issues, do.call(rbind, rows))
+}
+
 #' The status of a data set, and what to say about it
 #'
 #' From the problems of the recipe and the tasks of the queue; both are looked
@@ -176,7 +213,8 @@ bapp_state_message <- function(
   tasks = bapp_tasks_empty(),
   running = FALSE,
   build = list(),
-  previews = list()
+  previews = list(),
+  preview_errors = list()
 ) {
   datasets <- unname(lapply(recipe$datasets, function(d) {
     s <- bapp_dataset_status(d$id, issues, tasks)
@@ -185,7 +223,8 @@ bapp_state_message <- function(
       name = d$name,
       status = s$status,
       detail = s$detail,
-      preview = previews[[d$id]]
+      preview = previews[[d$id]],
+      preview_error = preview_errors[[d$id]]
     )
   }))
   list(

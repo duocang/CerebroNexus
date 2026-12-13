@@ -7,7 +7,8 @@ import { BufferCache, compileProgram, makeTexture, newStats, rendererName, SOFTW
 import type { UploadStats } from "./gl";
 import { paletteBytes, parseColor, RAMPS, rampBytes, RenderError } from "./palette";
 import type { RampName } from "./palette";
-import { fragmentSource, imageFragment, imageVertex, overlayFragment, overlayVertex, vertexSource } from "./shaders";
+import { OverlayDrawer } from "./overlay";
+import { fragmentSource, imageFragment, imageVertex, vertexSource } from "./shaders";
 import type { Mode } from "./shaders";
 import { viewMatrix, viewMatrix3 } from "./view";
 import type { Bounds, Rect } from "./view";
@@ -62,12 +63,16 @@ export interface PanelSpec {
   mix?: number;
   /** Draw the points not selected faint. */
   dimUnselected?: boolean;
+  /** A thin grey ring around every point (the old Viewer's "Draw border around cells"). */
+  border?: boolean;
   /** `#rrggbb[aa]`; default transparent. */
   background?: string;
   /** A picture drawn behind the points. */
   image?: ImageLayer;
   /** Lines and points drawn over the points, with the same camera. */
   overlay?: OverlayLayer;
+  /** A ring round each point: a colour (`#rrggbb[aa]`, its alpha says how strong) and a width in CSS pixels. */
+  rim?: { color: string; width: number };
 }
 
 /** What a panel draws over its points, in the coordinates of its space (a 2D camera only). */
@@ -83,7 +88,22 @@ export interface OverlayLayer {
     color: string;
     /** 0 to 1. */
     opacity: number;
+    /** CSS pixels; default 1. A width of about one device pixel or less is a GL line, a wider one is drawn as quads (FP-01). */
+    width?: number;
   };
+  /** Closed convex polygons (the hull of a group): filled, and outlined by `ring`. They lie under the points. */
+  polygons?: Array<{
+    /** x, y of the vertices, interleaved, not repeating the first at the end. */
+    xy: Float32Array;
+    /** Two vertex numbers for each side of the outline. */
+    ring: Uint32Array;
+    fill: string;
+    fillOpacity: number;
+    line: string;
+    lineOpacity: number;
+    /** CSS pixels. */
+    lineWidth: number;
+  }>;
   points?: {
     xy: Float32Array;
     color: string;
@@ -133,7 +153,10 @@ interface ProgramInfo {
   attr: Record<string, number>;
 }
 
-const UNIFORMS = ["uMix", "uRot", "uTarget", "uRadius", "uView", "uSize", "uShare", "uBase", "uDim", "uOpacity", "uPalette", "uRamp", "uRange", "uMax", "uMaxPoint"];
+/** The width of the ring of a point with a border, in CSS pixels (the old Viewer's 0.7). */
+const BORDER_PX = 0.7;
+
+const UNIFORMS = ["uMix", "uRot", "uTarget", "uRadius", "uView", "uSize", "uShare", "uBase", "uDim", "uOpacity", "uBorder", "uPalette", "uRamp", "uRange", "uMax", "uMaxPoint", "uRim", "uRimFrac"];
 const ATTRIBUTES = ["aXY", "aRank", "aFlag", "aZ", "aCode", "aVal", "aV0", "aV1", "aV2", "aSize", "aXY2"];
 
 export interface Renderer {
@@ -180,6 +203,7 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
   const device = { name, software: SOFTWARE_RENDERER.test(name) };
   const maxPoint = (gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array)[1] ?? 1;
 
+  const overlay = new OverlayDrawer(gl, buffers, stats, maxPoint, () => dpr);
   const programs = new Map<string, ProgramInfo>();
   const spaces = new Map<string, Space>();
   const panels = new Map<string, PanelSpec>();
@@ -187,7 +211,6 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
   const ramps = new Map<string, WebGLTexture>();
   const images = new Map<string, { texture: WebGLTexture; width: number; height: number }>();
   let imageProgram: { program: WebGLProgram; loc: Record<string, WebGLUniformLocation | null> } | null = null;
-  let overlayProgram: { program: WebGLProgram; loc: Record<string, WebGLUniformLocation | null>; aXY: number } | null = null;
   const dirty = new Set<string>();
   let dpr = 1;
   let handle: number | null = null;
@@ -264,55 +287,11 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
   }
 
-  function overlayArrays(layer: OverlayLayer | undefined): ArrayBufferView[] {
-    return layer === undefined ? [] : [layer.lines?.xy, layer.lines?.segments, layer.points?.xy].filter((a): a is NonNullable<typeof a> => a !== undefined);
-  }
-
   /** Gives the GPU copies back of the arrays `gone` used that no panel draws any more. */
   function releaseOverlay(gone: OverlayLayer | undefined): void {
     const held = new Set<ArrayBufferView>();
-    for (const p of panels.values()) for (const a of overlayArrays(p.overlay)) held.add(a);
-    for (const a of overlayArrays(gone)) if (!held.has(a)) buffers.release(a);
-  }
-
-  /** The overlay: the lines meant to lie under the points (`below`), or the rest, over them. */
-  function drawOverlay(spec: PanelSpec, space: Space, below: boolean): void {
-    const layer = spec.overlay;
-    const camera = spec.camera;
-    if (layer === undefined || camera.kind !== "2d") return;
-    const lines = layer.lines !== undefined && layer.lines.segments.length > 0 && (layer.lines.below === true) === below ? layer.lines : undefined;
-    const points = !below && layer.points !== undefined && layer.points.xy.length > 0 ? layer.points : undefined;
-    if (lines === undefined && points === undefined) return;
-    const g = gl as WebGL2RenderingContext;
-    if (overlayProgram === null) {
-      const program = compileProgram(g, overlayVertex(), overlayFragment());
-      const loc: Record<string, WebGLUniformLocation | null> = {};
-      for (const u of ["uView", "uSize", "uColor", "uRound"]) loc[u] = g.getUniformLocation(program, u);
-      overlayProgram = { program, loc, aXY: g.getAttribLocation(program, "aXY") };
-    }
-    const { program, loc, aXY } = overlayProgram;
-    g.useProgram(program);
-    for (let k = 0; k < ATTRIBUTES.length; k++) g.disableVertexAttribArray(k);
-    g.uniformMatrix3fv(loc.uView ?? null, false, viewMatrix(camera, space.bounds, spec.rect, space.yDown).matrix);
-    const color = (c: string, opacity: number): void => {
-      const rgba = parseColor(c);
-      g.uniform4f(loc.uColor ?? null, rgba[0] / 255, rgba[1] / 255, rgba[2] / 255, (rgba[3] / 255) * opacity);
-    };
-    if (lines !== undefined) {
-      color(lines.color, lines.opacity);
-      g.uniform1f(loc.uRound ?? null, 0);
-      g.uniform1f(loc.uSize ?? null, 1);
-      attrib(aXY, buffers.get(lines.xy), 2, g.FLOAT, false);
-      g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, buffers.get(lines.segments, g.ELEMENT_ARRAY_BUFFER));
-      g.drawElements(g.LINES, lines.segments.length, g.UNSIGNED_INT, 0);
-    }
-    if (points !== undefined) {
-      color(points.color, points.opacity);
-      g.uniform1f(loc.uRound ?? null, 1);
-      g.uniform1f(loc.uSize ?? null, Math.min(maxPoint, Math.max(1, points.size * dpr)));
-      attrib(aXY, buffers.get(points.xy), 2, g.FLOAT, false);
-      g.drawArrays(g.POINTS, 0, points.xy.length / 2);
-    }
+    for (const p of panels.values()) for (const a of overlay.arrays(p.overlay)) held.add(a);
+    for (const a of overlay.arrays(gone)) if (!held.has(a)) overlay.release(a);
   }
 
   function drawPanel(id: string, spec: PanelSpec): void {
@@ -339,7 +318,7 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     const sized = space.sizes !== undefined;
     const morph = space.xy2 !== undefined && space.sphere === null;
     const info = program(modeOf(c), space.sphere !== null, sized, morph);
-    drawOverlay(spec, space, true);
+    overlay.draw(spec, space.bounds, space.yDown, true);
     g.useProgram(info.program);
     for (let k = 0; k < ATTRIBUTES.length; k++) g.disableVertexAttribArray(k);
     if (camera.kind === "3d" && space.sphere !== null && space.z !== undefined) {
@@ -358,9 +337,18 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       g.uniform1f(info.loc.uMaxPoint ?? null, maxPoint);
       attrib(info.attr.aSize ?? -1, buffers.get(space.sizes), 1, g.FLOAT, false);
     }
+    if (spec.rim !== undefined) {
+      const rim = parseColor(spec.rim.color);
+      const diameter = sized ? spec.size * dpr : Math.min(maxPoint, Math.max(1, spec.size * dpr));
+      g.uniform4f(info.loc.uRim ?? null, rim[0] / 255, rim[1] / 255, rim[2] / 255, rim[3] / 255);
+      g.uniform1f(info.loc.uRimFrac ?? null, Math.min(0.5, (spec.rim.width * dpr) / Math.max(1, diameter / 2)));
+    } else {
+      g.uniform4f(info.loc.uRim ?? null, 0, 0, 0, 0);
+    }
     g.uniform1f(info.loc.uShare ?? null, spec.share);
     g.uniform1f(info.loc.uOpacity ?? null, spec.opacity);
     g.uniform1f(info.loc.uDim ?? null, spec.dimUnselected === true ? 0.2 : 1);
+    g.uniform1f(info.loc.uBorder ?? null, spec.border === true ? BORDER_PX * dpr : 0);
     const base = parseColor(c.kind === "none" && c.color !== undefined ? c.color : "#b3b3b3");
     g.uniform4f(info.loc.uBase ?? null, base[0] / 255, base[1] / 255, base[2] / 255, 1);
 
@@ -416,7 +404,7 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, buffers.get(space.order, g.ELEMENT_ARRAY_BUFFER));
       g.drawElements(g.POINTS, space.order.length, g.UNSIGNED_INT, 0);
     }
-    drawOverlay(spec, space, false);
+    overlay.draw(spec, space.bounds, space.yDown, false);
     stats.panelDraws += 1;
   }
 
@@ -592,8 +580,7 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       images.clear();
       if (imageProgram !== null) (gl as WebGL2RenderingContext).deleteProgram(imageProgram.program);
       imageProgram = null;
-      if (overlayProgram !== null) (gl as WebGL2RenderingContext).deleteProgram(overlayProgram.program);
-      overlayProgram = null;
+      overlay.dispose();
       for (const slot of gpu.values()) if (slot.palette) (gl as WebGL2RenderingContext).deleteTexture(slot.palette);
       programs.clear();
       spaces.clear();

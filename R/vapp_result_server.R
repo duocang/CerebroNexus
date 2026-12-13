@@ -125,8 +125,18 @@ vapp_result_server <- function(id, dataset, palette, source) {
     table <- shiny::reactive(view()$table)
 
     output$message <- shiny::renderText(view()$text %||% "")
+    # the toolbar says why it has no selectors when the data set has nothing
+    output$choose_message <- shiny::renderText(
+      if (length(first_choices())) "" else source$messages$no_methods %||% ""
+    )
+    output$has_choices <- shiny::renderText(
+      if (length(first_choices())) "yes" else ""
+    )
     output$note <- shiny::renderText(
       source$note(open_ds(), shiny::req(a()), shiny::req(b()))
+    )
+    output$formula <- shiny::renderText(
+      source$formula(open_ds(), shiny::req(a()), shiny::req(b()))
     )
     # what the conditional panels of the page ask for, as "yes" or nothing
     output$has_table <- shiny::renderText(
@@ -136,7 +146,10 @@ vapp_result_server <- function(id, dataset, palette, source) {
       if (!is.null(subgroups())) "yes" else ""
     )
     shiny::outputOptions(output, "message", suspendWhenHidden = FALSE)
+    shiny::outputOptions(output, "choose_message", suspendWhenHidden = FALSE)
+    shiny::outputOptions(output, "has_choices", suspendWhenHidden = FALSE)
     shiny::outputOptions(output, "note", suspendWhenHidden = FALSE)
+    shiny::outputOptions(output, "formula", suspendWhenHidden = FALSE)
     shiny::outputOptions(output, "has_table", suspendWhenHidden = FALSE)
     shiny::outputOptions(output, "has_subgroups", suspendWhenHidden = FALSE)
 
@@ -155,17 +168,34 @@ vapp_result_server <- function(id, dataset, palette, source) {
       allowed <- source$format_allowed(ds, a(), b())
       format <- allowed && !isFALSE(input$format)
       highlight <- !isFALSE(input$highlight)
-      vapp_result_datatable(
-        x,
-        format = format,
-        highlight = highlight,
-        hide = source$hide(x),
-        colors = if (vapp_result_grouped(x, group())) {
-          vapp_result_level_colors(ds, group(), palette())
-        } else {
-          character()
-        }
-      )
+      make <- function() {
+        vapp_result_datatable(
+          x,
+          format = format,
+          highlight = highlight,
+          hide = source$hide(x),
+          hide_long = !isFALSE(source$hide_long),
+          downloads = c(csv = session$ns("csv"), xlsx = session$ns("xlsx")),
+          colors = if (vapp_result_grouped(x, group())) {
+            vapp_result_level_colors(ds, group(), palette())
+          } else {
+            character()
+          }
+        )
+      }
+      if (is.null(source$progress)) {
+        make()
+      } else {
+        shiny::withProgress(
+          message = source$progress,
+          value = 0,
+          {
+            shiny::incProgress(0.3, detail = "Filtering data...")
+            shiny::incProgress(0.3, detail = "Rendering table...")
+            make()
+          }
+        )
+      }
     })
 
     # the rows the table shows after the user's filters, as stored
@@ -202,6 +232,10 @@ vapp_result_server <- function(id, dataset, palette, source) {
       filename = function() paste0(stem(), ".xlsx"),
       content = write("xlsx")
     )
+    # the links are out of sight (the table's "Download" button presses them), and a download
+    # of a hidden output stays disabled unless it is kept running
+    shiny::outputOptions(output, "csv", suspendWhenHidden = FALSE)
+    shiny::outputOptions(output, "xlsx", suspendWhenHidden = FALSE)
     invisible(NULL)
   })
 }

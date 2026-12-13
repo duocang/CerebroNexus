@@ -9,6 +9,17 @@ export type Hla = NonNullable<Manifest["hla"]>;
 export type Grain = "node" | "cell";
 
 export const SAMPLES = "samples";
+export const SIDE = "allele side";
+
+/** The alleles of a pair scope and which of them each node (`sides`: 1, 2 or both as 3) or cell (`side`: 1 or 2) is on (HLA-020). */
+export interface PairSides {
+  one: string;
+  two: string;
+  sides?: Uint8Array;
+  side?: Uint8Array;
+}
+
+const sideName = (p: PairSides, s: number): string => (s === 1 ? p.one : s === 2 ? p.two : s === 3 ? "Mixed" : "");
 
 export interface NetTable {
   grain: Grain;
@@ -105,7 +116,7 @@ const col = (net: Network, name: string): readonly string[] | undefined => net.t
  * One row per shown node (HLA-020): CDR3, V, J, observations, motif cluster, MHC context, the annotations of the data
  * set, the samples and the sample of origin. `nodes` are the nodes of the rows, ascending; `clusters` the motif numbers.
  */
-export function nodeTable(net: Network, h: Hla, nodes: Uint32Array, clusters: Int32Array): NetTable {
+export function nodeTable(net: Network, h: Hla, nodes: Uint32Array, clusters: Int32Array, pair?: PairSides): NetTable {
   const at = (name: string) => col(net, name) ?? [];
   const columns: Column[] = [
     { name: "CDR3", numeric: false, text: (r) => at("cdr3")[nodes[r] as number] ?? "" },
@@ -114,6 +125,7 @@ export function nodeTable(net: Network, h: Hla, nodes: Uint32Array, clusters: In
     { name: unitWords(h).plural, numeric: true, text: (r) => String(net.count[nodes[r] as number]) },
     { name: "motif cluster", numeric: true, text: (r) => String(clusters[nodes[r] as number]) },
   ];
+  if (pair !== undefined) columns.push({ name: SIDE, numeric: false, text: (r) => sideName(pair, pair.sides?.[nodes[r] as number] ?? 0) });
   if (col(net, "mhc_context") !== undefined) columns.push({ name: "MHC context", numeric: false, text: (r) => at("mhc_context")[nodes[r] as number] ?? "" });
   for (const name of annotationColumns(h, net)) {
     columns.push({ name, numeric: false, text: (r) => markMixed(at(name)[nodes[r] as number] ?? "", at(`${name}_dist`)[nodes[r] as number]) });
@@ -135,14 +147,17 @@ export interface CellColumns {
  * own V and J are not stored with the network. The sample, the lineage and the annotations are the cell's own where the
  * data set has the column, else the node's.
  */
-export async function cellTable(net: Network, h: Hla, nodes: Uint32Array, reader: CellColumns): Promise<NetTable> {
+export async function cellTable(net: Network, h: Hla, nodes: Uint32Array, reader: CellColumns, scope?: { side: Uint8Array; pair?: PairSides }): Promise<NetTable> {
+  // the cells of a scope only: a node of the network of a scope keeps the cells of the others out of its rows
+  const counted = (cellRow: number): boolean => scope === undefined || scope.side[cellRow] !== 0;
   let rows = 0;
-  for (const i of nodes) rows += (net.start[i + 1] as number) - (net.start[i] as number);
+  for (const i of nodes) for (let k = net.start[i] as number; k < (net.start[i + 1] as number); k++) if (counted(net.rows[k] as number)) rows++;
   const node = new Uint32Array(rows);
   const cell = new Uint32Array(rows);
   let at = 0;
   for (const i of nodes) {
     for (let k = net.start[i] as number; k < (net.start[i + 1] as number); k++) {
+      if (!counted(net.rows[k] as number)) continue;
       node[at] = i;
       cell[at] = net.rows[k] as number;
       at++;
@@ -165,6 +180,10 @@ export async function cellTable(net: Network, h: Hla, nodes: Uint32Array, reader
     { name: "V", numeric: false, text: nodeText("v_gene") },
     { name: "J", numeric: false, text: nodeText("j_gene") },
   ];
+  if (scope?.pair !== undefined) {
+    const pair = scope.pair;
+    columns.push({ name: SIDE, numeric: false, text: (r) => sideName(pair, scope.side[cell[r] as number] as number) });
+  }
   if (col(net, "mhc_context") !== undefined) {
     const lineage = h.lineage_column === null ? null : await own(h.lineage_column);
     const mhc = nodeText("mhc_context");

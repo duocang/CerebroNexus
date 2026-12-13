@@ -46,16 +46,16 @@ describe("the nine states of a data set", () => {
   });
 
   test("the build is off, and the status bar says why", async () => {
-    assert.deepEqual(await probe(page, (p) => ({ enabled: p.buildState.enabled, blocking: p.buildState.blocking, running: p.buildState.running })), { enabled: false, blocking: 2, running: false });
+    assert.deepEqual(await probe(page, (p) => ({ enabled: p.buildState.enabled, blocking: p.buildState.blocking, running: p.buildState.running })), { enabled: false, blocking: 3, running: false });
     assert.equal(await page.locator(".bld-build").isDisabled(), true);
-    assert.equal(await page.locator(".bld-problems").textContent(), "2 items need attention");
+    assert.equal(await page.locator(".bld-problems").textContent(), "3 items need attention");
   });
 
   test("the count goes to the first problem: its data set opens and its field has the focus", async () => {
     await page.locator(".bld-problems").click();
     await page.waitForFunction(() => window.__bldProbe.selected === "d06");
     await page.waitForFunction(() => document.activeElement?.getAttribute("data-field") === "source");
-    assert.deepEqual(await probe(page, (p) => p.problems.filter((x) => x.level === "block").map((x) => x.code).sort()), ["BI-S02", "BI-S07"]);
+    assert.deepEqual(await probe(page, (p) => p.problems.filter((x) => x.level === "block").map((x) => x.code).sort()), ["BI-S02", "BI-S07", "BI-S11"]);
   });
 
   test("the background line names the running work", async () => {
@@ -217,7 +217,7 @@ describe("the keyboard alone", () => {
     await app?.stop();
   });
 
-  test("goes from the data set bar to the build button in at most ten Tab presses, and builds with Enter", async () => {
+  test("goes from the data set bar to the build button in at most eleven Tab presses, and builds with Enter", async () => {
     const page = await openBuilder(browser, app);
     await ready(page);
     await page.locator('[data-dataset="d01"]').focus();
@@ -229,7 +229,8 @@ describe("the keyboard alone", () => {
     }
     assert.ok(stops.at(-1).includes("bld-build"), `the Tab stops were: ${stops.join(" > ")}`);
     // the output options (B-08) are on the way: name, kind, folder, opens-on, welcome, upload, login
-    assert.ok(stops.length <= 10, `${stops.length} stops: ${stops.join(" > ")}`);
+    // plus the "Connection settings" disclosure (FP-08): one stop while it is closed
+    assert.ok(stops.length <= 11, `${stops.length} stops: ${stops.join(" > ")}`);
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => window.__bldProbe.notice !== null);
     await page.close();

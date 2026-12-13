@@ -277,7 +277,8 @@ vapp_result_file_stem <- function(...) {
 
 # A result table's source, for the kinds stored by method and grouping variable
 # (Marker genes, Enriched pathways). `messages` and `statuses` are the texts the
-# page shows when there is no table; `hide` gives the columns hidden at first.
+# page shows when there is no table; `hide` gives the columns hidden at first;
+# `progress` is the words of the progress bar while the table is made.
 vapp_result_stored_source <- function(
   kind,
   prefix,
@@ -285,48 +286,81 @@ vapp_result_stored_source <- function(
   info,
   messages,
   statuses = list(),
-  hide = function(table) character()
+  hide = function(table) character(),
+  progress = NULL
 ) {
   list(
     kind = kind,
     title = title,
     info = info,
     labels = c(first = "Method", second = "Grouping variable"),
+    toolbar = c("first", "second"),
+    switches = c("show_all", "format", "highlight"),
     messages = messages,
     statuses = statuses,
+    progress = progress,
     first = function(ds) vapp_result_methods(ds, kind),
     second = function(ds, a) vapp_result_groups(ds, kind, a),
     # the stored table, the status it holds instead, or `NULL`
     read = function(ds, a, b) vapp_result_stored(ds, kind, a, b),
     group_of = function(a, b) b,
     note = function(ds, a, b) "",
+    formula = function(ds, a, b) "",
     format_allowed = function(ds, a, b) TRUE,
     rename = function(table, a, b) table,
     hide = hide,
+    hide_long = TRUE,
     stem = function(a, b) vapp_result_file_stem(prefix, "by", a, b)
   )
 }
 
-# The part of every result page's Info text that explains the table options.
-vapp_result_options_info <- function() {
+# The part of every result page's Info text that explains the show-all switch,
+# as the old pages wrote it.
+vapp_result_show_all_info <- function() {
   paste0(
     "<h4>Options</h4>",
     "<b>Show results for all subgroups (no pre-filtering)</b><br>",
-    "When on, the subgroup selector goes away and the table holds all ",
-    "subgroups; a subgroup can still be picked with the column filter, which ",
-    "also takes several at once. The column filter is more flexible but can be ",
-    "slow on a very large table, which is why the table can be cut beforehand. ",
-    "This only works when the first column holds the levels of a grouping ",
-    "variable; otherwise the whole table is shown.<br>",
-    "<b>Automatically format numbers</b><br>",
-    "Columns are formatted by what they seem to hold: whole numbers, ",
-    "percentages, p-values and log-fold changes each get their own format. ",
-    "The detection is not perfect; switch it off if it gets in the way. It does ",
-    "not work on columns with missing values.<br>",
-    "<b>Highlight values with colors</b><br>",
-    "Known columns get colors and bars that make the values easier to read. ",
-    "The first column takes the colors of the grouping variable. It does not ",
-    "work on columns with missing values.<br>",
-    "<em>Columns can be reordered by dragging their header.</em>"
+    "When active, the subgroup section element will disappear and instead the ",
+    "table will be shown for all subgroups. Subgroups can still be selected ",
+    "through the dedicated column filter, which also allows to select multiple ",
+    "subgroups at once. While using the column filter is more elegant, it can ",
+    "become laggy with very large tables, hence to option to filter the table ",
+    "beforehand. Please note that this feature only works if the first column ",
+    "was recognized as holding assignments to one of the grouping variables, ",
+    "e.g. 'sample' or 'clusters', otherwise your choice here will be ignored ",
+    "and the whole table shown without pre-filtering.<br>"
   )
+}
+
+# The old help of the "Automatically format numbers" and "Highlight values with
+# colours" switches (`cerebroTableOptionsHelp()`), which ends the Info text of
+# a table page.
+vapp_result_format_info <- function() {
+  paste0(
+    "<b>Automatically format numbers</b><br>",
+    "When active, columns in the table that contain different types of numeric ",
+    "values will be formatted based on what they <u>seem</u> to be. The ",
+    "algorithm will look for integers (no decimal values), percentages, ",
+    "p-values, log-fold changes and apply different formatting schemes to each ",
+    "of them. Importantly, this process does that always work perfectly. If it ",
+    "fails and hinders working with the table, automatic formatting can be ",
+    "deactivated.<br>",
+    "<em>This feature does not work on columns that contain 'NA' values.</em><br>",
+    "<b>Highlight values with colours</b><br>",
+    "Similar to the automatic formatting option, when active, CerebroNexus will ",
+    "look for known columns in the table (those that contain grouping ",
+    "variables), try to interpret column content, and use colours and other ",
+    "stylistic elements to facilitate quick interpretation of the values. If ",
+    "you prefer the table without colours and/or the identification does not ",
+    "work properly, you can simply deactivate this feature.<br>",
+    "<em>This feature does not work on columns that contain 'NA' values.</em><br>",
+    "<br>",
+    "<em>Columns can be re-ordered by dragging their respective header.</em>"
+  )
+}
+
+# What both of those say together: the Options part of the Info text of
+# Marker genes, Enriched pathways and the tables of Extra material.
+vapp_result_options_info <- function() {
+  paste0(vapp_result_show_all_info(), vapp_result_format_info())
 }

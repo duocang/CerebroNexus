@@ -1,11 +1,15 @@
 # Extra material: the static interface (spec 7.3). The controls are written here
 # once and filled by `update*` from the server; `renderUI` makes none of them.
-# The figure is one output whose host is a `uiOutput`, so that plotly's script is
-# loaded with the first interactive figure and not with every page.
+# The layout is the old page's (vapp_result_frame.R): the name of the page, a
+# toolbar with the selectors of what to show, and a box with the switches and
+# the table or the figure. The figure is one output whose host is a `uiOutput`,
+# so that plotly's script is loaded with the first interactive figure and not
+# with every page.
 
 VAPP_EXTRA_INFO <- paste0(
-  "<p>The tables and ggplot2 figures the author of the data set put into it. ",
-  "Ask the author for details about this material.</p>"
+  "Browse tables and ggplot2 plots included with this dataset.<br>",
+  "<br>",
+  "Ask the dataset author for details about this material."
 )
 
 vapp_extra_ui <- function(id) {
@@ -14,87 +18,64 @@ vapp_extra_ui <- function(id) {
     shiny::conditionalPanel(condition, ..., ns = ns)
   }
   htmltools::tags$div(
-    class = "cnx-result cnx-extra",
-    htmltools::tags$div(
-      class = "cnx-result-head",
-      htmltools::tags$h2("Extra material"),
-      htmltools::tags$details(
-        class = "cnx-result-info",
-        htmltools::tags$summary("Info"),
-        htmltools::HTML(VAPP_EXTRA_INFO)
+    class = "cnx-result cnx-rpage cnx-extra",
+    vapp_page_heading("Extra material"),
+    vapp_toolbar(
+      htmltools::tags$p(
+        class = "cnx-result-message",
+        shiny::textOutput(ns("choose_message"))
+      ),
+      panel(
+        "output.has_extra === 'yes'",
+        htmltools::tags$div(
+          class = "cnx-rpage-choose",
+          panel(
+            "output.many_categories === 'yes'",
+            htmltools::tags$div(vapp_select(ns("category"), "Material type:"))
+          ),
+          panel(
+            "input.category === 'tables'",
+            panel(
+              "output.many_files === 'yes'",
+              htmltools::tags$div(vapp_select(ns("file"), "File:"))
+            ),
+            htmltools::tags$div(vapp_select(ns("sheet"), "Table:"))
+          ),
+          panel(
+            "input.category === 'plots'",
+            htmltools::tags$div(vapp_select(ns("plot"), "Plot:"))
+          )
+        )
       )
     ),
-    htmltools::tags$p(
-      class = "cnx-result-message",
-      shiny::textOutput(ns("message"))
-    ),
-    panel(
-      "output.has_extra === 'yes'",
-      htmltools::tags$div(
-        class = "cnx-result-choose",
+    vapp_box(
+      ns("box"),
+      "Extra material",
+      VAPP_EXTRA_INFO,
+      htmltools::tags$p(
+        class = "cnx-result-message",
+        shiny::textOutput(ns("message"))
+      ),
+      panel(
+        "output.has_extra === 'yes'",
         panel(
-          "output.many_categories === 'yes'",
-          shiny::selectInput(
-            ns("category"),
-            "Material type",
-            choices = character(),
-            selectize = FALSE
-          )
-        ),
-        panel(
-          "input.category === 'tables'",
-          panel(
-            "output.many_files === 'yes'",
-            shiny::selectInput(
-              ns("file"),
-              "File",
-              choices = character(),
-              selectize = FALSE
-            )
+          "input.category === 'tables' && output.has_table === 'yes'",
+          htmltools::tags$div(
+            class = "cnx-rpage-switches",
+            vapp_switch(ns("format"), "Automatically format numbers:", TRUE),
+            vapp_switch(ns("highlight"), "Highlight values with colours:", TRUE)
           ),
-          shiny::selectInput(
-            ns("sheet"),
-            "Table",
-            choices = character(),
-            selectize = FALSE
-          )
+          DT::DTOutput(ns("table")),
+          vapp_result_downloads(ns)
         ),
         panel(
           "input.category === 'plots'",
-          shiny::selectInput(
-            ns("plot"),
-            "Plot",
-            choices = character(),
-            selectize = FALSE
-          )
-        )
-      ),
-      panel(
-        "input.category === 'tables' && output.has_table === 'yes'",
-        htmltools::tags$div(
-          class = "cnx-result-controls",
-          shiny::checkboxInput(
-            ns("format"),
-            "Automatically format numbers",
-            TRUE
+          htmltools::tags$div(
+            class = "cnx-rpage-switches",
+            vapp_switch(ns("interactive"), "Make plot interactive:", TRUE)
           ),
-          shiny::checkboxInput(
-            ns("highlight"),
-            "Highlight values with colors",
-            TRUE
-          )
-        ),
-        DT::DTOutput(ns("table")),
-        htmltools::tags$div(
-          class = "cnx-result-downloads",
-          shiny::downloadButton(ns("csv"), "Download CSV"),
-          shiny::downloadButton(ns("xlsx"), "Download Excel")
+          shiny::uiOutput(ns("plot_host"))
         )
-      ),
-      panel(
-        "input.category === 'plots'",
-        shiny::checkboxInput(ns("interactive"), "Make plot interactive", TRUE),
-        shiny::uiOutput(ns("plot_host"))
       )
     )
   )

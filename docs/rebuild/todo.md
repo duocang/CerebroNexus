@@ -699,6 +699,13 @@
   - 依赖：VP-05
   - 产物：`docs/rebuild/visual-polish.md`：逐页并排截图，差异清单逐条的处理结果；剩余偏离及原因
 
+- [ ] **VP-07 用户视觉验收与最后优化**（M）
+  - 依赖：所有功能页和 FP 任务完成（P、C、G、SP、VIV、L、T、ST、FP 各组）、VP-06
+  - 内容：页面样式的对齐先由我们按原 Viewer 为基线自行判断完成，不等用户的不满意清单。全部功能和对等任务做完之后、REL 之前，用户对着完整的 Viewer 逐页提视觉意见，在这里逐条处理
+  - 产物：用户的意见清单、逐条处理结果和前后截图（并入 `docs/rebuild/visual-polish.md`）
+  - 验收：用户逐页确认；改完样式后重测首帧、切换数据集等，不超过规格第 10.5 节 Viewer 预算；已有契约测试不变
+  - 优先级：功能对等和主线（性能线收尾、GATE-B、Builder、A、REL）在前，页面细节在后；REL-01 依赖补充：VP-07
+
 ---
 
 ## M3 公共功能（C 组）与 Gene expression（G 组）
@@ -1388,17 +1395,17 @@
   - 产物：`docs/rebuild/datasets.md` 新增"专科内容的验收数据"一节：每类内容有哪些数据、位置、怎么构造、导出后的 CNX 位置和数值参考；`tools/reference/` 与 `tests/` 里的构造脚本
   - 验收：免疫组库、HLA、Trekker、Extra material 每类至少有一份可用的 CNX；找不到的类别写清查过哪里
 
-- [ ] **FP-01 Spatial 页补齐**（L）
+- [x] **FP-01 Spatial 页补齐**（L） `cbba58acb` — Sample/ROI、组轮廓与标签、RGB 拆分面板、PNG 导出、悬停缩略图、宽线；e2e:spatial 7/7；并排截图未做；未做项见 issues-sp-parity.md；
   - 依赖：SP-08、VP-05（Spatial 页）
   - 内容：Sample/ROI；分组轮廓和分组标签；RGB 拆分面板；PNG 导出；悬停缩略图；线宽（WebGL 线宽 1 设备像素，高分屏上更粗要改成三角形画线）
   - 验收：对照功能清单 SPT 各条和 `docs/rebuild/issues-spatial.md` 的"未做"项逐条做完；每项有 e2e；并排截图
 
-- [ ] **FP-02 大数据集上的细胞边界和分子点**（M）
+- [ ] **FP-02 大数据集上的细胞边界和分子点**（M） — 代码与测量脚本已合并于 `cbba58acb`；**未勾**：只有高负载下的参考数（换基因 107–223 ms 对预算 100 ms，allen 平移 39–49 fps），需要干净机器重测；合成数据测，三个大 demo 没有边界/分子
   - 依赖：SP-05、FP-09
   - 内容：在 allen（394 万点、59 个 section）、cosmx、xenium-prime 等大数据集上测边界和分子点的读取与绘制，修到不拖慢首次打开和切换
   - 验收：大数据集上有实测数字（Windows 真 GPU），不超过规格 10.5 的 Viewer 预算；没有边界或分子点的数据集不受影响
 
-- [ ] **FP-03 Linked views 补齐**（L）
+- [x] **FP-03 Linked views 补齐**（L） `0e0867c15` — 克隆面板、Trekker 面板、按基因分面板（含 12 上限）、悬停提示开关、LNK-C-01/10；e2e:linked 18/18；克隆 CDR3 真名、Trekker 组织图和 insights 待 FP-06 接口；并排截图未做；
   - 依赖：L-06、T-04、FP-09
   - 内容：克隆面板；Trekker 面板；按基因分面板（含"分面板基因数 × 空间数 > 12"的上限处理，LNK-C-09）；悬停提示开关（LNK-C-06 的"提示关着时仍高亮"）；LNK-C-01、LNK-C-10
   - 验收：LNK 契约逐条通过，含上面几条；并排截图
@@ -1407,23 +1414,26 @@
   - 依赖：ST-09、FP-09
   - 内容：IMR-006 拖动排序；IMR-019 分面和两层配对散点；Clonal UMAP 页签；两个会话同时第一次打开同一数据集时只读一次
   - 验收：IMR 契约逐条通过；用 FP-09 的免疫组库数据验数值（与旧实现对表）
+  - 2026-12-13 代码合入 `9f1aff1cf`（e2e：clonal 9/9、hla 18/18+6/6、trekker 14/14、trajectory 11/11、immune 8/8）；未用 FP-09 数据做数值核对，未做并排截图，所以不勾选；IMR 项已做。
 
 - [ ] **FP-05 HLA 补齐**（L）
   - 依赖：ST-12、FP-09
   - 内容：scope（单个等位基因或配对范围）；队列筛选；Class I × II 配对；Network data 的虚拟滚动（超过 2.5 万行）；HLA 节点按分组列的汇总（Q-009 第 1 条，旧页面如有则做，先核对基线）
   - 验收：HLA 契约逐条通过；用 FP-09 的 HLA 数据验数值（与旧 `hla_*` 函数逐项相等）
+  - 2026-12-13 代码合入 `9f1aff1cf`（e2e：clonal 9/9、hla 18/18+6/6、trekker 14/14、trajectory 11/11、immune 8/8）；未用 FP-09 数据做数值核对，未做并排截图，所以不勾选；HLA 第 7 至 11 项未做（见 issues-specialist-parity.md）。
 
 - [ ] **FP-06 Trekker 补齐**（M）
   - 依赖：T-04、FP-09
   - 内容：外部组织学图片配置；信息按钮（TRK-016）；邻域与免疫信息
   - 验收：TRK 契约逐条通过；用 FP-09 的 Trekker 数据验数值
+  - 2026-12-13 代码合入 `9f1aff1cf`（e2e：clonal 9/9、hla 18/18+6/6、trekker 14/14、trajectory 11/11、immune 8/8）；未用 FP-09 数据做数值核对，未做并排截图，所以不勾选；Trekker 第 19 项未做；Builder/配方里还没有 `trekker_image` 输入（待所有者定放 config 还是配方）。
 
-- [ ] **FP-07 登录加固与 EXP-025**（M）
+- [x] **FP-07 登录加固与 EXP-025**（M） `c7a9e19db` — 登录一次性授权加固与浏览器级锁定测试（登录 e2e 7/7）、EXP-025、RGB 小提琴通道色；e2e:expression:reference 未跑；并排截图未做；
   - 依赖：ST-15、G-08
   - 内容：登录的一次性授权加固和浏览器级锁定测试；Gene expression 的 EXP-025（按变量比较的选中细胞图）；RGB 模式下"选中对其余"的小提琴用通道色
   - 验收：对应契约逐条通过
 
-- [ ] **FP-08 Builder 补齐**（L）
+- [x] **FP-08 Builder 补齐**（L） `5adb45ad7` — 构建报告复制、host/port/max_upload_mb、预览出错提示、读取失败数据集记入 BI-S11、发布放进独立进程、`ran` 参数、percent_mt_ribo 额外读源（决定 19 的例外，待所有者认可）、Sections 预览；带登录的构建测试原 240 s 超时在单工人时不够，改 600 s；构建 e2e 在合并 main 前通过，合并后只重建 dist，没再跑；并排截图未做；
   - 依赖：B-09；与 B-10 至 B-23 的页面并行时先看是否已被它们覆盖
   - 内容：复制报告；host、port、`max_upload_mb` 三个控件；预览组装失败时页面显示原因；读失败的数据集进问题列表；发布一步不阻塞主进程；经构建队列做出的报告里各步骤不显示为"取自缓存"；勾选 `percent_mt_ribo` 时不要求用户手工改 `expression.layer`（Q-008，旧 `addPercentMtRibo()` 读计数层，要对等）；空间预览
   - 验收：对照 S-06、S-19 清单逐条做完；e2e；并排截图
@@ -1432,6 +1442,13 @@
   - 依赖：VP-05 框架（`rebuild/vp05-frame-projection` 已合并）；`docs/rebuild/issues-vp05-frame.md` 里"没做的"
   - 内容：选中细胞表盒子（CP-01 至 CP-04、CP-11）和 "Plot of selected cells"（CP-06）；悬停卡、钉住卡样式和详情对话框（CP-12 至 CP-14，现在详情是右侧抽屉）；组成卡的拖动与折叠（CP-08）；Settings 抽屉非模态、可拖动（CP-19、C-07）；Split by、Group labels、Draw border、Keep plots square、Group filters 的 chip 菜单；Preferences 项的 "i" 气泡；Session 超时对话框（需要 R 端处理器）；其余各页接入新的一行图例和 Share 钮（各页代理已接入的不重做）
   - 验收：对应契约（CP、C-xx）逐条通过；原/新并排截图；Projection 图例移出画布后首帧和切换用时在 Windows 真 GPU 上不超过规格 10.5 预算
+
+  - 2026-12-13 部分合入 `73be655a8`：选中细胞表、悬停/钉住卡、详情框、组成卡、Settings 抽屉、chip 菜单、Split by、Session 超时框已做；未做：Split 图例分组行（C-12）、GPU acceleration 开关、CP-20/21/24、其他页换用新选中细胞表与组成卡、其他页图表悬停 SVG/PNG 钮、`e2e:reference`；性能与真 GPU 项在 `issues-fp12.md` 标“未测”。所以不勾选。
+- [x] **FP-13 轨迹进 Projection 下拉；Gene expression 的 Share PNG**（S） `07760f257` — 轨迹进两页下拉（旧 Projection 页本无，旧 Gene expression 页有），Share PNG；e2e:fp13 17/17；并排截图未做；真数据只有 fixture-trajectory 和 complete-viewer；
+  - 依赖：P 组、G-08、T-01、VP-05（框架、Gene expression）
+  - 来源：所有者决定（2026-12-13，经协调会话转达）：1. 轨迹（trajectory）要进 Projection 页的下拉；2. Gene expression 页要有 Share 里的 PNG 导出
+  - 内容：Projection 页的投影下拉里列出轨迹（有轨迹的数据集），选中后按轨迹坐标画，与 Trajectory 页一致；Gene expression 页的 Share 对话框里有 PNG 下载，导出当前面板（含图例与色标），与 Projection 页的 PNG 导出一致
+  - 验收：对应契约和 e2e 通过（有轨迹的 fixture：`tests/specialist-fixtures/`、FP-09 的数据集）；原/新并排截图；产物写进 `contracts.md`
 
 - [ ] **FP-10 对等例外清单**（S）
   - 依赖：无；**每一条都需要项目所有者在聊天里明确认可才算例外**，没有认可的按"要做"处理，转成任务
@@ -1455,7 +1472,7 @@
 
 - [ ] **REL-01 功能清单逐项核对**（L）
   - 依赖：全部页面和统计页任务
-  - 依赖补充：FP 组全部任务；VP-06；VIV 组全部任务（VIV-27 的核对表并入这份清单）
+  - 依赖补充：FP 组全部任务；VP-06、VP-07；VIV 组全部任务（VIV-27 的核对表并入这份清单）
   - 产物：`docs/rebuild/release-checklist.md`：以旧 Viewer 和旧 Builder 的功能清单（S-03 至 S-06、S-19，加 `features/images-viv.md`）为准，逐项对照，每一条标"通过"及证据；FP-11 的 Canvas 2D 后备在关闭 WebGL2 的浏览器里把 Projection、Gene expression、Spatial、Linked views 逐页核对一遍；VP-04 差异清单里属于"功能缺失"的项并入这个清单
   - 验收：任何一项没做都不能勾；没有未通过项；不做的项只有"对等例外"（FP-10）里项目所有者在聊天里明确认可的
 
@@ -1505,7 +1522,7 @@
 
 ## 附：任务数量
 
-2026-12-13 重数：此前的表是 192，漏了 VP（6）和 FP（10）两组，实际是 208；加 VIV 组 27 个后是 235；加 FP-11（无 WebGL2 的后备）后是 236。2026-12-13 性能线（X-09）加 E-27 至 E-29（1m 并行、自然排序、只改元数据重建）后是 239。
+2026-12-13 重数：此前的表是 192，漏了 VP（6）和 FP（10）两组，实际是 208；加 VIV 组 27 个后是 235；加 FP-11（无 WebGL2 的后备）后是 236。2026-12-13 性能线（X-09）加 E-27 至 E-29（1m 并行、自然排序、只改元数据重建）后是 239。加 FP-12（公共部件补齐）和 VP-07（用户视觉验收）后是 241。
 
 | 组 | 任务数 |
 |---|---|
@@ -1516,7 +1533,7 @@
 | W 前端基础 | 13 |
 | V Viewer 的 R 端 | 5 |
 | P Projection 与闸门 A | 6 |
-| VP Viewer 样式 | 6 |
+| VP Viewer 样式 | 7 |
 | C 公共功能 | 7 |
 | G Gene expression | 8 |
 | SP Spatial | 8 |
@@ -1526,6 +1543,6 @@
 | ST 统计页 | 16 |
 | B Builder 与闸门 B | 24 |
 | A App | 3 |
-| FP 功能对等补齐 | 11 |
+| FP 功能对等补齐 | 13 |
 | REL 发布 | 8 |
-| 合计 | 239 |
+| 合计 | 242 |

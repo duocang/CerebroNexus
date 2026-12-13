@@ -394,7 +394,7 @@ describe("colouring the sections by genes (SP-04)", () => {
     await session.setSections(["000"]);
     await settle();
     expect(derive).toHaveBeenCalledTimes(1);
-    expect(derive).toHaveBeenCalledWith({ fingerprint: "cnx1-aaaa", kind: "morans_i", params: { section: "000", gene: "G002" } });
+    expect(derive).toHaveBeenCalledWith({ fingerprint: "cnx1-aaaa", kind: "morans_i", params: { section: "000", gene: "G002", only: [{ column: "sample", level: "s1" }] } });
     expect(session.moran.text.value).toBe("0.123 (2000-cell subsample)");
     expect(session.report().controls()).toMatchObject({ moran: "0.123 (2000-cell subsample)" });
     // the grid again, and the section again: the answer is kept

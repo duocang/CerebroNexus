@@ -296,8 +296,9 @@ describe("the session on the sample (6 TRB nodes, 3 edges, 3 components)", () =>
     expect(MAX_DRAWN).toBe(5000);
   });
 
-  it("has the Motif Network first, then the Network data, then the tab that holds what R serves", () => {
-    expect(TABS.map((t) => t.id)).toEqual(["Motif Network", "Network data", "Association and QC"]);
+  it("has the four tabs of the old Viewer: the Motif Network, the Network data, then the two that R serves", () => {
+    expect(TABS.map((t) => t.id)).toEqual(["Motif Network", "Network data", "HLA Associations", "Data & QC"]);
+    expect(TABS.map((t) => t.r)).toEqual([undefined, undefined, "associations", "data_qc"]);
   });
 });
 

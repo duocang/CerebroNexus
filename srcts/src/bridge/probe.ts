@@ -69,6 +69,10 @@ export interface ProbePanel {
 export interface ProbeOverlays {
   /** The rows marked in this panel because the pointer is on them in another panel (LNK-033). */
   highlight?: number[];
+  /** The group outlines drawn (SPT-016): the levels that have an outline. */
+  hulls?: number;
+  /** The group names written on the panel (SPT-017). */
+  labels?: string[];
   boundaries: {
     /** The section has outlines in its manifest. */
     available: boolean;
@@ -151,6 +155,10 @@ export interface ProbePngExport {
   height: number;
   legend: { title: string; items: Array<{ label: string; color: string; count: number; hidden: boolean }> } | null;
   note: string | null;
+  /** The names written over the points (the group names of the Spatial page). */
+  labels?: string[];
+  /** The name and the ends of the colour scale of every panel (the Gene expression page). */
+  keys?: Array<{ label: string; min: string | null; max: string | null }>;
 }
 
 /** A table file R made of the selected cells (PRJ-006): where it is, how many rows and which columns it was asked for. */

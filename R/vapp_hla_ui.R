@@ -9,16 +9,6 @@ VAPP_HLA_SUBTITLE <- paste0(
   "\u2014 not inferred restriction."
 )
 
-VAPP_HLA_INFO <- paste0(
-  "<p>The HLA typing of the samples next to the receptors of the data set. ",
-  "<b>HLA Associations</b> locks one motif (a family of CDR3s one letter ",
-  "apart) or one CDR3 and says how many carriers and non-carriers of an ",
-  "allele have it in their repertoire. <b>Data &amp; QC</b> shows where the ",
-  "typing comes from, which samples it covers and what is wrong with it.</p>",
-  "<p>An allele that goes with a motif is a candidate co-occurrence, not a ",
-  "confirmed restriction. Nothing here is a test and no p-value is given.</p>"
-)
-
 VAPP_HLA_TABS <- list(
   list(id = "associations", label = "HLA Associations"),
   list(id = "data_qc", label = "Data & QC")
@@ -222,16 +212,6 @@ vapp_hla_ui <- function(id) {
   )
   htmltools::tags$div(
     class = "cnx-result cnx-hla",
-    htmltools::tags$div(
-      class = "cnx-result-head",
-      htmltools::tags$h2("HLA & TCR motifs"),
-      htmltools::tags$details(
-        class = "cnx-result-info",
-        htmltools::tags$summary("Info"),
-        htmltools::HTML(VAPP_HLA_INFO)
-      )
-    ),
-    htmltools::tags$p(class = "cnx-hla-subtitle", VAPP_HLA_SUBTITLE),
     htmltools::tags$p(
       class = "cnx-result-message",
       shiny::textOutput(ns("message"))

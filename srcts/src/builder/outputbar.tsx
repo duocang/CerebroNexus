@@ -22,7 +22,15 @@ export interface OutputBarProps {
   onAddAccount(username: string, password: string): void;
   onRemoveAccount(username: string): void;
   onReveal(): void;
+  onCopyReport(): void;
+  /** What the last copy of the report came to, in words. */
+  copied: string | null;
 }
+
+/** What the app listens on when the recipe says nothing (the app's own default). */
+const DEFAULT_HOST = "127.0.0.1";
+/** The box takes any whole number from 1; this is only the bound the browser's number box shows. */
+const MAX_UPLOAD_MB = 1048576;
 
 const KINDS = [
   { value: "app", label: "App" },
@@ -91,7 +99,7 @@ function Accounts({ build, connected, onAdd, onRemove }: { build: BldBuild; conn
   );
 }
 
-function Result({ build, onReveal }: { build: BldBuild; onReveal(): void }): VNode | null {
+function Result({ build, copied, onReveal, onCopyReport }: { build: BldBuild; copied: string | null; onReveal(): void; onCopyReport(): void }): VNode | null {
   const r = build.result;
   if (build.phase !== "done" || r === null) return null;
   return (
@@ -115,12 +123,18 @@ function Result({ build, onReveal }: { build: BldBuild; onReveal(): void }): VNo
         <button type="button" data-action="copy-path" onClick={() => void navigator.clipboard?.writeText(r.path)}>
           Copy path
         </button>
+        <button type="button" data-action="copy-report" onClick={onCopyReport}>
+          Copy report
+        </button>
+      </p>
+      <p class="bld-hint" role="status" data-field="result.copied">
+        {copied ?? ""}
       </p>
     </section>
   );
 }
 
-export function OutputBar({ recipe, datasets, build, issues, refusals, connected, onSet, onPickFolder, onAddAccount, onRemoveAccount, onReveal }: OutputBarProps): VNode {
+export function OutputBar({ recipe, datasets, build, issues, refusals, connected, copied, onSet, onPickFolder, onAddAccount, onRemoveAccount, onReveal, onCopyReport }: OutputBarProps): VNode {
   const out = outputOf(recipe);
   const app = out.kind === "app";
   const choices = [{ value: "", label: "The first one" }, ...datasets.map((d) => ({ value: d.id, label: d.name }))];
@@ -144,6 +158,9 @@ export function OutputBar({ recipe, datasets, build, issues, refusals, connected
           <ChoiceField field="output.initial_page" label="Opens on page" value={out.initialPage ?? ""} options={pages} disabled={!connected} onCommit={(v) => onSet("initial_page", orNone(v))} />
           <TextField field="output.welcome" label="Welcome text" value={out.welcome} refusals={refusals} disabled={!connected} onCommit={(v) => onSet("welcome", orNone(v))} />
           <CheckField field="output.upload_ui" label="Visitors can upload data" checked={out.uploadUi} disabled={!connected} onCommit={(v) => onSet("upload_ui", v)} />
+          {out.uploadUi && (
+            <NumberField field="output.max_upload_mb" label="Largest upload (MB)" value={out.maxUploadMb} min={1} max={MAX_UPLOAD_MB} refusals={refusals} disabled={!connected} onCommit={(v) => onSet("max_upload_mb", v)} />
+          )}
           <CheckField field="output.login" label="Ask for a login" checked={out.login} disabled={!connected} onCommit={(v) => onSet("login", v)} />
           {out.login && (
             <>
@@ -151,6 +168,11 @@ export function OutputBar({ recipe, datasets, build, issues, refusals, connected
               <Accounts build={build} connected={connected} onAdd={onAddAccount} onRemove={onRemoveAccount} />
             </>
           )}
+          <details class="bld-connection-settings" data-field="output.connection">
+            <summary>Connection settings</summary>
+            <TextField field="output.host" label="Host" value={out.host ?? ""} placeholder={DEFAULT_HOST} refusals={refusals} disabled={!connected} onCommit={(v) => onSet("host", v.trim() === "" ? null : v.trim())} />
+            <NumberField field="output.port" label="Port" value={out.port} min={1} max={65535} placeholder="Any free port" refusals={refusals} disabled={!connected} onCommit={(v) => onSet("port", v)} />
+          </details>
         </>
       )}
       <div class="bld-output-summary" data-field="datasets" aria-label="Summary">
@@ -158,7 +180,7 @@ export function OutputBar({ recipe, datasets, build, issues, refusals, connected
           <p key={line}>{line}</p>
         ))}
       </div>
-      <Result build={build} onReveal={onReveal} />
+      <Result build={build} copied={copied} onReveal={onReveal} onCopyReport={onCopyReport} />
       <IssueList id="bld-issues-output" title="To look at" issues={issues} />
     </aside>
   );

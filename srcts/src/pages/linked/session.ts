@@ -10,7 +10,6 @@ import { randomRank } from "@cnx/derive";
 import type { Column, Columns, NumericColumn } from "@cnx/derive";
 import type { Manifest } from "@cnx/protocol";
 import type { PageReport, ProbeExport } from "@cnx/bridge";
-import { SUPERSEDED } from "@cnx/interact";
 import type { Box } from "@cnx/interact";
 import { capPanels } from "@cnx/layout";
 import type { Coloring, PanelSpec, Renderer } from "@cnx/render";
@@ -18,30 +17,23 @@ import {
   clearSelection,
   initialState,
   newPanel,
-  orbit,
-  pan3,
-  panBy,
-  removeFilter,
   setAppearance,
   setCamera,
   setColorBy,
-  setFilter,
   setHidden,
   setSelection,
-  sphereOf,
   toggleHidden,
-  zoomAt,
-  zoomAt3,
 } from "@cnx/state";
 import type { Appearance, Camera, ColorBy, Filter, Selection, SpaceRef, ViewState } from "@cnx/state";
 import { DEFAULT_TOKENS } from "@cnx/ui";
 import type { LegendItem, Tokens } from "@cnx/ui";
 import { CellCard } from "../projection/card";
 import { ColumnReader } from "../projection/columnreader";
-import { filterColumns, groupNames, initialChoice, loadGroup, loadNumeric } from "../projection/data";
+import { filterColumns, groupNames, initialChoice, loadGroup } from "../projection/data";
 import type { FilterColumn, GroupData } from "../projection/data";
 import { SelectionTable } from "../projection/table";
 import type { CompositionRow, PickerPort, RendererPort, Size, Tool } from "../projection/session";
+import { receptorsOf } from "../clonal/data";
 import { pointOf, sectionsOf } from "../spatial/data";
 import { SectionGenes } from "../spatial/genes";
 import type { Mode } from "../spatial/genes";
@@ -49,17 +41,28 @@ import { SectionImages } from "../spatial/images";
 import type { ImagePort } from "../spatial/images";
 import { arrange } from "./arrange";
 import type { Arranged, Box as PanelBox } from "./arrange";
-import { colourChoices, GENE_CHOICE, LinkedColour, RGB_CHOICE } from "./color";
+import { colourChoices, GENE_CHOICE, LinkedColour, PANELS_CHOICE, RGB_CHOICE } from "./color";
 import type { ColourChoice } from "./color";
 import { isClip } from "./range";
 import type { Clip } from "./range";
-import { homeCamera, identityRows, loadLinkedSpace, panelKey, sameSpace, spaceKey } from "./space";
-import type { LinkedSpace } from "./space";
+import { cloneName, homeCamera, identityRows, loadLinkedSpace, panelKey, samePanel, sameSpace, spaceKey } from "./space";
+import type { LinkedSpace, PanelRef } from "./space";
+import { isCloneLayout } from "./clone";
+import type { CloneLayout, ClonotypeRow } from "./clone";
+import { readClonotypes, readPanelGenes, readTypedGenes, READOUT_ROWS as ROWS, relayoutClones, selectClone } from "./clonepanel";
+import { GenePanels } from "./genepanels";
+import type { PanelScale } from "./genepanels";
+import { LinkedTrekker } from "./trekkerpanel";
+import { clickAt, box, hoverAt, lasso, leave } from "./pointer";
+import { panPixels, resetView, rotatePixels, zoom } from "./moves";
 import { activeHidden, coloringOf, derive, draw, highlightIn, usePalette } from "./paint";
+import { addFilter, changeFilter, dropFilter, keep } from "./filters";
 import { focusSelection, unfocus } from "./focus";
+import { knows, nameOf, titleOf } from "./names";
 import { linkedReport } from "./report";
 
-const HOVER_RADIUS = 8;
+/** The most clonotypes the readout of a selection lists (LNK-052). */
+export const READOUT_ROWS = ROWS;
 
 export type LinkedRenderer = RendererPort & ImagePort & Pick<Renderer, "removePanel"> & Partial<Pick<Renderer, "stats" | "device">>;
 
@@ -92,13 +95,25 @@ export class LinkedSession {
   /** Panels per row; `auto` fits as many as the width allows (LNK-004). */
   readonly columns = signal<number | "auto">("auto");
   /** The panel that is enlarged while the others are a strip of small ones (LNK-005). */
-  readonly enlarged = signal<SpaceRef | null>(null);
+  readonly enlarged = signal<PanelRef | null>(null);
   /** How far the strip of small panels is scrolled to the left, and the grid down, in pixels. */
   readonly stripLeft = signal(0);
   scrollTop = 0;
   readonly showAll = signal(false);
   /** The cell the pointer is on in one panel is marked in the others (LNK-033). */
   readonly crossHighlight = signal(true);
+  /** The card of a cell follows the pointer; off, a click still keeps one, and the cell is still marked in the other panels (LNK-C-06). */
+  readonly tooltips = signal(true);
+  /** How the cells of the clone panel are laid out (LNK-051). */
+  readonly cloneLayout = signal<CloneLayout>("stack");
+  /** "Separate panels": a panel of every chosen space for each gene (LNK-012). */
+  readonly genePanels = new GenePanels();
+  readonly trekker: LinkedTrekker;
+  /** The receptors of the data set, each can have a clone panel; and whether there are Trekker nuclei. */
+  readonly receptors: { id: string; name: string }[];
+  readonly hasTrekker: boolean;
+  /** The clonotypes the selection holds most of (LNK-052). */
+  readonly readout = signal<{ rows: ClonotypeRow[]; withClone: number } | null>(null);
   /** The cell the pointer is on, or -1. */
   readonly hovered = signal(-1);
   /** Where the selection was made: the name of a panel. */
@@ -134,6 +149,8 @@ export class LinkedSession {
   readonly loaded = new Map<string, LinkedSpace>();
   readonly groupData = new Map<string, GroupData>();
   private readonly loading = new Map<string, Promise<void>>();
+  /** The genes of gene panels that are being read, by space and gene. */
+  private readonly fetching = new Set<string>();
   /** How many spaces are being read: the workspace is not drawn while there are some (LNK-084). */
   readonly pending = signal(0);
   readonly numbers = new Map<string, NumericColumn>();
@@ -153,7 +170,7 @@ export class LinkedSession {
   cardSpace: LinkedSpace | null = null;
   readonly marks = new Map<string, { row: number; layer: NonNullable<PanelSpec["overlay"]> }>();
   /** The panel the pointer is in; its own cell is not marked in it. */
-  panelUnderPointer: SpaceRef | null = null;
+  panelUnderPointer: PanelRef | null = null;
   private readonly firstExpr: string;
 
   constructor(
@@ -165,6 +182,9 @@ export class LinkedSession {
   ) {
     this.projections = manifest.projections.map((p) => ({ id: p.id, name: p.name, dims: p.dims }));
     this.sections = sectionsOf(manifest).map((s) => ({ id: s.id, name: s.name, n: s.n, images: s.images.map((i) => ({ id: i.id, label: i.label })) }));
+    this.receptors = receptorsOf(manifest).map((r) => ({ id: r.id, name: cloneName(r.receptor) }));
+    this.hasTrekker = manifest.trekker !== null && manifest.trekker !== undefined;
+    this.trekker = new LinkedTrekker(dataset, manifest);
     this.choices = colourChoices(manifest);
     this.filterable = filterColumns(manifest);
     this.n = manifest.n_cells;
@@ -205,7 +225,7 @@ export class LinkedSession {
     return this.dataset.fingerprint;
   }
 
-  private fail(e: unknown): void {
+  fail(e: unknown): void {
     if (this.disposed || this.dataset.closed) return;
     this.status.value = "error";
     this.error.value = e instanceof Error ? e.message : String(e);
@@ -231,9 +251,17 @@ export class LinkedSession {
     return this.loaded.get(spaceKey(this.dataset.fingerprint, { kind: "section", id }))?.data;
   }
 
-  /** The name of a space as the panel is titled. */
+  /** The name of a space as the panel is titled, and of a panel; `names.ts`. */
   nameOf(ref: SpaceRef): string {
-    return ref.kind === "projection" ? (this.projections.find((p) => p.id === ref.id)?.name ?? ref.id) : (this.sections.find((s) => s.id === ref.id)?.name ?? ref.id);
+    return nameOf(this, ref);
+  }
+
+  titleOf(ref: PanelRef): string {
+    return titleOf(this, ref);
+  }
+
+  knows(r: SpaceRef): boolean {
+    return knows(this, r);
   }
 
   /** The projection and section a data set opens on: the author's projection and the first section, in the colour the author chose. */
@@ -269,25 +297,38 @@ export class LinkedSession {
 
   // ---- which panels, how laid out (LNK-001, LNK-002, LNK-004 to LNK-006) ----
 
-  private hasGpu(): boolean {
+  /** Whether the browser has graphics hardware; without it only two panels are drawn unless the reader asks for all. */
+  hasGpu(): boolean {
     return !(this.renderer.device?.software ?? false);
   }
 
+  /** The panels of the spaces that were chosen, with a panel for each gene where the genes have their own (LNK-012). */
+  allPanels(): PanelRef[] {
+    return this.genePanels.expand(this.state.value.panels.map((p) => p.space));
+  }
+
   /** The panels that are drawn: all that were chosen, less the ones left out for want of hardware. */
-  shownPanels(): SpaceRef[] {
-    const cap = capPanels(this.state.value.panels.length, this.hasGpu(), this.showAll.value);
-    return this.state.value.panels.slice(0, cap.shown).map((p) => p.space);
+  shownPanels(): PanelRef[] {
+    const all = this.allPanels();
+    return all.slice(0, capPanels(all.length, this.hasGpu(), this.showAll.value).shown);
+  }
+
+  /** What is said of the panels that are left out: the genes that did not fit, and the panels a browser without graphics hardware does not draw. */
+  updateNotice(): void {
+    // a browser without graphics hardware is told at the top of the page, as the old Viewer does (`capNote`)
+    const cap = this.hasGpu() ? capPanels(this.allPanels().length, true, this.showAll.value).notice : null;
+    this.notice.value = [this.genePanels.notice.value, cap].filter((x): x is string => x !== null).join(" ") || null;
   }
 
   arranged(): Arranged {
     const refs = this.shownPanels();
     const e = this.enlarged.value;
-    const at = e === null ? -1 : refs.findIndex((r) => sameSpace(r, e));
+    const at = e === null ? -1 : refs.findIndex((r) => samePanel(r, e));
     return arrange({ count: refs.length, columns: this.columns.value, enlarged: at < 0 ? null : at, size: this.size, scrollTop: this.scrollTop, stripLeft: this.stripLeft.value });
   }
 
   /** The panel at a canvas pixel: the space, the pixel inside the panel and its size. */
-  panelAt(x: number, y: number): { ref: SpaceRef; x: number; y: number; size: Size; thumb: boolean } | null {
+  panelAt(x: number, y: number): { ref: PanelRef; x: number; y: number; size: Size; thumb: boolean } | null {
     const refs = this.shownPanels();
     for (const b of this.arranged().boxes) {
       const ref = refs[b.index];
@@ -298,15 +339,14 @@ export class LinkedSession {
     return null;
   }
 
-  private boxOf(ref: SpaceRef): PanelBox | undefined {
-    const k = this.shownPanels().findIndex((r) => sameSpace(r, ref));
+  boxOf(ref: PanelRef): PanelBox | undefined {
+    const k = this.shownPanels().findIndex((r) => samePanel(r, ref));
     return k < 0 ? undefined : this.arranged().boxes[k];
   }
 
   /** Chooses the spaces that have a panel; the cameras of those that stay are kept (LNK-001, LNK-002). */
   async setPanels(refs: readonly SpaceRef[]): Promise<void> {
-    const known = (r: SpaceRef): boolean => (r.kind === "projection" ? this.projections.some((p) => p.id === r.id) : this.sections.some((s) => s.id === r.id));
-    const next = refs.filter((r, i) => known(r) && refs.findIndex((o) => sameSpace(o, r)) === i);
+    const next = refs.filter((r, i) => this.knows(r) && refs.findIndex((o) => sameSpace(o, r)) === i);
     if (next.length === 0) return;
     const old = this.state.value;
     const color = old.panels[0]?.colorBy ?? ({ kind: "none" } as const);
@@ -321,7 +361,8 @@ export class LinkedSession {
     const e = this.enlarged.value;
     if (e !== null && !next.some((r) => sameSpace(r, e))) this.enlarged.value = null;
     this.scrollTop = 0;
-    this.notice.value = capPanels(next.length, this.hasGpu(), this.showAll.value).notice;
+    if (this.genePanels.on.value) this.genePanels.refit(next.length);
+    this.updateNotice();
     this.load();
     this.push();
   }
@@ -334,8 +375,8 @@ export class LinkedSession {
   }
 
   /** Enlarges a panel, or goes back to the overview with `null` (LNK-005). The selection is not touched. */
-  enlarge(ref: SpaceRef | null): void {
-    this.enlarged.value = ref !== null && this.state.value.panels.length >= 2 ? ref : null;
+  enlarge(ref: PanelRef | null): void {
+    this.enlarged.value = ref !== null && this.shownPanels().length >= 2 ? ref : null;
     this.stripLeft.value = 0;
     this.load();
     this.push();
@@ -350,9 +391,15 @@ export class LinkedSession {
 
   setShowAll(on: boolean): void {
     this.showAll.value = on;
-    this.notice.value = capPanels(this.state.value.panels.length, this.hasGpu(), on).notice;
+    this.updateNotice();
     this.load();
     this.push();
+  }
+
+  /** Whether the card of a cell follows the pointer (the "Cell tooltips" preference). */
+  setTooltips(on: boolean): void {
+    this.tooltips.value = on;
+    if (!on) this.card.leave();
   }
 
   setCrossHighlight(on: boolean): void {
@@ -385,15 +432,15 @@ export class LinkedSession {
       if (this.loaded.has(key) || this.loading.has(key)) continue;
       this.loading.set(
         key,
-        loadLinkedSpace(this.dataset, this.manifest, ref, () => (this.ident ??= identityRows(this.n)), this.rank).then(
+        loadLinkedSpace(this.dataset, this.manifest, ref, () => (this.ident ??= identityRows(this.n)), this.rank, this.cloneLayout.value).then(
           (sp) => {
             this.loading.delete(key);
             this.pending.value = this.loading.size;
             if (this.disposed || this.dataset.closed) return;
             this.loaded.set(key, sp);
-            this.renderer.addSpace(key, { xy: sp.data.xy, rank: sp.data.rank, bounds: sp.data.bounds, yDown: !sp.identity, ...(sp.z === null ? {} : { z: sp.z }) });
-            this.picker?.setSpace({ id: key, xy: sp.data.xy, z: sp.z, rows: sp.identity ? null : sp.data.rows, total: this.n, bounds: sp.data.bounds, yDown: !sp.identity });
+            this.register(sp);
             this.startView(sp);
+            if (sp.ref.kind === "trekker") void this.trekker.ensure().then(() => this.push(), (e: unknown) => this.fail(e));
             this.push();
           },
           (e: unknown) => {
@@ -406,7 +453,31 @@ export class LinkedSession {
       this.pending.value = this.loading.size;
     }
     this.genes.readInView();
+    readPanelGenes(this, this.fetching);
     this.loadRanges();
+  }
+
+  /** Gives the renderer and the picker the points of a space. */
+  register(sp: LinkedSpace): void {
+    this.renderer.addSpace(sp.key, { xy: sp.data.xy, rank: sp.data.rank, bounds: sp.data.bounds, yDown: sp.yDown, ...(sp.z === null ? {} : { z: sp.z }) });
+    this.picker?.setSpace({ id: sp.key, xy: sp.data.xy, z: sp.z, rows: sp.identity ? null : sp.data.rows, total: this.n, bounds: sp.data.bounds, yDown: sp.yDown });
+  }
+
+  /** Lays the clone panels out again (LNK-051), as `clonepanel.ts` does. */
+  setCloneLayout(mode: CloneLayout): void {
+    if (!isCloneLayout(mode) || mode === this.cloneLayout.value) return;
+    this.cloneLayout.value = mode;
+    relayoutClones(this, mode);
+    this.push();
+  }
+
+  /** Selects the cells of one clone, in every panel (LNK-053). */
+  selectClone(clone: number): void {
+    selectClone(this, clone);
+  }
+
+  readClonotypes(effective: Selection | null): void {
+    readClonotypes(this, effective);
   }
 
   /** A space that arrived starts at its full view, unless its camera was set already (a restored view). */
@@ -466,20 +537,40 @@ export class LinkedSession {
   /** The choice of the colour menu. */
   async setChoice(value: string): Promise<void> {
     if (value === GENE_CHOICE) return this.setMode("gene");
+    if (value === PANELS_CHOICE) return this.setMode("gene", true);
     if (value === RGB_CHOICE) return this.setMode("rgb");
     if (!this.choices.some((c) => c.value === value && c.disabled !== true)) return;
     this.lastColumn = value;
     this.genes.mode.value = "groups";
+    this.genePanels.on.value = false;
     this.applyColor();
+    this.updateNotice();
     await this.refresh();
   }
 
-  async setMode(mode: Mode): Promise<void> {
-    if (mode === this.genes.mode.value) return;
+  /** The way genes colour the panels: one gene (or the mean of some), a panel for each gene, or three genes as red, green and blue. */
+  async setMode(mode: Mode, panels = false): Promise<void> {
+    const separate = panels && mode === "gene";
+    if (mode === this.genes.mode.value && separate === this.genePanels.on.value) return;
     this.genes.mode.value = mode;
+    this.genePanels.on.value = separate;
+    if (separate) this.genePanels.set(this.genes.gene.value === null ? [] : [this.genes.gene.value], this.state.value.panels.length);
     this.applyColor();
+    this.updateNotice();
     if (mode === "groups") await this.refresh();
     else this.recolor();
+  }
+
+  /** The genes of "Separate panels", by name as typed; one that is not in the data set is told in `genes.missing` and left out. */
+  setPanelGenes(texts: readonly string[]): void {
+    readTypedGenes(this, texts);
+    this.updateNotice();
+    this.recolor();
+  }
+
+  setPanelScale(scale: PanelScale): void {
+    this.genePanels.scale.value = scale;
+    this.push();
   }
 
   private recolor(): void {
@@ -538,36 +629,19 @@ export class LinkedSession {
   }
 
   async addFilter(column: string): Promise<void> {
-    const info = this.filterable.find((c) => c.name === column);
-    if (info === undefined || this.state.value.filters.some((f) => f.column === column)) return;
-    const filter: Filter = info.kind === "categorical" ? { kind: "categorical", column, levels: info.levels.map((_, i) => i) } : { kind: "numeric", column, min: null, max: null };
-    await this.keep(filter);
+    await addFilter(this, column);
   }
 
   async changeFilter(filter: Filter): Promise<void> {
-    if (!this.state.value.filters.some((f) => f.column === filter.column)) return;
-    await this.keep(filter);
+    await changeFilter(this, filter);
   }
 
   removeFilterOn(column: string): void {
-    this.state.value = removeFilter(this.state.value, column);
-    this.push();
+    dropFilter(this, column);
   }
 
-  /** Reads the column a filter is on, and then puts the filter in force, so that it is never in force before its values are here. */
   async keep(filter: Filter): Promise<void> {
-    const column = filter.column;
-    if (filter.kind === "categorical" && !this.groupData.has(column)) {
-      const loaded = await loadGroup(this.dataset, this.manifest, column, this.state.value.palette[column]);
-      if (this.disposed || this.dataset.closed) return;
-      this.groupData.set(column, loaded);
-    } else if (filter.kind === "numeric" && !this.numbers.has(column)) {
-      const loaded = await loadNumeric(this.dataset, this.manifest, column);
-      if (this.disposed || this.dataset.closed) return;
-      this.numbers.set(column, loaded);
-    }
-    this.state.value = setFilter(this.state.value, filter);
-    this.push();
+    await keep(this, filter);
   }
 
   usePalette(palette: Readonly<Record<string, readonly string[]>>): void {
@@ -585,9 +659,9 @@ export class LinkedSession {
     this.images.dispose();
   }
 
-  // ---- moving and zooming, by the panel under the pointer (LNK-044, PRJ-131) ----
+  // ---- moving and zooming, by the panel under the pointer (LNK-044, PRJ-131); `moves.ts` ----
 
-  private cameraOf(ref: SpaceRef): Camera | undefined {
+  cameraOf(ref: SpaceRef): Camera | undefined {
     return this.state.value.panels[this.index(ref)]?.camera;
   }
 
@@ -600,45 +674,25 @@ export class LinkedSession {
     if (this.status.value === "ready") draw(this);
   }
 
-  private move(ref: SpaceRef, camera: Camera): void {
-    const i = this.index(ref);
-    if (i < 0) return;
-    this.state.value = setCamera(this.state.value, i, camera);
-    this.redraw();
-  }
-
-  sizeOf(ref: SpaceRef): Size {
+  sizeOf(ref: PanelRef): Size {
     const r = this.boxOf(ref)?.rect;
     return r === undefined ? this.size : { width: r.width, height: r.height };
   }
 
   panPixels(ref: SpaceRef, dx: number, dy: number): void {
-    const cam = this.cameraOf(ref);
-    const sp = this.spaceOf(ref);
-    if (cam === undefined || sp === undefined) return;
-    if (cam.kind === "2d") this.move(ref, panBy(cam, sp.data.bounds, this.sizeOf(ref), !sp.identity, dx, dy));
-    else if (sp.z !== null) this.move(ref, pan3(cam, sphereOf(sp.data.xy, sp.z), this.sizeOf(ref), dx, dy));
+    panPixels(this, ref, dx, dy);
   }
 
   rotatePixels(ref: SpaceRef, dx: number, dy: number): void {
-    const cam = this.cameraOf(ref);
-    if (cam !== undefined && cam.kind === "3d") this.move(ref, orbit(cam, dx, dy));
+    rotatePixels(this, ref, dx, dy);
   }
 
   zoom(ref: SpaceRef, factor: number, px?: number, py?: number): void {
-    const cam = this.cameraOf(ref);
-    const sp = this.spaceOf(ref);
-    if (cam === undefined || sp === undefined) return;
-    const size = this.sizeOf(ref);
-    const x = px ?? size.width / 2;
-    const y = py ?? size.height / 2;
-    if (cam.kind === "2d") this.move(ref, zoomAt(cam, sp.data.bounds, size, !sp.identity, x, y, factor));
-    else if (sp.z !== null) this.move(ref, zoomAt3(cam, sphereOf(sp.data.xy, sp.z), size, x, y, factor));
+    zoom(this, ref, factor, px, py);
   }
 
   resetView(ref: SpaceRef): void {
-    const sp = this.spaceOf(ref);
-    if (sp !== undefined) this.move(ref, homeCamera(sp));
+    resetView(this, ref);
   }
 
   /** Zooms every flat panel to the cells selected in it; again, back to what the cameras were; clearing the selection also goes back (LNK-044). */
@@ -646,84 +700,35 @@ export class LinkedSession {
     focusSelection(this);
   }
 
-  // ---- the selection: cells, not panel coordinates (LNK-041, SPT-C-02) ----
+  // ---- the selection: cells, not panel coordinates (LNK-041, SPT-C-02); `pointer.ts` ----
 
-  private take(result: Selection, ref: SpaceRef): void {
+  take(result: Selection, ref: SpaceRef): void {
     if (this.beforeFocus !== null) unfocus(this);
     this.source.value = this.nameOf(ref);
     this.state.value = setSelection(this.state.value, { n: result.n, words: result.words });
     this.push();
   }
 
-  /** Where a pick can be made: the panel is big, flat, and its coordinates are here (CT-06); `null` when it cannot. */
-  private pickContext(ref: SpaceRef): { picker: PickerPort; key: string; view: { camera: Camera; size: Size } } | null {
-    const cam = this.cameraOf(ref);
-    const box = this.boxOf(ref);
-    const sp = this.spaceOf(ref);
-    if (this.picker === null || cam === undefined || cam.kind !== "2d" || box === undefined || box.thumb || sp === undefined || this.status.value !== "ready") return null;
-    return { picker: this.picker, key: sp.key, view: { camera: cam, size: { width: box.rect.width, height: box.rect.height } } };
+  lasso(ref: SpaceRef, polygon: Float32Array): Promise<void> {
+    return lasso(this, ref, polygon);
   }
 
-  async lasso(ref: SpaceRef, polygon: Float32Array): Promise<void> {
-    const at = this.pickContext(ref);
-    if (at !== null) this.take(await at.picker.lasso(at.key, at.view, polygon), ref);
-  }
-
-  async box(ref: SpaceRef, box: Box): Promise<void> {
-    const at = this.pickContext(ref);
-    if (at !== null) this.take(await at.picker.box(at.key, at.view, box), ref);
-  }
-
-  private async cellAt(ref: SpaceRef, x: number, y: number): Promise<number> {
-    const at = this.pickContext(ref);
-    if (at === null || at.picker.hover === undefined) return -1;
-    const row = await at.picker.hover(at.key, at.view, x, y, HOVER_RADIUS);
-    return row === SUPERSEDED ? Number.NaN : row;
+  box(ref: SpaceRef, rect: Box): Promise<void> {
+    return box(this, ref, rect);
   }
 
   /** The pointer moved over the canvas: the card of the cell under it, and the cell marked in the other panels (LNK-033). */
-  async hoverAt(x: number, y: number): Promise<void> {
-    const p = this.panelAt(x, y);
-    if (p === null || p.thumb) return;
-    this.cardSpace = this.spaceOf(p.ref) ?? null;
-    const row = await this.cellAt(p.ref, p.x, p.y);
-    if (Number.isNaN(row)) return;
-    const b = this.boxOf(p.ref);
-    this.panelUnderPointer = p.ref;
-    if (this.crossHighlight.value && this.hovered.value !== row) {
-      this.hovered.value = row;
-      this.redraw();
-    }
-    if (b !== undefined) await this.card.hover(row, b.rect.x + p.x, b.rect.y + p.y);
+  hoverAt(x: number, y: number): Promise<void> {
+    return hoverAt(this, x, y);
   }
 
   leave(): void {
-    this.card.leave();
-    this.panelUnderPointer = null;
-    if (this.hovered.value !== -1) {
-      this.hovered.value = -1;
-      this.redraw();
-    }
+    leave(this);
   }
 
   /** A click on a small panel enlarges it; on a cell it selects the cell and keeps its card; on nothing it closes the card. */
-  async clickAt(x: number, y: number): Promise<void> {
-    const p = this.panelAt(x, y);
-    if (p === null) return;
-    if (p.thumb) return this.enlarge(p.ref);
-    this.focus.value = p.ref.kind === "section" ? p.ref.id : this.focus.value;
-    this.cardSpace = this.spaceOf(p.ref) ?? null;
-    const row = await this.cellAt(p.ref, p.x, p.y);
-    if (Number.isNaN(row)) return;
-    if (row < 0) {
-      this.card.close();
-      return;
-    }
-    const words = new Uint32Array(Math.ceil(this.n / 32));
-    words[row >>> 5] = (1 << (row & 31)) >>> 0;
-    this.take({ n: this.n, words }, p.ref);
-    const b = this.boxOf(p.ref);
-    if (b !== undefined) await this.card.pin(row, b.rect.x + p.x, b.rect.y + p.y);
+  clickAt(x: number, y: number): Promise<void> {
+    return clickAt(this, x, y);
   }
 
   clearSelection(): void {
@@ -784,7 +789,7 @@ export class LinkedSession {
   }
 
   /** The cell the pointer is on in a panel is marked in the others: its row if this panel has a point for it. */
-  highlightIn(ref: SpaceRef): number[] {
+  highlightIn(ref: PanelRef): number[] {
     return highlightIn(this, ref);
   }
 

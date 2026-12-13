@@ -44,7 +44,11 @@ test_that("the file is called marker_genes_by_<method>_<grouping> (MRK-006)", {
 
 test_that("the Info text says where the markers come from and explains the options (MRK-009)", {
   info <- vapp_markers_source()$info
-  expect_match(info, "Marker genes found for each group")
+  expect_match(
+    info,
+    "Shown here are the marker genes identified for each group"
+  )
+  expect_match(info, "FindAllMarkers", fixed = TRUE)
   expect_match(info, "Show results for all subgroups")
   expect_match(info, "Automatically format numbers")
 })

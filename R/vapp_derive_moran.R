@@ -11,8 +11,47 @@ VAPP_MORAN_MAX_CELLS <- 2000L
 VAPP_MORAN_K <- 6L
 VAPP_MORAN_SEED <- 42L
 
+# The cells the statistic is worked out on may be only those of some levels of
+# metadata columns (a sample, a ROI, a split level of the panel in view): `only`
+# is a list of `column`/`level` pairs, each a categorical column of the data set
+# and a level it has. Sorted by column, so that equal requests are equal.
+vapp_moran_only <- function(only, dataset) {
+  if (is.null(only) || length(only) == 0L) {
+    return(NULL)
+  }
+  if (is.data.frame(only)) {
+    only <- lapply(seq_len(nrow(only)), function(i) as.list(only[i, ]))
+  }
+  categorical <- dataset$meta_names("categorical")
+  pairs <- lapply(only, function(p) {
+    column <- p$column
+    level <- p$level
+    ok <- is.list(p) &&
+      is.character(column) &&
+      length(column) == 1L &&
+      !is.na(column) &&
+      is.character(level) &&
+      length(level) == 1L &&
+      !is.na(level)
+    if (!ok || !column %in% categorical) {
+      vapp_derive_error(
+        "`only` must be pairs of a categorical column and one of its levels",
+        "vapp_derive_bad_params"
+      )
+    }
+    if (!level %in% levels(dataset$meta(column, rows = 0L))) {
+      vapp_derive_error(
+        sprintf("the column %s has no level %s", column, level),
+        "vapp_derive_bad_params"
+      )
+    }
+    list(column = column, level = level)
+  })
+  pairs[order(vapply(pairs, function(p) p$column, ""))]
+}
+
 # `params` in the form that makes equal requests equal: the section by its id,
-# the gene named.
+# the gene named, and the restriction when there is one.
 vapp_moran_canonical <- function(params, dataset) {
   sections <- dataset$manifest$spatial$sections
   gene <- params$gene
@@ -43,7 +82,22 @@ vapp_moran_canonical <- function(params, dataset) {
       "vapp_derive_bad_params"
     )
   }
-  list(gene = gene, section = section$id, name = section$name)
+  out <- list(gene = gene, section = section$id, name = section$name)
+  only <- vapp_moran_only(params$only, dataset)
+  if (!is.null(only)) {
+    out$only <- only
+  }
+  out
+}
+
+# The positions in the section's cells that the restriction keeps: all of them
+# without one.
+vapp_moran_keep <- function(dataset, canonical, rows) {
+  keep <- rep(TRUE, length(rows))
+  for (p in canonical$only) {
+    keep <- keep & as.character(dataset$meta(p$column, rows = rows)) == p$level
+  }
+  which(keep)
 }
 
 # The cells the statistic is worked out on: all, or a sample in the section's
@@ -205,7 +259,8 @@ vapp_moran_work <- function(dataset, canonical) {
     form = "dense",
     expr = section$expr_id
   )[1L, ]
-  use <- vapp_moran_sample(length(section$rows))
+  kept <- vapp_moran_keep(dataset, canonical, section$rows)
+  use <- kept[vapp_moran_sample(length(kept))]
   value <- vapp_morans_i(
     section$xy[use, 1L],
     section$xy[use, 2L],
@@ -214,7 +269,7 @@ vapp_moran_work <- function(dataset, canonical) {
   list(
     value = if (is.na(value)) NULL else value,
     n = length(use),
-    of = length(section$rows)
+    of = length(kept)
   )
 }
 

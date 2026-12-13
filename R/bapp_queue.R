@@ -85,6 +85,10 @@ bapp_ws_close <- function(ws) {
   for (pick in ws$picks) {
     bapp_pick_kill(pick)
   }
+  publish <- ws$build_job$publish
+  if (!is.null(publish)) {
+    tryCatch(mirai::stop_mirai(publish), error = function(e) NULL)
+  }
   bapp_app_stop(ws)
   invisible(NULL)
 }
@@ -276,6 +280,21 @@ bapp_ws_note_ended <- function(ws, tasks) {
   invisible(NULL)
 }
 
+# The steps this queue computed (a task that was not in the cache when it was
+# asked for, and is done). The build tells the report about them, so a step
+# that was run for this build is not reported as taken from the cache.
+bapp_ws_note_ran <- function(ws, tasks) {
+  # a step the queue runs again (it is not done any more) counts anew
+  for (key in tasks$key[tasks$state != "done"]) {
+    ws$spent[[key]] <- NULL
+  }
+  fresh <- tasks$key[tasks$state == "done" & !tasks$reused]
+  for (key in setdiff(fresh, names(ws$spent))) {
+    ws$ran[[key]] <- TRUE
+  }
+  invisible(NULL)
+}
+
 # The steps of a plan as a table: key, id, step, data set.
 bapp_plan_nodes <- function(plan) {
   nodes <- plan$nodes
@@ -418,6 +437,7 @@ bapp_ws_tick <- function(ws) {
   }
   tasks <- eng_jobs_poll(jobs)
   bapp_ws_note_ended(ws, tasks)
+  bapp_ws_note_ran(ws, tasks)
   changed <- !identical(bapp_task_signature(tasks), ws$signature)
   if (changed) {
     bapp_ws_note_read(ws)

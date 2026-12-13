@@ -44,8 +44,9 @@ export class Dataset {
     return this.controller.signal;
   }
 
-  /** The address of a resource. */
+  /** The address of a resource; a path that is already a whole address (a derived value's) stays as it is. */
   url(res: { path: string }): string {
+    if (/^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(res.path) || res.path.startsWith("/")) return res.path;
     return `${this.entry.base_url}/${res.path}`;
   }
 

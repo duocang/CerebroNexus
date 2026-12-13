@@ -10,6 +10,7 @@ import type { DatasetEntry } from "@cnx/protocol";
 import type { Store } from "@cnx/store";
 import { linkPayload, parseLocation, locationSearch } from "./pages";
 import { installInfoHook } from "./infohook";
+import { IdleGuard } from "./idle";
 import { ShellView } from "./shell";
 import type { PageComponent } from "./shell";
 import { createShell } from "./state";
@@ -28,6 +29,8 @@ export interface Boot {
   logo?: string;
   /** Without a login the list is already in the page; with one it comes by `cnx_datasets`. */
   datasets?: DatasetEntry[] | null;
+  /** Seconds of no use after which the session ends (the server's 600); none, no end. */
+  idle_seconds?: number;
 }
 
 export interface Started {
@@ -129,7 +132,13 @@ export function startViewer({ doc, boot, store, port, components = {}, log = new
       uploadSlot={upload ? slot : null}
     />
   );
-  render(view, root);
+  render(
+    <>
+      {view}
+      {typeof boot.idle_seconds === "number" && boot.idle_seconds > 0 && doc.defaultView !== null && <IdleGuard seconds={boot.idle_seconds} bridge={bridge} doc={doc} />}
+    </>,
+    root,
+  );
   // the cover the page was sent with has done its work
   doc.getElementById("cnx-startup")?.remove();
   return {

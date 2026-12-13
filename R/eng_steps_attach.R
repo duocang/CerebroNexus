@@ -250,7 +250,7 @@ eng_attach_immune <- function(w, entries, cells) {
   samples
 }
 
-eng_attach_hla <- function(w, entries, repertoire) {
+eng_attach_hla <- function(w, entries, repertoire, declared = NULL, ds = NULL) {
   if (!length(entries)) {
     return(invisible(NULL))
   }
@@ -276,7 +276,10 @@ eng_attach_hla <- function(w, entries, repertoire) {
     error = function(e) eng_bad_attachment(path, conditionMessage(e))
   )
   if (length(repertoire)) {
-    w$add_hla(repertoire, typing = typing)
+    args <- eng_hla_declared(declared, function() {
+      ds$meta_table(declared$lineage_column)
+    })
+    do.call(w$add_hla, c(list(repertoire, typing = typing), args))
   } else {
     w$add_table("hla_typing", NULL, typing)
   }
@@ -332,7 +335,7 @@ eng_run_attach <- function(ctx) {
   markers <- eng_attach_markers(w, dataset$analyses$markers, ds, notes)
   notes <- markers$notes
   repertoire <- eng_attach_immune(w, attachments$immune, ds$cell_names())
-  eng_attach_hla(w, attachments$hla, repertoire)
+  eng_attach_hla(w, attachments$hla, repertoire, dataset$content$hla, ds)
   images <- eng_attach_images(attachments$images)
   w$finalize()
   ok <- TRUE

@@ -4,7 +4,8 @@
 // numbers.
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { Bridge } from "@cnx/bridge";
 import { Catalog } from "@cnx/dataset";
 import { createPicker } from "@cnx/interact";
 import { rampColor } from "@cnx/render";
@@ -14,8 +15,10 @@ import type { Store } from "@cnx/store";
 import { DEFAULT_TOKENS } from "@cnx/ui";
 import { fadedCat, fadedValues, leastConfident, MARKERS, metaChoices, rangeOf, suggestedGenes, CLUSTER, GENE, META, TYPE } from "../src/pages/trekker/colouring";
 import { boundsOf, laidInto, placement } from "../src/pages/trekker/data";
+import { externalImage, parseExternal } from "../src/pages/trekker/external";
+import { CloneIndex, neighbourhood, NICHE } from "../src/pages/trekker/neighbours";
 import { moranRows, positionRows, provenanceRows, rangeNote, salvageNote, statCards } from "../src/pages/trekker/insights";
-import { TrekkerSession, TRANSITION_LABEL, VIEWS } from "../src/pages/trekker/session";
+import { TrekkerSession, TRANSITION_LABEL, TRANSITION_SLIDER, VIEWS } from "../src/pages/trekker/session";
 import type { ScatterRenderer } from "../src/pages/scatter/session";
 import type { ImagePort } from "../src/pages/spatial/images";
 import { pickWorkerFactory } from "./helpers/pick-harness";
@@ -177,7 +180,7 @@ interface Spy {
   mixes: number[];
 }
 
-async function opened(tweak?: (m: { trekker: Record<string, unknown> | null }) => void): Promise<{ session: TrekkerSession; spy: Spy; ds: Awaited<ReturnType<Catalog["select"]>> }> {
+async function opened(tweak?: (m: { trekker: Record<string, unknown> | null }) => void, bridge: Pick<Bridge, "derive"> | null = null): Promise<{ session: TrekkerSession; spy: Spy; ds: Awaited<ReturnType<Catalog["select"]>> }> {
   const catalog = new Catalog(store);
   catalog.setEntries([{ key: "k", label: "k", fingerprint: "cnx1-bbbb", base_url: `${fixtures.url}/fixture-trekker.cnx` }]);
   const ds = catalog.select("k");
@@ -204,7 +207,7 @@ async function opened(tweak?: (m: { trekker: Record<string, unknown> | null }) =
   // the data set's own manifest is shared; a test that changes it changes its own copy
   const manifest = structuredClone(await ds.manifest());
   if (tweak !== undefined) tweak(manifest as unknown as { trekker: Record<string, unknown> | null });
-  const session = new TrekkerSession(ds, manifest, port, picker, DEFAULT_TOKENS);
+  const session = new TrekkerSession(ds, manifest, port, picker, DEFAULT_TOKENS, bridge);
   session.resize({ width: 800, height: 400 });
   await session.open();
   return { session, spy, ds };
@@ -256,8 +259,9 @@ describe("the page and its two places (TRK-001 to TRK-003, TRK-006, TRK-017)", (
   });
 
   it("offers four views and names the transition's panel", () => {
-    expect(VIEWS.map((v) => v.label)).toEqual(["Side by side", "Spatial", "UMAP", "Transition"]);
+    expect(VIEWS.map((v) => v.label)).toEqual(["Side by side", "Spatial only", "UMAP only", "Transition"]);
     expect(TRANSITION_LABEL).toBe("UMAP → Spatial");
+    expect(TRANSITION_SLIDER).toBe("Transition (UMAP → Spatial)");
   });
 
   it("shows one panel for the spatial view, one for the UMAP view and the transition's for the transition", async () => {
@@ -501,5 +505,124 @@ describe("the QC and Moran tabs from the data set (TRK-014, TRK-015)", () => {
     const { session: s } = await opened();
     await s.setGene(moranRows(s.info.value)[0]?.gene ?? null);
     expect(s.report().panels()[0]?.colorBy).toEqual({ kind: "gene", genes: [(ref.moran[0] as { gene: string }).gene] });
+  });
+});
+
+describe("the picture the app gives instead of the data set's own (TRK-010, FP-06)", () => {
+  const answer = { image: true, url: "/cnx-data/derived/fp/trekker-0123456789abcdef.png", width: 600, height: 400, label: "H&E" };
+  const asks: Array<{ kind: string; fingerprint: string }> = [];
+  const bridge = (res: Record<string, unknown> | Error): Pick<Bridge, "derive"> => ({
+    derive: (r) => {
+      asks.push({ kind: r.kind, fingerprint: r.fingerprint });
+      return res instanceof Error ? Promise.reject(res) : Promise.resolve(res);
+    },
+  });
+
+  it("reads R's answer: a size and an address, a name, and bounds only when they are sound", () => {
+    expect(parseExternal({ image: false })).toBeNull();
+    expect(parseExternal(null)).toBeNull();
+    expect(parseExternal({ ...answer, width: 0 })).toBeNull();
+    expect(parseExternal({ ...answer, url: undefined })).toBeNull();
+    expect(parseExternal(answer)).toEqual({ url: answer.url, width: 600, height: 400, label: "H&E", bounds: null });
+    expect(parseExternal({ ...answer, bounds: [0, 600, 0, 400] })?.bounds).toEqual([[0, 600], [0, 400]]);
+    expect(parseExternal({ ...answer, bounds: [5, 1, 0, 400] })?.bounds).toBeNull();
+    expect(parseExternal({ ...answer, bounds: [0, 600, 0] })?.bounds).toBeNull();
+    expect(parseExternal({ image: true, url: "u", width: 2, height: 2 })?.label).toBe("Histology image");
+  });
+
+  it("puts the picture on the bounds the app gave, first pixel row at the lowest y", () => {
+    const img = externalImage({ url: "u", width: 600, height: 400, label: "x", bounds: [[100, 700], [50, 450]] }, [[0, 1], [0, 1]]);
+    expect(img.affine).toEqual([1, 0, 0, 1, 100, 50]);
+    expect(img.levels.length).toBe(1);
+    expect(img.levels[0]?.res.path).toBe("u");
+  });
+
+  it("fits the picture into the nuclei's bounds, keeping its shape, in the middle", () => {
+    const img = externalImage({ url: "u", width: 600, height: 400, label: "x", bounds: null }, [[0, 300], [0, 300]]);
+    // 300 / 600 = 0.5 is the largest scale that fits; 200 of height is used, 50 is left on each side
+    expect(img.affine).toEqual([0.5, 0, 0, 0.5, 0, 50]);
+  });
+
+  it("asks R once, for this data set's picture, and shows it before the data set's own", async () => {
+    asks.length = 0;
+    const { session: s, ds } = await opened(undefined, bridge(answer));
+    expect(asks).toEqual([{ kind: "trekker_image", fingerprint: ds.fingerprint }]);
+    expect(s.external.value?.label).toBe("H&E");
+    expect(s.picture()?.images.map((i) => i.id)).toEqual(["external", ...(s.picture()?.images.slice(1).map((i) => i.id) ?? [])]);
+    expect(s.images.current(s.picture() as NonNullable<ReturnType<typeof s.picture>>)?.id).toBe("external");
+    expect(s.images.alignOf(s.picture() as NonNullable<ReturnType<typeof s.picture>>, s.images.current(s.picture() as NonNullable<ReturnType<typeof s.picture>>) as never).opacity).toBe(0.5);
+    expect(s.controls().picture).toMatchObject({ id: "external", label: "H&E", external: true, opacity: 0.5 });
+    // the picture is drawn from the address R gave, not from the data set's folder
+    const sec = s.picture() as NonNullable<ReturnType<typeof s.picture>>;
+    expect(ds.url(sec.images[0]?.levels[0]?.res as { path: string })).toBe(answer.url);
+  });
+
+  it("falls back to the data set's own picture when the app has none or R refuses", async () => {
+    for (const b of [bridge({ image: false }), bridge(new Error("no")), null]) {
+      const { session: s } = await opened(undefined, b);
+      expect(s.external.value).toBeNull();
+      expect(s.picture()?.images.every((i) => i.id !== "external") ?? true).toBe(true);
+    }
+  });
+});
+
+describe("the neighbourhood and the clone of a nucleus (FP-06)", () => {
+  it("counts the nuclei within the radius by type, most frequent first, the nucleus itself included", () => {
+    const xy = new Float32Array([0, 0, 3, 4, 6, 8, 100, 100, 1, 1]);
+    const codes = [0, 1, 1, 0, 1];
+    const r = neighbourhood(xy, 0, 5, codes, ["a", "b"]);
+    // (0,0) itself, (3,4) at exactly 5 and (1,1); (6,8) is at 10
+    expect(r.total).toBe(3);
+    expect(r.rows).toEqual([
+      { label: "b", n: 2, share: 2 / 3 },
+      { label: "a", n: 1, share: 1 / 3 },
+    ]);
+    expect(neighbourhood(xy, 3, 5, codes, ["a", "b"])).toEqual({ radius: 5, total: 1, rows: [{ label: "a", n: 1, share: 1 }] });
+  });
+
+  it("offers the radii the old page offers", () => {
+    expect([NICHE.min, NICHE.max, NICHE.step, NICHE.initial]).toEqual([50, 500, 25, 250]);
+  });
+
+  it("finds the clone of a cell, its size and expansion level, and none for a cell without one", () => {
+    const rows = [10, 11, 12, 13, 14, 15, 16];
+    // clone 0 has six cells, clone 1 one, the last cell has no clone
+    const ids = Int32Array.from([0, 0, 0, 0, 0, 0, 1, -2147483648].slice(0, 7));
+    const index = new CloneIndex({ receptor: "TCR", rows, ids, nClones: 2 });
+    expect(index.find(10)).toEqual({ receptor: "TCR", clone: "Clone 1", size: 6, level: "Medium" });
+    expect(index.find(16)).toEqual({ receptor: "TCR", clone: "Clone 2", size: 1, level: "Single" });
+    expect(index.find(99)).toBeNull();
+    const without = new CloneIndex({ receptor: "TCR", rows: [1], ids: Int32Array.from([-2147483648]), nClones: 1 });
+    expect(without.find(1)).toBeNull();
+  });
+
+  it("shows the neighbours of the clicked nucleus as the reference positions give them, and counts again for a new radius", async () => {
+    const { session: s } = await opened();
+    const k = 3;
+    const row = (ref.rows as number[])[k] as number;
+    const at = (radius: number): number => {
+      // counted from the places of all nuclei; the reference gives the clicked nucleus's own place
+      const [x, y] = pair(ref.xy, k);
+      const all = s.data?.xy as Float32Array;
+      let n = 0;
+      for (let j = 0; j < all.length; j += 2) if (Math.hypot((all[j] as number) - x, (all[j + 1] as number) - y) <= radius) n++;
+      return n;
+    };
+    expect(at(250)).toBeGreaterThan(1);
+    const nucleus = (s.data?.rows as Uint32Array).indexOf(row);
+    await s.inspector.show(row, nucleus, null);
+    const first = s.inspector.record.value?.neighbourhood;
+    expect(first?.radius).toBe(250);
+    expect(first?.total).toBe(at(250));
+    expect(first?.rows.reduce((a, r) => a + r.n, 0)).toBe(at(250));
+    s.inspector.openTab("qc");
+    s.setRadius(100);
+    await vi.waitFor(() => expect(s.inspector.record.value?.neighbourhood?.total).toBe(at(100)));
+    // counting again does not take the user back to the Cell inspector tab
+    expect(s.inspector.tab.value).toBe("qc");
+    s.setRadius(10_000);
+    expect(s.radius.value).toBe(500);
+    expect(s.controls()).toBeDefined();
+    expect(s.inspector.report()?.clones).toEqual([]);
   });
 });

@@ -91,7 +91,10 @@ eng_percent_rows <- function(features, list, nomenclature) {
 
 # For each cell the sum over `rows[[kind]]` of the counts divided by the sum
 # over all genes, from the blocks. The values must be counts (whole numbers):
-# anything else makes the ratio mean nothing.
+# anything else makes the ratio mean nothing. When the stored layer holds
+# something else (the usual case: the normalised values are stored), the
+# error has the class `eng_not_counts` and the step takes the counts from the
+# source (`eng_percent_from_source()`); the stored layer is left as it is.
 eng_percent_compute <- function(ds, rows, layer) {
   genes <- ds$gene_names()
   n_cells <- length(ds$cell_names())
@@ -107,10 +110,11 @@ eng_percent_compute <- function(ds, rows, layer) {
     if (any(v < 0 | v != round(v))) {
       eng_abort(
         sprintf(
-          "the expression layer %s holds values that are not counts; set expression.layer to a layer of raw counts, or switch percent_mt_ribo off",
+          "the expression layer %s holds values that are not counts, and the source has no layer of counts to take them from; switch percent_mt_ribo off",
           deparse(layer)
         ),
-        class = "eng_bad_recipe"
+        class = c("eng_not_counts", "eng_bad_recipe"),
+        layer = layer
       )
     }
     total <- total + as.numeric(Matrix::colSums(x))
@@ -121,6 +125,91 @@ eng_percent_compute <- function(ds, rows, layer) {
         part[[kind]] <- part[[kind]] +
           as.numeric(Matrix::colSums(x[mine, , drop = FALSE]))
       }
+    }
+  }
+  lapply(part, function(p) ifelse(total > 0, p / total, NA_real_))
+}
+
+# The same sums from the counts layer of the source, read for this step alone
+# (the layer that is stored for the data set, normalised values as a rule, is
+# not touched, and the groups' markers are still worked out on it). The source
+# is opened once and its counts layer read once; a source in memory gives the
+# whole matrix, an h5ad too large for memory is read a block of cells at a
+# time. `found` holds, by kind, the names of the genes to add up.
+eng_percent_from_source <- function(ctx, staged, found, features, reason) {
+  source <- ctx$dataset$source
+  if (is.null(source)) {
+    stop(reason)
+  }
+  src <- eng_source_open(source)
+  on.exit(src$release(), add = TRUE)
+  layers <- src$layers()
+  assay <- staged$expression$assay %||% layers$default_assay
+  if (!"counts" %in% layers$assays[[assay]]$logical) {
+    eng_abort(
+      sprintf(
+        "the expression layer %s holds values that are not counts, and the assay %s of the source has no layer called counts to take them from (it has %s); switch percent_mt_ribo off",
+        deparse(staged$expression$layer),
+        deparse(assay),
+        paste(layers$assays[[assay]]$logical, collapse = ", ")
+      ),
+      class = c("eng_not_counts", "eng_bad_recipe")
+    )
+  }
+  m <- src$expression(assay, "counts")
+  n_cells <- if (inherits(m, "cnx_cell_source")) m$n_cells else ncol(m)
+  if (n_cells != length(src$cell_names())) {
+    eng_abort(
+      "the counts layer and the data set do not have the same cells",
+      class = "eng_bad_source"
+    )
+  }
+  names <- if (inherits(m, "cnx_cell_source")) {
+    m$genes %||% features
+  } else {
+    rownames(m)
+  }
+  rows <- lapply(found, function(genes) {
+    at <- match(genes, names)
+    at[!is.na(at)]
+  })
+  total <- numeric(n_cells)
+  part <- lapply(rows, function(r) numeric(n_cells))
+  step <- if (inherits(m, "cnx_cell_source")) {
+    max(1L, as.integer(2^26 / max(1, m$n_genes)))
+  } else {
+    n_cells
+  }
+  hooks <- list(check = ctx$check, progress = ctx$progress)
+  for (from in seq.int(1L, max(1L, n_cells), by = step)) {
+    to <- min(n_cells, from + step - 1L)
+    if (is.function(hooks$check)) {
+      hooks$check()
+    }
+    x <- if (inherits(m, "cnx_cell_source")) {
+      m$read(from, to)
+    } else {
+      m[, from:to, drop = FALSE]
+    }
+    x <- methods::as(x, "CsparseMatrix")
+    v <- x@x
+    if (any(v < 0 | v != round(v))) {
+      eng_abort(
+        "the layer called counts of the source holds values that are not whole numbers; switch percent_mt_ribo off",
+        class = c("eng_not_counts", "eng_bad_recipe")
+      )
+    }
+    cells <- from:to
+    total[cells] <- as.numeric(Matrix::colSums(x))
+    for (kind in names(rows)) {
+      if (length(rows[[kind]])) {
+        part[[kind]][cells] <- as.numeric(Matrix::colSums(
+          x[rows[[kind]], , drop = FALSE]
+        ))
+      }
+    }
+    if (is.function(hooks$progress)) {
+      hooks$progress(to, n_cells, "counts")
     }
   }
   lapply(part, function(p) ifelse(total > 0, p / total, NA_real_))
@@ -166,7 +255,18 @@ eng_run_percent_mt_ribo <- function(ctx) {
     )
   }
   values <- if (any(has)) {
-    eng_percent_compute(ds, found[has], staged$expression$layer)
+    tryCatch(
+      eng_percent_compute(ds, found[has], staged$expression$layer),
+      eng_not_counts = function(e) {
+        eng_percent_from_source(
+          ctx,
+          staged,
+          lapply(found[has], function(r) features[r]),
+          features,
+          e
+        )
+      }
+    )
   } else {
     list()
   }

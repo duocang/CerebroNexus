@@ -4,7 +4,14 @@
 \alias{buildCerebro}
 \title{Build the data sets of a recipe}
 \usage{
-buildCerebro(recipe, cache = NULL, workers = 1L, progress = interactive())
+buildCerebro(
+  recipe,
+  cache = NULL,
+  workers = 1L,
+  progress = interactive(),
+  accounts = NULL,
+  ran = character()
+)
 }
 \arguments{
 \item{recipe}{A recipe: a list, or the path of a recipe JSON file.}
@@ -14,15 +21,35 @@ or `NULL` for a temporary one that is deleted at the end (then the recipe
 must name an output directory, or nothing is kept).}
 
 \item{workers}{The number of worker processes. Steps run one after the other
-in this process for now; the value is accepted and not used yet.}
+in this process for now; the value is accepted and not used yet.
+(`output$kind` of the recipe decides what is published: `"app"` (the
+default) is a directory `<dir>/<name>/` with `app.R`, `config.json` and
+the data sets; `"datasets"` is `<dir>/<name>.cnx/`.)}
 
 \item{progress}{Print a line for every step.}
+
+\item{accounts}{The login accounts, when the recipe asks for a login
+(`output$login`): a list of `list(username=, password=)`, or a data frame
+with those columns. They are used for this call only and are written
+nowhere but into the login database of the app; with no login in the
+recipe they are not used.}
+
+\item{ran}{The keys of steps that were computed for this build by a queue
+before the call (the Builder runs the steps in worker processes and calls
+this function when they are done). This call finds them in the cache; the
+report says they were run, not that the cache had them from an earlier
+build. With the default, a step found in the cache is reported as taken
+from it.}
 }
 \value{
 A `cerebro_build`: a list with `datasets` (for each data set `id`,
-  `name`, `fingerprint`, `path`, `n_cells`, and `steps`, a data frame of
-  the steps with their key and whether the cache had them), `issues` (the
-  problems of the recipe that do not block the build) and `cache`.
+  `name`, `fingerprint`, `path`, `n_cells`, `expression`, `files`, `bytes`,
+  and `steps`, a data frame of the steps with their key, whether the cache
+  had them and how long they took), `issues` (the problems of the recipe
+  that do not block the build), `app` (the app's directory, `NULL` when only
+  data sets were asked for), `report` (what the build made, as a list that
+  `eng_report_json()` turns into JSON: no absolute paths, no machine names,
+  no passwords) and `cache`.
 }
 \description{
 Runs the steps of the build engine for a recipe: reads each source once,

@@ -21,8 +21,8 @@ export interface ShinyPort {
   connected?(): boolean;
 }
 
-export type DeriveKind = "expr_mean" | "selection_table" | "morans_i";
-export const DERIVE_KINDS: readonly DeriveKind[] = ["expr_mean", "selection_table", "morans_i"];
+export type DeriveKind = "expr_mean" | "selection_table" | "morans_i" | "hla_typing" | "trekker_image";
+export const DERIVE_KINDS: readonly DeriveKind[] = ["expr_mean", "selection_table", "morans_i", "hla_typing", "trekker_image"];
 
 export interface DeriveRequest {
   fingerprint: string;
@@ -60,6 +60,8 @@ export interface Bridge {
   /** Derived values asked for and not yet answered. */
   pending(): number;
   connected(): boolean;
+  /** Tells R that the page has been left idle for too long, so it ends the session (`cnx_timeout`). */
+  endSession(idleSeconds: number): void;
   /** Protocol faults (a message that does not fit the spec) are reported here instead of thrown into Shiny's handler. */
   onFault(callback: (message: string) => void): void;
   close(): void;
@@ -187,6 +189,9 @@ export function createBridge(port: ShinyPort, options: BridgeOptions = {}): Brid
     },
     pending: () => waiting.size,
     connected: () => up,
+    endSession(idleSeconds) {
+      if (!closed) port.send("cnx_timeout", { idle_seconds: idleSeconds });
+    },
     close() {
       closed = true;
       if (timer !== null) clearTimer(timer);

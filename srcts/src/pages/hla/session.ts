@@ -17,11 +17,15 @@ import { ScatterSession } from "../scatter/session";
 import type { ScatterRenderer } from "../scatter/session";
 import { lookupOf, pointIndex } from "../scatter/types";
 import type { Decoration, Paint, Panel, PointSet } from "../scatter/types";
-import { colouringOf, colourChoices, MOTIF } from "./colouring";
+import { colouringOf, colourChoices, MHC, MOTIF, ORIGIN } from "./colouring";
 import type { ColourChoice, Colouring } from "./colouring";
+import { CARRIER, COLUMN, distribution, groupColumns, PAIR, scopeColouring } from "./colourscope";
 import { defaultChain, whyNoNetwork } from "./data";
 import type { Chain, Network, OkChain } from "./data";
 import { HlaLink } from "./link";
+import type { Scoped } from "./link";
+import { allelesOf, cohortLine, specKey } from "./scope";
+import type { CellInput, Note, ScopeSpec } from "./scope";
 import { clampScale, componentSizes, MAX_DRAWN, MAX_MOTIF, MIN_MOTIF, nodeDiameter, viewOf } from "./view";
 import type { View } from "./view";
 
@@ -49,7 +53,14 @@ export class NetworkSession extends ScatterSession {
   /** Why nothing is drawn (a chain without a network, a view without nodes, too many nodes). */
   readonly message = signal<string | null>(null);
   readonly counts = signal<{ nodes: number; edges: number; motifs: number; unconnected: number }>({ nodes: 0, edges: 0, motifs: 0, unconnected: 0 });
+  /** The network of all cells of the chain, and the network as the scope leaves it (the same one when nothing narrows it). */
+  private allCells: Network | null = null;
   private net: Network | null = null;
+  private scoped: Scoped | null = null;
+  private cellIn: CellInput | null = null;
+  /** What the scope says of itself (HLA-009) and the line of the cohort (HLA-007). */
+  readonly notes = signal<Note[]>([]);
+  readonly cohortText = signal<string | null>(null);
   private compSize: Uint32Array = new Uint32Array(0);
   private view: View | null = null;
   private skip = new Uint8Array(0);
@@ -100,6 +111,8 @@ export class NetworkSession extends ScatterSession {
     try {
       if (chain.status !== "ok") {
         this.net = null;
+        this.allCells = null;
+        this.scoped = null;
         this.view = null;
         this.set = null;
         this.message.value = whyNoNetwork(chain);
@@ -111,7 +124,12 @@ export class NetworkSession extends ScatterSession {
       }
       const net = await this.link.network(this.dataset, chain);
       if (ticket !== this.latest || this.disposed || this.dataset.closed) return;
-      this.attach(chain, net);
+      this.allCells = net;
+      await this.link.loadTyping(this.dataset, this.manifest);
+      const scoped = await this.link.scoped(this.dataset, this.manifest, chain, net);
+      this.cellIn = await this.link.cellInput(this.dataset, this.manifest, []);
+      if (ticket !== this.latest || this.disposed || this.dataset.closed) return;
+      this.useScope(chain, scoped);
       if (keep) this.restore(chain.id);
       this.status.value = "ready";
       this.error.value = null;
@@ -147,11 +165,62 @@ export class NetworkSession extends ScatterSession {
       if (y < y0) y0 = y;
       if (y > y1) y1 = y;
     }
-    const key = `network:${chain.id}`;
+    const key = `network:${chain.id}:${specKey(this.link.scope.peek())}`;
     const inverse = lookupOf(rows, this.n);
     this.set = { key, n: net.n, rows, ...(inverse === undefined ? {} : { inverse }), xy: net.xy, bounds: [[x0, x1], [y0, y1]], yDown: false, rank: randomRank(net.n, `${this.dataset.fingerprint}:${key}`), sizes };
     const panel: Panel = { id: PANEL, set: this.set, label: null };
     this.setPanels([panel], { kind: "meta", column: "@network" }, (): SpaceRef => ({ kind: "network", id: chain.id }));
+  }
+
+  /** The network the scope leaves is the one drawn: the points are the nodes of all cells, and the ones out of the scope are not drawn (their places stay). */
+  private useScope(chain: OkChain, scoped: Scoped): void {
+    this.scoped = scoped;
+    this.attach(chain, scoped.net);
+    const cells = scoped.cells;
+    this.notes.value = cells === null ? [] : cells.notes;
+    this.cohortText.value = cells === null ? null : cohortLine(cells.samples, cells.of, scoped.restricted === null ? 0 : scoped.restricted.nodes);
+  }
+
+  /** What the data set declares for the page (the filters, the lineage column, the typing). */
+  hlaDeclared(): Manifest["hla"] {
+    return this.manifest.hla ?? null;
+  }
+
+  /** What the page offers for the scope (HLA-008): `null` when the data set has no typing to choose by. */
+  typingChoices(): { alleles: ReturnType<typeof allelesOf>; classI: ReturnType<typeof allelesOf>; classII: ReturnType<typeof allelesOf>; pair: boolean } | null {
+    const t = this.link.typing.value;
+    if (t === null || !t.typing) return null;
+    const classI = allelesOf(t, "Class I");
+    const classII = allelesOf(t, "Class II");
+    return { alleles: t.alleles.slice(), classI, classII, pair: classI.length > 0 && classII.length > 0 && this.manifest.hla?.lineage_column !== null };
+  }
+
+  /** A new scope or cohort: the network is made of other cells, so the view and the selection start again (HLA-008). */
+  async setScope(spec: ScopeSpec): Promise<void> {
+    const chain = this.current();
+    const base = this.allCells;
+    if (chain === undefined || chain.status !== "ok" || base === null) return;
+    const before = this.link.scope.peek();
+    this.link.scope.value = spec;
+    const ticket = ++this.latest;
+    this.status.value = "loading";
+    try {
+      const scoped = await this.link.scoped(this.dataset, this.manifest, chain, base);
+      this.cellIn = await this.link.cellInput(this.dataset, this.manifest, []);
+      if (ticket !== this.latest || this.disposed || this.dataset.closed) return;
+      this.state.value = { ...this.state.value, selection: null, hidden: {} };
+      this.link.selected.value = null;
+      this.useScope(chain, scoped);
+      if (!this.colourChoices().some((c) => c.value === this.colour.value)) this.colour.value = MOTIF;
+      this.status.value = "ready";
+      this.error.value = null;
+      this.refresh();
+    } catch (e) {
+      this.link.scope.value = before;
+      if (ticket !== this.latest || this.disposed || this.dataset.closed) return;
+      this.status.value = "error";
+      this.error.value = e instanceof Error ? e.message : String(e);
+    }
   }
 
   /** The nodes the page had selected before it went away are selected again. */
@@ -178,7 +247,7 @@ export class NetworkSession extends ScatterSession {
     const over = view.nodes > MAX_DRAWN;
     for (let i = 0; i < net.n; i++) skip[i] = view.shown[i] === 1 && !over && this.loose[i] === 0 ? 0 : 1;
     this.skip = skip;
-    this.colouring = colouringOf(this.colour.value, this.manifest, net, this.compSize);
+    this.recolour(this.colour.value, false);
     this.counts.value = { nodes: over ? 0 : view.nodes, edges: over ? 0 : view.edges, motifs: view.motifs, unconnected: view.unconnected };
     this.message.value = over ? tooMany(view.nodes) : view.nodes === 0 ? NO_MOTIFS : null;
     this.push();
@@ -201,8 +270,48 @@ export class NetworkSession extends ScatterSession {
   setColour(choice: string): void {
     if (choice === this.colour.value || !this.colourChoices().some((c) => c.value === choice)) return;
     this.colour.value = choice;
-    if (this.net !== null) this.colouring = colouringOf(choice, this.manifest, this.net, this.compSize);
-    this.push();
+    this.recolour(choice);
+  }
+
+  /** The colouring of a choice. The ones the node table holds are read from it while the network is the one of all cells; the others are counted from the cells in the scope. */
+  private makeColouring(choice: string): Colouring | null {
+    const net = this.net;
+    if (net === null) return null;
+    const alone = this.scoped === null || this.scoped.cells === null;
+    const tableBacked = choice === MOTIF || (choice === MHC && net.table.has("mhc_context")) || (choice === ORIGIN && net.table.has("sample_origin")) || (net.table.has(choice) && net.table.has(`${choice}_dist`));
+    if (choice === MOTIF || (alone && tableBacked)) return colouringOf(choice, this.manifest, net, this.compSize);
+    const cells = this.cellIn;
+    if (cells === null) return null;
+    const key = choice.startsWith("@") ? choice : `${COLUMN}${choice}`;
+    const spec = this.link.scope.peek();
+    const typing = this.link.typing.value;
+    const allele = spec.allele === null || typing === null ? null : (typing.alleles.find((a) => a.allele === spec.allele) ?? null);
+    return scopeColouring(key, { net, side: this.scoped?.cells?.side ?? null, cells, manifest: this.manifest, allele });
+  }
+
+  /** The columns a colouring counts from the cells are read once; until they are here the motif colouring is drawn. */
+  private recolour(choice: string, draw = true): void {
+    const net = this.net;
+    if (net === null) return;
+    const name = choice.startsWith("@") ? null : choice;
+    const alone = this.scoped === null || this.scoped.cells === null;
+    const read = this.cellIn !== null && (name === null || this.cellIn.columns.has(name));
+    if (read || choice === MOTIF || (alone && this.makeColouring(choice) !== null)) {
+      this.colouring = this.makeColouring(choice) ?? colouringOf(MOTIF, this.manifest, net, this.compSize);
+      if (draw) this.push();
+      return;
+    }
+    this.colouring = colouringOf(MOTIF, this.manifest, net, this.compSize);
+    if (draw) this.push();
+    void this.link.cellInput(this.dataset, this.manifest, name === null ? [] : [name]).then(
+      (input) => {
+        if (this.disposed || this.colour.value !== choice) return;
+        this.cellIn = input;
+        this.colouring = this.makeColouring(choice) ?? colouringOf(MOTIF, this.manifest, net, this.compSize);
+        this.push();
+      },
+      () => undefined,
+    );
   }
 
   setLegendMode(mode: LegendMode): void {
@@ -216,8 +325,22 @@ export class NetworkSession extends ScatterSession {
     this.push();
   }
 
+  /**
+   * What the nodes can be coloured by (HLA-010): the motif, the grouping columns of the data set, the MHC context (the class
+   * of a pair in the Class I x Class II scope), the carrier status of an allele when there is a typing, and the sample of origin.
+   */
   colourChoices(): ColourChoice[] {
-    return this.net === null ? [{ value: MOTIF, label: "Motif cluster" }] : colourChoices(this.manifest, this.net);
+    const net = this.allCells;
+    if (net === null) return [{ value: MOTIF, label: "Motif cluster" }];
+    const out = colourChoices(this.manifest, net);
+    for (const name of groupColumns(this.manifest)) if (!out.some((c) => c.value === name)) out.splice(1, 0, { value: name, label: name });
+    const pair = this.link.scope.value.kind === "pair";
+    const at = out.findIndex((c) => c.value === MHC);
+    if (pair && at >= 0) out.splice(at, 1);
+    if (pair) out.splice(out.some((c) => c.value === ORIGIN) ? out.findIndex((c) => c.value === ORIGIN) : out.length, 0, { value: PAIR, label: "Pair class" });
+    const typing = this.link.typing.value;
+    if (typing !== null && typing.typing) out.splice(out.some((c) => c.value === ORIGIN) ? out.findIndex((c) => c.value === ORIGIN) : out.length, 0, { value: CARRIER, label: "HLA carrier status" });
+    return out;
   }
 
   /** The legend is left out when its numbers mean nothing (HLA-017); the page says so under the picture (HLA-018). */
@@ -273,11 +396,13 @@ export class NetworkSession extends ScatterSession {
     const set = this.set;
     if (net === null || set === null) return;
     const words = new Uint32Array(result.words.length);
+    const side = this.scoped?.cells?.side ?? null;
     for (let i = 0; i < net.n; i++) {
       const r = (set.rows as Uint32Array)[i] as number;
       if (this.loose[i] === 1 || (((result.words[r >>> 5] as number) >>> (r & 31)) & 1) === 0) continue;
       for (let k = net.start[i] as number; k < (net.start[i + 1] as number); k++) {
         const cell = net.rows[k] as number;
+        if (side !== null && side[cell] === 0) continue;
         words[cell >>> 5] = ((words[cell >>> 5] as number) | (1 << (cell & 31))) >>> 0;
       }
     }
@@ -292,8 +417,10 @@ export class NetworkSession extends ScatterSession {
     const i = pointIndex(set, row);
     if (i < 0) return;
     const words = new Uint32Array(Math.ceil(this.n / 32));
+    const side = this.scoped?.cells?.side ?? null;
     for (let k = net.start[i] as number; k < (net.start[i + 1] as number); k++) {
       const cell = net.rows[k] as number;
+      if (side !== null && side[cell] === 0) continue;
       words[cell >>> 5] = ((words[cell >>> 5] as number) | (1 << (cell & 31))) >>> 0;
     }
     this.take({ n: this.n, words });
@@ -351,6 +478,12 @@ export class NetworkSession extends ScatterSession {
     return set === null || i < 0 ? null : [set.xy[i * 2] as number, set.xy[i * 2 + 1] as number];
   }
 
+  /** Which side of a pair the cells of a node are on. */
+  private sideText(node: number): string {
+    const s = this.scoped?.restricted?.sides[node] ?? 0;
+    return s === 3 ? "Class I and Class II (Mixed)" : s === 2 ? "Class II" : s === 1 ? "Class I" : "";
+  }
+
   /** The noun of the observations: cells of a single-cell data set, analysis units of a bulk one (HLA-037). */
   unitNoun(): string {
     return this.manifest.hla?.observation_unit === "analysis_unit" ? "analysis units" : "cells";
@@ -361,7 +494,7 @@ export class NetworkSession extends ScatterSession {
     const i = this.nodeOf(row);
     if (net === null || i < 0) return [];
     const chain = this.current();
-    const total = chain !== undefined && chain.status === "ok" ? chain.n_cells : 0;
+    const total = this.scoped?.cells?.inScope ?? (chain !== undefined && chain.status === "ok" ? chain.n_cells : 0);
     const count = net.count[i] as number;
     const noun = this.unitNoun();
     const out: Array<[string, string]> = [[noun === "cells" ? "Cells" : "Analysis units", total > 0 ? `${count} (${((count / total) * 100).toFixed(1)}%)` : String(count)]];
@@ -371,7 +504,11 @@ export class NetworkSession extends ScatterSession {
     if (motifSize !== "1") out.push(["Max mismatches", this.nodeText(i, "motif_max_mismatch")]);
     out.push(["V gene", this.nodeText(i, "v_gene")], ["J gene", this.nodeText(i, "j_gene")]);
     const col = this.colouring === null ? null : this.colouring.key.startsWith("@col:") ? this.colouring.key.slice(5) : this.colouring.key === "@mhc" ? "mhc_context" : null;
-    if (col !== null) out.push([col, this.nodeText(i, `${col}_dist`)]);
+    const counted = this.scoped !== null && this.scoped.cells !== null;
+    const cat = col === null ? undefined : this.cellIn?.columns.get(col);
+    if (col !== null && cat !== undefined && (counted || !net.table.has(`${col}_dist`))) out.push([col, distribution(net, this.scoped?.cells?.side ?? null, i, cat.codes, cat.levels)]);
+    else if (col !== null) out.push([col, this.nodeText(i, `${col}_dist`)]);
+    if (this.colouring !== null && this.colouring.key === PAIR) out.push(["Compartment", this.sideText(i)]);
     return out;
   }
 
@@ -396,6 +533,8 @@ export class NetworkSession extends ScatterSession {
         showUnconnected: this.unconnected.value,
         legendOff: this.legendOff(),
         message: this.message.value,
+        scope: this.link.scope.value.kind,
+        cellsInScope: this.scoped?.cells?.inScope ?? null,
         nPoints: set === null ? 0 : set.n,
         shown: view === null ? 0 : view.nodes,
         lead: lead === undefined ? null : lead.id,
@@ -415,6 +554,14 @@ export class NetworkSession extends ScatterSession {
       showUnconnected: this.unconnected.value,
       colourBy: this.colouring === null ? null : this.colouring.title,
       colourChoices: this.colourChoices().map((c) => c.label),
+      scope: this.link.scope.value.kind,
+      allele: this.link.scope.value.allele,
+      pairI: this.link.scope.value.pairI,
+      pairII: this.link.scope.value.pairII,
+      cohort: this.link.scope.value.cohort,
+      scopeNotes: this.notes.value.map((n) => n.text),
+      cohortLine: this.cohortText.value,
+      alleles: this.link.typing.value === null ? null : this.link.typing.value.alleles.map((a) => a.allele),
       legend: this.legendMode.value,
       nodeScale: this.nodeScale.value,
       message: this.message.value,

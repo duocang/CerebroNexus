@@ -324,3 +324,68 @@ test_that("a workspace starts from a recipe file", {
   expect_equal(bapp_workspace(file)$recipe, recipe)
   expect_error(bapp_workspace(list(recipe = 2L)))
 })
+
+# FP-08: the connection settings of the app, and the report of a build
+
+test_that("host, port and the upload limit are edits of the output", {
+  ws <- bapp_workspace(bapp_test_recipe(two_files()))
+  set <- function(key, value, rid = 1L) {
+    bapp_ws_edit(ws, bapp_test_edit(c("output", key), value, rid))
+  }
+  expect_true(set("host", "0.0.0.0")$ok)
+  expect_equal(ws$recipe$output$host, "0.0.0.0")
+  expect_true(set("port", 8123L)$ok)
+  expect_equal(ws$recipe$output$port, 8123L)
+  expect_true(set("max_upload_mb", 500L)$ok)
+  expect_equal(ws$recipe$output$max_upload_mb, 500L)
+  # the name of this machine is its address (the server binds addresses only)
+  expect_true(set("host", " Localhost ")$ok)
+  expect_equal(ws$recipe$output$host, "127.0.0.1")
+  # a port that is not one, or an upload limit of nothing, is refused
+  version <- ws$version
+  expect_false(set("port", 70000L)$ok)
+  expect_false(set("port", 0L)$ok)
+  expect_false(set("max_upload_mb", 0L)$ok)
+  expect_equal(ws$version, version)
+  # emptied boxes remove the keys: the app's defaults apply again (the recipe
+  # keeps its `output`, so one key stays)
+  expect_true(set("name", "kept")$ok)
+  for (key in c("host", "port", "max_upload_mb")) {
+    removed <- bapp_ws_edit(ws, bapp_test_remove(c("output", key)))
+    expect_true(removed$ok, info = removed$error)
+    expect_null(ws$recipe$output[[key]])
+  }
+})
+
+test_that("the report is asked for by an action, and comes back as the text of the answer", {
+  ws <- bapp_workspace(bapp_test_recipe(two_files()))
+  none <- bapp_ws_action(ws, bapp_test_action("report"), "page1")
+  expect_false(none$reply$ok)
+  expect_match(none$reply$error, "nothing has been built")
+  expect_null(none$reply$text)
+  ws$build <- list(
+    phase = "done",
+    error = NULL,
+    result = list(path = "x", kind = "app", datasets = 2L),
+    report = "{\"schema_version\": 1}\n"
+  )
+  got <- bapp_ws_action(ws, bapp_test_action("report"), "page1")
+  expect_true(got$reply$ok)
+  expect_equal(got$reply$text, "{\"schema_version\": 1}\n")
+  # it goes to the page that asked, and the state the others get is the same as before
+  expect_equal(got$scope, "origin")
+  sent <- bapp_ws_state(ws)
+  expect_null(sent$build$report)
+  expect_false(grepl(
+    "schema_version",
+    jsonlite::toJSON(sent, auto_unbox = TRUE)
+  ))
+  # and through a session
+  shiny::testServer(bapp_test_server(ws), {
+    log <- bapp_test_log(session)
+    session$setInputs(bld_action = bapp_test_action("report", rid = 5L))
+    reply <- bapp_test_sent(log)[[1L]]$reply
+    expect_equal(reply$rid, 5L)
+    expect_equal(reply$text, "{\"schema_version\": 1}\n")
+  })
+})
