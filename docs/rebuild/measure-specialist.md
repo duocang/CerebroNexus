@@ -35,3 +35,32 @@ ksmooth 在 2 万个细胞以内逐细胞算（R 的做法），超过就先把�
 ### 页面级耗时
 
 没有带轨迹的大数据（`large-examples/cnx` 里没有一套含轨迹，tcell 的清单 `trajectories` 为空），页面从打开到画出第一帧的耗时只在 tiny 和夹具上跑过（点数 80 到 120），没有量：**未测**。
+
+## T-02 Clonal UMAP
+
+机器与时机同上：**有其它任务同时在跑**（Builder、Expression、ST2），耗时只是参考。
+
+### 对数值参考
+
+`tests/reference/stats/*/immune-repertoire.json` 只有每个样本的克隆型数、最大克隆型、单例数、丰度头部、多样性，没有"每个扩增等级有多少细胞"。所以扩增等级的计数无法对那份参考逐格核对，改用下面两种对法：
+
+| 对法 | 数据 | 结果 |
+|---|---|---|
+| 页面（vitest）对**另行计数**：测试里直接读 `immune/<id>/clone_<定义>.i32`，用 `Map` 数每个克隆号的细胞数，按 1/5/20/100 分档，不调页面的任何函数 | tiny，TCR 120 个细胞、BCR 60 个，四种克隆型定义 | 图例各档计数、"Other cells" 计数全部相等；TCR 打开时 `nPoints` = 300，有克隆的 120；BCR 有克隆的 60 |
+| 页面（真 Chrome e2e）对 R 的计数 | 合成数据：tcell.cnx（397,810 个细胞）加一块**合成的**免疫块，170,000 个细胞按抽出来的克隆大小分进 3,716 个克隆；R 用 `tabulate` 与 `cut` 另算每档细胞数，写进 `reference.json`（脚本在 `catch\rebuild\t\make-tcell-immune.R`，不进仓库） | 图例六行与 R 的计数逐项相等：Single 988、Small 2,493、Medium 9,772、Large 44,476、Hyperexpanded 112,216、Other cells 227,865（合计 397,810） |
+| 写入器的档位常量对共享文件 | `tests/specialist-fixtures/clone-bins.json`；R 端 `test-cnx-clone-bins.R`，TS 端 `clonal.test.ts` | 两边与同一个 JSON 相等（档位名、上界、颜色、灰色 `#D9D9D9`） |
+
+合成数据的原因：`large-examples/tcell/builder/tcr.rds` 的 `Cell_Name`（例如 `LUNG.NTH13-1010`）与 h5ad 的细胞名（`BC.Elham2018.10X.s1_AAACC...-1`）完全对不上（168,901 个里 0 个在数据集里），`data-raw/external/datasets/tcell_zheng.R` 里读的列 `clone.id` 在这个 `tcr.rds` 里也不存在，所以现有数据里没有能直接用的 TCR（见 issues-specialist.md 第 0 节）。
+
+### 耗时（真 Chrome，SwiftShader，没有 GPU；tcell 加合成免疫块，397,810 个细胞，有其它任务同时在跑）
+
+| 项 | 结果 |
+|---|---|
+| 从 `goto`（networkidle）到第一帧画完，三次 | 1,404 ms、1,561 ms、1,766 ms（重复打开，浏览器缓存已热） |
+| 克隆型定义由 Gene 改成 Amino acid，到图例更新并稳定（含 300 ms 静默等待） | 518 ms，只读 1 个 `clone_aa.i32`，没有 `derive` 请求（e2e 里断言） |
+
+这两项只有一台机器上的少数几次，不是预算，也没有和旧 Viewer 比，不说"更快"。大数据下分屏（Split by）和选区读数的耗时：**未测**。
+
+### e2e
+
+`tests/e2e/specialist/clonal.e2e.mjs`：CLN-C-01 到 CLN-C-05、CLN-C-07 共 9 个用例；与 Trajectory 一起跑 `npm run e2e:specialist`，20 个用例全部通过。CLN-C-06、CLN-C-08 未覆盖（见 issues-specialist.md 第 2 节）。

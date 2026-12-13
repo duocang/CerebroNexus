@@ -7,7 +7,7 @@
 | 功能 | 数据 | 说明 |
 |---|---|---|
 | Trajectory | `tests/specialist-fixtures/fixture-trajectory.cnx`（新引擎从 `small_trajectory.h5ad` 建出，120 细胞，6 条轨迹）；`tests/protocol-samples/tiny.cnx`（R 写入器造的，两种受支持方法加一种不受支持的） | 数值参考是旧 Viewer 对同一 `.h5ad` 抓的 |
-| Clonal UMAP | （T-02 补） | |
+| Clonal UMAP | `tests/protocol-samples/tiny.cnx`（R 写入器造的，TCR 120 个细胞、BCR 60 个，四种定义的克隆号不全相同）；大数据只有**合成**的：tcell.cnx 加 17 万个细胞的合成克隆（`catch\rebuild\t\make-tcell-immune.R`） | 现有真实数据里没有能用的 TCR：`large-examples/tcell/builder/tcr.rds` 的 `Cell_Name` 与 h5ad 的细胞名对不上（0 / 168,901），`data-raw` 里的脚本读的 `clone.id` 列这个文件里没有；`ren` 的 TCR/BCR 没试 |
 | Motif network | （T-03 补） | |
 | Trekker | （T-04 补） | |
 
@@ -25,3 +25,14 @@
 8. **三条下方区块都是在浏览器里算的**（密度、ksmooth、组成、小提琴）；R 没有被问到。
 9. **指标列只按 `defaults.metrics` 认。** nUMI、nGene 两个标签总在（缺列时标签里写 "This data set has no such column."）；线粒体、核糖体、红细胞三个只在清单给了数值列时才有。Groups 页没有红细胞指标，这里补了；是否也给 Groups 页由 ST-03 定。
 10. **三个区块的"滚动到可见才请求"用 `IntersectionObserver`，边距 200 px。** 一次跳过某个区块（例如拖滚动条）的话，被跳过的区块要滚回来才会读；测试里按顺序滚过每一块。
+
+## 2. Clonal UMAP（免疫组库页的第一个选项卡）
+
+1. **隐藏一个扩增等级**（契约 CLN-C-04 要求在此条定下，也解决 CT-14 的"参考面板"待确认）：图例跟着**扩增等级着色的面板**走（有拆分时是第二个"全部细胞"面板，没有拆分时是唯一的面板）；隐藏一个等级，所有按扩增等级着色的面板（第二个全局面板和 k 个分组面板）一起少掉该等级的细胞（`nVisible` 的合计各减去该等级的细胞数），**按分组列着色的第一个全局面板保持全部细胞**。这个读法没有旧 Viewer 的实测，需要所有者确认。
+2. **没有克隆型名字。** 规格 4.9 的免疫块只存克隆号（按首次出现的顺序从 0 起），不存 CDR3 或基因名，所以选区读数里的克隆型写成 "Clone N"（N = 克隆号 + 1），不是旧页面的序列。要显示序列得让 R 回答（读 `tables/` 里的表），还没做。
+3. **没有组标签、点描边、保持方形的开关**（IMR-012，CLN-C-06）：Projection 和 Spatial 页都还没有，这里同样没有。探针 `controls.groupLabels/pointBorder/keepSquare` 只反映作者预设，不画出效果；CLN-C-06 因此**未覆盖**。
+4. **CLN-C-08（Linked views 里点读数表的一行）未覆盖**：Linked views 还没有克隆面板，"Clonotype table" 这个选区来源没有；选区读数目前只在 Clonal UMAP 页里。
+5. **只列二维投影。** 三维投影不能当 Clonal UMAP 的底图（旧页面也只有 UMAP 一类二维图）；清单里没有二维投影时，页面显示空页。
+6. **页面没有只在有 GPU 时才画的"所有面板"。** 没有图形硬件时分屏只画前 2 个面板，并写明"No graphics hardware: showing 2 of N panels"；设置里的 "Show all panels, even without graphics hardware" 打开后全画（PRJ-118 的规则）。测试用的 Chrome 是 SwiftShader（软件渲染），所以 e2e 里要勾选这一项才看得到 k + 2 个面板。
+7. **选项卡只有 Clonal UMAP。** `Abundance`、`Diversity` 等统计选项卡归 ST-07 至 ST-09；页面按 `defaults.immune_tabs` 过滤，当前只注册了 "Clonal UMAP"，别的名字会被忽略（登记表在 `srcts/src/pages/clonal/immunepage.tsx` 的 `TABS`，别的页面往里加）。
+8. **共享层的两处修正（与 Trajectory 共用）：** (a) 图例没有"没有细胞的等级"那一行，点图例行的下标因此和着色的等级下标错位（Clonal UMAP 的 tiny 样例里首次出现：点 "Medium" 隐藏的是 "Single"）；改成图例行记着它对应的等级下标。(b) 画布没有给被撤掉的面板清空它占过的位置，从一个面板换成拆分的多个面板后，旧画面留在没有新面板的格子里；`removePanel` 与面板换了位置的 `setPanel` 现在先清空旧矩形（`srcts/src/render/renderer.ts`）。这条改动在渲染器里，所有页都受影响；改后重跑了 Projection 的 e2e（21 个用例）和 Spatial 的 e2e（7 个用例），全部通过，`npm run all`（501 个单元测试）也通过。

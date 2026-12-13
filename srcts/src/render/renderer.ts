@@ -398,6 +398,18 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     stats.panelDraws += 1;
   }
 
+  /** Empties the part of the canvas a panel had, so that what it drew does not stay where no panel draws now. */
+  function wipe(rect: Rect): void {
+    const g = gl as WebGL2RenderingContext;
+    if (g.isContextLost()) return;
+    const w = Math.round(rect.width * dpr);
+    const h = Math.round(rect.height * dpr);
+    g.enable(g.SCISSOR_TEST);
+    g.scissor(Math.round(rect.x * dpr), canvas.height - Math.round((rect.y + rect.height) * dpr), w, h);
+    g.clearColor(0, 0, 0, 0);
+    g.clear(g.COLOR_BUFFER_BIT);
+  }
+
   function flush(): number {
     if (handle !== null) {
       cancelRaf(handle);
@@ -513,6 +525,7 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     setPanel(id, spec) {
       const old = panels.get(id);
       panels.set(id, spec);
+      if (old !== undefined && (old.rect.x !== spec.rect.x || old.rect.y !== spec.rect.y || old.rect.width !== spec.rect.width || old.rect.height !== spec.rect.height)) wipe(old.rect);
       if (old?.overlay !== undefined && old.overlay !== spec.overlay) releaseOverlay(old.overlay);
       dirty.add(id);
       schedule();
@@ -520,6 +533,7 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     removePanel(id) {
       const old = panels.get(id);
       panels.delete(id);
+      if (old !== undefined) wipe(old.rect);
       if (old?.overlay !== undefined) releaseOverlay(old.overlay);
       dirty.delete(id);
       const slot = gpu.get(id);

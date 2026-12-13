@@ -107,6 +107,8 @@ export interface ProbeSelection {
 export interface ProbeSummary {
   total: number;
   composition: Array<{ level: string; count: number }>;
+  /** The clones of the selection, most selected cells first (the Clonal UMAP; CLN-C-07). */
+  clonotypes?: Array<{ rank: number; clone: string; selected: number; size: number }>;
 }
 
 /** A filter as the page holds it: the levels a categorical one keeps (as labels), the bounds of a numeric one (`null` is open). */

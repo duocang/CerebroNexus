@@ -8,7 +8,7 @@ import type { Dataset } from "@cnx/dataset";
 import { computeMask, countShown, levelColors, randomRank, selectionLevelCounts } from "@cnx/derive";
 import type { Column, Columns, NumericColumn } from "@cnx/derive";
 import type { Manifest } from "@cnx/protocol";
-import type { PageReport, ProbeColorBy, ProbeExport, ProbePanel } from "@cnx/bridge";
+import type { PageReport, ProbeColorBy, ProbeExport, ProbePanel, ProbeSummary } from "@cnx/bridge";
 import { SUPERSEDED } from "@cnx/interact";
 import type { Box } from "@cnx/interact";
 import { layoutPanels } from "@cnx/layout";
@@ -69,6 +69,8 @@ export abstract class ScatterSession {
   readonly pointSize: ReadonlySignal<number>;
   readonly legend = signal<LegendItem[]>([]);
   readonly legendTitle = signal<string | null>(null);
+  /** For each line of the legend, the level of the colouring it stands for. */
+  private legendLevels: number[] = [];
   readonly shown = signal(0);
   readonly tool = signal<Tool>("lasso");
   readonly selected = signal(0);
@@ -323,14 +325,21 @@ export abstract class ScatterSession {
     return paint.cat === null ? [] : (this.state.value.hidden[paint.cat.key] ?? []);
   }
 
+  /** The level of the colouring that line `index` of the legend stands for: the legend leaves out levels with no cell. */
+  private levelOf(index: number): number {
+    return this.legendLevels[index] ?? index;
+  }
+
+  /** Hides the level of line `index` of the legend, or shows it again. */
   toggleLevel(index: number): void {
     const key = this.catKey();
     if (key === null) return;
-    this.state.value = toggleHidden(this.state.value, key, index);
+    this.state.value = toggleHidden(this.state.value, key, this.levelOf(index));
     this.push();
   }
 
-  isolateLevel(index: number): void {
+  isolateLevel(line: number): void {
+    const index = this.levelOf(line);
     const key = this.catKey();
     const first = this.panels.value[this.leader()];
     const cat = first === undefined ? null : this.paintOf(first).cat;
@@ -660,7 +669,9 @@ export abstract class ScatterSession {
     for (let k = 0; k < drawn.length; k++) if (drawn[k] === 1) counts[cat.codes[k] as number] = (counts[cat.codes[k] as number] as number) + 1;
     const hidden = this.hiddenOf(paint as Paint);
     this.legendTitle.value = cat.title;
-    this.legend.value = Array.from(counts, (count, i) => ({ label: cat.levels[i] as string, color: cat.colors[i] as string, count, hidden: hidden.includes(i) })).filter((it) => this.keepInLegend(it, cat));
+    const all = Array.from(counts, (count, i) => ({ label: cat.levels[i] as string, color: cat.colors[i] as string, count, hidden: hidden.includes(i) }));
+    this.legendLevels = all.map((_, i) => i).filter((i) => this.keepInLegend(all[i] as LegendItem, cat));
+    this.legend.value = this.legendLevels.map((i) => all[i] as LegendItem);
   }
 
   /** A level that is not worth a legend line (no point is in it). */
@@ -747,6 +758,11 @@ export abstract class ScatterSession {
   controls(): Record<string, unknown> {
     const a = this.state.value.appearance;
     return { pointSize: a.pointSize, opacity: a.opacity, pct: a.pct };
+  }
+
+  /** What the page adds to the probe's summary of the selection (the clone readout of the Clonal UMAP). */
+  summaryExtra(): Partial<ProbeSummary> {
+    return {};
   }
 
   /** The label of a hidden level, for the probe. */

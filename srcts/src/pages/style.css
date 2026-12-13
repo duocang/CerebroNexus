@@ -216,6 +216,10 @@ input[type="range"] { accent-color: var(--cnx-color-accent); }
 .cnx-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .cnx-overlay polygon, .cnx-overlay rect { fill: var(--cnx-color-select-fill); stroke: var(--cnx-color-select-line); stroke-width: var(--cnx-stroke-width); }
 .cnx-composition { position: absolute; left: var(--cnx-space-2); bottom: var(--cnx-space-2); background: var(--cnx-color-float); border: var(--cnx-line-width) solid var(--cnx-color-border-soft); border-radius: var(--cnx-radius); padding: var(--cnx-space-1) var(--cnx-space-2); font-size: var(--cnx-font-size-small); }
+.cnx-clonotypes { position: absolute; right: var(--cnx-space-2); bottom: var(--cnx-space-2); background: var(--cnx-color-float); border: var(--cnx-line-width) solid var(--cnx-color-border-soft); border-radius: var(--cnx-radius); padding: var(--cnx-space-1) var(--cnx-space-2); font-size: var(--cnx-font-size-small); }
+.cnx-clonotypes table { border-collapse: collapse; }
+.cnx-clonotypes th, .cnx-clonotypes td { padding: var(--cnx-space-0) var(--cnx-space-1); text-align: left; }
+.cnx-clonotypes .cnx-num { text-align: right; }
 .cnx-composition li { display: flex; align-items: center; gap: var(--cnx-space-2); }
 .cnx-composition .cnx-legend-label { min-width: var(--cnx-label-min); }
 .cnx-composition .cnx-percent { color: var(--cnx-color-muted); min-width: var(--cnx-percent-min); text-align: right; }
@@ -317,9 +321,9 @@ input[type="range"] { accent-color: var(--cnx-color-accent); }
 .cnx-source p { margin: var(--cnx-space-1) 0 0; overflow-wrap: anywhere; }
 
 /* pages with boxes under the picture: Trajectory, Immune repertoire, HLA motifs, Trekker */
-.cnx-trajectory, .cnx-specialist { overflow-y: auto; }
-.cnx-trajectory .cnx-canvas-frame, .cnx-specialist .cnx-canvas-frame { flex: none; height: var(--cnx-canvas-tall); }
-.cnx-trajectory .cnx-controls, .cnx-specialist .cnx-controls { flex: none; }
+.cnx-trajectory, .cnx-clonal, .cnx-specialist { overflow-y: auto; }
+.cnx-trajectory .cnx-canvas-frame, .cnx-clonal .cnx-canvas-frame, .cnx-specialist .cnx-canvas-frame { flex: none; height: var(--cnx-canvas-tall); }
+.cnx-trajectory .cnx-controls, .cnx-clonal .cnx-controls, .cnx-specialist .cnx-controls { flex: none; }
 
 /* statistics pages: Groups and the tables of the stats pages */
 .cnx-groups { display: flex; flex-direction: column; gap: var(--cnx-space-3); }

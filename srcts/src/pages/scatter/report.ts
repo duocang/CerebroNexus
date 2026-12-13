@@ -100,7 +100,7 @@ export function scatterReport(me: ScatterSession): PageReport {
     },
     controls: () => me.controls(),
     stats: () => ({ ...me.boxes.value }),
-    summary: () => ({ total: me.selected.value, composition: me.composition.value.map((r) => ({ level: r.label, count: r.count })) }),
+    summary: () => ({ total: me.selected.value, composition: me.composition.value.map((r) => ({ level: r.label, count: r.count })), ...me.summaryExtra() }),
     coords: (panel, rows) => {
       const p = panelAt(panel);
       return p === undefined ? [] : rows.map((r) => me.coordsOf(p, r));

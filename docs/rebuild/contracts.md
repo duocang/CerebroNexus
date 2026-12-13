@@ -401,3 +401,6 @@
 - TRJ-C-05 的"首次打开只发投影需要的请求"：页面首次画出时，请求只有清单、`traj/<id>/` 的文件和默认着色列；视口矮于 700 px 时三个区块都不在屏幕附近，`stats().*.opened` 为 `false`。区块按 `distribution`、`states`、`metrics` 的顺序滚进视口后各自读自己的列。
 - TRJ-C-07 里的 `variable_to_compare` 读法见 `issues-specialist.md` 第 1 节第 2 条。
 - **未覆盖**：TRJ-007 的组标签、点边框、保持方形、Split by（Projection 页还没有，见 issues-specialist.md）；TRJ-010 分享按钮；TRJ-C-04 的"表里的颜色高亮开关"。
+- Clonal UMAP：CLN-C-01 至 CLN-C-05、CLN-C-07 覆盖（`clonal.e2e.mjs`，tiny 样例）；各档计数对数据文件另行数出的数（vitest 与 e2e 各一份），大数据（tcell 加合成免疫块，397,810 个细胞）的图例六行对 R 的计数逐项相等，见 `measure-specialist.md`。CLN-C-04 的"隐藏一个等级"取 `issues-specialist.md` 第 2 节第 1 条的读法；有 NA 的分组列用把 `stage` 加进 `groups.columns` 的变体测。没有图形硬件时分屏只画 2 个面板，e2e 先勾选"Show all panels"。
+- 探针的改动：`ProbeSummary.clonotypes: [{rank, clone, selected, size}]`（选区读数，最多 8 行，`clone` 写成 "Clone N"）；`panels[i].space` 是 `clonal:<TCR|BCR>`；`stats().clonal` 是 `{receptor, definition, cellsWithReceptor, levels, shownPanels, withReceptor, lead}`；`controls` 的键：`receptor`、`receptors`、`projection`、`projections`、`splitBy`、`splitChoices`、`definition`、`showBackground`、`notice`、`groupLabels`、`pointBorder`、`keepSquare`。拆分时 `panels[i].label` 是面板标题。
+- **未覆盖**：CLN-C-06（组标签、点描边、保持方形：Projection 页还没有）、CLN-C-08（Linked views 里的克隆面板还没有）。
