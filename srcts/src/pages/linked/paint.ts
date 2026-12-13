@@ -1,7 +1,7 @@
 // What the Linked views page works out and draws after a change: the cells
 // shown, the flags of the points, the counts, the legend, the colour bar, the
 // selection as far as it is drawn, and each panel's space, camera and colouring.
-import { computeMask, countShown, legendCounts } from "@cnx/derive";
+import { computeMask, countShown, legendCounts, levelColors } from "@cnx/derive";
 import type { Coloring, PanelSpec } from "@cnx/render";
 import { FLAG_HIDDEN, FLAG_SELECTED } from "@cnx/render";
 import { countSelected, fitScale } from "@cnx/state";
@@ -193,4 +193,18 @@ export function draw(me: LinkedSession): void {
   }
   for (const old of me.shownPanelIds) if (!now.has(old)) me.renderer.removePanel(old);
   me.shownPanelIds = now;
+}
+
+/** The colours the reader chose for the levels of a column: the points and the legend take them. */
+export function usePalette(me: LinkedSession, palette: Readonly<Record<string, readonly string[]>>): void {
+  const mine = me.state.value.palette;
+  const same = Object.keys(palette).length === Object.keys(mine).length && Object.entries(palette).every(([k, v]) => mine[k]?.length === v.length && v.every((c, i) => mine[k]?.[i] === c));
+  if (same) return;
+  me.state.value = { ...me.state.value, palette: Object.fromEntries(Object.entries(palette).map(([k, v]) => [k, [...v]])) };
+  for (const [name, g] of me.groupData) {
+    const meta = me.manifest.meta.find((m) => m.name === name);
+    const given = meta?.kind === "categorical" ? (meta.colors ?? null) : null;
+    g.colors = levelColors(g.levels.length, given, me.state.value.palette[name]);
+  }
+  if (me.status.value === "ready") me.push();
 }

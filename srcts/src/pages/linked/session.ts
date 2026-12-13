@@ -6,7 +6,7 @@
 import { computed, signal } from "@preact/signals";
 import type { ReadonlySignal } from "@preact/signals";
 import type { Dataset } from "@cnx/dataset";
-import { levelColors, randomRank } from "@cnx/derive";
+import { randomRank } from "@cnx/derive";
 import type { Column, Columns, NumericColumn } from "@cnx/derive";
 import type { Manifest } from "@cnx/protocol";
 import type { PageReport, ProbeExport } from "@cnx/bridge";
@@ -55,7 +55,7 @@ import { isClip } from "./range";
 import type { Clip } from "./range";
 import { homeCamera, identityRows, loadLinkedSpace, panelKey, sameSpace, spaceKey } from "./space";
 import type { LinkedSpace } from "./space";
-import { activeHidden, coloringOf, derive, draw, highlightIn } from "./paint";
+import { activeHidden, coloringOf, derive, draw, highlightIn, usePalette } from "./paint";
 import { focusSelection, unfocus } from "./focus";
 import { linkedReport } from "./report";
 
@@ -122,6 +122,8 @@ export class LinkedSession {
   readonly genes: SectionGenes;
   readonly colour: LinkedColour;
   readonly notice = signal<string | null>(null);
+  /** What the last save, load or share of a view said. */
+  readonly viewNote = signal<{ kind: "info" | "error"; text: string } | null>(null);
   /** The section the reader last pointed at; the picture settings act on it. */
   readonly focus = signal<string | null>(null);
   /** The sections that have a panel, in the order the panels are in (for the picture settings). */
@@ -132,7 +134,9 @@ export class LinkedSession {
   readonly loaded = new Map<string, LinkedSpace>();
   readonly groupData = new Map<string, GroupData>();
   private readonly loading = new Map<string, Promise<void>>();
-  private readonly numbers = new Map<string, NumericColumn>();
+  /** How many spaces are being read: the workspace is not drawn while there are some (LNK-084). */
+  readonly pending = signal(0);
+  readonly numbers = new Map<string, NumericColumn>();
   readonly gathered = new Map<string, Uint8Array | Uint16Array>();
   readonly rank: Uint32Array;
   private ident: Uint32Array | null = null;
@@ -140,7 +144,7 @@ export class LinkedSession {
   drawn: Drawn | null = null;
   private latest = 0;
   disposed = false;
-  private lastColumn: string | null = null;
+  lastColumn: string | null = null;
   shownPanelIds = new Set<string>();
   /** The panels whose camera is already set, by the author or by the reader (a restored view keeps its cameras). */
   readonly homed = new Set<string>();
@@ -371,7 +375,7 @@ export class LinkedSession {
   }
 
   /** Asks for the spaces of the panels that are in view and not yet read. */
-  private load(): void {
+  load(): void {
     if (this.status.value !== "ready") return;
     const refs = this.shownPanels();
     for (const b of this.arranged().boxes) {
@@ -384,6 +388,7 @@ export class LinkedSession {
         loadLinkedSpace(this.dataset, this.manifest, ref, () => (this.ident ??= identityRows(this.n)), this.rank).then(
           (sp) => {
             this.loading.delete(key);
+            this.pending.value = this.loading.size;
             if (this.disposed || this.dataset.closed) return;
             this.loaded.set(key, sp);
             this.renderer.addSpace(key, { xy: sp.data.xy, rank: sp.data.rank, bounds: sp.data.bounds, yDown: !sp.identity, ...(sp.z === null ? {} : { z: sp.z }) });
@@ -393,10 +398,12 @@ export class LinkedSession {
           },
           (e: unknown) => {
             this.loading.delete(key);
+            this.pending.value = this.loading.size;
             this.fail(e);
           },
         ),
       );
+      this.pending.value = this.loading.size;
     }
     this.genes.readInView();
     this.loadRanges();
@@ -564,16 +571,7 @@ export class LinkedSession {
   }
 
   usePalette(palette: Readonly<Record<string, readonly string[]>>): void {
-    const mine = this.state.value.palette;
-    const same = Object.keys(palette).length === Object.keys(mine).length && Object.entries(palette).every(([k, v]) => mine[k]?.length === v.length && v.every((c, i) => mine[k]?.[i] === c));
-    if (same) return;
-    this.state.value = { ...this.state.value, palette: Object.fromEntries(Object.entries(palette).map(([k, v]) => [k, [...v]])) };
-    for (const [name, g] of this.groupData) {
-      const meta = this.manifest.meta.find((m) => m.name === name);
-      const given = meta?.kind === "categorical" ? (meta.colors ?? null) : null;
-      g.colors = levelColors(g.levels.length, given, this.state.value.palette[name]);
-    }
-    if (this.status.value === "ready") this.push();
+    usePalette(this, palette);
   }
 
   setAppearance(patch: Partial<Appearance>): void {

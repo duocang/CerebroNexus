@@ -15,6 +15,9 @@ import { selectedRows } from "@cnx/state";
 import { arrange, GAP, STRIP } from "../src/pages/linked/arrange";
 import { clipLabel, rangeOfRecord, rangeOfSorted } from "../src/pages/linked/range";
 import { LinkedSession } from "../src/pages/linked/session";
+import { parseView, viewText } from "../src/pages/linked/view";
+import type { ViewFacts } from "../src/pages/linked/view";
+import { factsOf, loadView, namesOf, viewOf } from "../src/pages/linked/viewapply";
 import type { LinkedRenderer } from "../src/pages/linked/session";
 import { pickWorkerFactory } from "./helpers/pick-harness";
 import { nodeWorkerFactory, startServer } from "./helpers/store-harness";
@@ -150,9 +153,9 @@ const open: Picker[] = [];
 afterAll(() => open.forEach((p) => p.close()));
 
 let counter = 0;
-async function opened(): Promise<{ ds: Dataset; session: LinkedSession; calls: Calls }> {
+async function opened(fingerprint = `cnx1-lk${++counter}`): Promise<{ ds: Dataset; session: LinkedSession; calls: Calls }> {
   const catalog = new Catalog(store);
-  catalog.setEntries([{ key: "tiny", label: "Tiny", fingerprint: `cnx1-lk${++counter}`, base_url: `${server.url}/tiny.cnx` }]);
+  catalog.setEntries([{ key: "tiny", label: "Tiny", fingerprint, base_url: `${server.url}/tiny.cnx` }]);
   const ds = catalog.select("tiny");
   ds.image = () => Promise.resolve({ width: 1, height: 1 } as unknown as ImageBitmap);
   const { port, calls } = fakeRenderer();
@@ -305,5 +308,152 @@ describe("the session of the Linked views page", () => {
     expect(session.state.value.selection).toBe(kept);
     session.enlarge(null);
     expect(session.arranged().boxes.some((b) => b.thumb)).toBe(false);
+  });
+});
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Doc = Record<string, any>;
+
+describe("the saved view", () => {
+  /** A session with something in every part of the view. */
+  async function made(): Promise<{ session: LinkedSession; text: string; fingerprint: string }> {
+    const { session } = await opened();
+    await settle();
+    const p = session.panelAt(10, 10);
+    await session.box(p?.ref ?? { kind: "projection", id: "000" }, { x0: 0, y0: 0, x1: (p?.size.width ?? 0) * 0.7, y1: (p?.size.height ?? 0) * 0.6 });
+    await session.setChoice("nUMI");
+    session.setClip(0.05);
+    session.zoom({ kind: "projection", id: "000" }, 2.5, 100, 80);
+    session.setAppearance({ pointSize: 1.5, opacity: 0.6 });
+    await session.setPanels([
+      { kind: "projection", id: "000" },
+      { kind: "section", id: "000" },
+      { kind: "projection", id: "001" },
+    ]);
+    await session.addFilter("nGene");
+    await session.changeFilter({ kind: "numeric", column: "nGene", min: 0, max: 1e9 });
+    session.enlarge({ kind: "section", id: "000" });
+    session.setCrossHighlight(false);
+    await settle();
+    return { session, text: viewText(viewOf(session), true), fingerprint: session.fingerprint };
+  }
+
+  it("is read back in a new session as it was: the counts, the colours, the cameras and the selection", async () => {
+    const { session, text, fingerprint } = await made();
+    const before = session.report();
+    const { session: fresh } = await opened(fingerprint);
+    await settle();
+    await loadView(fresh, text);
+    await settle();
+    const after = fresh.report();
+    const strip = (r: typeof before) => r.panels().map(({ id, space, nPoints, nVisible, nSelected, colorBy, color, camera }) => ({ id, space, nPoints, nVisible, nSelected, colorBy, color, camera }));
+    expect(strip(after)).toEqual(strip(before));
+    expect(fresh.state.value.selection?.words).toEqual(session.state.value.selection?.words);
+    expect(fresh.state.value.selection?.n).toBe(300);
+    expect(fresh.state.value.panels.map((q) => q.camera)).toEqual(session.state.value.panels.map((q) => q.camera));
+    expect(fresh.state.value.appearance).toEqual(session.state.value.appearance);
+    expect(fresh.state.value.filters).toEqual(session.state.value.filters);
+    expect(fresh.colour.clip.value).toBe(0.05);
+    expect(fresh.enlarged.value).toEqual({ kind: "section", id: "000" });
+    expect(fresh.crossHighlight.value).toBe(false);
+    expect(fresh.report().summary().total).toBe(before.summary().total);
+  });
+
+  it("writes the same text for the same view, and reading and writing again changes nothing", async () => {
+    const { text, fingerprint } = await made();
+    const { session: fresh } = await opened(fingerprint);
+    await settle();
+    await loadView(fresh, text);
+    await settle();
+    expect(viewText(viewOf(fresh), true)).toBe(text);
+  });
+
+  it("is refused for another set of cells, said so, and nothing changes", async () => {
+    const { text } = await made();
+    const { session: other } = await opened();
+    await settle();
+    const before = other.state.value;
+    await expect(loadView(other, text)).rejects.toThrow(/different set of cells/);
+    expect(other.state.value).toBe(before);
+  });
+
+  it("is refused with the name of the field that is wrong", async () => {
+    const { session, text } = await made();
+    const facts: ViewFacts = factsOf(session);
+    const edit = (f: (d: Doc) => void): string => {
+      const d = JSON.parse(text) as Doc;
+      f(d);
+      return JSON.stringify(d);
+    };
+    const fails = (t: string, re: RegExp): void => expect(() => parseView(t, facts)).toThrow(re);
+    fails("{", /not JSON/);
+    fails(edit((d) => (d.format = "other")), /\$\.format/);
+    fails(edit((d) => (d.version = 2)), /version 2/);
+    fails(edit((d) => (d.extra = 1)), /\$\.extra is not a field/);
+    fails(edit((d) => (d.state.panels[1].space.id = "nope")), /\$\.state\.panels\[1\]\.space\.id "nope" is not a section/);
+    fails(edit((d) => (d.state.panels[0].camera.kind = "3d")), /\$\.state\.panels\[0\]\.camera/);
+    fails(edit((d) => (d.state.panels[2].camera.kind = "2d")), /panels\[2\]\.camera/);
+    fails(edit((d) => d.state.panels.forEach((q: { colorBy: { column: string } }) => (q.colorBy.column = "nothing"))), /colorBy\.column "nothing" is not a column/);
+    fails(edit((d) => (d.state.filters[0].column = "missing")), /\$\.state\.filters\[0\]\.column "missing"/);
+    fails(edit((d) => (d.state.hidden.cell_type = [99])), /\$\.state\.hidden\.cell_type/);
+    fails(edit((d) => (d.state.appearance.opacity = 3)), /\$\.state\.appearance\.opacity must be between 0 and 1/);
+    fails(edit((d) => (d.state.selection.n = 301)), /\$\.state\.selection\.n is 301/);
+    fails(edit((d) => (d.state.palette.cell_type = ["red"])), /palette\.cell_type\[0\]/);
+    fails(edit((d) => (d.options.clip = 0.5)), /\$\.options\.clip/);
+    fails(edit((d) => (d.options.enlarged = { kind: "section", id: "001" })), /\$\.options\.enlarged/);
+    fails(edit((d) => (d.options.images = { "000": "zzz" })), /\$\.options\.images\.000/);
+    fails(edit((d) => (d.options.columns = 0)), /\$\.options\.columns/);
+    expect(() => parseView(text, facts)).not.toThrow();
+  });
+
+  it("lists the barcodes of the selected cells, and they must be the cells of the selection", async () => {
+    const { session, fingerprint } = await made();
+    const names = await namesOf(session);
+    const count = session.state.value.selection === null ? 0 : (session.state.value.selection.words.reduce((a, w) => a + [...w.toString(2)].filter((c) => c === "1").length, 0));
+    expect(names).toHaveLength(count);
+    expect(names?.every((n) => n !== "")).toBe(true);
+    const text = viewText(viewOf(session, names), true);
+    const { session: fresh } = await opened(fingerprint);
+    await settle();
+    await loadView(fresh, text);
+    expect(fresh.state.value.selection?.words).toEqual(session.state.value.selection?.words);
+    // a barcode that is not there, a barcode twice, and cells other than the bitmap's
+    const edit = (f: (d: Doc) => void): string => {
+      const d = JSON.parse(text) as Doc;
+      f(d);
+      return JSON.stringify(d);
+    };
+    const before = fresh.state.value;
+    await expect(loadView(fresh, edit((d) => (d.options.selectionNames[0] = "NOT-A-BARCODE")))).rejects.toThrow(/\$\.options\.selectionNames\[0\] "NOT-A-BARCODE" is not a cell/);
+    await expect(loadView(fresh, edit((d) => (d.options.selectionNames[1] = d.options.selectionNames[0])))).rejects.toThrow(/is listed twice/);
+    await expect(loadView(fresh, edit((d) => d.options.selectionNames.pop()))).rejects.toThrow(/has \d+ names and the selection has \d+ cells/);
+    expect(fresh.state.value).toBe(before);
+    const all = await fresh.dataset.cellNames();
+    const other = all.find((n) => !(names ?? []).includes(n)) as string;
+    await expect(loadView(fresh, edit((d) => (d.options.selectionNames[0] = other)))).rejects.toThrow(/does not list the cells of \$\.state\.selection/);
+    expect(fresh.state.value).toBe(before);
+  });
+
+  it("is refused when it is too large, too deep or has too many values", async () => {
+    const { session, text } = await made();
+    const facts = factsOf(session);
+    expect(() => parseView(" ".repeat(5 * 1024 * 1024 + 1), facts)).toThrow(/larger than 5 MB/);
+    const d = JSON.parse(text);
+    let deep: unknown = 1;
+    for (let i = 0; i < 12; i++) deep = [deep];
+    d.options.images = { deep };
+    expect(() => parseView(JSON.stringify(d), facts)).toThrow(/nested deeper than 10/);
+    const wide = JSON.parse(text);
+    wide.state.hidden = { cell_type: Array.from({ length: 310_000 }, () => 0) };
+    expect(() => parseView(JSON.stringify(wide), facts)).toThrow(/more than 300000 values/);
+  });
+
+  it("refuses a gene the data set does not have, before it changes anything", async () => {
+    const { session, text } = await made();
+    const d = JSON.parse(text);
+    d.state.panels.forEach((p: { colorBy: unknown }) => (p.colorBy = { kind: "gene", gene: "NOT_A_GENE", expr: session.genes.firstSpace }));
+    const before = session.state.value;
+    await expect(loadView(session, JSON.stringify(d))).rejects.toThrow(/colorBy\.gene "NOT_A_GENE" is not a gene/);
+    expect(session.state.value).toBe(before);
   });
 });

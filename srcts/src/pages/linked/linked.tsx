@@ -15,6 +15,7 @@ import { TableView } from "../projection/tableview";
 import type { Tool } from "../projection/session";
 import { ColourBar, LinkedControls, LinkedGenes, LinkedSettings } from "./controls";
 import { LinkedSession } from "./session";
+import { ViewMenu } from "./viewmenu";
 import { sameSpace } from "./space";
 
 const CLICK_SLOP = 3;
@@ -222,6 +223,7 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
             <button type="button" class="cnx-settings-button" aria-haspopup="dialog" onClick={() => setSettings(true)}>
               Settings
             </button>
+            <ViewMenu session={session} shell={shell} />
           </>
         )}
       </div>

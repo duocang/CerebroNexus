@@ -192,6 +192,7 @@ export function linkedReport(me: LinkedSession): PageReport {
       showAll: me.showAll.value,
       source: me.source.value,
       notice: me.notice.value,
+      viewNote: me.viewNote.value,
       images: Object.fromEntries(
         me.chosen.value.map((id) => {
           const sec = me.section(id);
