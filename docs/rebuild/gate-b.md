@@ -112,7 +112,7 @@
 
 **什么不能"逐字节相同"，以及为什么**：`build.json` 的 `created` 是写入时间（`R/cnx_writer.R` 的 `cnx_write_build_json`），两次构建必然不同；它不在清单和指纹里（`build.json` 是 `extra_ok`）。测试对 `build.json` 逐字段比较，只忽略 `created`，其余字段（`tool_version`、`r_version`、`qs2_version`、`platform`、`fragment`、各 `note`）必须相等。没有其他非确定字段：`config.json`、`app.R`、各数据块、清单、指纹都逐字节相同。测试里另有一个测试检查比较函数本身：改一个字节、少一个文件、改 `build.json` 的其他字段都被发现，只改 `created` 不被发现，没有为让测试通过而放宽。
 
-**结果（修复后）**：2 个数据集、17 个断言全过（`catch\rebuild\gb\test2.log`）；`test-eng-groupstats.R`、`test-eng-steps.R`、`test-eng-assemble.R`、`test-cnx-assemble.R` 在修复后全过（`gs-after.log`，`test-cnx-assemble.R` 有 1 个原有的跳过："no stat on this system"）。
+**结果（修复后）**：2 个数据集、17 个断言全过（`catch\rebuild\gb\test2.log`；合并 `rebuild/main` 之后的树上又跑一次，17 个全过，`test3.log`）；`test-eng-groupstats.R`、`test-eng-steps.R`、`test-eng-assemble.R`、`test-cnx-assemble.R` 在修复后全过（`gs-after.log`，`test-cnx-assemble.R` 有 1 个原有的跳过："no stat on this system"）。
 
 **visium-prostate（手工，不进 CI，数据不在仓库）**：用同一个脚本（`catch\rebuild\gb\explore_bytes.R`，`CNX_SRC` 指向 `prostate_seurat.rds`，用的是修复后的代码）：Builder 的 App 目录与 `buildCerebro(recipe.json, 新缓存)` 的 App 目录都是 133 个文件、112,355,584 字节，比较函数返回空（无任何不同；`config.json` 与清单、指纹都相同；只有 `build.json` 的 `created` 被允许不同）。产物保存在 `catch\rebuild\gb\bytes-prostate\{builder-app,headless-app}`，日志 `explore_prostate.log`。这是一次手工运行，没有写成测试。
 
@@ -140,6 +140,8 @@
 | 窄 | dispatch + builder | **4,724** | 5,167 | +18%，+29% |
 | 中 | dispatch + package + rules + builder | 6,839 | 7,282 | +71%，+82% |
 | 宽（你的粗算口径：所有 `eng_*` 去掉源适配器、分析函数，加 `bapp_*`） | dispatch + package + rules + bodies + builder | **7,885** | 8,328 | +97%，+108% |
+
+**分支后来合并了 `rebuild/main`（`4633a7424`，17:03，在这些测量之后）**，上表是合并前（`eeca82c98`，即 `5e8ffdf4d` 加本分支改动）的树。合并后 `eng_*`、`bapp_*` 又多了约 280 行（`bapp_*` 2,608，`eng_*` 7,804），同一脚本的结果：窄口径 4,862（含 ingest 5,350），中口径 6,977（7,465），宽口径 8,027（8,515），输出在 `catch\rebuild\gb\count-skeleton-merged.out`。判定不变。
 
 **判定：不通过。** 最窄的读法（只算规格点名的几类加入口）4,724 行也比约 4,000 多 18%；要通过只有把 Builder 骨架里的 `bapp_pick`（343，系统对话框）、`bapp_sources`（196，读根目录检查）、`bapp_add`（248）算成"不是骨架"，这与"Builder 的服务端骨架"不符，我不这样算。规格里这个数写的是"推测"。
 
