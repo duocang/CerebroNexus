@@ -26,6 +26,9 @@
 #' @param heads Only for fixtures, like `tasks`: what `probe` found of each data
 #'   set, as `bapp_ws_heads()` gives it (a list by data set id of
 #'   `list(columns, reductions)`), for a workspace that runs no queue.
+#' @param facts Only for fixtures, like `tasks`: what the source of each data
+#'   set brought and what its attachments came to, by data set id, as
+#'   `list(content, attached)` (see `bapp_content_facts()`).
 #' @param read_before The ids of data sets that were read once, so a source
 #'   that is gone has been moved.
 #' @param queue Options of the queue: `workers`, `init`, `tries`, `budget`,
@@ -36,6 +39,7 @@ bapp_workspace <- function(
   scratch = NULL,
   tasks = NULL,
   heads = NULL,
+  facts = NULL,
   read_before = character(),
   name = "CerebroNexus",
   queue = list()
@@ -65,6 +69,7 @@ bapp_workspace <- function(
   ws$facts <- list()
   ws$heads <- list()
   ws$given_heads <- heads
+  ws$given_facts <- facts
   ws$ended <- list()
   ws$plan_nodes <- bapp_plan_nodes(NULL)
   ws$plan <- NULL
@@ -101,6 +106,7 @@ bapp_workspace <- function(
     report = bapp_action_report
   )
   bapp_build_init(ws)
+  bapp_attach_init(ws)
   if (is.null(tasks) && !is.null(scratch)) {
     bapp_ws_attach_queue(ws, queue)
   }
@@ -149,7 +155,7 @@ bapp_ws_issues <- function(
   tasks = bapp_ws_tasks_by_dataset(ws, ws$tasks())
 ) {
   bapp_issues_with_failed(
-    eng_issues(ws$recipe, bapp_ws_staged(ws)),
+    eng_issues(ws$recipe, bapp_staged_with_files(ws, bapp_ws_staged(ws))),
     ws$recipe,
     tasks
   )
@@ -174,7 +180,10 @@ bapp_ws_state <- function(ws) {
       stats::setNames(nm = vapply(ws$recipe$datasets, function(d) d$id, "")),
       function(id) bapp_preview_error(ws, id)
     ),
-    heads = bapp_ws_heads(ws)
+    heads = bapp_ws_heads(ws),
+    contents = bapp_ws_contents(ws),
+    attached = bapp_ws_attached(ws),
+    files = bapp_ws_files(ws)
   )
 }
 

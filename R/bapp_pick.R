@@ -12,7 +12,36 @@ BAPP_PICK_CANCELLED <- "__CNX_PICK_CANCELLED__"
 BAPP_PICK_PROMPTS <- c(
   dataset_files = "Choose data set files",
   dataset_folder = "Choose a SpatialData folder (.zarr)",
-  output_folder = "Choose where to save the build"
+  output_folder = "Choose where to save the build",
+  attach_tables = "Choose table files",
+  attach_markers = "Choose marker gene tables",
+  attach_immune = "Choose an immune repertoire file",
+  attach_hla = "Choose an HLA typing file"
+)
+
+# The dialogs that choose files, and what each offers: the name of the kind
+# of file and its extensions.
+BAPP_PICK_FILES <- list(
+  dataset_files = list(
+    label = "Data sets",
+    extensions = c("rds", "qs2", "h5ad", "h5mu", "zip")
+  ),
+  attach_tables = list(
+    label = "Tables",
+    extensions = BAPP_ATTACH_KINDS$tables$extensions
+  ),
+  attach_markers = list(
+    label = "Marker gene tables",
+    extensions = BAPP_ATTACH_KINDS$markers$extensions
+  ),
+  attach_immune = list(
+    label = "Immune repertoires",
+    extensions = BAPP_ATTACH_KINDS$immune$extensions
+  ),
+  attach_hla = list(
+    label = "HLA typing",
+    extensions = BAPP_ATTACH_KINDS$hla$extensions
+  )
 )
 
 bapp_is_wsl <- function() {
@@ -99,19 +128,17 @@ public static class CnxFolderPicker {
 bapp_pick_powershell <- function(kind) {
   prompt <- bapp_ps_quote(BAPP_PICK_PROMPTS[[kind]])
   cancel <- bapp_ps_quote(BAPP_PICK_CANCELLED)
-  extensions <- paste0(
-    "*.",
-    c("rds", "qs2", "h5ad", "h5mu", "zip"),
-    collapse = ";"
-  )
-  dialog <- if (identical(kind, "dataset_files")) {
+  files <- BAPP_PICK_FILES[[kind]]
+  extensions <- paste0("*.", files$extensions, collapse = ";")
+  dialog <- if (!is.null(files)) {
     c(
       "$d = New-Object System.Windows.Forms.OpenFileDialog",
       paste0("$d.Title = ", prompt),
       paste0(
         "$d.Filter = ",
         bapp_ps_quote(sprintf(
-          "Data sets (%s)|%s|All files (*.*)|*.*",
+          "%s (%s)|%s|All files (*.*)|*.*",
+          files$label,
           extensions,
           extensions
         ))
@@ -137,7 +164,7 @@ bapp_pick_powershell <- function(kind) {
       "$ErrorActionPreference = 'Stop'",
       "Add-Type -AssemblyName System.Windows.Forms",
       "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)",
-      if (!identical(kind, "dataset_files")) {
+      if (is.null(files)) {
         c(
           "$src = @'",
           BAPP_FOLDER_DIALOG,
@@ -178,7 +205,7 @@ bapp_pick_spec <- function(
   wsl = bapp_is_wsl()
 ) {
   prompt <- BAPP_PICK_PROMPTS[[kind]]
-  files <- identical(kind, "dataset_files")
+  files <- kind %in% names(BAPP_PICK_FILES)
   if (
     identical(system, "Windows") || (identical(system, "Linux") && isTRUE(wsl))
   ) {
@@ -255,7 +282,13 @@ bapp_pick_spec <- function(
       args = c(
         if (files) "--getopenfilename" else "--getexistingdirectory",
         path.expand("~"),
-        if (files) "Data sets (*.rds *.qs2 *.h5ad *.h5mu *.zip)",
+        if (files) {
+          sprintf(
+            "%s (%s)",
+            BAPP_PICK_FILES[[kind]]$label,
+            paste0("*.", BAPP_PICK_FILES[[kind]]$extensions, collapse = " ")
+          )
+        },
         "--title",
         prompt,
         if (files) c("--multiple", "--separate-output")

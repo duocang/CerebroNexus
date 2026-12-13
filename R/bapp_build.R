@@ -113,7 +113,7 @@ bapp_build_failed_datasets <- function(ws) {
 
 # The folder the user chose: it is the recipe's `output$dir` from now on, and
 # when a build waited for it, the build goes on.
-bapp_picked_output <- function(ws, paths, error = NULL) {
+bapp_picked_output <- function(ws, paths, error = NULL, pick = list()) {
   waiting <- identical(ws$build$phase, "locating")
   if (!length(paths)) {
     if (waiting) {

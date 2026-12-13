@@ -130,6 +130,8 @@ bapp_action_pick <- function(ws, message, origin) {
   }
   pick <- bapp_pick_start(kind)
   pick$origin <- origin
+  # what else the request said (the data set the files are for, a level...)
+  pick$params <- message[setdiff(names(message), c("rid", "action", "kind"))]
   ws$picks[["current"]] <- pick
   if (is.null(pick$process)) {
     bapp_ws_picks_tick(ws)
@@ -150,7 +152,8 @@ bapp_ws_picks_tick <- function(ws) {
     reply <- ws$pickers[[pick$kind]](
       ws,
       chosen$paths %||% character(),
-      chosen$error
+      chosen$error,
+      pick
     )
     if (is.null(reply) && !is.null(chosen$error)) {
       reply <- bapp_reply(NULL, FALSE, chosen$error)
@@ -161,7 +164,7 @@ bapp_ws_picks_tick <- function(ws) {
 }
 
 # What a dialog's answer does, by what was chosen.
-bapp_picked_datasets <- function(ws, paths, error = NULL) {
+bapp_picked_datasets <- function(ws, paths, error = NULL, pick = list()) {
   if (!length(paths)) {
     return(NULL)
   }
