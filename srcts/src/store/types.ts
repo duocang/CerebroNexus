@@ -11,7 +11,9 @@ export type Task =
   | { kind: "json"; url: string; codec: Codec }
   | { kind: "packed"; url: string; codec: Codec; parts: PackedPart[] }
   /** One gene of an expression chunk: `url` is the gzip chunk. */
-  | { kind: "gene"; url: string; offset: number; nnz: number };
+  | { kind: "gene"; url: string; offset: number; nnz: number }
+  /** A picture (PNG or JPEG), decoded in the worker. */
+  | { kind: "image"; url: string };
 
 /** The answer for each kind of task. */
 export interface Answer {
@@ -20,6 +22,7 @@ export interface Answer {
   json: unknown;
   packed: Record<string, TypedArray>;
   gene: GeneRecord;
+  image: ImageBitmap;
 }
 
 export type AnswerOf<T extends Task> = Answer[T["kind"]];
@@ -36,6 +39,8 @@ export function taskKey(t: Task): string {
       return `packed|${t.url}|${t.codec}|${t.parts.map((p) => `${p.name}:${p.dtype}:${p.n}`).join(",")}`;
     case "gene":
       return `gene|${t.url}|${t.offset}|${t.nnz}`;
+    case "image":
+      return `image|${t.url}`;
   }
 }
 

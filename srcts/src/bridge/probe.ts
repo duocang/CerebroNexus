@@ -55,6 +55,36 @@ export interface ProbePanel {
   color?: { ramp: string; range: [number, number] };
   /** The part of the data the panel shows; a 3D panel has `rot` (yaw, pitch in degrees). */
   camera: { x0: number; x1: number; y0: number; y1: number; rot?: [number, number] };
+  /** The picture behind the points of a section: which one, and what the user changed about it. */
+  image?: { id: string; level: number; transform: { opacity: number; dx: number; dy: number; sx: number; sy: number; rot: number; flipX: boolean; flipY: boolean } };
+  /** The panel is a section of the data set (its id), as opposed to a projection. */
+  section?: string;
+  /** What is laid over the points (docs/rebuild/contracts.md, SP-05 coverage). */
+  overlays?: ProbeOverlays;
+}
+
+/** The cell outlines and molecule points of a section's panel. */
+export interface ProbeOverlays {
+  boundaries: {
+    /** The section has outlines in its manifest. */
+    available: boolean;
+    /** The switch is on. */
+    on: boolean;
+    /** Polygons and vertices drawn: those of the cells that are drawn. */
+    polygons: number;
+    vertices: number;
+  };
+  molecules: {
+    available: boolean;
+    /** The switch is on. */
+    on: boolean;
+    /** The chosen genes that the section has, in the spelling of its dictionary. */
+    genes: string[];
+    /** Points drawn. */
+    points: number;
+    /** What the section holds is a sample of all its molecules. */
+    truncated: boolean;
+  };
 }
 
 export interface ProbeLegend {

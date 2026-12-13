@@ -337,6 +337,18 @@ module_of <- function(rel) {
   sub("^srcts/src/([^/]+)/.*$", "\\1", rel)
 }
 
+# A variable or field named like a queue or a busy flag. The name must end with
+# the word, so a status label such as `queued` is not a hit.
+LOCAL_STATE_NAME <- paste0(
+  "(?:\\w*[Qq]ueues?|[Pp]ending\\w*|\\w*[Ii]nFlight\\w*|\\w*[Aa]ctiveJobs?",
+  "|\\w*[Rr]unningJobs?|[Bb]usy\\w*|[Ii]sBusy\\w*)"
+)
+LOCAL_STATE_RE <- paste0(
+  "(?:\\b(?:const|let|var)\\s+|^\\s*(?:readonly\\s+|private\\s+)?)",
+  LOCAL_STATE_NAME,
+  "\\??\\s*(?::|=(?![=>]))"
+)
+
 check_ts <- function(root) {
   files <- grep(
     "^srcts/src/[^/]+/",
@@ -389,6 +401,16 @@ check_ts <- function(root) {
         "no-staleness-field",
         "\\b(epoch|generation|nonce)\\b",
         "no sequence/staleness fields in the Builder front end",
+        marker = "//"
+      )
+    }
+    if (grepl("^builder", mod)) {
+      scan(
+        root,
+        f,
+        "no-builder-local-state",
+        LOCAL_STATE_RE,
+        "the Builder front end keeps no queue or busy state of its own; read bld_state and bld_jobs",
         marker = "//"
       )
     }

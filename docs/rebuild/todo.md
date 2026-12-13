@@ -765,41 +765,41 @@
 
 ## M4 Spatial（SP 组）
 
-- [ ] **SP-01 单 section 视图**（L）
+- [x] **SP-01 单 section 视图**（L） `a847d2d6c` — tiny 与 9 个真实数据集 e2e：点位置、底图、按像素选层
   - 依赖：GATE-A
   - 产物：按 section 坐标画点；底图作为纹理；按屏幕像素选图片层；透明度
   - 验收：点与底图的对齐在已知样本上用像素核对
 
-- [ ] **SP-02 对齐与变换**（M）
+- [x] **SP-02 对齐与变换**（M） `a847d2d6c` — 变换不发请求，可序列化；SPT-C-06
   - 依赖：SP-01
   - 参考：`inst/viewer/www/background-model.js`
   - 产物：作者预设的变换；用户临时的旋转、翻转、偏移、缩放（都是 uniform）
   - 验收：变换不发任何请求；状态可序列化
 
-- [ ] **SP-03 section 网格**（L）
+- [x] **SP-03 section 网格**（L） `a847d2d6c` — 只读视口内 section；窄画布单元与 e2e
   - 规格：P-C8、P-C9
   - 依赖：SP-01、W-10
   - 产物：多 section 网格；按可见性决定取数先后；先取小图；滚出视口的不取不画
   - 验收：59 个 section 的数据集上，首屏只发出可见 section 的请求（用调试接口核对）
 
-- [ ] **SP-04 空间上的基因着色与 RGB**（M）
+- [x] **SP-04 空间上的基因着色与 RGB**（M） `a847d2d6c` — 9 个数据集 reference e2e，颜色对数值参考
   - 依赖：SP-01、G-02
   - 验收：一个 section 上的值与数值参考一致
 
-- [ ] **SP-05 边界与分子点**（M）
+- [x] **SP-05 边界与分子点**（M） `a847d2d6c` — b6397a8ff；顶点逐个对 bounds.bin，分子点按基因过滤；大数据未测
   - 依赖：SP-01
   - 验收：一个已知细胞的边界顶点与数值参考一致；分子点按基因过滤
 
-- [ ] **SP-06 Moran's I**（S）
+- [x] **SP-06 Moran's I**（S） `a847d2d6c` — 20 个 section 对旧函数 1e-6
   - 依赖：SP-04、V-03
   - 参考：`inst/viewer/spatial/out_morans_i.R`
   - 验收：与 S-09 的参考一致（抽样用固定种子）
 
-- [ ] **SP-07 Spatial 的选区、过滤、选中细胞表**（M）
+- [x] **SP-07 Spatial 的选区、过滤、选中细胞表**（M） `a847d2d6c` — 与 Projection 共用同一套代码
   - 依赖：SP-01、C-01、C-02
   - 验收：与 Projection 页用的是同一套代码
 
-- [ ] **SP-08 契约测试与性能**（L）
+- [x] **SP-08 契约测试与性能**（L） `a847d2d6c` — measure-spatial.md；reference.e2e 9/9
   - 依赖：SP-01 至 SP-07
   - 产物：`tests/e2e/spatial/`；`docs/rebuild/measure-spatial.md`
   - 验收：契约全过；网格首图等预算满足
@@ -968,26 +968,26 @@
 
 规格第 6.9 至 6.13 节。R 端在 `R/bapp_*.R`，前端在 `srcts/src/builder*/`。先做骨架（B-01 至 B-09），过闸门 B，再做其余任务。
 
-- [ ] **B-01 应用外壳与启动**（M）
+- [x] **B-01 应用外壳与启动**（M） `00dcf1566` — b95f584cc；访问密钥 e2e 5/5
   - 规格：第 6.13 节
   - 依赖：E-17、W-01
   - 参考：`launchCerebroBuilder()` 的现有实现；`inst/builder/access.R`；`inst/builder/app.R:238-284`
   - 产物：`R/bapp_app.R`；开发期入口（内部函数，发布时接到 `launchCerebroBuilder()`）；访问令牌；会话临时目录
   - 验收：没有令牌的请求被拒绝；启动到页面可操作的时间有记录
 
-- [ ] **B-02 配方同步**（L）
+- [x] **B-02 配方同步**（L） `00dcf1566` — a5d3ea139；testServer 连续编辑与 eng_recipe_edit 一致
   - 规格：第 6.12 节
   - 依赖：B-01、E-15
   - 产物：`R/bapp_sync.R`：`bld_edit`、`bld_action`、`bld_state`；服务器是配方的权威副本；每次修改后重算问题列表并下发
   - 验收：`testServer` 下，一串修改之后的配方与用 `eng_recipe_edit()` 依次应用的结果相同；非法修改被拒绝且状态不变；浏览器刷新后恢复到同一状态
 
-- [ ] **B-03 前端入口与基础模块**（L）
+- [x] **B-03 前端入口与基础模块**（L） `00dcf1566` — 505eb1b9d；vitest 383，新规则 no-builder-local-state
   - 规格：第 6.12 节
   - 依赖：W-11、W-12
   - 产物：`srcts/src/builder/`：入口、`recipe`（类型由 `recipe.schema.json` 生成）、`issues`、`jobs`；`window.__bldProbe`
   - 验收：前端不保存第二份队列或活动状态（代码评审加规则检查）；按钮是否可用只由 `bld_state` 决定
 
-- [ ] **B-04 工作区布局**（M）
+- [x] **B-04 工作区布局**（M） `00dcf1566` — ec8fe2780；e2e:builder 19/19，measure-builder-skeleton.md
   - 规格：第 6.11 节
   - 依赖：B-03
   - 产物：数据集栏、当前数据集页、输出栏、状态条；数据集的九种状态的显示

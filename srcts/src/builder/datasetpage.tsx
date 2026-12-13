@@ -1,0 +1,67 @@
+// The page of the data set that is open (spec 6.11). B-04 lays out what every
+// data set has: its name, where it comes from, its state, its problems and the
+// tasks that run for it. The groups of settings are added to this page by the
+// tasks that own them.
+import type { VNode } from "preact";
+import type { BldDataset, BldIssue, BldJob } from "@cnx/bridge";
+import { TextField } from "./fields";
+import { IssueList } from "./issuelist";
+import { jobsOf, stepLabel } from "./jobs";
+import type { RecipeDataset } from "./recipe";
+import { sourceText } from "./recipe";
+import { STATUS_LABEL, STATUS_MARK, STATUS_TONE } from "./statuses";
+
+export interface DatasetPageProps {
+  dataset: BldDataset | undefined;
+  recipe: RecipeDataset | undefined;
+  issues: readonly BldIssue[];
+  jobs: readonly BldJob[];
+  refusals: number;
+  connected: boolean;
+  onRename(id: string, name: string): void;
+  onAcknowledge(issue: BldIssue): void;
+}
+
+export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected, onRename, onAcknowledge }: DatasetPageProps): VNode {
+  if (dataset === undefined || recipe === undefined) {
+    return (
+      <main class="bld-page" id="bld-page" tabIndex={-1}>
+        <p class="bld-empty">Nothing is open.</p>
+      </main>
+    );
+  }
+  const source = sourceText(recipe.source);
+  const mine = jobsOf(jobs, dataset.id).filter((j) => j.state !== "done");
+  return (
+    <main class="bld-page" id="bld-page" tabIndex={-1} aria-label={dataset.name}>
+      <header class="bld-page-head">
+        <TextField field="name" label="Name" value={dataset.name} refusals={refusals} disabled={!connected} onCommit={(name) => onRename(dataset.id, name)} />
+        <p class={`bld-status bld-tone-${STATUS_TONE[dataset.status]}`} data-status={dataset.status}>
+          <span class="bld-mark" aria-hidden="true">
+            {STATUS_MARK[dataset.status]}
+          </span>{" "}
+          {STATUS_LABEL[dataset.status]}
+          {dataset.detail !== null && <small> {dataset.detail}</small>}
+        </p>
+      </header>
+      <p class="bld-source" data-field="source" tabIndex={-1}>
+        <span>{source.kind}</span> <strong>{source.name}</strong>
+        {source.path !== null && <small class="bld-path"> {source.path}</small>}
+      </p>
+      <IssueList id="bld-issues-page" title="To look at" issues={issues} onAcknowledge={onAcknowledge} />
+      {mine.length > 0 && (
+        <section class="bld-tasks" aria-label="Tasks">
+          <h3>Tasks</h3>
+          <ul>
+            {mine.map((j) => (
+              <li key={j.id} data-state={j.state}>
+                <span>{stepLabel(j.step)}</span> <small>{j.state === "running" && j.progress !== null ? `${Math.round(j.progress * 100)}%` : j.state}</small>
+                {j.error !== null && <small class="bld-error"> {j.error}</small>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </main>
+  );
+}

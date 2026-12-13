@@ -31,12 +31,15 @@
   --cnx-color-select-fill: rgba(0, 114, 178, 0.12);
   --cnx-color-select-line: #0072b2;
   --cnx-color-focus: #0072b2;
+  --cnx-color-ok: #007a5a;
 
   /* what the canvas takes (read by `readTokens`): the points of a data set that says nothing */
   --cnx-point-size: 4;
   --cnx-point-opacity: 1;
   --cnx-point-none: #6b7280;
   --cnx-point-other: #9ca3af;
+  --cnx-point-boundary: #1f2937;
+  --cnx-point-molecule: #d55e00;
 
   /* type: sans-serif, never smaller than 8 px (6 pt) */
   --cnx-font-family: Arial, Helvetica, "Liberation Sans", sans-serif;
@@ -77,6 +80,9 @@
   --cnx-opacity-off: 0.5;
   --cnx-label-min: 70px;
   --cnx-percent-min: 48px;
+  --cnx-bar-width: 220px;
+  --cnx-output-width: 260px;
+  --cnx-target-min: 36px;
 }
 
 :root[data-theme="dark"] {
@@ -101,8 +107,11 @@
   --cnx-color-select-fill: rgba(86, 180, 233, 0.18);
   --cnx-color-select-line: #56b4e9;
   --cnx-color-focus: #56b4e9;
+  --cnx-color-ok: #3fcfa3;
   --cnx-point-none: #9ca3af;
   --cnx-point-other: #6b7280;
+  --cnx-point-boundary: #e5e7eb;
+  --cnx-point-molecule: #f0a070;
 }
 
 html,
@@ -263,6 +272,9 @@ input[type="range"] { accent-color: var(--cnx-color-accent); }
 .cnx-panel-label { position: absolute; z-index: var(--cnx-layer-float); background: var(--cnx-color-float); padding: var(--cnx-space-0) var(--cnx-space-1); border-radius: var(--cnx-radius); font-size: var(--cnx-font-size-small); pointer-events: none; display: flex; flex-direction: column; gap: var(--cnx-space-0); }
 .cnx-colorbar { display: flex; align-items: center; gap: var(--cnx-space-1); }
 .cnx-ramp { display: inline-block; width: var(--cnx-ramp-width); height: var(--cnx-space-2); }
+.cnx-spatial .cnx-multiselect { max-height: var(--cnx-list-max); overflow-y: auto; }
+.cnx-spatial-corner { position: absolute; left: var(--cnx-space-2); bottom: var(--cnx-space-2); z-index: var(--cnx-layer-float); display: flex; flex-direction: column; gap: var(--cnx-space-1); max-width: var(--cnx-list-max); background: var(--cnx-color-float); border-radius: var(--cnx-radius); padding: var(--cnx-space-1) var(--cnx-space-2); font-size: var(--cnx-font-size-small); }
+.cnx-moran { display: flex; align-items: center; gap: var(--cnx-space-1); }
 
 /* charts (the statistics pages) */
 .cnx-chart { position: relative; display: flex; gap: var(--cnx-space-2); width: 100%; height: 100%; min-height: var(--cnx-canvas-min); }

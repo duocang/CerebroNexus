@@ -1,5 +1,12 @@
-// Entry of the Builder bundle (spec 6.12, 8.1). The Builder front end is built
-// from the shared modules; for now the entry only says which application this is.
-import { describeEntry } from "@cnx/protocol";
+// Entry of the Builder bundle (spec 6.12, 8.1): reads what the server wrote
+// into the page and starts the workspace.
+import "../pages/style.css";
+import "./style.css";
+import { shinyPort } from "@cnx/bridge";
+import { startBuilder } from "./start";
+import type { Boot } from "./start";
 
-console.info(describeEntry("builder"));
+const text = document.getElementById("bld-boot")?.textContent;
+if (text) {
+  startBuilder({ doc: document, boot: JSON.parse(text) as Boot, port: shinyPort(), probeTarget: window });
+}

@@ -1,0 +1,21 @@
+{
+  "dataset": "ms",
+  "moran": [
+    {
+      "section": "005",
+      "section_name": "Inactive-C_2012-078",
+      "gene": "APP",
+      "of": 152508,
+      "n": 2000,
+      "value": 0.0956668098150995
+    },
+    {
+      "section": "000",
+      "section_name": "Active-C_2013-019",
+      "gene": "APP",
+      "of": 133864,
+      "n": 2000,
+      "value": 0.0256872239818383
+    }
+  ]
+}
