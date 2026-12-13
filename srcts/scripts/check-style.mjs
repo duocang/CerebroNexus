@@ -4,7 +4,7 @@
 // Exit status 1 when one of them is broken.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { DEFAULT_TOKENS, OTHER_COLOR, TOKEN_VARIABLES, tokensFrom } from "../src/ui/theme.ts";
+import { CHART_VARIABLES, DEFAULT_CHART_STYLE, DEFAULT_TOKENS, OTHER_COLOR, TOKEN_VARIABLES, tokensFrom } from "../src/ui/theme.ts";
 
 // The Viewer's stylesheet defines the variables; the Builder's holds rules only and uses the same variables.
 const strip = (text) => text.replace(/\/\*[\s\S]*?\*\//g, "");
@@ -23,7 +23,7 @@ const dark = block(':root[data-theme="dark"]');
 const withoutRoot = (text) => text.replace(/:root(\[[^\]]*\])?\s*\{[^}]*\}/g, "");
 const rules = withoutRoot(css).replace(/@media[^{]*\{/g, "{") + "\n" + withoutRoot(builderCss).replace(/@media[^{]*\{/g, "{");
 const used = new Set([...rules.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1]));
-const read = new Set([...Object.values(TOKEN_VARIABLES), OTHER_COLOR.slice(4, -1)]);
+const read = new Set([...Object.values(TOKEN_VARIABLES), ...Object.values(CHART_VARIABLES), OTHER_COLOR.slice(4, -1)]);
 
 const problems = [];
 for (const v of used) if (!(v in light)) problems.push(`${v} is used but not defined in :root`);
@@ -33,11 +33,15 @@ for (const m of rules.matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\(|(?<![\w-])\d*\.?\d+(
 }
 for (const v of Object.keys(dark)) {
   if (!(v in light)) problems.push(`${v} is in the dark theme but not in :root`);
-  if (!/^--cnx-(color|point)-/.test(v)) problems.push(`${v}: the dark theme only changes colours and points`);
+  if (!/^--cnx-(color|point|chart|shadow)-/.test(v)) problems.push(`${v}: the dark theme only changes colours, points, chart colours and shadows`);
 }
 const tokens = tokensFrom((v) => light[v] ?? "");
 for (const k of Object.keys(DEFAULT_TOKENS)) {
   if (tokens[k] !== DEFAULT_TOKENS[k]) problems.push(`${TOKEN_VARIABLES[k]} is ${tokens[k]} in :root, DEFAULT_TOKENS says ${DEFAULT_TOKENS[k]}`);
+}
+// what the charts use without a page must be what the variables hold in :root
+for (const k of Object.keys(DEFAULT_CHART_STYLE)) {
+  if (light[CHART_VARIABLES[k]] !== DEFAULT_CHART_STYLE[k]) problems.push(`${CHART_VARIABLES[k]} is ${light[CHART_VARIABLES[k]]} in :root, DEFAULT_CHART_STYLE.${k} says ${DEFAULT_CHART_STYLE[k]}`);
 }
 if (/:root/.test(builderCss)) problems.push("the Builder's stylesheet defines variables: they belong to src/pages/style.css");
 if (used.size < 30) problems.push("fewer than 30 variables are used: the stylesheet was not read");

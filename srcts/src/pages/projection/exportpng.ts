@@ -11,11 +11,11 @@ export function exportStyle(root: Element = document.documentElement): ExportSty
   const get = (v: string, fallback: string) => css.getPropertyValue(v).trim() || fallback;
   return {
     background: get("--cnx-color-canvas", "#ffffff"),
-    text: get("--cnx-color-text", "#1f2937"),
-    muted: get("--cnx-color-muted", "#4b5563"),
-    float: get("--cnx-color-float", "rgba(255, 255, 255, 0.92)"),
-    border: get("--cnx-color-border", "#d1d5db"),
-    font: get("--cnx-font-family", "Arial, sans-serif"),
+    text: get("--cnx-color-text", "#1c1c1e"),
+    muted: get("--cnx-color-muted", "#6b6b70"),
+    float: get("--cnx-color-float", "rgba(255, 255, 255, 0.9)"),
+    border: get("--cnx-color-border", "#e0e0e0"),
+    font: get("--cnx-font-family", "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, sans-serif"),
   };
 }
 
