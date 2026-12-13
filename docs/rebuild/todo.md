@@ -846,28 +846,28 @@
 - 性能一律在 Windows 真 GPU 上测，分母是 8.8.0 在同一机器、同一场景的实测（VIV-24）；数字先记"推测，实测后定"。
 - 可以并行的线：格式与读取器（VIV-01 至 04）→ 写入器与引擎（05 至 08）；Viewer 的瓦片服务、解码、渲染（11 至 13）→ 各功能（14 至 19）；Builder（09、10，GATE-B 之后）；数据与基线测量（20、21、24，随时可以开始）。
 
-- [ ] **VIV-01 格式：清单字段、资源类型、校验、规则脚本**（M）
+- [x] **VIV-01 格式：清单字段、资源类型、校验、规则脚本**（M） `e60c5b148` — schema/资源/校验/规则脚本；schema 加了规格外字段（samples、byte_order、compression 等，标"VIV-01 补充"）；
   - 规格：第 4.3、4.4、4.8.1、4.13 节；第 12.3 节
   - 依赖：F-12、F-20、F-22、W-02、S-17
   - 参考：旧 `R/spatial_image_manifest.R`（8.8.0）；`inst/cnx/manifest.schema.json`
   - 产物：`manifest.schema.json` 加 `kind: "tiled"` 的全部字段（`source`、`width`、`height`、`dtype`、`rgb`、`size_z`、`size_t`、`physical_size`、`channels`、`levels`、`region`、`index`，`affine` 允许剪切）；资源类型 `tiff`、`tree`（含 `<目录>.index.json.gz`）；`validateCerebro()` 的 `manifest` 与 `full` 两级对它们的检查；`index`（瓦片位置索引）的布局定稿并写进 `docs/rebuild/cnx-format.md`；TypeScript 类型随 schema 生成；`tools/check_rebuild_rules.R` 加前缀 `img_`、规则 `wasm-only-in-store`、`remote-fetch-only-in-img-remote` 及其样例
   - 验收：schema 的通过与不通过样例各一组；每类损坏（缺原文件、字节数不符、`tree` 索引与目录不一致、`tiled` 图片没有 `channels`）都被对应级别的校验报出且 `check` 类别正确；规则脚本的样例测试通过
 
-- [ ] **VIV-02 TIFF 读取器：文件头、IFD 链、金字塔、OME-XML、QPTIFF**（L）
+- [x] **VIV-02 TIFF 读取器：文件头、IFD 链、金字塔、OME-XML、QPTIFF**（L） `e60c5b148` — TIFF 读取器，与旧 `readOmeTiffInfo()` 逐项 2417 项 0 差异，含真实 xenium5k；2000 个随机损坏文件无裸错误；
   - 规格：第 4.8.1 节；清单 A 组
   - 依赖：VIV-01
   - 参考：旧 `inst/viewer/spatial/ome_tiff_core.R`、`R/ome_tiff.R`、`inst/viewer/www/ome_tiff.js`；测试 `tests/testthat/test-ome-tiff.R`；Viv 的 MIT 夹具 `tests/testthat/fixtures/viv`
   - 产物：`R/img_tiff_*.R`（头与 IFD、金字塔识别、条带到虚拟瓦片、OME-XML 解析、QPTIFF 通道元数据、瓦片位置索引的生成），每个文件不超过 1,000 行；`readOmeTiffInfo()` 的新实现（公开函数去留见 VIV-26）
   - 验收：经典 TIFF 与 BigTIFF、两种字节序、瓦片与条带、SubIFD 与主 IFD 链缩小页与 Bio-Formats 逐层排法、各种样本类型和 RGB、各种压缩（只认编号，解码在 VIV-12）都有夹具，读出的层数、尺寸、瓦片大小、通道名和颜色、物理像素、Z/T 个数与旧 `readOmeTiffInfo()` 在同一批夹具上逐项一致；最粗层瓦片超过 400 的文件拒绝并给出错误码和转换办法；坏文件（截断、不是 TIFF、IFD 环）报明确的错误，不崩
 
-- [ ] **VIV-03 多文件 OME-TIFF 与单通道 TIFF 文件夹**（M）
+- [x] **VIV-03 多文件 OME-TIFF 与单通道 TIFF 文件夹**（M） `e60c5b148` — 多文件 OME-TIFF 与 TIFF 文件夹，与旧读取器 0 差异；
   - 规格：第 4.8.1 节；清单 A 组（多文件）
   - 依赖：VIV-02
   - 参考：旧 `ome_tiff_core.R` 里的多文件部分；`aa7792394`、`49c8dbdd1`
   - 产物：`R/img_tiff_multifile.R`：UUID 关联的多文件 OME-TIFF（主文件、仅二进制的 companion、`*.companion.ome`）、文件夹里每通道一个 TIFF；所有文件同尺寸同类型的检查；通道顺序和名字的规则
   - 验收：xenium5k 的 4 通道文件和一个合成的 companion 夹具读出的通道、顺序与旧版一致；不同尺寸或类型的文件混在一起报错并指明是哪个文件；多个文件各自描述整组通道时不重复计数（旧缺陷 `49c8dbdd1`）
 
-- [ ] **VIV-04 OME-Zarr 读取器**（L）
+- [x] **VIV-04 OME-Zarr 读取器**（L） `e60c5b148` — OME-Zarr（NGFF 0.1–0.5，Zarr v2/v3）；与旧读取器 3044 项 2 处差异（均非新读取器问题）；与 Python zarr 比对未测（需下载 zarr、numcodecs，待所有者同意）；
   - 规格：第 4.8.1 节；清单 A 组（Zarr）
   - 依赖：VIV-01
   - 参考：旧 `inst/viewer/spatial/ome_zarr_core.R`、`R/zarr.R`；`tests/testthat/fixtures/anndata/` 里的 Zarr 夹具
