@@ -21,15 +21,24 @@
 #' @param spatial `NULL`, or the recipe's `spatial` part: `split_by` and
 #'   `reductions` say where a source that does not know its sections takes
 #'   them from.
+#' @param hla `NULL`, or the recipe's `content.hla`: what the data set declares
+#'   of its receptors (`receptor_key`, `tcr_selection`, `tcr_selection_detail`,
+#'   `observation_unit`, `lineage_column`), written with the motif network.
 #' @return `list(path, notes)`: the fragment's directory and what was left out
 #'   and why (a character vector, one line each; empty when nothing was).
 #' @noRd
-eng_ingest <- function(src, path, hooks = eng_hooks_none(), spatial = NULL) {
+eng_ingest <- function(
+  src,
+  path,
+  hooks = eng_hooks_none(),
+  spatial = NULL,
+  hla = NULL
+) {
   skip <- character()
   notes <- character()
   repeat {
     done <- tryCatch(
-      eng_ingest_once(src, path, skip, hooks, spatial),
+      eng_ingest_once(src, path, skip, hooks, spatial, hla),
       eng_ingest_part = function(e) e
     )
     if (!inherits(done, "eng_ingest_part")) {
@@ -49,7 +58,8 @@ eng_ingest_once <- function(
   path,
   skip,
   hooks = eng_hooks_none(),
-  spatial = NULL
+  spatial = NULL,
+  hla = NULL
 ) {
   cells <- src$cell_names()
   w <- cnxWriter(path, cells, fragment = TRUE, overwrite = TRUE)
@@ -72,7 +82,7 @@ eng_ingest_once <- function(
   )
   stage(3L, "projections", eng_ingest_projections(w, src, sections, note))
   stage(4L, "tables", eng_ingest_tables(w, src, skip, note))
-  stage(5L, "content", eng_ingest_content(w, src, cells, skip, note))
+  stage(5L, "content", eng_ingest_content(w, src, cells, skip, note, hla))
   hooks$progress(5L, 5L, "writing")
 
   w$finalize()

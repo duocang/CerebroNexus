@@ -265,9 +265,9 @@ fake_source <- function(cells, misc = list(), meta = NULL) {
   src
 }
 
-ingest_fake <- function(src, env = parent.frame()) {
+ingest_fake <- function(src, env = parent.frame(), hla = NULL) {
   dir <- withr::local_tempdir(.local_envir = env)
-  out <- eng_ingest(src, file.path(dir, "fragment"))
+  out <- eng_ingest(src, file.path(dir, "fragment"), hla = hla)
   path <- file.path(dir, "staging.cnx")
   cnxAssemble(path, list(out$path), dataset = list(name = "fake"))
   list(
@@ -311,6 +311,56 @@ test_that("an HLA typing with a T-cell repertoire gives the motif network", {
   expect_true(x$manifest$hla$typing)
   expect_identical(x$notes, character())
   expect_true(validateCerebro(x$path, "full")$ok)
+})
+
+test_that("what the recipe declares of the receptors is written with the network (FP-05)", {
+  skip_if_not_installed("igraph")
+  skip_if_not_installed("stringdist")
+  cells <- sprintf("c%d", 1:7)
+  trb <- c(
+    "CASSLGQAYEQYF",
+    "CASSLGQAYEQYY",
+    "CASSLGQGYEQYF",
+    "CASSLGQAYEQYF",
+    "CASRDRGNTEAFF",
+    "CASRDRGNTEAFY",
+    "CASSWWWWWWQYF"
+  )
+  repertoire <- list(
+    s1 = data.frame(
+      barcode = cells,
+      CTgene = "TRAV1.TRAJ2.TRAC_TRBV3.TRBJ1.TRBC1",
+      CTnt = NA_character_,
+      CTaa = paste("CAVXXXX", trb, sep = "_"),
+      CTstrict = NA_character_,
+      stringsAsFactors = FALSE
+    )
+  )
+  misc <- list(
+    immune_repertoire = repertoire,
+    hla_typing = list(s1 = c("HLA-A*02:01", "HLA-B*07:02"))
+  )
+  meta <- data.frame(
+    cell_type = rep(c("CD8 T", "CD4 T"), length.out = 7),
+    stringsAsFactors = FALSE
+  )
+  x <- ingest_fake(
+    fake_source(cells, misc, meta),
+    hla = list(
+      receptor_key = "v_gene+cdr3",
+      tcr_selection = "antigen-selected",
+      lineage_column = "cell_type"
+    )
+  )
+  expect_identical(x$manifest$hla$receptor_key, "v_gene+cdr3")
+  expect_identical(x$manifest$hla$tcr_selection, "antigen-selected")
+  expect_identical(x$manifest$hla$lineage_column, "cell_type")
+  expect_true(x$manifest$hla$lineage_declared)
+  expect_true(validateCerebro(x$path, "full")$ok)
+  # nothing declared: the writer's defaults, as before
+  y <- ingest_fake(fake_source(cells, misc, meta))
+  expect_identical(y$manifest$hla$receptor_key, "cdr3")
+  expect_null(y$manifest$hla$tcr_selection)
 })
 
 test_that("an HLA typing without T-cell chains is kept as a table and said so", {

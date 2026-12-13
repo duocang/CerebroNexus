@@ -2,9 +2,9 @@
 # Trekker and gene lists. Each is taken from the source's free-form results
 # (`misc()`) into the writer's call for it.
 
-eng_ingest_content <- function(w, src, cells, skip, note) {
+eng_ingest_content <- function(w, src, cells, skip, note, hla = NULL) {
   eng_ingest_trajectories(w, src, cells, skip)
-  eng_ingest_immune(w, src, cells, skip, note)
+  eng_ingest_immune(w, src, cells, skip, note, hla)
   eng_ingest_trekker(w, src, skip)
   eng_ingest_extra(w, src, skip)
   invisible(NULL)
@@ -91,7 +91,7 @@ eng_ingest_trajectory <- function(w, method, name, x, cells) {
 # tables are not read here: they are an attachment (E-13). HLA typing and the
 # motif network use the same repertoire; a typing without a repertoire that has
 # T-cell chains is kept as a table.
-eng_ingest_immune <- function(w, src, cells, skip, note) {
+eng_ingest_immune <- function(w, src, cells, skip, note, declared = NULL) {
   immune <- src$immune()
   hla <- src$hla()
   unified <- NULL
@@ -112,7 +112,7 @@ eng_ingest_immune <- function(w, src, cells, skip, note) {
     note("the separate TCR and BCR tables are not read by ingest; attach them")
   }
   if (!is.null(hla$typing)) {
-    eng_ingest_hla(w, unified, hla, skip)
+    eng_ingest_hla(w, unified, hla, skip, declared, src)
   }
   invisible(NULL)
 }
@@ -120,7 +120,36 @@ eng_ingest_immune <- function(w, src, cells, skip, note) {
 # The typing goes in with the motif network when there is a repertoire to
 # build it from, and as a table when there is not (or when the network could
 # not be built: it is left out, and the typing is written again as a table).
-eng_ingest_hla <- function(w, repertoire, hla, skip) {
+# What the recipe declares of the receptors (`content.hla`), as the arguments of
+# `add_hla()`. The lineage column is a column of the metadata, so the metadata
+# goes with it (`meta` gives the columns when they are wanted).
+eng_hla_declared <- function(declared, meta) {
+  args <- list()
+  for (key in c(
+    "receptor_key",
+    "tcr_selection",
+    "tcr_selection_detail",
+    "observation_unit",
+    "lineage_column"
+  )) {
+    if (!is.null(declared[[key]])) {
+      args[[key]] <- declared[[key]]
+    }
+  }
+  if (!is.null(args$lineage_column)) {
+    args$metadata <- meta()
+  }
+  args
+}
+
+eng_ingest_hla <- function(
+  w,
+  repertoire,
+  hla,
+  skip,
+  declared = NULL,
+  src = NULL
+) {
   typing <- hla$typing
   if (!hla_is_typing_table(typing)) {
     typing <- hla_normalize_typing(
@@ -129,7 +158,20 @@ eng_ingest_hla <- function(w, repertoire, hla, skip) {
     )
   }
   if (length(repertoire) && !("HLA network" %in% skip)) {
-    eng_ingest_part("HLA network", skip, w$add_hla(repertoire, typing = typing))
+    args <- eng_hla_declared(declared, function() {
+      meta <- src$meta()
+      keep <- vapply(
+        meta,
+        function(x) (is.atomic(x) || is.factor(x)) && is.null(dim(x)),
+        TRUE
+      )
+      as.data.frame(meta[keep], stringsAsFactors = FALSE, check.names = FALSE)
+    })
+    eng_ingest_part(
+      "HLA network",
+      skip,
+      do.call(w$add_hla, c(list(repertoire, typing = typing), args))
+    )
     return(invisible(NULL))
   }
   eng_ingest_part("HLA typing", skip, w$add_table("hla_typing", NULL, typing))

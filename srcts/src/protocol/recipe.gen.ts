@@ -150,6 +150,13 @@ sources?: {
 immune_repertoire?: ImmuneSource
 hla_tcr_motifs?: ImmuneSource
 }
+hla?: {
+receptor_key?: ("cdr3" | "v_gene+cdr3")
+tcr_selection?: ("association-conditioned" | "synthetic" | "antigen-selected")
+tcr_selection_detail?: string
+observation_unit?: ("cell" | "analysis_unit")
+lineage_column?: Column
+}
 }
 analyses?: {
 percent_mt_ribo?: boolean
