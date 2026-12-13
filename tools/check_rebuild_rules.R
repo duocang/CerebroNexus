@@ -17,9 +17,18 @@
 
 # "New R code" of section 12.3. The export and convert files join this list
 # when the X tasks rewrite them (see the note under 12.3 in the spec).
-NEW_R <- "^R/(cnx|eng|vapp|bapp)_.*\\.R$"
+NEW_R <- "^R/(cnx|eng|vapp|bapp|img)_.*\\.R$"
 APP_R <- "^R/(vapp|bapp)_.*\\.R$"
-ENGINE_R <- "^R/(eng|cnx)_.*\\.R$"
+ENGINE_R <- "^R/(eng|cnx|img)_.*\\.R$"
+IMG_REMOTE_R <- "^R/img_remote.*\\.R$"
+# What reaches out to the web from R (spec 12.3, decision 28): only
+# R/img_remote*.R may, and each exit there must be preceded by a call of
+# img_host_allowed() in the same function. (`httr`, the package of the Enrichr
+# reachability check, is not in the list: that is not a fetch of an image.)
+REMOTE_FETCH <- paste0(
+  "\\b(httr2|curl)::|\\bdownload\\.file\\s*\\(|\\bcurlGetHeaders\\s*\\(|",
+  "(^|[^A-Za-z0-9_.$])url\\s*\\("
+)
 H5AD_ADAPTER_R <- "^R/eng_source_h5ad.*\\.R$"
 CNX_R <- "^R/cnx_.*\\.R$"
 MESSAGE_SENDERS <- c(
@@ -169,6 +178,27 @@ call_extent <- function(txt, start) {
 
 # ---- R rules -------------------------------------------------------------
 
+# In R/img_remote*.R every exit to the web must come after a call of
+# img_host_allowed() in the same top-level function (decision 28).
+check_remote_exits <- function(root, rel) {
+  lines <- read_lines(root, rel)
+  code <- vapply(lines, strip_comment, "", USE.NAMES = FALSE)
+  starts <- grep("^[A-Za-z_.][A-Za-z0-9_.]*\\s*<-\\s*function", code)
+  for (i in grep(REMOTE_FETCH, code, perl = TRUE)) {
+    from <- suppressWarnings(max(starts[starts <= i]))
+    checked <- is.finite(from) &&
+      any(grepl("img_host_allowed\\s*\\(", code[from:i], perl = TRUE))
+    if (!checked && !waived(lines, i, "remote-fetch-only-in-img-remote")) {
+      report(
+        rel,
+        i,
+        "remote-fetch-only-in-img-remote",
+        "call img_host_allowed() before every exit to the web in this function"
+      )
+    }
+  }
+}
+
 check_r <- function(root) {
   new_r <- grep(NEW_R, list_rel(root, "R", "\\.R$"), value = TRUE)
   app_r <- grep(APP_R, new_r, value = TRUE)
@@ -271,6 +301,20 @@ check_r <- function(root) {
       "(?i)legacy|backward[- ]compat|兼容|旧格式",
       "no 'legacy' or compatibility branches in new code"
     )
+  }
+
+  for (f in new_r) {
+    if (grepl(IMG_REMOTE_R, f)) {
+      check_remote_exits(root, f)
+    } else {
+      scan(
+        root,
+        f,
+        "remote-fetch-only-in-img-remote",
+        REMOTE_FETCH,
+        "only R/img_remote*.R may fetch from the web (httr2, curl, download.file, url())"
+      )
+    }
   }
 
   for (f in grep(ENGINE_R, new_r, value = TRUE)) {
@@ -381,6 +425,16 @@ check_ts <- function(root) {
         "store-only-fetch",
         "(^|[^A-Za-z0-9_.])fetch\\s*\\(",
         "only the store module may call fetch(",
+        marker = "//"
+      )
+    }
+    if (mod != "store") {
+      scan(
+        root,
+        f,
+        "wasm-only-in-store",
+        "\\bWebAssembly\\.",
+        "only the store module may use WebAssembly.*",
         marker = "//"
       )
     }

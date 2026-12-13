@@ -42,6 +42,10 @@ const noContext = {
   selector: "CallExpression[callee.property.name='getContext']",
   message: "only the render module may call getContext() (spec 8.2)",
 };
+const noWasm = {
+  selector: "MemberExpression[object.name='WebAssembly']",
+  message: "only the store module may use WebAssembly.* (spec 8.2)",
+};
 const noGlobalWrite = {
   selector:
     "AssignmentExpression[left.object.name=/^(window|globalThis)$/]",
@@ -49,7 +53,7 @@ const noGlobalWrite = {
 };
 
 function restricted(...allowed) {
-  const all = [noShiny, noFetch, noContext, noGlobalWrite];
+  const all = [noShiny, noFetch, noContext, noWasm, noGlobalWrite];
   const skip = new Set(allowed);
   return all.filter((r) => !skip.has(r));
 }
@@ -110,6 +114,7 @@ export default tseslint.config(
         ...restricted(
           mod === "bridge" ? noShiny : undefined,
           mod === "store" ? noFetch : undefined,
+          mod === "store" ? noWasm : undefined,
           mod === "render" ? noContext : undefined,
         ),
       ],
