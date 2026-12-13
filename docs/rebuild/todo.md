@@ -1580,3 +1580,5 @@
 | FP 功能对等补齐 | 13 |
 | REL 发布 | 8 |
 | 合计 | 242 |
+
+- 2026-12-13 所有者对 GATE-B 遗留问题的决定（预算形式、probe 类型优化、`ingesting` 条件、`session_grace`、`values` 缺失、取消测试）：见 `gate-b.md` 末节"所有者对遗留问题的决定"。第 1、2、4、6 条已做；第 3 条（值没写完时构建按钮不可点，加 e2e）和第 5 条（缺 `values` 报错）待做，设计已写在那一节。GB-06 要加：空闲机器上重量条件 3，用 `tools/perf/builder/time-adapter.R`。
