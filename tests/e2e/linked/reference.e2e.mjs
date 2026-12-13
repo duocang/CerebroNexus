@@ -133,7 +133,9 @@ for (const name of names) {
         assert.deepEqual(s.panels.map((p) => p.nSelected), [rows.size, inSection]);
         assert.deepEqual(first.counts, [rows.size, inSection], "the first frame that has the selection has the counts of both panels");
         assert.deepEqual(s.summary.coverage, [rows.size, inSection]);
-        assert.equal(s.requests.length, asked, "a selection asks for nothing");
+        // the barcodes of the selected cells, a static file, for "Save view" (CT-11); nothing else
+        const extra = s.requests.slice(asked);
+        assert.ok(extra.every((q) => q.kind === "text" && q.url.endsWith("cells/names.txt.gz")), `a selection asks for nothing else: ${JSON.stringify(extra.map((q) => [q.kind, q.url]))}`);
         assert.ok(!s.requests.some((q) => q.kind === "derive"));
         await page.screenshot({ path: path.join(SHOTS, `ref-${name}.png`) });
 
