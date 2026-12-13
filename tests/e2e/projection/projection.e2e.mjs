@@ -75,7 +75,7 @@ describe("PRJ-C-01 what is shown when the author chose nothing", () => {
 describe("CT-01, CT-02 a data set switch followed by a change of the colour", () => {
   test("CT-01 B, then another column at once", async () => {
     const page = await open("a");
-    const t = await pick(page, [{ label: "Data set", option: "Beta" }, { label: "Colour by", option: "cell_type" }]);
+    const t = await pick(page, [{ label: "Dataset", option: "Beta" }, { label: "Colour by", option: "cell_type" }]);
     assert.ok(t[1] >= t[0]);
     await settled(page);
     const s = await probe(page);
@@ -91,7 +91,7 @@ describe("CT-01, CT-02 a data set switch followed by a change of the colour", ()
     const page = await open("a");
     for (const gap of [0, 50, 200]) {
       for (let i = 0; i < 10; i++) {
-        await pick(page, [{ label: "Data set", option: "Beta" }, { label: "Data set", option: "Alpha", after: gap }]);
+        await pick(page, [{ label: "Dataset", option: "Beta" }, { label: "Dataset", option: "Alpha", after: gap }]);
       }
       await settled(page);
       const s = await probe(page);
@@ -207,9 +207,9 @@ describe("CT-12, CT-13 a hidden level belongs to its column and to its data set"
     await page.locator(".cnx-legend button", { hasText: "NK" }).first().click();
     await settled(page);
     assert.equal((await probe(page)).panels[0].nVisible, A.n - 75);
-    await pick(page, [{ label: "Data set", option: "Beta" }]);
+    await pick(page, [{ label: "Dataset", option: "Beta" }]);
     await settled(page);
-    await pick(page, [{ label: "Data set", option: "Alpha" }]);
+    await pick(page, [{ label: "Dataset", option: "Alpha" }]);
     await settled(page);
     const s = await probe(page);
     assert.equal(s.fingerprint, app.a.fingerprint);

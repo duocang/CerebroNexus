@@ -2,7 +2,7 @@
 // hundred rows that are already in the page (the Groups page's composition).
 // The cells come as text; a column is right-aligned when `numeric` says so.
 import type { VNode } from "preact";
-import { useState } from "preact/hooks";
+import { useMemo, useState } from "preact/hooks";
 
 export interface PagedTableProps {
   columns: readonly string[];
@@ -15,9 +15,29 @@ export interface PagedTableProps {
 
 export const PAGE_SIZES: readonly number[] = [15, 30, 50, 100, 1000];
 
-export function PagedTable({ columns, rows, numericFrom = 1, sizes = PAGE_SIZES, label }: PagedTableProps): VNode {
+/** The number a cell of a numeric column writes ("1,234", "12.50%"), or NaN. */
+export const cellNumber = (text: string): number => Number(text.replace(/[,%\s]/g, ""));
+
+/** The rows in the order of a column (the old table's click on a heading): numbers by value, text by locale; ties keep their order. */
+export function sortRows(rows: ReadonlyArray<readonly string[]>, column: number, numeric: boolean, descending: boolean): Array<readonly string[]> {
+  const sign = descending ? -1 : 1;
+  const key = (r: readonly string[]): string => r[column] ?? "";
+  return rows
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) => {
+      const x = key(a.r);
+      const y = key(b.r);
+      const order = numeric ? cellNumber(x) - cellNumber(y) : x.localeCompare(y, "en", { numeric: true });
+      return order === 0 || Number.isNaN(order) ? a.i - b.i : sign * order;
+    })
+    .map((e) => e.r);
+}
+
+export function PagedTable({ columns, rows: given, numericFrom = 1, sizes = PAGE_SIZES, label }: PagedTableProps): VNode {
   const [size, setSize] = useState(sizes[0] ?? 15);
   const [page, setPage] = useState(0);
+  const [sort, setSort] = useState<{ column: number; descending: boolean } | null>(null);
+  const rows = useMemo(() => (sort === null ? given : sortRows(given, sort.column, sort.column >= numericFrom, sort.descending)), [given, sort, numericFrom]);
   const pages = Math.max(1, Math.ceil(rows.length / size));
   const at = Math.min(page, pages - 1);
   const from = at * size;
@@ -29,8 +49,11 @@ export function PagedTable({ columns, rows, numericFrom = 1, sizes = PAGE_SIZES,
           <thead>
             <tr>
               {columns.map((c, k) => (
-                <th key={c + k} class={k >= numericFrom ? "cnx-num" : undefined}>
-                  {c}
+                <th key={c + k} class={k >= numericFrom ? "cnx-num" : undefined} aria-sort={sort?.column === k ? (sort.descending ? "descending" : "ascending") : "none"}>
+                  <button type="button" class="cnx-paged-sort" onClick={() => setSort(sort?.column === k ? { column: k, descending: !sort.descending } : { column: k, descending: false })}>
+                    {c}
+                    {sort?.column === k && <span aria-hidden="true">{sort.descending ? " ▾" : " ▴"}</span>}
+                  </button>
                 </th>
               ))}
             </tr>

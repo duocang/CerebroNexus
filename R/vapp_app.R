@@ -11,6 +11,8 @@ vapp_ui <- function(config, service) {
     initial_dataset = config$initial_dataset,
     version = config$package_version,
     upload_ui = isTRUE(config$upload_ui),
+    welcome = config$welcome,
+    logo = vapp_shell_logo(),
     datasets = service$page_entries()
   )
   function(req) {
@@ -29,11 +31,45 @@ vapp_ui <- function(config, service) {
         )
       ),
       htmltools::tags$div(id = "cnx-app"),
+      vapp_startup_cover(),
       vapp_upload_ui(config),
       vapp_stat_pages_ui(),
       htmltools::tags$script(type = "module", src = "cnx-web/viewer.js")
     )
   }
+}
+
+# The project's logo as the sidebar draws it: the dark letters take the text
+# colour of the page, so the logo reads on the dark theme too.
+vapp_shell_logo <- function() {
+  svg <- paste(
+    readLines(vapp_login_asset("logo.svg"), warn = FALSE),
+    collapse = "\n"
+  )
+  gsub('fill="#1c1c1e"', 'fill="currentColor"', svg, fixed = TRUE)
+}
+
+# What the page shows from its first byte until the script has drawn the shell
+# (the old Viewer's "Opening workspace"). The script removes it; if the script
+# never comes, the Reload link appears after a while (by CSS, no script).
+vapp_startup_cover <- function() {
+  svg <- paste(
+    readLines(vapp_login_asset("logo.svg"), warn = FALSE),
+    collapse = "\n"
+  )
+  htmltools::tags$div(
+    id = "cnx-startup",
+    class = "cnx-startup",
+    role = "status",
+    `aria-live` = "polite",
+    htmltools::tags$div(
+      class = "cnx-startup-logo",
+      `aria-hidden` = "true",
+      htmltools::HTML(svg)
+    ),
+    htmltools::tags$p("Opening workspace\u2026"),
+    htmltools::tags$a(class = "cnx-startup-reload", href = "", "Reload")
+  )
 }
 
 # JSON that can sit inside a <script> element: "</" and "<!--" cannot occur.

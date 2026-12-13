@@ -8,6 +8,7 @@ import { createPicker } from "@cnx/interact";
 import type { Picker } from "@cnx/interact";
 import { FLAG_HIDDEN, FLAG_SELECTED, rampColor } from "@cnx/render";
 import type { PanelSpec } from "@cnx/render";
+import { selectedRows } from "@cnx/state";
 import { createStore } from "@cnx/store";
 import type { Store } from "@cnx/store";
 import { uniqueNames } from "../src/pages/expression/drawn";
@@ -322,7 +323,40 @@ describe("the summary charts", () => {
     await session.addFilter("cell_type");
     await session.changeFilter({ kind: "categorical", column: "cell_type", levels: [1, 2] });
     await until(() => (session.summary.inSelection.value?.probe.panels[0]?.stats["n"] ?? []).reduce((a, b) => a + b, 0) === session.tools.shown.value);
-    expect(session.summary.charts().map((c) => c.id)).toEqual(["by_group", "in_selection"]);
+    expect(session.summary.charts().map((c) => c.id)).toEqual(["by_group", "in_selection", "by_variable"]);
+  });
+
+  it("compares the selected cells by a variable of the metadata: counts for a category, violins for a number (EXP-025)", async () => {
+    const { session, manifest } = await opened();
+    await session.addText("G001");
+    session.summary.setVisible(true);
+    await until(() => session.summary.byGroup.value !== null);
+    // no selection, no chart
+    expect(session.summary.byVariable.value).toBeNull();
+    expect(session.summary.variables).toEqual(manifest.meta.map((m) => m.name));
+    await session.tools.box({ x0: 0, y0: 0, x1: 450, y1: 300 });
+    await until(() => session.summary.byVariable.value !== null);
+    const name = session.summary.variableColumn.value as string;
+    const g = await session.tools.reader.group(name);
+    const bars = session.summary.byVariable.value;
+    expect(bars?.spec.kind).toBe("bar");
+    const counts = bars?.probe.panels[0]?.stats["count"] ?? [];
+    // the counts add up to the cells selected, and each is the number of selected cells of the level
+    expect(counts.reduce((a, b) => a + b, 0)).toBe(session.tools.selected.value);
+    const selected = new Set(selectedRows(session.state.value.selection as NonNullable<typeof session.state.value.selection>));
+    const want = g.levels.map((_, level) => Array.from(g.column.codes).filter((c, i) => c === level && selected.has(i)).length).filter((c) => c > 0);
+    expect(counts).toEqual(want);
+    // a numeric variable gives the selected cells against the others
+    const numeric = manifest.meta.find((m) => m.kind === "numeric");
+    if (numeric !== undefined) {
+      session.summary.setVariable(numeric.name);
+      await until(() => session.summary.byVariable.value?.spec.kind === "violin");
+      const v = session.summary.byVariable.value?.probe.panels[0];
+      expect(v?.categories).toEqual(["selected", "not selected"]);
+      expect(v?.stats["n"]?.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(session.n);
+    }
+    session.tools.clearSelection();
+    await until(() => session.summary.byVariable.value === null);
   });
 
   it("gives a panel to each gene or channel, and makes nothing while the charts are out of view", async () => {

@@ -10,22 +10,22 @@ export interface PageInfo {
   manifest?: string;
 }
 
-/** Sidebar order. A page with `manifest` is listed only when the data set's `pages` has that name. */
+/** Sidebar order, the old Viewer's (ui_page.R). A page with `manifest` is listed only when the data set's `pages` has that name. */
 export const PAGES: readonly PageInfo[] = [
   { id: "data_info", label: "Data info" },
   { id: "projection", label: "Projection", manifest: "projection" },
   { id: "linked_views", label: "Linked views", manifest: "linked_views" },
   { id: "groups", label: "Groups" },
-  { id: "gene_expression", label: "Gene expression", manifest: "expression" },
-  { id: "spatial", label: "Spatial", manifest: "spatial" },
-  { id: "trekker", label: "Trekker", manifest: "trekker" },
-  { id: "trajectory", label: "Trajectory", manifest: "trajectory" },
-  { id: "immune_repertoire", label: "Immune repertoire", manifest: "immune" },
-  { id: "hla_tcr_motifs", label: "HLA & TCR motifs", manifest: "hla" },
   { id: "marker_genes", label: "Marker genes", manifest: "markers" },
   { id: "most_expressed_genes", label: "Most expressed genes", manifest: "most_expressed" },
   { id: "enriched_pathways", label: "Enriched pathways", manifest: "pathways" },
   { id: "extra_material", label: "Extra material", manifest: "extra" },
+  { id: "immune_repertoire", label: "Immune repertoire", manifest: "immune" },
+  { id: "trajectory", label: "Trajectory", manifest: "trajectory" },
+  { id: "spatial", label: "Spatial", manifest: "spatial" },
+  { id: "trekker", label: "Trekker", manifest: "trekker" },
+  { id: "hla_tcr_motifs", label: "HLA & TCR Motifs", manifest: "hla" },
+  { id: "gene_expression", label: "Gene expression", manifest: "expression" },
   { id: "gene_id_conversion", label: "Gene ID conversion" },
   { id: "color_management", label: "Colour management" },
   { id: "about", label: "About" },
@@ -34,14 +34,13 @@ export const PAGES: readonly PageInfo[] = [
 /** The page that opens when nothing else is asked for, and where a page that is gone falls back to. */
 export const HOME_PAGE = "data_info";
 
-/** The page of the upload, listed only when the app lets visitors upload. */
-export const LOAD_PAGE: PageInfo = { id: "load_data", label: "Load data" };
+/** The old address of the upload page; the upload is now at the top of Data info, as in the old Viewer. */
+const LOAD_PAGE = "load_data";
 
 /** The pages a data set shows, in sidebar order. */
-export function visiblePages(manifestPages: readonly string[], upload = false): PageInfo[] {
+export function visiblePages(manifestPages: readonly string[]): PageInfo[] {
   const have = new Set(manifestPages);
-  const list = PAGES.filter((p) => p.manifest === undefined || have.has(p.manifest));
-  return upload ? [LOAD_PAGE, ...list] : list;
+  return PAGES.filter((p) => p.manifest === undefined || have.has(p.manifest));
 }
 
 export interface Resolved {
@@ -54,9 +53,9 @@ export interface Resolved {
 export function resolvePage(wanted: string, visible: readonly PageInfo[]): Resolved {
   if (visible.some((p) => p.id === wanted)) return { page: wanted };
   if (wanted === "linked_views" && visible.some((p) => p.id === "projection")) {
-    return { page: "projection", notice: "This data set has only one view." };
+    return { page: "projection", notice: "This dataset has a single view. Showing Projection." };
   }
-  return { page: HOME_PAGE, notice: "This page is not available for the selected data set." };
+  return { page: HOME_PAGE, notice: "This page is unavailable for the selected dataset. Showing Data info." };
 }
 
 export interface Where {
@@ -68,13 +67,14 @@ export interface Where {
   asked: boolean;
 }
 
-const KNOWN = new Set([...PAGES.map((p) => p.id), LOAD_PAGE.id]);
+const KNOWN = new Set([...PAGES.map((p) => p.id), LOAD_PAGE]);
 
 /** What an address asks for. An unknown page, or a page given twice, is ignored (SHL-204). */
 export function parseLocation(search: string, pathname: string): Where {
   const params = new URLSearchParams(search);
   const pages = params.getAll("page");
-  const page = pages.length === 1 && KNOWN.has(pages[0] as string) ? (pages[0] as string) : null;
+  const asked = pages.length === 1 && KNOWN.has(pages[0] as string) ? (pages[0] as string) : null;
+  const page = asked === LOAD_PAGE ? HOME_PAGE : asked;
   const named = params.getAll("dataset");
   let dataset: string | null = named.length === 1 ? (named[0] as string) : null;
   if (dataset === null) {
@@ -118,6 +118,8 @@ export function initialDataset(
   if (has(where.dataset)) return { key: where.dataset };
   const fallback = [session, author].find(has) ?? entries[0]?.key ?? null;
   // A path segment that matches nothing is not a request (the app may be served under any path); only `?dataset=` is.
-  if (where.dataset !== null && where.asked) return { key: fallback, notice: "The data set in the link does not exist; another one is shown." };
+  if (where.dataset !== null && where.asked) {
+    return { key: fallback, notice: `The link names the dataset "${where.dataset}", which this app does not have, so another dataset is shown. Links use the dataset id, not the file name.` };
+  }
   return { key: fallback };
 }

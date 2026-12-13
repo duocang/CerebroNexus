@@ -1,12 +1,14 @@
-// The frame around the pages: the sidebar (data set menu, page list), the notice
-// and the place where the open page is drawn (SHL-201 to SHL-207, SHL-301,
-// SHL-303). The pages themselves are given in `components`.
+// The frame around the pages: the sidebar (logo, data set menu, page list,
+// Preferences), the notice and the place where the open page is drawn
+// (SHL-201 to SHL-207, SHL-301, SHL-303). The pages themselves are given in
+// `components`. The frame is the old Viewer's (ui_page.R, custom.css).
 import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Bridge, PageReport } from "@cnx/bridge";
 import type { Dataset } from "@cnx/dataset";
-import { applyTheme, Select, THEME_EVENT } from "@cnx/ui";
-import type { ThemeMode } from "@cnx/ui";
+import { Icon, IconSprite } from "@cnx/ui";
+import { DatasetLoading } from "./loading";
+import { Brand, DatasetSwitcher, Menu, Preferences } from "./sidebar";
 import type { Shell } from "./state";
 
 export interface PageProps {
@@ -17,6 +19,10 @@ export interface PageProps {
   bridge: Bridge | null;
   /** The page tells the probe about itself here (`null` when it goes away). */
   report: (report: PageReport | null) => void;
+  /** R's file input, when the app lets visitors upload; Data info shows it at its top. */
+  uploadSlot?: HTMLElement | null;
+  /** The welcome line the author wrote for Data info. */
+  welcome?: string | undefined;
 }
 
 export type PageComponent = (props: PageProps) => VNode | null;
@@ -25,17 +31,20 @@ export interface ShellViewProps {
   shell: Shell;
   title: string;
   version?: string;
+  /** The logo as SVG text (the server's own file); without it the title is written instead. */
+  logo?: string;
   /** Page id to the component that draws it. A page with none shows a short note. */
   components: Readonly<Record<string, PageComponent>>;
   /** The datasets' current open one; the shell does not hold the handle itself. */
   open: () => Dataset | null;
   bridge?: Bridge | null;
   report?: (report: PageReport | null) => void;
-  /** R's file input, when the app lets visitors upload; the Load data page shows it. */
   uploadSlot?: HTMLElement | null;
+  welcome?: string;
 }
 
-function UploadHost({ slot }: { slot: HTMLElement }) {
+/** Puts R's file input into the page and takes it back when the page goes away. */
+export function UploadHost({ slot }: { slot: HTMLElement }): VNode {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const where = host.current;
@@ -50,122 +59,107 @@ function UploadHost({ slot }: { slot: HTMLElement }) {
   return <div ref={host} class="cnx-upload" />;
 }
 
-const NEXT_THEME: Readonly<Record<ThemeMode, ThemeMode>> = { auto: "light", light: "dark", dark: "auto" };
-
-/** The theme of the page: the system's, or light, or dark (spec 8.8). */
-function ThemeToggle(): VNode {
-  const [mode, setMode] = useState<ThemeMode>("auto");
-  useEffect(() => {
-    const media = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
-    return applyTheme(mode, document.documentElement, media, () => document.dispatchEvent(new Event(THEME_EVENT)));
-  }, [mode]);
-  return (
-    <button type="button" class="cnx-theme-toggle" data-mode={mode} onClick={() => setMode(NEXT_THEME[mode])}>
-      Theme: {mode}
-    </button>
-  );
-}
-
 function Placeholder({ label }: { label: string }): VNode {
+  return <p class="cnx-placeholder">The {label} page is not available in this build yet.</p>;
+}
+
+/** A notice goes by itself after a few seconds, except the one that says the link was wrong. */
+const NOTICE_SECONDS = 6;
+const STAYS = /^The link names the dataset/;
+
+function Notice({ shell, text }: { shell: Shell; text: string }): VNode {
+  useEffect(() => {
+    if (STAYS.test(text)) return;
+    const timer = setTimeout(() => shell.dismissNotice(), NOTICE_SECONDS * 1000);
+    return () => clearTimeout(timer);
+  }, [text]);
   return (
-    <p class="cnx-placeholder">
-      The {label} page is not available in this build yet.
-    </p>
+    <div class="cnx-notice" role="status">
+      <span>{text}</span>
+      <button type="button" aria-label="Dismiss" onClick={() => shell.dismissNotice()}>
+        ×
+      </button>
+    </div>
   );
 }
 
-function Drawer({ children, openNav, onClose }: { children: ComponentChildren; openNav: boolean; onClose: () => void }): VNode {
-  // On a narrow screen the sidebar is a drawer; Escape closes it (SHL-207).
+function Sidebar({ children, open, onClose }: { children: ComponentChildren; open: boolean; onClose: () => void }): VNode {
+  // On a narrow screen the sidebar slides in over the page; Escape closes it (SHL-207).
   return (
     <aside
-      class={`cnx-sidebar${openNav ? " cnx-open" : ""}`}
+      class={`cnx-sidebar${open ? " cnx-open" : ""}`}
       onKeyDown={(e) => {
         if (e.key === "Escape") onClose();
       }}
     >
+      <button type="button" class="cnx-nav-close" aria-label="Close navigation" onClick={onClose}>
+        ×
+      </button>
       {children}
     </aside>
   );
 }
 
-export function ShellView({ shell, title, version, components, open, uploadSlot, bridge = null, report = () => undefined }: ShellViewProps): VNode {
+export function ShellView({ shell, title, version, logo, components, open, uploadSlot, welcome, bridge = null, report = () => undefined }: ShellViewProps): VNode {
   const [nav, setNav] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [away, setAway] = useState(false);
+  const top = useRef(0);
   const entries = shell.entries.value;
-  const pages = shell.pages.value;
   const page = shell.page.value;
   const notice = shell.notice.value;
   const error = shell.error.value;
   const ds = open();
-  const info = pages.find((p) => p.id === page);
-  let body: VNode | null;
+  const info = shell.pages.value.find((p) => p.id === page);
+  const loading = error === null && (ds === null || shell.loading.value);
+  const name = entries.find((e) => e.key === shell.datasetKey.value)?.label ?? title;
+  let body: VNode | null = null;
   if (error !== null) {
     body = (
-      <p class="cnx-error" role="alert">
-        {error}
-      </p>
+      <div role="alert">
+        <p class="cnx-error">The dataset could not be loaded. Choose another dataset or reload the app.</p>
+        <p class="cnx-hint">{error}</p>
+      </div>
     );
-  } else if (page === "load_data" && uploadSlot) {
-    body = <UploadHost slot={uploadSlot} />;
-  } else if (ds === null || shell.loading.value) {
-    body = <p class="cnx-loading">Loading the data set…</p>;
-  } else {
+  } else if (!loading && ds !== null) {
     const Page = components[page];
-    body = Page !== undefined ? <Page shell={shell} dataset={ds} bridge={bridge} report={report} /> : <Placeholder label={info?.label ?? page} />;
+    body = Page !== undefined ? <Page shell={shell} dataset={ds} bridge={bridge} report={report} uploadSlot={uploadSlot ?? null} welcome={welcome} /> : <Placeholder label={info?.label ?? page} />;
   }
   return (
-    <div class="cnx-shell">
+    <div class="cnx-shell" data-collapsed={collapsed ? "true" : undefined} data-nav-away={away ? "true" : undefined}>
+      <IconSprite />
       <a class="cnx-skip" href="#cnx-main">
         Skip to main content
       </a>
-      <button type="button" class="cnx-nav-toggle" aria-expanded={nav} aria-controls="cnx-sidebar" onClick={() => setNav(!nav)}>
-        Menu
+      <button type="button" class="cnx-nav-toggle" aria-label="Open navigation" aria-expanded={nav} aria-controls="cnx-sidebar" onClick={() => setNav(!nav)}>
+        <span />
+        <span />
+        <span />
       </button>
       {nav && <div class="cnx-scrim" onClick={() => setNav(false)} />}
-      <Drawer openNav={nav} onClose={() => setNav(false)}>
-        <header class="cnx-brand">
-          <strong>{title}</strong>
-          {version !== undefined && <small>{version}</small>}
-        </header>
-        {entries.length >= 2 && (
-          <Select
-            label="Data set"
-            value={shell.datasetKey.value ?? ""}
-            options={entries.map((e) => ({ value: e.key, label: e.label }))}
-            onChange={(k: string) => shell.selectDataset(k)}
-          />
-        )}
-        <nav id="cnx-sidebar" aria-label="Pages">
-          <ul>
-            {pages.map((p) => (
-              <li key={p.id}>
-                <button
-                  type="button"
-                  data-page={p.id}
-                  aria-current={p.id === page ? "page" : undefined}
-                  onClick={() => {
-                    shell.goto(p.id);
-                    setNav(false);
-                  }}
-                >
-                  {p.label}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <ThemeToggle />
-      </Drawer>
-      <main id="cnx-main" tabIndex={-1}>
-        {notice !== null && (
-          <div class="cnx-notice" role="status">
-            <span>{notice}</span>
-            <button type="button" aria-label="Dismiss" onClick={() => shell.dismissNotice()}>
-              ×
-            </button>
-          </div>
-        )}
+      <Sidebar open={nav} onClose={() => setNav(false)}>
+        <Brand title={title} version={version} logo={logo} />
+        <DatasetSwitcher shell={shell} />
+        <Menu shell={shell} onGo={() => setNav(false)} />
+        <Preferences shell={shell} />
+      </Sidebar>
+      <button type="button" class="cnx-collapse-tab" aria-label={collapsed ? "Show the sidebar" : "Hide the sidebar"} aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
+        <Icon name="chevron-left" />
+      </button>
+      <main
+        id="cnx-main"
+        tabIndex={-1}
+        onScroll={(e) => {
+          // the button that opens the menu of a narrow screen slides away while the page is read downwards
+          const at = (e.currentTarget as HTMLElement).scrollTop;
+          setAway(at > top.current && at > 0);
+          top.current = at;
+        }}
+      >
+        {notice !== null && <Notice shell={shell} text={notice} />}
         {body}
       </main>
+      {loading && <DatasetLoading name={name} />}
     </div>
   );
 }
