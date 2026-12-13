@@ -1308,6 +1308,7 @@ src$spatial(); src$trajectories(); src$immune(); src$hla(); src$trekker(); src$e
 
 - **预算**：选项 `cerebro.memory_budget`（字节），否则物理内存的四分之一，读不到物理内存时 4 GB。物理内存 Linux 读 `/proc/meminfo`，Windows 问 PowerShell，macOS 用 `sysctl`，每个会话只读一次。
 - **工作进程数**：选项 `cerebro.workers`，否则 2，但不超过物理核数减 1（留一个核给提问的进程），至少 1。
+- **会话空闲保留**（GB-02，所有者 2026-12-13 定默认 10 秒、保持可配置）：选项 `cerebro.session_grace`（秒），默认 10。一个源的会话（第 6.9 节）在等下一步时，没有任何步骤要它、也没有别的任务要它的位置，等满这么久就结束进程；调大则同一个源的步骤间隔更长时仍沿用已读入的对象，调小或设 0 则更早释放内存。在启动队列时读一次（`eng_jobs_start()`）。测试：`tests/testthat/test-eng-jobs-session.R` 的"the grace is the option"（默认 10、选项生效）和"the sweep ends an idle session only once it has waited longer than the option says"（按选项值判断是否结束）。这个包没有单独的面向用户的选项说明页，选项都记在本节（`cerebro.memory_budget`、`cerebro.workers` 同处）。
 - **只数 `ingest` 和 `expression`**：它们是读源文件的步骤，其余步骤读的是缓存里已有的块和表。每个任务开始前，队列按下面的估计数它要用多少内存；已在运行的任务的估计加上它不超过预算才开始，否则等。**队首放不下时，后面的小任务也不越过它**（否则大任务会被小任务一直饿着）；没有别的任务在跑时，再大的任务也单独运行。
 - **估计**由探测结果（`probe`）和配方里源文件的大小得出，系数取实测的上沿，宁大勿小：估大了只是多等一会儿，估小了可能把机器的内存用光。实测与系数见 `docs/rebuild/measure-budget.md`。
   - `ingest`：1 GB + 8 × 文件字节数（Seurat、SCE、SpatialData 整个对象读入）；h5ad 为 1 GB + 1.3 × 文件字节数。

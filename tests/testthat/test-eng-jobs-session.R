@@ -229,6 +229,49 @@ test_that("a session that waits for a step nobody asks for ends after the grace"
   expect_false(sess_alive(pids))
 })
 
+test_that("the grace is the option cerebro.session_grace, 10 seconds without it", {
+  cache <- withr::local_tempdir()
+  withr::local_options(cerebro.session_grace = NULL)
+  expect_equal(eng_jobs_start(cache, 1L)$session_grace, 10)
+  withr::local_options(cerebro.session_grace = 3)
+  expect_equal(eng_jobs_start(cache, 1L)$session_grace, 3)
+})
+
+test_that("the sweep ends an idle session only once it has waited longer than the option says", {
+  # no process: the session is a record whose age the test sets
+  cache <- withr::local_tempdir()
+  withr::local_options(cerebro.session_grace = 5)
+  jobs <- eng_jobs_start(cache, 1L)
+  idle <- function(age) {
+    list(
+      profile = "never-started",
+      dataset = "d01",
+      memory = 0,
+      busy = NA_character_,
+      since = Sys.time() - age
+    )
+  }
+  jobs$sessions <- list(d01 = idle(4))
+  eng_session_sweep(jobs)
+  expect_named(jobs$sessions, "d01")
+  jobs$sessions <- list(d01 = idle(6))
+  eng_session_sweep(jobs)
+  expect_length(jobs$sessions, 0L)
+  # a longer grace keeps the same session
+  withr::local_options(cerebro.session_grace = 600)
+  jobs <- eng_jobs_start(cache, 1L)
+  jobs$sessions <- list(d01 = idle(6))
+  eng_session_sweep(jobs)
+  expect_named(jobs$sessions, "d01")
+  # a session that is working is not swept, however long it has been
+  jobs$session_grace <- 0
+  busy <- idle(60)
+  busy$busy <- "d01/probe"
+  jobs$sessions <- list(d01 = busy)
+  eng_session_sweep(jobs)
+  expect_named(jobs$sessions, "d01")
+})
+
 test_that("a session that waits gives its place to another step", {
   cache <- withr::local_tempdir()
   log <- file.path(withr::local_tempdir(), "log")
