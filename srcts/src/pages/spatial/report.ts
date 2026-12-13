@@ -8,6 +8,7 @@ import type { Size } from "../projection/session";
 import { gpuReport, rampColor } from "@cnx/render";
 import { OTHER_COLOR } from "@cnx/ui";
 import { baseOf, panelId, pointOf } from "./data";
+import { activeHidden } from "./looks";
 import { viewOfPanel } from "./views";
 import { RAMP } from "./genes";
 import type { SectionData } from "./data";
@@ -17,7 +18,7 @@ export function spatialReport(me: SpatialSession): PageReport {
   const s = () => me.state.value;
   const sc = me.scope;
   const rowsDrawn = (sec: SectionData): number[] => {
-    const mask = computeMask(me.n, me.activeHidden(s()), s().filters, s().appearance, me.columnsMap(), me.rank);
+    const mask = computeMask(me.n, activeHidden(s()), s().filters, s().appearance, me.columnsMap(), me.rank);
     const out: number[] = [];
     for (let i = 0; i < sec.n; i++) if (mask[sec.rows[i] as number] === 1) out.push(sec.rows[i] as number);
     return out;
@@ -160,7 +161,7 @@ function probePanels(me: SpatialSession): ProbePanel[] {
   const boxes = me.layout().boxes;
   const words = s.selection === null ? null : s.selection.words;
   const ready = me.status.value === "ready";
-  const shown = ready ? computeMask(me.n, me.activeHidden(s), s.filters, s.appearance, me.columnsMap(), me.rank) : null;
+  const shown = ready ? computeMask(me.n, activeHidden(s), s.filters, s.appearance, me.columnsMap(), me.rank) : null;
   return me.panelSections().map((id, index) => {
     const sec = me.section(id);
     const panel = s.panels[me.index(id)];
