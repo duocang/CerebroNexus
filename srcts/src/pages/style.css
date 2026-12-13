@@ -289,3 +289,64 @@ input[type="range"] { accent-color: var(--cnx-color-accent); }
 .cnx-chart-tip .cnx-dot { display: inline-block; margin-right: var(--cnx-space-1); }
 .cnx-chart-tip-title { font-weight: var(--cnx-font-weight-strong); }
 .cnx-chart-empty { display: flex; align-items: center; justify-content: center; min-height: var(--cnx-canvas-min); color: var(--cnx-color-muted); }
+
+/* statistics pages: Data info */
+.cnx-datainfo { display: flex; flex-direction: column; gap: var(--cnx-space-3); max-width: calc(var(--cnx-dialog-width) * 3); }
+.cnx-datainfo h2, .cnx-panel h3, .cnx-explore h3, .cnx-source h3 { margin: 0; font-size: var(--cnx-font-size); font-weight: var(--cnx-font-weight-strong); }
+.cnx-datainfo-head h2 { font-size: calc(var(--cnx-font-size) * 1.4); }
+.cnx-description { margin: var(--cnx-space-1) 0 0; }
+.cnx-datainfo-meta { display: flex; gap: var(--cnx-space-3); margin-top: var(--cnx-space-1); }
+.cnx-cards { display: flex; flex-wrap: wrap; gap: var(--cnx-space-2); }
+.cnx-stat { display: flex; flex-direction: column; min-width: var(--cnx-control-min); padding: var(--cnx-space-2) var(--cnx-space-3); border: var(--cnx-line-width) solid var(--cnx-color-border-soft); border-radius: var(--cnx-radius); background: var(--cnx-color-surface); }
+.cnx-stat strong { font-size: calc(var(--cnx-font-size) * 1.4); }
+.cnx-stat span { color: var(--cnx-color-muted); font-size: var(--cnx-font-size-small); }
+.cnx-compositions { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--cnx-dialog-width), 1fr)); gap: var(--cnx-space-3); }
+.cnx-panel { display: flex; flex-direction: column; gap: var(--cnx-space-2); padding: var(--cnx-space-2) var(--cnx-space-3); border: var(--cnx-line-width) solid var(--cnx-color-border-soft); border-radius: var(--cnx-radius); background: var(--cnx-color-surface); }
+.cnx-shares { display: flex; flex-direction: column; gap: var(--cnx-space-1); }
+.cnx-share-row { display: grid; grid-template-columns: minmax(var(--cnx-label-min), 30%) 1fr auto; align-items: center; gap: var(--cnx-space-2); }
+.cnx-share-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cnx-share-track { display: block; height: var(--cnx-space-2); background: var(--cnx-color-border-soft); border-radius: var(--cnx-radius); overflow: hidden; }
+.cnx-share-fill { display: block; height: 100%; background: var(--cnx-color-accent); }
+.cnx-share-value { text-align: right; white-space: nowrap; }
+.cnx-share-value small { color: var(--cnx-color-muted); }
+.cnx-explore-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--cnx-dialog-width), 1fr)); gap: var(--cnx-space-2); margin-top: var(--cnx-space-2); }
+.cnx-explore-link { display: grid; grid-template-columns: 1fr auto; text-align: left; gap: var(--cnx-space-0) var(--cnx-space-2); padding: var(--cnx-space-2) var(--cnx-space-3); }
+.cnx-explore-link small { grid-column: 1; color: var(--cnx-color-muted); }
+.cnx-explore-link span { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.cnx-source p { margin: var(--cnx-space-1) 0 0; overflow-wrap: anywhere; }
+
+/* statistics pages: Groups and the tables of the stats pages */
+.cnx-groups { display: flex; flex-direction: column; gap: var(--cnx-space-3); }
+.cnx-chart-frame { position: relative; height: calc(var(--cnx-canvas-min) * 2); margin-top: var(--cnx-space-2); }
+.cnx-tabs { display: flex; flex-wrap: wrap; gap: var(--cnx-space-1); }
+.cnx-tabs button[aria-selected="true"] { background: var(--cnx-color-accent-soft); border-color: var(--cnx-color-accent-line); }
+.cnx-paged { display: flex; flex-direction: column; gap: var(--cnx-space-1); margin-top: var(--cnx-space-2); }
+.cnx-paged-scroll { overflow: auto; border: var(--cnx-line-width) solid var(--cnx-color-border-soft); border-radius: var(--cnx-radius); }
+.cnx-paged table { border-collapse: collapse; width: 100%; }
+.cnx-paged th, .cnx-paged td { padding: var(--cnx-space-1) var(--cnx-space-2); border-bottom: var(--cnx-line-width) solid var(--cnx-color-border-soft); text-align: left; white-space: nowrap; }
+.cnx-paged th.cnx-num, .cnx-paged td.cnx-num { text-align: right; }
+.cnx-paged-foot { display: flex; flex-wrap: wrap; gap: var(--cnx-space-2); align-items: center; }
+.cnx-paged-info { margin-right: auto; color: var(--cnx-color-muted); }
+.cnx-paged-nav { display: flex; gap: var(--cnx-space-1); }
+
+/* statistics pages that R serves: Marker genes, Enriched pathways, Most expressed genes */
+.cnx-r-page { display: flex; flex-direction: column; gap: var(--cnx-space-3); min-width: 0; }
+.cnx-result { display: flex; flex-direction: column; gap: var(--cnx-space-2); min-width: 0; }
+.cnx-result-head { display: flex; flex-direction: column; gap: var(--cnx-space-1); }
+.cnx-result-head h2 { margin: 0; font-size: calc(var(--cnx-font-size) * 1.4); }
+.cnx-result-info { padding: var(--cnx-space-1) var(--cnx-space-2); border: var(--cnx-line-width) solid var(--cnx-color-border-soft); border-radius: var(--cnx-radius); background: var(--cnx-color-surface); max-width: calc(var(--cnx-dialog-width) * 3); }
+.cnx-result-info summary { cursor: pointer; font-weight: var(--cnx-font-weight-strong); }
+.cnx-result-choose, .cnx-result-controls { display: flex; flex-wrap: wrap; gap: var(--cnx-space-2) var(--cnx-space-4); align-items: end; }
+.cnx-result .shiny-input-container { margin: 0; }
+.cnx-result label { display: block; margin-bottom: var(--cnx-space-0); }
+.cnx-result .checkbox label { display: inline-flex; gap: var(--cnx-space-1); align-items: center; }
+.cnx-result select { min-width: var(--cnx-control-min); max-width: 100%; }
+.cnx-result-note, .cnx-result-message { margin: 0; color: var(--cnx-color-muted); }
+.cnx-result-downloads { display: flex; gap: var(--cnx-space-2); }
+.cnx-result .dataTables_wrapper { color: var(--cnx-color-text); }
+.cnx-result table.dataTable { border-collapse: collapse; width: 100%; }
+.cnx-result table.dataTable th, .cnx-result table.dataTable td { padding: var(--cnx-space-1) var(--cnx-space-2); border-bottom: var(--cnx-line-width) solid var(--cnx-color-border-soft); }
+.cnx-result table.dataTable th { text-align: center; }
+.cnx-result .dataTables_filter input, .cnx-result .dataTables_length select { margin: 0 var(--cnx-space-1); }
+.cnx-result .dataTables_paginate .paginate_button { padding: var(--cnx-space-0) var(--cnx-space-1); cursor: pointer; }
+.cnx-result .dataTables_paginate .paginate_button.current { font-weight: var(--cnx-font-weight-strong); }

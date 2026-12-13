@@ -87,6 +87,7 @@ export function startViewer({ doc, boot, store, port, components = {}, log = new
         colorOf: (panel, rows) => reported?.colorOf(panel, rows) ?? [],
         drawOrder: (panel, k) => reported?.drawOrder(panel, k) ?? [],
         controls: () => reported?.controls() ?? {},
+        stats: () => reported?.stats?.() ?? {},
         card: () => reported?.card() ?? { stage: "none", row: -1, title: null, values: {}, details: null },
       },
       probeTarget,

@@ -1,0 +1,102 @@
+# ST-04 to ST-06: how the statistics pages are put in the app (spec 7.3).
+
+test_that("each page has a hidden block with its own controls, made once", {
+  html <- as.character(htmltools::renderTags(vapp_stat_pages_ui())$html)
+  for (page in c("marker_genes", "most_expressed_genes", "enriched_pathways")) {
+    expect_match(html, sprintf('id="cnx-stat-%s"', page), fixed = TRUE)
+    expect_match(html, sprintf('id="%s-first"', page), fixed = TRUE)
+    expect_match(html, sprintf('id="%s-second"', page), fixed = TRUE)
+    expect_match(html, sprintf('id="%s-table"', page), fixed = TRUE)
+  }
+  # every block is hidden until its page is opened
+  expect_equal(lengths(regmatches(html, gregexpr("cnx-stat-block", html))), 3L)
+  expect_equal(lengths(regmatches(html, gregexpr('hidden', html))) >= 3L, TRUE)
+  # no control is made by the server (spec 7.3)
+  expect_false(grepl("uiOutput|shiny-html-output", html))
+})
+
+test_that("the pages of the app are the ones the Viewer lists, each with a server", {
+  pages <- vapp_stat_pages()
+  expect_equal(
+    vapply(pages, function(p) p$page, ""),
+    c("marker_genes", "most_expressed_genes", "enriched_pathways")
+  )
+  for (p in pages) {
+    expect_named(formals(p$server), c("id", "dataset", "selection", "palette"))
+    expect_true(is.function(p$ui))
+  }
+})
+
+test_that("the pages are told of a change of data set or colors, not of every selection", {
+  opened <- new.env()
+  opened$n <- 0L
+  fake <- vapp_stats_sample()
+  registry <- list(
+    open_fingerprint = function(fingerprint) {
+      opened$n <- opened$n + 1L
+      fake
+    }
+  )
+  server <- function(input, output, session) {
+    inputs <- vapp_stat_inputs(input, registry)
+    output$fingerprint <- shiny::renderText(inputs$dataset()$fingerprint)
+    session$userData$inputs <- inputs
+  }
+  shiny::testServer(server, {
+    view <- function(palette, selection = NULL) {
+      list(
+        page = "p",
+        fingerprint = "cnx1-x",
+        selection = selection,
+        palette = palette
+      )
+    }
+    expect_null(session$userData$inputs$dataset())
+    session$setInputs(cnx_view = view(list(g = list("#111111", "#222222"))))
+    expect_equal(
+      session$userData$inputs$dataset()$fingerprint,
+      fake$fingerprint
+    )
+    expect_equal(
+      session$userData$inputs$palette(),
+      list(g = c("#111111", "#222222"))
+    )
+    expect_equal(opened$n, 1L)
+    # the browser sends the same data set again, with other colors
+    session$setInputs(cnx_view = view(list(g = list("#333333", "#444444"))))
+    expect_equal(
+      session$userData$inputs$palette(),
+      list(g = c("#333333", "#444444"))
+    )
+    expect_equal(opened$n, 1L)
+    expect_equal(
+      session$userData$inputs$dataset()$fingerprint,
+      fake$fingerprint
+    )
+  })
+})
+
+test_that("a page is given a data set only while it is the page open, and keeps it after", {
+  fake <- vapp_stats_sample()
+  registry <- list(open_fingerprint = function(fingerprint) fake)
+  server <- function(input, output, session) {
+    inputs <- vapp_stat_inputs(input, registry)
+    session$userData$mine <- vapp_stat_page_dataset(inputs, "marker_genes")
+  }
+  shiny::testServer(server, {
+    view <- function(page) {
+      list(
+        page = page,
+        fingerprint = "cnx1-x",
+        selection = NULL,
+        palette = NULL
+      )
+    }
+    session$setInputs(cnx_view = view("projection"))
+    expect_null(session$userData$mine())
+    session$setInputs(cnx_view = view("marker_genes"))
+    expect_equal(session$userData$mine()$fingerprint, fake$fingerprint)
+    session$setInputs(cnx_view = view("projection"))
+    expect_equal(session$userData$mine()$fingerprint, fake$fingerprint)
+  })
+})
