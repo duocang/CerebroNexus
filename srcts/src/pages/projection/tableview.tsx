@@ -13,7 +13,7 @@ const BODY_HEIGHT = 240;
 const COLUMN_WIDTH = 140;
 const CELL_WIDTH = 220;
 
-export function TableView({ session, bridge }: { session: ProjectionSession; bridge: Bridge | null }): VNode | null {
+export function TableView({ session, bridge }: { session: Pick<ProjectionSession, "table" | "effective">; bridge: Bridge | null }): VNode | null {
   const t = session.table;
   // a table that is open and a selection that changes: nothing to read again, the rows come from the selection
   useEffect(() => {

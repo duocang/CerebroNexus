@@ -5,7 +5,10 @@ import { MultiSelect, NumberRange, Section, Select } from "@cnx/ui";
 import type { Filter } from "@cnx/state";
 import type { ProjectionSession } from "./session";
 
-function Row({ session, filter }: { session: ProjectionSession; filter: Filter }): VNode {
+/** What the filter rows use of a page's session; the Spatial page has the same. */
+export type FilterSession = Pick<ProjectionSession, "filterable" | "levelsOf" | "changeFilter" | "removeFilterOn" | "addFilter" | "state">;
+
+function Row({ session, filter }: { session: FilterSession; filter: Filter }): VNode {
   const info = session.filterable.find((c) => c.name === filter.column);
   return (
     <div class="cnx-filter" data-column={filter.column}>
@@ -37,7 +40,7 @@ function Row({ session, filter }: { session: ProjectionSession; filter: Filter }
   );
 }
 
-export function Filters({ session }: { session: ProjectionSession }): VNode | null {
+export function Filters({ session }: { session: FilterSession }): VNode | null {
   if (session.filterable.length === 0) return null;
   const active = session.state.value.filters;
   const free = session.filterable.filter((c) => !active.some((f) => f.column === c.name));

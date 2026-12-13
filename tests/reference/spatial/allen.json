@@ -1,0 +1,29 @@
+{
+  "dataset": "allen",
+  "moran": [
+    {
+      "section": "007",
+      "section_name": "Section 09",
+      "gene": "Dscaml1",
+      "of": 69235,
+      "n": 2000,
+      "value": 0.0420620915031615
+    },
+    {
+      "section": "000",
+      "section_name": "Section 01",
+      "gene": "Dscaml1",
+      "of": 23389,
+      "n": 2000,
+      "value": 0.111900240077833
+    },
+    {
+      "section": "058",
+      "section_name": "Section 69",
+      "gene": "Dscaml1",
+      "of": 13963,
+      "n": 2000,
+      "value": 0.123536642492369
+    }
+  ]
+}

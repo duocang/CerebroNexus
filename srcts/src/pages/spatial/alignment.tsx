@@ -1,0 +1,66 @@
+// The picture settings of the Spatial page (SPT-021 to SPT-025): which picture
+// each section shows, and how the user moved the one of the section they last
+// pointed at, on top of the author's placement. None of it is written back.
+import type { VNode } from "preact";
+import { Section, Select, Slider } from "@cnx/ui";
+import type { SpatialSession } from "./session";
+
+const NONE = "__none__";
+
+export function Alignment({ session }: { session: SpatialSession }): VNode | null {
+  const ids = session.chosen.value;
+  const withImages = ids.map((id) => session.sections.find((s) => s.id === id)).filter((s) => s !== undefined && s.images.length > 0);
+  if (withImages.length === 0) return null;
+  const focus = session.focusId();
+  const sec = session.section(focus);
+  const img = sec === undefined ? null : session.images.current(sec);
+  const al = sec === undefined || img === null ? null : session.images.alignOf(sec, img);
+  const [x0, x1] = sec?.bounds[0] ?? [0, 1];
+  const [y0, y1] = sec?.bounds[1] ?? [0, 1];
+  const reach = Math.max(x1 - x0, y1 - y0);
+  const name = session.sections.find((s) => s.id === focus)?.name ?? "";
+  return (
+    <Section title="Pictures" info="The tissue picture behind the cells of each section. Changes to the alignment are kept for this visit only; they are not written to the data set.">
+      {withImages.map((s) => {
+        if (s === undefined) return null;
+        const current = session.images.choice.value[s.id];
+        const value = current === null ? NONE : (current ?? s.images[0]?.id ?? NONE);
+        return (
+          <Select
+            key={s.id}
+            label={ids.length > 1 ? `${s.name}: picture` : "Picture"}
+            value={value}
+            options={[{ value: NONE, label: "None" }, ...s.images.map((i) => ({ value: i.id, label: i.label }))]}
+            onChange={(v) => {
+              session.images.choose(s.id, v === NONE ? null : v);
+              session.focus.value = s.id;
+            }}
+          />
+        );
+      })}
+      {sec !== undefined && img !== null && al !== null && (
+        <>
+          <p class="cnx-hint">Adjusting the picture of {name}</p>
+          <label class="cnx-check">
+            <input type="checkbox" checked={al.shown} onChange={(e) => session.images.setAlign(sec, { shown: (e.currentTarget as HTMLInputElement).checked })} /> Show the picture
+          </label>
+          <Slider label="Picture opacity" min={0} max={1} step={0.05} value={al.opacity} onChange={(v) => session.images.setAlign(sec, { opacity: v })} />
+          <Slider label="Move right" min={-reach / 2} max={reach / 2} step={reach / 200} value={al.dx} onChange={(v) => session.images.setAlign(sec, { dx: v })} />
+          <Slider label="Move down" min={-reach / 2} max={reach / 2} step={reach / 200} value={al.dy} onChange={(v) => session.images.setAlign(sec, { dy: v })} />
+          <Slider label="Scale X" min={0.25} max={4} step={0.05} value={al.sx} onChange={(v) => session.images.setAlign(sec, { sx: v })} />
+          <Slider label="Scale Y" min={0.25} max={4} step={0.05} value={al.sy} onChange={(v) => session.images.setAlign(sec, { sy: v })} />
+          <Slider label="Rotation" min={-180} max={180} step={1} value={al.rotation} onChange={(v) => session.images.setAlign(sec, { rotation: v })} />
+          <label class="cnx-check">
+            <input type="checkbox" checked={al.flipX} onChange={(e) => session.images.setAlign(sec, { flipX: (e.currentTarget as HTMLInputElement).checked })} /> Flip horizontally
+          </label>
+          <label class="cnx-check">
+            <input type="checkbox" checked={al.flipY} onChange={(e) => session.images.setAlign(sec, { flipY: (e.currentTarget as HTMLInputElement).checked })} /> Flip vertically
+          </label>
+          <button type="button" onClick={() => session.images.reset(sec)}>
+            Reset to the preset
+          </button>
+        </>
+      )}
+    </Section>
+  );
+}

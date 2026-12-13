@@ -79,6 +79,11 @@ export class Dataset {
     return this.store.get({ kind: "array", url, dtype, codec: "none" }, { signal: this.signal });
   }
 
+  /** A picture of the data set (a level of the image of a section), decoded. */
+  image(res: { path: string }): Promise<ImageBitmap> {
+    return this.store.get({ kind: "image", url: this.url(res) }, { signal: this.signal });
+  }
+
   text(res: ResourceRef): Promise<string[]> {
     return this.store.get({ kind: "text", url: this.url(res), codec: res.codec }, { signal: this.signal });
   }

@@ -1,0 +1,21 @@
+{
+  "dataset": "visium-prostate",
+  "moran": [
+    {
+      "section": "000",
+      "section_name": "Adenocarcinoma",
+      "gene": "TRAP1",
+      "of": 4371,
+      "n": 2000,
+      "value": 0.0844843800162379
+    },
+    {
+      "section": "001",
+      "section_name": "Normal",
+      "gene": "TRAP1",
+      "of": 2543,
+      "n": 2000,
+      "value": -0.0041082859586998
+    }
+  ]
+}

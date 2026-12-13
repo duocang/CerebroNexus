@@ -2,6 +2,7 @@
 // WebGL2). Skipped when this machine has no Chrome.
 import { afterAll, describe, expect, it } from "vitest";
 import type { Page } from "playwright-core";
+import type { PanelSpec } from "@cnx/render";
 import { bundlePage, openSession } from "./browser/harness";
 import type * as Lib from "./browser/page-lib";
 
@@ -47,6 +48,88 @@ describe("render (pixels)", () => {
     expect(got.empty).toEqual([255, 255, 255, 255]);
   });
 
+  maybe("draws a picture behind the points where its affine says, upright, with opacity", async () => {
+    const got = await page().evaluate(() => {
+      const r = L.mount(100, 100);
+      // a 2 x 2 picture: red, green on the top row; blue, white below
+      const c = document.createElement("canvas");
+      c.width = 2;
+      c.height = 2;
+      const g = c.getContext("2d") as CanvasRenderingContext2D;
+      const cell = (x: number, y: number, col: string) => {
+        g.fillStyle = col;
+        g.fillRect(x, y, 1, 1);
+      };
+      cell(0, 0, "#ff0000");
+      cell(1, 0, "#00ff00");
+      cell(0, 1, "#0000ff");
+      cell(1, 1, "#ffffff");
+      r.addImage("pic", c, 2, 2);
+      const xy = new Float32Array([5, 5]);
+      r.addSpace("s", { xy, rank: new Uint32Array([0]), bounds: [[0, 10], [0, 10]], yDown: true });
+      const spec = {
+        space: "s",
+        rect: { x: 0, y: 0, width: 100, height: 100 },
+        camera: { kind: "2d" as const, cx: 5, cy: 5, zoom: 1, rotation_degrees: 0, flip_x: false, flip_y: false },
+        coloring: { kind: "none" as const, color: "#000000" },
+        size: 1,
+        opacity: 0,
+        share: 1,
+        background: "#ffffff",
+        // one picture pixel is 2 section units: the picture covers (1, 1) to (5, 5) of the section
+        image: { id: "pic", matrix: [2, 0, 0, 2, 1, 1] as [number, number, number, number, number, number], opacity: 1 },
+      };
+      r.setPanel("p", spec);
+      r.flush();
+      const space = { bounds: [[0, 10], [0, 10]] as [[number, number], [number, number]], yDown: true };
+      const at = (x: number, y: number) => {
+        const [px, py] = L.where(spec, space, x, y);
+        return L.pixel(r, px, py);
+      };
+      const out = { tl: at(2, 2), tr: at(4, 2), bl: at(2, 4), br: at(4, 4), outside: at(8, 8), has: r.hasImage("pic") };
+      r.setPanel("p", { ...spec, image: { ...spec.image, opacity: 0.5 } });
+      r.flush();
+      const half = at(2, 2);
+      r.removeImage("pic");
+      return { ...out, half, gone: r.hasImage("pic") };
+    });
+    // the picture is filtered linearly, so a pixel next to the middle of a texel is a few steps off its colour
+    const near = (px: number[], want: number[]) => px.forEach((v, i) => expect(Math.abs(v - (want[i] as number))).toBeLessThanOrEqual(25));
+    near(got.tl, [255, 0, 0, 255]);
+    near(got.tr, [0, 255, 0, 255]);
+    near(got.bl, [0, 0, 255, 255]);
+    near(got.br, [255, 255, 255, 255]);
+    expect(got.outside).toEqual([255, 255, 255, 255]);
+    expect(got.has).toBe(true);
+    // half of red over a white background: red stays full, the others come up
+    expect(got.half[0]).toBeGreaterThan(230);
+    expect(got.half[1]).toBeGreaterThan(100);
+    expect(got.gone).toBe(false);
+  });
+
+  maybe("draws the picture of a panel that comes after a panel with points", async () => {
+    const got = await page().evaluate(() => {
+      const r = L.mount(200, 100);
+      const c = document.createElement("canvas");
+      c.width = 2;
+      c.height = 2;
+      const g = c.getContext("2d") as CanvasRenderingContext2D;
+      g.fillStyle = "#ff0000";
+      g.fillRect(0, 0, 2, 2);
+      r.addImage("pic", c, 2, 2);
+      const xy = new Float32Array([5, 5]);
+      r.addSpace("s", { xy, rank: new Uint32Array([0]), bounds: [[0, 10], [0, 10]], yDown: true });
+      const cam = { kind: "2d" as const, cx: 5, cy: 5, zoom: 1, rotation_degrees: 0, flip_x: false, flip_y: false };
+      const base = { space: "s", camera: cam, coloring: { kind: "none" as const, color: "#000000" }, size: 1, opacity: 0, share: 1, background: "#ffffff" };
+      // the left panel has points and no picture, the right one has a picture: drawn in this order
+      r.setPanel("a", { ...base, rect: { x: 0, y: 0, width: 100, height: 100 }, opacity: 1 });
+      r.setPanel("b", { ...base, rect: { x: 100, y: 0, width: 100, height: 100 }, image: { id: "pic", matrix: [5, 0, 0, 5, 0, 0], opacity: 1 } });
+      r.flush();
+      return { right: L.pixel(r, 125, 25) };
+    });
+    expect(got.right).toEqual([255, 0, 0, 255]);
+  });
+
   maybe("draws y-down sections with the first row at the top", async () => {
     const got = await page().evaluate(() => {
       const r = L.mount(100, 100);
@@ -69,6 +152,61 @@ describe("render (pixels)", () => {
     });
     expect(got.y).toBeLessThan(20);
     expect(got.px).toEqual([0x11, 0x22, 0x33, 255]);
+  });
+
+  maybe("draws the lines and points of an overlay over the points of a panel, in the panel's own view", async () => {
+    const got = await page().evaluate(() => {
+      const r = L.mount(200, 100);
+      const xy = new Float32Array([5, 5]);
+      r.addSpace("s", { xy, rank: new Uint32Array([0]), bounds: [[0, 10], [0, 10]], yDown: true });
+      const cam = { kind: "2d" as const, cx: 5, cy: 5, zoom: 1, rotation_degrees: 0, flip_x: false, flip_y: false };
+      const base = { space: "s", camera: cam, coloring: { kind: "none" as const, color: "#00ff00" }, size: 20, opacity: 1, share: 1, background: "#ffffff" };
+      const space = { bounds: [[0, 10], [0, 10]] as [[number, number], [number, number]], yDown: true };
+      // a triangle (2, 2) (8, 2) (5, 9), closed on its first vertex, and two molecules
+      const tri = new Float32Array([2, 2, 8, 2, 5, 9]);
+      const overlay = {
+        lines: { xy: tri, segments: Uint32Array.from([0, 1, 1, 2, 2, 0]), color: "#ff0000", opacity: 1 },
+        points: { xy: new Float32Array([1, 9, 9, 9]), color: "#0000ff", size: 8, opacity: 1 },
+      };
+      const left: PanelSpec = { ...base, rect: { x: 0, y: 0, width: 100, height: 100 }, overlay };
+      const right: PanelSpec = { ...base, rect: { x: 100, y: 0, width: 100, height: 100 } };
+      r.setPanel("a", left);
+      r.setPanel("b", right);
+      r.flush();
+      // the first pixel at or next to the place where red is expected (a line is one pixel wide)
+      const near = (spec: PanelSpec, x: number, y: number) => {
+        const [px, py] = L.where(spec, space, x, y);
+        const found: number[][] = [];
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) found.push(L.pixel(r, px + dx, py + dy));
+        return found;
+      };
+      const isRed = (p: number[]) => (p[0] as number) > 200 && (p[1] as number) < 60 && (p[2] as number) < 60;
+      const isBlue = (p: number[]) => (p[2] as number) > 200 && (p[0] as number) < 60 && (p[1] as number) < 60;
+      const top = near(left, 5, 2).some(isRed);
+      const right_edge = near(left, 6.5, 5.5).some(isRed);
+      const closing = near(left, 3.5, 5.5).some(isRed);
+      const inside = L.pixel(r, ...L.where(left, space, 5, 4));
+      const molecule = near(left, 1, 9).some(isBlue);
+      // the cell point (green, 20 px) is under the lines: its centre is not red
+      const centre = L.pixel(r, ...L.where(left, space, 5, 5));
+      // the panel without an overlay has none of it, and a line drawn after a panel with points keeps its own view
+      const other = [near(right, 5, 2).some(isRed), near(right, 1, 9).some(isBlue)];
+      // taking the overlay away draws it no more
+      r.setPanel("a", { ...base, rect: left.rect });
+      r.flush();
+      const gone = [near(left, 5, 2).some(isRed), near(left, 1, 9).some(isBlue)];
+      return { top, right_edge, closing, inside, molecule, centre, other, gone };
+    });
+    expect(got.top).toBe(true);
+    expect(got.right_edge).toBe(true);
+    expect(got.closing).toBe(true);
+    expect(got.molecule).toBe(true);
+    // inside the triangle there is only the cell point (green), not a fill
+    expect(got.inside[3]).toBe(255);
+    expect(got.centre[1]).toBeGreaterThan(200);
+    expect(got.centre[0]).toBeLessThan(60);
+    expect(got.other).toEqual([false, false]);
+    expect(got.gone).toEqual([false, false]);
   });
 
   maybe("hides a group and recolours with a texture upload only", async () => {

@@ -1,0 +1,21 @@
+{
+  "dataset": "visium-breast",
+  "moran": [
+    {
+      "section": "000",
+      "section_name": "Block_A_1",
+      "gene": "ENSG00000139266",
+      "of": 3798,
+      "n": 2000,
+      "value": 0.0312945123277907
+    },
+    {
+      "section": "001",
+      "section_name": "Block_A_2",
+      "gene": "ENSG00000139266",
+      "of": 3987,
+      "n": 2000,
+      "value": 0.0459707407201492
+    }
+  ]
+}

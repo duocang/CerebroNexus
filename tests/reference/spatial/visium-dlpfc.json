@@ -1,0 +1,21 @@
+{
+  "dataset": "visium-dlpfc",
+  "moran": [
+    {
+      "section": "000",
+      "section_name": "Br5292_151507",
+      "gene": "FAM217B",
+      "of": 4226,
+      "n": 2000,
+      "value": 0.0330548305792598
+    },
+    {
+      "section": "011",
+      "section_name": "Br8100_151676",
+      "gene": "FAM217B",
+      "of": 3460,
+      "n": 2000,
+      "value": 0.0359409392059134
+    }
+  ]
+}

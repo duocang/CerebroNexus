@@ -11,6 +11,10 @@ export interface Tokens {
   pointOpacity: number;
   /** A point that is not coloured by anything. */
   pointNone: string;
+  /** The outline of a cell. */
+  boundary: string;
+  /** A molecule. */
+  molecule: string;
 }
 
 /** What the variables of `style.css` hold in the light theme; used where there is no page (a test). */
@@ -18,6 +22,8 @@ export const DEFAULT_TOKENS: Readonly<Tokens> = {
   pointSize: 4,
   pointOpacity: 1,
   pointNone: "#6b7280",
+  boundary: "#1f2937",
+  molecule: "#d55e00",
 };
 
 /** The colour of the "Other" bucket of a composition: the stylesheet gives it, a dot takes it as it is. */
@@ -33,6 +39,8 @@ export const TOKEN_VARIABLES: Readonly<Record<keyof Tokens, string>> = {
   pointSize: "--cnx-point-size",
   pointOpacity: "--cnx-point-opacity",
   pointNone: "--cnx-point-none",
+  boundary: "--cnx-point-boundary",
+  molecule: "--cnx-point-molecule",
 };
 
 type Lookup = (variable: string) => string;
@@ -42,13 +50,19 @@ function number(text: string, fallback: number, low: number, high: number): numb
   return Number.isFinite(v) && v >= low && v <= high ? v : fallback;
 }
 
+function hex(text: string, fallback: string): string {
+  return /^#[0-9a-f]{6}$/i.test(text) ? text : fallback;
+}
+
 /** The tokens as `lookup` gives their variables; a missing or bad value is the default. */
 export function tokensFrom(lookup: Lookup): Tokens {
   const text = (name: keyof Tokens) => lookup(TOKEN_VARIABLES[name]).trim();
   return {
     pointSize: number(text("pointSize"), DEFAULT_TOKENS.pointSize, 0.5, 64),
     pointOpacity: number(text("pointOpacity"), DEFAULT_TOKENS.pointOpacity, 0, 1),
-    pointNone: /^#[0-9a-f]{6}$/i.test(text("pointNone")) ? text("pointNone") : DEFAULT_TOKENS.pointNone,
+    pointNone: hex(text("pointNone"), DEFAULT_TOKENS.pointNone),
+    boundary: hex(text("boundary"), DEFAULT_TOKENS.boundary),
+    molecule: hex(text("molecule"), DEFAULT_TOKENS.molecule),
   };
 }
 

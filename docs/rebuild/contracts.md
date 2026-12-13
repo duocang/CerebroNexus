@@ -40,7 +40,7 @@
 | `panels[i].coords(rows)` | 这些行在该面板里的坐标（不经渲染的"已上传坐标"） | 补 |
 | `panels[i].drawOrder(k)` | 绘制顺序的前 k 个行号 | 补 |
 | `panels[i].image` | 底图 `{id, transform: {opacity, dx, dy, sx, sy, rot, flipX, flipY}}` | 补 |
-| `panels[i].overlays` | `{hulls: n, labels: n, outlines: n}` 等叠加层数量 | 补 |
+| `panels[i].overlays` | `{hulls: n, labels: n, outlines: n}` 等叠加层数量；Spatial 页是 `{boundaries, molecules}`，见第 7 节 SP-05 覆盖 | 补 |
 | `legend[]` | 图例条目：`{label, color, count, hidden}`；连续着色时是色带 `{min, max}` | 规格（条目）、字段补 |
 | `selection` | `{n, rows, visibleN, source}`：选区的细胞数、选中的行号（升序）、其中当前未被隐藏或过滤的个数、选区来自哪个面板 | 规格（rows）、其余补 |
 | `selectionSummary` | 选区下的组成卡与读数：`{total, composition: [{level, count}], clonotypes: [...]}` | 补 |
@@ -51,6 +51,8 @@
 | `summary()` | `{total, composition: [{level, count}]}`：选区的组成卡，只计可见的细胞。即上表的 `selectionSummary`，P-04 定名为 `summary` | 补（P-04） |
 | `card()` | 细胞卡：`{stage: none｜hover｜pinned｜detail, row, title, values: {着色列: 取值}, details: {列: 值}｜null}`；`title` 是条码，名字取回前为 `null`；`details` 含 `Barcode`、投影坐标和每个元数据列。C-03 增加 | 补（C-03） |
 | `controls` | 控件的当前值：`{gene, genes, rgb, layout, split, columns, …}` | 补 |
+| `charts()` | 页面上统计图的数字（不是画出来的形状）：`[{id, kind: "bar"｜"violin", panels: [{title, categories, stats}], empty}]`；`stats` 的键：条形图 `mean`；小提琴 `n`、`mean`、`median`、`q1`、`q3`、`pct`（组内有值的细胞占百分之几），每项一个数，与 `categories` 同序。图还没做出来（不在视野里、没有基因）时没有这一项；没有细胞可画时 `empty` 是原因文字。G-06 增加 | 补（G-06） |
+| `stats()` | 统计页（没有面板）显示的内容：纯数据，键由各页定，都有 `kind`（页名）和 `ready`（页面画完、数值稳定）；出错时有 `error`。各页的键见第 7 节的"ST 覆盖"。散点页返回 `{}` | 补（ST-01） |
 | `statusLine` | 页面状态行 `{shown, total}` | 补 |
 | `requests[]` | 已发出的请求：`{kind: "resource"｜"derive"｜"ws", url｜derive, t0, t1, status}` | 规格 |
 | `errors[]` | 页面上显示的错误和控制台错误 | 补 |
@@ -157,6 +159,14 @@
 | EXP-C-08 | 基因列表 `A,B,C,D`；然后进入 RGB；手动把 G 通道清空；离开 RGB | 稳定 | （EXP-016）进入 RGB 时 `controls.rgb` = [A,B,C]；清空后 G 通道保持空；离开时通道里的基因追加进 `controls.genes`，不重排、不丢原有项 |
 | EXP-C-09 | 单基因着色，开"表达最高的在最上面"；取参考值里一对位置相同的细胞（一个高表达，一个低表达） | 稳定；再关开关 | （EXP-017）`drawOrder` 里高表达细胞排在低表达之后（盖在上面）；关开关后 `drawOrder` 回到数据集顺序；偏好设置里的同名开关同步变化（`controls`） |
 | EXP-C-10 | 单基因着色，块已在缓存里；再换另一个基因 | 换基因 | （规格第 10.5 节）换基因后 `drawCount` 在 100 毫秒内增加；该基因的块在缓存里时不产生新的 `resource` 请求 |
+| EXP-C-11 | 数据集 A，选 2 个基因（均值模式） | 悬停一个细胞；点击；点 Details；再勾"每个基因一个面板"悬停 | （EXP-024，CT-08 的一部分）卡的标题是该行条码；`card().values` 里有 `Mean of 2 genes`，这个数放到当前色带上就是 `colorOf` 给该细胞的颜色（误差 4 个 8 位级以内，数字只显示有限位）；详情里同一行有同样的值；分面板后每个基因一行（`G001`、`G002`）；卡不发 `derive` 请求 |
+| EXP-C-12 | 数据集 A，选 3 个基因；对 `sample` 设过滤只留一个 level | 框选；再换基因、勾分面板、去掉过滤；另试套索 | （CT-16、CT-10、EXP-024）`selection.rows` = 参考坐标里落在框内且通过过滤的细胞（按相机算）；`panels[0].nSelected` = 其个数；之后每一步 `selection.rows` 与之前逐项相同；套索围同一个矩形得到同一批行；Clear 后 `selection.n` = 0。选区是行号位图，与面板坐标无关 |
+| EXP-C-13 | 数据集 A，选 3 个基因，框选 | 打开表；勾分面板；下载 CSV | （EXP-024、CT-07 的表部分）表的行数 = `selection.visibleN`，最后一列是 `Mean of 3 genes`，其值放到色带上就是 `colorOf` 的颜色；分面板后最后三列是三个基因，三者的平均 = 均值列；R 生成的 CSV 表头 = 表的列（`@cell` 写成 `barcode`），行数 = `selection.n`，条码同参考，每个基因的值与表一致（0.01 以内）；`lastExport.columns` = 表的列；没有失败的 `derive` 请求 |
+| EXP-C-14 | 数据集 A，选 3 个基因，分面板，全选，打开表；然后换分组列、框选一部分、加过滤 | 把图下面的统计图滚到视野里 | （EXP-021 至 EXP-023）`charts()` 里有 `by_gene`、`by_group`、`in_selection`：条形图是三个基因按均值从高到低，均值 = 表里该基因全部细胞的平均；分组小提琴一个基因一个面板，每个 level 一个，`n` = 数据集里该 level 的细胞数（`counts`），`mean`、`median`、`pct` 与表里的值按分组算出的相同；换分组列后 `categories` 与 `n` 同参考；选区图的 `n` = [`selection.visibleN`，其余被画出的细胞数]；过滤后三张图都只含被画出的细胞；全部被过滤掉时 `empty` 非空、`errors` 为空 |
+| EXP-C-15 | 数据集 A，选 1 个基因 | 鼠标停在列表里另一个没选的基因上；移开再回来；然后清空并选它；另试选中的基因，和带过滤时的悬停 | （EXP-005，G-07）`controls.preview` 有 `{gene, n, nonzero, max, mean, bins}`，`n` = 被画出的细胞数，`bins` 之和 = `nonzero`；视图没变：`controls.genes`、`colorBy`、各面板 `drawCount` 不变，没有新的 `derive` 请求，只读该基因的 1 个块；再悬停同一个基因没有新的块请求；选中它不再读块，它的 `color.range[1]` 等于卡上的 `max`（基因索引里的最大值）；已选中的基因悬停没有卡；带过滤时卡的 `n` 是留下的细胞数 |
+| EXP-C-16 | 11 个数据集，选参考里的 3 个基因；再选 `stats/<名>/most-expressed-genes.json` 表里第一个 level 的基因（≤ 9 个），分面板，分组列选该表的列 | 看统计图 | （S-09、G-06）条形图每个基因的 `mean` = 参考里 `values[基因].sum / n_cells`（相对 1e-4）；分组小提琴里该 level 的 `n` = `tests/reference/<名>.json` 的 level 计数，`pct` = 参考表里该基因该 level 的百分数（绝对差 ≤ 1e-3） |
+| CT-06（Gene expression） | 数据集 A，坐标请求被拖慢 | 在 `loaded` 为假时框选；放行后再框选 | 第一次 `selection.n` = 0、`errors` 为空；第二次 `selection.rows` = 参考坐标里落在框内的细胞 |
+| CT-08（Gene expression） | 数据集 A，`cells/names` 被拖慢 | 悬停、点击、Details | 名字回来前卡标题为 `null`，回来后 = 条码；`cells/names` 只被请求 1 次 |
 
 ### 2.3 Spatial（SPT-C）
 
@@ -172,6 +182,8 @@
 | SPT-C-08 | 单 section，按分类列着色，打开"按组轮廓" | 稳定 | （SPT-016）`panels[0].overlays.hulls` = 该列中至少有 3 个不共线点的 level 的个数（参考值）；点数不足或共线的 level 没有轮廓 |
 | SPT-C-09 | 多 section 数据集，选 2 个 section，其中一个 section 面板里隐藏一个 level | 稳定 | （SPT-012）两个面板共用同一着色列和隐藏状态：两面板 `nVisible` 都按该 level 扣除；`legend` 总数按细胞去重（CT-19） |
 | SPT-C-10 | Spatial 页；在该页改点大小；再切到 Projection 页 | 稳定 | （PRJ-110、SPT-019）Spatial 的点大小/透明度**不与**其他散点页共享：Projection 页的值不变；反之在 Projection 改点大小，Gene expression 页的值随之变，Spatial 不变（`controls`） |
+
+| SPT-C-11 | 带细胞边界和分子点的 section（tiny 的 `s_a`：21 个多边形、63 个顶点；400 个分子点、10 个基因、`truncated`），Spatial 页 | 设置里打开 Cell boundaries；隐藏一个 level；打开 Molecules，选一个基因，再加一个基因 | （SPT-901、SPT-902）打开前 `panels[i].overlays.boundaries.on` 为假、`polygons` 为 0，且没有对 `bounds.bin`、`mol.bin` 的请求；打开后 `polygons`、`vertices` 等于未隐藏细胞在 `bounds.bin` 里的多边形数与顶点数（参考值从文件按 packed 布局读）；隐藏一个 level 后被隐藏细胞的多边形不再计入；选基因后 `overlays.molecules.points` 等于 `mol.bin` 的 `start` 里这些基因的段长之和，`mol.bin` 只请求一次；没有边界或分子点的 section，其面板的 `available` 为假，设置里没有对应控件 |
 
 ### 2.4 Linked views（LNK-C）
 
@@ -285,8 +297,8 @@
 | CT-21 | PRJ-118、规格 8.7 |
 | CT-22 | PRJ-134、LNK-081、LNK-082 |
 | PRJ-C-* | PRJ-001 至 PRJ-007、PRJ-101 至 PRJ-135 |
-| EXP-C-* | EXP-001 至 EXP-018 |
-| SPT-C-* | SPT-001 至 SPT-025 |
+| EXP-C-* | EXP-001 至 EXP-018、EXP-021 至 EXP-024 |
+| SPT-C-* | SPT-001 至 SPT-025、SPT-901、SPT-902 |
 | LNK-C-* | LNK-001 至 LNK-084 |
 | TRJ-C-* | TRJ-001 至 TRJ-020 |
 | CLN-C-* | IMR-003、IMR-007 至 IMR-013、LNK-051 至 LNK-053 |
@@ -353,6 +365,11 @@
 
 **G-01 至 G-05 覆盖**：EXP-C-01、04、05、06、08、10（tiny 样例，`tests/e2e/expression/expression.e2e.mjs`）；EXP-C-02、03、07、09 与 CT-17（11 个样例数据集，`tests/e2e/expression/reference.e2e.mjs`，逐数据集用数值参考里 20 个固定基因在 10 个固定细胞上的值核对 `colorOf`）。探针的 `legend` 在没选基因时是一条 "No gene chosen"；`controls` 的键：`projection`、`genes`、`missing`、`facets`、`scale`、`rgb`（RGB 关闭时为 `null`，空通道为 `null`）、`layout`、`topFirst`、`notice`。均值用的色带是 viridis，色阶下限固定为 0（没有"截取"，所以 CT-17 里的 clip 取默认）。多面板时 `drawOrder` 用第一个面板的顺序（绘制顺序按空间存，不按面板存）。EXP-C-10 的 100 ms 在测试里含探针往返，量到的是上界。EXP-C-09 的"一对位置相同的细胞"没有在参考里，改为对 10 个固定细胞两两比较：值大的一定排在后面。
 
+**G-06 至 G-08 覆盖**：EXP-C-11 至 EXP-C-15、CT-06 与 CT-08 的 Gene expression 页部分，CT-10、CT-16（tiny 样例，`tests/e2e/expression/cells.e2e.mjs`，`npm run e2e:expression` 一并跑）；EXP-C-16（11 个数据集，`reference.e2e.mjs`，`stats/<名>/most-expressed-genes.json` 的百分数与 `tests/reference/<名>.json` 的计数）。探针新增 `charts()`（见上表）；`controls` 增加键：`tool`、`groupColumn`（分组小提琴用的列）、`expressionColumns`（页面此刻给卡和表的表达列名）、`preview`（悬停基因的卡，没有时 `null`）。选区在画布上把没选中的细胞调暗（`dimUnselected`），所以选区看得见。**未覆盖**：EXP-025（选中细胞图按变量比较，即 PRJ-005 在本页的形式）没做；RGB 模式下"选中与其余"的小提琴按选中/其余着色而不是按通道着色；EXP-C-14 的过滤条件只测了分类过滤。表里的表达列只有显示用的有效位数，与 R 的 CSV 比较时允许 0.01 的误差。
+
+**SP-01 至 SP-08 覆盖**：SPT-C-01、02、03、05、06（tiny 样例，`tests/e2e/spatial/spatial.e2e.mjs`）；SPT-C-07 与基因着色、RGB（9 个空间数据集，`tests/e2e/spatial/reference.e2e.mjs`，颜色对数值参考里的固定细胞、Moran's I 对 `tests/reference/spatial/<name>.json`，后者由旧 `morans_i()` 在同样的细胞上算出）。SPT-C-09 的"两个面板共用隐藏状态"只有单元测试。**未覆盖**：SPT-C-04（Sample/ROI 未做）、SPT-C-08（组轮廓未做）、SPT-C-10（Spatial 的外观设置是页面自己的，未在 e2e 里与其他页对照）。探针新增：`panels[i].section`、`panels[i].image`（`id`、`level`、`transform`）；`controls` 的键：`sections`、`columns`、`sync`、`colorBy`、`mode`、`gene`、`channels`、`topFirst`、`moran`、`pointSize`、`opacity`、`pct`、`images`、`notice`。
+偏差：（1）section 带图片时默认显示第一张图，选"无"后保持无（SPT-021 如此，SPT-C-05 的"未选图时没有图片请求"指选了"无"之后）；（2）一个 section 重新勾选时回到它的完整视图（含作者预设的旋转和翻转），不沿用旧相机；（3）Moran's I 的结果是 `{value, n, of}`，不只是数；（4）无 GPU 时同时只画 2 个面板，网格里在视口外的面板不读不画。
+
 **M2 不覆盖**（依赖 GATE-A 之后才有的功能，不能现在写出会通过的测试）：
 
 | 契约 | 缺的功能 |
@@ -372,3 +389,27 @@
 3. `legend` 里 `hidden` 对应的是**当前着色列**的隐藏。CT-12 的"隐藏记在列 X 名下"据此落实：`hidden` 按列名保存，但只有当前着色列的隐藏起作用（规格 8.4 已写）。P-02 原先的做法是别列的隐藏继续生效，与 CT-12 不符，已改。
 4. Select 控件的选项用 `mousedown` 选中；端到端测试用 Playwright 的真实点击或页面内派发的 `mousedown`（`pick`，用于契约规定了操作间隔的 CT-01、CT-02、CT-03），不直接改状态。
 5. CT-01 的"100 毫秒内"：新数据集的页面在加载完成前不显示着色控件，`pick` 在控件出现的第一时刻就操作；测试不断言这个间隔的大小，只断言结果。
+
+**ST-01 至 ST-06 覆盖**（统计页，`tests/e2e/stats/`，观察点只有 `window.__cnxProbe.stats()`；这些页没有面板，所以没有 PRJ/EXP 那样的契约编号，验收对象是功能清单条目和 S-09 的参考）：
+
+- **Data info**（`stats()`：`{kind: "data_info", ready, name, description, organism, date, source, cards: [{label, value}], samples: {column, total, missing, items: [{label, count, percent}]} | null, annotation: 同形 | null, candidates: [列名], explore: [{page, title, detail}]}`）：DIN-001 至 DIN-004、DIN-006、DIN-007 在 tiny 样例上逐项测；DIN-008 测"打开页面没有发往 `expr/` 和 `cells/` 的请求"；11 个样例数据集的细胞数、基因数、各分组的 level 数与参考一致（`tests/e2e/stats/datainfo.e2e.mjs`、`srcts/test/stats-datainfo.test.ts`）。
+- **Groups**（`stats()`：`{kind: "groups", ready, groups: [列名], first, second, secondChoices, plot: "Bar chart" | "Sankey plot", percent, showTable, notice, composition: {kind: "bar", categories, series, values, percent} | {kind: "sankey", sources, targets, links: [[源, 目标, 数]]} | null, table: {columns, rows: [[level, 细胞数, ...各列]], percent} | null, metrics: {opened, tabs: [{metric, column, title}], tab, empty, groups: [{group, n, mean, q1, median, q3, lowerFence, upperFence, min, max, approximate}] | null}}`）：GRP-001 至 GRP-009、GRP-012 至 GRP-016 在 tiny 样例上逐项测；11 个样例数据集在 `srcts/test/stats-groups.test.ts` 里与 `tests/reference/stats/<名>/groups.json` 对表（长表/宽表计数与占比、全部细胞与 1000 细胞子集的小提琴 n、均值、中位数、最小、最大），端到端测试（`tests/e2e/stats/groups.e2e.mjs`）在 11 个数据集上核对页面列出的分组、提示语和第一对列的宽表行数与细胞数总和。
+- **Marker genes、Most expressed genes、Enriched pathways**（R 做的页，三页同形；`stats()`：`{kind: "marker_genes" | "most_expressed_genes" | "enriched_pathways", ready, first: {label, value, choices: [{value, label}]} | null, second: 同形 | null, subgroup: 同形 | null, showAll: 布尔 | null, format: 布尔 | null, highlight: 布尔 | null, note, message, table: {columns, rows, info, total, unfiltered, pageLength, filters, columnMenu} | null, downloads: [文件按钮的文字]}`）：`ready` 在没有 `shiny-busy` 且有表（服务端分页的第一页已到、信息行以 "Showing" 开头）或有一句说明时为真；`table.rows` 是当前页显示的行（文字），`total` 是过滤后的行数，`unfiltered` 是过滤前的行数；页被隐藏时 `first` 等为 `null`。MRK-001 至 MRK-010、ENR-002、ENR-007、MEG-002 至 MEG-007 由 `tests/e2e/stats/rpages.e2e.mjs` 测；"每张存储的标记基因表的行数等于旧表"在 ms、eae 上逐表对（只有这两个真实样例有标记基因表）。
+
+**ST-07 至 ST-16 覆盖**（R 做的非表页：Immune repertoire、HLA & TCR motifs、Extra material、Gene ID conversion、About；`tests/e2e/stats/{immune,hla,misc,tasks}.e2e.mjs`，观察点只有 `window.__cnxProbe.stats()`）：这五页同形，`stats()` 是 `{kind: 页 id, ready, controls: {<控件 id 去掉 "<页>-" 前缀>: {type: "select" | "checkbox" | "radio" | "number" | "text", value, choices?}}, texts: {<文字输出 id 去掉前缀>: 文字}, figures: {<图 id>: {traces: [{type, name, n}], message}}, tables: {<表 id>: {columns, rows, info, total, unfiltered, pageLength, filters, columnMenu}}, downloads: [按钮文字]}`。控件只列可见的；一组 radio 是一个控件（id 是组名）；表只认 id 以 `-table` 结尾、DT 信息行以 "Showing" 开头的；`ready` 在没有**可见**的 `.recalculating`（藏在 `conditionalPanel` 里的输出永远不算）且页有内容时为真。
+
+- **Immune repertoire**（`kind: "immune_repertoire"`）：控件 `tab`、`receptor`、`definition`、`chain`、`group`、`order`、`scale`、`metric` 等；图 `figure`（每个单位一条轨迹，`name` 是单位名）；文字 `message`、`note`、`has_repertoire`。IMR-001、IMR-005、IMR-014 至 IMR-016 在 tiny 样例上测，对参考见 `tests/testthat/test-v2-compute-immune*.R`。
+- **HLA & TCR motifs**（`kind: "hla_tcr_motifs"`）：控件 `tab`（associations、data_qc）、`allele`、`chain`、`feature_type`、`search`、`feature`；表 `summary`、`breadth`、`matrix`、`coverage`、`preview`、`mapping`、`qc`；文字里的 `has_untyped`、`has_unmatched` 是标志输出。
+- **Extra material**（`kind: "extra_material"`）：控件 `category`、`file`、`sheet`、`plot`、`format`、`highlight`、`interactive`；表 `table`。
+- **Gene ID conversion**（`kind: "gene_id_conversion"`）：控件 `organism`（mouse、human）；表 `table`（小鼠 53,379 行，人 58,288 行，`pageLength` 50，`filters` 为假）。
+- **About**（`kind: "about"`）：文字 `version`、`citation_version`。
+- **后台计算**（ST-16）：A 会话打开要算很久的页时，B 会话的请求照常应答；`tasks.e2e.mjs` 在两个会话上测，数字见 issues-st.md 第 11 节。主进程忙碌的段由 `serve.R` 的 `CNX_HEARTBEAT=1` 写进日志，`CNX_TASK_WORKERS` 设 worker 数。
+
+**SP-05 覆盖**：SPT-C-11（`tests/e2e/spatial/spatial.e2e.mjs`，tiny 样例；单元侧 `srcts/test/overlays.test.ts` 与 `srcts/test/render.test.ts`）。
+
+- 探针：Spatial 页每个面板有 `overlays: {boundaries: {available, on, polygons, vertices}, molecules: {available, on, genes, points, truncated}}`。`available` 是该 section 的清单里有没有这份数据；`on` 是开关；`polygons`、`vertices` 是此刻画出的多边形数与顶点数（开关关着或文件还没到时为 0）；`genes` 是已选基因里该 section 的基因字典有的那些（按字典的拼写），`points` 是画出的点数，`truncated` 是清单里该 section 的 `molecules.truncated`。`controls` 里另有 `boundaries`（开关）和 `molecules`（已选基因，开关关着时为空）。
+- 画哪些细胞的轮廓：只画当前**画出来**的细胞，即没有被隐藏的 level、没有被过滤、也在"显示比例"之内的细胞（与 `nVisible` 同一个掩码）。轮廓是多边形的线框，顶点首尾相连，一个细胞可以有多个多边形（片段）；线宽是 1 个设备像素（WebGL 的线宽），颜色取 `--cnx-point-boundary`（深色主题另有值）。
+- 分子点：开关 Molecules 打开后才读基因字典（`mol.genes.txt.gz`）并出现基因框；选了基因才读 `mol.bin`，整个文件只读一次，换基因只用 `start` 切出该基因的一段（单基因是文件数组的视图，不复制）。没选基因不画。点小（2 个 CSS 像素）、圆形、颜色取 `--cnx-point-molecule`。每个面板最多画 200,000 个点（写入器本来就把每个 section 限在这个数内，多基因合起来也不会超过）。
+- `truncated` 为真时，设置里写一行 "A sample of the molecules is drawn (s_a: 400 of 5,000)."：写的是文件里的点数和原来的点数（`total_count`）；没有别的提示。
+- 多个 section 同时在视口里时，基因框列出它们字典的并集；一个基因只在有它的 section 里画。
+- 两个叠加层画在细胞点之上，同一面板、同一相机，不另开面板；三维相机的面板不画（Spatial 页只有二维）。

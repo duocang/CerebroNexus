@@ -329,6 +329,59 @@ test_that("selection_table writes an Excel file with the same rows", {
   expect_equal(names(out), c("cluster", "percent_mt"))
 })
 
+test_that("selection_table writes expression columns as the mean of their genes in the selected cells", {
+  r <- registry_of()
+  dir <- withr::local_tempdir()
+  service <- vapp_derive_service(r$registry, dir, auto = FALSE)
+  ds <- r$registry$open(r$registry$ids[[1]])
+  rows <- c(0L, 5L, 17L, 299L)
+  ask <- function(request) {
+    got <- NULL
+    service$submit("A", request, function(res, error) {
+      got <<- list(res = res, error = error)
+    })
+    service$pump()
+    got
+  }
+  request <- table_request(r, rows, c("@cell", "G001", "two", "cluster"))
+  request$params$expression <- list(
+    space = "RNA",
+    columns = list(G001 = list("G001"), two = list("G001", "G002"))
+  )
+  got <- ask(request)
+  expect_null(got$error)
+  fp <- r$config$datasets[[1]]$fingerprint
+  out <- utils::read.csv(
+    file.path(dir, fp, basename(got$res$rel)),
+    stringsAsFactors = FALSE
+  )
+  expect_equal(names(out), c("barcode", "G001", "two", "cluster"))
+  expect_equal(
+    out$G001,
+    ds$expression_mean("G001", rows = rows, expr = "RNA"),
+    tolerance = 1e-6
+  )
+  expect_equal(
+    out$two,
+    ds$expression_mean(c("G001", "G002"), rows = rows, expr = "RNA"),
+    tolerance = 1e-6
+  )
+  # the columns of the file are the ones asked for, so the same cells without the expression are another file
+  plain <- table_request(r, rows, c("@cell", "cluster"))
+  other <- ask(plain)
+  expect_false(identical(got$res$rel, other$res$rel))
+  # a name that a metadata column has, or a gene the data set lacks, is refused
+  clash <- request
+  clash$params$expression$columns <- list(cluster = list("G001"))
+  expect_match(ask(clash)$error, "name of another column")
+  nogene <- request
+  nogene$params$expression$columns <- list(
+    G001 = list("NOPE"),
+    two = list("G001")
+  )
+  expect_false(is.null(ask(nogene)$error))
+})
+
 test_that("selection_table refuses what is not a selection of this data set", {
   r <- registry_of()
   service <- vapp_derive_service(

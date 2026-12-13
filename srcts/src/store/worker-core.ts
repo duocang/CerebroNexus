@@ -25,13 +25,15 @@ export interface CoreOptions {
   fetch?: Fetcher;
   /** Bytes of inflated chunks the worker keeps for the next gene. */
   chunkBytes?: number;
+  /** Turns the bytes of a picture into a bitmap; the browser's own by default. */
+  decodeImage?: (bytes: Uint8Array) => Promise<ImageBitmap>;
 }
 
 /** What a task gives and how many bytes the main thread will hold for it. */
 interface Done {
   result: unknown;
   bytes: number;
-  transfer: ArrayBuffer[];
+  transfer: Transferable[];
 }
 
 async function download(fetchFn: Fetcher, url: string, signal: AbortSignal): Promise<Uint8Array> {
@@ -101,6 +103,12 @@ export function createCore(options: CoreOptions = {}) {
         let bytes = await download(fetchFn, task.url, signal);
         if (task.codec === "gzip") bytes = await gunzip(bytes);
         return { result: decodeJson(bytes), bytes: 2 * bytes.byteLength, transfer: [] };
+      }
+      case "image": {
+        const bytes = await download(fetchFn, task.url, signal);
+        const decode = options.decodeImage ?? ((b: Uint8Array) => createImageBitmap(new Blob([b as Uint8Array<ArrayBuffer>])));
+        const bitmap = await decode(bytes);
+        return { result: bitmap, bytes: bitmap.width * bitmap.height * 4, transfer: [bitmap] };
       }
       case "gene": {
         const inflated = await chunk(task.url);

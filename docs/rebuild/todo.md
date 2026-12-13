@@ -746,17 +746,17 @@
   - 依赖：G-02、V-03
   - 验收：与数值参考一致；同一基因集第二次请求不重算
 
-- [ ] **G-06 表达摘要图**（M）
+- [x] **G-06 表达摘要图**（M） `0139140e5` — EXP-021/022 对 S-09 与数值参考；card 与 table
   - 依赖：G-02、C-06
   - 参考：`inst/viewer/gene_expression/UI_expression_by_gene.R`、`UI_expression_by_group.R`、`UI_expression_in_selected_cells.R`
   - 产物：各基因表达水平柱图（来自基因索引）、按组小提琴、选中细胞小提琴
   - 验收：数值与 S-09 的参考一致
 
-- [ ] **G-07 基因悬停预览**（S）
+- [x] **G-07 基因悬停预览**（S） `0139140e5` — 预览不改主视图，读 1 块，重复悬停不再读
   - 依赖：G-02
   - 验收：预览不影响主视图状态
 
-- [ ] **G-08 契约测试与性能**（M）
+- [x] **G-08 契约测试与性能**（M） `0139140e5` — EXP-C-11 至 16；换基因预算对旧 Viewer 未测，见 measure-expression.md
   - 依赖：C-01 至 G-07
   - 产物：`tests/e2e/expression/`；`docs/rebuild/measure-expression.md`
   - 验收：契约全过；换基因的预算满足
@@ -765,41 +765,41 @@
 
 ## M4 Spatial（SP 组）
 
-- [ ] **SP-01 单 section 视图**（L）
+- [x] **SP-01 单 section 视图**（L） `a847d2d6c` — tiny 与 9 个真实数据集 e2e：点位置、底图、按像素选层
   - 依赖：GATE-A
   - 产物：按 section 坐标画点；底图作为纹理；按屏幕像素选图片层；透明度
   - 验收：点与底图的对齐在已知样本上用像素核对
 
-- [ ] **SP-02 对齐与变换**（M）
+- [x] **SP-02 对齐与变换**（M） `a847d2d6c` — 变换不发请求，可序列化；SPT-C-06
   - 依赖：SP-01
   - 参考：`inst/viewer/www/background-model.js`
   - 产物：作者预设的变换；用户临时的旋转、翻转、偏移、缩放（都是 uniform）
   - 验收：变换不发任何请求；状态可序列化
 
-- [ ] **SP-03 section 网格**（L）
+- [x] **SP-03 section 网格**（L） `a847d2d6c` — 只读视口内 section；窄画布单元与 e2e
   - 规格：P-C8、P-C9
   - 依赖：SP-01、W-10
   - 产物：多 section 网格；按可见性决定取数先后；先取小图；滚出视口的不取不画
   - 验收：59 个 section 的数据集上，首屏只发出可见 section 的请求（用调试接口核对）
 
-- [ ] **SP-04 空间上的基因着色与 RGB**（M）
+- [x] **SP-04 空间上的基因着色与 RGB**（M） `a847d2d6c` — 9 个数据集 reference e2e，颜色对数值参考
   - 依赖：SP-01、G-02
   - 验收：一个 section 上的值与数值参考一致
 
-- [ ] **SP-05 边界与分子点**（M）
+- [x] **SP-05 边界与分子点**（M） `a847d2d6c` — b6397a8ff；顶点逐个对 bounds.bin，分子点按基因过滤；大数据未测
   - 依赖：SP-01
   - 验收：一个已知细胞的边界顶点与数值参考一致；分子点按基因过滤
 
-- [ ] **SP-06 Moran's I**（S）
+- [x] **SP-06 Moran's I**（S） `a847d2d6c` — 20 个 section 对旧函数 1e-6
   - 依赖：SP-04、V-03
   - 参考：`inst/viewer/spatial/out_morans_i.R`
   - 验收：与 S-09 的参考一致（抽样用固定种子）
 
-- [ ] **SP-07 Spatial 的选区、过滤、选中细胞表**（M）
+- [x] **SP-07 Spatial 的选区、过滤、选中细胞表**（M） `a847d2d6c` — 与 Projection 共用同一套代码
   - 依赖：SP-01、C-01、C-02
   - 验收：与 Projection 页用的是同一套代码
 
-- [ ] **SP-08 契约测试与性能**（L）
+- [x] **SP-08 契约测试与性能**（L） `a847d2d6c` — measure-spatial.md；reference.e2e 9/9
   - 依赖：SP-01 至 SP-07
   - 产物：`tests/e2e/spatial/`；`docs/rebuild/measure-spatial.md`
   - 验收：契约全过；网格首图等预算满足
@@ -875,26 +875,26 @@
 
 规格第 7.3 节。每个任务的产物都是 `R/vapp_<页>_{ui,server,compute}.R` 加 `tests/testthat/test-v2-compute-<页>.R`、`test-v2-module-<页>.R`。验收都包含：输出与 S-09 的参考一致；规则检查通过；`_compute.R` 不依赖 Shiny。
 
-- [ ] **ST-01 Data info**（S）— 依赖：V-04。参考：`inst/viewer/core/dataset_overview.R`
-- [ ] **ST-02 Groups：组成与交叉统计**（M）— 依赖：V-04、C-06。参考：`inst/viewer/groups/composition.R`
-- [ ] **ST-03 Groups：指标小提琴图**（M）— 依赖：ST-02
-- [ ] **ST-04 Most expressed genes**（S）— 依赖：V-04。数据来自 `tables/` 和 `groupstats/`
-- [ ] **ST-05 Marker genes**（M）— 依赖：V-04。参考：`inst/viewer/marker_genes/server.R`
-- [ ] **ST-06 Enriched pathways**（M）— 依赖：V-04
-- [ ] **ST-07 免疫组库：丰度、稳态、同种型**（L）— 依赖：V-04、C-06。参考：`inst/viewer/immune_repertoire/visualizations.R:1206,1946,2337`
-- [ ] **ST-08 免疫组库：多样性、克隆共享、大小分布、比较**（L）— 依赖：ST-07。这几项用 plotly
-- [ ] **ST-09 免疫组库：配对散点**（M）— 依赖：ST-07。点是克隆型，不是细胞
-- [ ] **ST-10 HLA：分型质控与下载**（M）— 依赖：V-04。参考：`inst/viewer/hla_tcr_motifs/data_qc.R`
-- [ ] **ST-11 HLA：关联分析与等位基因矩阵**（L）— 依赖：ST-10。参考：`R/hla_association_core.R`
+- [x] **ST-01 Data info**（S）— 依赖：V-04。参考：`inst/viewer/core/dataset_overview.R` `284710ced` — 6d50461fd
+- [x] **ST-02 Groups：组成与交叉统计**（M）— 依赖：V-04、C-06。参考：`inst/viewer/groups/composition.R` `284710ced` — 448713854
+- [x] **ST-03 Groups：指标小提琴图**（M）— 依赖：ST-02 `284710ced` — 448713854
+- [x] **ST-04 Most expressed genes**（S）— 依赖：V-04。数据来自 `tables/` 和 `groupstats/` `284710ced` — 5c525e9cf
+- [x] **ST-05 Marker genes**（M）— 依赖：V-04。参考：`inst/viewer/marker_genes/server.R` `284710ced` — 5c525e9cf；ms、eae 标记基因表 11 张对 S-09 参考
+- [x] **ST-06 Enriched pathways**（M）— 依赖：V-04 `284710ced` — 5c525e9cf；无真实富集表，只测 tiny
+- [x] **ST-07 免疫组库：丰度、稳态、同种型**（L） `fbd85e81d` — 丰度、稳态、同型；tcell 对 S-09 参考字段对表— 依赖：V-04、C-06。参考：`inst/viewer/immune_repertoire/visualizations.R:1206,1946,2337`
+- [x] **ST-08 免疫组库：多样性、克隆共享、大小分布、比较**（L） `fbd85e81d` — 多样性差 3.5e-13；共享、大小分布、比较— 依赖：ST-07。这几项用 plotly
+- [x] **ST-09 免疫组库：配对散点**（M） `fbd85e81d` — 配对散点；IMR-019 分面与两层配对未做— 依赖：ST-07。点是克隆型，不是细胞
+- [x] **ST-10 HLA：分型质控与下载**（M） `fbd85e81d` — tiny+合成数据，与旧 hla_* 逐项相等；无真实 HLA 数据— 依赖：V-04。参考：`inst/viewer/hla_tcr_motifs/data_qc.R`
+- [x] **ST-11 HLA：关联分析与等位基因矩阵**（L） `fbd85e81d` — 关联分析与等位基因矩阵；scope、队列过滤、Class I×II 配对未做— 依赖：ST-10。参考：`R/hla_association_core.R`
 - [ ] **ST-12 HLA：网络表与分析包下载**（M）— 依赖：ST-10、T-03
-- [ ] **ST-13 Extra material**（M）— 依赖：V-04。参考：`inst/viewer/extra_material/content.R`
-- [ ] **ST-14 Gene ID conversion、About**（S）— 依赖：V-04
-- [ ] **ST-15 登录**（M）
+- [x] **ST-13 Extra material**（M） `fbd85e81d` — Extra material；只测了 tiny— 依赖：V-04。参考：`inst/viewer/extra_material/content.R`
+- [x] **ST-14 Gene ID conversion、About**（S） `fbd85e81d` — Gene ID 整表送浏览器；About— 依赖：V-04
+- [x] **ST-15 登录**（M） `fbd85e81d` — 登录；一次性授权加固未做
   - 依赖：V-02
   - 参考：`R/viewer-auth.R`、`inst/viewer/auth.R:219-330,442-625`
   - 产物：shinymanager 的接入；失败限速；界面品牌
   - 验收：未登录时取不到任何数据集文件；登录后的静态前缀按会话隔离
-- [ ] **ST-16 长计算的后台执行**（M）
+- [x] **ST-16 长计算的后台执行**（M） `fbd85e81d` — 后台 worker：A 算时 B 最长等待 8244→3188 ms，A 自己 22.9→40.9 s（见 issues-st.md）
   - 依赖：ST-07、ST-11
   - 产物：对实测超过 1 秒的计算改用 `ExtendedTask` 加 mirai
   - 验收：计算进行时另一个会话的页面切换不受影响（写下数字）

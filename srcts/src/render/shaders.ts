@@ -89,6 +89,35 @@ void main() {
 }
 `;
 
+const IMAGE_VERTEX = `#version 300 es
+precision highp float;
+uniform mat3 uView;
+uniform mat3 uModel;
+uniform vec2 uPixels;
+out vec2 vUv;
+void main() {
+  vec2 c = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1));
+  vUv = c;
+  vec3 data = uModel * vec3(c * uPixels, 1.0);
+  vec3 p = uView * vec3(data.xy, 1.0);
+  gl_Position = vec4(p.xy, 0.0, 1.0);
+}
+`;
+
+const IMAGE_FRAGMENT = `#version 300 es
+precision highp float;
+uniform sampler2D uImage;
+uniform float uAlpha;
+in vec2 vUv;
+out vec4 outColor;
+void main() {
+  outColor = texture(uImage, vUv) * uAlpha;
+}
+`;
+
+export const imageVertex = (): string => IMAGE_VERTEX;
+export const imageFragment = (): string => IMAGE_FRAGMENT;
+
 export function vertexSource(mode: Mode, space3d = false): string {
   const define = (mode === "none" ? "" : `#define MODE_${mode.toUpperCase()}\n`) + (space3d ? "#define SPACE3D\n" : "");
   return VERTEX.replace("#version 300 es\n", `#version 300 es\n${define}`);
@@ -97,3 +126,35 @@ export function vertexSource(mode: Mode, space3d = false): string {
 export function fragmentSource(): string {
   return FRAGMENT;
 }
+
+// Lines and points laid over the points of a panel (cell outlines, molecules): one colour, in the space's coordinates.
+const OVERLAY_VERTEX = `#version 300 es
+precision highp float;
+in vec2 aXY;
+uniform mat3 uView;
+uniform float uSize;
+void main() {
+  vec3 p = uView * vec3(aXY, 1.0);
+  gl_Position = vec4(p.xy, 0.0, 1.0);
+  gl_PointSize = uSize;
+}
+`;
+
+const OVERLAY_FRAGMENT = `#version 300 es
+precision highp float;
+uniform vec4 uColor;
+uniform float uRound;
+out vec4 outColor;
+void main() {
+  float a = uColor.a;
+  if (uRound > 0.5) {
+    float r = length(gl_PointCoord - vec2(0.5)) * 2.0;
+    if (r > 1.0) discard;
+    a *= 1.0 - smoothstep(0.85, 1.0, r);
+  }
+  outColor = vec4(uColor.rgb * a, a);
+}
+`;
+
+export const overlayVertex = (): string => OVERLAY_VERTEX;
+export const overlayFragment = (): string => OVERLAY_FRAGMENT;

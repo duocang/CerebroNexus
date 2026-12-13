@@ -1,0 +1,132 @@
+# The statistics pages R serves (spec 7.3): the pages whose tables are stored in
+# the data set as R objects, and the pages that count from them (the immune
+# repertoire). Each has a static block in the page, which the
+# Viewer moves onto the page when it is opened, and a module in the session.
+# The pages that the browser makes from the data set's columns (Data info,
+# Groups) are not here.
+
+# `page` is the id of the page in the Viewer's page list.
+vapp_stat_pages <- function() {
+  list(
+    list(
+      page = "marker_genes",
+      ui = vapp_markers_ui,
+      server = vapp_markers_server
+    ),
+    list(
+      page = "most_expressed_genes",
+      ui = vapp_mostexpr_ui,
+      server = vapp_mostexpr_server
+    ),
+    list(
+      page = "enriched_pathways",
+      ui = vapp_pathways_ui,
+      server = vapp_pathways_server
+    ),
+    list(
+      page = "immune_repertoire",
+      ui = vapp_immune_ui,
+      server = vapp_immune_server
+    ),
+    list(
+      page = "hla_tcr_motifs",
+      ui = vapp_hla_ui,
+      server = vapp_hla_server
+    ),
+    list(
+      page = "extra_material",
+      ui = vapp_extra_ui,
+      server = vapp_extra_server
+    ),
+    list(
+      page = "gene_id_conversion",
+      ui = vapp_geneid_ui,
+      server = vapp_geneid_server
+    ),
+    list(
+      page = "about",
+      ui = vapp_about_ui,
+      server = vapp_about_server
+    )
+  )
+}
+
+# The blocks of the pages, hidden until their page is opened.
+vapp_stat_pages_ui <- function() {
+  lapply(vapp_stat_pages(), function(p) {
+    htmltools::tags$div(
+      id = paste0("cnx-stat-", p$page),
+      class = "cnx-stat-block",
+      hidden = NA,
+      p$ui(p$page)
+    )
+  })
+}
+
+# The inputs the pages share, as `vapp_view_inputs()` decodes them but telling a
+# page only when its own part changed: the data set when the fingerprint
+# changes, the palette when the colors do (every selection the browser sends
+# would otherwise redraw every table).
+vapp_stat_inputs <- function(input, registry) {
+  inputs <- vapp_view_inputs(input, registry)
+  fingerprint <- shiny::reactiveVal(NULL)
+  colors <- shiny::reactiveVal(NULL)
+  page <- shiny::reactiveVal(NULL)
+  shiny::observe({
+    view <- input$cnx_view
+    if (!identical(view$page, shiny::isolate(page()))) {
+      page(view$page)
+    }
+    if (!identical(view$fingerprint, shiny::isolate(fingerprint()))) {
+      fingerprint(view$fingerprint)
+    }
+    palette <- vapp_palette_decode(view$palette)
+    if (!identical(palette, shiny::isolate(colors()))) {
+      colors(palette)
+    }
+  })
+  list(
+    page = shiny::reactive(page()),
+    dataset = shiny::reactive({
+      fp <- fingerprint()
+      if (is.null(fp)) NULL else registry$open_fingerprint(fp)
+    }),
+    selection = inputs$selection,
+    palette = shiny::reactive(colors())
+  )
+}
+
+# The data set a page works on: the one the browser shows while that page is
+# open, and the last one it showed there while another page is. A page that is
+# not open does no work.
+vapp_stat_page_dataset <- function(inputs, page) {
+  held <- shiny::reactiveVal(NULL)
+  shiny::observe({
+    if (identical(inputs$page(), page)) {
+      ds <- inputs$dataset()
+      if (!identical(ds$fingerprint, shiny::isolate(held())$fingerprint)) {
+        held(ds)
+      }
+    }
+  })
+  shiny::reactive(held())
+}
+
+# One session's pages.
+vapp_stat_pages_session <- function(input, registry, config = list()) {
+  inputs <- vapp_stat_inputs(input, registry)
+  lapply(vapp_stat_pages(), function(p) {
+    args <- list(
+      p$page,
+      vapp_stat_page_dataset(inputs, p$page),
+      inputs$selection,
+      inputs$palette
+    )
+    # a page that depends on how the app was set up (uploads) asks for it
+    if ("config" %in% names(formals(p$server))) {
+      args$config <- config
+    }
+    do.call(p$server, args)
+  })
+  invisible(NULL)
+}

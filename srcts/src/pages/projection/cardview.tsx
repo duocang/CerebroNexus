@@ -11,7 +11,7 @@ const OFFSET = 14;
 const CARD_WIDTH = 240;
 const CARD_HEIGHT = 120;
 
-export function CellCardView({ session, frame }: { session: ProjectionSession; frame: HTMLElement | null }): VNode | null {
+export function CellCardView({ session, frame }: { session: Pick<ProjectionSession, "card">; frame: HTMLElement | null }): VNode | null {
   const v = session.card.view.value;
   if (v.stage === "none") return null;
   const width = frame?.clientWidth ?? 0;

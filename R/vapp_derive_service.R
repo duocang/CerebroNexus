@@ -20,6 +20,33 @@ vapp_derive_error <- function(message, class = NULL) {
 
 # ---- the key -----------------------------------------------------------------
 
+# The id of the feature space a request names (by id or by name); the only one
+# of a data set when none is named. The same space by id or by name is one
+# request.
+vapp_expression_space <- function(space, dataset) {
+  spaces <- dataset$manifest$expression
+  ids <- vapply(spaces, function(e) e$id, "")
+  names_ <- vapply(spaces, function(e) e$name, "")
+  if (is.null(space) && length(ids) == 1L) {
+    space <- ids[[1]]
+  }
+  at <- if (is.character(space) && length(space) == 1L) {
+    match(space, c(ids, names_))
+  } else {
+    NA_integer_
+  }
+  if (is.na(at)) {
+    vapp_derive_error(
+      sprintf(
+        "the feature space must be one of %s",
+        paste(names_, collapse = ", ")
+      ),
+      "vapp_derive_bad_params"
+    )
+  }
+  ids[[(at - 1L) %% length(ids) + 1L]]
+}
+
 # The parameters of a request in the form that makes equal requests equal:
 # known names only, genes sorted and without repeats, the space named.
 vapp_derive_canonical <- function(kind, params, dataset) {
@@ -37,33 +64,14 @@ vapp_derive_canonical <- function(kind, params, dataset) {
         "vapp_derive_bad_params"
       )
     }
-    spaces <- dataset$manifest$expression
-    ids <- vapply(spaces, function(e) e$id, "")
-    names_ <- vapply(spaces, function(e) e$name, "")
-    space <- params$space
-    if (is.null(space) && length(ids) == 1L) {
-      space <- ids[[1]]
-    }
-    at <- if (is.character(space) && length(space) == 1L) {
-      match(space, c(ids, names_))
-    } else {
-      NA_integer_
-    }
-    if (is.na(at)) {
-      vapp_derive_error(
-        sprintf(
-          "the feature space must be one of %s",
-          paste(names_, collapse = ", ")
-        ),
-        "vapp_derive_bad_params"
-      )
-    }
-    # the same space by id or by name is one request
-    space <- ids[[(at - 1L) %% length(ids) + 1L]]
+    space <- vapp_expression_space(params$space, dataset)
     return(list(genes = sort(unique(genes)), space = space))
   }
   if (identical(kind, "selection_table")) {
     return(vapp_table_canonical(params, dataset))
+  }
+  if (identical(kind, "morans_i")) {
+    return(vapp_moran_canonical(params, dataset))
   }
   vapp_derive_error(
     sprintf("the derived value %s is not available yet", kind),
@@ -169,7 +177,13 @@ vapp_queue <- function() {
 
 # The file a result is kept in, and the end of its name.
 vapp_derive_ext <- function(kind, canonical) {
-  if (identical(kind, "selection_table")) canonical$format else "f32"
+  if (identical(kind, "selection_table")) {
+    canonical$format
+  } else if (identical(kind, "morans_i")) {
+    "json"
+  } else {
+    "f32"
+  }
 }
 
 vapp_derive_file <- function(dir, key, canonical) {
@@ -185,6 +199,9 @@ vapp_derive_compute <- function(registry, key, canonical, dir) {
   dataset <- registry$open_fingerprint(key$fingerprint)
   file <- vapp_derive_file(dir, key, canonical)
   table <- identical(key$kind, "selection_table")
+  if (identical(key$kind, "morans_i")) {
+    return(vapp_moran_result(dataset, file, canonical))
+  }
   if (!file.exists(file)) {
     dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
     tmp <- paste0(file, ".tmp")
@@ -336,8 +353,10 @@ vapp_derive_handle <- function(service, owner, value, prefix, send) {
   base <- prefix()
   reply <- function(rid, res = NULL, error = NULL) {
     if (is.null(error)) {
-      res$url <- paste0(base, "/", res$rel)
-      res$rel <- NULL
+      if (!is.null(res$rel)) {
+        res$url <- paste0(base, "/", res$rel)
+        res$rel <- NULL
+      }
       send("cnx_derived", list(rid = rid, res = res))
     } else {
       send("cnx_derived", list(rid = rid, error = error))

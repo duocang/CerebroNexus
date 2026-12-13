@@ -1,0 +1,13 @@
+{
+  "dataset": "xenium-prime",
+  "moran": [
+    {
+      "section": "000",
+      "section_name": "fov",
+      "gene": "Tardbp",
+      "of": 63162,
+      "n": 2000,
+      "value": 0.0134377143646347
+    }
+  ]
+}
