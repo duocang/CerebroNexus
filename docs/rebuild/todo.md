@@ -1440,6 +1440,12 @@
   - 内容：选中细胞表盒子（CP-01 至 CP-04、CP-11）和 "Plot of selected cells"（CP-06）；悬停卡、钉住卡样式和详情对话框（CP-12 至 CP-14，现在详情是右侧抽屉）；组成卡的拖动与折叠（CP-08）；Settings 抽屉非模态、可拖动（CP-19、C-07）；Split by、Group labels、Draw border、Keep plots square、Group filters 的 chip 菜单；Preferences 项的 "i" 气泡；Session 超时对话框（需要 R 端处理器）；其余各页接入新的一行图例和 Share 钮（各页代理已接入的不重做）
   - 验收：对应契约（CP、C-xx）逐条通过；原/新并排截图；Projection 图例移出画布后首帧和切换用时在 Windows 真 GPU 上不超过规格 10.5 预算
 
+- [ ] **FP-13 轨迹进 Projection 下拉；Gene expression 的 Share PNG**（S）
+  - 依赖：P 组、G-08、T-01、VP-05（框架、Gene expression）
+  - 来源：所有者决定（2026-12-13，经协调会话转达）：1. 轨迹（trajectory）要进 Projection 页的下拉；2. Gene expression 页要有 Share 里的 PNG 导出
+  - 内容：Projection 页的投影下拉里列出轨迹（有轨迹的数据集），选中后按轨迹坐标画，与 Trajectory 页一致；Gene expression 页的 Share 对话框里有 PNG 下载，导出当前面板（含图例与色标），与 Projection 页的 PNG 导出一致
+  - 验收：对应契约和 e2e 通过（有轨迹的 fixture：`tests/specialist-fixtures/`、FP-09 的数据集）；原/新并排截图；产物写进 `contracts.md`
+
 - [ ] **FP-10 对等例外清单**（S）
   - 依赖：无；**每一条都需要项目所有者在聊天里明确认可才算例外**，没有认可的按"要做"处理，转成任务
   - 现在列出的、与基线不一致的决定（来自规格或 `open-questions.md`，目前没有查到所有者的明确认可，待确认）：
@@ -1533,6 +1539,6 @@
 | ST 统计页 | 16 |
 | B Builder 与闸门 B | 24 |
 | A App | 3 |
-| FP 功能对等补齐 | 12 |
+| FP 功能对等补齐 | 13 |
 | REL 发布 | 8 |
-| 合计 | 241 |
+| 合计 | 242 |
