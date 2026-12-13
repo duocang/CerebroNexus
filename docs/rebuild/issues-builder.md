@@ -48,3 +48,60 @@
 - **配色**：九种状态不靠颜色区分：每种有自己的符号和文字。新增一个颜色变量（`--cnx-color-ok`，Okabe-Ito 的蓝绿，深色主题另给）和三个尺寸变量（两栏宽、点击目标最小高度）。
 - **`shiny:connected` 上发的 `sync` 有效**：真实 Chrome 里页面从未连上到出现状态，全部靠这一次自动发出的 `sync`（`data-ready` 要求有状态，e2e 都通过）。不需要改成 `shiny:sessioninitialized`。
 - **没量/没做**：触摸操作、屏幕阅读器（只检查了角色和标签，没用读屏软件听过）、深色主题下的截图核对、几百个数据集时数据集栏的表现。
+
+## B-05
+
+- **格式认不出的文件在添加时就拒绝，不进配方**：配方里 `source.format` 必须是七种之一，没有"未知格式"这个值，所以 BI-S01 在这条路径上不会出现（引擎里仍保留这个问题编号，供手写配方用）。拒绝的原因写在答复里，页面状态条显示，例如"notes.txt is not in a format the Builder reads (.txt). The Builder reads .rds and .qs2 ..."。
+- **按内容认格式，扩展名只在内容认不出时才用**：qs2 魔数、HDF5 签名（0、512、1024、2048 偏移）、MuData 的用户块、zip、rds 头。与 BI-F01 不同的一点：内容和扩展名对不上时（`.rds` 里装的是 qs2，或反过来）**拒绝并让用户改名**，不按内容读；原因是配方里记的格式和文件名不一致会让之后的人困惑，而改名是一次操作。HDF5 文件顶层结构（loom、h5Seurat、10x）没有区分，统一给"认不出的 HDF5"这条消息；这三种以后若要单独提示，在 `bapp_sniff_format()` 里加。
+- **`.rds` 和 `.qs2` 是 Seurat 还是 SingleCellExperiment 要打开才知道**：添加时先记为 `seurat_*`，`probe` 读到真实类别后写回配方。为了让 key 不因此改变，`probe`、`ingest`、`expression` 三个步骤都加了 `except = "source.format"`，`probe` 打开源时不核对格式（`eng_source_open(check_format = FALSE)`）。`eng_stage_expression()` 在同一族（seurat/sce）内把 `probe` 的格式写进配方。这三处是对引擎的改动，已有的 `eng-steps`、`eng-precompute`、`eng-jobs`、`eng-build` 全部重跑通过。
+- **`eng_precompute()` 的改动**：失败或被用户停掉的步骤，原来只从"提前做"里剔除，"现在要的"里没剔，会每次查看队列时重新请求并再次失败（死循环）；现在两者一样处理。返回值多了 `plan`（供构建和预览用）。
+- **打字输入的路径要在读取范围里**：`~` 下（选项 `cerebro.builder.read_roots` 可改）或配方里已经在读的数据集所在的文件夹。系统对话框给的路径不受限，因为它来自用户在对话框里的选择（`builder-trust.md` 第 6 节）。越界的路径被拒绝，原因写"outside the folders the Builder may read"。
+- **系统对话框**：Windows 和 WSL 用 `powershell.exe`（新式文件夹对话框是嵌入的 C#，经 `-EncodedCommand` 传入），macOS 用 `osascript`，Linux 用 `zenity` 或 `kdialog`，都没有时回答"没有系统对话框，请键入路径或上传"。对话框在子进程里，一次只开一个；页面在对话框打开时照常可用（e2e 里用两秒的替身进程验证了在这期间能继续键入）。选项 `cerebro.builder.picker` 可以换成替身（`function(kind)` 返回 `list(command, args)` 或 `list(paths)`），e2e 和测试用它。
+- **浏览器上传**：`session$registerDataObj` 给每个会话一个地址（`bld_state.upload`），页面用 XHR 分 8 MiB 一块 POST（`fetch` 只能在 store 模块里）。文件落在草稿目录 `sources/<名字>`，重名加序号；配方里是 `source = {kind: "upload", path: "sources/<名字>"}`。引擎不认相对的上传路径，所以交给引擎的配方由 `bapp_engine_recipe()` 把上传改成 `kind = "file"` 加绝对路径（只在交给引擎时改，配方本身不变）。大小上限选项 `cerebro.builder.max_upload_bytes`，默认不限；超限时页面先拒绝，R 端在首块再核对一次。上传进度是页面自己的状态（浏览器里的文件 R 看不见），这是 `no-builder-local-state` 规则下唯一留在页面的"工作"，放在 `model.sending`，不影响任何按钮。
+- **一次添加多个文件只改一次版本号**；被拒绝的和被接受的混在一起时，答复 `ok` 为真，`error` 里写被拒绝的那几个。页面的 `notice` 因此在 `ok` 时也可能有字（`BuilderModel` 改为只要 `reply.error` 不空就显示，`refusals` 只在 `!ok` 时加一）。
+- **`focus` 动作**：用户点开哪个数据集，哪个的 `ingest` 先读（`eng_precompute()` 的 `current`）。不改配方、不发状态（`scope = "none"`，规格 6.12.1 已写）。
+- **定时器是工作区一个，不是每页一个**：`later` 循环每 0.25 秒调一次 `bapp_ws_tick()`（带 `no-later-order` 免检注释，理由：定时器不排任何顺序）；页面关了构建照旧。测试直接调 `bapp_ws_tick()`。
+- **开发模式下每个工作进程要 `pkgload::load_all()`，每个任务多五秒以上**：e2e 里的读取时间因此不能当作"读文件有多慢"。装好的包没有这笔开销（`CNX_E2E_LIB`）。本任务的 e2e 数字都标明是哪种。
+- **没做**：只有 HDF5 顶层结构的区分（见上）；`h5mu` 里多个模态的选择（B-10 起）；目录形式的数据源除 SpatialData 之外没有别的（`.zarr` 或带 `.zgroup`/`zarr.json` 的文件夹才算）。
+- **队列在第一次查看时就建好，不等第一个数据集**：`eng_jobs_start()` 的默认参数里有查系统内存（Windows 上起子进程），首次约 1.5 到 2 秒；原先放在"添加"的动作里，数据集要等这么久才出现在栏里（e2e 第一次量到 2395 ms）。现在定时器第一次走时就建（`bapp_ws_start_ticker()`），添加动作里不再付这笔钱。工作进程仍然是用到时才起。
+- **同一个文件加了两次，两个数据集共用步骤，各自都要看得到**：任务按输入的 key 共享，任务记的"数据集"只有先要它的那一个，所以后加的那个永远显示"排队中"（e2e 里 d02 一直 `queued`，是这次发现的错误）。`bapp_ws_tasks_by_dataset()` 在算 `bld_state` 的状态时，给每个步骤 key 相同的数据集补一行；发给页面的任务列表（`bld_jobs`）不补，免得同一个任务数两遍。取消其中一个会让另一个也停（共享的任务只有一个），这是已写明的行为。
+- **读失败的数据集不在问题列表里**：状态条仍显示"Nothing needs attention"，数据集栏显示 Failed，详情是 R 的原话（例如"step probe failed: unknown input format Caused by error in `readRDS()`: ! unknown input format"）。构建会因此被拒绝并指出是哪一个，但问题列表里没有它。要不要把失败变成一条阻塞问题、原话要不要改写得更友好，这里没有改，留给后面。
+- **e2e 里"并行"一项的证据偏弱**：同时在跑的任务数取到 2，但当时有一个是 `groupstats`，不一定是两个文件的 `probe` 同时读。单独的观察（两个不同的 Seurat 文件同时添加，两个 `probe` 同时是 running，两个都在约 19 秒内 ready）在 `measure-builder-datasets.md`。
+
+## B-06
+
+- **去抖在服务器，不在页面**：`bld_jobs` 内容与上一条相同不发；距上一条不足 0.25 秒不发（任务开始或结束时立刻发）；被压住的在下一次定时器查看时补发，所以页面总是停在最后的状态。进度四舍五入到千分之一，否则文件每次变一点就算"不同"。
+- **"取消"之后队列会立刻忘掉被取消的任务**（`eng_jobs_poll()` 在同一次查看里把没人要的已结束任务丢掉），所以"运行中"到"已取消"之间调用者看不到。工作区在发取消的那一刻就把这些步骤记进 `ws$ended`，并放进 `jobs$stopped_keys`（预计算不再去要）。数据集因此显示 `failed`，详情"Reading the file was cancelled"之类，而不是掉回"等待"。`retry` 把 `ws$ended`、`stopped_keys` 和失败的任务对象一起清掉再请求。
+- **`cancelling` 是新的任务状态**：已经请求停止、任务还没停（取消标记文件在，进程还活着）。数据集状态把它算作运行中。规格 6.12.1 已加。
+- **取消 `probe` 同时取消还没开始的 `ingest`**：`bapp_ws_cancellable()` 把数据集的 `probe`/`ingest`/`expression` 三步里没做完的都算上，否则取消 `probe` 后 `ingest` 会马上被请求。
+- **没做**：取消后已经写了一半的目录由工作进程清理（引擎的行为，没有改）；多页同时操作时一页取消另一页看到的是同一个状态（因为状态是工作区的），没有再做"谁取消的"。
+- **取消和重试的动作立刻把任务列表发出去**：不等下一次定时器（至多 0.25 秒），否则页面上数据集栏已经显示"失败（已取消）"，任务列表里还有一个"运行中"（e2e 里测到过这一窗口）。
+
+## B-07
+
+- **前端基本是 B-04 做好的**：本任务加了状态条"N 条备注"按钮，点它跳到第一条没确认的提醒（`firstNote()`，与"N 项需要处理"同一套跳转），以及 R 端和 e2e 对"改别处不让已确认的提醒回来，所依据的事实变了才回来"的验证。
+- **输出层面的警告没有"知道了"**：`acknowledged` 在数据集里（规格 6.5.3），输出的警告（BI-S06 之类挂在输出名上的）只显示，没有按钮。与 B-04 一样，这里没有改。
+- **能手动造出"提醒"的编辑不多，因为引擎会把默认值补回配方**：删掉 `meta.roles.nGene`，下一次查看时被填回（它能从数据里找到默认列）；排除那一列则变成阻塞问题（BI-M05）。所以端到端用的是"排除唯一的投影"（BI-J05，事实是固定的 `none`）。"所依据的事实变了才回来"在 R 层用"确认记的事实与当前的不同"来测，在 `eng_issues` 的单元测试里有各个事实随数据变化的情形；没有找到一个真实流程里事实会变的警告可以在端到端里改，这一项在端到端里"未测"。
+
+## B-08
+
+- **构建是：等 → 把剩下的步骤放进同一个队列 → 在本进程里 `buildCerebro()` 发布**。"等"是等 `ws$plan` 里每个数据集的 `assemble` 有了输入（说明 `expression` 已经好了）；然后 `eng_jobs_want("build", plan, assemble 和 package)`；全部有结果后调 `buildCerebro(recipe, cache = jobs$cache)`，这时所有步骤都在缓存里，它只做核对和发布。代价：发布这一段在 Shiny 主进程里同步跑，几十个数据集的拷贝要几秒，页面这几秒不更新状态；已有 `publishing` 阶段先发出去再做。另一个代价：这样做出来的报告里，步骤都显示为"取自缓存"（`buildCerebro()` 眼里它们确实是），而不是它们真正运行的时间。要改的话得让 `buildCerebro()` 接受队列已经跑过的结果，这在引擎里，不在本任务范围。
+- **输出位置只问一次**：配方里没有 `output.dir` 才弹文件夹对话框，选完写进配方（走与页面修改同一条路径，规则一样），之后再构建不问；输出栏的"Choose folder"随时可以重选。用户在对话框里取消，构建回到 `idle`，不算失败。
+- **登录账户只在 `ws$accounts`（本进程内存）**：不进配方、不落盘（除了 `buildCerebro()` 写进 App 的登录数据库）、不发给页面（`bld_state.build.accounts` 只有用户名）。同名账户后一次覆盖前一次；账户上限同引擎（`ENG_LOGIN_MAX_ACCOUNTS`）。页面里的口令框是页面状态，点"Add account"后立刻清空。同一个 Builder 进程里重新构建不用再输入。Builder 进程重启就没了，这是设计的一部分（"同一会话"）。
+- **"打开 App"是个 `<a target=_blank>`**：构建完立刻在后台起 App（`Rscript -e shiny::runApp(...)`，端口随机，输出写到草稿目录的 `app.log`），端口通了才把地址放进状态，页面在那之前显示"Starting the app"。不做成"点了才起"，因为那样要先问服务器再 `window.open`，会被浏览器的弹窗拦截。下一次构建开始或 Builder 退出时把它停掉。选项 `cerebro.builder.launcher` 可换成替身。App 能不能真起来取决于装好的包里 `vapp_app` 是不是已经能用，本任务的 e2e 用替身，不证明真 App 能打开。
+- **"显示文件夹"用 `utils::browseURL()`**，选项 `cerebro.builder.reveal` 可换。"复制报告"没做（报告文本要从 R 取，页面还没有这个请求）；"复制路径"在页面里。
+- **输出选项只编辑了：名字、种类、初始数据集、初始页、欢迎文字、是否上传、登录、登录超时、账户**。`host`、`port`、`max_upload_mb` 没有控件（面向服务器部署的选项，在配方里写）。
+- **"最短路径 3 次点击"的数法**：添加文件（1，之后是系统对话框里的选择）→ 构建（2，第一次之后是文件夹对话框里的选择）→ 打开 App（3）。对话框里的选择不算页面上的点击，与规格 6.11 的数法一致。
+- **`build.enabled` 仍只看"没有阻塞问题且没在构建"**（BC-06）；数据集还在读时按钮是可点的，点了就进入"等待"，不是拒绝。某个数据集读失败了，点"构建"会被拒绝并说是哪一个，因为等也等不到。
+- **键盘从数据集栏到"构建"按钮现在要按 10 次 Tab**（B-04 时是 4 次）：输出栏的各个选项（名字、种类、文件夹、初始数据集、初始页、欢迎文字、上传、登录）都在途中。"最短路径 3 次点击"说的是鼠标；键盘用户可以更短的路径（直接点或用快捷键）这里没做。已改 `workspace.e2e.mjs` 的上限并写明原因。
+
+## B-09
+
+- **预览数据集是对 `ingest` 片段做一次 `cnxAssemble()`**：规格里片段与清单"同构"，所以预览不是另写一份清单的转写，而是引擎自己的组装（硬链接，不读数组），放在草稿目录的 `preview/<id>-<key前十位>.cnx`，作为静态路径（`shiny::addResourcePath`，前缀是每次运行随机生成的 `bld-preview-<24 位十六进制>`）提供。`ingest` 的 key 变了才重做；改配方不重做。
+- **页面只用 Viewer 的模块画**：`createRenderer`、`createPicker`、`createStore` 和 `ProjectionSession`（`pages/projection/session`），没有 Builder 自己的画点代码。只拉进了 session，没有拉进整个 `ProjectionPage`（它带整套控件）；预览只有画布、图例、重置视图、滚轮缩放和拖动。
+- **配方里的选择在页面上直接用到已经读进来的数据上**：默认投影（`projections.default`，按名字找投影）、着色的列（`meta.main_group`）、颜色（`meta.colors[列]`，按水平名）。颜色走 `session.usePalette()`，只重新上色已经载入的分组，不读任何东西。该列还没载入时由 `session.setColumn()` 从文件读一次，这是请求，但不是改颜色造成的。
+- **改颜色的耗时**：e2e 里量的是"页面发出 `bld_edit` 到图例颜色变了"，**包含到 R 再回来的一圈**，因为配方是 R 的（页面没有自己的一份）。数字见 `measure-builder-datasets.md`；没有量的就写没量。
+- **预览里的调色板预设（`meta.palette`）不即时更新**：预设对应的颜色是 `assemble` 时在 R 里按预设生成的（`eng_palette_colors()`），页面里没有这套函数；换预设要等 B-11 把它放到页面里或让预览重新组装。目前预览用的是 `ingest` 之后那一刻的预设。
+- **没有空间预览**：Viewer 的空间页在 srcts 里还没有（SP 任务），所以预览只有投影。等 SP 和 B-13 到了接上。
+- **组装失败时没有预览，也没有提示**：`bapp_preview_make()` 把错误记在 `ws$previews[[id]]$error`，状态里 `preview` 为 `null`。页面上现在不显示原因。要显示的话给 `datasets[]` 加一个字段，这个任务没做。
+- **点数很多时**：预览画的是全部细胞（BC 要求）。画 100 万点的时间没有在 Builder 页里量过；Viewer 的数字（`measure-interact.md`）是同一个渲染器的数字，但那是 Viewer 页里的，不能直接拿来当预览的。
