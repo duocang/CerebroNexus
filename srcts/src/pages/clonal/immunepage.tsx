@@ -1,17 +1,24 @@
 // The Immune repertoire page (IMR-001 to IMR-003): the tabs the author chose and this build has. The Clonal UMAP
-// is the first; the statistics tabs (Abundance, Diversity, ...) are added to `TABS` by the pages that make them.
+// is the first; the statistics R serves (Abundance, Diversity, ...) are the second, as one tab that holds the page R
+// writes (`rPage`), and more tabs are added to `TABS` by the pages that make them.
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { PageProps } from "../shell/shell";
+import { RPage } from "../stats/rpage";
 import { ClonalUmap } from "./clonalumap";
 
 export interface ImmuneTab {
   /** The name the data set's `immune_tabs` uses. */
   id: string;
+  /** The tab is there whatever `immune_tabs` says: it holds a page whose own controls choose what it shows. */
+  always?: boolean;
   render: (props: PageProps) => VNode;
 }
 
-export const TABS: readonly ImmuneTab[] = [{ id: "Clonal UMAP", render: (p) => <ClonalUmap {...p} /> }];
+export const TABS: readonly ImmuneTab[] = [
+  { id: "Clonal UMAP", render: (p) => <ClonalUmap {...p} /> },
+  { id: "Repertoire statistics", always: true, render: (p) => <RPage page="immune_repertoire" {...p} /> },
+];
 
 export function ImmunePage(props: PageProps): VNode {
   const [chosen, setChosen] = useState<readonly string[] | null>(null);
@@ -23,7 +30,7 @@ export function ImmunePage(props: PageProps): VNode {
     void props.dataset.manifest().then((m) => {
       if (!live) return;
       const wanted = m.defaults?.immune_tabs;
-      const names = TABS.map((t) => t.id).filter((id) => wanted === null || wanted === undefined || (wanted as readonly string[]).includes(id));
+      const names = TABS.filter((t) => t.always === true || wanted === null || wanted === undefined || (wanted as readonly string[]).includes(t.id)).map((t) => t.id);
       setChosen(names);
       setTab(names[0] ?? null);
     });

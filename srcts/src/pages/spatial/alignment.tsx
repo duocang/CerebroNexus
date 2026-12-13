@@ -2,12 +2,23 @@
 // each section shows, and how the user moved the one of the section they last
 // pointed at, on top of the author's placement. None of it is written back.
 import type { VNode } from "preact";
+import type { ReadonlySignal, Signal } from "@preact/signals";
 import type { Bounds } from "@cnx/state";
 import { Section, Select, Slider } from "@cnx/ui";
+import type { SectionData } from "./data";
 import type { Pictured, SectionImages } from "./images";
-import type { SpatialSession } from "./session";
 
 const NONE = "__none__";
+
+/** What the picture settings use of a page's session; the Linked views page has the same. */
+export interface AlignmentSession {
+  readonly chosen: ReadonlySignal<string[]>;
+  readonly sections: readonly { id: string; name: string; images: readonly { id: string; label: string }[] }[];
+  readonly images: SectionImages;
+  readonly focus: Signal<string | null>;
+  focusId(): string;
+  section(id: string): SectionData | undefined;
+}
 
 /** The controls that adjust the picture `sec` shows on top of the author's placement: shown or not, opacity, move, scale, turn, flip. */
 export function AdjustPicture({ images, sec, bounds }: { images: SectionImages; sec: Pictured; bounds: Bounds }): VNode | null {
@@ -41,7 +52,7 @@ export function AdjustPicture({ images, sec, bounds }: { images: SectionImages; 
   );
 }
 
-export function Alignment({ session }: { session: SpatialSession }): VNode | null {
+export function Alignment({ session }: { session: AlignmentSession }): VNode | null {
   const ids = session.chosen.value;
   const withImages = ids.map((id) => session.sections.find((s) => s.id === id)).filter((s) => s !== undefined && s.images.length > 0);
   if (withImages.length === 0) return null;

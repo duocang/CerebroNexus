@@ -300,7 +300,7 @@ describe("the session of the Clonal UMAP on the sample", () => {
 });
 
 describe("the tabs of the Immune repertoire page (IMR-001)", () => {
-  it("has the Clonal UMAP, under the name the data set's immune_tabs uses", () => {
-    expect(TABS.map((t) => t.id)).toEqual(["Clonal UMAP"]);
+  it("has the Clonal UMAP first, under the name the data set's immune_tabs uses, then the tab that holds what R serves", () => {
+    expect(TABS.map((t) => t.id)).toEqual(["Clonal UMAP", "Repertoire statistics"]);
   });
 });

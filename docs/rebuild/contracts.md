@@ -342,6 +342,14 @@
 
 ---
 
+**L 组覆盖**（Linked views 页，`tests/e2e/linked/linked.e2e.mjs`，tiny 样例；真实数据集见 `tests/e2e/linked/reference.e2e.mjs`；单元侧 `srcts/test/linked.test.ts`、`srcts/test/shell.test.tsx`）：LNK-C-02、03、04、05、06、07、08，LNK-C-09 的"无 GPU 时面板数 ≤ 2"一半，CT-11、CT-13（Linked 页的数据集切换重置）、CT-22（Linked 页一侧），另加分享链接（L-04）和切回恢复（L-05，CT-09 的页面切换部分）。LNK-C-01、LNK-C-10 与 LNK-C-09 的"分面板基因数 × 空间数 > 12"没有做（对应的克隆面板、Trekker 面板、基因分面板没有实现，见 `issues-linked.md`）。几处写法与契约字面不同，以这里为准：
+- **颜色范围**（LNK-C-05）：`color.range` 是该列的类型 7 分位数（R、numpy 的默认，线性插值）：1–99% 是 Q(0.01) 到 Q(0.99)。参考文件里没有分位数，e2e 用原始列文件自己排序算；基因按全部细胞（没有值的算 0）算。`legend[0].bar = {label, ramp, min, max, clipped}`，几乎常数的列退回全范围、`clipped` 为假。
+- **选区与 `nSelected`**（LNK-C-03）：`summary.coverage[i]` 是第 i 个面板里被选中的点数；探针的 `controls.rects` 给出每个面板在画布上的矩形和是否缩略（测试用来定位鼠标，也用来核对放大后的布局）。"同一帧"的测法：在页面里逐帧读探针，第一次看到 `selection.n > 0` 的那一帧里，所有面板的 `nSelected` 已经是最终值。选区会读一次 `cells/names.txt.gz`（静态文件，不经 R），为了让"保存视图"能在文件里列条码（CT-11）；除此之外选区不产生请求，没有 `derive`。
+- **交叉高亮**（LNK-C-06）：`overlays.highlight` 只在"别的"面板里有值，指针所在面板为空；没有"悬停提示开关"，所以"悬停提示关着时仍高亮"没法测。
+- **保存与载入**（LNK-C-08、CT-11、CT-22）：保存视图的文件格式见规格 8.6。名字（选区细胞的条码）没取回前"保存视图"和"复制链接"不可用（按钮 `disabled`，画布上方的提示条 `[data-view-wait]` 写明在等什么）；`lastExport` 是 `{kind: "json", file, json}`（文件）或 `{kind: "link", url, withSelection, note}`（链接）。载入出错时 `errors()` 里有写明字段路径的信息（`$.state.panels[1].space.id "zzz" is not a section of this data set` 这一类），页面状态（选区、面板、相机）不变；`controls.viewNote` 是最近一次保存、载入、分享说的话（`{kind: "info" | "error", text}`）。
+- **链接**（L-04）：`#view=<base64url(deflate-raw)>`，片段不发给服务器；长度上限 8000 个字符，选区太大时去掉选区重做并写 `note`，去掉还超过则报错。
+- **切回恢复**（L-05）：同一数据集内换页再回来，视图（面板、相机、着色与颜色范围、过滤、隐藏、选区、外观、底图）与离开时相同，`requests` 不增加；切换数据集清掉全部保存的视图（与 CT-13 一致，见本文第 6 节第 3 条）。
+
 ## 6. 发现的规格问题与待确认
 
 这些**没有改规格**；由主会话判断。
@@ -396,6 +404,15 @@
 - **Groups**（`stats()`：`{kind: "groups", ready, groups: [列名], first, second, secondChoices, plot: "Bar chart" | "Sankey plot", percent, showTable, notice, composition: {kind: "bar", categories, series, values, percent} | {kind: "sankey", sources, targets, links: [[源, 目标, 数]]} | null, table: {columns, rows: [[level, 细胞数, ...各列]], percent} | null, metrics: {opened, tabs: [{metric, column, title}], tab, empty, groups: [{group, n, mean, q1, median, q3, lowerFence, upperFence, min, max, approximate}] | null}}`）：GRP-001 至 GRP-009、GRP-012 至 GRP-016 在 tiny 样例上逐项测；11 个样例数据集在 `srcts/test/stats-groups.test.ts` 里与 `tests/reference/stats/<名>/groups.json` 对表（长表/宽表计数与占比、全部细胞与 1000 细胞子集的小提琴 n、均值、中位数、最小、最大），端到端测试（`tests/e2e/stats/groups.e2e.mjs`）在 11 个数据集上核对页面列出的分组、提示语和第一对列的宽表行数与细胞数总和。
 - **Marker genes、Most expressed genes、Enriched pathways**（R 做的页，三页同形；`stats()`：`{kind: "marker_genes" | "most_expressed_genes" | "enriched_pathways", ready, first: {label, value, choices: [{value, label}]} | null, second: 同形 | null, subgroup: 同形 | null, showAll: 布尔 | null, format: 布尔 | null, highlight: 布尔 | null, note, message, table: {columns, rows, info, total, unfiltered, pageLength, filters, columnMenu} | null, downloads: [文件按钮的文字]}`）：`ready` 在没有 `shiny-busy` 且有表（服务端分页的第一页已到、信息行以 "Showing" 开头）或有一句说明时为真；`table.rows` 是当前页显示的行（文字），`total` 是过滤后的行数，`unfiltered` 是过滤前的行数；页被隐藏时 `first` 等为 `null`。MRK-001 至 MRK-010、ENR-002、ENR-007、MEG-002 至 MEG-007 由 `tests/e2e/stats/rpages.e2e.mjs` 测；"每张存储的标记基因表的行数等于旧表"在 ms、eae 上逐表对（只有这两个真实样例有标记基因表）。
 
+**ST-07 至 ST-16 覆盖**（R 做的非表页：Immune repertoire、HLA & TCR motifs、Extra material、Gene ID conversion、About；`tests/e2e/stats/{immune,hla,misc,tasks}.e2e.mjs`，观察点只有 `window.__cnxProbe.stats()`）：这五页同形，`stats()` 是 `{kind: 页 id, ready, controls: {<控件 id 去掉 "<页>-" 前缀>: {type: "select" | "checkbox" | "radio" | "number" | "text", value, choices?}}, texts: {<文字输出 id 去掉前缀>: 文字}, figures: {<图 id>: {traces: [{type, name, n}], message}}, tables: {<表 id>: {columns, rows, info, total, unfiltered, pageLength, filters, columnMenu}}, downloads: [按钮文字]}`。控件只列可见的；一组 radio 是一个控件（id 是组名）；表只认 id 以 `-table` 结尾、DT 信息行以 "Showing" 开头的；`ready` 在没有**可见**的 `.recalculating`（藏在 `conditionalPanel` 里的输出永远不算）且页有内容时为真。
+
+- **Immune repertoire**（`kind: "immune_repertoire"`）：控件 `tab`、`receptor`、`definition`、`chain`、`group`、`order`、`scale`、`metric` 等；图 `figure`（每个单位一条轨迹，`name` 是单位名）；文字 `message`、`note`、`has_repertoire`。IMR-001、IMR-005、IMR-014 至 IMR-016 在 tiny 样例上测，对参考见 `tests/testthat/test-v2-compute-immune*.R`。
+- **HLA & TCR motifs**（`kind: "hla_tcr_motifs"`）：控件 `tab`（associations、data_qc）、`allele`、`chain`、`feature_type`、`search`、`feature`；表 `summary`、`breadth`、`matrix`、`coverage`、`preview`、`mapping`、`qc`；文字里的 `has_untyped`、`has_unmatched` 是标志输出。
+- **Extra material**（`kind: "extra_material"`）：控件 `category`、`file`、`sheet`、`plot`、`format`、`highlight`、`interactive`；表 `table`。
+- **Gene ID conversion**（`kind: "gene_id_conversion"`）：控件 `organism`（mouse、human）；表 `table`（小鼠 53,379 行，人 58,288 行，`pageLength` 50，`filters` 为假）。
+- **About**（`kind: "about"`）：文字 `version`、`citation_version`。
+- **后台计算**（ST-16）：A 会话打开要算很久的页时，B 会话的请求照常应答；`tasks.e2e.mjs` 在两个会话上测，数字见 issues-st.md 第 11 节。主进程忙碌的段由 `serve.R` 的 `CNX_HEARTBEAT=1` 写进日志，`CNX_TASK_WORKERS` 设 worker 数。
+
 **SP-05 覆盖**：SPT-C-11（`tests/e2e/spatial/spatial.e2e.mjs`，tiny 样例；单元侧 `srcts/test/overlays.test.ts` 与 `srcts/test/render.test.ts`）。
 
 - 探针：Spatial 页每个面板有 `overlays: {boundaries: {available, on, polygons, vertices}, molecules: {available, on, genes, points, truncated}}`。`available` 是该 section 的清单里有没有这份数据；`on` 是开关；`polygons`、`vertices` 是此刻画出的多边形数与顶点数（开关关着或文件还没到时为 0）；`genes` 是已选基因里该 section 的基因字典有的那些（按字典的拼写），`points` 是画出的点数，`truncated` 是清单里该 section 的 `molecules.truncated`。`controls` 里另有 `boundaries`（开关）和 `molecules`（已选基因，开关关着时为空）。
@@ -421,3 +438,4 @@
 - Trekker：TRK-C-01 至 TRK-C-08 全部在 `trekker.e2e.mjs` 覆盖（14 个用例），数值对 `tests/specialist-fixtures/trekker-reference.json`（由 `make-trekker.R` 从真实的 `demo_trekker.crb` 数出，1,000 个核；组织学图片是合成的）。TRK-C-01 的"没有 Trekker 的数据集"用 tiny 去掉 `trekker` 的变体；TRK-C-02 加 tiny 样例（60 个核）和单面板的坐标核对；TRK-C-03 的 0、0.5、1、0.25、0 各点的 `coords` 对另算的帧相等，并断言 `controls.gpu` 每次移动只多一次 N 字节的上传（没有坐标）、`stats().trekker.uploads` 不变，另有一个用例在 0.5 处点选；TRK-C-04 用 spatial_purity、xspace_concordance、position_confidence、Dgkb、Myelination 的范围；TRK-C-05 点第 3 个核，另点一个有证据图的核；TRK-C-06 的位置表、来源行、示例图张数、Moran 的排名与 I 值；TRK-C-07 的淡化恰好 200 个核，`colorOf` 为 9 位；TRK-C-08 的图片不透明度、显示开关、旋转不发请求，没有图片的变体里 `controls.picture` 为 `null`。
 - 探针的改动：`panels[i].space` 是 `trekker:space`、`trekker:umap` 或 `trekker:transition`（过渡面板的 `label` 为 "UMAP → Spatial"）；`controls` 增加 `view`、`mix`、`colourBy`、`colourChoices`、`gene`、`meta`、`dissolve`、`evidence`、`picture`（没有图片时 `null`）和 `gpu: {bufferUploads, bufferBytes}`（到目前为止送进 GPU 缓冲的次数与字节）；`stats().trekker` 是 `{view, nuclei, mix, colour, gene, meta, suggested, metaChoices, fields, types, clusters, dissolved, evidence: {on, nuclei}, moran, inspector, insights: {open, tab}, uploads}`，其中 `inspector` 是当前检查器的 `{row, title, barcode, tissue, umap, positioning, evidence, meta}` 或 `null`。
 - **未覆盖**：TRK-010 的外部图片配置、TRK-016 的信息按钮、邻域与免疫信息、Linked views 里的 Trekker 面板、没有 QC 记录/Moran 表/证据图时的提示文字；见 `issues-specialist.md` 第 4 节。
+- 与统计页合并：`immune_repertoire`、`hla_tcr_motifs` 的页面是散点页加第二个选项卡（"Repertoire statistics"、"Association and QC"，装着 R 出的整页），IMR/HLA 的统计契约在那个选项卡里验证；打开这两页做统计契约时要先点该选项卡（见 `issues-specialist.md` 第 5 节）。

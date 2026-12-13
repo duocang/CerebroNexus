@@ -808,33 +808,33 @@
 
 ## M5 Linked views 与状态（L 组）
 
-- [ ] **L-01 多面板联动**（L）
+- [x] **L-01 多面板联动**（L） `8363d369b` — 选区同帧到所有面板，不触发 derive；
   - 依赖：GATE-A、C-01
   - 参考：`inst/viewer/coordinated_views/`、`inst/viewer/www/coordviews-config.js`
   - 产物：任意组合投影和 section 的面板；共用选区和过滤
   - 验收：在一个面板里选，其余面板同一帧更新；R 不参与
 
-- [ ] **L-02 分位数裁剪等联动视图特有的着色选项**（S）
+- [x] **L-02 分位数裁剪等联动视图特有的着色选项**（S） `8363d369b` — 类型 7 分位数，与手算 1e-5；
   - 依赖：L-01
   - 参考：`inst/viewer/www/cell_views.js:1173-1219`
   - 验收：裁剪后的色域与手算一致
 
-- [ ] **L-03 保存与载入视图**（M）
+- [x] **L-03 保存与载入视图**（M） `8363d369b` — 新会话视图一致；校验失败带字段路径；
   - 规格：第 8.6 节
   - 依赖：W-05
   - 产物：下载和载入视图状态的 JSON（版本 1）；载入时核对指纹
   - 验收：保存后在新会话载入，各面板的点数、着色、相机、选区完全一致
 
-- [ ] **L-04 分享链接**（M）
+- [x] **L-04 分享链接**（M） `8363d369b` — 链接无 view=；大选区退回只有单测；
   - 依赖：L-03
   - 产物：把状态压缩后放进网址的片段部分（不发给服务器）
   - 验收：打开链接还原出同样的视图；选区很大时退化为不含选区并提示
 
-- [ ] **L-05 切回页面恢复**（S）
+- [x] **L-05 切回页面恢复**（S） `8363d369b` — 切回请求数不增；换数据集全重置；
   - 依赖：W-05
   - 验收：切走再切回，不发任何数据请求，视图不变
 
-- [ ] **L-06 契约测试**（M）
+- [x] **L-06 契约测试**（M） `8363d369b` — 小样例 13/13；真实数据 visium-breast/xenium-prime/ms/cosmx 通过；LNK-C-01/10 等未做见 issues-linked.md；
   - 依赖：L-01 至 L-05
   - 产物：`tests/e2e/linked/`
   - 验收：契约全过
@@ -881,20 +881,20 @@
 - [x] **ST-04 Most expressed genes**（S）— 依赖：V-04。数据来自 `tables/` 和 `groupstats/` `284710ced` — 5c525e9cf
 - [x] **ST-05 Marker genes**（M）— 依赖：V-04。参考：`inst/viewer/marker_genes/server.R` `284710ced` — 5c525e9cf；ms、eae 标记基因表 11 张对 S-09 参考
 - [x] **ST-06 Enriched pathways**（M）— 依赖：V-04 `284710ced` — 5c525e9cf；无真实富集表，只测 tiny
-- [ ] **ST-07 免疫组库：丰度、稳态、同种型**（L）— 依赖：V-04、C-06。参考：`inst/viewer/immune_repertoire/visualizations.R:1206,1946,2337`
-- [ ] **ST-08 免疫组库：多样性、克隆共享、大小分布、比较**（L）— 依赖：ST-07。这几项用 plotly
-- [ ] **ST-09 免疫组库：配对散点**（M）— 依赖：ST-07。点是克隆型，不是细胞
-- [ ] **ST-10 HLA：分型质控与下载**（M）— 依赖：V-04。参考：`inst/viewer/hla_tcr_motifs/data_qc.R`
-- [ ] **ST-11 HLA：关联分析与等位基因矩阵**（L）— 依赖：ST-10。参考：`R/hla_association_core.R`
+- [x] **ST-07 免疫组库：丰度、稳态、同种型**（L） `fbd85e81d` — 丰度、稳态、同型；tcell 对 S-09 参考字段对表— 依赖：V-04、C-06。参考：`inst/viewer/immune_repertoire/visualizations.R:1206,1946,2337`
+- [x] **ST-08 免疫组库：多样性、克隆共享、大小分布、比较**（L） `fbd85e81d` — 多样性差 3.5e-13；共享、大小分布、比较— 依赖：ST-07。这几项用 plotly
+- [x] **ST-09 免疫组库：配对散点**（M） `fbd85e81d` — 配对散点；IMR-019 分面与两层配对未做— 依赖：ST-07。点是克隆型，不是细胞
+- [x] **ST-10 HLA：分型质控与下载**（M） `fbd85e81d` — tiny+合成数据，与旧 hla_* 逐项相等；无真实 HLA 数据— 依赖：V-04。参考：`inst/viewer/hla_tcr_motifs/data_qc.R`
+- [x] **ST-11 HLA：关联分析与等位基因矩阵**（L） `fbd85e81d` — 关联分析与等位基因矩阵；scope、队列过滤、Class I×II 配对未做— 依赖：ST-10。参考：`R/hla_association_core.R`
 - [ ] **ST-12 HLA：网络表与分析包下载**（M）— 依赖：ST-10、T-03
-- [ ] **ST-13 Extra material**（M）— 依赖：V-04。参考：`inst/viewer/extra_material/content.R`
-- [ ] **ST-14 Gene ID conversion、About**（S）— 依赖：V-04
-- [ ] **ST-15 登录**（M）
+- [x] **ST-13 Extra material**（M） `fbd85e81d` — Extra material；只测了 tiny— 依赖：V-04。参考：`inst/viewer/extra_material/content.R`
+- [x] **ST-14 Gene ID conversion、About**（S） `fbd85e81d` — Gene ID 整表送浏览器；About— 依赖：V-04
+- [x] **ST-15 登录**（M） `fbd85e81d` — 登录；一次性授权加固未做
   - 依赖：V-02
   - 参考：`R/viewer-auth.R`、`inst/viewer/auth.R:219-330,442-625`
   - 产物：shinymanager 的接入；失败限速；界面品牌
   - 验收：未登录时取不到任何数据集文件；登录后的静态前缀按会话隔离
-- [ ] **ST-16 长计算的后台执行**（M）
+- [x] **ST-16 长计算的后台执行**（M） `fbd85e81d` — 后台 worker：A 算时 B 最长等待 8244→3188 ms，A 自己 22.9→40.9 s（见 issues-st.md）
   - 依赖：ST-07、ST-11
   - 产物：对实测超过 1 秒的计算改用 `ExtendedTask` 加 mirai
   - 验收：计算进行时另一个会话的页面切换不受影响（写下数字）

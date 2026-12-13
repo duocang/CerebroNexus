@@ -296,8 +296,8 @@ describe("the session on the sample (6 TRB nodes, 3 edges, 3 components)", () =>
     expect(MAX_DRAWN).toBe(5000);
   });
 
-  it("is a page with one tab for now", () => {
-    expect(TABS.map((t) => t.id)).toEqual(["Motif Network"]);
+  it("has the Motif Network first, then the tab that holds what R serves", () => {
+    expect(TABS.map((t) => t.id)).toEqual(["Motif Network", "Association and QC"]);
   });
 });
 

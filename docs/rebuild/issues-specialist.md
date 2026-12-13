@@ -34,12 +34,12 @@
 4. **CLN-C-08（Linked views 里点读数表的一行）未覆盖**：Linked views 还没有克隆面板，"Clonotype table" 这个选区来源没有；选区读数目前只在 Clonal UMAP 页里。
 5. **只列二维投影。** 三维投影不能当 Clonal UMAP 的底图（旧页面也只有 UMAP 一类二维图）；清单里没有二维投影时，页面显示空页。
 6. **页面没有只在有 GPU 时才画的"所有面板"。** 没有图形硬件时分屏只画前 2 个面板，并写明"No graphics hardware: showing 2 of N panels"；设置里的 "Show all panels, even without graphics hardware" 打开后全画（PRJ-118 的规则）。测试用的 Chrome 是 SwiftShader（软件渲染），所以 e2e 里要勾选这一项才看得到 k + 2 个面板。
-7. **选项卡只有 Clonal UMAP。** `Abundance`、`Diversity` 等统计选项卡归 ST-07 至 ST-09；页面按 `defaults.immune_tabs` 过滤，当前只注册了 "Clonal UMAP"，别的名字会被忽略（登记表在 `srcts/src/pages/clonal/immunepage.tsx` 的 `TABS`，别的页面往里加）。
+7. **选项卡：Clonal UMAP 和 "Repertoire statistics"。** `Abundance`、`Diversity` 等统计图是 ST-07 至 ST-09 的整页（R 出），合并 rebuild/main 时放进第二个选项卡 "Repertoire statistics"（见第 5 节）；页面按 `defaults.immune_tabs` 过滤 Clonal UMAP，R 那个选项卡不受过滤（它自己的控件决定显示什么）。登记表在 `srcts/src/pages/clonal/immunepage.tsx` 的 `TABS`。
 8. **共享层的两处修正（与 Trajectory 共用）：** (a) 图例没有"没有细胞的等级"那一行，点图例行的下标因此和着色的等级下标错位（Clonal UMAP 的 tiny 样例里首次出现：点 "Medium" 隐藏的是 "Single"）；改成图例行记着它对应的等级下标。(b) 画布没有给被撤掉的面板清空它占过的位置，从一个面板换成拆分的多个面板后，旧画面留在没有新面板的格子里；`removePanel` 与面板换了位置的 `setPanel` 现在先清空旧矩形（`srcts/src/render/renderer.ts`）。这条改动在渲染器里，所有页都受影响；改后重跑了 Projection 的 e2e（21 个用例）和 Spatial 的 e2e（7 个用例），全部通过，`npm run all`（501 个单元测试）也通过。
 
 ## 3. Motif network（HLA & TCR motifs 页的第一个选项卡）
 
-1. **只有 Motif Network 一个选项卡。** 页面有 `[data-subtitle=hla]` 的固定副标题和选项卡注册表（`hla/hlapage.tsx` 的 `TABS`），Network data、Associations、Data & QC 归 ST-10 至 ST-12（别的分支在做），可以直接往注册表里加。
+1. **选项卡：Motif Network 和 "Association and QC"。** 页面有 `[data-subtitle=hla]` 的固定副标题和选项卡注册表（`hla/hlapage.tsx` 的 `TABS`）；ST-10、ST-11 的 HLA Associations 和 Data & QC 是 R 出的整页，合并 rebuild/main 时放进第二个选项卡（见第 5 节）。Network data（ST-12）没做，可以直接往注册表里加。
 2. **没有的功能：** 按 V 基因拆分、范围 allele/pair、队列筛选、HLA 携带者着色（需要清单里的分型，当前页面只列基序、来源样本、MHC 类别和清单里声明的分组列）、信息/分享/下载按钮。
 3. **颜色的取舍。** "Motif cluster"按节点表的 `motif_group` 着色，基序编号是任意的，所以基序多于 12 个时图例 Auto 模式隐藏并写明原因（Always show / Hide 可改）；一个节点的分组列取值不止一个时显示 "Mixed"（颜色 `#8a8f98`）；孤立点 `#b8bcc4`；来源样本里多个样本共有的是黑色 "Shared"。
 4. **默认视图的最小基序大小按链取清单里的 `default_min_nodes`**（TRA 2、TRB 4、其它 6，沿用旧 R 的规则），不是全局 2。
@@ -60,3 +60,11 @@
 8. **元数据着色：** "Meta / analysis field"只在数据有至少一个数值且非常数的元数据列时出现（`metaChoices`）；基因着色只用第一个表达空间。
 9. **检查器的"位置"行用字段标签：** 标签来自清单里的 `fields[].label`，所以数据决定有几行；Vendor 参考线（>95、>95、>60、>40、<20）是 Viewer 里的常数，不在数据里。
 10. **共享层与渲染器的新增：** `SpaceInput.xy2` 与 `PanelSpec.mix`（着色器变体 `MORPH`，`mix(aXY, aXY2, uMix)`）、`PointSet.xy2`、`scatter/moves.ts`（`framing`、`PickerPlaces`、`positionsOf`；`session.ts` 因此保持在 800 行以内，现 790 行）；有像素测试（render.test.ts）。Trajectory、Clonal UMAP、Motif network 不用，不受影响。
+
+## 5. 合并 rebuild/main 后：免疫组库页和 HLA 页的两部分
+
+rebuild/main 里的 ST-07 至 ST-11 把 `immune_repertoire` 与 `hla_tcr_motifs` 注册成 R 出的整页（`rPage`），而 T-02、T-03 把它们做成 TypeScript 的散点页（Clonal UMAP、Motif Network），两边在 `viewer.ts` 的页表里是同一个键。没有取舍其一，而是合成一页：页表里是散点页（`ImmunePage`、`HlaPage`），R 出的内容作为它们的第二个选项卡，用 `RPage`（`stats/rpage`）装进去，选项卡名 "Repertoire statistics" 与 "Association and QC"。切换选项卡时两边各自注册、注销自己的探针报告。
+
+- **改了别人的测试：** `tests/e2e/stats/helpers.mjs` 的 `openStats` 在这两页上先点 R 的选项卡（`R_TAB`），`tasks.e2e.mjs` 点页面链接后同样点一次；不改的话它们等的 `stats().ready` 来自散点页的报告，永远等不到。
+- **跑过：** `immune.e2e.mjs` 与 `hla.e2e.mjs`（stats 目录）共 13 个用例通过。**未跑：** `tasks.e2e.mjs`、`datainfo.e2e.mjs`（只改了前者的一行点击），以及 Linked views、Spatial 的 e2e。
+- **取舍：** 规格要求 Clonal UMAP 与 Motif Network 是第一个选项卡，所以 R 的统计页不再是这两页打开时的默认内容。

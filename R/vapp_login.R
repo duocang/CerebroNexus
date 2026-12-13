@@ -28,19 +28,66 @@ vapp_login_db <- function(config) {
   db
 }
 
-# The page behind the sign-in form.
+# The page behind the sign-in form, in the app's own look.
 vapp_login_ui <- function(ui, config) {
-  shinymanager::secure_app(ui, enable_admin = FALSE)
+  brand <- vapp_login_brand(config)
+  secured <- shinymanager::secure_app(
+    ui,
+    enable_admin = FALSE,
+    head_auth = brand$head,
+    tags_top = brand$top,
+    tags_bottom = brand$bottom
+  )
+  if (is.function(secured)) {
+    function(request) vapp_login_present(secured(request))
+  } else {
+    secured
+  }
 }
 
 # Wires the sign-in into a session; returns what `secure_server()` returns,
-# whose `user` is `NULL` until the user has signed in.
-vapp_login_server <- function(config) {
-  shinymanager::secure_server(
-    check_credentials = shinymanager::check_credentials(
-      vapp_login_db(config),
-      passphrase = vapp_login_passphrase(config)
-    ),
-    timeout = config$login$timeout_minutes %||% 15
+# whose `user` is `NULL` until the user has signed in. `limiter` is the app's
+# (one for all sessions: a failure in one session counts against the account in
+# every other).
+vapp_login_server <- function(
+  config,
+  session = shiny::getDefaultReactiveDomain(),
+  limiter = vapp_login_limiter()
+) {
+  checker <- shinymanager::check_credentials(
+    vapp_login_db(config),
+    passphrase = vapp_login_passphrase(config)
   )
+  shinymanager::secure_server(
+    check_credentials = vapp_login_limited_checker(
+      checker,
+      limiter,
+      vapp_login_client(session$request),
+      vapp_login_show_wait(session)
+    ),
+    timeout = config$login$timeout_minutes %||% 15,
+    session = session
+  )
+}
+
+# Replaces the provider's "incorrect" message with the wait; runs on flush,
+# after the provider queued its own message.
+vapp_login_show_wait <- function(session) {
+  function(seconds) {
+    session$onFlush(
+      function() {
+        shiny::removeUI("#auth-msg_auth", session = session)
+        shiny::insertUI(
+          "#auth-result_auth",
+          ui = shiny::tags$div(
+            id = "auth-msg_auth",
+            class = "alert alert-danger",
+            vapp_login_wait_text(seconds)
+          ),
+          session = session
+        )
+      },
+      once = TRUE
+    )
+  }
 }
