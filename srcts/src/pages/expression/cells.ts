@@ -14,7 +14,7 @@ import { SUPERSEDED } from "@cnx/interact";
 import type { Box } from "@cnx/interact";
 import { FLAG_HIDDEN, FLAG_SELECTED } from "@cnx/render";
 import type { Renderer } from "@cnx/render";
-import { clearSelection, countSelected, initialState, removeFilter, selectedRows, setFilter, setSelection } from "@cnx/state";
+import { clearSelection, countSelected, initialState, removeFilter, selectedRows, setAppearance, setFilter, setSelection } from "@cnx/state";
 import type { Camera, Filter, Selection, ViewState } from "@cnx/state";
 import { CellCard } from "../projection/card";
 import { ColumnReader } from "../projection/columnreader";
@@ -161,7 +161,8 @@ export class CellTools {
   /** The mask of the filters, told to the renderer (hidden and selected points) and the picker (what cannot be picked); the selection is cut down to what is drawn. */
   apply(what: "mask" | "selection" = "mask"): void {
     const s = this.state.value;
-    this.mask = s.filters.length === 0 ? null : computeMask(this.n, {}, s.filters, { pct: 100 }, this.columns(), this.src.rank);
+    const pct = s.appearance.pct;
+    this.mask = s.filters.length === 0 && pct === 100 ? null : computeMask(this.n, {}, s.filters, { pct }, this.columns(), this.src.rank);
     this.shown.value = this.mask === null ? this.n : countShown(this.mask);
     const at = this.src.space();
     if (at !== null) {
@@ -287,8 +288,14 @@ export class CellTools {
     return {
       hidden: {},
       active: s.filters.map((f) => (f.kind === "categorical" ? { kind: "categorical" as const, column: f.column, levels: f.levels.map((l) => this.groups.get(f.column)?.levels[l] ?? String(l)) } : { ...f })),
-      pct: 100,
+      pct: this.state.value.appearance.pct,
     };
+  }
+
+  /** The share of the cells that are drawn, in percent (Settings, Data): a share of the cells, the same ones every time. */
+  setPct(pct: number): void {
+    this.state.value = setAppearance(this.state.value, { pct });
+    this.apply("mask");
   }
 
   /** The rows that are drawn, ascending. */
