@@ -21,7 +21,8 @@ vapp_login_brand <- function(config) {
   list(
     head = shiny::tagList(
       shiny::tags$title(paste("Sign in |", config$name)),
-      shiny::includeCSS(vapp_login_asset("login.css"))
+      shiny::includeCSS(vapp_login_asset("login.css")),
+      shiny::includeScript(vapp_login_asset("login.js"))
     ),
     top = shiny::tags$div(
       class = "cnx-login-brand",
@@ -61,6 +62,18 @@ vapp_login_present <- function(ui) {
     name = "password",
     autocomplete = "current-password"
   )
+  # the button's busy words and the line a screen reader hears while it waits
+  query$find("#auth-go_auth")$append(shiny::tags$span(
+    class = "cnx-login-busy-label",
+    `aria-hidden` = "true",
+    "Signing in\u2026"
+  ))
+  query$find("#auth-container-btn-ok")$append(shiny::tags$span(
+    id = "cnx-login-status",
+    class = "sr-only",
+    role = "status",
+    `aria-live` = "polite"
+  ))
   query$find("#auth-result_auth")$addAttrs(
     `aria-live` = "polite",
     `aria-atomic` = "true"
