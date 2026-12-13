@@ -64,6 +64,7 @@ Suggests:
   callr,
   chromote,
   codetools,
+  curl,
   DelayedArray,
   digest (>= 0.6.39),
   future.apply (>= 1.1.0),

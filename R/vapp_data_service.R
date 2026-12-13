@@ -102,14 +102,23 @@ vapp_web_server <- function() {
 vapp_data_service <- function(
   config,
   registry,
-  derived_dir = vapp_derived_dir()
+  derived_dir = vapp_derived_dir(),
+  tiles = NULL
 ) {
   login <- !identical(config$login, FALSE)
   headers <- vapp_static_headers(login)
+  fingerprints <- unique(vapply(
+    registry$entries,
+    function(d) d$fingerprint,
+    ""
+  ))
 
   start_app <- function() {
     if (login) {
       return(invisible(NULL))
+    }
+    if (!is.null(tiles)) {
+      tiles$allow(VAPP_DATA_PREFIX, fingerprints)
     }
     paths <- vapp_static_paths(registry, VAPP_DATA_PREFIX, headers, derived_dir)
     # The web server exists from the next turn of the event loop (S-12); this
@@ -138,6 +147,21 @@ vapp_data_service <- function(
       session$onSessionEnded(function() {
         server$removeStaticPath(names(paths))
       })
+      # the tiles answer under this prefix until the session ends
+      if (!is.null(tiles)) {
+        tiles$allow(prefix, fingerprints)
+        session$onSessionEnded(function() tiles$forget(prefix))
+      }
+    }
+    # what a picture on the web needs is read while the page starts (the Viewer
+    # does not tell R which data set is shown, so this is the first one)
+    if (!is.null(tiles)) {
+      tiles$preread(
+        registry$entries[[match(
+          config$initial_dataset,
+          registry$ids
+        )]]$fingerprint
+      )
     }
     session$sendCustomMessage(
       "cnx_datasets",
@@ -150,6 +174,9 @@ vapp_data_service <- function(
   # session only, under its prefix, and replaces the menu.
   add_upload <- function(session, prefix, entry) {
     paths <- vapp_entry_paths(list(entry), prefix, headers, derived_dir)
+    if (!is.null(tiles)) {
+      tiles$allow(prefix, entry$fingerprint)
+    }
     server <- vapp_web_server()
     server$setStaticPath(.list = paths)
     if (login) {

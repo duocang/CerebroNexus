@@ -41,7 +41,9 @@ vapp_config_from_paths <- function(
   name = "CerebroNexus",
   initial_page = "projection",
   host = "127.0.0.1",
-  port = NULL
+  port = NULL,
+  remote_image_hosts = NULL,
+  linked_image_dirs = NULL
 ) {
   if (!is.character(paths) || length(paths) == 0L || anyNA(paths)) {
     vapp_bad_config("give the path of at least one .cnx folder")
@@ -69,7 +71,9 @@ vapp_config_from_paths <- function(
     port = port,
     upload_ui = FALSE,
     max_upload_mb = NULL,
-    login = FALSE
+    login = FALSE,
+    remote_image_hosts = remote_image_hosts,
+    linked_image_dirs = linked_image_dirs
   )
   list(config = vapp_check_config(config, getwd()), root = getwd())
 }
@@ -266,5 +270,34 @@ vapp_check_config <- function(config, root) {
   }
   config[["datasets"]] <- datasets
   config[["root"]] <- root
+  # the hosts of config.json, or else the option the old versions had
+  given_hosts <- config[["remote_image_hosts"]]
+  if (length(given_hosts) == 0L) {
+    given_hosts <- getOption("cerebro.remote_image_hosts")
+  }
+  config[["remote_image_hosts"]] <- tryCatch(
+    img_check_hosts(given_hosts),
+    img_bad_hosts = function(e) {
+      vapp_bad_config("config.json: ", conditionMessage(e))
+    }
+  )
+  config[["linked_image_dirs"]] <- vapp_check_linked_dirs(
+    config[["linked_image_dirs"]],
+    root
+  )
   config
+}
+
+# The folders pictures may be linked from (`linked_image_dirs`): texts, absolute
+# or relative to the app folder, made absolute; none by default.
+vapp_check_linked_dirs <- function(dirs, root) {
+  if (is.null(dirs) || length(dirs) == 0L) {
+    return(character())
+  }
+  dirs <- unlist(dirs, use.names = FALSE)
+  if (!is.character(dirs) || anyNA(dirs) || any(!nzchar(dirs))) {
+    vapp_bad_config("config.json: `linked_image_dirs` is not a list of folders")
+  }
+  made <- ifelse(vapp_is_absolute(dirs), dirs, file.path(root, dirs))
+  normalizePath(made, winslash = "/", mustWork = FALSE)
 }
