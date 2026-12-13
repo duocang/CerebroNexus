@@ -46,7 +46,7 @@ async function open(fields: Record<string, unknown> = {}): Promise<FakeBuilderPo
   const port = new FakeBuilderPort();
   running.push(startBuilder({ doc: document, boot: { name: "Builder" }, port }));
   port.connect();
-  port.receive("bld_state", statePayload({ names: ["PBMC"], datasets: [head], fields: { d01: fields } }));
+  port.receive("bld_state", statePayload({ names: ["PBMC"], datasets: [head], recipe: { d01: fields } }));
   await flush();
   return port;
 }
@@ -155,7 +155,7 @@ describe("the panel", () => {
     await enter(size);
     const sent = port.of("bld_edit").at(-1);
     expect(sent).toMatchObject({ value: 99 });
-    port.receive("bld_state", { ...statePayload({ names: ["PBMC"], datasets: [head], fields: { d01: { appearance: { point_size: 6 } } }, reply: { rid: sent?.rid, ok: false, error: "point_size must be at most 20" } }) });
+    port.receive("bld_state", { ...statePayload({ names: ["PBMC"], datasets: [head], recipe: { d01: { appearance: { point_size: 6 } } }, reply: { rid: sent?.rid, ok: false, error: "point_size must be at most 20" } }) });
     await flush();
     expect(q<HTMLInputElement>('[data-field="appearance.point_size"]').value).toBe("6");
     expect(q(".bld-notice").textContent).toContain("at most 20");

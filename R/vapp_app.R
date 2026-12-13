@@ -187,12 +187,13 @@ vapp_app_object <- function(config) {
   web <- vapp_web_dir()
   registry <- vapp_registry(config)
   derived_dir <- vapp_derived_dir()
-  service <- vapp_data_service(config, registry, derived_dir)
+  tiles <- vapp_tile_service(config, registry)
+  service <- vapp_data_service(config, registry, derived_dir, tiles)
   derive <- vapp_derive_service(registry, derived_dir)
   ui <- vapp_ui(config, service)
   # one store of grants for the pages and the sessions of this app
   grants <- vapp_login_grants()
-  shiny::shinyApp(
+  app <- shiny::shinyApp(
     ui = if (service$login) vapp_login_ui(ui, config, grants) else ui,
     server = vapp_server(
       config,
@@ -206,15 +207,19 @@ vapp_app_object <- function(config) {
       shiny::onStop(function() shiny::removeResourcePath("cnx-web"))
       # the worker processes of the long computations (ST-16) end with the app
       shiny::onStop(vapp_task_stop)
+      shiny::onStop(vapp_tile_stop)
       # the upload limit lasts as long as the app (SHL-006)
       previous <- options(
         shiny.maxRequestSize = vapp_upload_limit_mb(config) * 1024^2
       )
       shiny::onStop(function() options(previous))
+      tiles$prepare()
       service$start_app()
     },
     options = list(host = config$host, port = config$port)
   )
+  # the tile route answers before the page's own handler
+  vapp_tile_attach(app, tiles)
 }
 
 # The Viewer app a generated `app.R` starts (`vapp_app("config.json")`).
@@ -230,9 +235,19 @@ vapp_launch <- function(
   initial_page = "projection",
   host = "127.0.0.1",
   port = NULL,
-  launch.browser = interactive()
+  launch.browser = interactive(),
+  remote_image_hosts = NULL,
+  linked_image_dirs = NULL
 ) {
-  loaded <- vapp_config_from_paths(paths, name, initial_page, host, port)
+  loaded <- vapp_config_from_paths(
+    paths,
+    name,
+    initial_page,
+    host,
+    port,
+    remote_image_hosts,
+    linked_image_dirs
+  )
   app <- vapp_app_object(loaded$config)
   shiny::runApp(
     app,

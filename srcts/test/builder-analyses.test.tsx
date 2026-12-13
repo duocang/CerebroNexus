@@ -142,7 +142,7 @@ describe("the panel", () => {
 
   it("shows a state for each analysis that is on, and how far a running one is", async () => {
     await open(
-      { fields: { d01: { analyses: { percent_mt_ribo: true, most_expressed: true, markers: { mode: "compute" }, pathways: true } } } },
+      { recipe: { d01: { analyses: { percent_mt_ribo: true, most_expressed: true, markers: { mode: "compute" }, pathways: true } } } },
       [job("analysis:percent_mt_ribo", "done"), job("analysis:most_expressed", "queued"), job("analysis:markers", "running", { progress: 0.37 })],
     );
     const state = (name: string) => q(`[data-field="analyses.${name}.state"]`).textContent ?? "";
@@ -155,14 +155,14 @@ describe("the panel", () => {
   });
 
   it("shows the analyses of the data set that is open, not the others'", async () => {
-    await open({ fields: { d02: { analyses: { most_expressed: true } } } });
+    await open({ recipe: { d02: { analyses: { most_expressed: true } } } });
     expect(q<HTMLInputElement>('[data-field="analyses.most_expressed"]').checked).toBe(false);
     expect(document.querySelector('[data-field="analyses.most_expressed.state"]')).toBeNull();
   });
 
   it("keeps the failure with its analysis, shows why, and asks for that step again", async () => {
     const port = await open(
-      { fields: { d01: { analyses: { most_expressed: true, markers: { mode: "compute" }, pathways: true } } }, issues: [issue({ code: "BI-A13", level: "warning", field: "analyses.pathways", message: "Enriched pathways failed: no network; the build goes on without it", fact: "failed:pathways:no network" })] },
+      { recipe: { d01: { analyses: { most_expressed: true, markers: { mode: "compute" }, pathways: true } } }, issues: [issue({ code: "BI-A13", level: "warning", field: "analyses.pathways", message: "Enriched pathways failed: no network; the build goes on without it", fact: "failed:pathways:no network" })] },
       [job("analysis:most_expressed", "done"), job("analysis:markers", "done"), job("analysis:pathways", "failed", { error: "Enrichr cannot be reached" })],
     );
     expect(row("pathways").getAttribute("data-state")).toBe("failed");
@@ -179,7 +179,7 @@ describe("the panel", () => {
   });
 
   it("offers 'try again' for a stopped analysis too, without an error text", async () => {
-    await open({ fields: { d01: { analyses: { most_expressed: true } } } }, [job("analysis:most_expressed", "cancelled")]);
+    await open({ recipe: { d01: { analyses: { most_expressed: true } } } }, [job("analysis:most_expressed", "cancelled")]);
     expect(row("most_expressed").getAttribute("data-state")).toBe("stopped");
     expect(document.querySelector('[data-field="analyses.most_expressed.error"]')).toBeNull();
     expect(document.querySelector('[data-action="retry-analysis"]')).not.toBeNull();
@@ -189,14 +189,14 @@ describe("the panel", () => {
     const port = await open();
     expect(document.querySelector('[data-field="analyses.must_succeed"]')).toBeNull();
     for (const s of running.splice(0)) s.stop();
-    const again = await open({ fields: { d01: { analyses: { most_expressed: true } } } });
+    const again = await open({ recipe: { d01: { analyses: { most_expressed: true } } } });
     const box = q<HTMLInputElement>('[data-field="analyses.must_succeed"]');
     expect(box.checked).toBe(false);
     await act(() => void box.click());
     expect(again.of("bld_edit").at(-1)).toMatchObject({ path: ["datasets", "d01", "analyses", "must_succeed"], value: true });
     expect(port.of("bld_edit")).toHaveLength(0);
     for (const s of running.splice(0)) s.stop();
-    await open({ fields: { d01: { analyses: { most_expressed: true, must_succeed: true } } } });
+    await open({ recipe: { d01: { analyses: { most_expressed: true, must_succeed: true } } } });
     expect(q<HTMLInputElement>('[data-field="analyses.must_succeed"]').checked).toBe(true);
   });
 
@@ -207,7 +207,7 @@ describe("the panel", () => {
   });
 
   it("cannot be used while the connection is down", async () => {
-    const port = await open({ fields: { d01: { analyses: { most_expressed: true } } } });
+    const port = await open({ recipe: { d01: { analyses: { most_expressed: true } } } });
     port.disconnect();
     await flush();
     expect(q<HTMLInputElement>('[data-field="analyses.markers"]').disabled).toBe(true);

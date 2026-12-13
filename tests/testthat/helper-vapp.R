@@ -70,6 +70,17 @@ vapp_test_serve <- function(dir, envir = parent.frame(), env = character()) {
   proc <- callr::r_bg(
     function(root, dir, port) {
       pkgload::load_all(root, quiet = TRUE)
+      # the worker processes load this source tree, too
+      options(
+        cerebro.viewer_task_init = eval(
+          bquote(function() pkgload::load_all(.(root), quiet = TRUE)),
+          globalenv()
+        )
+      )
+      workers <- Sys.getenv("CNX_TILE_WORKERS", "")
+      if (nzchar(workers)) {
+        options(cerebro.viewer_tile_workers = as.integer(workers))
+      }
       old <- setwd(dir)
       on.exit(setwd(old))
       shiny::runApp(

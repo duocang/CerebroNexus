@@ -184,7 +184,11 @@ bapp_ws_staged <- function(ws) {
         ),
         error = function(e) NULL
       )
-      hit <- list(sig = sig, value = value)
+      hit <- list(
+        sig = sig,
+        value = value,
+        detected = bapp_detected_of(value$features)
+      )
       ws$facts[[id]] <- hit
     }
     out[[id]] <- c(out[[id]], hit$value)
@@ -198,8 +202,11 @@ bapp_ws_staged <- function(ws) {
 #' the values (spec 6.11): the names and types of the metadata columns and the
 #' names and sizes of the projections. What was read from the cache is kept
 #' until the key changes. `NULL` for a data set whose `probe` is not done.
-#' @return A list by data set id: `list(columns, reductions)`, `columns` a list
-#'   of `list(name, type)`, `reductions` a list of `list(name, dims)`.
+#' @return A list by data set id: `list(columns, reductions, assays)`,
+#'   `columns` a list of `list(name, type)`, `reductions` a list of
+#'   `list(name, dims)`, `assays` a list of `list(name, layers)`. A data set
+#'   whose expression matrix is written (its feature names are known) also has
+#'   `detected`, what the gene names say (`bapp_detected_of()`).
 #' @noRd
 bapp_ws_heads <- function(ws) {
   if (!is.null(ws$given_heads)) {
@@ -228,10 +235,54 @@ bapp_ws_heads <- function(ws) {
       ws$heads[[key]] <- hit %||% list()
     }
     if (length(hit)) {
-      out[[nodes$dataset[[i]]]] <- hit
+      id <- nodes$dataset[[i]]
+      hit$detected <- ws$facts[[id]]$detected
+      out[[id]] <- hit
     }
   }
   out
+}
+
+#' What the gene names say of the species and of how genes are named
+#'
+#' From the feature names of the written expression matrix, by the rules of the
+#' defaults (`eng_guess_organism()`, `eng_guess_nomenclature()`). `organism` is
+#' `NULL` when the names do not tell human from mouse. `NULL` altogether while
+#' there are no feature names, so the page can tell "not looked at yet" from
+#' "looked at, nothing found".
+#' @return `NULL`, or `list(organism, nomenclature)`.
+#' @noRd
+bapp_detected_of <- function(features) {
+  if (is.null(features)) {
+    return(NULL)
+  }
+  organism <- eng_guess_organism(features)
+  list(
+    organism = if (organism %in% ENG_ORGANISMS) organism,
+    nomenclature = eng_guess_nomenclature(features)
+  )
+}
+
+# The assays of a probe's `layers`, each with the layers that can be chosen:
+# `data`, `counts` and `scale.data` first, the rest as the file has them
+# (BI-E02), and the layer the expression step reads when the recipe names
+# none (`eng_default_layer()`, the one rule for it). An assay with no layer
+# that covers every cell is not listed.
+bapp_assays_of <- function(layers) {
+  if (is.null(layers)) {
+    return(NULL)
+  }
+  first <- c("data", "counts", "scale.data")
+  out <- lapply(names(layers$assays), function(name) {
+    entry <- layers$assays[[name]]
+    have <- as.character(unlist(entry$logical %||% entry$layers))
+    list(
+      name = name,
+      layers = as.list(c(intersect(first, have), setdiff(have, first))),
+      default_layer = if (length(have)) eng_default_layer(entry)
+    )
+  })
+  Filter(function(a) length(a$layers) > 0L, out)
 }
 
 # The columns and projections of a `probe.json`.
@@ -246,7 +297,8 @@ bapp_head_of <- function(file) {
     }),
     reductions = named(info$embeddings, "dims", function(name, dims) {
       list(name = name, dims = as.integer(dims)[[1L]])
-    })
+    }),
+    assays = bapp_assays_of(info$layers)
   )
 }
 

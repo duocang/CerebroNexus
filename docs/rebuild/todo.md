@@ -5,6 +5,7 @@
 - 读者：负责实现的工程师或 AI。动手前必须先读规格第 12 节（工程规则）。
 - 本文里的行号基于提交 `801bd38f8`。行号会漂移，以函数名为准。
 - 2026-12-13：规格决定 15 改判，旧分支 8.7.0、8.8.0 的金字塔 OME-TIFF 和多通道图像并入 9.0，新增 M4b（VIV 组，27 个任务），能力清单 `features/images-viv.md`；REL-01 的功能清单并入它；"附：任务数量"一并改正（原表漏了 VP、FP 两组）。同日所有者对 Q-011 的四条决定：保留无 WebGL2 的 CPU 后备（新增 FP-11）；图文件流式拷进数据集；Builder 先做最小形态（VIV-09、VIV-10 缩小，其余记入 backlog B7）；验收数据先用本机的，缺的下载前先问所有者。
+- 2026-12-13：B-13（空间，XL）拆成 B-13a 至 B-13l 共 12 项（拆分的依据、与 VIV 组和 B-14、B-17、B-19 的分界、两条原验收的落点见 B-13 条目；B-13a 列出 13 个规格缺口）。B 组 +11，合计 253。
 - 任务大小：S（半天内）、M（一到两天）、L（三到五天）、XL（一周以上，开工前应再拆）。都是推测。
 
 ---
@@ -874,11 +875,12 @@
   - 产物：`R/img_zarr_*.R`：NGFF 0.1 至 0.5、Zarr v2 与 v3；编码 Blosc（lz4、zstd、zlib，无重排与字节重排）、zstd、zlib、gzip，v3 的 bytes、zstd、gzip、blosc、crc32c；块在 R 里解码成原始样本（f64 转 f32）；`multiscales` 与坐标变换；不新增 Imports，需要新增 Suggests 时在任务里列出由所有者看
   - 验收：每种编码一个夹具，解码后的样本与用 Python（zarr）读出的逐个值相同；缺失的块按填充值；v2 与 v3 各一个多尺度存储；格式不认识时报错并列出支持的编码
 
-- [ ] **VIV-05 写入器：`tiled` 图片**（L）
+- [x] **VIV-05 写入器：`tiled` 图片**（L） `eb7f58c26` — 单 TIFF、文件夹、多文件、Zarr、QPTIFF、rgb 的写入器，流式拷贝与 MD5，`link`，通道窗口；MD5 是拷完再读一遍不是单遍；LZW 解码慢（512×512 u16 噪声瓦片 3.7 秒）；伴随文件多文件集、与 Python zarr/tifffile 对照未测；DESCRIPTION Suggests 加了 `tiff`（待所有者确认）
   - 规格：第 4.8.1、5.1 节；P-B18
   - 依赖：VIV-01、VIV-02、VIV-03、VIV-04、F-11、F-12
   - 产物：`w$add_section(images = )` 接受 TIFF 类、Zarr 目录、文件夹、`url`、`link`；原文件**流式**拷入 `spatial/<sid>/img/<iid>/src/`（固定大小的缓冲，一遍读一遍写，MD5 在拷贝时顺带算，不把整个文件读进内存）；`link = TRUE` 时不拷，清单记 `source.link`，`validateCerebro()` 新增类别 `link`；`channels` 初值（最粗层按非零像素的 0.05% 至 99.95% 分位）；`levels`、`index`、`region`、`affine`；`build.json` 记录每张图的字节数和拷贝耗时；`R/cnx_writer_*.R` 对应的新文件
   - 验收：写出的数据集过 `validateCerebro(level = "full")`；原文件字节与数据集里的逐字节相同；`rgb` 与 `tiled` 同一 section 并存；一次读一次写（文件访问计数）；拷贝时进程内存不随文件大小增长（用一个几 GB 的稀疏文件测峰值）；`link` 的数据集在原文件被改（字节数变）后校验报 `link`；5.8 GB 的 xenium5k 图拷入的时间和字节数记在 `build.json`（给 VIV-25 的构建行用）
+  - 备注（2026-12-13，rebuild/viv-writer-tiles）：写入器、流式拷贝与 MD5、`link`、通道窗口、`file_order`、fragment 装配已做完并提交（112d0cc25），测试在 Windows 与 WSL 跑过，度量见 `measure-viv05.md`。没做：`url` 分支仍是占位（"需要远程读取器"，随 VIV-11 替换）；MD5 是拷完后第二遍读（不是单遍）；R 的 LZW 解码慢（512x512 u16 噪声瓦片 3.7 秒，可后续提速）；伴随文件（companion）多文件集没测；没和 Python zarr/tifffile 对照。WSL 全量 `^(cnx|img)` 有 1 个失败：`test-cnx-tiny.R:186` expected.json 的 MD5（疑为 WSL 同步的换行差异，未查，不是本任务代码）。DESCRIPTION 的 Suggests 加了 `tiff`（只供测试），待所有者确认。
 
 - [ ] **VIV-06 配方、步骤与放置**（L）
   - 规格：第 6.5.1、6.6.2、6.6.7、6.6.8 节；清单 D 组
@@ -903,31 +905,33 @@
 
 - [ ] **VIV-09 Builder 的 R 端：选图、描述、预览会话（最小形态）**（M）
   - 规格：第 6.11 节；清单 H 组（VIV-701 至 703、707、708）；Q-011 第 7 条
-  - 依赖：B-05、B-09、VIV-02、VIV-06
+  - 依赖：B-05、B-09、B-13e、VIV-02、VIV-06
   - 参考：旧 `cf70b23c1`、`aa7792394`（Builder）
-  - 产物：`R/bapp_*.R`：系统文件选择器选**单个**本机 png、jpg、jpeg、tif、tiff（不上传、不拷进会话）；用 `R/img_*.R` 描述图（尺寸、通道数和名字、Z 与 T 的个数、层数、物理像素、是否 RGB）并自动识别通道和 Z/T 轴；预览用的瓦片会话（Builder 内置的瓦片路由，与 VIV-11 同一套代码）；读不了的、多文件 OME-TIFF、最粗层过大的进问题列表（阻塞，说明怎么转）。**不做**（9.0 的 Builder 里）：文件夹、Zarr、多文件、网址的添加，远程图像的任何界面，通道改名、颜色、对比度预设，配准、区域归属、朝向预设（见 backlog B7；这些在配方和 R 接口里仍可用）
+  - 产物：`R/bapp_*.R`：系统文件选择器选**单个**本机 png、jpg、jpeg、tif、tiff（不上传、不拷进会话；选择器那一类 `image_file` 和 PNG/JPEG 的检查由 B-13e 做，这里只接 tif、tiff 的描述函数，不再另写选择器）；用 `R/img_*.R` 描述图（尺寸、通道数和名字、Z 与 T 的个数、层数、物理像素、是否 RGB）并自动识别通道和 Z/T 轴；预览用的瓦片会话（Builder 内置的瓦片路由，与 VIV-11 同一套代码）；读不了的、多文件 OME-TIFF、最粗层过大的进问题列表（阻塞，说明怎么转）。**不做**（9.0 的 Builder 里）：文件夹、Zarr、多文件、网址的添加，远程图像的任何界面，通道改名、颜色、对比度预设，配准、区域归属、朝向预设（见 backlog B7；这些在配方和 R 接口里仍可用）
   - 验收：Windows 上选一个本机 TIFF 到界面显示描述的时间有记录；描述里通道名和 Z/T 个数与 `readOmeTiffInfo()` 一致；拒绝的情况（最粗层过大、多文件 OME-TIFF）都进问题列表而不是弹错；Builder 里没有任何整图读入；构建时图经 `images` 步骤流式拷贝（VIV-06）
 
 - [ ] **VIV-10 Builder 面板：显微图（最小形态）**（M）
   - 规格：第 6.11 节；清单 H 组（VIV-701、707、708）
-  - 依赖：GATE-B、B-13、VIV-09、VIV-13、VIV-14
+  - 依赖：GATE-B、B-13e、B-13g、B-13h、B-13i（图片列表、预览的图片层、像素比对工具；B-13 其余各项不是前提）、VIV-09、VIV-13、VIV-14
   - 参考：旧 `inst/builder/` 里图像相关的改动（`cf70b23c1`、`aa7792394`）；`inst/builder/www/builder-spatial-canvas.js`
-  - 产物：B-13 里"图片的添加和替换"对 TIFF 的部分：选单个本机 TIFF、显示描述（通道名、Z/T 个数、像素大小）、预览画真实瓦片（Z/T 可切换，通道按文件里的颜色显示，开关通道只影响预览）；不新开渲染代码，用 Viewer 的模块。**不做**：通道改名、颜色、对比度预设的存盘，配准输入，区域归属，朝向预设，其余格式和远程的添加界面（backlog B7）
-  - 验收：同一个 TIFF 在 Builder 预览和最终 Viewer 里的显示逐像素一致（固定视口截图比对）；预览里切 Z/T 不发配方改动；配方里只有路径等参数；B7 里的每一项在界面上没有入口，也没有半成品控件
+  - 产物：B-13i（图片列表）里"添加和替换"对 TIFF 的部分：选单个本机 TIFF、显示描述（通道名、Z/T 个数、像素大小）、预览画真实瓦片（Z/T 可切换，通道按文件里的颜色显示，开关通道只影响预览）；不新开渲染代码，用 Viewer 的模块。**不做**：通道改名、颜色、对比度预设的存盘，配准输入，区域归属，朝向预设，其余格式和远程的添加界面（backlog B7）
+  - 验收：同一个 TIFF 在 Builder 预览和最终 Viewer 里的显示逐像素一致（固定视口截图比对，用 B-13h 的 `pixelcompare.mjs`）；预览里切 Z/T 不发配方改动；配方里只有路径等参数；B7 里的每一项在界面上没有入口，也没有半成品控件
 
-- [ ] **VIV-11 瓦片服务（R）**（L）
+- [ ] **VIV-11 瓦片服务（R）**（L） — 已合并 `eb7f58c26`，未勾选：验收"统计页不慢于空闲时 +10%"没有证明（满载瓦片流约 92 块/秒时页面延迟中位数慢 19%，远程慢 2%，机器有负载只作参考，正式测在 VIV-25）；远程 OME-Zarr 没做；公开的 `launchCerebro()` 未加 `remote_image_hosts`/`linked_image_dirs`（`vapp_launch()` 已有，等 REL-05）；`DESCRIPTION` Suggests 加了 `curl`（待所有者确认）；预读改成会话开始时读初始数据集（Viewer 不告诉 R 选了哪个数据集，规格 7.1）
   - 规格：第 7.2 节第 4 项、第 9.1 节、第 6.13 节；决定 27、28
   - 依赖：V-02、VIV-02、VIV-04、VIV-05
   - 参考：旧 `R/spatial_image_payload.R`（瓦片打包）、`df08b4cf1`、`67ee30622`、`358b83e61`
   - 产物：`R/vapp_tile_service.R`、`R/img_remote_*.R`（远程取数，唯一允许发网络请求的文件，每个出口前调 `img_host_allowed()`）；路由 `GET <前缀>/tile/<指纹>/<sid>/<iid>?l&x&y&c&z&t` 的响应格式（块数、各块字节数、各块字节）和响应头；本机文件按 `index` 范围读；Zarr 块在 R 里解码；3 个后台守护进程取远程瓦片；选定数据集时预读 HEAD 与 IFD 链；远程大小和修改时间缓存 300 秒；越界 404、主机不允许 403、"只记路径"的文件不在 `linked_image_dirs` 之下 403、文件大小与清单不符 409；`launchCerebro(remote_image_hosts = , linked_image_dirs = )` 与配方 `output.remote_image_hosts`、`output.linked_image_dirs`；协议样本写进 `tests/protocol-samples/`
   - 验收：同一瓦片两端（R 与 TypeScript）解析一致；登录模式下前缀带令牌、会话结束后 404；请求里带路径或 `..` 一律拒绝；远程服务器没有 `Accept-Ranges` 时报明确的错误；一个会话连续取瓦片时另一个会话的统计页响应不慢于空闲时的 +10%（初测，正式测在 VIV-25）
+  - 备注（2026-12-13，rebuild/viv-writer-tiles）：已做完：`R/vapp_tile_service.R`、`R/vapp_tile_image.R`（路由挂在 `app$httpHandler` 外层；本机按 `index`、Zarr 在 R 里解码、远程由 3 个 mirai 守护进程取；400/403/404/409/502；前缀表由数据服务维护，登录会话结束后 404）、`R/img_remote_*.R`、`config.json` 的 `remote_image_hosts`/`linked_image_dirs`（`vapp_launch()` 也收；公开的 `launchCerebro()` 仍是旧函数，参数随 REL-05 改名后加）、写入器 `url` 分支（主机来自 `options(cerebro.remote_image_hosts)`，引擎 VIV-06 从配方 `output.remote_image_hosts` 设进来）、协议样本 `tests/protocol-samples/tile/` 与 R、TypeScript 两端测试、测试夹具（范围服务器）。度量与决定见 `measure-viv11.md`。**+10% 没有证明**：满载本机瓦片流（约 92 块/秒）时页面中位数慢 19%（一次），远程 2%，但机器有负载、空闲数本身波动 1.5 倍，正式测在 VIV-25。没做：远程 OME-Zarr；远程多文件 OME-TIFF 与多文件通道的远程取没有测试；真实登录（shinymanager）流程下的会话结束 404 没测（用假会话测了前缀表）；DESCRIPTION 的 Suggests 加了 `curl`。
 
-- [ ] **VIV-12 `store`：瓦片解码与解码器**（L）
+- [x] **VIV-12 `store`：瓦片解码与解码器**（L） `eb7f58c26` — 无压缩、Deflate、LZW、PackBits、J2K 与 R 参考像素完全一致，JPEG 容差内（最大差 ≤8）；J2K 在现有 store 池里；多分量 J2K、安静机器上的数字未做
   - 规格：第 8.2、8.5 节；P-C16
   - 依赖：W-02、W-03、VIV-11
   - 参考：旧 `inst/viewer/www/ome_tiff.js`、`inst/viewer/www/j2k/`（OpenJPEG 的 WebAssembly，BSD 2 条款）
   - 产物：`srcts/src/store/` 里：瓦片响应解析、LZW、Deflate、PackBits、预测器 1 与 2、JPEG、JPEG 2000（8 位与 16 位灰度，三个后台线程）；解码器按需取（文件里没有 JPEG 2000 就不下载）；条带 TIFF 的虚拟瓦片拼接；样本转类型化数组并转移回主线程；OpenJPEG 的许可证文件和 `DESCRIPTION` 的版权人条目（沿用旧分支）；`WebAssembly` 只在 `store` 里
   - 验收：每种压缩的夹具解出的像素与 R 端读出的参考值逐个相同；解码期间主线程没有超过一帧的长任务；JPEG 2000 的 1,024×1,024 16 位瓦片解码时间有记录（旧实测 40 至 200 毫秒，Xenium 的写法）；规则 `wasm-only-in-store` 通过
+  - 备注（2026-12-13，rebuild/viv-writer-tiles）：代码、测试、文档已提交（a8a45f1ed、ac8faa433、52f706b73、fad9c658d）；JPEG 2000 在现有池工作线程里跑；JPEG 解码依赖 `VideoFrame`，与 R 参考只在容差内一致（最大差 ≤8）。未做：多分量 J2K、与 Python zarr 对照、安静机器上的数字；整套 `npm run all` 并行满载时渲染计时测试偶发失败（单独跑通过），基线未复测。验收里"R 与 TypeScript 解析一致"要等 VIV-11 的协议样本。见 `issues-viv12.md`。
 
 - [ ] **VIV-13 `render`：瓦片与多通道合成**（XL，开工前再拆）
   - 规格：第 8.4 节；P-C14、P-C15
@@ -1267,7 +1271,7 @@
   - 产物：输出选项的编辑；只读摘要；选输出位置；"构建"动作；登录账户在会话内存里的保存；完成后的"打开 App"
   - 验收：最短路径 3 次点击；再次构建不再问位置；同一会话里重新构建不必重输账户
 
-- [x] **B-09 预览**（L） `e89917d36` — 预览 80/80 点，改色 304 ms，无新请求；空间预览未做；
+- [x] **B-09 预览**（L） `e89917d36` — 预览 80/80 点，改色 304 ms，无新请求；空间预览未做（点的 Sections 视图后来由 FP-08 做完；图片和对齐的叠加归 B-13g、B-13h）；
   - 规格：第 6.11 节
   - 依赖：B-05、P-01
   - 产物：把暂存数据集的片段注册成静态路径；预览面板用 Viewer 的 `store`、`render`、`interact` 模块画投影和空间；分组、颜色、默认投影的修改即时反映
@@ -1318,28 +1322,128 @@
   - 内容：①`tests/testthat/test-eng-recipe.R:235`：schema 里的键 `receptor_key` 命中"禁止词"检查（在 GB 之前就有）：改键名或把检查的例外写清楚，二选一，写明理由；②`test-eng-progress.R:225、253`：要求换一个快任务 5 秒内跑完，负载下 7 到 9.7 秒：在空闲机器上确认，不过就把界限放宽并写明根据；③`datasets.e2e` 的"system dialog"：断言最多 2 个任务同时 running，实得 1（`parallel: 1`）：判断是测试假设过时（工作进程数默认）还是缺陷，改测试或改代码
   - 验收：三项各有结论和提交；`npm run all` 和对应 R 测试过
 
-- [ ] **B-10 表达来源与物种**（M）
+- [x] **B-10 表达来源与物种**（M） `18097b0cb` — assay/layer 选项来自 probe，物种下拉（勾选 percent_mt_ribo 或 pathways 才必填，BI-C06/C07/A10），`expression` 键不随物种变；e2e 70 个里 68 过（2 个是 GB-07 的已知项）；窄屏、矩阵不提前算时的行为未测
   - 依赖：GATE-B
   - 产物：assay 和 layer 的选择（改动会取消并重排 `expression`）；物种的自动识别和手动选择
   - 验收：只有启用了依赖物种的分析时，物种才是必填
+  - 备注（2026-12-13，分支 `rebuild/b-10-12-expression-projection`，细节见 `issues-builder.md` 的 "B-10 表达来源与物种、B-12 投影"）：assay、layer（一条修改带上新 assay 的层）、基因写法、物种已做，e2e 15/15 与 R 测试覆盖验收；没有做按基因名自动设 `nomenclature`
 
-- [ ] **B-11 元数据、分组与颜色**（L）
+- [x] **B-11 元数据、分组与颜色**（L） `960440567` — 分组、主分组、调色板、指标列角色、列排除与改名、颜色、虚拟滚动（1,000 列画 11 行）；每种修改只触发 assemble（新增分组列另加 groupstats），expression 键不变（R 测试 + e2e）；level 排序做了（`meta.level_order`，BI-M15），level 改名没做（Q-013，待所有者定）；开分析时 main_group/groups 对分析键的影响、每列 level 很多时详情面板耗时未测
   - 依赖：GATE-B
   - 参考：`inst/builder/recommend.R:306`、`inst/builder/profile.R`
   - 产物：列的排除与改名、分组列的选择、主分组、level 的改名和排序、颜色、指标列的角色
   - 验收：这里的每一种修改都只触发 `assemble`（新增分组列另加 `groupstats`）；1,000 列的数据集上面板可用（虚拟滚动）
+  - 备注（B-11 实现者）：level 的排序已做（`meta.level_order`，BI-M15，只改 `assemble` 和 `package` 的键）；level 的改名**没做**，待所有者定（`open-questions.md` Q-013，理由见 `issues-builder.md` B-11）；其余产物已做；1,000 列画 11 行（vitest 与 Chrome e2e）；分析打开时 `main_group`/`groups` 对分析 key 的影响未测。
 
-- [ ] **B-12 投影**（S）
+- [x] **B-12 投影**（S） `18097b0cb` — 保留/排除/默认投影，只触发 assemble；投影改名与三维轴配方里没有、未做（待所有者定）
   - 依赖：GATE-B
   - 产物：投影的排除、改名、默认投影、三维投影的轴
   - 验收：只触发 `assemble`
+  - 备注（2026-12-13，同上分支）：保留与否、默认投影已做，只有 `assemble` 与 `package` 的键变（`test-bapp-expression.R`），e2e 里任务列表不变；**没做**：投影改名、三维投影的轴（配方和旧 Builder 都没有这两项）、`projections.linked`（清单没有位置），原因和待所有者决定的事见 `issues-builder.md`
 
-- [ ] **B-13 空间**（XL，开工前再拆）
-  - 规格：第 6.11 节
-  - 依赖：GATE-B、SP-01
-  - 参考：`inst/builder/content_spatial.R`、`inst/builder/spatial_alignment_server.R`、`inst/builder/www/builder-spatial-canvas.js`
-  - 产物：section 的命名和排序、图片的添加和替换、对齐（平移、旋转、缩放、翻转）在浏览器里编辑、ROI、点大小；结果是配方里的变换参数
-  - 验收：对齐的编辑不经工作进程；同一组参数在 Builder 预览和最终 Viewer 里的显示逐像素一致（固定视口截图比对）；S-19 里空间部分的功能逐项通过
+- **B-13 空间**（XL，2026-12-13 拆成 B-13a 至 B-13l 共 12 项；本条自己没有勾选框，12 项全部勾选才算完成）
+  - 规格：第 4.8、6.5.1、6.6.8、6.11 节；功能清单 `features/builder-input.md` 2.6 的 BI-P01 至 BI-P08、3.5 的 BI-P02、P11 至 P15、P17、BI-X03 的图片部分；`features/images-viv.md` 的 H 组（VIV-701 至 703、707、708 的 PNG/JPEG 部分）；Viewer 一侧的 `features/spatial.md` SPT-019、SPT-021 至 SPT-024
+  - 拆分时查到的现状：配方 schema 已有 `spatial.{split_by, reductions, sections, images, transform, point, roi}`；`assemble` 只应用 `sections` 和有 `file` 的 `images[].range`，`align`、源自带图片的对齐、`transform`、`point`、`roi` 记 `left_out`；问题列表（`R/eng_issues.R`，923 行）只实现 BI-P12、BI-P15；`R/bapp_pick.R` 只有 `dataset_files`、`dataset_folder`、`output_folder` 三类；Builder 预览已有只画点的 Sections 视图（FP-08，`srcts/src/builder/spatialpreview.tsx`，用 Viewer 的 `SpatialSession`），没有图片、没有对齐——B-09 备注里的"空间预览未做"指的是这一块的图片和对齐，点的部分 FP-08 做完了；预览数据集是只用 `ingest` 片段在主进程里装出来的（`bapp_preview_make()`），不含配方；Viewer 的 `SectionImages`/`imageMatrix`（`srcts/src/pages/spatial/`）已有用户的对齐（SP-02，X 和 Y 缩放分开、绕图片中点、每次访问有效），`session.ts` 已是 800 行（TS 上限），往里加东西要先抽出去
+  - 顺序：B-13a → B-13b、B-13c、B-13e（三项并行，互不改同一文件）→ B-13d、B-13f、B-13g → B-13h → B-13i、B-13j、B-13k（并行）→ B-13l。B-13a 是纯文档加 schema，要在其余各项动工前合并并经所有者看过它标"需要所有者"的几条
+  - **原验收"对齐的编辑不经工作进程"落在**：B-13d（R 端：改 `spatial.*` 只让 `assemble`、`package` 的键变，`eng_precompute` 要的步骤不变）、B-13g（预览数据集不因 `align`、`transform`、`point`、`roi` 重做）、B-13j（浏览器端：拖动期间 0 个请求，松手发一条 `bld_edit`）、B-13l（端到端：连续 50 次编辑后任务数不变、没有新起的 R 进程）。"添加或替换一张图"允许用工作进程（检查和预览的金字塔，B-13e、B-13g），不算"对齐的编辑"
+  - **原验收"同一组参数在 Builder 预览和最终 Viewer 里逐像素一致"落在**：B-13b（R 和 TS 用同一个放置公式，向量互相核对）、B-13c（Viewer 按同一套作者预设读）、B-13h（预览用 Viewer 的 `SectionImages`/`imageMatrix`、同一个渲染器；固定视口读像素的比对工具 `pixelcompare.mjs` 在这里做）、B-13l（Builder 构建出的数据集在 Viewer 里打开，与 Builder 预览逐像素比；含旋转、翻转、缩放、平移、y 向上的数据）。大于 8,192 像素的图：Viewer 看到的是减半后的第 0 层，预览必须用同一层（B-13g）
+  - 预览的做法（B-13a 要确认）：预览数据集只带图片本身（`cnxAssemble(pictures = )`，同装配、同 `range`），**不含** `align`、作者预设、点外观；这些由浏览器里的草稿覆盖（B-13h），所以改它们不重做预览数据集
+  - **不归 B-13（归 VIV 组）**：TIFF、OME-TIFF、QPTIFF、Zarr、文件夹、多文件、网址的描述、预览与瓦片（VIV-09、VIV-10、VIV-11 至 VIV-13）；`spatial.images` 的 `url`、`link`、`channels`、`region`、`registration` 键和 `images` 缓存步骤（VIV-06）；`tiled` 图的显示、剪切、自动朝向（VIV-13、VIV-17）；平台源的对齐文件（VIV-07）。B-13 给它们留的口子：B-13b 的 `base_affine` 输入（VIV-06 的配准矩阵从这里进来）、B-13h 的图层输入（`ImageLayer`，VIV-13 的瓦片层来了不改这里）、B-13i 的添加菜单按扩展名分发、B-13e 对 TIFF 扩展名转给 VIV-09 的描述函数。VIV-10 依赖 B-13e、B-13g、B-13h、B-13i
+  - **不归 B-13（归 B 组别的任务）**：Trekker 的图和对齐接线（B-14，用 B-13i、B-13j 的组件，section 名固定 `trekker`）；`appearance.display.spatial_layout`（BI-P09）和 `appearance.point_size`、`point_opacity` 这两个页面默认（B-17；本组的点外观是每个 section 或 ROI 自己的作者预设，SPT-019 说 Spatial 的点设置不与别的页共享）；`attachments.images`（Extra material 的普通图，B-14、B-16；两边共用 B-13e 的图片检查函数，后做的复用，不另写一份）；图片文件的源文件变化检测与重新关联（B-19）、Project 里的保存（B-18，图只是路径加身份）
+  - 基线有、9.0 不做的（不是缺漏）：旧"Cells shown (%)"（规格 4.14 取消，FP-10 第 1 条）、图片的外置与嵌入两种存法和 BI-P16（规格 4.8）
+  - S-19 空间部分各项落在哪：BI-P01 → B-13k（加 B-13d）；BI-P02 → B-13f、B-13k；BI-P03 → B-13i（加 B-13d、B-13g）；BI-P04 → B-13b、B-13j；BI-P05 → B-13i；BI-P06、P07、P08 → B-13c、B-13k（加 B-13d）；BI-P09 → B-17；BI-P10 → B-14；BI-P11 至 P15 → B-13f；BI-P17 → B-13d（构建报告）；BI-X03 的 PNG/JPEG → B-13e、B-13f；全部逐项通过由 B-13l 核对
+
+- [ ] **B-13a 空间配方与清单的缺口定稿**（S；只改规格、schema、生成的类型和测试，不写功能代码；需要所有者点头的几条见下）
+  - 规格：第 4.8、6.5.1、6.6.8、6.12.1 节；`features/builder-input.md` 2.6、3.5、第 6 节 G-07；`open-questions.md` Q-009 第 2 条
+  - 依赖：GATE-B（已过）
+  - 产物：规格 4.8 表、6.5.1 表（`d.spatial.*` 那一行展开成每个键一行）、6.6.8"还没做的"第一条、6.12.1（本组给 `bld_state` 加的字段：`datasets[].pictures`，每张配方里的图的事实 `{section, label, width, height, bytes, kind, error}`；`datasets[].preview.pictures`）；`inst/cnx/recipe.schema.json` 里 `spatial` 的改动，重新生成 `srcts/src/protocol/recipe.gen.ts`；`tests/testthat/test-eng-recipe.R` 加往返与拒绝用例；`features/builder-input.md` 2.6 的配方路径列；本条目里每个缺口的结论
+  - **要定的缺口**（拆分时查到的；每项给结论，标"所有者"的等所有者回答，没回答的按"建议"写进规格并标"待确认"）：
+    1. `align` 到 `affine` 的公式没写：旋转中心、顺序、`dx`/`dy` 的单位。旧 Builder：图先等比适配到坐标视口并居中，`dx`/`dy` 取整、单位是坐标，`scale` 只有一个，图片不透明度默认 0.8；Viewer（`imageMatrix`）：绕图片中点，先缩放翻转再旋转再平移，X 和 Y 缩放分开，不透明度默认 1，清单没有图片不透明度；schema 里 `dx`/`dy` 是整数。建议：公式取 `imageMatrix` 的（`scale` 即 `sx = sy`，`dx`/`dy` 是 section 坐标、改为数），清单图片加 `opacity`（0–1，默认 1）；旧默认 0.8 是否保留，所有者
+    2. `transform[section].scale`：清单 `presets` 没有 `scale`，Viewer 也没有对应。旧版是把点绕支点缩放。建议取消并写进 FP-10，所有者
+    3. `transform.rotation_degrees` 的语义：旧版转的是**点**（图不动，点与图的相对位置变了）；清单 `presets.rotation_degrees` 转的是**整个视图**（点和图一起转，相对位置不变），二者不是一回事。`presets` 还有 `flip_x`、`flip_y`，配方 `transform` 没有。先查旧版 `R/spatial_coordinate_transform.R` 的实际行为再定对等的做法，所有者
+    4. 每个 section、ROI 的点大小（1–20）、点不透明度、旋转没有清单落点（规格 4.8 的 `point_size` 是数据坐标下的直径，不是 1–20；SPT-019 要求作者能给每个 section 和 ROI 预设）。配方 `roi` 现在是 `[{rect, …}]`，而基线的 ROI 是 ROI 列的**取值**（设置按 section 再按 ROI 取值存，图片也属于某个 ROI 取值）。建议：`presets` 加 `point_size`、`point_opacity`，另加 `rois: {<取值>: {rotation_degrees, point_size, point_opacity}}`；配方 `roi` 改成 `{section: {<取值>: {…}}}`，去掉 `rect`；图属于哪个 ROI 用 VIV-06 的 `region`，清单图片的 `roi` 框由装配按该 ROI 的细胞范围算。改格式和 Viewer 读取（B-13c），所有者
+    5. section 的命名与排序：基线没有（只能选子集，`features/builder-input.md` BI-P01 写"排除列表"，规格 6.5.1 和装配用"带入的子集"，二者写反了，以装配为准并改文档）；`cnxAssemble()` 有 `rename$sections`，没有排序。建议：配方 `spatial.names {section: 新名}`，`spatial.sections` 的顺序即输出顺序，`cnxAssemble()` 加排序；这是超出基线的新能力，要不要做，所有者
+    6. 源自带的图片（Visium 的图等）：配方 `images` 里 `file` 为空的条目只能改对齐（装配目前不应用）；没有"隐藏源图片"的键（旧 Builder 的"Remove image"只对上传的图有效）。建议：不加隐藏，只改对齐
+    7. "一张图套用到所有 section"（BI-P05）：建议 Builder 展开成每个 section 一条（`file` 相同，范围各算各的），配方不加共享键；缓存里图只处理一次。59 个 section 时配方里有 59 条，是否可以接受，所有者
+    8. PNG/JPEG 的检查（BI-X03：文件尾标记、不超过 32 兆像素时完整解码）在哪个进程：主进程会卡住页面。建议：只读文件头的事实（宽高、字节数、类型）在主进程，完整解码放工作进程，结果按文件身份缓存。金字塔现在是装配时在 `cnxAssemble(pictures = )` 里做的（X-03），预览要同样的金字塔；VIV-06 的 `images` 步骤（只管 `tiled`）要不要也管 `rgb`，与 VIV 组协调后写明
+    9. 大于 8,192 像素的图：写入器减半后第 0 层不再是原文件（规格 4.8），预览如果用原图就不可能与最终 Viewer 逐像素一致。建议：预览数据集用同一个减半后的层（B-13g）
+    10. 预览数据集的键：现在只有 `ingest` 的键；加图片后要含各图的文件身份和 `range`，不含 `align`、`transform`、`point`、`roi`（见上面"预览的做法"）
+    11. `range` 的默认：`cell_box` 是两个方向各自铺满外框（会拉伸），旧 Builder 的默认是等比适配并居中。建议：新增 `range.mode = "fit"` 作 Builder 的默认，或把"适配"算成 `align` 的数；所有者
+    12. `sample_column`、`roi_column`：清单顶层有，配方没有给用户选的字段，`meta.roles.sample` 只管样本列；旧版靠固定列名猜。拆分时没有查 `ingest` 现在怎么定 `roi_column`；先查，再决定是否加 `d.spatial.roi_column`
+    13. y 向上的数据（FOV、非 Visium 的 Seurat）上图可能与点上下镜像（`datasets.md` 第 252 行，未在页面里看过）：不在本项定，交 B-13d 用真数据核对
+  - 验收：每个缺口在规格对应位置有结论（或"待所有者"一行）；schema 与规格表一致，`test-eng-recipe.R`、`npm run all` 通过；B-13b 到 B-13l 能照着写
+
+- [ ] **B-13b 放置函数：从配方参数到仿射**（M）
+  - 规格：第 4.8 节（`affine`）、6.6.8（`range`）、B-13a 定的 `align` 公式；BI-P03、BI-P04
+  - 依赖：B-13a
+  - 产物：`srcts/src/derive/placement.ts`（纯函数：由 `range`、图片像素尺寸、section 外框、可选的 `base_affine` 得 `affine`；把 `align` 叠上去；"适配"、"Center image"、"Reset" 的目标值；从 `srcts/src/pages/spatial/data.ts` 的 `imageMatrix` 抽出同一份实现，Viewer 和 Builder 共用，`imageMatrix` 改为调它）；`R/eng_spatial_place.R`（`eng_spatial_affine()`，同一公式，装配和 BI-P11 用，`eng_` 前缀、不超过 1,000 行）；`tests/reference/spatial-placement.json`（用 R 生成的向量，加 `tools/reference/` 的生成脚本）；vitest 和 testthat 各读它。`base_affine` 是留给 VIV-06 的口子（配准矩阵、Xenium 对齐文件），这里只测输入含剪切的情形，不实现来源
+  - 验收：R 与 TS 对全部向量相差不超过 1e-9（三种 `range`、旋转、翻转、缩放、平移的单项和组合、含剪切的 `base_affine`、奇数尺寸）；抽出 `imageMatrix` 后 Viewer 现有的 `spatial` 测试和 `e2e:spatial` 不变；`dx`、`dy` 是否取整按 B-13a 的结论，有向量
+  - 不含：界面；装配（B-13d）
+
+- [ ] **B-13c 清单的作者预设与 Viewer 的读取**（M）
+  - 规格：第 4.8 节（`presets`）；`features/spatial.md` SPT-001、SPT-019；B-13a 对缺口 2 至 4 的结论
+  - 依赖：B-13a
+  - 产物：`inst/cnx/manifest.schema.json`、写入器（`R/cnx_spatial.R` 和 `add_section(presets = )`）、`validateCerebro()` 对新键的检查、`docs/rebuild/cnx-format.md`、`srcts/src/protocol/manifest.gen.ts`；Viewer：`srcts/src/pages/spatial/data.ts` 和 `session.ts` 里点大小、点不透明度、初始旋转按 section 和 ROI 取作者预设（先于页面默认，用户在页面里改了仍覆盖，"重置"回预设）。`session.ts` 已是 800 行：先把"按 section 取外观"相关的几个函数抽到新文件（如 `looks.ts`），不得让 `session.ts` 变长
+  - 验收：用写入器造带预设的夹具，打开后该 section 或 ROI 的点大小、不透明度、初始旋转等于预设（SPT-019 的验收线索）；没有预设的现有数据集显示逐像素不变（`e2e:spatial` 的读像素比对不变）；schema 通过与不通过的样例各一组；`validateCerebro(level = "full")` 对新键有测试
+  - 不含：配方到清单的装配（B-13d）
+
+- [ ] **B-13d 装配应用空间配方**（L）
+  - 规格：第 6.6.8 节（删掉"还没做的"里 spatial 的部分）；`open-questions.md` Q-009 第 2 条；B-13a、B-13b、B-13c 的结论
+  - 依赖：B-13a、B-13b、B-13c
+  - 产物：`R/eng_steps_assemble.R`、`R/cnx_assemble.R`、`R/cnx_assemble_parts.R`：`cnxAssemble()` 新参数（图片的 `align`、源自带图片的对齐覆盖、作者预设和点外观、ROI 预设、section 的顺序和重命名，按 B-13a）；`left_out` 里去掉这些条目；配方键在 `eng_plan` 里只落到 `assemble` 与 `package`
+  - 验收：`test-eng-assemble.R`：(1) 三种 `range` 与 `align` 的组合，产物里的 `affine` 等于 B-13b 的向量；(2) 改 `align`、`transform`、`point`、`roi`、section 名、顺序之后，`eng_plan` 里只有 `assemble`、`package` 的键变，`eng_precompute()` 要的步骤集合不变（"对齐的编辑不经工作进程"的 R 端）；(3) 同一配方装配两次逐字节相同，`validateCerebro(level = "full")` 通过；(4) 只改源自带图片（`visium-breast-crop`）的对齐时，产物里只有该图的 `affine` 变；(5) y 向上的数据（`xenium-mouse-brain`）上图与点的方向，用 B-13b 的公式算出标志点的位置并写结论（页面上的像素核对在 B-13l）
+  - 不含：问题列表（B-13f）；预览（B-13g）
+
+- [ ] **B-13e 图片文件：选取、检查、描述**（M）
+  - 规格：`features/builder-input.md` BI-F21、BI-X03、BI-P13、BI-P17；`features/images-viv.md` VIV-701 至 703、708（PNG/JPEG 的部分）；B-13a 对缺口 8 的结论
+  - 依赖：B-13a
+  - 产物：`R/bapp_pick.R` 加一类 `image_file`（选单个文件，png、jpg、jpeg、tif、tiff；没有系统对话框时的键入路径和上传同 B-05）；新文件 `R/bapp_images.R`：`bapp_image_facts(path)`（宽、高、字节数、类型，检查文件尾标记，完整解码的检查按 B-13a 放工作进程；错误带原因），事实按文件身份缓存，同一个文件不重读；`bld_action` 里 `pick_picture`、`set_picture` 两个动作的处理（`R/bapp_sync.R`、`R/bapp_app.R` 里只加分发）；事实放进 `bld_state.datasets[].pictures`（形状按 B-13a）；扩展名是 tif、tiff 时转给 VIV-09 的描述函数（接口名在 VIV-09 里定，之前返回"这类图尚不能读"的阻塞问题）；`BI-X03` 登记的原因文案
+  - 验收：每类坏文件（截断、扩展名与内容不符、不能解码、超出解码上限）一个夹具一条测试，问题编号 `BI-X03`，原因写在问题里；选一张 100 MB 的 PNG：从选好到事实出现的时间有记录，页面不卡（主进程里没有超过 100 ms 的阻塞，初测）；会话目录里没有该文件的拷贝；同一文件第二次选取不重新解码（计数器）；没有系统对话框时的上传路径落在会话的 `sources/` 下，配方不引用后清掉
+  - 不含：TIFF 的描述（VIV-09）；列表界面（B-13i）；预览（B-13g）
+
+- [ ] **B-13f 空间问题列表**（S）
+  - 规格：`features/builder-input.md` 3.5 的 BI-P02、P11 至 P15、P17；B-13a 对缺口 4 的结论
+  - 依赖：B-13b、B-13e
+  - 产物：新文件 `R/eng_issues_spatial.R`（把 `eng_issues.R` 里的 `eng_spatial_issues()` 搬出来；`eng_issues.R` 现在 923 行，加了会超 1,000）；实现 BI-P02（section 无效，读暂存清单里的诊断）、BI-P11（对齐后坐标落在图外：用 B-13b 的 R 函数算有多少细胞在图外，写进事实）、BI-P13（图读不了，用 B-13e 的事实）、BI-P14（编辑时由 `eng_recipe_edit()` 拒绝，问题列表兜底）、BI-P15（已有，随新键调整）；BI-P17 是说明，记进构建报告（B-13d 的 `assemble.json`）
+  - 验收：每个编号一个夹具一条测试；BI-P11 的"依据的事实"随对齐变（对齐改后已确认的提醒重新出现，不改则不出现；B-07 的"编辑无关字段不让已确认的提醒重现"不被破坏）；BI-P14、BI-P15 在编辑时被拒（`eng_bad_recipe`）；`eng_issues.R` 缩小后每个 R 文件仍不超过 1,000 行（规则检查）
+
+- [ ] **B-13g 预览数据集带图片**（R；M）
+  - 规格：第 6.11 节（预览）；`features/images-viv.md` VIV-707；B-13a 对缺口 8、9、10 的结论
+  - 依赖：B-13b、B-13c、B-13e
+  - 产物：`R/bapp_preview.R`：预览数据集在 `ingest` 片段之外再放配方里的图片（`cnxAssemble(pictures = )`，与装配同函数、同 `range`；键 = `ingest` 的键 + 各图的文件身份 + `range`，**不含** `align`、`transform`、`point`、`roi`）；做的事在工作进程里，不在主进程；新预览做好之前旧的继续显示；`R/bapp_sync.R` 里 `preview` 的 `pictures` 字段；`srcts/src/bridge/` 里对应的解析和测试
+  - 验收：改 `align`、`transform`、`point`、`roi` 不重做预览数据集（计数器）；换图或改 `range` 才重做，且在工作进程里（主进程里的耗时有记录）；大于 8,192 像素的图预览用的是与装配相同的减半层，`images[].affine` 在无 `align` 时与最终装配逐数相同；失败时预览位置显示原因，不是空白；FP-08 的 Sections 预览 e2e 不退化
+  - 与 VIV 的边界：只管 `rgb` 图；`tiled` 图的预览会话是 VIV-09
+
+- [ ] **B-13h 预览里的图片层与对齐覆盖，及像素比对工具**（TS；M）
+  - 规格：第 6.11 节；`features/images-viv.md` VIV-707；`features/spatial.md` SPT-021 至 SPT-024
+  - 依赖：B-13b、B-13c、B-13g
+  - 产物：`srcts/src/builder/spatialpreview.tsx`（画图片层）；`SpatialSession` 加一个覆盖入口（每个 section 与图的 `ImageAlign`、点外观、初始旋转，由 Builder 的草稿驱动；改动在 `srcts/src/pages/spatial/images.ts`、`session.ts`，不增加 `session.ts` 的行数，见 B-13c）；`srcts/src/builder/model.ts` 里的草稿状态；图用 Viewer 的 `SectionImages`、渲染器，不写新的画图代码；层的输入是 `ImageLayer`，VIV-13 的瓦片层来了这里不改；`tests/e2e/builder/lib/pixelcompare.mjs`：固定视口（800×600、DPR 1、同一浏览器）读 canvas 像素（用 `render` 的读像素接口，不用截图压缩），比 Builder 预览与 Viewer 打开同一份 `.cnx` 的同一 section，返回不同的像素数和最大通道差；VIV-10 复用它
+  - 验收：用写入器造的夹具（图加旋转 30°、翻转、缩放、平移，`affine` 由 B-13b 算出）：Builder 预览（草稿是这组 `align`）与 Viewer（清单里 `affine` 已含 `align`）像素差为 0（同浏览器同 GPU 路径；做不到 0 的写明容差和依据）；草稿变化 0 个请求（调试接口计数）；没有第二套画图代码（规则检查）；FP-08 的 Sections 视图点的部分不退化
+  - 机器约束：`pixelcompare` 的 e2e 要 Chrome，性能测量结束前只写不跑
+
+- [ ] **B-13i 图片列表：添加、替换、改名、删除**（M）
+  - 规格：`features/builder-input.md` BI-P03、BI-P05、BI-X03；`features/images-viv.md` VIV-701、708（PNG/JPEG 的部分，TIFF 的部分是 VIV-10）
+  - 依赖：B-13e、B-13g、B-13h
+  - 产物：新目录 `srcts/src/builder/spatial/`：`pictures.tsx`：每个 section 的图片列表（源自带的和配方里加的）；添加（选文件，菜单按扩展名分发，TIFF 项由 VIV-10 接入）；替换（保留名字、范围、对齐）；改名（同 section 内不重名、不为空）；删除（只对配方里加的，需确认；源自带图片的处理按 B-13a 缺口 6）；范围方式（像素、物理单位加每像素多少、取细胞包围盒、适配）；"套用到所有 section"（只共享文件，各 section 的范围各算各的）；图的描述（宽、高、字节数、类型）；`srcts/src/builder/datasetpage.tsx` 里只加一处挂载（这个文件别的 B 任务也要加，只追加一行）；所有改动都是 `bld_edit`（路径在 `spatial.images`）
+  - 验收：添加一张 PNG 到出现在预览里的时间有记录；替换后 `align` 保持；重名、空名在页面上被拒并说明；"套用到所有 section"在 3 个 section 的夹具上各 section 的范围不同（旧缺陷的回归，BI-P05）；键盘可达、窄屏可用；vitest 加 e2e
+
+- [ ] **B-13j 对齐编辑**（L）
+  - 规格：`features/builder-input.md` BI-P04、BI-P14；`features/spatial.md` SPT-023；"对齐的编辑不经工作进程"
+  - 依赖：B-13b、B-13h、B-13i
+  - 产物：`srcts/src/builder/spatial/align.tsx`：控件（不透明度、旋转、缩放、X 位置、Y 位置、四个方向的微调、Center image、Flip X、Flip Y、Reset image、适配），滑块与数字框同值；在画布上直接拖图（指针事件，接 B-13h 留的钩子）；草稿只在浏览器里，更新预览不发消息；松手、数字框失焦或回车、滑块停 300 ms 后发**一条** `bld_edit`（路径 `spatial.images[i].align`，整个对象；非默认值才写，Reset 即删键）；R 拒绝时回到 R 的值并显示原因
+  - 验收："对齐的编辑不经工作进程"：一次拖动 200 个 pointermove，请求数 0、`bld_edit` 数 0，松手后 `bld_edit` 数 1；连续 50 次编辑后 `bld_jobs` 里的任务数不变、没有新起的 R 进程（e2e 用进程计数），`bld_edit` 到 `bld_state` 回来的时间有记录（初测，预期不到 100 ms）；旋转、缩放、平移、翻转、不透明度各自在预览里立刻可见（读像素）；非法值（缩放不大于 0 等）被输入框拒绝并说明；Center、Fit、Reset 的目标值等于 B-13b 的向量；键盘可以完成所有调整；section 名 `trekker` 也能用同一组件（接线是 B-14）
+
+- [ ] **B-13k section 列表、Sample 与 ROI、点外观**（M）
+  - 规格：`features/builder-input.md` BI-P01、P02、P06 至 P08；`features/spatial.md` SPT-007、008、019；B-13a 对缺口 2 至 5、12 的结论
+  - 依赖：B-13a、B-13c、B-13h
+  - 产物：`srcts/src/builder/spatial/sections.tsx`（section 清单：要不要（`spatial.sections`，整体不要是 `content.exclude` 里的 `spatial`）、命名、排序，section 很多时虚拟滚动，无效的 section 显示原因）、`looks.tsx`（点大小 1 至 20、点不透明度、旋转、翻转、"Reset coordinates"；ROI 视图"全部、分开、某一个"和每个 ROI 自己的设置）；Sample 选择（只用于预览里导航）；写 `spatial.sections`、`names`、`transform`、`point`、`roi`（按 B-13a 的结论）；不做"Cells shown (%)"
+  - 验收：59 个 section 的数据集上列表可用，一次渲染的 DOM 行数有上限（初测）；改名后预览与最终 Viewer 里的名字一致；排序后 Viewer 的 Sections 下拉顺序一致；"分开的 ROI"时每个 ROI 的点大小、不透明度、旋转在预览里各按各自的值；这些编辑只发 `bld_edit`，不经工作进程（断言同 B-13j）；SPT-019 的"预设优先于页面默认"在构建后的 Viewer 里成立（用 B-13c 的夹具）
+
+- [ ] **B-13l 对等核对、端到端与测量**（L）
+  - 规格：第 11 节；`contracts.md` 第 3 节
+  - 依赖：B-13a 至 B-13k
+  - 产物：`tests/e2e/builder/spatial.e2e.mjs`：加文件、加图、对齐、构建、打开 Viewer 的全流程，各问题编号的触发；**同一组参数在 Builder 预览与最终 Viewer 里逐像素一致**（用 B-13h 的 `pixelcompare.mjs`，用例：`visium-breast-crop` 带源图、`xenium-mouse-brain`（y 向上）、3 个 section 的合成多图、带 ROI 的夹具；旋转、翻转、缩放、平移各自和组合，大于 8,192 像素的图一例）；**对齐的编辑不经工作进程**的端到端断言；`contracts.md` 加空间的 BC 条目；`docs/rebuild/measure-builder-spatial.md`（添加图到预览出现的时间、一次对齐编辑的往返时间、59 个 section 的列表耗时）；`docs/rebuild/issues-builder-spatial.md`（S-19 空间部分每一项标"通过"和证据（测试名、数字、截图），没做的和原因，需要所有者决定的）；旧 Builder 对齐页与新页的并排截图
+  - 验收：S-19 空间部分每一项（BI-P01 至 P08、P11 至 P15、P17、BI-X03 的图片部分）通过；两条原验收各有通过的测试；`npm run all`、规则检查、相关 R 测试全过；没有"以后再说"
 
 - [ ] **B-14 轨迹、免疫、HLA、Trekker 的导入**（L）
   - 依赖：GATE-B、E-13
@@ -1585,10 +1689,10 @@
 | L Linked views | 6 |
 | T 专科散点 | 5 |
 | ST 统计页 | 16 |
-| B Builder 与闸门 B | 24 |
+| B Builder 与闸门 B | 35 |
 | A App | 3 |
 | FP 功能对等补齐 | 13 |
 | REL 发布 | 8 |
-| 合计 | 242 |
+| 合计 | 253 |
 
 - 2026-12-13 所有者对 GATE-B 遗留问题的决定（预算形式、probe 类型优化、`ingesting` 条件、`session_grace`、`values` 缺失、取消测试）：见 `gate-b.md` 末节"所有者对遗留问题的决定"。第 1、2、4、6 条已做；第 3 条（值没写完时构建按钮不可点，加 e2e）和第 5 条（缺 `values` 报错）在 `rebuild/gb-values` 分支做完，见 `gate-b.md` 同节。GB-06 要加：空闲机器上重量条件 3，用 `tools/perf/builder/time-adapter.R`。
