@@ -8,6 +8,10 @@ precision highp float;
 precision highp int;
 
 in vec2 aXY;
+#if defined(MORPH)
+in vec2 aXY2;
+uniform float uMix;
+#endif
 in float aRank;
 in uint aFlag;
 #if defined(SIZED)
@@ -78,7 +82,11 @@ void main() {
   vec3 p = uView * vec3(q.xy, 1.0);
   gl_PointSize = POINT_SIZE * (1.0 + 0.25 * clamp(q.z / uRadius, -1.0, 1.0));
 #else
+#if defined(MORPH)
+  vec3 p = uView * vec3(mix(aXY, aXY2, uMix), 1.0);
+#else
   vec3 p = uView * vec3(aXY, 1.0);
+#endif
   gl_PointSize = POINT_SIZE;
 #endif
   gl_Position = hidden ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(p.xy, 0.0, 1.0);
@@ -128,8 +136,8 @@ void main() {
 export const imageVertex = (): string => IMAGE_VERTEX;
 export const imageFragment = (): string => IMAGE_FRAGMENT;
 
-export function vertexSource(mode: Mode, space3d = false, sized = false): string {
-  const define = (mode === "none" ? "" : `#define MODE_${mode.toUpperCase()}\n`) + (space3d ? "#define SPACE3D\n" : "") + (sized ? "#define SIZED\n" : "");
+export function vertexSource(mode: Mode, space3d = false, sized = false, morph = false): string {
+  const define = (mode === "none" ? "" : `#define MODE_${mode.toUpperCase()}\n`) + (space3d ? "#define SPACE3D\n" : "") + (sized ? "#define SIZED\n" : "") + (morph ? "#define MORPH\n" : "");
   return VERTEX.replace("#version 300 es\n", `#version 300 es\n${define}`);
 }
 

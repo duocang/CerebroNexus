@@ -89,3 +89,30 @@ ksmooth 在 2 万个细胞以内逐细胞算（R 的做法），超过就先把�
 ### e2e
 
 `tests/e2e/specialist/hla.e2e.mjs`：HLA-C-01 至 HLA-C-07 共 9 个用例（契约编号是我定的，见 contracts.md "T 组覆盖"）全部通过。
+
+## T-04 Trekker
+
+机器与时机同上：**有其它任务同时在跑**（Builder、Expression、ST2）。
+
+### 对数值参考
+
+数据是真的：`inst/extdata/examples/demo_trekker.crb`（1,000 个核、3 个 Trekker 连续字段、50 张定位证据图、3 张示例图、Moran's I 12 行、QC 23 项，条码、cell_type、cluster、UMAP、物理坐标、表达矩阵都是它自己的）。**组织学图片是假的**：demo 里没有图片，`make-trekker.R` 画了一张 190 x 190 的合成 PNG 来测图片图层（见 issues-specialist.md 第 0 节）。参考 `tests/specialist-fixtures/trekker-reference.json` 由 `make-trekker.R` 从旧的 R 对象直接数出，不经过写入的文件，也不用 TS 里的函数。
+
+| 对法 | 数据 | 结果 |
+|---|---|---|
+| 页面（vitest）对参考 | fixture-trekker.cnx，1,000 个核 | 并排两个面板各 1,000 个点且行号相同；第 1、2、3、500、1000 个核的物理坐标、UMAP 坐标、条码对参考相等；8 个细胞类型的图例计数（Astro 63、DG 77、ExN 372、InN 245、Micro 22、Neuron 89、Oligo 109、OPC 23）与参考相等；cluster 18 个等级 |
+| 同上，连续着色的范围 | 基因 Dgkb | 范围 0 至 3.4657359（取自表达矩阵）；Trekker 字段 spatial_purity 0 至 1、xspace_concordance 0 至 1、position_confidence 0.003 至 0.658（清单声明的范围，与参考相等）；数值元数据 Myelination -0.31628 至 1.70266 |
+| 同上，过渡 | 滑块 0、0.5、1、0.25、0 | `coords` 对另算的帧（UMAP 外框与物理外框的较小缩放比、中心对齐）加线性插值相等；GPU 缓冲只上传一次坐标 |
+| 同上，淡化 | 最不可信的 20% | 恰好 200 个核被淡化，与另按 prop_top 稳定排序数出的集合相同 |
+| 同上，检查器与 QC | 第 1、2、3、500、1000 个核；11,886 核的 QC 记录 | 条码、位置、Bead noise、Spatial barcodes、UMIs in the top bead cluster 与参考相等；六张统计卡的数值（100.00%、100.00%、84.98%、62.43%、22.56%）、位置表（1,785 / 7,420 / 1,755 / 527 / 399）、Moran 12 行及排名、来源行与参考相等 |
+| 页面（真 Chrome e2e）对参考 | 同一夹具，加 tiny 样例（60 个核） | 14 个用例全部通过：并排、框选在两个面板里同数（734 个）、视图切换、过渡（5 次移动；0.5 处点选）、着色、检查器、QC 与 Moran、淡化与证据标记、图片 |
+
+过渡期间的 GPU 上传（真 Chrome e2e，`controls.gpu`）：滑块移动 5 次，`bufferUploads` 多 5 次、`bufferBytes` 多 5,000 字节，即每次移动 1,000 字节（每个核一个字节的标志位：画不画、选没选），**没有坐标上传**（一套坐标是 8,000 字节）。渲染器的像素测试（render.test.ts）单独验证：改 `mix` 只改一个 uniform，两套坐标留在 GPU 上，`bufferUploads` 不变。
+
+### 耗时
+
+**未测。** 夹具只有 1,000 个核，页面首次画出、过渡滑块的帧时间都没有量，不给数字，也不说比旧 Viewer 快。trekker.e2e.mjs 整个文件（14 个用例，含启动 R 服务和浏览器）在 SwiftShader 下 49.9 s，不是预算。
+
+### e2e
+
+`tests/e2e/specialist/trekker.e2e.mjs`：TRK-C-01 至 TRK-C-08 共 14 个用例全部通过；`npm run e2e:specialist` 把四个专科 e2e 文件都列进去。

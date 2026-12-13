@@ -9,6 +9,9 @@ import type { ImageAlign, SectionData, SectionImage } from "./data";
 
 export type ImagePort = Pick<Renderer, "addImage" | "hasImage" | "removeImage">;
 
+/** What the pictures need of what they are behind: its name and its pictures (a section, or the nuclei of a Trekker data set). */
+export type Pictured = Pick<SectionData, "id" | "images">;
+
 /** The picture a section shows: an id of its images, or `null` for none. Unset means the first it has. */
 export class SectionImages {
   /** The choice of the user, by section id; a section without an entry shows its first picture. */
@@ -33,13 +36,13 @@ export class SectionImages {
   }
 
   /** The picture of a section that is on show, or `null`. */
-  current(sec: SectionData): SectionImage | null {
+  current(sec: Pictured): SectionImage | null {
     const c = this.choice.value[sec.id];
     if (c === null) return null;
     return sec.images.find((i) => i.id === (c ?? sec.images[0]?.id)) ?? null;
   }
 
-  alignOf(sec: SectionData, img: SectionImage): ImageAlign {
+  alignOf(sec: Pictured, img: SectionImage): ImageAlign {
     return this.align.value[`${sec.id}/${img.id}`] ?? NO_ALIGN;
   }
 
@@ -48,7 +51,7 @@ export class SectionImages {
     this.changed();
   }
 
-  setAlign(sec: SectionData, patch: Partial<ImageAlign>): void {
+  setAlign(sec: Pictured, patch: Partial<ImageAlign>): void {
     const img = this.current(sec);
     if (img === null) return;
     const key = `${sec.id}/${img.id}`;
@@ -57,7 +60,7 @@ export class SectionImages {
   }
 
   /** Back to the placement the author gave (SPT-024). */
-  reset(sec: SectionData): void {
+  reset(sec: Pictured): void {
     const img = this.current(sec);
     if (img === null) return;
     const rest = { ...this.align.value };
@@ -66,7 +69,7 @@ export class SectionImages {
     this.changed();
   }
 
-  private key(sec: SectionData, img: SectionImage, level: number): string {
+  private key(sec: Pictured, img: SectionImage, level: number): string {
     return `${this.dataset.fingerprint}:${sec.id}:${img.id}:${level}`;
   }
 
@@ -74,7 +77,7 @@ export class SectionImages {
    * The layer to draw behind a section's points. `across` is how many screen pixels the picture's first level spans;
    * the level that matches is asked for, and until it is here the nearest one that is.
    */
-  layer(sec: SectionData, across: number): ImageLayer | undefined {
+  layer(sec: Pictured, across: number): ImageLayer | undefined {
     const img = this.current(sec);
     if (img === null) return undefined;
     const align = this.alignOf(sec, img);
@@ -88,11 +91,11 @@ export class SectionImages {
   }
 
   /** The levels of a picture that are on the GPU, finest first. */
-  levels(sec: SectionData, img: SectionImage): number[] {
+  levels(sec: Pictured, img: SectionImage): number[] {
     return [...(this.have.get(`${sec.id}/${img.id}`) ?? [])].sort((a, b) => a - b);
   }
 
-  private ask(sec: SectionData, img: SectionImage, level: number): void {
+  private ask(sec: Pictured, img: SectionImage, level: number): void {
     const key = this.key(sec, img, level);
     if (this.renderer.hasImage(key) || this.loading.has(key)) return;
     const lv = img.levels[level];

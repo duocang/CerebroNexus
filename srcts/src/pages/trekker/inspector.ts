@@ -1,0 +1,103 @@
+// The cell inspector of the Trekker insights (TRK-012): what the data set knows of one nucleus, from the files the page
+// has or reads from the data set, and no request to R. The insights region and its tabs are also kept here.
+import { signal } from "@preact/signals";
+import type { Dataset } from "@cnx/dataset";
+import type { Manifest } from "@cnx/protocol";
+import type { ColumnReader } from "../projection/columnreader";
+import { shownNumber } from "../projection/columnreader";
+import type { TrekkerData } from "./data";
+
+export type InsightTab = "cell" | "qc" | "moran";
+
+export interface InspectorRecord {
+  /** The cell of the data set. */
+  row: number;
+  /** The category the nuclei are coloured by, or "Cell". */
+  title: string;
+  barcode: string;
+  tissue: [number, number];
+  umap: [number, number];
+  /** What the data set says of how well the place is known. */
+  positioning: Array<[string, string]>;
+  /** The address of the picture that backs the place; `null` for a nucleus without one. */
+  evidence: string | null;
+  /** Every metadata column of the cell. */
+  meta: Array<[string, string]>;
+}
+
+/** The names the numbers of a nucleus's placement are shown under, in the order shown. */
+const CONF_ROWS: ReadonlyArray<{ key: string; label: string; show: (v: number) => string }> = [
+  { key: "prop_noise", label: "Bead noise", show: (v) => `${(v * 100).toFixed(1)}%` },
+  { key: "sb_total", label: "Spatial barcodes", show: (v) => String(Math.round(v)) },
+  { key: "sb_umi_top", label: "UMIs in the top bead cluster", show: (v) => String(Math.round(v)) },
+  { key: "prop_top", label: "Share of UMIs in the top bead cluster", show: (v) => `${(v * 100).toFixed(1)}%` },
+];
+
+export class Inspector {
+  /** The insights region is open (it starts closed). */
+  readonly open = signal(false);
+  readonly tab = signal<InsightTab>("cell");
+  readonly record = signal<InspectorRecord | null>(null);
+  private latest = 0;
+
+  constructor(
+    private readonly dataset: Dataset,
+    private readonly manifest: Manifest,
+    private readonly reader: ColumnReader,
+    private readonly data: () => TrekkerData | null,
+    private readonly conf: () => Record<string, ArrayLike<number>>,
+    private readonly fields: () => Promise<Array<{ label: string; values: Float32Array }>>,
+    private readonly titleOf: () => ((i: number) => string) | null,
+  ) {}
+
+  openTab(tab: InsightTab): void {
+    this.tab.value = tab;
+    this.open.value = true;
+  }
+
+  toggle(): void {
+    this.open.value = !this.open.value;
+  }
+
+  /** Shows nucleus `i`, which is the cell `row` of the data set, and `evidence` is its picture when it has one. */
+  async show(row: number, i: number, evidence: { path: string } | null): Promise<void> {
+    const d = this.data();
+    if (d === null) return;
+    const ticket = ++this.latest;
+    const [names, fields, meta] = await Promise.all([this.dataset.cellNames(), this.fields(), Promise.all(this.manifest.meta.map((c) => this.reader.value(c.name, row)))]);
+    if (ticket !== this.latest) return;
+    const conf = this.conf();
+    const positioning: Array<[string, string]> = fields.map((f): [string, string] => {
+      const v = f.values[i] as number;
+      return [f.label, Number.isNaN(v) ? "" : shownNumber(v)];
+    });
+    for (const c of CONF_ROWS) {
+      const v = conf[c.key]?.[i];
+      if (v !== undefined) positioning.push([c.label, c.show(v)]);
+    }
+    positioning.push(["Positioning evidence", evidence === null ? "no" : "yes"]);
+    const title = this.titleOf();
+    this.record.value = {
+      row,
+      title: title === null ? "Cell" : title(i),
+      barcode: names[row] ?? String(row),
+      tissue: [d.xy[i * 2] as number, d.xy[i * 2 + 1] as number],
+      umap: [d.umap[i * 2] as number, d.umap[i * 2 + 1] as number],
+      positioning,
+      evidence: evidence === null ? null : this.dataset.url(evidence),
+      meta: this.manifest.meta.map((c, k): [string, string] => [c.name, meta[k] as string]),
+    };
+    this.openTab("cell");
+  }
+
+  clear(): void {
+    this.latest++;
+    this.record.value = null;
+  }
+
+  /** What the probe sees of the inspector. */
+  report(): Record<string, unknown> | null {
+    const r = this.record.value;
+    return r === null ? null : { row: r.row, title: r.title, barcode: r.barcode, tissue: r.tissue, umap: r.umap, positioning: Object.fromEntries(r.positioning), evidence: r.evidence !== null, meta: Object.fromEntries(r.meta) };
+  }
+}

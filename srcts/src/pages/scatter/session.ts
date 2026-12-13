@@ -44,6 +44,7 @@ import type { PickerPort, RendererPort, Size, Tool } from "../projection/session
 import { SelectionTable } from "../projection/table";
 import type { TableExtra } from "../projection/table";
 import { gatherFlags } from "../spatial/data";
+import { framing, PickerPlaces } from "./moves";
 import { scatterReport } from "./report";
 import { pointIndex } from "./types";
 import type { Decoration, Panel, Paint, PointSet } from "./types";
@@ -97,6 +98,7 @@ export abstract class ScatterSession {
   protected disposed = false;
   protected latest = 0;
   private drawn = new Set<string>();
+  private readonly places = new PickerPlaces();
   private readonly added = new Set<string>();
   /** Which points of each panel are drawn, from the last `push`. */
   readonly lastDrawn = new Map<string, Uint8Array>();
@@ -210,6 +212,11 @@ export abstract class ScatterSession {
     return { mode: count <= 1 ? "single" : "grid", count, columns: "auto", aspect: 1, fit: count <= 1 ? "container" : "aspect", minWidth: 200 };
   }
 
+  /** How far the points of a panel whose set has a second place are on their way to it, 0 to 1. */
+  protected mixOf(_panel: Panel): number {
+    return 0;
+  }
+
   /** The point diameter of a panel in pixels, before the user's factor. */
   protected sizeOf(_panel: Panel, _scale: number): number {
     return this.base.pointSize * this.state.value.appearance.pointSize;
@@ -262,7 +269,7 @@ export abstract class ScatterSession {
   protected upload(set: PointSet): void {
     if (this.added.has(set.key)) return;
     this.added.add(set.key);
-    this.renderer.addSpace(set.key, { xy: set.xy, rank: set.rank, bounds: set.bounds, yDown: set.yDown, ...(set.sizes === undefined ? {} : { sizes: set.sizes }) });
+    this.renderer.addSpace(set.key, { xy: set.xy, rank: set.rank, bounds: set.bounds, yDown: set.yDown, ...(set.sizes === undefined ? {} : { sizes: set.sizes }), ...(set.xy2 === undefined ? {} : { xy2: set.xy2 }) });
     this.picker?.setSpace({ id: set.key, xy: set.xy, z: null, rows: set.rows, total: this.n, bounds: set.bounds, yDown: set.yDown });
     this.uploads.push(set.key);
   }
@@ -491,28 +498,7 @@ export abstract class ScatterSession {
     const sel = this.state.value.selection;
     if (sel === null) return;
     const rows = selectedRows(sel);
-    this.moveEach(this.focusId(), (cam, panel, size) => {
-      const set = panel.set;
-      let x0 = Infinity;
-      let x1 = -Infinity;
-      let y0 = Infinity;
-      let y1 = -Infinity;
-      for (const r of rows) {
-        const i = pointIndex(set, r);
-        if (i < 0) continue;
-        const x = set.xy[i * 2] as number;
-        const y = set.xy[i * 2 + 1] as number;
-        if (x < x0) x0 = x;
-        if (x > x1) x1 = x;
-        if (y < y0) y0 = y;
-        if (y > y1) y1 = y;
-      }
-      if (x0 === Infinity) return cam;
-      const w = Math.max(x1 - x0, 1e-9);
-      const h = Math.max(y1 - y0, 1e-9);
-      const zoom = (Math.min(size.width / w, size.height / h) * 0.9) / fitScale(set.bounds, size);
-      return { ...cam, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, zoom: Math.min(Math.max(zoom, 0.1), 1e5) };
-    });
+    this.moveEach(this.focusId(), (cam, panel, size) => framing(cam, panel.set, rows, size));
   }
 
   // ---- the selection: cells, not panel coordinates ----
@@ -527,6 +513,7 @@ export abstract class ScatterSession {
     const box = this.panelBox(id);
     const panel = this.panelOf(id);
     if (this.picker === null || cam === null || box === null || panel === undefined || this.status.value !== "ready" || !this.added.has(panel.set.key)) return null;
+    this.places.place(this.picker, panel.set, this.mixOf(panel), this.n);
     return { picker: this.picker, key: panel.set.key, view: { camera: cam, size: { width: box.width, height: box.height } } };
   }
 
@@ -647,6 +634,7 @@ export abstract class ScatterSession {
         size: Math.max(1, this.sizeOf(panel, scale)),
         opacity: s.appearance.opacity,
         share: s.appearance.pct / 100,
+        ...(set.xy2 === undefined ? {} : { mix: this.mixOf(panel) }),
       };
       const extra = this.decorate(panel, spec, scale);
       if (extra?.image !== undefined) spec.image = extra.image;
@@ -658,6 +646,7 @@ export abstract class ScatterSession {
         const skip = new Uint8Array(set.n);
         for (let k = 0; k < set.n; k++) skip[k] = drawn[k] === 1 && paint.unpickable?.[k] !== 1 ? 0 : 1;
         this.picker.setSkip(set.key, skip);
+        this.places.skip(set.key, skip);
       }
       if (lead === undefined && i >= this.leader()) {
         lead = { panel, paint, drawn };
@@ -762,7 +751,11 @@ export abstract class ScatterSession {
   /** The point of a cell in a panel as it is on the GPU. */
   coordsOf(panel: Panel, row: number): number[] {
     const i = pointIndex(panel.set, row);
-    return i < 0 ? [Number.NaN, Number.NaN] : [panel.set.xy[i * 2] as number, panel.set.xy[i * 2 + 1] as number];
+    if (i < 0) return [Number.NaN, Number.NaN];
+    const set = panel.set;
+    if (set.xy2 === undefined) return [set.xy[i * 2] as number, set.xy[i * 2 + 1] as number];
+    const mix = this.mixOf(panel);
+    return [0, 1].map((k) => (set.xy[i * 2 + k] as number) * (1 - mix) + (set.xy2?.[i * 2 + k] as number) * mix);
   }
 
   colorByOf(_panel: Panel): ProbeColorBy {

@@ -20,6 +20,8 @@ export interface PointSet {
   rank: Uint32Array;
   /** The diameter of every point relative to the panel's size, for a set whose points differ in size (nodes of a network). */
   sizes?: Float32Array;
+  /** Where each point goes to when the panel's mix is 1, for a set that is moved between two places (the Trekker transition). */
+  xy2?: Float32Array;
 }
 
 /** One panel of the page. */

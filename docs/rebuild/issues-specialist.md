@@ -9,7 +9,7 @@
 | Trajectory | `tests/specialist-fixtures/fixture-trajectory.cnx`（新引擎从 `small_trajectory.h5ad` 建出，120 细胞，6 条轨迹）；`tests/protocol-samples/tiny.cnx`（R 写入器造的，两种受支持方法加一种不受支持的） | 数值参考是旧 Viewer 对同一 `.h5ad` 抓的 |
 | Clonal UMAP | `tests/protocol-samples/tiny.cnx`（R 写入器造的，TCR 120 个细胞、BCR 60 个，四种定义的克隆号不全相同）；大数据只有**合成**的：tcell.cnx 加 17 万个细胞的合成克隆（`catch\rebuild\t\make-tcell-immune.R`） | 现有真实数据里没有能用的 TCR：`large-examples/tcell/builder/tcr.rds` 的 `Cell_Name` 与 h5ad 的细胞名对不上（0 / 168,901），`data-raw` 里的脚本读的 `clone.id` 列这个文件里没有；`ren` 的 TCR/BCR 没试 |
 | Motif network | `tests/specialist-fixtures/fixture-motif.cnx`（**合成**的 TCR 序列，4,000 个细胞，R 写入器 `add_hla()` 建网络）加 `motif-reference.json`；`tiny.cnx`（TRA 1 个节点、TRB 6 个节点） | 现有真实数据里没有 HLA/TCR 网络；参考由 `make-motif.R` 不用 igraph/stringdist 另算（见 measure-specialist.md）。没有 HLA 分型数据，HLA 携带者着色只靠清单的 `typing` 字段，没有夹具覆盖 |
-| Trekker | （T-04 补） | |
+| Trekker | `tests/specialist-fixtures/fixture-trekker.cnx`：由真实的 `demo_trekker.crb`（1,000 个核）经 R 写入器 `add_trekker()` 写出（`make-trekker.R`），参考 `trekker-reference.json` 从旧对象直接数出；`tiny.cnx`（60 个核） | 核、坐标、类型、字段、QC、Moran、证据图、示例图都是真数据；**组织学图片是合成的**（demo 里没有图片），所以图片图层只测"画出来、不透明度、对齐不发请求"，没有对真实配准的核对。旧对象里的字段是 0 至 255 量化的，夹具按声明的范围解回真实值 |
 
 没有大规模轨迹数据，所以大数据下的页面耗时、内存没有量。
 
@@ -47,3 +47,16 @@
 6. **节点上限 5,000。** 超过就不画并写明规定的提示；这条只有 vitest 用合成数字覆盖，没有 5,000 个节点以上的真实网络。
 7. **"1 nodes selected" 语法：** 选了一个节点时选区条写 "1 nodes selected"（沿用共享层的名词，没做单复数）。选区的细胞是各节点代表的全部细胞（`take()` 展开），所以 `selection.n` 是细胞数，`stats().network.selectedNodes` 才是节点数。
 8. **共享层与渲染器的新增：** `SpaceInput.sizes`（每点直径乘数，着色器变体 `SIZED`）和 `OverlayLayer.lines.below`（线画在点下面）；这两项有像素测试（render.test.ts），Trajectory 与 Clonal UMAP 不用，不受影响。
+
+## 4. Trekker
+
+1. **没有做的功能：** 外部组织学图片的配置（TRK-010 的"用户给一张图"，只用数据里带的图）、信息按钮与说明（TRK-016）、邻域半径与邻居构成（旧页面有，规格 F-17 没列）、检查器里的免疫克隆型信息（旧页面有，这个页面不读免疫块）、Linked views 里的 Trekker 空间面板。没有 QC 记录、Moran 表或证据图的数据集没有测：夹具里这些都有，页面对它们缺失时写的提示（"The data set has no QC record." 等）没有用例覆盖。
+2. **过渡的定义改了规格：** UMAP 与物理坐标单位不同，直接插值会让点飞出画面。现在把 UMAP 用一个固定的线性变换放进组织框（两个方向用较小的缩放比、中心对齐），再在放好的位置和物理位置之间逐点插值。契约 TRK-C-03 和 TRK-004 的"滑块 0 时点在 UMAP 位置"因此改为"放进组织框后的 UMAP 位置"。单独的 UMAP 视图仍画原始 UMAP 坐标。
+3. **滑块每次移动仍上传 N 字节的标志位。** 移动改变 `mix` 后共享层的 `push()` 照常重算每点的画不画、选没选标志并上传（1,000 个核每次 1,000 字节），虽然它们没有变。坐标没有重新上传，规格要求的就是这个，所以没有再改共享层去跳过不变的标志。
+4. **切视图会重新上传。** 并排、空间、UMAP、过渡四个视图各有自己的点集，来回切换时点集会重建并上传；只有过渡滑块是零坐标上传。
+5. **点选取在过渡中间位置：** 拾取器的空间在 `mix` 变了之后的第一次拾取时按插值位置重设一次（`scatter/moves.ts` 的 `PickerPlaces`），不是每帧。e2e 在 0.5 处点一个核（TRK-C-03 的第二个用例），验证点到的核画在点击处 6 px 以内（同一处可能叠着别的核，所以不要求是指定的那个）；vitest 没有单独覆盖这条路径。
+6. **淡化与证据标记的做法：** 淡化最不可信的 p%（取 `prop_top` 最低的 round(n x p/100) 个核，同值按核的顺序）是把这些核的颜色换成透明度只有 `26`/255 的同色（分类着色多加一份淡化的色板，连续着色给 NaN），不是改点的大小；证据标记是在有证据的核上叠一个深色的点（`#111111`），**不是**圆环。
+7. **图片的摆位用清单里的 preset：** `preset`（旋转、翻转）作用在相机上而不是图片偏移上（UMAP 面板不用）；"Picture"区的对齐（移动、缩放、旋转、翻转）沿用 Spatial 页的 `AdjustPicture`，把原来写在 `alignment.tsx` 里的一段拆成了共用部件。
+8. **元数据着色：** "Meta / analysis field"只在数据有至少一个数值且非常数的元数据列时出现（`metaChoices`）；基因着色只用第一个表达空间。
+9. **检查器的"位置"行用字段标签：** 标签来自清单里的 `fields[].label`，所以数据决定有几行；Vendor 参考线（>95、>95、>60、>40、<20）是 Viewer 里的常数，不在数据里。
+10. **共享层与渲染器的新增：** `SpaceInput.xy2` 与 `PanelSpec.mix`（着色器变体 `MORPH`，`mix(aXY, aXY2, uMix)`）、`PointSet.xy2`、`scatter/moves.ts`（`framing`、`PickerPlaces`、`positionsOf`；`session.ts` 因此保持在 800 行以内，现 790 行）；有像素测试（render.test.ts）。Trajectory、Clonal UMAP、Motif network 不用，不受影响。

@@ -1,0 +1,137 @@
+{
+  "meta": {
+    "n_cells_full": 7420,
+    "n_cells": 1000,
+    "n_genes_obj": 21374,
+    "unit": "um (per vendor manual; not declared in file)",
+    "coord_source": "Location_ConfPositionedNuclei.csv (vendor canonical)",
+    "r": "R version 4.5.2 (2025-10-31)",
+    "seurat": "5.4.0",
+    "generated": "2026-07-17T13:47:19+0200"
+  },
+  "qc": {
+    "sample_id": "Mouse_Brain_TrekkerU_C",
+    "assay": "TrekkerU_C",
+    "tile_id": "U0016_004",
+    "eps": "50",
+    "min_sb": "5",
+    "total_nuclei": 11886,
+    "in_lib": 11886,
+    "pct_in_lib": 100,
+    "pct_valid_sb": 100,
+    "positioned": 10101,
+    "pct_positioned": 84.98,
+    "conf": 7420,
+    "pct_conf": 62.43,
+    "pct_2plus": 22.56,
+    "o_1": 7156,
+    "salv_2": 253,
+    "salv_3": 11,
+    "pct_salv": 2.22,
+    "n_0": 1785,
+    "n_1": 7420,
+    "n_2": 1755,
+    "n_3": 527,
+    "n_4p": 399
+  },
+  "moran": [
+    {
+      "rank": 1,
+      "gene": "Dgkb",
+      "I": 0.2603
+    },
+    {
+      "rank": 2,
+      "gene": "Dpp10",
+      "I": 0.2554
+    },
+    {
+      "rank": 3,
+      "gene": "Tshz2",
+      "I": 0.2378
+    },
+    {
+      "rank": 4,
+      "gene": "Synpo2",
+      "I": 0.2263
+    },
+    {
+      "rank": 5,
+      "gene": "Rmst",
+      "I": 0.2162
+    },
+    {
+      "rank": 6,
+      "gene": "Pdzrn3",
+      "I": 0.2146
+    },
+    {
+      "rank": 7,
+      "gene": "6530403H02Rik",
+      "I": 0.2129
+    },
+    {
+      "rank": 8,
+      "gene": "Zfhx3",
+      "I": 0.211
+    },
+    {
+      "rank": 9,
+      "gene": "Ntng1",
+      "I": 0.2013
+    },
+    {
+      "rank": 10,
+      "gene": "Tafa1",
+      "I": 0.1927
+    },
+    {
+      "rank": 11,
+      "gene": "Vav3",
+      "I": 0.1912
+    },
+    {
+      "rank": 12,
+      "gene": "Epha6",
+      "I": 0.1858
+    }
+  ],
+  "provenance": [
+    {
+      "label": "Platform / assay",
+      "value": "TrekkerU_C"
+    },
+    {
+      "label": "Sample ID",
+      "value": "Mouse_Brain_TrekkerU_C"
+    },
+    {
+      "label": "Tile ID",
+      "value": "U0016_004"
+    },
+    {
+      "label": "Coordinate source",
+      "value": "Location_ConfPositionedNuclei.csv (vendor canonical)"
+    },
+    {
+      "label": "Coordinate unit",
+      "value": "um (per vendor manual; not declared in file)"
+    },
+    {
+      "label": "DBSCAN eps",
+      "value": "50"
+    },
+    {
+      "label": "minPts",
+      "value": "5"
+    },
+    {
+      "label": "Histology image",
+      "value": "made up for the tests; the demo has none"
+    },
+    {
+      "label": "Moran's I source",
+      "value": "Upstream (vendor)"
+    }
+  ]
+}

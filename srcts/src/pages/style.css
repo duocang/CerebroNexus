@@ -329,11 +329,34 @@ input[type="range"] { accent-color: var(--cnx-color-accent); }
 .cnx-source p { margin: var(--cnx-space-1) 0 0; overflow-wrap: anywhere; }
 
 /* pages with boxes under the picture: Trajectory, Immune repertoire, HLA motifs, Trekker */
-.cnx-trajectory, .cnx-clonal, .cnx-hla, .cnx-specialist { overflow-y: auto; }
-.cnx-trajectory .cnx-canvas-frame, .cnx-clonal .cnx-canvas-frame, .cnx-hla .cnx-canvas-frame, .cnx-specialist .cnx-canvas-frame { flex: none; height: var(--cnx-canvas-specialist); }
-.cnx-trajectory .cnx-controls, .cnx-clonal .cnx-controls, .cnx-hla .cnx-controls, .cnx-specialist .cnx-controls { flex: none; }
+.cnx-trajectory, .cnx-clonal, .cnx-hla, .cnx-trekker, .cnx-specialist { overflow-y: auto; }
+.cnx-trajectory .cnx-canvas-frame, .cnx-clonal .cnx-canvas-frame, .cnx-hla .cnx-canvas-frame, .cnx-trekker .cnx-canvas-frame, .cnx-specialist .cnx-canvas-frame { flex: none; height: var(--cnx-canvas-specialist); }
+.cnx-trajectory .cnx-controls, .cnx-clonal .cnx-controls, .cnx-hla .cnx-controls, .cnx-trekker .cnx-controls, .cnx-specialist .cnx-controls { flex: none; }
 .cnx-subtitle, .cnx-note { margin: 0; color: var(--cnx-color-muted); font-size: var(--cnx-font-size-small); }
 .cnx-readout { align-self: end; color: var(--cnx-color-muted); font-size: var(--cnx-font-size-small); }
+
+/* the Trekker insights */
+.cnx-insights { display: flex; flex-direction: column; gap: var(--cnx-space-2); flex: none; }
+.cnx-insights-head { align-self: flex-start; }
+.cnx-insights-body { padding: var(--cnx-space-2) 0; animation: cnx-fade var(--cnx-duration) ease-out; }
+@keyframes cnx-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cnx-insights-body { animation: none; } }
+.cnx-inspector h4, .cnx-inspector h5 { margin: var(--cnx-space-2) 0 var(--cnx-space-1); font-size: var(--cnx-font-size); }
+.cnx-inspector dl, .cnx-provenance { display: grid; grid-template-columns: max-content 1fr; gap: var(--cnx-space-0) var(--cnx-space-3); margin: 0; }
+.cnx-inspector dt, .cnx-provenance dt { color: var(--cnx-color-muted); }
+.cnx-inspector dd, .cnx-provenance dd { margin: 0; overflow-wrap: anywhere; }
+.cnx-evidence { padding: 0; border: 0; background: none; }
+.cnx-evidence img { display: block; max-width: var(--cnx-list-max); }
+.cnx-evidence img[data-big="true"] { max-width: calc(var(--cnx-dialog-width) * 2); }
+.cnx-qc { display: flex; flex-direction: column; gap: var(--cnx-space-3); }
+.cnx-qc-table { border-collapse: collapse; }
+.cnx-qc-table th, .cnx-qc-table td { padding: var(--cnx-space-1) var(--cnx-space-3); text-align: left; border-bottom: var(--cnx-line-width) solid var(--cnx-color-border-soft); }
+.cnx-stat[data-state="ok"] strong { color: var(--cnx-color-ok); }
+.cnx-stat[data-state="warn"] strong { color: var(--cnx-color-danger); }
+.cnx-examples { display: flex; flex-wrap: wrap; gap: var(--cnx-space-3); }
+.cnx-examples figure { margin: 0; }
+.cnx-examples img { display: block; max-width: var(--cnx-list-max); }
+.cnx-link { padding: 0; border: 0; background: none; color: var(--cnx-color-accent); cursor: pointer; }
 
 /* statistics pages: Groups and the tables of the stats pages */
 .cnx-groups { display: flex; flex-direction: column; gap: var(--cnx-space-3); }
