@@ -9,13 +9,13 @@ import type { TrekkerSession } from "./session";
 const TABS: ReadonlyArray<{ id: InsightTab; label: string }> = [
   { id: "cell", label: "Cell inspector" },
   { id: "qc", label: "Data and QC" },
-  { id: "moran", label: "Spatial autocorrelation (Moran's I)" },
+  { id: "moran", label: "Spatial autocorrelation — Moran's I" },
 ];
 
 function CellTab({ session }: { session: TrekkerSession }): VNode {
   const [big, setBig] = useState(false);
   const r = session.inspector.record.value;
-  if (r === null) return <p class="cnx-hint">Click a nucleus to see what is known about it.</p>;
+  if (r === null) return <p class="cnx-hint">Click a nucleus in any linked cell view to inspect its identity, physical neighbourhood and positioning evidence.</p>;
   const at = (v: number): string => String(Number(v.toPrecision(6)));
   return (
     <div class="cnx-inspector" data-inspector>
@@ -45,6 +45,38 @@ function CellTab({ session }: { session: TrekkerSession }): VNode {
         <button type="button" class="cnx-evidence" aria-label="Positioning evidence, click to enlarge" aria-pressed={big} onClick={() => setBig(!big)}>
           <img src={r.evidence} alt="Positioning evidence" data-big={big} />
         </button>
+      )}
+      {r.clones.length > 0 && (
+        <>
+          <h5>Clonotype</h5>
+          <dl data-clones>
+            {r.clones.map((c) => (
+              <>
+                <dt key={`${c.receptor}-k`}>{c.receptor}</dt>
+                <dd key={`${c.receptor}-v`}>
+                  {c.clone}, {c.size} {c.size === 1 ? "cell" : "cells"} ({c.level})
+                </dd>
+              </>
+            ))}
+          </dl>
+        </>
+      )}
+      {r.neighbourhood !== null && (
+        <>
+          <h5>Neighbourhood</h5>
+          <p class="cnx-hint" data-neighbourhood-total>
+            {r.neighbourhood.total.toLocaleString("en-US")} nuclei within {r.neighbourhood.radius} µm, this one included
+          </p>
+          <ul class="cnx-niche" data-neighbourhood>
+            {r.neighbourhood.rows.map((n) => (
+              <li key={n.label} data-label={n.label}>
+                <span>{n.label}</span>
+                <span class="cnx-niche-bar" style={{ width: `${(n.share * 100).toFixed(1)}%` }} />
+                <span>{n.n.toLocaleString("en-US")}</span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       <h5>Metadata</h5>
       <dl>

@@ -3,14 +3,17 @@
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Drawer, Section, Select, Slider } from "@cnx/ui";
+import { PageHeader } from "../scatter/pageheader";
 import { RAMPS } from "@cnx/render";
 import type { PageProps } from "../shell/shell";
 import { GeneSelector } from "../expression/geneselector";
 import { ScatterStage, AppearanceSection, FilterSection, useScatter } from "../scatter/frame";
 import { AdjustPicture } from "../spatial/alignment";
 import { GENE, META, RAMP } from "./colouring";
+import { SUBTITLE, TREKKER_INFO } from "./guide";
+import { NICHE } from "./neighbours";
 import { Insights } from "./insightsview";
-import { TrekkerSession, TRANSITION_LABEL, VIEWS } from "./session";
+import { TrekkerSession, TRANSITION_SLIDER, VIEWS } from "./session";
 import type { View } from "./session";
 
 export const NO_TREKKER = "This data set has no Trekker content.";
@@ -36,7 +39,7 @@ export function TrekkerPage(props: PageProps): VNode {
   const { bridge } = props;
   const { canvas, frame, session, failure } = useScatter<TrekkerSession>(
     props,
-    (m, renderer, picker, tokens) => new TrekkerSession(props.dataset, m, renderer, picker, tokens),
+    (m, renderer, picker, tokens) => new TrekkerSession(props.dataset, m, renderer, picker, tokens, bridge),
     (s) => s.open(),
   );
   const [settings, setSettings] = useState(false);
@@ -49,15 +52,16 @@ export function TrekkerPage(props: PageProps): VNode {
   const picture = live ? session.picture() : null;
   return (
     <section class="cnx-projection cnx-trekker" data-status={status ?? "loading"}>
+      <PageHeader title="Trekker" subtitle={SUBTITLE} subtitleId="trekker" info={TREKKER_INFO} />
       <div class="cnx-controls">
         {ready && (
           <>
             <Select label="View" value={session.view.value} options={VIEWS.map((v) => ({ value: v.value, label: v.label }))} onChange={(v) => session.setView(v as View)} />
-            {session.view.value === "morph" && <Slider label={TRANSITION_LABEL} min={0} max={1} step={0.01} value={session.mix.value} onChange={(v) => session.setMix(v)} />}
             <Select label="Colour by" value={colour ?? ""} options={session.colourOptions()} onChange={(v) => void session.setColour(v)} />
             {colour === META && session.metas.names.length > 0 && (
-              <Select label="Field" value={session.metaColumn.value ?? ""} options={session.metas.names.map((n) => ({ value: n, label: n }))} onChange={(v) => void session.setMeta(v)} />
+              <Select label="Meta / analysis field" value={session.metaColumn.value ?? ""} options={session.metas.names.map((n) => ({ value: n, label: n }))} onChange={(v) => void session.setMeta(v)} />
             )}
+            {session.view.value === "morph" && <Slider label={TRANSITION_SLIDER} min={0} max={1} step={0.01} value={session.mix.value} onChange={(v) => session.setMix(v)} />}
             <span class="cnx-readout" role="status" data-readout>
               {session.data?.n.toLocaleString("en-US")} nuclei
             </span>
@@ -90,12 +94,21 @@ export function TrekkerPage(props: PageProps): VNode {
           <FilterSection session={session} />
           {picture !== null && (
             <Section title="Picture" info="The tissue picture behind the nuclei in the spatial view. Changes to it are kept for this visit only.">
+              {picture.images.length > 1 && (
+                <Select
+                  label="Picture"
+                  value={session.images.current(picture)?.id ?? ""}
+                  options={picture.images.map((i) => ({ value: i.id, label: i.label }))}
+                  onChange={(v) => session.images.choose(picture.id, v)}
+                />
+              )}
               <AdjustPicture images={session.images} sec={picture} bounds={session.bounds()} />
             </Section>
           )}
-          {(session.hasConfidence() || session.hasEvidence()) && (
-            <Section title="Positioning" info="How well each nucleus's place is known. Dissolving fades the least confidently placed nuclei; the markers show the nuclei that have a picture of the evidence for their place.">
-              {session.hasConfidence() && <Slider label="Dissolve least-confident (%)" min={0} max={50} step={5} value={session.dissolve.value} onChange={(v) => void session.setDissolve(v)} />}
+          {live && (
+            <Section title="Spatial mapping" info="How well each nucleus's place is known. Dissolving fades the least confidently placed nuclei; the markers show the nuclei that have a picture of the evidence for their place. The niche radius is how far around a clicked nucleus the Cell inspector counts its neighbours.">
+              {session.hasConfidence() && <Slider label="Dissolve least-confident (%)" min={0} max={95} step={5} value={session.dissolve.value} onChange={(v) => void session.setDissolve(v)} />}
+              <Slider label="Niche radius (µm)" min={NICHE.min} max={NICHE.max} step={NICHE.step} value={session.radius.value} onChange={(v) => session.setRadius(v)} />
               {session.hasEvidence() && (
                 <label class="cnx-check">
                   <input type="checkbox" checked={session.evidenceOn.value} onChange={(e) => session.setEvidence((e.currentTarget as HTMLInputElement).checked)} /> Mark positioning evidence
