@@ -70,6 +70,7 @@ shape?: {
 [k: string]: any
 }
 })
+export type Image = (RgbImage | TiledImage)
 /**
  * @minItems 6
  * @maxItems 6
@@ -79,6 +80,18 @@ export type Picture = (Resource & {
 dtype?: ("png" | "jpeg")
 shape?: never
 parts?: never
+})
+export type Tiff = (Resource & {
+dtype?: "tiff"
+shape?: never
+parts?: never
+codec?: "none"
+})
+export type Tree = (Resource & {
+dtype?: "tree"
+shape?: never
+parts?: never
+codec?: "none"
 })
 export type F32_1D = (ArrayResource & {
 dtype?: "f32"
@@ -199,7 +212,7 @@ pages: ("projection" | "expression" | "linked_views" | "spatial" | "trajectory" 
 }
 export interface Resource {
 path: string
-dtype: ("u8" | "u16" | "u32" | "i32" | "f32" | "f64" | "packed" | "text" | "json" | "png" | "jpeg" | "svg" | "qs2")
+dtype: ("u8" | "u16" | "u32" | "i32" | "f32" | "f64" | "packed" | "text" | "json" | "png" | "jpeg" | "svg" | "qs2" | "tiff" | "tree")
 /**
  * @minItems 1
  * @maxItems 2
@@ -285,7 +298,7 @@ truncated: boolean
 })
 presets: (null | Presets)
 }
-export interface Image {
+export interface RgbImage {
 id: Id
 label: string
 kind: "rgb"
@@ -303,6 +316,66 @@ height: number
 res: Picture
 })[]]
 roi: (null | [number, number, number, number])
+}
+export interface TiledImage {
+id: Id
+label: string
+kind: "tiled"
+affine: Affine
+source: TiledSource
+width: number
+height: number
+dtype: ("u8" | "u16" | "u32" | "i8" | "i16" | "i32" | "f32")
+samples: (1 | 3 | 4)
+rgb: boolean
+byte_order: ("little" | "big")
+size_z: number
+size_t: number
+physical_size: (null | {
+x: number
+y: number
+z: (null | number)
+unit: string
+})
+/**
+ * @minItems 1
+ */
+channels: [TiledChannel, ...(TiledChannel)[]]
+/**
+ * @minItems 1
+ */
+levels: [TiledLevel, ...(TiledLevel)[]]
+region: (string | null)
+index: (null | Packed)
+roi: (null | [number, number, number, number])
+}
+export interface TiledSource {
+format: ("ome-tiff" | "tiff" | "qptiff" | "ome-tiff-multifile" | "tiff-folder" | "ome-zarr")
+res: (null | Tiff | Tree)
+url: (null | string)
+link: (null | {
+path: string
+bytes: Count
+})
+}
+export interface TiledChannel {
+name: string
+color: string
+visible: boolean
+min: number
+max: number
+colormap: (null | ("viridis" | "magma" | "inferno" | "plasma" | "hot" | "jet" | "bone" | "copper" | "greys"))
+}
+export interface TiledLevel {
+width: number
+height: number
+tile_w: number
+tile_h: number
+compression: (1 | 5 | 7 | 8 | 32773 | 32946 | 34712)
+predictor: (1 | 2)
+photometric: number
+strips: number
+strip_h: number
 }
 export interface Presets {
 rotation_degrees?: number
@@ -370,7 +443,7 @@ dispersed: NullableNumber
 res: F32_1D
 }[]
 conf: (null | Packed)
-image: (null | Image)
+image: (null | RgbImage)
 preset: (null | Presets)
 evidence: {
 cell: Count

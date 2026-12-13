@@ -13,7 +13,7 @@ import type { PageReport, ProbeExport, ProbePanel } from "@cnx/bridge";
 import { SUPERSEDED } from "@cnx/interact";
 import type { Box, Picker } from "@cnx/interact";
 import type { Renderer } from "@cnx/render";
-import { FLAG_HIDDEN, FLAG_SELECTED } from "@cnx/render";
+import { FLAG_HIDDEN, FLAG_SELECTED, gpuReport } from "@cnx/render";
 import {
   clearSelection,
   countSelected,
@@ -467,7 +467,7 @@ export class ProjectionSession {
       }),
       statusLine: () => (this.status.value === "ready" ? { shown: this.shown.value, total: this.n } : null),
       errors: () => (this.error.value === null ? [] : [this.error.value]),
-      gpu: () => ({ webgl2: true, software: this.renderer.device?.software ?? false }),
+      gpu: () => gpuReport(this.renderer),
       drawnRows: () => {
         const columns = this.columns();
         const mask = onlyOnSpace(computeMask(this.n, this.activeHidden(s()), s().filters, s().appearance, columns, this.rank), this.space());

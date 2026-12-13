@@ -2,7 +2,7 @@
 // docs/rebuild/contracts.md 0.2 and the LNK-C coverage): numbers and labels,
 // never the objects behind them.
 import type { PageReport, ProbeColorBy, ProbePanel } from "@cnx/bridge";
-import { rampColor } from "@cnx/render";
+import { gpuReport, rampColor } from "@cnx/render";
 import type { Coloring } from "@cnx/render";
 import { countSelected, panelToData, selectedRows, sphereOf } from "@cnx/state";
 import { RAMP } from "../spatial/genes";
@@ -162,7 +162,7 @@ export function linkedReport(me: LinkedSession): PageReport {
       const note = me.viewNote.value;
       return [...(me.error.value === null ? [] : [me.error.value]), ...(note !== null && note.kind === "error" ? [note.text] : [])];
     },
-    gpu: () => ({ webgl2: true, software: me.renderer.device?.software ?? false }),
+    gpu: () => gpuReport(me.renderer),
     drawnRows: (panel) => {
       const sp = spaceAt(me, panel);
       const shown = me.drawn?.shown;

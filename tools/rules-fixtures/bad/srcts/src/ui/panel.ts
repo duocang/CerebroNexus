@@ -5,3 +5,4 @@ import { render } from "../render/draw";
 // cnx-rules: allow store-only-fetch
 const waived = fetch("/y");
 import { y } from "../builder_x/b";
+const wasm = WebAssembly.instantiate(bytes);

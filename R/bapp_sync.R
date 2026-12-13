@@ -59,6 +59,7 @@ bapp_workspace <- function(
   ws$jobs <- NULL
   ws$current <- NULL
   ws$facts <- list()
+  ws$heads <- list()
   ws$ended <- list()
   ws$plan_nodes <- bapp_plan_nodes(NULL)
   ws$plan <- NULL
@@ -167,7 +168,8 @@ bapp_ws_state <- function(ws) {
     preview_errors = lapply(
       stats::setNames(nm = vapply(ws$recipe$datasets, function(d) d$id, "")),
       function(id) bapp_preview_error(ws, id)
-    )
+    ),
+    heads = bapp_ws_heads(ws)
   )
 }
 

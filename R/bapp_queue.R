@@ -187,6 +187,58 @@ bapp_ws_staged <- function(ws) {
   out
 }
 
+#' What `probe` found of each data set: its columns and projections
+#'
+#' This is what a data set can be configured from before `ingest` has written
+#' the values (spec 6.11): the names and types of the metadata columns and the
+#' names and sizes of the projections. What was read from the cache is kept
+#' until the key changes. `NULL` for a data set whose `probe` is not done.
+#' @return A list by data set id: `list(columns, reductions)`, `columns` a list
+#'   of `list(name, type)`, `reductions` a list of `list(name, dims)`.
+#' @noRd
+bapp_ws_heads <- function(ws) {
+  out <- list()
+  nodes <- ws$plan_nodes
+  if (is.null(ws$jobs) || is.null(nodes) || !nrow(nodes)) {
+    return(out)
+  }
+  nodes <- nodes[nodes$step == "probe" & !is.na(nodes$dataset), , drop = FALSE]
+  for (i in seq_len(nrow(nodes))) {
+    key <- nodes$key[[i]]
+    if (!eng_result_exists(ws$jobs$cache, key)) {
+      next
+    }
+    hit <- ws$heads[[key]]
+    if (is.null(hit)) {
+      hit <- tryCatch(
+        bapp_head_of(file.path(eng_result_dir(ws$jobs$cache, key), "probe.json")),
+        error = function(e) NULL
+      )
+      ws$heads[[key]] <- hit %||% list()
+    }
+    if (length(hit)) {
+      out[[nodes$dataset[[i]]]] <- hit
+    }
+  }
+  out
+}
+
+# The columns and projections of a `probe.json`.
+bapp_head_of <- function(file) {
+  info <- cnx_read_json(file)
+  named <- function(x, field, make) {
+    unname(lapply(names(x), function(name) make(name, x[[name]])))
+  }
+  list(
+    columns = named(info$meta, "type", function(name, type) {
+      list(name = name, type = as.character(type)[[1L]])
+    }),
+    reductions = named(info$embeddings, "dims", function(name, dims) {
+      list(name = name, dims = as.integer(dims)[[1L]])
+    })
+  )
+}
+
 # -- the tasks the page is told about ---------------------------------------------------
 
 #' The tasks of the queue, and the ones that ended without a result

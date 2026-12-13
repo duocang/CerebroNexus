@@ -7,7 +7,9 @@ import { ProtocolError } from "@cnx/protocol";
 import type { Bounds } from "@cnx/state";
 
 type Section = NonNullable<Manifest["spatial"]>["sections"][number];
-export type SectionImage = Section["images"][number];
+/** The pictures this page draws itself: PNG and JPEG ones. A `tiled` image goes through the tile pipeline (VIV-13). */
+export type SectionImage = Extract<Section["images"][number], { kind: "rgb" }>;
+export const isRgbImage = (i: Section["images"][number]): i is SectionImage => i.kind === "rgb";
 
 export interface SectionData {
   /** The key of the view: the section's id when the view is the whole section (see `views.ts`). */
@@ -61,7 +63,7 @@ export async function loadSection(ds: Dataset, m: Manifest, id: string, globalRa
   const rank = new Uint32Array(sec.n);
   const total = globalRank.length;
   for (let i = 0; i < sec.n; i++) rank[i] = Math.min(sec.n - 1, Math.floor(((globalRank[rows[i] as number] as number) * sec.n) / total));
-  return { id: sec.id, name: sec.name, exprId: sec.expr_id ?? "", n: sec.n, rows, xy, bounds: sec.bounds as unknown as Bounds, pointSize: sec.point_size, images: sec.images, presets: sec.presets, boundaries: sec.boundaries, molecules: sec.molecules, rank };
+  return { id: sec.id, name: sec.name, exprId: sec.expr_id ?? "", n: sec.n, rows, xy, bounds: sec.bounds as unknown as Bounds, pointSize: sec.point_size, images: sec.images.filter(isRgbImage), presets: sec.presets, boundaries: sec.boundaries, molecules: sec.molecules, rank };
 }
 
 /** The point of a cell in a section, or -1 when the cell is not in it. */

@@ -1,6 +1,7 @@
 // What a specialist scatter page tells the probe (spec 11): its panels, legend, selection, filters, card,
 // table and the colours and coordinates the GPU has, as plain data. Read-only.
 import type { PageReport, ProbeCard, ProbePanel } from "@cnx/bridge";
+import { gpuReport } from "@cnx/render";
 import { countSelected, panelToData, selectedRows } from "@cnx/state";
 import type { ScatterSession } from "./session";
 import type { Panel } from "./types";
@@ -71,7 +72,7 @@ export function scatterReport(me: ScatterSession): PageReport {
     }),
     statusLine: () => (me.status.value === "ready" ? { shown: me.shown.value, total: me.n } : null),
     errors: () => (me.error.value === null ? [] : [me.error.value]),
-    gpu: () => ({ webgl2: true, software: me.renderer.device?.software ?? false }),
+    gpu: () => gpuReport(me.renderer),
     drawnRows: (panel) => {
       const p = panelAt(panel);
       const drawn = p === undefined ? undefined : me.lastDrawn.get(p.id);

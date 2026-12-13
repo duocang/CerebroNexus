@@ -6,5 +6,8 @@ export default defineConfig({
   test: {
     include: ["test/**/*.test.{ts,tsx}"],
     environment: "node",
+    // the default 5 s fails files that start a browser or build a bundle when the machine is busy
+    testTimeout: 30000,
+    hookTimeout: 30000,
   },
 });

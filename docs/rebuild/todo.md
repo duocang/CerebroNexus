@@ -846,28 +846,28 @@
 - 性能一律在 Windows 真 GPU 上测，分母是 8.8.0 在同一机器、同一场景的实测（VIV-24）；数字先记"推测，实测后定"。
 - 可以并行的线：格式与读取器（VIV-01 至 04）→ 写入器与引擎（05 至 08）；Viewer 的瓦片服务、解码、渲染（11 至 13）→ 各功能（14 至 19）；Builder（09、10，GATE-B 之后）；数据与基线测量（20、21、24，随时可以开始）。
 
-- [ ] **VIV-01 格式：清单字段、资源类型、校验、规则脚本**（M）
+- [x] **VIV-01 格式：清单字段、资源类型、校验、规则脚本**（M） `e60c5b148` — schema/资源/校验/规则脚本；schema 加了规格外字段（samples、byte_order、compression 等，标"VIV-01 补充"）；
   - 规格：第 4.3、4.4、4.8.1、4.13 节；第 12.3 节
   - 依赖：F-12、F-20、F-22、W-02、S-17
   - 参考：旧 `R/spatial_image_manifest.R`（8.8.0）；`inst/cnx/manifest.schema.json`
   - 产物：`manifest.schema.json` 加 `kind: "tiled"` 的全部字段（`source`、`width`、`height`、`dtype`、`rgb`、`size_z`、`size_t`、`physical_size`、`channels`、`levels`、`region`、`index`，`affine` 允许剪切）；资源类型 `tiff`、`tree`（含 `<目录>.index.json.gz`）；`validateCerebro()` 的 `manifest` 与 `full` 两级对它们的检查；`index`（瓦片位置索引）的布局定稿并写进 `docs/rebuild/cnx-format.md`；TypeScript 类型随 schema 生成；`tools/check_rebuild_rules.R` 加前缀 `img_`、规则 `wasm-only-in-store`、`remote-fetch-only-in-img-remote` 及其样例
   - 验收：schema 的通过与不通过样例各一组；每类损坏（缺原文件、字节数不符、`tree` 索引与目录不一致、`tiled` 图片没有 `channels`）都被对应级别的校验报出且 `check` 类别正确；规则脚本的样例测试通过
 
-- [ ] **VIV-02 TIFF 读取器：文件头、IFD 链、金字塔、OME-XML、QPTIFF**（L）
+- [x] **VIV-02 TIFF 读取器：文件头、IFD 链、金字塔、OME-XML、QPTIFF**（L） `e60c5b148` — TIFF 读取器，与旧 `readOmeTiffInfo()` 逐项 2417 项 0 差异，含真实 xenium5k；2000 个随机损坏文件无裸错误；
   - 规格：第 4.8.1 节；清单 A 组
   - 依赖：VIV-01
   - 参考：旧 `inst/viewer/spatial/ome_tiff_core.R`、`R/ome_tiff.R`、`inst/viewer/www/ome_tiff.js`；测试 `tests/testthat/test-ome-tiff.R`；Viv 的 MIT 夹具 `tests/testthat/fixtures/viv`
   - 产物：`R/img_tiff_*.R`（头与 IFD、金字塔识别、条带到虚拟瓦片、OME-XML 解析、QPTIFF 通道元数据、瓦片位置索引的生成），每个文件不超过 1,000 行；`readOmeTiffInfo()` 的新实现（公开函数去留见 VIV-26）
   - 验收：经典 TIFF 与 BigTIFF、两种字节序、瓦片与条带、SubIFD 与主 IFD 链缩小页与 Bio-Formats 逐层排法、各种样本类型和 RGB、各种压缩（只认编号，解码在 VIV-12）都有夹具，读出的层数、尺寸、瓦片大小、通道名和颜色、物理像素、Z/T 个数与旧 `readOmeTiffInfo()` 在同一批夹具上逐项一致；最粗层瓦片超过 400 的文件拒绝并给出错误码和转换办法；坏文件（截断、不是 TIFF、IFD 环）报明确的错误，不崩
 
-- [ ] **VIV-03 多文件 OME-TIFF 与单通道 TIFF 文件夹**（M）
+- [x] **VIV-03 多文件 OME-TIFF 与单通道 TIFF 文件夹**（M） `e60c5b148` — 多文件 OME-TIFF 与 TIFF 文件夹，与旧读取器 0 差异；
   - 规格：第 4.8.1 节；清单 A 组（多文件）
   - 依赖：VIV-02
   - 参考：旧 `ome_tiff_core.R` 里的多文件部分；`aa7792394`、`49c8dbdd1`
   - 产物：`R/img_tiff_multifile.R`：UUID 关联的多文件 OME-TIFF（主文件、仅二进制的 companion、`*.companion.ome`）、文件夹里每通道一个 TIFF；所有文件同尺寸同类型的检查；通道顺序和名字的规则
   - 验收：xenium5k 的 4 通道文件和一个合成的 companion 夹具读出的通道、顺序与旧版一致；不同尺寸或类型的文件混在一起报错并指明是哪个文件；多个文件各自描述整组通道时不重复计数（旧缺陷 `49c8dbdd1`）
 
-- [ ] **VIV-04 OME-Zarr 读取器**（L）
+- [x] **VIV-04 OME-Zarr 读取器**（L） `e60c5b148` — OME-Zarr（NGFF 0.1–0.5，Zarr v2/v3）；与旧读取器 3044 项 2 处差异（均非新读取器问题）；与 Python zarr 比对未测（需下载 zarr、numcodecs，待所有者同意）；
   - 规格：第 4.8.1 节；清单 A 组（Zarr）
   - 依赖：VIV-01
   - 参考：旧 `inst/viewer/spatial/ome_zarr_core.R`、`R/zarr.R`；`tests/testthat/fixtures/anndata/` 里的 Zarr 夹具
@@ -1286,13 +1286,13 @@
   - 内容：`25b8e3b69` 已合并（assemble 步骤版本 2，`test-eng-groupstats.R`、`test-bapp-recipe-bytes.R`）。`expression` 的缓存键里没有它算统计的那几列，同一个键可以带不同的统计：或者把这些列放进键里，或者让 `expression` 只算与配方无关的部分、其余由 `groupstats` 补；选更简单的并在规格 6.6 写明
   - 验收：同一个源，配方里分组列不同的两次构建，产物与各自"干净缓存"构建逐字节相同；`test-bapp-recipe-bytes.R` 仍过
 
-- [ ] **GB-02 条件 2：源读一遍**（L）
+- [x] **GB-02 条件 2：源读一遍**（L） `3632f3047`（合并 `902d76349`）— Seurat、SCE 的 `probe`、`ingest`、`expression` 在同一个工作进程里接着做（会话，`R/eng_jobs_session.R`），文件只读一遍；任务、键、进度和取消仍按步；规格 6.9、6.6、10.5、4.13、契约 BC-02 已改；实测 visium-prostate probe 1.10 倍源、xenium-prime 1.05 倍源，其余的读是产物的 MD5 读回（保留，规格改了说法）和 groupstats（GB-04 去掉）
   - 规格：第 6.6、6.9、10.5 节
   - 依赖：GB-01
   - 内容：Seurat 和 SCE 源的 `probe`、`ingest`、`expression` 改成同一个工作进程里连续做（一个源一个任务，三步共用打开的对象，RDS 只读一遍）；任务的取消和进度按阶段报告；规格 6.9 里"每个步骤一个新进程"改成"同一个源的前几步可合并"，h5ad 不受影响。产物写后读回算 MD5 的偏差：改规格措辞或做成可关闭，按对 1m 时间的影响选
   - 验收：visium-prostate、xenium-prime 默认路径里 Job Object 读源字节 ≈ 1.1 倍源（不是 3 遍）；取消和进度仍有按阶段的测试；缓存键和产物字节与改前相同（`test-bapp-recipe-bytes.R`）
 
-- [ ] **GB-03 条件 3：可以开始配置提前**（L）
+- [x] **GB-03 条件 3：可以开始配置提前**（L） `f18de2a90`、`87c3130f7`（合并 `902d76349`）— `configurable` 在 `probe` 之后，状态消息里有 `values`、`columns`、`reductions`，`ingesting` 去掉（8 个状态）；h5ad、h5mu 的 `probe` 和 `ingest` 同一个进程、文件头只读一遍；规格 6.11、10.5 的新定义与预算（T_start + 1.5 × T_adapter）；1m 实测两遍是预算的 82% 和 67%（机器有负载）
   - 规格：第 6.11、10.5 节
   - 依赖：GB-02（同一批任务划分，不并行改同一批文件时可先做 h5ad 部分）
   - 内容：`configurable` 状态提前到 `probe` 加列名与类型、降维列表之后，元数据值在后台写；h5ad 的 `probe` 和 `ingest` 合成一个任务；改规格 6.11 里"可以开始配置"的定义，按新定义重定预算（写明下限由哪些部分组成）
@@ -1310,6 +1310,7 @@
 - [ ] **GB-06 重测与重评**（M）
   - 依赖：GB-01 至 GB-04
   - 内容：机器空闲时重跑 1m（约 30 到 45 分钟）；重测条件 3 在空闲机器上的比值；补条件 2 的 h5ad 整条路径读写字节、缓存与输出不同卷；更新 `gate-b.md`，五项逐项给证据
+  - 记入 `gate-b.md` 的"机器负载"一节：第一次评审的所有计时期间，`rebuild-VPL` 里有一个 `vitest run test/linked-ui.test.tsx` 的 worker 死循环占一个核 4 个多小时（累计约 20,400 秒 CPU，已按路径和启动时间结束；该测试在已提交的各版本上单独跑都 14 秒通过，循环出在那一刻未提交的中间状态，没有保留）；所以那次的计时偏慢，只作参考。已加测试总时限（`srcts/scripts/limit.mjs`）防止再出现
   - 验收：`gate-b.md` 更新；请所有者重新评审 GATE-B
 
 - [ ] **B-10 表达来源与物种**（M）
@@ -1494,7 +1495,7 @@
     5. Builder 里大显微图的配置项：通道改名、颜色、对比度预设、配准输入、区域归属、自动朝向存预设、文件夹/Zarr/多文件/网址的添加界面、远程图像的界面，9.0 不做；Builder 只做最小形态（与旧 Builder 对等的单个本机 TIFF，加通道和 Z/T 轴的自动识别并显示）。对应能力在配方和 R 接口里保留，想法记在 `docs/backlog.md` 的 B7（VIV-704 至 706、Q-011 第 7 条）
   - 产物：所有者逐条的答复写进本节和规格；不同意的转成 FP 任务
 
-- [ ] **FP-11 无 WebGL2 的 Canvas 2D 后备**（L）
+- [x] **FP-11 无 WebGL2 的 Canvas 2D 后备**（L） `ced7e3a0e` — 后备 684 行、e2e:canvas2d 7/7、读像素 13/13、WebGL2 测试不变；`tiled` 图片 CPU 合成待 VIV-13 之后；点数上限 10 万/2 万与提示文字待所有者认可；Firefox/Safari/真无 WebGL2 机器未测；
   - 规格：第 8.4、8.7 节；决定 8（2026-12-13 改判）；Q-011 第 1 条
   - 依赖：W-07、W-08、P-01、P-04、GATE-A；`tiled` 图片的 CPU 合成部分依赖 VIV-13 的 `Renderer` 图像接口（可在 VIV-13 之后再做）
   - 参考：旧 `inst/viewer/www/cell_views.js` 的 Canvas 2D 路径（基线 `cc06cf5e8`：点多时按颜色分批 `arc`、`paintOrder`、三维投影 `drawAxes3D`，只读）和 `cell_points_gpu.js` 的面板数上限 `PANEL_CAP`；8.8.0 的图像 CPU 合成；`srcts/src/render/renderer.ts` 的 `Renderer` 接口；`docs/rebuild/verify-no-gpu.md`

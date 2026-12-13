@@ -28,7 +28,7 @@ import type { FilterColumn, GroupData } from "../projection/data";
 import { SelectionTable } from "../projection/table";
 import type { PickerPort, RendererPort, Size, Tool } from "../projection/session";
 import { spatialReport } from "./report";
-import { gatherCodes, gatherFlags, loadSection, panelId, pointOf, sectionsOf } from "./data";
+import { gatherCodes, gatherFlags, isRgbImage, loadSection, panelId, pointOf, sectionsOf } from "./data";
 import type { SectionData } from "./data";
 import { SpatialDecor } from "./decor";
 import { Memo } from "./memo";
@@ -129,7 +129,7 @@ export class SpatialSession {
     public tokens: Tokens = DEFAULT_TOKENS,
     bridge: Bridge | null = null,
   ) {
-    this.sections = sectionsOf(manifest).map((s) => ({ id: s.id, name: s.name, n: s.n, images: s.images.map((i) => ({ id: i.id, label: i.label })) }));
+    this.sections = sectionsOf(manifest).map((s) => ({ id: s.id, name: s.name, n: s.n, images: s.images.filter(isRgbImage).map((i) => ({ id: i.id, label: i.label })) }));
     this.projections = manifest.projections.filter((p) => p.dims === 2).map((p) => ({ id: p.id, name: p.name }));
     this.groups = groupNames(manifest);
     this.filterable = filterColumns(manifest);
