@@ -148,7 +148,10 @@ export function linkedReport(me: LinkedSession): PageReport {
       pct: s().appearance.pct,
     }),
     statusLine: () => (me.status.value === "ready" ? { shown: me.shown.value, total: me.n } : null),
-    errors: () => (me.error.value === null ? [] : [me.error.value]),
+    errors: () => {
+      const note = me.viewNote.value;
+      return [...(me.error.value === null ? [] : [me.error.value]), ...(note !== null && note.kind === "error" ? [note.text] : [])];
+    },
     gpu: () => ({ webgl2: true, software: me.renderer.device?.software ?? false }),
     drawnRows: (panel) => {
       const sp = spaceAt(me, panel);
@@ -193,6 +196,8 @@ export function linkedReport(me: LinkedSession): PageReport {
       source: me.source.value,
       notice: me.notice.value,
       viewNote: me.viewNote.value,
+      /** Where each panel is on the canvas, in pixels, and whether it is a small one of the strip. */
+      rects: me.arranged().boxes.map((b) => ({ x: b.rect.x, y: b.rect.y, width: b.rect.width, height: b.rect.height, thumb: b.thumb, visible: b.visible })),
       images: Object.fromEntries(
         me.chosen.value.map((id) => {
           const sec = me.section(id);

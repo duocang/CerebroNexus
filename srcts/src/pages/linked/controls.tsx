@@ -9,6 +9,7 @@ import { Filters } from "../projection/filters";
 import { Alignment } from "../spatial/alignment";
 import { GenePanel } from "../spatial/genecontrols";
 import { RAMP } from "../spatial/genes";
+import { GAP, STRIP } from "./arrange";
 import { GENE_CHOICE, RGB_CHOICE } from "./color";
 import { CLIPS, clipLabel, isClip } from "./range";
 import type { LinkedSession } from "./session";
@@ -102,7 +103,7 @@ export function ColourBar({ session }: { session: LinkedSession }): VNode | null
   const lo = `${bar.clipped ? "≤ " : ""}${shown(bar.min)}`;
   const hi = `${bar.clipped ? "≥ " : ""}${shown(bar.max)}`;
   return (
-    <div class="cnx-linked-bar">
+    <div class="cnx-linked-bar" style={session.enlarged.value === null ? undefined : { bottom: `${STRIP + GAP + 2 * GAP}px` }}>
       <span class="cnx-colorbar" aria-label={`${bar.label}: colour scale ${lo} to ${hi}`}>
         <span>{bar.label}</span>
         <span>{lo}</span>

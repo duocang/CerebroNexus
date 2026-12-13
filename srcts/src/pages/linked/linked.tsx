@@ -18,8 +18,9 @@ import { LinkedSession } from "./session";
 import { openLink } from "./link";
 import { viewText } from "./view";
 import { loadView, viewOf } from "./viewapply";
-import { takePalette, ViewMenu } from "./viewmenu";
+import { takePalette, useSaveGate, ViewBanner, ViewMenu } from "./viewmenu";
 import { sameSpace } from "./space";
+import { GAP, STRIP } from "./arrange";
 
 const CLICK_SLOP = 3;
 const TOOL_LABEL: Record<Tool, string> = { lasso: "Lasso", box: "Box", pan: "Pan", rotate: "Rotate" };
@@ -110,6 +111,7 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
   const chosen = shell.palette.value;
   useEffect(() => session?.usePalette(chosen), [session, chosen]);
 
+  const gate = useSaveGate(session);
   const state = session?.state.value;
   const status = session?.status.value;
   const selection = state?.selection ?? null;
@@ -242,7 +244,7 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
             <button type="button" class="cnx-settings-button" aria-haspopup="dialog" onClick={() => setSettings(true)}>
               Settings
             </button>
-            <ViewMenu session={session} shell={shell} />
+            <ViewMenu session={session} shell={shell} gate={gate} />
           </>
         )}
       </div>
@@ -313,7 +315,7 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
           </div>
         )}
         {session !== null && selection !== null && session.composition.value.length > 0 && (
-          <div class="cnx-composition" aria-label="Selection composition">
+          <div class="cnx-composition" aria-label="Selection composition" style={session.enlarged.value === null ? undefined : { bottom: `${STRIP + GAP + 2 * GAP}px` }}>
             <h4>
               {session.selected.value.toLocaleString("en-US")} / {session.shown.value.toLocaleString("en-US")}
             </h4>
@@ -331,6 +333,7 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
         )}
         {session !== null && <ColourBar session={session} />}
         {session !== null && <CellCardView session={session} frame={frame.current} />}
+        {session !== null && <ViewBanner session={session} gate={gate} />}
         {status === "loading" && <p class="cnx-loading">Loading…</p>}
         {(failure ?? session?.error.value) !== null && (failure ?? session?.error.value) !== undefined && (
           <p class="cnx-error" role="alert">

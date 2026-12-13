@@ -146,7 +146,9 @@ function highlightLayer(me: LinkedSession, sp: LinkedSpace, id: string): PanelSp
 export function highlightIn(me: LinkedSession, ref: SpaceRef): number[] {
   const sp = me.spaceOf(ref);
   const row = me.hovered.value;
-  return sp === undefined || row < 0 || !me.crossHighlight.value || me.pointIndex(sp, row) < 0 ? [] : [row];
+  // the panel the pointer is in marks nothing of its own: the pointer is on the cell
+  if (sp === undefined || row < 0 || !me.crossHighlight.value || (me.panelUnderPointer !== null && sameSpace(me.panelUnderPointer, ref))) return [];
+  return me.pointIndex(sp, row) < 0 ? [] : [row];
 }
 
 /** Gives each panel in view its space, camera and colouring. */

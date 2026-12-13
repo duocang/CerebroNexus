@@ -17,16 +17,20 @@ export function takePalette(shell: Pick<Shell, "palette" | "setPalette">, palett
   for (const [k, v] of Object.entries(palette)) shell.setPalette(k, v);
 }
 
-export function ViewMenu({ session, shell }: { session: LinkedSession; shell: Pick<Shell, "palette" | "setPalette" | "datasetKey" | "entries"> }): VNode {
-  const input = useRef<HTMLInputElement>(null);
-  const [link, setLink] = useState<string | null>(null);
-  const note = session.viewNote.value;
-  const selection = session.state.value.selection;
-  // the barcodes of the selection are listed in the file, so the file waits until they are read (CT-11)
+export interface SaveGate {
+  /** What the file is waiting for, or `null` when it can be made. */
+  waiting: string | null;
+  /** The barcodes of the selection once they are read; `null` when too many are selected to list them. */
+  names: string[] | null;
+}
+
+/** Saving and sharing wait for the panels and for the names of the selected cells: a file made before is half a view (CT-11, LNK-084). */
+export function useSaveGate(session: LinkedSession | null): SaveGate {
+  const selection = session?.state.value.selection ?? null;
   const [named, setNamed] = useState<{ of: unknown; names: string[] | null } | null>(null);
   useEffect(() => {
     let live = true;
-    if (selection === null) return;
+    if (selection === null || session === null) return;
     namesOf(session).then(
       (names) => live && setNamed({ of: selection, names }),
       (e: unknown) => {
@@ -37,15 +41,41 @@ export function ViewMenu({ session, shell }: { session: LinkedSession; shell: Pi
       live = false;
     };
   }, [session, selection]);
-  const waiting = session.status.value !== "ready" || session.pending.value > 0 ? "The workspace is waiting for its panels." : selection !== null && named?.of !== selection ? "The workspace is waiting for the names of the selected cells." : null;
+  const waiting = session === null || session.status.value !== "ready" || session.pending.value > 0 ? "The workspace is waiting for its panels." : selection !== null && named?.of !== selection ? "The workspace is waiting for the names of the selected cells." : null;
+  return { waiting, names: selection === null ? null : (named?.names ?? null) };
+}
+
+/** What the last save, load or share said, over the top of the canvas so that it moves nothing; a click puts it away. */
+export function ViewBanner({ session, gate }: { session: LinkedSession; gate: SaveGate }): VNode | null {
+  const note = session.viewNote.value;
+  if (gate.waiting !== null && session.state.value.selection !== null) {
+    return (
+      <p class="cnx-view-note" role="status" data-view-wait>
+        {gate.waiting}
+      </p>
+    );
+  }
+  if (note === null) return null;
+  return (
+    <p class="cnx-view-note" role={note.kind === "error" ? "alert" : "status"} data-view-note={note.kind} title="Click to put this away" onClick={() => (session.viewNote.value = null)}>
+      {note.text}
+    </p>
+  );
+}
+
+export function ViewMenu({ session, shell, gate }: { session: LinkedSession; shell: Pick<Shell, "palette" | "setPalette" | "datasetKey" | "entries">; gate: SaveGate }): VNode {
+  const input = useRef<HTMLInputElement>(null);
+  const [link, setLink] = useState<string | null>(null);
+  const selection = session.state.value.selection;
+  const { waiting, names } = gate;
 
   const save = (): void => {
     if (waiting !== null) return;
-    const text = viewText(viewOf(session, selection === null ? null : (named?.names ?? null)), true);
+    const text = viewText(viewOf(session, names), true);
     const file = `linked-view-${(shell.datasetKey.value ?? "data").replace(/[^\w.-]+/g, "_")}-${stamp(new Date())}.json`;
     saveBlob(new Blob([text], { type: "application/json" }), file);
     session.lastExport.value = { kind: "json", file, json: text };
-    session.viewNote.value = { kind: "info", text: selection !== null && named?.names === null ? `Saved the view as ${file}. The selection is too large to list by name, so it is saved as a bitmap of rows.` : `Saved the view as ${file}.` };
+    session.viewNote.value = { kind: "info", text: selection !== null && names === null ? `Saved the view as ${file}. The selection is too large to list by name, so it is saved as a bitmap of rows.` : `Saved the view as ${file}.` };
   };
 
   const share = async (): Promise<void> => {
@@ -82,11 +112,6 @@ export function ViewMenu({ session, shell }: { session: LinkedSession; shell: Pi
       <button type="button" data-action="save-view" disabled={waiting !== null} title={waiting ?? "Save the view as a file"} onClick={save}>
         Save view
       </button>
-      {waiting !== null && (
-        <span class="cnx-hint" role="status" data-view-wait>
-          {waiting}
-        </span>
-      )}
       <button type="button" data-action="share-link" disabled={waiting !== null} title={waiting ?? "Make a link that opens this view"} onClick={() => void share()}>
         Copy link
       </button>
@@ -107,11 +132,6 @@ export function ViewMenu({ session, shell }: { session: LinkedSession; shell: Pi
         }}
       />
       {link !== null && <input type="text" class="cnx-link-box" readOnly aria-label="Link to this view" value={link} onFocus={(e) => (e.currentTarget as HTMLInputElement).select()} />}
-      {note !== null && (
-        <p class={note.kind === "error" ? "cnx-error" : "cnx-status"} role={note.kind === "error" ? "alert" : "status"} data-view-note={note.kind}>
-          {note.text}
-        </p>
-      )}
     </div>
   );
 }
