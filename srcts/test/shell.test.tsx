@@ -326,3 +326,35 @@ describe("the link in the address (LNK-083)", () => {
     expect(moved.takeLink()).toBeNull();
   });
 });
+
+describe("the view a page leaves behind (LNK-091)", () => {
+  async function two() {
+    const { store } = fakeStore({ full: ALL, slim: ["projection"] });
+    const shell = createShell(new Catalog(store), { where: { page: "linked_views", dataset: "full", asked: true } });
+    shell.setEntries(entries);
+    await flush();
+    return shell;
+  }
+
+  it("keeps a view while the reader is on other pages of the same data set", async () => {
+    const shell = await two();
+    shell.keepView("cnx1-f", "linked_views", "TEXT");
+    shell.goto("projection");
+    shell.goto("linked_views");
+    expect(shell.keptView("cnx1-f", "linked_views")).toBe("TEXT");
+    expect(shell.keptView("cnx1-f", "spatial")).toBeNull();
+  });
+
+  it("forgets every view when the data set is switched, and takes none from the page that goes away because of it", async () => {
+    const shell = await two();
+    shell.keepView("cnx1-f", "linked_views", "TEXT");
+    shell.selectDataset("slim");
+    await flush();
+    // the page of the old data set is taken down after the switch and offers its view
+    shell.keepView("cnx1-f", "linked_views", "LATE");
+    shell.selectDataset("full");
+    await flush();
+    expect(shell.keptView("cnx1-f", "linked_views")).toBeNull();
+    expect(shell.keptView("cnx1-s", "linked_views")).toBeNull();
+  });
+});

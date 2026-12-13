@@ -534,3 +534,35 @@ describe("the shared link", () => {
     expect(session.state.value).toBe(before);
   });
 });
+
+describe("leaving the page and coming back (LNK-091)", () => {
+  it("brings the view back as it was, and asks for nothing: the data are in the store already", async () => {
+    const { session } = await opened();
+    await settle();
+    const p = session.panelAt(10, 10);
+    await session.box(p?.ref ?? { kind: "projection", id: "000" }, { x0: 0, y0: 0, x1: (p?.size.width ?? 0) * 0.6, y1: (p?.size.height ?? 0) * 0.7 });
+    await session.setChoice("percent_mt");
+    session.zoom({ kind: "projection", id: "000" }, 2, 120, 90);
+    session.toggleLevel(1);
+    await session.setPanels([
+      { kind: "projection", id: "000" },
+      { kind: "section", id: "001" },
+    ]);
+    await settle();
+    const kept = viewText(viewOf(session), false);
+    const strip = (r: ReturnType<LinkedSession["report"]>) => r.panels().map(({ space, nPoints, nVisible, nSelected, colorBy, color, camera }) => ({ space, nPoints, nVisible, nSelected, colorBy, color, camera }));
+    const before = strip(session.report());
+    const asked = requests();
+    session.dispose();
+    // the same data set, a page that comes back
+    const { session: back } = await opened(session.fingerprint);
+    await settle();
+    await loadView(back, kept);
+    await settle();
+    expect(strip(back.report())).toEqual(before);
+    expect(viewText(viewOf(back), false)).toBe(kept);
+    // the store's own cache answers what the first visit read: the server was not asked again
+    expect(requests()).toBe(asked);
+    expect(back.state.value.selection?.words).toEqual(session.state.value.selection?.words);
+  });
+});
