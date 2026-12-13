@@ -44,13 +44,16 @@ vapp_result_empty_table <- function(table) {
 }
 
 # The widget for `table`. `hide` names columns that start hidden, `colors` is
-# the colour of each level of the first column (a named vector, or empty).
+# the colour of each level of the first column (a named vector, or empty);
+# `filter = FALSE` leaves out the row of filters under the header (TBL-004: a
+# very large table has none).
 vapp_result_datatable <- function(
   table,
   format = TRUE,
   highlight = TRUE,
   hide = character(),
-  colors = character()
+  colors = character(),
+  filter = TRUE
 ) {
   table <- as.data.frame(table, stringsAsFactors = FALSE)
   if (!nrow(table)) {
@@ -71,7 +74,7 @@ vapp_result_datatable <- function(
     table,
     class = "stripe compact",
     extensions = c("Buttons", "ColReorder"),
-    filter = list(position = "top", clear = TRUE),
+    filter = if (filter) list(position = "top", clear = TRUE) else "none",
     rownames = FALSE,
     selection = "none",
     options = list(
