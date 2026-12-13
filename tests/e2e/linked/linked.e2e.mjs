@@ -442,7 +442,7 @@ describe("LNK-C-08, CT-11, CT-22 save and load the view", () => {
 
     // a new session loads it
     const fresh = await open();
-    await fresh.locator("input[type=file]").setInputFiles(saved.file);
+    await fresh.locator("input[aria-label='View file']").setInputFiles(saved.file);
     await waitFor(fresh, () => window.__cnxProbe.controls().viewNote?.text?.startsWith("Loaded"));
     await settled(fresh, 800);
     const t = await state(fresh);
@@ -483,20 +483,20 @@ describe("LNK-C-08, CT-11, CT-22 save and load the view", () => {
       ["section", (d) => (d.state.panels[1].space.id = "zzz"), /panels\[1\]\.space\.id "zzz" is not a section/],
     ];
     for (const [name, f, re] of tries) {
-      await page.locator("input[type=file]").setInputFiles(tamper(f, name));
+      await page.locator("input[aria-label='View file']").setInputFiles(tamper(f, name));
       await waitFor(page, () => window.__cnxProbe.errors().length > 0);
       const s = await state(page);
       assert.match(s.errors.join("\n"), re, name);
       assert.deepEqual(s.selection.rows, before.selection.rows, name);
       assert.deepEqual(s.panels.map((p) => [p.space, p.nPoints, p.nVisible, p.nSelected, p.camera]), before.panels.map((p) => [p.space, p.nPoints, p.nVisible, p.nSelected, p.camera]), name);
       // the next try starts from a clean note
-      await page.locator("input[type=file]").setInputFiles(saved.file);
+      await page.locator("input[aria-label='View file']").setInputFiles(saved.file);
       await waitFor(page, () => window.__cnxProbe.controls().viewNote?.kind === "info");
     }
     // too large, too deep
     const big = path.join(process.env.CNX_E2E_TMP ?? ".", `big-${Date.now()}.json`);
     writeFileSync(big, " ".repeat(5 * 1024 * 1024 + 10));
-    await page.locator("input[type=file]").setInputFiles(big);
+    await page.locator("input[aria-label='View file']").setInputFiles(big);
     await waitFor(page, () => window.__cnxProbe.errors().some((e) => /larger than 5 MB/.test(e)));
     const deep = path.join(process.env.CNX_E2E_TMP ?? ".", `deep-${Date.now()}.json`);
     const d = JSON.parse(text);
@@ -504,7 +504,7 @@ describe("LNK-C-08, CT-11, CT-22 save and load the view", () => {
     for (let i = 0; i < 12; i++) x = [x];
     d.options.images = { deep: x };
     writeFileSync(deep, JSON.stringify(d));
-    await page.locator("input[type=file]").setInputFiles(deep);
+    await page.locator("input[aria-label='View file']").setInputFiles(deep);
     await waitFor(page, () => window.__cnxProbe.errors().some((e) => /nested deeper than 10/.test(e)));
     assert.deepEqual((await state(page)).selection.rows, before.selection.rows);
     await shot(page, "ct-22-refused");

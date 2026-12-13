@@ -149,7 +149,7 @@ for (const name of names) {
         await fresh.goto(`${app.url}?page=linked_views`, { waitUntil: "networkidle" });
         await settled(fresh, 600);
         const l0 = Date.now();
-        await fresh.locator("input[type=file]").setInputFiles(file);
+        await fresh.locator("input[aria-label='View file']").setInputFiles(file);
         await fresh.waitForFunction(() => window.__cnxProbe.controls().viewNote !== null, null, { timeout: 60_000 });
         await settled(fresh, 400);
         const loadMs = Date.now() - l0 - 400;
