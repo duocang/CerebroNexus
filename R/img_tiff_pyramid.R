@@ -85,29 +85,28 @@ img_tiff_place_levels <- function(place) {
   levels
 }
 
-# What differs between a channel's level and the first channel's, as words, or
-# NULL when they agree.
+# What differs between a channel's level and the first channel's: `list(this,
+# first)`, each as words, or NULL when they agree.
 img_tiff_difference <- function(first, other) {
   if (!identical(other$samples, first$samples)) {
-    return(sprintf(
-      "%d samples per pixel instead of %d",
-      other$samples,
-      first$samples
+    return(list(
+      this = sprintf("%d samples per pixel", other$samples),
+      first = sprintf("%d", first$samples)
     ))
   }
   if (!identical(other$dtype, first$dtype)) {
-    return(sprintf("%s samples instead of %s", other$dtype, first$dtype))
+    return(list(
+      this = sprintf("%s samples", other$dtype),
+      first = sprintf("%s", first$dtype)
+    ))
   }
   if (
     !identical(other$width, first$width) ||
       !identical(other$height, first$height)
   ) {
-    return(sprintf(
-      "%s x %s pixels instead of %s x %s",
-      other$width,
-      other$height,
-      first$width,
-      first$height
+    return(list(
+      this = sprintf("%s x %s pixels", other$width, other$height),
+      first = sprintf("%s x %s", first$width, first$height)
     ))
   }
   NULL
@@ -132,19 +131,24 @@ img_tiff_pyramid <- function(places, context) {
       )
       difference <- img_tiff_difference(geometry[[level]], other)
       if (!is.null(difference)) {
-        where <- if (length(unique(paths)) > 1L) {
-          sprintf("`%s`", basename(paths[[channel]]))
-        } else {
-          sprintf("channel %d", channel)
+        several <- length(unique(paths)) > 1L
+        what <- function(i) {
+          if (several) {
+            sprintf("`%s`", basename(paths[[i]]))
+          } else {
+            sprintf("channel %d", i)
+          }
         }
         img_abort(
           sprintf(
-            "%s: %s has %s at level %d, but the first channel (`%s`) has the other; every channel must have the same size and sample type.",
+            "%s: %s has %s at level %d, but %s has %s; every %s must have the same size and sample type.",
             context,
-            where,
-            difference,
+            what(channel),
+            difference$this,
             level - 1L,
-            basename(paths[[1L]])
+            what(1L),
+            difference$first,
+            if (several) "file" else "channel"
           ),
           "image_mismatch",
           file = basename(paths[[channel]])

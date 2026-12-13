@@ -117,6 +117,14 @@ img_tiff_channels <- function(places, rgb, dtype) {
     defaults <- c("#ff0000", "#00ff00", "#0000ff")
     names <- c("Red", "Green", "Blue")
   }
+  # A name is not an identifier: a name that is there twice gets its place.
+  repeated <- duplicated(names) | duplicated(names, fromLast = TRUE)
+  names[repeated] <- paste0(
+    names[repeated],
+    " (",
+    seq_len(n_channels)[repeated],
+    ")"
+  )
   lapply(seq_len(n_channels), function(i) {
     list(name = names[[i]], color = places[[i]]$color %||% defaults[[i]])
   })
@@ -173,19 +181,12 @@ img_tiff_assemble <- function(
 
 # The picture of one TIFF file (an OME-TIFF, a plain or a QPTIFF), read from its
 # directories. The channels named in other files of a multi-file set are opened
-# next to it.
-img_tiff_single <- function(files, path) {
+# next to it; a part that only holds pixels is read through its master file.
+img_tiff_single <- function(files, path, follow = TRUE) {
   primary <- files$open(path)
   master <- img_ome_binary_only(primary$xml)
   if (!is.null(master)) {
-    img_abort(
-      sprintf(
-        "%s holds pixels only; its description is in `%s`.",
-        primary$context,
-        master
-      ),
-      "image_unsupported"
-    )
+    return(img_tiff_follow_master(files, primary, master, follow))
   }
   declared <- img_tiff_file_channels(primary)
   places <- list()
@@ -232,7 +233,8 @@ img_tiff_single <- function(files, path) {
 }
 
 # Opens a TIFF picture and returns its description with a `close()` for the
-# files it holds open; the tile index is built while it is open.
+# files it holds open; the tile index is built while it is open. `path` is a
+# TIFF file, a folder of single-channel TIFF files or an OME companion file.
 img_tiff_open <- function(path) {
   if (
     !is.character(path) ||
@@ -248,7 +250,13 @@ img_tiff_open <- function(path) {
   files <- img_tiff_files()
   done <- FALSE
   on.exit(if (!done) files$close(), add = TRUE)
-  image <- img_tiff_single(files, path)
+  image <- if (dir.exists(path)) {
+    img_tiff_folder(files, normalizePath(path, winslash = "/"))
+  } else if (!is.null(xml <- img_ome_companion_xml(path))) {
+    img_tiff_companion(files, path, xml)
+  } else {
+    img_tiff_single(files, path)
+  }
   done <- TRUE
   image$close <- files$close
   image
