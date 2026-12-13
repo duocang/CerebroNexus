@@ -16,6 +16,7 @@ import { Drawer, Legend, PageHeader, PaneBar, readTokens, Section, Select, Selec
 import type { PaneTool } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { ProjectionSession } from "./session";
+import { spaceOptions } from "./trajectoryspace";
 import type { Tool } from "./session";
 
 /** A press that moved less than this many pixels is a click. */
@@ -236,7 +237,7 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
             <Select
               label="Projection"
               value={panel.space.id}
-              options={session.projections.map((p) => ({ value: p.id, label: p.name }))}
+              options={spaceOptions(session.choices, false)}
               onChange={(id) => void session.setProjection(id)}
             />
             <Select

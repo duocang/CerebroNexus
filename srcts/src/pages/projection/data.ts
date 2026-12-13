@@ -6,7 +6,9 @@ import { ProtocolError } from "@cnx/protocol";
 import type { Dataset } from "@cnx/dataset";
 import type { CategoricalColumn, NumericColumn } from "@cnx/derive";
 import { levelColors } from "@cnx/derive";
+import type { OverlayLayer } from "@cnx/render";
 import type { Bounds } from "@cnx/state";
+import type { TrajectoryData } from "../trajectory/data";
 
 type MetaColumn = Manifest["meta"][number];
 export type Projection = Manifest["projections"][number];
@@ -19,6 +21,19 @@ export interface SpaceData {
   z: Float32Array | null;
   bounds: Bounds;
   axes: readonly string[];
+  /** Set when the space is a trajectory: which cells it has, and what it draws between them (FP-13). */
+  trajectory?: TrajectoryPart;
+}
+
+/** What a trajectory has that a projection has not: only some of the cells, the edges between its states, and a state and a pseudotime for each cell. */
+export interface TrajectoryPart {
+  /** One byte per cell of the data set, 1 for a cell on the trajectory; the others have no place in the space and are never drawn. */
+  present: Uint8Array;
+  /** For each cell of the data set, its place among the points of the trajectory, or -1. */
+  at: Int32Array;
+  data: TrajectoryData;
+  /** What the panel draws over the points; one object for the life of the space, so the renderer keeps its copy. */
+  overlay: OverlayLayer | null;
 }
 
 export interface GroupData {

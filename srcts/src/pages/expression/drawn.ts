@@ -7,6 +7,7 @@ import type { Coloring, PanelSpec } from "@cnx/render";
 import { panelToData, sphereOf } from "@cnx/state";
 import type { Camera } from "@cnx/state";
 import type { SpaceData } from "../projection/data";
+import { probeLines, probeSpace } from "../projection/trajectoryspace";
 
 /** The ramp every continuous colouring uses. */
 export const RAMP = "viridis";
@@ -94,10 +95,11 @@ export function probePanelsOf(rows: readonly Drawn[], f: PanelFacts): ProbePanel
     return {
       index,
       id: r.id,
-      space: `projection:${f.spaceId}`,
+      space: probeSpace(f.space, f.spaceId),
       loaded: ready,
       state: f.status === "error" ? "error" : empty ? "empty" : ready ? "ready" : "loading",
       ...(empty ? { reason: "No cells match these filters" } : {}),
+      ...probeLines(sp),
       nPoints: f.n,
       nVisible: f.shown,
       nSelected: f.selected,

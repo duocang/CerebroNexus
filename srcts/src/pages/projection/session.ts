@@ -46,8 +46,10 @@ import type { LegendItem, Tokens } from "@cnx/ui";
 import { CellCard } from "./card";
 import { ColumnReader } from "./columnreader";
 import { SelectionTable } from "./table";
-import { filterColumns, groupNames, initialChoice, loadGroup, loadNumeric, loadSpace } from "./data";
+import { filterColumns, groupNames, initialChoice, loadGroup, loadNumeric } from "./data";
 import type { FilterColumn, GroupData, SpaceData } from "./data";
+import { loadAnySpace, onlyOnSpace, probeLines, probeSpace, spaceChoices, trajectoryCard } from "./trajectoryspace";
+import type { SpaceChoice } from "./trajectoryspace";
 
 export const PANEL_ID = "main";
 /** How far from a point a pointer still means that point, in pixels. */
@@ -78,6 +80,8 @@ export class ProjectionSession {
   readonly status = signal<"loading" | "ready" | "error">("loading");
   readonly error = signal<string | null>(null);
   readonly projections: { id: string; name: string; dims: number }[];
+  /** What the Projection drop-down lists: the projections, then the trajectories (FP-13). */
+  readonly choices: SpaceChoice[];
   readonly groups: string[];
   /** Cells in the data set. */
   readonly n: number;
@@ -125,6 +129,7 @@ export class ProjectionSession {
     private tokens: Tokens = DEFAULT_TOKENS,
   ) {
     this.projections = manifest.projections.map((p) => ({ id: p.id, name: p.name, dims: p.dims }));
+    this.choices = spaceChoices(manifest);
     this.groups = groupNames(manifest);
     this.filterable = filterColumns(manifest);
     const reader = new ColumnReader(dataset, manifest);
@@ -140,6 +145,7 @@ export class ProjectionSession {
         return sp.z === null ? [sp.xy[row * 2] as number, sp.xy[row * 2 + 1] as number] : [sp.xy[row * 2] as number, sp.xy[row * 2 + 1] as number, sp.z[row] as number];
       },
       axes: () => this.space()?.axes ?? [],
+      extra: (row) => trajectoryCard(this.space(), row),
     });
     this.n = manifest.n_cells;
     this.compositionColumn = this.groups.includes("cell_type") ? "cell_type" : null;
@@ -391,7 +397,7 @@ export class ProjectionSession {
       gpu: () => ({ webgl2: true, software: this.renderer.device?.software ?? false }),
       drawnRows: () => {
         const columns = this.columns();
-        const mask = computeMask(this.n, this.activeHidden(s()), s().filters, s().appearance, columns, this.rank);
+        const mask = onlyOnSpace(computeMask(this.n, this.activeHidden(s()), s().filters, s().appearance, columns, this.rank), this.space());
         return Array.from(mask.keys()).filter((i) => mask[i] === 1);
       },
       card: () => this.card.report(),
@@ -441,10 +447,11 @@ export class ProjectionSession {
       {
         index: 0,
         id: PANEL_ID,
-        space: `projection:${panel.space.id}`,
+        space: probeSpace(sp, panel.space.id),
         loaded: ready,
         state: this.status.value === "error" ? "error" : empty ? "empty" : ready ? "ready" : "loading",
         ...(this.status.value === "error" ? { reason: this.error.value ?? "" } : empty ? { reason: "No cells match these filters" } : {}),
+        ...probeLines(sp),
         nPoints: this.n,
         nVisible: this.shown.value,
         nSelected: this.selected.value,
@@ -535,7 +542,7 @@ export class ProjectionSession {
       const spaceId = panel.space.id;
       const column = panel.colorBy.kind === "meta" ? panel.colorBy.column : null;
       const [space, group] = await Promise.all([
-        this.spaces.get(spaceId) ?? loadSpace(this.dataset, this.manifest, spaceId),
+        this.spaces.get(spaceId) ?? loadAnySpace(this.dataset, this.manifest, spaceId),
         column === null ? null : (this.groupData.get(column) ?? loadGroup(this.dataset, this.manifest, column, this.state.value.palette[column])),
       ]);
       if (ticket !== this.latest || this.disposed || this.dataset.closed) return;
@@ -630,7 +637,7 @@ export class ProjectionSession {
     const columns = this.columns();
     const n = this.manifest.n_cells;
     // the share of cells shown is the renderer's: flags carry only hidden and selected
-    const mask = computeMask(n, this.activeHidden(s), s.filters, { pct: 100 }, columns, this.rank);
+    const mask = onlyOnSpace(computeMask(n, this.activeHidden(s), s.filters, { pct: 100 }, columns, this.rank), space);
     const flags = new Uint8Array(n);
     for (let i = 0; i < n; i++) if (mask[i] === 0) flags[i] = FLAG_HIDDEN;
     if (s.selection !== null) {
@@ -650,10 +657,11 @@ export class ProjectionSession {
       size: this.base.pointSize * s.appearance.pointSize,
       opacity: s.appearance.opacity,
       share: s.appearance.pct / 100,
+      ...(space.trajectory?.overlay != null ? { overlay: space.trajectory.overlay } : {}),
     });
     this.renderer.invalidate(PANEL_ID);
     // what the legend and the status line say counts the cells that are drawn
-    const shown = s.appearance.pct === 100 ? mask : computeMask(n, this.activeHidden(s), s.filters, s.appearance, columns, this.rank);
+    const shown = s.appearance.pct === 100 ? mask : onlyOnSpace(computeMask(n, this.activeHidden(s), s.filters, s.appearance, columns, this.rank), space);
     this.shown.value = countShown(shown);
     // points not drawn are not picked either
     if (this.picker !== null) {
