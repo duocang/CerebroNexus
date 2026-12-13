@@ -1,5 +1,6 @@
 # The statistics pages R serves (spec 7.3): the pages whose tables are stored in
-# the data set as R objects. Each has a static block in the page, which the
+# the data set as R objects, and the pages that count from them (the immune
+# repertoire). Each has a static block in the page, which the
 # Viewer moves onto the page when it is opened, and a module in the session.
 # The pages that the browser makes from the data set's columns (Data info,
 # Groups) are not here.
@@ -21,6 +22,11 @@ vapp_stat_pages <- function() {
       page = "enriched_pathways",
       ui = vapp_pathways_ui,
       server = vapp_pathways_server
+    ),
+    list(
+      page = "immune_repertoire",
+      ui = vapp_immune_ui,
+      server = vapp_immune_server
     )
   )
 }

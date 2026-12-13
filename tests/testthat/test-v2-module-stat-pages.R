@@ -8,18 +8,32 @@ test_that("each page has a hidden block with its own controls, made once", {
     expect_match(html, sprintf('id="%s-second"', page), fixed = TRUE)
     expect_match(html, sprintf('id="%s-table"', page), fixed = TRUE)
   }
+  expect_match(html, 'id="cnx-stat-immune_repertoire"', fixed = TRUE)
+  expect_match(html, 'id="immune_repertoire-definition"', fixed = TRUE)
   # every block is hidden until its page is opened
-  expect_equal(lengths(regmatches(html, gregexpr("cnx-stat-block", html))), 3L)
-  expect_equal(lengths(regmatches(html, gregexpr('hidden', html))) >= 3L, TRUE)
-  # no control is made by the server (spec 7.3)
-  expect_false(grepl("uiOutput|shiny-html-output", html))
+  expect_equal(lengths(regmatches(html, gregexpr("cnx-stat-block", html))), 4L)
+  expect_equal(lengths(regmatches(html, gregexpr('hidden', html))) >= 4L, TRUE)
+  # no control is made by the server (spec 7.3): the one place the server writes
+  # is the host of the immune figure, so that plotly's script comes with the
+  # first figure and not with every page
+  expect_equal(
+    lengths(regmatches(html, gregexpr("shiny-html-output", html))),
+    1L
+  )
+  expect_match(html, 'id="immune_repertoire-figure_host"', fixed = TRUE)
+  expect_false(grepl("plotly", html, fixed = TRUE))
 })
 
 test_that("the pages of the app are the ones the Viewer lists, each with a server", {
   pages <- vapp_stat_pages()
   expect_equal(
     vapply(pages, function(p) p$page, ""),
-    c("marker_genes", "most_expressed_genes", "enriched_pathways")
+    c(
+      "marker_genes",
+      "most_expressed_genes",
+      "enriched_pathways",
+      "immune_repertoire"
+    )
   )
   for (p in pages) {
     expect_named(formals(p$server), c("id", "dataset", "selection", "palette"))

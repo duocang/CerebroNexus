@@ -8,7 +8,7 @@ import type { VNode } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import type { PageProps } from "../../shell/shell";
 import { statsReport } from "../report";
-import { rPageStats } from "./read";
+import { rPageStats } from "./stats";
 
 export function RPage({ page, shell, dataset, bridge, report }: PageProps & { page: string }): VNode {
   const host = useRef<HTMLDivElement>(null);

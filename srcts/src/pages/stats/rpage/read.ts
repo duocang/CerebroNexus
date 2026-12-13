@@ -66,7 +66,7 @@ function checkOf(root: ParentNode, id: string): boolean | null {
 
 const count = (s: string): number => Number(s.replace(/,/g, ""));
 
-function tableOf(root: ParentNode, id: string): TableState | null {
+export function tableOf(root: ParentNode, id: string): TableState | null {
   const holder = root.querySelector(`[id="${id}-table"]`);
   // with a horizontal scroll the header is a table of its own; the rows are in the body's
   const table = holder?.querySelector(".dataTables_scrollBody table.dataTable") ?? holder?.querySelector("table.dataTable") ?? null;
@@ -121,9 +121,3 @@ export function readRPage(page: string): RPageState {
     downloads: Array.from(root.querySelectorAll("a.shiny-download-link")).filter(visible).map((a) => text(a)),
   };
 }
-
-/** The probe's view of a page: the state as plain data. */
-export function rPageStats(page: string): Record<string, unknown> {
-  return { ...readRPage(page) };
-}
-
