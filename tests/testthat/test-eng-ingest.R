@@ -403,3 +403,97 @@ test_that("a trajectory whose cells are not in the data set is left out with a n
   expect_length(x$manifest$trajectories, 0L)
   expect_match(x$notes, "pseudotime/t1")
 })
+
+# The columns the old exporter leaves out of a large data set. The old
+# function is here only to be compared with: `eng_ingest_skip_reason()` is the
+# rule written again for the engine, and must answer the same for every column.
+skip_columns <- function(n) {
+  cells <- sprintf("AAAC-%06d", seq_len(n))
+  list(
+    cells = cells,
+    columns = list(
+      numbers = as.numeric(seq_len(n)),
+      logical = rep(c(TRUE, FALSE), length.out = n),
+      barcodes = cells,
+      barcodes_factor = factor(cells),
+      barcodes_named = stats::setNames(cells, cells),
+      barcodes_shuffled = rev(cells),
+      barcodes_with_na = replace(cells, 3L, NA),
+      one_short = cells[-1L],
+      few_levels = rep(paste0("type_", 1:7), length.out = n),
+      few_levels_factor = factor(rep(paste0("type_", 1:7), length.out = n)),
+      high_cardinality = paste0(strrep("x", 200L), "_", seq_len(n)),
+      high_cardinality_factor = factor(paste0(
+        strrep("x", 200L),
+        "_",
+        seq_len(n)
+      )),
+      half_unique = paste0(strrep("y", 200L), "_", rep(seq_len(n / 2), 2L)),
+      few_unique_long = rep(strrep("z", 200L), n),
+      with_na = replace(paste0(strrep("w", 200L), "_", seq_len(n)), 5L, NA)
+    )
+  )
+}
+
+test_that("a text column is left out by the rule of the old exporter, column by column", {
+  for (n in c(10L, 999L, 1000L, 1200L)) {
+    k <- skip_columns(n)
+    for (limits in list(
+      list(),
+      list(max_bytes = 1024, max_unique = 100L),
+      list(max_bytes = 1024, max_unique = 5000L),
+      list(min_cells = 5L, max_bytes = 100, max_unique = 3L)
+    )) {
+      for (name in names(k$columns)) {
+        values <- k$columns[[name]]
+        uniq <- if (is.character(values)) unique(values)
+        want <- do.call(
+          .exportShouldSkipExtraMetaColumn,
+          c(list(values, k$cells, uniq = uniq), limits)
+        )
+        got <- do.call(
+          eng_ingest_skip_reason,
+          c(list(values, k$cells), limits)
+        )
+        expect_identical(got, want, info = paste(n, name, deparse(limits)))
+      }
+    }
+  }
+  # and the default limits do leave a column out where they should
+  k <- skip_columns(2500L)
+  expect_identical(
+    eng_ingest_skip_reason(k$columns$barcodes, k$cells),
+    "duplicate cell_barcode"
+  )
+  expect_null(eng_ingest_skip_reason(k$columns$few_levels, k$cells))
+  big <- paste0(strrep("o", 8000L), "_", seq_len(2500L))
+  expect_identical(
+    eng_ingest_skip_reason(big, k$cells),
+    "oversized high-cardinality string column"
+  )
+})
+
+test_that("ingest leaves out a column of one string per cell and says which and why", {
+  n <- 2500L
+  cells <- sprintf("c%d", seq_len(n))
+  meta <- data.frame(
+    cluster = rep(c("a", "b", "c"), length.out = n),
+    cell_id = cells,
+    outline = paste0(strrep("1.5 2.5 ", 900L), seq_len(n)),
+    score = seq_len(n) / 10,
+    row.names = cells,
+    stringsAsFactors = FALSE
+  )
+  x <- ingest_fake(fake_source(cells, meta = meta))
+  expect_setequal(
+    vapply(x$manifest$meta, function(m) m$name, ""),
+    c("cluster", "score")
+  )
+  expect_identical(
+    x$notes,
+    c(
+      "metadata column cell_id left out: duplicate cell_barcode",
+      "metadata column outline left out: oversized high-cardinality string column"
+    )
+  )
+})

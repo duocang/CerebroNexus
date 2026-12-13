@@ -226,3 +226,37 @@ test_that("the statistics are fast enough for tens of thousands of genes", {
   x$w$finalize()
   expect_lt(t, 30)
 })
+
+test_that("statistics and the gene index are right across the batches the chunker works in", {
+  # more genes than a batch (512) several times over, some of them empty, two
+  # grouping columns of different sizes
+  mat <- group_matrix(1300, 60, density = 0.2, seed = 11)
+  mat[c(1, 512, 513, 1024, 1300), ] <- 0
+  g1 <- rep(c("b", "a", "c", "d", "a"), length.out = 60)
+  g2 <- rep(c("x", "y"), 30)
+  x <- group_writer(60)
+  x$w$add_meta("g1", g1, group = TRUE)
+  x$w$add_meta("g2", g2, group = TRUE)
+  x$w$write_expression(mat)
+  x$w$finalize()
+  for (which in 1:2) {
+    s <- read_gs(x$path, which)
+    want <- expected_stats(mat, list(g1, g2)[[which]])
+    expect_equal(unname(s$mean), unname(want$mean), tolerance = 1e-6)
+    expect_equal(unname(s$pct), unname(want$pct), tolerance = 1e-6)
+  }
+  e <- s$entry
+  idx <- cnx_read_packed(file.path(x$path, e$index$path), e$index$parts)
+  dense <- matrix(cnx_round_f32(as.matrix(mat)), nrow(mat))
+  expect_identical(idx$nnz, as.integer(rowSums(dense != 0)))
+  expect_equal(idx$max, cnx_round_f32(pmax(0, apply(dense, 1, max))))
+  expect_equal(
+    idx$mean,
+    cnx_round_f32(rowSums(dense) / ncol(dense)),
+    tolerance = 1e-6
+  )
+  empty <- c(1, 512, 513, 1024, 1300)
+  expect_true(all(idx$nnz[empty] == 0L))
+  expect_true(all(idx$chunk[empty] == 0L))
+  expect_true(all(idx$offset[empty] == 0L))
+})
