@@ -73,7 +73,7 @@ describe("TRJ-C-01 three data sets", () => {
     }
     const page = await openOn(browser, app, "page=trajectory&dataset=e");
     await page.locator("[data-empty=trajectory]").waitFor();
-    assert.equal(await page.locator("[data-empty=trajectory]").innerText(), "There is no trajectory to show.");
+    assert.equal(await page.locator("[data-empty=trajectory]").innerText(), "No trajectories available to display.");
     assert.deepEqual(page.problems, []);
     await page.close();
   });
@@ -231,11 +231,13 @@ describe("TRJ-C-05 the boxes under the picture", () => {
     assert.equal(dist.trend, true);
     assert.equal(dist.bandwidth, 7);
     assert.equal(dist.trendWidth, 2);
+    await page.locator(".cnx-distribution .cnx-gear-button").click();
     await page.locator(".cnx-slider", { has: page.locator("label", { hasText: "Bandwidth" }) }).locator("input").fill("20");
     await page.locator(".cnx-slider", { has: page.locator("label", { hasText: "Line width" }) }).locator("input").fill("5");
     await page.waitForFunction(() => window.__cnxProbe.stats().distribution.bandwidth === 20 && window.__cnxProbe.stats().distribution.trendWidth === 5);
     await page.locator("label", { hasText: "Trend line" }).locator("input").uncheck();
     await page.waitForFunction(() => window.__cnxProbe.stats().distribution.trend === false);
+    await page.locator(".cnx-distribution .cnx-gear-button").click();
     // the size and opacity of the points follow the page's settings
     const before = (await d()).pointSize;
     await page.locator(".cnx-settings-button").click();

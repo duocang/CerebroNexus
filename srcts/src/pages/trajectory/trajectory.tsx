@@ -6,13 +6,16 @@ import { useEffect, useState } from "preact/hooks";
 import { Drawer, Select } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { AppearanceSection, FilterSection, ScatterStage, useScatter } from "../scatter/frame";
+import { PageHeader } from "../scatter/pageheader";
 import { useChartStyle } from "../stats/chartstyle";
 import { DistributionBox } from "./distributionbox";
 import { MetricsBox } from "./metricsbox";
 import { TrajectorySession } from "./session";
 import { StatesBox } from "./statesbox";
 
-export const NO_TRAJECTORY = "There is no trajectory to show.";
+export const NO_TRAJECTORY = "No trajectories available to display.";
+export const SUBTITLE = "Explore inferred cell-state transitions and pseudotime.";
+export const INFO = { title: "Trajectory", body: <p>Cells are coloured by the selected metadata. The black line shows the trajectory; pseudotime and state describe each cell&apos;s position along it.</p> };
 
 export function TrajectoryPage(props: PageProps): VNode {
   const { shell, bridge } = props;
@@ -29,6 +32,7 @@ export function TrajectoryPage(props: PageProps): VNode {
   const status = session?.status.value;
   return (
     <section class="cnx-projection cnx-trajectory" data-status={status ?? "loading"}>
+      <PageHeader title="Trajectory" subtitle={SUBTITLE} info={INFO} />
       <div class="cnx-controls">
         {session !== null && !session.empty && (
           <>
