@@ -5,6 +5,7 @@ import type { Dataset } from "@cnx/dataset";
 import type { Manifest } from "@cnx/protocol";
 import { ProtocolError } from "@cnx/protocol";
 import type { Bounds } from "@cnx/state";
+import { alignMatrix, pictureMiddle } from "@cnx/derive";
 
 type Section = NonNullable<Manifest["spatial"]>["sections"][number];
 /** The pictures this page draws itself: PNG and JPEG ones. A `tiled` image goes through the tile pipeline (VIV-13). */
@@ -147,22 +148,6 @@ export function imageMatrix(img: SectionImage, level: number, align: ImageAlign)
   const ky = l0.height / lk.height;
   // level pixel -> section coordinates by the author's affine
   const m: Affine = [a * kx, b * kx, c * ky, d * ky, e, f];
-  if (align.dx === 0 && align.dy === 0 && align.sx === 1 && align.sy === 1 && align.rotation === 0 && !align.flipX && !align.flipY) return [...m];
   // the middle of the picture in section coordinates
-  const mx = a * (l0.width / 2) + c * (l0.height / 2) + e;
-  const my = b * (l0.width / 2) + d * (l0.height / 2) + f;
-  const t = (align.rotation * Math.PI) / 180;
-  const cos = Math.cos(t);
-  const sin = Math.sin(t);
-  const sx = align.sx * (align.flipX ? -1 : 1);
-  const sy = align.sy * (align.flipY ? -1 : 1);
-  // x' = R S (x - mid) + mid + (dx, dy)
-  const ra = cos * sx;
-  const rb = sin * sx;
-  const rc = -sin * sy;
-  const rd = cos * sy;
-  const [p, q, r, s, u, v] = m;
-  const px = u - mx;
-  const py = v - my;
-  return [ra * p + rc * q, rb * p + rd * q, ra * r + rc * s, rb * r + rd * s, ra * px + rc * py + mx + align.dx, rb * px + rd * py + my + align.dy];
+  return alignMatrix(m, pictureMiddle([a, b, c, d, e, f], l0.width, l0.height), align);
 }
