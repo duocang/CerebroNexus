@@ -58,7 +58,7 @@ describe("the probe", () => {
     const target = {};
     const p = installProbe(src, target);
     expect((target as { __cnxProbe: unknown }).__cnxProbe).toBe(p);
-    expect(Object.keys(p).sort()).toEqual(["card", "colorOf", "controls", "coords", "drawOrder", "drawnRows", "errors", "filters", "fingerprint", "gpu", "lastExport", "legend", "page", "panels", "requests", "selectedRows", "selection", "stats", "statusLine", "summary", "table", "tableCells", "version"]);
+    expect(Object.keys(p).sort()).toEqual(["card", "charts", "colorOf", "controls", "coords", "drawOrder", "drawnRows", "errors", "filters", "fingerprint", "gpu", "lastExport", "legend", "page", "panels", "requests", "selectedRows", "selection", "stats", "statusLine", "summary", "table", "tableCells", "version"]);
     expect(p.fingerprint()).toBe("f3a9c1d27b");
     expect(p.panels()).toEqual([PANEL]);
     expect(p.page()).toBe("projection");

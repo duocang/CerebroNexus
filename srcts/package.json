@@ -16,7 +16,7 @@
     "all": "npm run check-types && npm run typecheck && npm run lint && npm run test && npm run check-style && npm run check-dist",
     "e2e": "node --test --test-timeout=240000 ../tests/e2e/projection/projection.e2e.mjs",
     "e2e:builder": "node --test --test-timeout=240000 ../tests/e2e/builder/access.e2e.mjs ../tests/e2e/builder/workspace.e2e.mjs",
-    "e2e:expression": "node --test --test-timeout=240000 ../tests/e2e/expression/expression.e2e.mjs",
+    "e2e:expression": "node --test --test-timeout=240000 ../tests/e2e/expression/expression.e2e.mjs ../tests/e2e/expression/cells.e2e.mjs",
     "e2e:expression:reference": "node --test --test-timeout=900000 ../tests/e2e/expression/reference.e2e.mjs",
     "e2e:spatial": "node --test --test-timeout=240000 ../tests/e2e/spatial/spatial.e2e.mjs",
     "e2e:spatial:reference": "node --test --test-timeout=1200000 ../tests/e2e/spatial/reference.e2e.mjs",

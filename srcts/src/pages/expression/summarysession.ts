@@ -1,0 +1,179 @@
+// The three summary charts under the picture (EXP-021 to EXP-023), made when
+// they are in view and made again when what they are about changes: the genes,
+// the filters, the selection, the column they are grouped by. They read the
+// values the picture already holds; the bar chart reads the gene index and
+// nothing else unless a filter is on (then the records of its genes).
+import { signal } from "@preact/signals";
+import type { BarSpec, ViolinSpec } from "@cnx/charts";
+import type { ProbeChart } from "@cnx/bridge";
+import type { Mask } from "@cnx/derive";
+import { levelColors } from "@cnx/derive";
+import type { GeneRecord } from "@cnx/protocol";
+import type { Selection } from "@cnx/state";
+import type { GroupData } from "../projection/data";
+import { assembleViolins, barsOfMeans, meansOverMask, REST_COLOR, SELECTED_COLOR, SELECTED_LEVELS, selectedAgainstRest, topGenes, violinOne } from "./summary";
+import type { Made, Series } from "./summary";
+
+export type Part = "bars" | "group" | "selected";
+const ALL: readonly Part[] = ["bars", "group", "selected"];
+
+/** What the summary reads of the page. */
+export interface SummarySource {
+  n: number;
+  /** The ramp the picture colours by. */
+  ramp: Parameters<typeof barsOfMeans>[1];
+  /** The values the picture is made of, a series for each panel (none without a gene). */
+  series(): Series[];
+  /** The genes the bar chart is about. */
+  barGenes(): string[];
+  /** The mean of a gene over every cell, from the gene index. */
+  indexMean(gene: string): number;
+  record(gene: string): Promise<GeneRecord>;
+  /** The cells that are drawn (`null`: all) and how many. */
+  mask(): Mask | null;
+  drawn(): number;
+  /** The selected cells that are drawn. */
+  selection(): Selection | null;
+  group(column: string): Promise<GroupData>;
+  /** The colours of the levels of a column: the data set's, or the reader's choice. */
+  colors(group: GroupData): readonly string[];
+}
+
+const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** After the next frame has been drawn. */
+const afterFrame = (): Promise<void> =>
+  new Promise((resolve) => {
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => setTimeout(resolve, 0));
+    else setTimeout(resolve, 0);
+  });
+
+/** How long the page is left alone after the last change before the charts are made: the picture is drawn first and a run of changes (genes, filters) makes them once. */
+export const SUMMARY_SETTLE_MS = 150;
+
+export class ExpressionSummary {
+  readonly bars = signal<Made<BarSpec> | null>(null);
+  readonly byGroup = signal<Made<ViolinSpec> | null>(null);
+  readonly inSelection = signal<Made<ViolinSpec> | null>(null);
+  /** The grouping column of the violins of the levels. */
+  readonly column = signal<string | null>(null);
+  /** The charts are on screen: nothing is made while they are not. */
+  readonly visible = signal(false);
+  /** How many are being made now. */
+  readonly busy = signal(0);
+  readonly error = signal<string | null>(null);
+  private readonly dirty = new Set<Part>(ALL);
+  private readonly tickets: Record<Part, number> = { bars: 0, group: 0, selected: 0 };
+  private disposed = false;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(
+    private readonly src: SummarySource,
+    /** The grouping columns offered. */
+    readonly columns: readonly string[],
+    first: string | null,
+  ) {
+    this.column.value = first;
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    if (this.timer !== null) clearTimeout(this.timer);
+    for (const p of ALL) this.tickets[p]++;
+  }
+
+  setVisible(on: boolean): void {
+    this.visible.value = on;
+    if (on) this.schedule();
+  }
+
+  setColumn(name: string): void {
+    if (name === this.column.value) return;
+    this.column.value = name;
+    this.refresh(["group"]);
+  }
+
+  /** What these charts are about changed: they are made again when they are in view. */
+  refresh(parts: readonly Part[] = ALL): void {
+    for (const p of parts) this.dirty.add(p);
+    if (this.visible.value) this.schedule();
+  }
+
+  private schedule(): void {
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.flush();
+    }, SUMMARY_SETTLE_MS);
+  }
+
+  private flush(): void {
+    for (const p of [...this.dirty]) {
+      this.dirty.delete(p);
+      this.busy.value++;
+      void this.make(p)
+        .catch((e: unknown) => {
+          if (!this.disposed) this.error.value = e instanceof Error ? e.message : String(e);
+        })
+        .finally(() => this.busy.value--);
+    }
+  }
+
+  private async make(part: Part): Promise<void> {
+    const ticket = ++this.tickets[part];
+    const stale = (): boolean => this.disposed || ticket !== this.tickets[part];
+    // the picture is drawn before the work starts
+    await afterFrame();
+    if (stale()) return;
+    if (part === "bars") {
+      const genes = this.src.barGenes();
+      if (genes.length < 2) {
+        this.bars.value = null;
+        return;
+      }
+      const mask = this.src.mask();
+      const means = mask === null ? genes.map((g) => this.src.indexMean(g)) : meansOverMask(await Promise.all(genes.map((g) => this.src.record(g))), mask, this.src.drawn());
+      if (stale()) return;
+      this.bars.value = barsOfMeans(topGenes(genes, means), this.src.ramp);
+      this.error.value = null;
+      return;
+    }
+    const series = this.src.series();
+    const selection = this.src.selection();
+    const column = this.column.value;
+    if (series.length === 0 || (part === "group" && column === null) || (part === "selected" && selection === null)) {
+      (part === "group" ? this.byGroup : this.inSelection).value = null;
+      return;
+    }
+    const mask = this.src.mask();
+    let input;
+    let id: string;
+    if (part === "group") {
+      const g = await this.src.group(column as string);
+      if (stale()) return;
+      input = { group: g.column, levels: g.levels, colors: this.src.colors(g), mask };
+      id = "by_group";
+    } else {
+      input = { group: selectedAgainstRest(selection as Selection, this.src.n), levels: SELECTED_LEVELS, colors: [SELECTED_COLOR, REST_COLOR], mask };
+      id = "in_selection";
+    }
+    const parts = [];
+    for (const s of series) {
+      parts.push(violinOne(s, input, series.length > 1));
+      await tick();
+      if (stale()) return;
+    }
+    (part === "group" ? this.byGroup : this.inSelection).value = assembleViolins(parts, id);
+    this.error.value = null;
+  }
+
+  /** The numbers of the charts that are drawn, for the probe. */
+  charts(): ProbeChart[] {
+    return [this.bars.value, this.byGroup.value, this.inSelection.value].filter((m): m is Made<BarSpec> | Made<ViolinSpec> => m !== null).map((m) => m.probe);
+  }
+}
+
+/** The colours of the levels of a column: the data set's, unless the reader chose others on the colour page. */
+export function colorsFor(group: GroupData, given: readonly (string | null)[] | null | undefined, chosen: readonly string[] | undefined): readonly string[] {
+  return chosen === undefined ? group.colors : levelColors(group.levels.length, given ?? null, chosen);
+}

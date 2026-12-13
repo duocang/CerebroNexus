@@ -1,6 +1,8 @@
 // Gate-A style check of the Gene expression page against the numeric references (tests/reference/<name>.json): the
 // colour range, the colour of the 10 fixed cells for one gene, the mean of 3 genes (no derive request), the mean of 10
-// genes (one derive request), RGB, and the draw order. EXP-C-02, 03, 07, 09 and CT-17.
+// genes (one derive request), RGB, and the draw order. EXP-C-02, 03, 07, 09 and CT-17. The summary charts (EXP-C-16):
+// the bars against the reference's mean of each gene and the violins of each group against the percentage of cells
+// that express a gene in stats/<name>/most-expressed-genes.json.
 //
 //   CNX_E2E_CNX=<folder with <name>.cnx> [CNX_E2E_NAMES=a,b] npm run e2e:expression:reference
 import assert from "node:assert/strict";
@@ -8,7 +10,8 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { ROOT, settled, startAppOn, startBrowser } from "../projection/harness.mjs";
-import { addGenes, channels, check, clearGenes, deriveRequests, openExpression, sameColour, state, viridis } from "./helpers.mjs";
+import { addGenes, chartOf, channels, check, clearGenes, deriveRequests, openExpression, sameColour, showCharts, state, viridis } from "./helpers.mjs";
+import { choose } from "../projection/harness.mjs";
 
 const folder = process.env.CNX_E2E_CNX;
 if (folder === undefined) throw new Error("set CNX_E2E_CNX to the folder with the .cnx data sets");
@@ -121,6 +124,83 @@ for (const name of names) {
           const c = channels(col[k]);
           for (let ch = 0; ch < 3; ch++) assert.ok(Math.abs(c[ch] - want3[ch]) <= 1, `RGB at row ${r}: ${col[k]} against [${want3}]`);
         });
+        assert.deepEqual(page.problems, []);
+        await page.close();
+      } finally {
+        await app.stop();
+      }
+    });
+  });
+}
+
+/** The group columns the Group drop-down of the charts offers. */
+async function groupOptions(page) {
+  const box = page.locator(".cnx-select", { has: page.locator(".cnx-label", { hasText: /^Group$/ }) });
+  await box.locator("button").click();
+  const options = await box.locator("[role=option]").allInnerTexts();
+  await page.keyboard.press("Escape");
+  return options.map((o) => o.trim());
+}
+
+for (const name of names) {
+  describe(`${name} charts`, () => {
+    test("EXP-C-16 the bars have the reference means; the violins of a group have its cells and the share that expresses the gene", async () => {
+      const ref = JSON.parse(readFileSync(path.join(ROOT, "tests", "reference", `${name}.json`), "utf8"));
+      const stats = JSON.parse(readFileSync(path.join(ROOT, "tests", "reference", "stats", name, "most-expressed-genes.json"), "utf8"));
+      const e = ref.expression;
+      const present = e.genes.filter((g) => e.values[g].nnz > 0).sort((a, b) => e.values[b].nnz - e.values[a].nnz);
+      const app = await startAppOn(path.join(folder, `${name}.cnx`));
+      try {
+        const page = await openExpression(browser, app, "a");
+        // the bars: the mean of each of three genes over every cell
+        const three = present.slice(0, 3);
+        await addGenes(page, three.join(","), 500);
+        const t0 = Date.now();
+        await showCharts(page, "by_gene");
+        console.log(`  ${name}: the bar chart was there ${Date.now() - t0} ms after the charts came into view (includes 300 ms of waiting for quiet)`);
+        const bars = await chartOf(page, "by_gene");
+        assert.equal(bars.panels[0].categories.length, 3);
+        bars.panels[0].categories.forEach((g, i) => {
+          const want = e.values[g].sum / ref.n_cells;
+          const got = bars.panels[0].stats.mean[i];
+          assert.ok(Math.abs(got - want) <= 1e-4 * Math.max(1, Math.abs(want)), `${g}: bar ${got} against the reference mean ${want}`);
+        });
+        // the violins: a group column of the page that the reference also lists, the genes it names for its first level
+        await showCharts(page, "by_group");
+        const offered = await groupOptions(page);
+        await clearGenes(page, 400);
+        const key = Object.keys(stats.tables).find((k) => offered.includes(k) && ref.meta[k]?.levels?.counts !== undefined);
+        if (key === undefined) {
+          console.log(`  ${name}: no group column is in both the page and the reference table (offered: ${offered.join(", ")}); the violins are not checked`);
+          return;
+        }
+        const head = stats.tables[key].head;
+        const cluster = head.cluster[0];
+        const rows = head.gene.map((g, i) => ({ g, pct: head.pct[i] })).filter((_, i) => head.cluster[i] === cluster).slice(0, 9);
+        await addGenes(page, rows.map((r) => r.g).join(","), 500);
+        let s = await state(page);
+        const found = rows.filter((r) => s.controls.genes.includes(r.g));
+        assert.ok(found.length >= 2, `only ${found.length} of the genes of the reference table are in the data set`);
+        await check(page, "A panel for each gene", true);
+        await page.locator(".cnx-summary").scrollIntoViewIfNeeded();
+        const t1 = Date.now();
+        await choose(page, "Group", key);
+        await page.waitForFunction((k) => window.__cnxProbe.controls().groupColumn === k, key);
+        await showCharts(page, "by_group");
+        await page.waitForFunction(({ k, n }) => { const c = window.__cnxProbe.charts().find((x) => x.id === "by_group"); return c !== undefined && c.panels.length === n && c.panels[0].categories.length > 0; }, { k: key, n: found.length }, { timeout: 120_000 });
+        console.log(`  ${name}: the violins of ${found.length} genes by ${key} (${ref.meta[key].levels.n_levels} levels) were there ${Date.now() - t1} ms after the column was chosen (includes 300 ms of waiting for quiet)`);
+        s = await state(page);
+        const groups = await chartOf(page, "by_group");
+        assert.deepEqual(s.errors, []);
+        const at = groups.panels[0].categories.indexOf(cluster);
+        assert.ok(at >= 0, `${cluster} is among the levels`);
+        const counts = ref.meta[key].levels.counts;
+        for (const r of found) {
+          const p = groups.panels.find((x) => x.title === r.g);
+          assert.ok(p !== undefined, `a panel for ${r.g}`);
+          assert.equal(p.stats.n[at], counts[cluster], `${r.g}: the cells of ${cluster}`);
+          assert.ok(Math.abs(p.stats.pct[at] - r.pct) <= 1e-3, `${r.g} in ${cluster}: ${p.stats.pct[at]} % against the reference ${r.pct} %`);
+        }
         assert.deepEqual(page.problems, []);
         await page.close();
       } finally {
