@@ -1,9 +1,13 @@
+export { CompositionCard, compositionAt, compositionFolded } from "./composition";
+export type { CompositionCardProps, CompositionItem } from "./composition";
 export { Card } from "./card";
 export type { CardProps } from "./card";
 export { ColorPicker, HEX } from "./colorpicker";
 export type { ColorPickerProps } from "./colorpicker";
-export { Drawer, drawerSide } from "./drawer";
-export type { DrawerProps, DrawerSide } from "./drawer";
+export { Drawer, drawerOffset } from "./drawer";
+export type { DrawerProps } from "./drawer";
+export { PopMenu } from "./popmenu";
+export type { PopMenuProps, PopTrigger } from "./popmenu";
 export { Section } from "./section";
 export type { SectionProps } from "./section";
 export { Legend } from "./legend";
