@@ -1622,17 +1622,21 @@ type ViewDocument = {
 
 这里的 GPU 指开浏览器的机器，与跑 R 的服务器无关。
 
-### 8.8 样式约定（VP-01）
+### 8.8 样式约定（VP-01、VP-03）
 
-Viewer 只有一个样式文件 `srcts/src/pages/style.css`，打包成 `inst/web/dist/viewer.css`。
+**基线：原 Viewer 的设计。** 原 Viewer（`inst/viewer/` 的页面和 R 界面代码、`inst/viewer/www/` 的 `custom.css`、`coordviews.css`、`hla_motifs.css`、`trekker.css`、`auth.css`，以及它们盖在上面的 shinydashboard / AdminLTE 皮肤）怎么设计，新 Viewer 就怎么设计：整体布局、菜单与页面的组织、控件的位置和样子、颜色、字体、间距、图例、按钮、各页版式、术语和文案。新 Viewer 与它保持一致；**偏离必须记录原因**，写进 `docs/rebuild/style-map.md`（样式层面）或 `docs/rebuild/visual-diff.md`（页面结构层面），原因只能是新架构（单上下文、store / render / interact 分层、第 10.5 节性能预算、没有 Bootstrap / shinydashboard / selectize / DataTables / Plotly）确实做不到。不另选一套视觉风格。原 Viewer 没有的东西（深色主题）按新架构的需要加，值由原值派生，同样记录。
 
-- **取值只定义一次**：所有颜色、字号、间距、圆角、线宽、尺寸、层级和动画时长，都是 `:root` 里的 CSS 变量。规则里只写 `var(--cnx-…)`，不写字面的颜色和长度（`0`、`100%`、`1em` 和媒体查询里的断点除外，变量取不到断点）。`npm run check-style`（`srcts/scripts/check-style.mjs`）检查这一条，以及规则用到的变量都有定义、定义了的都有人用。
-- **变量命名**：`--cnx-<类>-<名>`。类：`color`（颜色）、`font`（字体、字号、字重、行高）、`space`（间距，`0`、`1`…`4` 由小到大）、`radius`、`point`（画布的缺省值，见下）。其余按用途命名（`--cnx-sidebar-width`、`--cnx-row-height`、`--cnx-layer-*`、`--cnx-duration`）。
-- **深色只换变量**：浅色值写在 `:root`，深色值只在 `:root[data-theme="dark"]` 里给同名的 `--cnx-color-*` 和 `--cnx-point-*` 新值，不复制任何规则。`data-theme` 由页面设置：侧栏的 Theme 按钮在 `auto`（跟随系统的 `prefers-color-scheme`，系统变了跟着变）、`light`、`dark` 之间切换；换主题后页面发一个 `cnx-theme` 事件，画布重读下面的值并重画。偏好不保存。
-- **控件**（`srcts/src/ui`）：每个控件一个类名 `cnx-<控件>`，样式只引用变量；控件不写内联颜色。数据给的颜色（图例的色点、色板）是唯一的内联取值。
-- **画布要用的值**：点的缺省大小 `--cnx-point-size`、不透明度 `--cnx-point-opacity`、没有着色时的点色 `--cnx-point-none`，由 `readTokens`（`srcts/src/ui/theme.ts`）在页面打开时读；数据集（`defaults`）自己给了就用数据集的。组成图里"Other"一行的色点用 `--cnx-point-other`，由样式表解析。
-- **取值依据**：配色用 Okabe–Ito（蓝 `#0072B2` 为强调色，橙 `#E69F00` 为提示，朱红系为错误），各种色觉下都能分开；字体 Arial / Helvetica 无衬线；字号不小于 8 px（6 pt）；页面内不放图标题。
+Viewer 只有一个样式文件 `srcts/src/pages/style.css`，打包成 `inst/web/dist/viewer.css`；这里的整理只是把原来散在几千行 `!important` 规则里的取值收成一套变量，整理后外观应与原来一致。
+
+- **取值只定义一次**：所有颜色、字号、间距、圆角、线宽、尺寸、阴影、层级和动画时长，都是 `:root` 里的 CSS 变量。规则里只写 `var(--cnx-…)`，不写字面的颜色和长度（`0`、`100%`、`1em` 和媒体查询里的断点除外，变量取不到断点）。`npm run check-style`（`srcts/scripts/check-style.mjs`）检查这一条，以及规则用到的变量都有定义、定义了的都有人用、画布和图表的缺省值与 `:root` 一致。
+- **变量的值取自原 CSS**：每个变量的值来自原 CSS 里的哪条规则、哪里合并了近似值、哪里与原值不同，见 `docs/rebuild/style-map.md` 的对应表。原 CSS 里同一用途有几十种近似值（字号 25 种、圆角 15 种），取出现最多的一套并列出被合并的值；新增变量时先在原 CSS 里找对应规则，找不到才新增，并在对应表里写明。
+- **变量命名**：`--cnx-<类>-<名>`。类：`color`（颜色，`accent-*` 是原琥珀色的各档）、`font`（字体、字号、字重）、`line-height`、`letter-spacing`、`space`（间距，`0`…`7` 由小到大，2 / 4 / 6 / 8 / 10 / 12 / 16 / 20 px）、`radius`（`xs`、无后缀、`md`、`lg`、`round`）、`shadow`、`opacity`、`duration`、`layer`、`chart`（图表缺省色）、`point`（画布的缺省值，见下）。其余按用途命名（`--cnx-sidebar-width`、`--cnx-control-height`、`--cnx-card-pad-x`）。
+- **深色只换变量**：浅色值写在 `:root`，深色值只在 `:root[data-theme="dark"]` 里给同名的 `--cnx-color-*`、`--cnx-point-*`、`--cnx-chart-*` 和 `--cnx-shadow-*` 新值，不复制任何规则。深色值由原浅色值派生（中性色的角色对调，强调色保持色相、深档换成同一色阶的浅档），派生规则见 style-map.md。`data-theme` 由页面设置：侧栏的 Theme 按钮在 `auto`（跟随系统的 `prefers-color-scheme`，系统变了跟着变）、`light`、`dark` 之间切换；换主题后页面发一个 `cnx-theme` 事件，画布重读下面的值并重画。偏好不保存。
+- **控件**（`srcts/src/ui`）：每个控件一个类名 `cnx-<控件>`，样式只引用变量；控件不写内联颜色。数据给的颜色（图例的色点、色板）是唯一的内联取值。控件的外观取原 Viewer 里对应部件的样子（box → `cnx-card`、selectize → `cnx-select`、nav-tabs → `cnx-tabs`、DataTables → `cnx-table` 与 `cnx-paged`、图例、滑块、颜色选择），对应关系写在 style-map.md。
+- **画布要用的值**：点的缺省大小 `--cnx-point-size`、不透明度 `--cnx-point-opacity`、没有着色时的点色 `--cnx-point-none`，由 `readTokens`（`srcts/src/ui/theme.ts`）在页面打开时读；数据集（`defaults`）自己给了就用数据集的。组成图里"Other"一行的色点用 `--cnx-point-other`，由样式表解析。图表的字体和颜色由 `readChartStyle` 读（`--cnx-font-family`、`--cnx-color-*`、`--cnx-chart-box`、`--cnx-chart-fallback`）。
+- **字体与字号**：字体栈用原 Viewer 的系统无衬线（`-apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif`），基础 14 px / 1.5。字号、字重是一套有限的档（style-map.md），不再逐处写数值。图内文字不属于这里：论文图按作图规范另行处理。
 - **改样式要重新构建**：改 `style.css` 或控件后跑 `npm run build`，提交的 `inst/web/dist` 必须一致；R 端启动时给资源加 `?v=` 戳，改了要重启应用才看得到。
+- **登录页**：`inst/web/login/login.css` 自成一份，变量以 `--cnx-login-` 为前缀，数值取自原 `auth.css`，字面颜色只能出现在变量定义行里（`tests/testthat/test-v2-module-login.R` 检查）。
 
 S-13 实测（Chrome 158、Edge 158、Firefox 162，RTX 4060 加 Intel UHD 770，100 万点，5 次取中位数；`docs/rebuild/verify-no-gpu.md`）：硬件 2.6 ms；`--disable-gpu` 下 Chrome 和 Edge **仍有 WebGL2**，静默退到 WARP，约 170 ms（5.9 帧/秒）；SwiftShader 92–127 ms；只有显式禁用（`--disable-3d-apis`、`--disable-gpu --disable-software-rasterizer`、Firefox `webgl.disabled`）才建不出 WebGL2。所以"建不出"这一档在真实用户里很少见，"软件渲染"才是常见的差情形。未测：虚拟机、Linux、macOS、有窗口模式；测量时系统负载 25%–88%，软件渲染的数字偏悲观。
 

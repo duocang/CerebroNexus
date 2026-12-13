@@ -23,10 +23,10 @@ export interface Tokens {
 export const DEFAULT_TOKENS: Readonly<Tokens> = {
   pointSize: 4,
   pointOpacity: 1,
-  pointNone: "#6b7280",
+  pointNone: "#7b8794",
   boundary: "#1f2937",
-  molecule: "#d55e00",
-  highlight: "#111827",
+  molecule: "#ea6a0f",
+  highlight: "#0f172a",
 };
 
 /** The colour of the "Other" bucket of a composition: the stylesheet gives it, a dot takes it as it is. */
@@ -109,20 +109,20 @@ export const CHART_VARIABLES: Readonly<Record<keyof ChartStyle, string>> = {
   tick: "--cnx-color-muted",
   title: "--cnx-color-text",
   surface: "--cnx-color-surface",
-  box: "--cnx-color-muted",
-  fallback: "--cnx-point-none",
+  box: "--cnx-chart-box",
+  fallback: "--cnx-chart-fallback",
 };
 
 /** What the charts use when there is no page (a test): the light theme. */
 export const DEFAULT_CHART_STYLE: Readonly<ChartStyle> = {
-  font: "Arial, Helvetica, sans-serif",
-  grid: "#e5e7eb",
-  axis: "#d1d5db",
-  tick: "#4b5563",
-  title: "#1f2937",
+  font: '-apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif',
+  grid: "#ececec",
+  axis: "#e0e0e0",
+  tick: "#6b6b70",
+  title: "#1c1c1e",
   surface: "#ffffff",
-  box: "#4b5563",
-  fallback: "#6b7280",
+  box: "#555555",
+  fallback: "#898989",
 };
 
 /** The style of the charts as `lookup` gives the variables; a missing value is the default. */
