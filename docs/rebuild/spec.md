@@ -930,7 +930,7 @@ cnxAssemble(path, fragments,
 
 规则：
 
-- `ingest` 写出的是"暂存数据集"：源里有的全部内容，不做取舍。取舍（排除哪些列、改什么名、用什么颜色、默认投影）只在 `assemble` 时按配方进行。所以**改名、改颜色、换默认投影、排除一列，只重跑 `assemble`**，不碰源文件，也不重写任何数组。
+- `ingest` 写出的是"暂存数据集"：源里有的全部内容，不做取舍，**唯一的例外**是 6.6.2 里说的两类文本列（和细胞名完全重复的列、每个细胞一个互不相同的大字符串的列）：它们不可能用作分组，写出来只会拖慢构建和读取，所以 `ingest` 跳过并记下列名和原因。其余的取舍（排除哪些列、改什么名、用什么颜色、默认投影）只在 `assemble` 时按配方进行。所以**改名、改颜色、换默认投影、排除一列，只重跑 `assemble`**，不碰源文件，也不重写任何数组。
 - 缓存目录：`<缓存>/res/<输入键>/` 下是资源文件和一份资源描述。有 Project 时缓存在 Project 目录里，否则在会话的临时目录里。缓存可以随时整个删掉，代价只是重算。
 - `assemble` 把缓存里的资源放进数据集目录时，同一个卷上用硬链接（文件系统支持时用写时复制），否则拷贝。资源写成后不可修改，链接是安全的。
 - 输入键相同就不重算。结果按键登记，所以同一步被请求两次、或结果在配方改掉之后才回来，都不需要特殊处理：没人再引用的键留在缓存里，由清理逻辑回收（保留当前配方引用的全部键和最近用过的若干个；可设容量上限）。
@@ -953,8 +953,8 @@ cnxAssemble(path, fragments,
 两步都从配方的 `source` 打开源：先核对身份（`eng_identity_changed()`），变了就报 `eng_source_changed` 并说明哪个字段变了，不读；`kind = "example"` 取包里 `inst/extdata/examples/<id>.*`。
 
 - `probe`：写 `probe.json`：格式、适配器种类、细胞数、assay 和 layer、元数据列名和类型、降维名和维数。不读矩阵，不读图片。
-- `ingest`：写 `fragment/`（`cnxWriter(fragment = TRUE)`），不做取舍，写进去的是：
-  - **元数据**：全部列，按源的顺序；`group_colors()` 里的颜色跟着对应的列（颜色对不上 level 时丢颜色、列照写，记一条说明）。不是向量的列不写。缺失值按写入器的规则成为 `N/A` level。**不声明分组列**：哪些列是分组列由 E-14 推断、配方决定，表达步骤带上自己需要的分组列。
+- `ingest`：写 `fragment/`（`cnxWriter(fragment = TRUE)`），不做取舍（唯一的例外见下面"元数据"一条），写进去的是：
+  - **元数据**：全部列，按源的顺序，**除了跳过的文本列**（`eng_ingest_skip_reason()`，规则照旧导出的 `.exportShouldSkipExtraMetaColumn`，E-27）：细胞数不少于 1000 的数据集里，字符或因子列，若（a）与细胞名逐个完全相同（因子则每个细胞一个水平），或（b）在内存里占 16 MiB 以上、且不同取值数既大于 2000 又大于细胞数的十分之一，就不写、不排序。原因：每细胞唯一的大字符串（例如 eae 的 `x_exterior`、`y_exterior`，每个细胞一个多边形轮廓的坐标串）不可能用作分组，写出会拖慢构建和读取（eae 的 ingest 里排序这两列占大头）。跳过的列名和原因（`metadata column <名> left out: duplicate cell_barcode` 或 `oversized high-cardinality string column`）记在 `ingest.json` 的 `left_out` 和构建报告 `datasets[].left_out` 里，不静默丢。分组列在 ingest 时还没有选定，所以若配方选了被跳过的列做分组，会得到 BI-M05（"该列不在文件里"，`columns` 取自暂存数据集）；`group_colors()` 里的颜色跟着对应的列（颜色对不上 level 时丢颜色、列照写，记一条说明）。不是向量的列不写。缺失值按写入器的规则成为 `N/A` level。**不声明分组列**：哪些列是分组列由 E-14 推断、配方决定，表达步骤带上自己需要的分组列。
   - **投影**：2 维或 3 维的降维（写入器只收这两种）；其余（PCA 等）记一条说明不写。**某个 section 的坐标来自的那个降维**（源适配器的 `from` 写 `reducedDim.<名>`）不再作为投影写一遍，坐标在 section 里。
   - **section**：每个 section 的点按细胞名对到数据集的行，不在数据集里的点丢掉并说明；行按升序排（写入器要求）；图片、边界、分子点原样交给写入器；`expr` 不填（特征空间由组装解析）。
   - **表**：`marker_genes`、`enriched_pathways`（按方法和分组）、`most_expressed_genes`、`tree`；源给的是一句话（"没有找到"之类）时写一张空表并标 `no_markers_found` 或 `no_pathways_found`。`mean_expression` 不写（它由表达矩阵给出）。
@@ -1202,7 +1202,7 @@ Linux 上 `auth/` 是 0700，两个文件是 0600；Windows 不另外处理。�
 `buildCerebro()` 的返回值多一项 `report`，是一份可以转成 JSON 的列表（`eng_report_json()`，Builder 的"复制报告"取它）；有缓存目录时同一份还写在 `<缓存>/reports/<输出位置的哈希>.json`（原子改名；这是缓存里的东西，不在 App 目录里）。内容：
 
 - `schema_version`（1；读到别的版本是 `eng_bad_report`）、`package_version`、`kind`（`datasets`、`app`、`app+login`）、`identity`（各数据集指纹和 `kind` 的哈希：同样的输入得到同样的值）；
-- `datasets[]`：`id`、`name`、`fingerprint`、`n_cells`、`expression[]`（每个特征空间的 `name`、`n_genes`）、`files`、`bytes`（数据集目录里的文件个数和字节数）、`steps[]`（`step`、`key`、`reused`、`seconds`）。`seconds` 是那个结果当初运行用的时间，写在 `step.json` 里；命中缓存的步骤给的是当初的时间，`reused` 为真，所以不要把它加起来当这次的耗时；
+- `datasets[]`：`id`、`name`、`fingerprint`、`n_cells`、`expression[]`（每个特征空间的 `name`、`n_genes`）、`files`、`bytes`（数据集目录里的文件个数和字节数）、`left_out[]`（`ingest` 没有写进去的东西和原因，一行一条；没有则为空）、`steps[]`（`step`、`key`、`reused`、`seconds`）。`seconds` 是那个结果当初运行用的时间，写在 `step.json` 里；命中缓存的步骤给的是当初的时间，`reused` 为真，所以不要把它加起来当这次的耗时；
 - `output_members[]`：App 目录里不在数据集目录之内的相对路径（`app.R`、`config.json`、`auth/…`、`viewer-auth.env`、`datasets/<名字>.cnx`）；
 - `warnings[]`：配方的提醒级别问题（`code`、`dataset`、`field`、`message`、`acknowledged`）。`message` 里的绝对路径换成 `<path>`；`fact` 不进报告。
 
