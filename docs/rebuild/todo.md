@@ -1404,6 +1404,11 @@
   - 内容：复制报告；host、port、`max_upload_mb` 三个控件；预览组装失败时页面显示原因；读失败的数据集进问题列表；发布一步不阻塞主进程；经构建队列做出的报告里各步骤不显示为"取自缓存"；勾选 `percent_mt_ribo` 时不要求用户手工改 `expression.layer`（Q-008，旧 `addPercentMtRibo()` 读计数层，要对等）；空间预览
   - 验收：对照 S-06、S-19 清单逐条做完；e2e；并排截图
 
+- [ ] **FP-12 公共部件补齐（VP-05 框架部分没做的）**（L）
+  - 依赖：VP-05 框架（`rebuild/vp05-frame-projection` 已合并）；`docs/rebuild/issues-vp05-frame.md` 里"没做的"
+  - 内容：选中细胞表盒子（CP-01 至 CP-04、CP-11）和 "Plot of selected cells"（CP-06）；悬停卡、钉住卡样式和详情对话框（CP-12 至 CP-14，现在详情是右侧抽屉）；组成卡的拖动与折叠（CP-08）；Settings 抽屉非模态、可拖动（CP-19、C-07）；Split by、Group labels、Draw border、Keep plots square、Group filters 的 chip 菜单；Preferences 项的 "i" 气泡；Session 超时对话框（需要 R 端处理器）；其余各页接入新的一行图例和 Share 钮（各页代理已接入的不重做）
+  - 验收：对应契约（CP、C-xx）逐条通过；原/新并排截图；Projection 图例移出画布后首帧和切换用时在 Windows 真 GPU 上不超过规格 10.5 预算
+
 - [ ] **FP-10 对等例外清单**（S）
   - 依赖：无；**每一条都需要项目所有者在聊天里明确认可才算例外**，没有认可的按"要做"处理，转成任务
   - 现在列出的、与基线不一致的决定（来自规格或 `open-questions.md`，目前没有查到所有者的明确认可，待确认）：
