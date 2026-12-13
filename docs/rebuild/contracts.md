@@ -461,3 +461,14 @@
 - Gene expression 页的 Share（FPT-C-04）：页头 "Share" 按钮在 "Settings" 之前，打开 "Share view" 对话框，里面有 "Image" 一节和 "Download PNG"（与 Projection 页同一个 `ShareButton`、`ShareDialog`）。PNG 与画布同大（设备像素），文件名 `gene-expression-<空间名>-<时间>.png`；每个面板在左上角写面板名，有色标的面板（一个或几个基因的表达着色）紧接着写色标：最小值、viridis 渐变条、最大值（数字写法同屏幕上的，`toPrecision(4)`）；没选基因的面板写 "No gene chosen"，RGB 的面板写 "RGB"，二者没有色标；左下角写坐标轴范围（同 Projection 页的写法）。探针 `lastExport()`：`{kind: "png", file, width, height, legend: null, note, keys: [{label, min, max}]}`，没有色标的面板 `min`、`max` 为 `null`。
 - 探针的改动：`ProbePngExport.keys`；Gene expression 页的面板也有 `lines`。
 - **未覆盖**：轨迹空间里选中细胞的表没有 `State`、`Pseudotime` 列（Trajectory 页的表有）；Gene expression 页的 Share 里没有 JSON 视图配置（Projection 页的 Share 里目前也只有 PNG）；RGB 面板的 PNG 不画三个通道的色标。
+
+## 无 WebGL2 的 Canvas 2D 后备（FP-11，`issues-fp11.md`）
+
+补充 CT-21（那一行不改）和 W 组的渲染契约（W-07、W-08 的读像素测试对后备同样成立，下面逐条写明）。
+
+- **选择**：`createRenderer(canvas)` 先试 `getContext("webgl2")`；返回 `null` 或抛错时在同一个画布上取 2D 上下文，返回 `Renderer` 接口的同一个实现（`srcts/src/render/canvas2d*.ts`），页面、状态、`derive`、`interact` 不知道换了后端。`getContext` 仍只在 `render` 模块里。软件渲染的 WebGL2（SwiftShader、WARP）仍走 WebGL2。
+- **探针**：`gpu()` 是 `{webgl2, software, backend, capped}`。WebGL2 页：`{webgl2: true, software: 视渲染器名, backend: "webgl2", capped: 0}`；后备页：`{webgl2: false, software: true, backend: "canvas2d", capped: n}`，`n` 是上一帧里因点数上限而没画全的面板数（没有页面的统计页仍是 `{webgl2: false, software: false}`，没有 `backend`）。后备的 `software` 为真，所以 CT-21 的"没有 GPU 时同时只画 2 个面板、有提示、可在设置里解除"对它同样成立。
+- **点的上限**（后备独有，规格 8.7）：每个面板最多画 100,000 个点；相机在 200 毫秒内动过时最多 20,000 个；超过时在要画的点（扣掉隐藏、显示比例之外、没有颜色的）里取固定随机序号最小的那些，顺序不变，面板右下角写 "Showing N of M cells (no WebGL2)"。相机停下 200 毫秒后重画一次，补回 100,000 个（`drawCount` 因此多一次）。线、多边形、底图不限。
+- **W-07/W-08 在后备上的对应**：分类色、隐藏的 level、数值色带（缺失值为灰 `#b3b3b3`）、三基因按各自最大值归一、隐藏标志、绘制顺序（后画的在上）、不选中的点按 0.2 淡化、显示比例（按固定随机序号，与 WebGL2 取同一批点）、y 向下的 section、`mix` 的两处位置插值、每点自己的大小、三维相机（点落在 `project3` 算的位置，近的略大）、底图（仿射含旋转、不透明度）、折线、多边形、叠加的点、点的外环（边框、`rim`）、`snapshot`（返回按 alpha 预乘的字节，设备像素）、面板挪动或删除后原处清空、显示 `dpr`：都有读像素的测试（`srcts/test/render-canvas2d.test.ts`，在 `--disable-3d-apis` 的 Chrome 里），并与 WebGL2 画同样的场景对比：整块面板有 5% 以内的像素相差超过 64（点的边缘不是同一批像素；本机实测 0 到 2.7%，13 个场景），孤立的点在 2D（平移、缩放、旋转、翻转）和 3D 相机下的墨迹中心相差不到 0.3 像素、墨迹量相差不到 10%。
+- **页面级**（`tests/e2e/canvas2d/canvas2d.e2e.mjs`，`npm run e2e:canvas2d`，Chrome 参数 `--disable-3d-apis`，另开带 WebGL2 的 Chrome 做对照）：Projection、Gene expression（无基因、一个基因、三基因 RGB）、Spatial（单 section 加 `rgb` 底图、加细胞轮廓）、Linked views 的画布与 WebGL2 页相比，相差超过 64 的像素不到 0.05 至 0.12；`gpu` 为上面的形状；状态、点数、可见点数、`color` 与 WebGL2 页相同；后备页上悬停出卡片并可钉住选中、套索选出框里的细胞并与 `nSelected` 一致、PNG 与画布同大且逐像素等于画布叠在页面背景上（图例框处除外）。
+- **没有的**：`tiled` 图片的 CPU 合成（等 VIV-13）；点数上限在页面级没有 e2e（tiny 样例只有几百个细胞），只有读像素测试用 `maxPoints` 选项覆盖；其余未测项见 `issues-fp11.md`。

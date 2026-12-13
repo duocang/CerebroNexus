@@ -30,6 +30,13 @@ describe("calls that belong to one module", () => {
     expect(await rulesFor(windowFetching, "src/pages/a.ts")).toContain("no-restricted-syntax");
     expect(await rulesFor(fetching, "src/store/a.ts")).not.toContain("no-restricted-syntax");
   });
+  it("WebAssembly.* only in store", async () => {
+    const wasm = "export const f = (b: BufferSource) => WebAssembly.instantiate(b);\n";
+    expect(await rulesFor(wasm, "src/ui/a.ts")).toContain("no-restricted-syntax");
+    expect(await rulesFor(wasm, "src/render/a.ts")).toContain("no-restricted-syntax");
+    expect(await rulesFor(wasm, "src/builder/a.ts")).toContain("no-restricted-syntax");
+    expect(await rulesFor(wasm, "src/store/a.ts")).not.toContain("no-restricted-syntax");
+  });
   it("getContext() only in render", async () => {
     expect(await rulesFor(context, "src/ui/a.ts")).toContain("no-restricted-syntax");
     expect(await rulesFor(context, "src/interact/a.ts")).toContain("no-restricted-syntax");

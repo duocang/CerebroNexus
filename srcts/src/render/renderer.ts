@@ -1,8 +1,11 @@
 // The one WebGL2 context of a page (spec 8.4). Panels are viewports of it.
 // Coordinates go to the GPU once per space; colouring only changes small
-// textures and uniforms; a frame draws the panels that changed.
+// textures and uniforms; a frame draws the panels that changed. A browser that
+// cannot make the context gets the Canvas 2D renderer instead (spec 8.7).
 import { rotation3, sphereOf } from "@cnx/state";
 import type { Camera, Sphere } from "@cnx/state";
+import { createCanvas2dRenderer } from "./canvas2d";
+import { FLAG_HIDDEN, FLAG_SELECTED } from "./flags";
 import { BufferCache, compileProgram, makeTexture, newStats, rendererName, SOFTWARE_RENDERER, uploadRgba } from "./gl";
 import type { UploadStats } from "./gl";
 import { paletteBytes, parseColor, RAMPS, rampBytes, RenderError } from "./palette";
@@ -122,9 +125,7 @@ export interface ImageLayer {
   opacity: number;
 }
 
-/** Flag bits of the per-point byte. */
-export const FLAG_HIDDEN = 1;
-export const FLAG_SELECTED = 2;
+export { FLAG_HIDDEN, FLAG_SELECTED };
 
 export interface RendererOptions {
   /** Ask for a context only if it is not a software one (spec 8.7). */
@@ -161,8 +162,11 @@ const ATTRIBUTES = ["aXY", "aRank", "aFlag", "aZ", "aCode", "aVal", "aV0", "aV1"
 
 export interface Renderer {
   readonly stats: UploadStats & { frames: number; panelDraws: number };
-  /** The name the driver gives its renderer, and whether it is a software one. */
-  readonly device: { name: string; software: boolean };
+  /**
+   * The name the driver gives its renderer, whether it is a software one, and which drawing code is in use.
+   * The Canvas 2D renderer counts as software: the pages treat it as a browser without a GPU.
+   */
+  readonly device: { name: string; software: boolean; backend: "webgl2" | "canvas2d" };
   resize(cssWidth: number, cssHeight: number, dpr: number): void;
   addSpace(id: string, input: SpaceInput): void;
   removeSpace(id: string): void;
@@ -188,19 +192,25 @@ export interface Renderer {
 }
 
 export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, options: RendererOptions = {}): Renderer {
-  const gl = canvas.getContext("webgl2", {
-    antialias: false,
-    alpha: true,
-    premultipliedAlpha: true,
-    preserveDrawingBuffer: true,
-    failIfMajorPerformanceCaveat: options.failIfMajorPerformanceCaveat === true,
-  }) as WebGL2RenderingContext | null;
-  if (gl === null) throw new RenderError("this browser cannot make a WebGL2 context");
+  let gl: WebGL2RenderingContext | null = null;
+  try {
+    gl = canvas.getContext("webgl2", {
+      antialias: false,
+      alpha: true,
+      premultipliedAlpha: true,
+      preserveDrawingBuffer: true,
+      failIfMajorPerformanceCaveat: options.failIfMajorPerformanceCaveat === true,
+    }) as WebGL2RenderingContext | null;
+  } catch {
+    gl = null;
+  }
+  // a canvas that was refused a WebGL2 context can still be given a 2D one
+  if (gl === null) return createCanvas2dRenderer(canvas, options);
 
   const stats = Object.assign(newStats(), { frames: 0, panelDraws: 0 });
   const buffers = new BufferCache(gl, stats);
   const name = rendererName(gl);
-  const device = { name, software: SOFTWARE_RENDERER.test(name) };
+  const device = { name, software: SOFTWARE_RENDERER.test(name), backend: "webgl2" as const };
   const maxPoint = (gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array)[1] ?? 1;
 
   const overlay = new OverlayDrawer(gl, buffers, stats, maxPoint, () => dpr);

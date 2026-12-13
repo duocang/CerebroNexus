@@ -454,11 +454,12 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 | `dtype` | 样本类型：`u8`、`u16`、`u32`、`i8`、`i16`、`i32`、`f32`（Zarr 的 f64 由 R 转成 f32） |
 | `rgb` | 真时每个像素是 8 位 3 或 4 个交错样本（普通彩色图，如 H&E），只有一个"通道"，没有通道控件 |
 | `size_z`、`size_t` | Z 平面数和时间点数，没有时为 1 |
-| `physical_size` | `{x, y, unit}`：每个像素的物理大小（微米），没有时为 `null` |
+| `physical_size` | `{x, y, z, unit}`：每个像素的物理大小（微米）和 Z 平面的间距（`z`，没有时 `null`），整项没有时为 `null` |
 | `channels` | 数组，每项 `{name, color, visible, min, max, colormap}`，是**作者预设**（用户在 Viewer 里改的是视图状态，第 8.3 节）。`min`、`max` 是写入器对最粗层按非零像素的 0.05% 至 99.95% 分位定的初值；`colormap` 为 `null`（用 `color`）或 `viridis`、`magma`、`inferno`、`plasma`、`hot`、`jet`、`bone`、`copper`、`greys` 之一 |
-| `levels` | 数组：每层的 `width`、`height`、`tile_w`、`tile_h`。最粗层的瓦片数超过 400 的文件拒绝（错误码 `image_too_coarse`，提示怎么转一次金字塔）；不做第 0 层减半 |
+| `levels` | 数组：每层的 `width`、`height`、`tile_w`、`tile_h`，加上浏览器解码要用的 `compression`（TIFF 压缩编号，Zarr 为 1）、`predictor`（1 或 2）、`photometric`、`strips`、`strip_h`（条带并成虚拟瓦片的行数和个数，真瓦片时 `strips` 为 1，`strip_h` 等于 `tile_h`；VIV-01 补充）。最粗层的瓦片数超过 400 的文件拒绝（错误码 `image_too_coarse`，提示怎么转一次金字塔）；不做第 0 层减半 |
 | `region` | 图属于 section 的哪个区域：清单顶层 `spatial.roi_column` 的一个取值，或 `null`（整个 section）。CosMx 每个视野（fov）一张图就用它 |
-| `index` | 可选：瓦片位置索引（资源，布局由 VIV-01 定）。本机文件在写入器读完 IFD 链后写下偏移和字节数，服务端之后不再解析 TIFF 头；远程文件没有，运行时读取并缓存 300 秒 |
+| `index` | 可选：瓦片位置索引（`packed` 资源，布局见 `cnx-format.md` 第 8.1 节：`offsets`、`counts`、`dirs`、`tables`）。本机文件在写入器读完 IFD 链后写下偏移和字节数，服务端之后不再解析 TIFF 头；远程文件和 OME-Zarr 没有，运行时读取并缓存 300 秒 |
+| `samples`、`byte_order` | 每像素的样本数（1，`rgb` 时 3 或 4）；未压缩样本的字节序（Zarr 一律 `little`）。浏览器解码要用，所以写在清单里（VIV-01 补充） |
 | `affine` | 同上表，6 个数里 `b`、`c` 不为零即含剪切。Xenium 的 `*_imagealignment.csv`（方向相反，写入时求逆）、MERSCOPE 的 `micron_to_mosaic_pixel_transform.csv`、SpatialData 的坐标变换、配方里的配准矩阵，都在写入时换成这 6 个数，Viewer 只认 6 个数 |
 
 - **原文件拷入（默认，自包含）**：显微图的原文件（多文件时全部）原样拷进数据集。拷贝是**流式**的：固定大小的缓冲，一遍读、一遍写，读的同时算 MD5（P-B5），不把整个文件读进内存；不用硬链接，因为源文件属于用户、可能被原地改写。引擎里这一步是缓存步骤 `images`（第 6.6 节），键是各文件的身份；直接用写入器时在 `add_section` 里立刻做。构建报告（`build.json`）记每张图的字节数和这一步多出的时间。多文件的所有文件必须同尺寸同类型，否则构建报错。
@@ -592,7 +593,7 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 | `manifest` | 清单可解析、版本正确、每个资源存在且字节数相符、没有多余文件 | Viewer 打开数据集时；Builder 发布前 |
 | `full` | 另外核对每个资源的 MD5，并做语义检查：编码小于 level 数、行号升序且小于细胞数、基因索引与块一致、图片尺寸与声明一致（`tiled` 图片核对原文件头里的宽、高、通道数和样本类型） | 写入器的测试；`validateCerebro(level = "full")`；Builder 可选 |
 
-`validateCerebro()` 返回 `{ok, level, path, problems}`，`problems` 是一张表，每个问题一行：`resource`（问题所在的文件路径）、`check`（类别）、`message`。类别：`manifest`（清单读不了、格式或版本不对，此时只报这一条）、`schema`（清单不符合 `manifest.schema.json`，每处不符一行，路径写在 `message` 里，如 `meta[3].res.hash: …`；此时不再检查文件）、`missing`、`size`、`extra`、`listed-twice`、`chunk-list`（`chunks.txt.gz` 与清单不符）；`full` 级再有 `hash`、`shape`（数组大小与形状不符、长度不等于细胞数）、`codes`（编码不小于 level 数、克隆号越界）、`counts`（清单里的 `counts` 不是编码的计数）、`range`（数值列的 `min`/`max` 不是数据的）、`rows`（行号不升序、重复或出界）、`index`（基因索引与块不符：记录长度、最大值、均值、块号、基因名）、`image`（图片尺寸与清单不符、不是 PNG/JPEG）、`table`（表读不出或行数与清单不符）、`graph`（HLA 网络的边出界、成员起点与成员行号对不上、多边形起点与顶点对不上）、`text`（细胞名重复、level 读不出）。
+`validateCerebro()` 返回 `{ok, level, path, problems}`，`problems` 是一张表，每个问题一行：`resource`（问题所在的文件路径）、`check`（类别）、`message`。类别：`manifest`（清单读不了、格式或版本不对，此时只报这一条）、`schema`（清单不符合 `manifest.schema.json`，每处不符一行，路径写在 `message` 里，如 `meta[3].res.hash: …`；此时不再检查文件）、`missing`、`size`、`extra`、`listed-twice`、`chunk-list`（`chunks.txt.gz` 与清单不符）；`full` 级再有 `hash`、`shape`（数组大小与形状不符、长度不等于细胞数）、`codes`（编码不小于 level 数、克隆号越界）、`counts`（清单里的 `counts` 不是编码的计数）、`range`（数值列的 `min`/`max` 不是数据的）、`rows`（行号不升序、重复或出界）、`index`（基因索引与块不符：记录长度、最大值、均值、块号、基因名）、`image`（图片尺寸与清单不符、不是 PNG/JPEG）、`table`（表读不出或行数与清单不符）、`graph`（HLA 网络的边出界、成员起点与成员行号对不上、多边形起点与顶点对不上）、`text`（细胞名重复、level 读不出）、`tree`（`tree` 资源的索引读不出或有坏项；索引与目录不符按 `missing`、`size`、`extra`、`hash` 报，见 `cnx-format.md` 第 3 节）。`tiled` 图片各部分彼此不符（来源不是恰好一个、`source.res` 的类型与 `format` 不配、尺寸与层不符、通道与 `rgb` 不配、索引个数不符等）按 `schema` 报，与 Schema 的问题一起，此时不再检查文件。
 
 写入器在写每个资源时登记字节数和 MD5，并分片写出，不在内存里攒出整个资源。R 没有可增量的 MD5，所以 MD5 是资源写完后对刚写出的文件算一遍（文件还在系统缓存里）；F-02 实测：写 1 亿个 f32（381 MB）用 6.2 秒，算它的 MD5 用 0.6 秒，约十分之一，可接受。这是"不得写完再读回来算"的唯一例外；资源之外没有任何第二遍读取。**表达块也是这样**（GB-02 的决定）：压缩进程写完一块 gzip 文件，立刻对这个文件算 MD5（`R/cnx_expr_parallel.R`，页缓存命中，不进 R 的内存）。读回字节数 ≈ 1.0 倍产物。MD5 是清单里每个块必须有的字段，没有别的办法在不读文件的情况下得到压缩后字节的 MD5（用 `memCompress` 自己拼 gzip 要保证逐字节相同，风险大于收益），所以不做成可关闭，改规格措辞。对 1m 时间的影响：在 64 MB 原始数据、压缩后 19.5 MB 的块上，MD5 读回用时是压缩用时的 4.7% 到 6.6%（负载下，本机，两次），而且发生在并行的压缩进程里，不在主线程上；整条 1m 构建上的占比未测。gzip 文件头的操作系统字节固定写 255（未知），同样的输入在 Windows 和 Linux 上写出相同的字节。
 
@@ -1628,13 +1629,13 @@ type ViewDocument = {
 |---|---|
 | 有集显或独显 | 正常 |
 | 浏览器用 CPU 模拟 WebGL2 | 同一套代码；检测到后自动限制同时画的点数并提示。检测规则：`failIfMajorPerformanceCaveat` 建不出上下文，**或**渲染器名匹配 `SwiftShader|Basic Render Driver|llvmpipe|softpipe|Software|WARP`（S-13 实测只靠前者不够：显式 SwiftShader 和 Firefox 的 WARP 上它都不失败）。点数上限初值 10 万（仅点的绘制，实测 10 万点时 WARP 约 48 帧/秒、SwiftShader 约 77 帧/秒；P-05 用真实页面重测） |
-| 建不出 WebGL2 | 用 Canvas 2D 后备（下面）画点、底图和显微图；统计页照常可用 |
+| 建不出 WebGL2 | 用 Canvas 2D 后备（下面）画点、底图和轮廓；显微图的 CPU 合成待 VIV-13 的图像接口；统计页照常可用 |
 
 **Canvas 2D 后备**（决定 8，FP-11）：建不出 WebGL2 时，`render` 改用同一个 `Renderer` 接口的 Canvas 2D 实现（`srcts/src/render/canvas2d*.ts`）。它只求功能对等，不求速度，也不另起一套渲染架构：状态、`derive`、`interact`、页面代码都不知道换了后端，只有 `render` 里多一组文件（目标合计不超过约 1,200 行，推测）。
 
-- 做：点（分类、数值、RGB 三种着色，隐藏和选区标志，绘制顺序，显示比例用同一个固定随机序号）、二维相机、三维投影（CPU 逐点投影）、`rgb` 底图（`drawImage` 加仿射）、边界与轮廓（折线）、`tiled` 图片的 CPU 合成（只合成视野内的瓦片，按屏幕分辨率逐通道加色，窗口和颜色或色带在 CPU 上算；交互时先画上一次合成的结果，停下后再合成）、`snapshot` 与 PNG 导出。
-- 限制（数字是推测，FP-11 实测后定）：每个面板最多画 10 万个点，超过时按显示比例的随机序号取前一部分并提示；平移缩放时再减到 2 万个点；同时显示的面板数沿用无 GPU 的上限 2（PRJ-118，可在设置里解除）；一次最多合成 8 个通道；不保证帧率；点的抗锯齿和叠加结果与 WebGL2 路径在像素级不要求相同（契约用容差，不逐像素比）。
-- 检测：`getContext("webgl2")` 返回 `null` 或抛错，或上下文丢失后重建失败。软件渲染的 WebGL2（SwiftShader、WARP）仍走 WebGL2 路径。`gpu` 探针里 `backend` 为 `"canvas2d"`。
+- 做：点（分类、数值、RGB 三种着色，隐藏和选区标志，绘制顺序，显示比例用同一个固定随机序号）、二维相机、三维投影（CPU 逐点投影）、`rgb` 底图（`drawImage` 加仿射）、边界与轮廓（折线）、`snapshot` 与 PNG 导出（FP-11，已做，`srcts/src/render/canvas2d*.ts`）。**未做**：`tiled` 图片的 CPU 合成（只合成视野内的瓦片，按屏幕分辨率逐通道加色，窗口和颜色或色带在 CPU 上算；交互时先画上一次合成的结果，停下后再合成），等 VIV-13 的 `Renderer` 图像接口。
+- 限制（FP-11 定）：每个面板最多画 10 万个点（`CANVAS2D_MAX_POINTS`），超过时在要画的点里按显示比例的随机序号取前 10 万个（顺序不变），并在面板右下角写 "Showing N of M cells (no WebGL2)"，这行字也在 PNG 里；相机在 200 毫秒内动过（平移、缩放、旋转）时再减到 2 万个点（`CANVAS2D_MOVING_POINTS`），停下 200 毫秒后重画一次补回；同时显示的面板数沿用无 GPU 的上限 2（PRJ-118，可在设置里解除；后备的 `device.software` 为真，页面当作没有 GPU）；一次最多合成 8 个通道（随 `tiled` 一起，未做）；不保证帧率；点的抗锯齿和叠加结果与 WebGL2 路径在像素级不要求相同（契约用容差，不逐像素比）。线和多边形（边界、轮廓）、底图没有数量上限。实测（本机 Chrome，另有别的任务同时在跑，只作量级，见 `issues-fp11.md`）：每点约 5 微秒；10 万点的首帧约 0.6 秒、重画约 0.5 秒，2 万点的一次移动重画约 0.1 秒。
+- 检测：`createRenderer` 里 `getContext("webgl2")` 返回 `null` 或抛错（含调用方要求 `failIfMajorPerformanceCaveat` 而被拒），同一个画布改取 2D 上下文，用 `createCanvas2dRenderer`；所有 `getContext` 调用仍只在 `render` 模块里，页面代码不变。上下文丢失后重建失败不处理：WebGL2 路径本来就不处理丢失（画布一旦取过 WebGL2 上下文就不能再取 2D，要换画布，是页面层的事），记在 `issues-fp11.md`。软件渲染的 WebGL2（SwiftShader、WARP）仍走 WebGL2 路径。`Renderer.device` 加 `backend`（`"webgl2"` 或 `"canvas2d"`），`gpu` 探针里 `backend` 为 `"canvas2d"`、`webgl2` 为假、`capped` 是上一帧留了点的面板数。
 - 不做：没有第二套"后备专用"的功能；WebGL2 路径里为性能做的缓冲复用、着色器内筛点，在后备里是简单的循环。后备若长到需要自己的渲染架构（超过上面的行数，或要改 `Renderer` 接口），按决定 8 的改判条件停下重估。
 
 这里的 GPU 指开浏览器的机器，与跑 R 的服务器无关。

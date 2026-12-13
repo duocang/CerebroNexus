@@ -28,7 +28,8 @@ CNX_CHECKS <- c(
   "image",
   "table",
   "graph",
-  "text"
+  "text",
+  "tree"
 )
 
 cnx_problem_set <- function() {
@@ -67,6 +68,15 @@ cnx_file_problems <- function(
   res <- c(res, chunks$resources)
   for (i in seq_along(chunks$problems)) {
     acc$add(names(chunks$problems)[i], "chunk-list", chunks$problems[[i]])
+  }
+  trees <- cnx_expand_trees(dir, res)
+  res <- trees$resources
+  for (i in seq_len(nrow(trees$problems))) {
+    acc$add(
+      trees$problems$resource[i],
+      trees$problems$check[i],
+      trees$problems$message[i]
+    )
   }
   listed <- vapply(res, function(r) r$path, "")
   if (anyDuplicated(listed)) {
@@ -383,6 +393,10 @@ cnx_full_checks <- function(dir, manifest, acc) {
       length_ok(s[["xy"]], xy[, 1], length(rows), "the positions")
     }
     for (pic in s[["images"]]) {
+      if (identical(pic[["kind"]], "tiled")) {
+        cnx_full_tiled(dir, pic, acc, read)
+        next
+      }
       for (lv in pic[["levels"]]) {
         f <- file.path(dir, lv[["res"]][["path"]])
         if (!file.exists(f)) {
@@ -826,6 +840,9 @@ validateCerebro <- function(path, level = c("manifest", "full")) {
   }
   if (!is.null(manifest)) {
     schema_problems <- cnx_schema_check(manifest)
+    if (!length(schema_problems)) {
+      schema_problems <- cnx_tiled_problems(manifest)
+    }
     for (msg in schema_problems) {
       acc$add("manifest.json", "schema", msg)
     }
@@ -857,13 +874,16 @@ validateCerebro <- function(path, level = c("manifest", "full")) {
 
 # The MD5 of every file that is there and the right size.
 cnx_check_hashes <- function(dir, manifest, acc) {
-  res <- c(
-    cnx_collect_resources(manifest),
-    cnx_chunk_resources(dir, manifest)$resources
-  )
+  res <- cnx_expand_trees(
+    dir,
+    c(
+      cnx_collect_resources(manifest),
+      cnx_chunk_resources(dir, manifest)$resources
+    )
+  )$resources
   for (r in res) {
     f <- file.path(dir, r$path)
-    if (!file.exists(f) || file.size(f) != r$bytes) {
+    if (is.na(r$hash) || !file.exists(f) || file.size(f) != r$bytes) {
       next
     }
     if (!identical(paste0("md5:", unname(tools::md5sum(f))), r$hash)) {
