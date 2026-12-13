@@ -1466,14 +1466,14 @@
   - 产物：点大小、透明度、默认着色列、欢迎语等写进配方的 `appearance` 和清单的 `defaults`
   - 验收：只触发 `assemble`；预设在最终 Viewer 里生效
 
-- [ ] **B-18 Project：保存、自动保存、打开、锁**（L）
+- [x] **B-18 Project：保存、自动保存、打开、锁**（L） `6e6d7f933` — 配方写盘中位数 8.2–18.4 ms（最大 77 ms，80 细胞示例，负载下）；真的杀 Rscript 子进程后 recipe.json 或 .bak 至少一个完好；缓存在时打开 0.33–0.76 s 不读源；第二个 Builder 进程持锁时只读打开；e2e、Chrome 页面操作、十万以上细胞、Linux/macOS 锁行为未测
   - 规格：第 6.10 节
   - 依赖：GATE-B
   - 参考：`inst/builder/project.R`、`inst/builder/server/project.R`、`inst/builder/ui/project.R:845-924`（只看用户可见的行为）
   - 产物：`R/bapp_project.R`：目录结构、`recipe.json` 的原子写入和 `.bak`、去抖 1 秒的自动保存、"保存为 Project"（把会话缓存移过去）、打开、`.lock`、只读打开、最近打开的 Project 列表
   - 验收：配方写盘 50 毫秒内；写入中途杀掉进程，`recipe.json` 或 `.bak` 至少一个完好；缓存在时打开后不读源文件即可配置和构建；另一个进程持有锁时以只读方式打开
 
-- [ ] **B-19 Project：源文件与缓存的管理**（M）
+- [x] **B-19 Project：源文件与缓存的管理**（M） `6e6d7f933` — 源文件改写后标 changed 不自动重读；删缓存后重开自动重读/relink；收进项目与重新关联会让数据集重读一次（步骤键含路径，待所有者定）；缓存大小与清理；`docs/rebuild/measure-builder-project.md`
   - 规格：第 6.10 节
   - 依赖：B-18
   - 产物：源文件变化的检测和"重新读入"；"重新关联源文件"；"把源文件收进项目"；缓存大小的显示和清理
