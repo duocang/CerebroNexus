@@ -746,17 +746,17 @@
   - 依赖：G-02、V-03
   - 验收：与数值参考一致；同一基因集第二次请求不重算
 
-- [ ] **G-06 表达摘要图**（M）
+- [x] **G-06 表达摘要图**（M） `0139140e5` — EXP-021/022 对 S-09 与数值参考；card 与 table
   - 依赖：G-02、C-06
   - 参考：`inst/viewer/gene_expression/UI_expression_by_gene.R`、`UI_expression_by_group.R`、`UI_expression_in_selected_cells.R`
   - 产物：各基因表达水平柱图（来自基因索引）、按组小提琴、选中细胞小提琴
   - 验收：数值与 S-09 的参考一致
 
-- [ ] **G-07 基因悬停预览**（S）
+- [x] **G-07 基因悬停预览**（S） `0139140e5` — 预览不改主视图，读 1 块，重复悬停不再读
   - 依赖：G-02
   - 验收：预览不影响主视图状态
 
-- [ ] **G-08 契约测试与性能**（M）
+- [x] **G-08 契约测试与性能**（M） `0139140e5` — EXP-C-11 至 16；换基因预算对旧 Viewer 未测，见 measure-expression.md
   - 依赖：C-01 至 G-07
   - 产物：`tests/e2e/expression/`；`docs/rebuild/measure-expression.md`
   - 验收：契约全过；换基因的预算满足

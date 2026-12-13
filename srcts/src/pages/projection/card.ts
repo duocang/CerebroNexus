@@ -33,12 +33,14 @@ export interface CardSource {
   /** Where the cell is in the projection on show (`x, y` or `x, y, z`). */
   position(row: number): number[] | null;
   axes(): readonly string[];
+  /** More rows of the card that the page knows without reading anything, such as the expression of the genes it shows (EXP-C-11); they follow the colour column's. */
+  extra?(row: number): Array<[string, string]>;
   /** The columns, shared with whoever else shows them; one of its own if not given. */
   reader?: ColumnReader;
   /** What the card tells of a cell instead of the colour column's value (a page whose points have values of their own). */
   summary?(row: number): Promise<Array<[string, string]>> | Array<[string, string]>;
-  /** Names for the cells of the record, besides the metadata columns: where the cell is in a trajectory, say. */
-  extra?(row: number): Array<[string, string]>;
+  /** Rows only the record of the cell has, besides the metadata columns: the size of the clone of the cell, say. */
+  record?(row: number): Array<[string, string]>;
 }
 
 export class CellCard {
@@ -87,8 +89,8 @@ export class CellCard {
     ]);
     const now = this.view.value;
     if (ticket !== this.latest || now.row !== row || now.stage === "none") return;
-    const summary: Array<[string, string]> = Array.isArray(value) ? value : column === null || value === null ? [] : [[column, value]];
-    this.view.value = { ...now, title: names[row] ?? String(row), summary };
+    const base: Array<[string, string]> = Array.isArray(value) ? value : column === null || value === null ? [] : [[column, value]];
+    this.view.value = { ...now, title: names[row] ?? String(row), summary: [...base, ...(this.src.extra?.(row) ?? [])] };
   }
 
   /** Closes the card; the selection is not the card's to change. */
@@ -115,7 +117,7 @@ export class CellCard {
     if (ticket !== this.latest || this.view.value.row !== row || this.view.value.stage !== "pinned") return;
     const axes = this.src.axes();
     const where: Array<[string, string]> = at === null ? [] : at.map((v, i) => [axes[i] ?? ["x", "y", "z"][i] ?? `axis ${i + 1}`, shownNumber(v)]);
-    this.view.value = { ...this.view.value, stage: "detail", title: names[row] ?? String(row), details: [["Barcode", names[row] ?? String(row)], ...where, ...(this.src.extra?.(row) ?? []), ...meta.map((c, i): [string, string] => [c.name, values[i] as string])] };
+    this.view.value = { ...this.view.value, stage: "detail", title: names[row] ?? String(row), details: [["Barcode", names[row] ?? String(row)], ...where, ...(this.src.extra?.(row) ?? []), ...(this.src.record?.(row) ?? []), ...meta.map((c, i): [string, string] => [c.name, values[i] as string])] };
   }
 
   /** Back from the record to the pinned card. */

@@ -30,6 +30,16 @@ export interface TableExtra {
 /** The key of an extra column called `name`. */
 export const extraKey = (name: string): string => `@x:${name}`;
 
+/** Columns the page holds in memory and the metadata does not have, such as the expression of the genes on show (EXP-024). */
+export interface ExtraColumns {
+  /** Their names now, in the order they are listed. */
+  names(): readonly string[];
+  /** The text of a row, for one of the names. */
+  text(name: string, row: number): string;
+  /** What R is asked to write for each name: the genes whose mean it is, and the feature space. */
+  recipe(): { space: string; columns: Record<string, string[]> };
+}
+
 export interface TableSource {
   dataset: Dataset;
   manifest: Manifest;
@@ -42,6 +52,7 @@ export interface TableSource {
   extras?(): readonly TableExtra[];
   /** The name of the files, without the extension. */
   fileStem?: string | (() => string);
+  extra?: ExtraColumns;
 }
 
 const csvField = (s: string): string => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
@@ -79,6 +90,8 @@ export class SelectionTable {
   private readonly texts = new Map<string, (row: number) => string>();
   private names: readonly string[] | null = null;
   private rowsFor: { sel: Selection; rows: Uint32Array } | null = null;
+  /** The extra columns the table listed the last time, so that the ones that went away are taken out. */
+  private extras: readonly string[] = [];
   private latest = 0;
   /** What hands a file to the browser to save; a test puts its own here. */
   saver: (url: string, name: string) => void = saveFile;
@@ -100,7 +113,24 @@ export class SelectionTable {
       { value: CELL_COLUMN, label: "Barcode" },
       ...this.src.manifest.meta.map((m) => ({ value: m.name, label: m.name })),
       ...(this.src.extras?.() ?? []).map((x) => ({ value: x.key, label: x.label })),
+      ...(this.src.extra?.names() ?? []).map((n) => ({ value: n, label: n })),
     ];
+  }
+
+  /**
+   * The extra columns changed (other genes on show): the ones that went away leave the table, the new ones join it at the end.
+   * The page calls this when what it shows changes; the cells of the rows are read from memory, nothing is requested.
+   */
+  syncExtra(): void {
+    const now = this.src.extra?.names() ?? [];
+    const keep = this.columns.value.filter((c) => !this.extras.includes(c) || now.includes(c));
+    const next = [...keep, ...now.filter((c) => !keep.includes(c) && !this.extras.includes(c))];
+    // columns that were taken out by hand stay out; the ones that are new are added
+    this.extras = [...now];
+    if (next.length === 0) next.push(CELL_COLUMN);
+    const same = next.length === this.columns.value.length && next.every((c, i) => c === this.columns.value[i]);
+    if (!same) this.columns.value = next;
+    this.version.value++;
   }
 
   /** The rows of the table: the selected cells that are drawn. */
@@ -109,6 +139,10 @@ export class SelectionTable {
     if (sel === null) return new Uint32Array(0);
     if (this.rowsFor === null || this.rowsFor.sel !== sel) this.rowsFor = { sel, rows: rowsOf(sel) };
     return this.rowsFor.rows;
+  }
+
+  private isExtra(name: string): boolean {
+    return this.src.extra?.names().includes(name) ?? false;
   }
 
   /** The text of a cell of the table; empty until its column is here. */
@@ -120,6 +154,7 @@ export class SelectionTable {
     if (name === CELL_COLUMN) return this.names?.[at] ?? "";
     const own = this.extra(name);
     if (own !== undefined) return own.text(at);
+    if (this.src.extra?.names().includes(name)) return this.src.extra.text(name, at);
     return this.texts.get(name)?.(at) ?? "";
   }
 
@@ -142,7 +177,7 @@ export class SelectionTable {
       const jobs: Array<Promise<unknown>> = [];
       if (wanted.includes(CELL_COLUMN) && this.names === null) jobs.push(this.src.dataset.cellNames().then((n) => (this.names = n)));
       for (const name of wanted) {
-        if (name !== CELL_COLUMN && this.extra(name) === undefined && !this.texts.has(name)) jobs.push(this.src.reader.text(name).then((t) => this.texts.set(name, t)));
+        if (name !== CELL_COLUMN && this.extra(name) === undefined && !this.isExtra(name) && !this.texts.has(name)) jobs.push(this.src.reader.text(name).then((t) => this.texts.set(name, t)));
       }
       await Promise.all(jobs);
       if (ticket === this.latest) {
@@ -202,7 +237,7 @@ export class SelectionTable {
       const res = await bridge.derive({
         fingerprint: this.src.dataset.fingerprint,
         kind: "selection_table",
-        params: { selection: encodeSelection(sel), columns: [...this.columns.value], format },
+        params: { selection: encodeSelection(sel), columns: [...this.columns.value], format, ...this.expressionParams() },
       });
       const url = res.url;
       const name = res.name;
@@ -227,6 +262,14 @@ export class SelectionTable {
     const url = URL.createObjectURL(new Blob([`${lines.join("\n")}\n`], { type: "text/csv" }));
     this.src.exported({ kind: "csv", file: name, url, nRows: n, columns: cols.map((c) => this.title(c)) });
     this.saver(url, name);
+  }
+
+  /** What R needs to write the extra columns that are chosen: which genes each is the mean of (spec 9.3). */
+  private expressionParams(): { expression?: { space: string; columns: Record<string, string[]> } } {
+    const recipe = this.src.extra?.recipe();
+    if (recipe === undefined) return {};
+    const columns = Object.fromEntries(Object.entries(recipe.columns).filter(([name]) => this.columns.value.includes(name)));
+    return Object.keys(columns).length === 0 ? {} : { expression: { space: recipe.space, columns } };
   }
 
   /** The text of the cells of some rows of the table. */

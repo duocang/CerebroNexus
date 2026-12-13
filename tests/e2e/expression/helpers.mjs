@@ -1,5 +1,5 @@
 // What the Gene expression e2e tests share: a page on the app, the gene input and the colour ramp.
-import { settled } from "../projection/harness.mjs";
+import { canvasBox, settled } from "../projection/harness.mjs";
 
 /** A page on the Gene expression page of a started app, settled. */
 export async function openExpression(browser, app, dataset = "a") {
@@ -63,4 +63,50 @@ export const channels = (hex) => rgb(hex);
 export function sameColour(got, want, what) {
   const g = channels(got);
   for (let c = 0; c < 3; c++) if (Math.abs(g[c] - want[c]) > 1) throw new Error(`${what}: ${got} against [${want}]`);
+}
+
+export const charts = (page) => page.evaluate(() => window.__cnxProbe.charts());
+export const chartOf = async (page, id) => (await charts(page)).find((c) => c.id === id);
+
+/** Brings the charts under the picture into view (they are made when they are seen) and waits for the named ones. */
+export async function showCharts(page, ...ids) {
+  await page.locator(".cnx-summary").scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.querySelector("#cnx-main")?.scrollTo(0, 1e6));
+  await page.waitForFunction((want) => want.every((id) => window.__cnxProbe.charts().some((c) => c.id === id)), ids, { timeout: 30_000 });
+  await settled(page, 300);
+}
+
+/** The pixel of a row on the canvas of the first panel, from its coordinates and the camera. */
+export async function pixelOf(page, row) {
+  const [[x, y]] = await page.evaluate((r) => window.__cnxProbe.coords(0, [r]), row);
+  const cam = (await state(page)).panels[0].camera;
+  const b = await canvasBox(page);
+  return [b.x + ((x - cam.x0) / (cam.x1 - cam.x0)) * b.w, b.y + ((cam.y1 - y) / (cam.y1 - cam.y0)) * b.h];
+}
+
+/** The rows whose coordinates lie in a box of the canvas given as fractions, for the camera the panel has now. */
+export async function rowsInBox(page, xy, from, to) {
+  const cam = (await state(page)).panels[0].camera;
+  const rows = [];
+  for (let r = 0; r < xy.length / 2; r++) {
+    const fx = (xy[r * 2] - cam.x0) / (cam.x1 - cam.x0);
+    const fy = (cam.y1 - xy[r * 2 + 1]) / (cam.y1 - cam.y0);
+    if (fx >= from[0] && fx <= to[0] && fy >= from[1] && fy <= to[1]) rows.push(r);
+  }
+  return rows;
+}
+
+/** The table of the selected cells as rows of text, by column name, read from the probe. */
+export async function tableRows(page) {
+  await page.waitForFunction(() => window.__cnxProbe.table().open && !window.__cnxProbe.table().loading, undefined, { timeout: 30_000 });
+  const t = await page.evaluate(() => window.__cnxProbe.table());
+  const cells = await page.evaluate((n) => window.__cnxProbe.tableCells(Array.from({ length: n }, (_, i) => i)), t.nRows);
+  return { columns: t.columns, rows: cells.map((r) => Object.fromEntries(r.map((v, i) => [t.columns[i], v]))) };
+}
+
+/** R's quantile of type 7, as the charts use it. */
+export function quantile7(sorted, p) {
+  const h = (sorted.length - 1) * p;
+  const lo = Math.floor(h);
+  return sorted[lo] + (h - lo) * ((sorted[Math.min(sorted.length - 1, lo + 1)] ?? sorted[lo]) - sorted[lo]);
 }

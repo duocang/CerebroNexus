@@ -136,7 +136,7 @@ export abstract class ScatterSession {
       position: (row) => this.cardPosition(row),
       axes: () => this.axisNames(),
       summary: (row) => this.cardSummary(row),
-      extra: (row) => this.cardExtra(row),
+      record: (row) => this.cardExtra(row),
     });
   }
 

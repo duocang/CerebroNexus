@@ -1614,6 +1614,7 @@ S-13 实测（Chrome 158、Edge 158、Firefox 162，RTX 4060 加 Intel UHD 770�
 
 - `cnx_derived` 的 `res`：`expr_mean` 是 `{url, dtype: "f32", length}`；`selection_table` 是 `{url, name}`；`morans_i` 是 `{value, n, of}`（`value` 为 null 表示细胞数不足；`n` 是算用的细胞数，`of` 是 section 的细胞数，`n < of` 即抽样；超过 2000 个细胞时用固定种子 42 抽 2000 个，每个细胞取空间上最近的 6 个邻居）。`rid` 由浏览器按会话内递增编号；断线时所有未答的请求被拒绝，重连后的请求用新编号，旧编号的迟到回答被忽略（`srcts/src/bridge/`，样本 `tests/protocol-samples/messages.json`）。
 - `selection_table` 的参数是 `{selection, columns, format}`：`selection` 是第 9.2 节的编码（R 解码后验证：`n` 等于细胞数、行号升序且在范围内、不为空），`columns` 是列名数组（`@cell` 代表条码列，文件里表头写 `barcode`；其余是元数据列名，按给定顺序、去重），`format` 是 `csv` 或 `xlsx`（xlsx 超过 1,048,575 行时拒绝，请用 csv）。key 里选区只取行号的哈希。结果文件是 `derived/<指纹>/<哈希>.csv|xlsx`，CSV 用 UTF-8、`\n` 换行、缺失值为空；`res` 是 `{url, name}`，`name` 为 `selection_<行数>_cells.<扩展名>`，页面用 `<a download>` 交给浏览器保存。页面上的表（`srcts/src/pages/projection/table.ts`）列的是"选中且被画出的细胞"（扣掉隐藏和过滤），发给 R 的选区也是这一份，所以表的行数、文件的行数、`selection.visibleN` 相等。
+- `selection_table` 的可选参数 `expression`（Gene expression 页用，G-06）：`{space, columns: {列名: [基因名…]}}`。每个列名是一个表达列，值是这些基因在选中细胞上的均值（一个基因就是它自己的值），用 `dataset$expression_mean(基因, rows=选区行号, expr=space)` 算（行号 0 起）。列名必须同时出现在 `columns` 里（它决定列的位置），不得与元数据列名或 `@cell` 重名，基因必须存在于 `space`，否则整个请求被拒绝。没有 `expression` 时参数、key 与以前完全相同；有时 `expression` 进 key。页面上的表里这些列来自页面已有的数值（图上画的值），选了几个基因就有几列：均值模式一列"Mean of N genes"，分面板或 RGB 每个基因（通道）一列；文件里的值由 R 另算，与页面的表一致到页面显示的有效位数。
 - 9 个及以下基因的均值在浏览器里算（阈值沿用现状）。
 - 派生量的 key = `指纹 / kind / 规范化参数的哈希`。会话、控件值、颜色不进 key。
 - 结果写进缓存目录，用与数据集相同的方式提供；浏览器拿到描述后走普通的 `store.get`。

@@ -168,6 +168,22 @@ export interface ProbeTable {
   error: string | null;
 }
 
+/** One panel of a chart as numbers: the names along the axis and, per statistic, one value for each (a bar's height; a violin's `n`, `mean`, `median`, `q1`, `q3`, `pct`). */
+export interface ProbeChartPanel {
+  title: string;
+  categories: string[];
+  stats: Record<string, number[]>;
+}
+
+/** A summary chart under the picture: what it was made of, not how it was drawn (EXP-C-14). */
+export interface ProbeChart {
+  id: string;
+  kind: "bar" | "violin";
+  panels: ProbeChartPanel[];
+  /** Said where there is nothing to draw. */
+  empty: string | null;
+}
+
 /** What the open page tells the probe about itself. */
 export interface PageReport {
   page: string;
@@ -192,6 +208,8 @@ export interface PageReport {
   drawOrder(panel: number, k: number): number[];
   /** The values of the controls of the page. */
   controls(): Record<string, unknown>;
+  /** The summary charts of the page, when it has any. */
+  charts?(): ProbeChart[];
   /** What a statistics page shows, as plain numbers and texts (a statistics page has no panels). */
   stats?(): Record<string, unknown>;
 }
@@ -222,6 +240,7 @@ export interface ProbeSource {
   colorOf?(panel: number, rows: readonly number[]): string[];
   drawOrder?(panel: number, k: number): number[];
   controls?(): Record<string, unknown>;
+  charts?(): ProbeChart[];
   stats?(): Record<string, unknown>;
 }
 
@@ -247,6 +266,7 @@ export interface Probe {
   colorOf(panel: number, rows: readonly number[]): string[];
   drawOrder(panel: number, k: number): number[];
   controls(): Record<string, unknown>;
+  charts(): ProbeChart[];
   /** What the open statistics page shows (spec 7.3): its numbers, its choices and its notices; `{}` on a page that has none. */
   stats(): Record<string, unknown>;
   /** The text of the cells of these rows of the table, a list of the chosen columns each. */
@@ -281,6 +301,7 @@ export function installProbe(source: ProbeSource, target: object = globalThis): 
     colorOf: (panel: number, rows: readonly number[]) => copy(source.colorOf?.(panel, rows) ?? []),
     drawOrder: (panel: number, k: number) => [...(source.drawOrder?.(panel, k) ?? [])],
     controls: () => copy(source.controls?.() ?? {}),
+    charts: () => copy(source.charts?.() ?? []),
     stats: () => copy(source.stats?.() ?? {}),
   });
   Object.defineProperty(target, "__cnxProbe", { value: probe, writable: false, configurable: false, enumerable: true });
