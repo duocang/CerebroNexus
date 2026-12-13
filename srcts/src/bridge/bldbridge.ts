@@ -219,7 +219,11 @@ function parseDataset(x: unknown, i: number): BldDataset {
       sections: need(p, "sections", isNumber, `${where}.preview`),
     };
   }
-  const values = x.values === undefined ? "ready" : need(x, "values", isText, where);
+  // R sends `values` with every data set in every state (`bapp_state_message()`
+  // is the only way out and always writes it), so a message without it comes from
+  // another version of the app or is a bug. It is refused, not read as `ready`:
+  // that would let a page offer what needs the values before they are written.
+  const values = need(x, "values", isText, where);
   if (values !== "pending" && values !== "ready") throw new BridgeError(`${where}.values is ${values}`);
   return {
     id: need(x, "id", isText, where),

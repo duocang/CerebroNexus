@@ -71,6 +71,7 @@
 /* the status bar */
 .bld-counts { flex: 0 0 auto; }
 .bld-background { flex: 1 1 var(--cnx-control-min); min-width: 0; color: var(--cnx-color-muted); }
+.bld-fault { flex: 1 1 var(--cnx-control-min); min-width: 0; overflow-wrap: anywhere; }
 .bld-notice { flex: 1 1 var(--cnx-control-min); min-width: 0; color: var(--cnx-color-danger); }
 .bld-statusbar button { min-height: var(--cnx-target-min); }
 .bld-build { font-weight: var(--cnx-font-weight-strong); }

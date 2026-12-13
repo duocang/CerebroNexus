@@ -19,7 +19,7 @@ import type { PreviewChoice } from "./preview";
 import { SpatialPreview } from "./spatialpreview";
 import type { RecipeDataset } from "./recipe";
 import { acknowledge, datasetOf, editDatasetName, editOutput } from "./recipe";
-import { StatusBar } from "./statusbar";
+import { FaultNote, StatusBar } from "./statusbar";
 
 export interface WorkspaceProps {
   model: BuilderModel;
@@ -73,7 +73,15 @@ function previewOf(model: BuilderModel, store: Store | undefined, dataset: BldDa
 
 export function Workspace({ model, title, store }: WorkspaceProps): VNode {
   const state = model.state.value;
-  if (state === null) return <p class="bld-connection">Waiting for R</p>;
+  if (state === null) {
+    const fault = model.fault.value;
+    return (
+      <div>
+        <p class="bld-connection">Waiting for R</p>
+        {fault !== null && <FaultNote fault={fault} />}
+      </div>
+    );
+  }
   const connected = model.connected.value;
   const current = model.current.value;
   const ids = state.datasets.map((d) => d.id);
@@ -134,6 +142,7 @@ export function Workspace({ model, title, store }: WorkspaceProps): VNode {
         build={state.build}
         background={buildText(state.build) ?? backgroundText(model.jobs.value)}
         notice={model.notice.value ?? state.build.error}
+        fault={model.fault.value}
         connected={connected}
         working={model.jobs.value.some((j) => j.state === "queued" || j.state === "running")}
         onCancel={() => model.action("cancel")}

@@ -8,6 +8,8 @@ export interface StatusBarProps {
   build: BldBuild;
   background: string | null;
   notice: string | null;
+  /** The last message from R that the page could not read (a fault of the protocol), or `null`. */
+  fault: string | null;
   connected: boolean;
   /** Whether there is anything to cancel (R's tasks, as `bld_jobs` lists them). */
   working: boolean;
@@ -17,7 +19,16 @@ export interface StatusBarProps {
   onBuild(): void;
 }
 
-export function StatusBar({ build, background, notice, connected, working, onGoToProblem, onGoToNote, onCancel, onBuild }: StatusBarProps): VNode {
+/** What R sent that the page cannot read: said in the page, not only to the console, because what it shows may be out of date. */
+export function FaultNote({ fault }: { fault: string }): VNode {
+  return (
+    <p class="bld-error bld-fault" role="alert" data-field="fault">
+      {`R sent something this page cannot read: ${fault}`}
+    </p>
+  );
+}
+
+export function StatusBar({ build, background, notice, fault, connected, working, onGoToProblem, onGoToNote, onCancel, onBuild }: StatusBarProps): VNode {
   return (
     <footer class="bld-statusbar">
       <p class="bld-counts">
@@ -43,6 +54,7 @@ export function StatusBar({ build, background, notice, connected, working, onGoT
           Cancel all
         </button>
       )}
+      {fault !== null && <FaultNote fault={fault} />}
       <p class="bld-notice" role="status" aria-live="polite">
         {!connected ? "Not connected to R. Waiting to reconnect." : (notice ?? "")}
       </p>
