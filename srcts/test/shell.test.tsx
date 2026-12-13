@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Catalog } from "@cnx/dataset";
 import type { DatasetEntry } from "@cnx/protocol";
 import type { Store } from "@cnx/store";
-import { initialDataset, locationSearch, parseLocation, resolvePage, visiblePages } from "../src/pages/shell/pages";
+import { initialDataset, linkPayload, locationSearch, parseLocation, resolvePage, visiblePages } from "../src/pages/shell/pages";
 import { ShellView } from "../src/pages/shell/shell";
 import { createShell } from "../src/pages/shell/state";
 import { absolute, startViewer } from "../src/pages/shell/start";
@@ -288,5 +288,41 @@ describe("starting on a page", () => {
     expect(started.shell.entries.value).toHaveLength(2);
     started.stop();
     expect(document.querySelector("#cnx-app nav")).toBeNull();
+  });
+});
+
+describe("the link in the address (LNK-083)", () => {
+  async function opened(options: Parameters<typeof createShell>[1]) {
+    const { store } = fakeStore({ full: ALL, slim: ["projection"] });
+    const catalog = new Catalog(store);
+    const shell = createShell(catalog, options);
+    shell.setEntries(entries);
+    await flush();
+    return shell;
+  }
+
+  it("reads the view out of the fragment and nothing else", () => {
+    expect(linkPayload("#view=abc_-9")).toBe("abc_-9");
+    expect(linkPayload("view=abc")).toBe("abc");
+    expect(linkPayload("#view=")).toBeNull();
+    expect(linkPayload("#other=abc")).toBeNull();
+    expect(linkPayload("")).toBeNull();
+  });
+
+  it("is handed to the page it is for, once", async () => {
+    const shell = await opened({ link: "PAYLOAD", where: { page: "linked_views", dataset: null, asked: false } });
+    expect(shell.page.value).toBe("linked_views");
+    expect(shell.takeLink()).toBe("PAYLOAD");
+    expect(shell.takeLink()).toBeNull();
+  });
+
+  it("is dropped when the page it is for is not there, and when the reader goes to another page first", async () => {
+    const gone = await opened({ link: "PAYLOAD", where: { page: "linked_views", dataset: "slim", asked: true } });
+    expect(gone.page.value).toBe("projection");
+    expect(gone.takeLink()).toBeNull();
+    const moved = await opened({ link: "PAYLOAD", where: { page: "linked_views", dataset: null, asked: false } });
+    moved.goto("projection");
+    moved.goto("linked_views");
+    expect(moved.takeLink()).toBeNull();
   });
 });

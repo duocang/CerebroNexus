@@ -90,6 +90,15 @@ export function parseLocation(search: string, pathname: string): Where {
   return { page, dataset, asked: named.length === 1 };
 }
 
+/** The key of the fragment that carries a shared view: `#view=...`. */
+export const LINK_KEY = "view";
+
+/** What the fragment of an address carries as a shared view, or `null`. */
+export function linkPayload(hash: string): string | null {
+  const p = new URLSearchParams(hash.startsWith("#") ? hash.slice(1) : hash).get(LINK_KEY);
+  return p === null || p === "" ? null : p;
+}
+
 /** The query string that points at this page of this data set. */
 export function locationSearch(page: string, datasetKey: string | null, multiple: boolean): string {
   const params = new URLSearchParams();

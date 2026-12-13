@@ -17,6 +17,8 @@ import { clipLabel, rangeOfRecord, rangeOfSorted } from "../src/pages/linked/ran
 import { LinkedSession } from "../src/pages/linked/session";
 import { parseView, viewText } from "../src/pages/linked/view";
 import type { ViewFacts } from "../src/pages/linked/view";
+import { decodeLink, encodeLink, LINK_LIMIT, makeLink, openLink } from "../src/pages/linked/link";
+import { linkPayload } from "../src/pages/shell/pages";
 import { factsOf, loadView, namesOf, viewOf } from "../src/pages/linked/viewapply";
 import type { LinkedRenderer } from "../src/pages/linked/session";
 import { pickWorkerFactory } from "./helpers/pick-harness";
@@ -454,6 +456,81 @@ describe("the saved view", () => {
     d.state.panels.forEach((p: { colorBy: unknown }) => (p.colorBy = { kind: "gene", gene: "NOT_A_GENE", expr: session.genes.firstSpace }));
     const before = session.state.value;
     await expect(loadView(session, JSON.stringify(d))).rejects.toThrow(/colorBy\.gene "NOT_A_GENE" is not a gene/);
+    expect(session.state.value).toBe(before);
+  });
+});
+
+describe("the shared link", () => {
+  const base = "http://host/app/?page=linked_views";
+
+  it("is a compressed text in the fragment, and the text comes back whole", async () => {
+    const text = JSON.stringify({ a: "x".repeat(5000), b: [1, 2, 3] });
+    const payload = await encodeLink(text);
+    expect(payload).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(payload.length).toBeLessThan(200);
+    expect(await decodeLink(payload)).toBe(text);
+    expect(linkPayload(`#view=${payload}`)).toBe(payload);
+    expect(linkPayload("#other=1")).toBeNull();
+    expect(linkPayload("")).toBeNull();
+  });
+
+  it("opens in a new session as the view was, selection included, without any request but the data", async () => {
+    const { session } = await opened();
+    await settle();
+    const p = session.panelAt(10, 10);
+    await session.box(p?.ref ?? { kind: "projection", id: "000" }, { x0: 0, y0: 0, x1: (p?.size.width ?? 0) * 0.8, y1: (p?.size.height ?? 0) * 0.5 });
+    await session.setChoice("nGene");
+    session.setClip(0.02);
+    session.zoom({ kind: "projection", id: "000" }, 3, 50, 50);
+    const link = await makeLink(session, base);
+    expect(link.withSelection).toBe(true);
+    expect(link.note).toBeNull();
+    expect(link.url.startsWith(`${base}#view=`)).toBe(true);
+    expect(link.url.length - base.length).toBeLessThanOrEqual(LINK_LIMIT);
+    const { session: fresh } = await opened(session.fingerprint);
+    await settle();
+    await openLink(fresh, link.url.slice(link.url.indexOf("#view=") + 6));
+    await settle();
+    expect(fresh.state.value.selection?.words).toEqual(session.state.value.selection?.words);
+    expect(fresh.state.value.panels.map((q) => q.camera)).toEqual(session.state.value.panels.map((q) => q.camera));
+    expect(fresh.report().panels().map((q) => q.color)).toEqual(session.report().panels().map((q) => q.color));
+    expect(fresh.report().panels().map((q) => q.nSelected)).toEqual(session.report().panels().map((q) => q.nSelected));
+  });
+
+  it("leaves the selection out of a link that would be too long, and says so", async () => {
+    const { session } = await opened();
+    await settle();
+    const p = session.panelAt(10, 10);
+    await session.box(p?.ref ?? { kind: "projection", id: "000" }, { x0: 0, y0: 0, x1: (p?.size.width ?? 0) * 0.8, y1: (p?.size.height ?? 0) * 0.5 });
+    const chosen = session.state.value.selection;
+    const whole = await makeLink(session, base);
+    session.clearSelection();
+    const bareSize = (await makeLink(session, base)).url.length - base.length - "#view=".length;
+    session.setSelectionFrom(chosen, "umap");
+    // a limit that the view without the selection fits in and the view with it does not
+    const bare = await makeLink(session, base, bareSize);
+    expect(whole.url.length - base.length - "#view=".length).toBeGreaterThan(bareSize);
+    expect(bare.withSelection).toBe(false);
+    expect(bare.note).toMatch(/too large for a link/);
+    const { session: fresh } = await opened(session.fingerprint);
+    await settle();
+    await openLink(fresh, bare.url.slice(bare.url.indexOf("#view=") + 6));
+    expect(fresh.state.value.selection).toBeNull();
+    // and a link that cannot be made short at all is an error that says what to do
+    await expect(makeLink(session, base, 10)).rejects.toThrow(/Save it as a file/);
+  });
+
+  it("is refused when it is not a link, is a bomb, or is a view of other cells", async () => {
+    const { session } = await opened();
+    await settle();
+    const before = session.state.value;
+    await expect(openLink(session, "!!!")).rejects.toThrow(/not made of base64/);
+    await expect(openLink(session, "AAAA")).rejects.toThrow(/cannot be unpacked/);
+    const bomb = await encodeLink("0".repeat(6 * 1024 * 1024));
+    expect(bomb.length).toBeLessThan(20_000);
+    await expect(openLink(session, bomb)).rejects.toThrow(/more than 5 MB/);
+    const other = viewText(viewOf(session), false).replace(session.fingerprint, "cnx1-another");
+    await expect(openLink(session, await encodeLink(other))).rejects.toThrow(/different set of cells/);
     expect(session.state.value).toBe(before);
   });
 });

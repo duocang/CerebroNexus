@@ -15,7 +15,8 @@ import { TableView } from "../projection/tableview";
 import type { Tool } from "../projection/session";
 import { ColourBar, LinkedControls, LinkedGenes, LinkedSettings } from "./controls";
 import { LinkedSession } from "./session";
-import { ViewMenu } from "./viewmenu";
+import { openLink } from "./link";
+import { takePalette, ViewMenu } from "./viewmenu";
 import { sameSpace } from "./space";
 
 const CLICK_SLOP = 3;
@@ -71,6 +72,17 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
       setSession(made);
       report(made.report());
       await made.open();
+      // a shared link carries a view: it replaces the one the data set opened on, and the address is clean again
+      const link = shell.takeLink();
+      if (link === null || !live) return;
+      try {
+        const doc = await openLink(made, link);
+        takePalette(shell, doc.state.palette);
+        made.viewNote.value = { kind: "info", text: "Opened the shared view." };
+      } catch (e) {
+        made.viewNote.value = { kind: "error", text: e instanceof Error ? e.message : String(e) };
+      }
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
     });
     const watch = new ResizeObserver(fit);
     watch.observe(box);

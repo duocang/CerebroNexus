@@ -9,6 +9,9 @@ import type { DatasetEntry } from "@cnx/protocol";
 import { HOME_PAGE, initialDataset, resolvePage, visiblePages } from "./pages";
 import type { PageInfo, Where } from "./pages";
 
+/** The page that takes the link of the address. */
+const LINK_PAGE = "linked_views";
+
 export interface ShellOptions {
   /** The author's choice of data set and of first page. */
   initialDataset?: string | null;
@@ -16,6 +19,8 @@ export interface ShellOptions {
   /** Whether the app lets visitors upload (the Load data page). */
   upload?: boolean;
   where?: Where;
+  /** What the address's fragment carried (`#view=...`): a page may take it once, as the start of its view. */
+  link?: string | null;
 }
 
 export interface Shell {
@@ -36,6 +41,8 @@ export interface Shell {
   selectDataset(key: string): void;
   goto(page: string): void;
   dismissNotice(): void;
+  /** The fragment of the address the app was opened with; handed out once, and gone as soon as the reader goes elsewhere. */
+  takeLink(): string | null;
 }
 
 export function createShell(catalog: Catalog, options: ShellOptions = {}): Shell {
@@ -52,12 +59,14 @@ export function createShell(catalog: Catalog, options: ShellOptions = {}): Shell
   // the choices are kept for each data set, so that switching away and back keeps them
   const palettes = new Map<string, Record<string, string[]>>();
   const palette = signal<Record<string, string[]>>({});
+  let link = options.link ?? null;
 
   const pages = computed<readonly PageInfo[]>(() => (manifestPages.value === null ? [] : visiblePages(manifestPages.value, options.upload === true)));
   const resolved = computed(() => (pages.value.length === 0 ? { page: wanted.value } : resolvePage(wanted.value, pages.value)));
   const page = computed(() => resolved.value.page);
 
   function open(key: string): void {
+    if (session !== null && session !== key) link = null;
     session = key;
     const ds = catalog.select(key);
     batch(() => {
@@ -76,6 +85,8 @@ export function createShell(catalog: Catalog, options: ShellOptions = {}): Shell
           if (r.notice !== undefined && !firstOpen) notice.value = r.notice;
           firstOpen = false;
           wanted.value = r.page;
+          // a link is for the page it names: if the page is not there, the link is not kept for another one
+          if (r.page !== LINK_PAGE) link = null;
         });
       },
       (e: unknown) => {
@@ -116,7 +127,13 @@ export function createShell(catalog: Catalog, options: ShellOptions = {}): Shell
     selectDataset(key) {
       if (key !== datasetKey.value && entries.value.some((e) => e.key === key)) open(key);
     },
+    takeLink() {
+      const taken = link;
+      link = null;
+      return taken;
+    },
     goto(next) {
+      if (next !== LINK_PAGE) link = null;
       notice.value = null;
       wanted.value = next;
     },

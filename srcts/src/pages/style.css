@@ -282,6 +282,8 @@ input[type="range"] { accent-color: var(--cnx-color-accent); }
 .cnx-panel-label { position: absolute; z-index: var(--cnx-layer-float); background: var(--cnx-color-float); padding: var(--cnx-space-0) var(--cnx-space-1); border-radius: var(--cnx-radius); font-size: var(--cnx-font-size-small); pointer-events: none; display: flex; flex-direction: column; gap: var(--cnx-space-0); }
 .cnx-colorbar { display: flex; align-items: center; gap: var(--cnx-space-1); }
 .cnx-ramp { display: inline-block; width: var(--cnx-ramp-width); height: var(--cnx-space-2); }
+.cnx-view-menu { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cnx-space-1) var(--cnx-space-2); }
+.cnx-link-box { flex: 1; min-width: var(--cnx-bar-width); }
 .cnx-linked-bar { position: absolute; right: var(--cnx-space-2); bottom: var(--cnx-space-2); z-index: var(--cnx-layer-float); background: var(--cnx-color-float); border-radius: var(--cnx-radius); padding: var(--cnx-space-1) var(--cnx-space-2); font-size: var(--cnx-font-size-small); }
 .cnx-linked .cnx-panel-label[data-thumb="true"] { font-size: var(--cnx-font-size-small); opacity: 0.8; }
 .cnx-spatial .cnx-multiselect { max-height: var(--cnx-list-max); overflow-y: auto; }
