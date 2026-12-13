@@ -37,7 +37,7 @@
 
 按规格第 12.6 节"需要的功能不在功能清单里：不做，记在这里"。以下四项在旧 Viewer 里代码存在或页面说明里提到，但用户用不到，所以不在清单，暂不做；要做请项目所有者定。
 
-1. **细胞边界与分子点**：浏览器里有绘制代码，R 里有整理函数，导出也写数据，但 Spatial 的 R 端从不调用。规格第 4.8 节和 SP-05 把它们当作要实现的能力。现定：F-13 照写（格式和读写库保留），SP-05 的页面部分**不做**，直到所有者确认。
+1. **细胞边界与分子点**：浏览器里有绘制代码，R 里有整理函数，导出也写数据，但 Spatial 的 R 端从不调用。规格第 4.8 节和 SP-05 把它们当作要实现的能力。现定：F-13 照写（格式和读写库保留），SP-05 的页面部分**不做**，直到所有者确认。（2026-12-13：细胞边界（轮廓）的页面入口随 VIV 组一并做，见 `features/images-viv.md` 的 VIV-401 至 406 和 Q-011 第 2 条；分子点的入口仍待确认。）
 2. **Projection 页按连续数值列着色**：旧界面选不到连续列（页面说明却写了按转录本数、线粒体比例着色）；只有 Linked views 有。现定：Projection 页只按分组变量着色，与旧一致。
 3. **Gene expression 的"基因集"模式（msigdbr）**：代码有分支，控件整体隐藏。现定：只做"粘贴一串基因取均值"（G-05）。
 4. **页面说明里的"95% 置信椭圆"**：旧实现里没有。不做。
@@ -64,12 +64,12 @@
 
 ## Q-006 当前分支之外尚未并入的 Viewer 与 Builder 功能（2026-12-11，S-15 (2)）
 
-基线 `cc06cf5e8` 是 `perf/spatial-dataset-switch`，比 `mihem/master`（8.5.18）多 70 个提交。除此之外，下列分支上有基线没有的功能。**功能清单（S-03、S-04、S-05、S-19）一律以基线为准，下列都不在清单里**；要不要纳入由项目所有者定。
+基线 `cc06cf5e8` 是 `perf/spatial-dataset-switch`，比 `mihem/master`（8.5.18）多 70 个提交。除此之外，下列分支上有基线没有的功能。**功能清单（S-03、S-04、S-05、S-19）一律以基线为准，下列都不在清单里**；要不要纳入由项目所有者定。**2026-12-13 起 `8.7.0`、`8.8.0` 两行已纳入 9.0（决定 15 改判），清单见 `features/images-viv.md`，任务见 `todo.md` 的 VIV 组；其余各行仍不在清单里。**
 
 | 分支 | 提交数 | 内容 | 与规格的关系 |
 |---|---:|---|---|
-| `8.7.0` | 3 | 金字塔 OME-TIFF 作为分块的空间背景（Viewer）；Builder 能按本机路径挂 OME-TIFF | **与规格决定 15（不做瓦片和多通道图像）冲突**；决定 15 的理由"现状没有这些功能"对基线成立 |
-| `8.8.0`（含 8.7.0） | 24 | Viv 相关：Z/T 轴、概览、拆分、轮廓；剪切配准；一个参考属于一个 section 的某个区域（CosMx fov）；远程图像在后台进程里读取 | 同上；其中"区域参考"和"剪切配准"是空间对齐的能力 |
+| `8.7.0` | 3 | 金字塔 OME-TIFF 作为分块的空间背景（Viewer）；Builder 能按本机路径挂 OME-TIFF | **已纳入 9.0**（2026-12-13，决定 15 改为"做"）：`features/images-viv.md`；VIV 组 |
+| `8.8.0`（含 8.7.0） | 24 | Viv 相关：Z/T 轴、概览、拆分、轮廓；剪切配准；一个参考属于一个 section 的某个区域（CosMx fov）；远程图像在后台进程里读取 | **已纳入 9.0**（同上）；其中"区域参考"和"剪切配准"在 `images-viv.md` 的 D 组 |
 | `feat/builder-region-subset`（`backup/region-subset-merge-1211`） | 5–6 | Builder：只保留空间 section 里画出的一个区域 | Builder 新能力；规格第 3.2 节"不给 Builder 增加新的数据处理能力" |
 | `origin/feat/viewer-ui-refresh` | 15 | Viewer 界面刷新：Cmd+K 页面与基因面板、手机布局、淡入淡出等 | 页面形态，不是能力（第 3.3 节）；只有 Cmd+K 是新能力 |
 | `feat/spatial-object-readers`、`tmp/visium-857-rebased`、`origin/feat/visium-image-frame` | 13–18 | Visium/Seurat/SPE 读取器按官方方法读、按缩放系数放置 Visium 图、Seurat fov 的朝向 | 源适配器相关；E-02 至 E-05 的参考，但不是新能力 |
@@ -80,13 +80,15 @@
 | `feat/large-demo-inputs`、`origin/tmp/应急`、`archive/*`、`backup/*` | — | 演示数据脚本、历史性能工作、备份 | 与功能清单无关 |
 
 建议：
-1. 只有 `8.7.0`/`8.8.0` 与规格冲突。若所有者要把"瓦片和多通道图像"放进 9.0.0，需要改决定 15 并新开 M 里程碑；**默认不纳入**。
+1. 只有 `8.7.0`/`8.8.0` 与规格冲突。**已解决**：2026-12-13 项目所有者要求纳入，决定 15 改为"做瓦片金字塔和多通道图像"，新开里程碑 M4b（VIV 组）。
 2. `fix/spatial-legend-unique-cells` 的行为直接放进 S-16（见 SPT 契约）。
 3. 区域子集（`builder-region-subset`）若要纳入，需要在 S-19 的清单里补能力并扩 `spatial` 配方；**默认不纳入**。
 
 ## Q-007 `attachments.images` 与 `spatial.images` 重复，附件里的免疫组库和 HLA 文件格式规格没写（2026-12-12，E-13）
 
 规格 6.5 的配方有两处图片：`spatial.images`（`{section, file, label, range, align}`，给 section 当背景）和 `attachments.images`（`{file, name}`）。S-19 里图片只有一种用途（BI-F21，空间对齐的显微图片）。E-13 的做法：`attach` 只检查 `attachments.images` 的图片并把宽高记进 `analysis.json`，不写进数据集；背景图只由 `spatial.images` 指定。**建议**：取消 `attachments.images`（它没有对应的功能，也没有页面会显示它），Schema 同步删除；不取消就要说明它的用途。
+
+2026-12-13：TIFF、OME-TIFF 等大显微图只走 `spatial.images`（规格 4.8.1），`attachments.images` 仍只收 PNG、JPEG 的普通图片，上面的建议不变。
 
 `attachments.immune`、`attachments.hla` 的 `[{file}]` 规格没有写文件格式，S-19 也没有（旧 Builder 没有"另外提供免疫组库文件"的输入，BI-I01 只列了来源名 `attachment`）。E-13 的做法写在规格 6.6.7：免疫组库是 `.rds` 的命名列表（每个样本一张表），HLA 分型是 `.rds`、`.csv`、`.tsv`。Cell Ranger 的 `filtered_contig_annotations.csv` 要先用 `addImmuneRepertoire()` 转成这个列表；要不要让 Builder 直接收 contig 文件，是 B 组的事。
 
@@ -102,15 +104,38 @@
 两件事 E-16 没有做，都记在 `assemble.json` 的 `left_out`，没有静默丢：
 
 1. **HLA 节点的分组汇总**：`ingest` 写 HLA 网络时没有元数据，所以节点属性里没有按分组列的汇总。要在装配时补，必须用源里的免疫数据重算网络，但 `assemble` 不读源和免疫数据。默认处理：页面照常显示网络，没有分组汇总。若 HLA 页确实要它，办法是让 `ingest` 知道配方的分组列（改了分组就重跑 `ingest`），或者把免疫数据也存进缓存供 `assemble` 重算；两者都比现在重，等 HLA 页的实际需要出来再定。
-2. **`spatial.images`、`transform`、`point`、`roi`**：X-03 起 `spatial.images` 里有 `file` 的条目由 `cnxAssemble(pictures = )` 应用（见规格 6.6.8）；`align`、没有 `file` 的条目、`transform`、`point`、`roi` 仍未应用，记在 `left_out`，与 B-13、空间页的图片对齐一起定。
+2. **`spatial.images`、`transform`、`point`、`roi`**：X-03 起 `spatial.images` 里有 `file` 的条目由 `cnxAssemble(pictures = )` 应用（见规格 6.6.8）；`align`、没有 `file` 的条目、`transform`、`point`、`roi` 仍未应用，记在 `left_out`，与 B-13、空间页的图片对齐一起定。2026-12-13：TIFF 类条目、`channels`、`region`、`registration`、`url` 随 VIV-05、VIV-06 做。
 
 
-## Q-010 免疫组库、HLA、Trekker、附加材料没有可重现的样本数值参考（2026-12-12，X-04）
+## Q-010 免疫组库、HLA、Trekker、附加材料的样本数值参考（2026-12-12，X-04；2026-12-13 FP-09 更新）
 
-X-04 要每类内容至少一个样本数据集与数值参考一致。只有轨迹做到了（`fixture-trajectory`，`tests/testthat/test-eng-content-e2e.R`）。其余几类：
+X-04 要每类内容至少一个样本数据集与数值参考一致。原来只有轨迹做到了（`fixture-trajectory`）；其余几类只有夹具单元测试。
 
-- **免疫组库**：参考来自 `tcell` 和 `ren` 的旧 `.crb`。`tcell` 的 `builder/tcr.rds` 是 Zheng 实验室的克隆表（31 列，没有 scRepertoire 的 `CTgene` 等列），它的 `Cell_Name`（`LUNG.NTH13-1010`）与 h5ad 的细胞名（`BC.Elham2018.10X.s1_AAAC...`）一个都对不上（168,901 行里 0 个），所以旧 `.crb` 里的免疫表不是由这两个文件重建出来的；h5ad 本身也不带免疫组库。`ren` 的 h5ad 是 61 GB，免疫来自 TCR/BCR 的 tsv，引擎不读 tsv（`attachments.immune` 只收 `.rds`）。
-- **HLA、Trekker、附加表和图片**：样本数据集没有这几类内容，也就没有参考。
-- 现在的覆盖：这几类由夹具上的单元测试检查（`test-eng-ingest.R`、`test-eng-attach.R`、`test-cnx-immune.R`、`test-cnx-tables.R`、`test-eng-source-spatialdata.R`），查的是写进数据集的内容与夹具里的一致，不是旧实现的数值。
-- 默认处理：X-04 按"轨迹有数值参考，其余有夹具测试"记完成。要补的话需要用户给能重建旧 `.crb` 免疫表的输入（tcell 的正确 TCR 文件），或者认可 `ren` 的 tsv 经转换后作为 `.rds` 输入。
+**现状（FP-09）**：免疫组库、HLA、Trekker、附加表和图片、带多张图片的空间 section 各有至少一套数据，经 `buildCerebro()` 导出到 `large-examples\cnx-content\<名>.cnx`，通过 `validateCerebro(path, "full")`，并与从旧实现读出的数字（`tests/reference/content/<名>.json`）一致：`complete-viewer`、`pbmc-tcr-bcr`、`hla-dextramer`、`trekker-demo`、`trekker-4-tissues`、`visium-breast-crop`、`xenium-mouse-brain`。输入在 `content-inputs\`，生成脚本在 `tools/reference/content_*.R`、`capture_content.R`，说明在 `docs/rebuild/datasets.md`“专科内容的验收数据”。检查在 `tests/testthat/test-content-data.R`。
 
+**仍然没有的**：
+
+- `tcell` 的免疫表：`builder/tcr.rds` 的 `Cell_Name`（`LUNG.NTH13-1010`）与 h5ad 的细胞名一个都对不上（168,901 行里 0 个），免疫表只在旧 `.crb` 旁的 `cerebro_tcell_zheng.immune.qs2`（187 个样本、168,900 行）。已把它转成 `content-inputs\tcell-immune\immune.rds`（`attachments.immune` 的格式），但带免疫的 `tcell` 要重跑 h5ad 构建（约 26 分钟），没做，`cnx\tcell.cnx` 仍没有免疫页。
+- `ren` 的 TCR/BCR 来自 tsv，引擎只收 `.rds`（61 GB 的 h5ad 也没有走过）。
+- HLA 声明没有进配方：旧演示 `.crb` 声明了 `receptor_key = "v_gene+cdr3"`、`tcr_selection = "antigen-selected"`、`lineage_column = "cell_type"`，引擎读不到，`hla-dextramer.cnx` 写的是 `receptor_key = "cdr3"`，没有抗原选择声明和谱系列（FP-05）。
+- 元数据里的免疫列（BI-I01 `metadata`）`ingest` 不读，必须另给 `immune.rds`；厂商 Seurat（Trekker 风格 SlideSeq）没有到 Trekker 页的读取路径（只认 `@misc$trekker`）。
+- `spatial.images` 的 `align` 没有应用，y 向上的数据上的图可能和点镜像（未在页面里看过，需 Chrome，未测）。
+- 页面级检查（免疫、HLA、Trekker、附加材料页）没有跑。
+
+`hla-dextramer` 和 `trekker-demo` 的输入是用官方构造函数从旧 `.crb` 的值重建的 Seurat 对象，不是原始数据直接读出（原始 10x 数据约 1.6 GB，没有下载）。
+
+**默认处理**：X-04 的“每类内容有数值参考”以这七套为准；上面“仍然没有的”几项要补，先处理 HLA 声明（FP-05）和 `align`（FP-01），带免疫的 `tcell` 等大数据重建一并做。
+
+## Q-011 大显微图和多通道纳入 9.0 后，需要项目所有者定的几件事（2026-12-13，VIV 范围）
+
+背景：决定 15 改判为"做"（规格第 14 节），范围见 `features/images-viv.md`（133 条）。下面是读旧分支 8.7.0、8.8.0 时碰到的取舍。第 1、4、7 条和第 9 条（验收数据）已由项目所有者决定（2026-12-13，经协调会话转达，未在聊天里直接核对）；其余仍未决，每条写了暂时按什么处理。
+
+1. **没有 WebGL2 时（VIV-906）——已决定（2026-12-13）：保留 CPU 后备。** 决定 8 改为"WebGL2 为主，建不出 WebGL2 时用 Canvas 2D 后备"，对等原则优先。后备只实现同一个 `Renderer` 接口，慢可以，小数据集能画出来、基本交互可用即可，不为它另起渲染架构；限制（点数上限、面板数、通道数）写在规格 8.7。它不只管图像，也管 Projection 页的点（旧版无 GPU 时 Projection 页能画）。读过的旧实现：基线 `cc06cf5e8` 的 `cell_views.js` 里的 Canvas 2D 逐点路径（点多时按颜色分批 `arc`，无 GPU 时同时显示 2 个面板），以及 8.8.0 的图像 CPU 合成。任务：`todo.md` 的 FP-11。
+2. **轮廓也放在 Spatial 页（VIV-406）——未决**：旧版只在 Linked views 里画；9.0 两页共用渲染模块，所以两页都有。这让 Q-003 第 1 条里"细胞边界页面入口"转为"做"，分子点仍待确认。
+3. **CosMx Lung13 图文件夹名（VIV-1104）——未决**：旧说明写 `CellComposite`，本机压缩包里是 `CellOverlay`（`CellOverlay_F0xx.jpg`），不知是两个版本的包还是笔误。验收数据任务（VIV-20）会核对，以实际包为准。
+4. **图文件拷进数据集——已决定（2026-12-13）：拷贝，保持自包含。** 拷贝和 MD5 **流式**做（固定缓冲，不把整个图读进内存），构建报告（`build.json`）写明图占的字节数和多出的时间。配方里留一个"只记路径"选项（`spatial.images[].link`，默认关），9.0 不做界面；开了之后清单记路径，数据集不自包含，Viewer 只读 App 的 `linked_image_dirs` 之下的路径。**需要所有者确认的实现细节**：所有者说"放在 `package` 步骤里"，但 `package` 只是把 `assemble` 的结果硬链接进 App（规格 6.7.1），而清单里要有图的 MD5、指纹也由清单定，所以图必须在 `assemble` 之前拷完。我改成：新增缓存步骤 `images`（规格 6.6），键是文件身份，`assemble` 同卷时硬链接、跨卷时拷贝；这样只改名、改颜色时不重拷，也不在 `package` 里改指纹。流式和报告的要求照做。若所有者一定要在 `package` 里拷，则带大图的数据集要在 `package` 里才定指纹，要改 E-23 和 `assemble` 的产物，我不建议。"只记路径"的 `linked_image_dirs` 名单是我加的（防止清单指到任意文件），默认空。
+5. **远程图像的主机名单（决定 28）——未决**：暂定名单是 App 级选项，默认空，写进 `config.json`，`launchCerebro(remote_image_hosts = )` 可覆盖；旧版是 `createShinyApp()`/`launchCerebro()` 的参数。数据集清单里只记网址，所以远程图像的数据集不能离线分发。
+6. **瓦片走 R 的路由，不切成静态文件（决定 27）——未决**：这是为了不转格式、不丢像素；代价是 R 主线程要处理瓦片请求。改判条件写在决定 27 里（另一会话的统计页响应慢于空闲时 +10% 就改成构建时切瓦片）。
+7. **Builder 先做最小形态——已决定（2026-12-13）。** 与旧 Builder 对等（挂单个本机 TIFF），再加通道和 Z/T 轴的自动识别并显示。9.0 的 Builder 里不做：通道改名、颜色、对比度预设、配准输入、区域归属、自动朝向存预设、文件夹/Zarr/多文件/网址的添加界面，以及远程图像的任何界面。这些已记入 `docs/backlog.md` 的 B7，并写进 `todo.md` FP-10 的对等例外清单（标明所有者已认可）。对应能力在配方 `spatial.images` 和 R 接口里全部保留，所以旧功能没有丢（旧 Builder 本来也不收这些，只有 R 函数收）。远程图像的 Viewer 端读取、允许的主机名单、后台读取照常做（G 组）。**请所有者确认**：旧版远程图像的入口只有 R 接口（`spatial_images=`、`cerebro_options`），9.0 里对应入口是配方的 `spatial.images[].url` 和导出函数，没有 Builder 界面，这样是否算对等。
+8. **自动朝向的落点（VIV-3xx）——未决**：旧版在浏览器里首次显示时猜；9.0 同样在浏览器里算（纯函数，放 `derive`）。Builder 不做存预设的界面（见第 7 条），所以数据集里的朝向预设只能由配方 `presets` 或 R 接口给。
+9. **验收数据的获取——已决定（2026-12-13）。** 先用本机已有的数据（xenium-prime、cosmx 等）和按官方读取路径构造的小图，覆盖尽量多的功能；确实缺的，下载前逐个把文件名、来源、大小告诉所有者，等明确同意才下载，优先找更小的替代数据；磁盘紧张，同意后下载到 `C:\Users\wangx\Projects\data\large-examples\` 下，并写进 `datasets.md`。任何人和任何任务都不得自己下载。写进 `features/images-viv.md` 的 L 组和 VIV-20、VIV-21。

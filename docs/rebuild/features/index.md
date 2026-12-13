@@ -17,9 +17,10 @@
 | `trekker.md` | TRK | 17 | Trekker |
 | `immune-repertoire.md` | IMR | 30 | Immune repertoire |
 | `hla-tcr-motifs.md` | HLA | 40 | HLA & TCR motifs |
-| 合计 | | 208 | |
+| `images-viv.md` | VIV | 133 | 金字塔图像与多通道图像（旧分支 8.7.0、8.8.0 的功能；Viewer、Builder、引擎共用，不是一个页面） |
+| 合计 | | 341 | |
 
-散点页（Projection、Gene expression、Spatial、Linked views）、Colour management 与 Builder 的能力清单归 S-03、S-05、S-06、S-19，不在本目录；本目录引用它们时写"见 S-03"。
+散点页（Projection、Gene expression、Spatial、Linked views）、Colour management 与 Builder 的能力清单归 S-03、S-05、S-06、S-19，不在本目录；本目录引用它们时写"见 S-03"。`images-viv.md`（2026-12-13 加入，决定 15）是例外：它不属于任何一页，横跨 Spatial 与 Linked views 的底图、Builder 的空间配置和源适配器，由 TODO 的 VIV 组负责。它在基线（`cc06cf5e8`）之上，来源是旧分支 8.7.0、8.8.0。
 
 ## 盘点数字（`grep` 实际清点，与 TODO 对照）
 

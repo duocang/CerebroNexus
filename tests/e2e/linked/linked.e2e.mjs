@@ -600,10 +600,10 @@ describe("CT-13 a data set switch resets the page", () => {
     await settled(page, 500);
     let s = await state(page);
     assert.ok(Object.values(s.filters.hidden).flat().length > 0, "a level is hidden");
-    await choose(page, "Data set", "Beta");
+    await choose(page, "Dataset", "Beta");
     await page.waitForFunction(() => window.__cnxProbe.fingerprint() !== null && window.__cnxProbe.panels().length > 0);
     await settled(page, 700);
-    await choose(page, "Data set", "Alpha");
+    await choose(page, "Dataset", "Alpha");
     await page.waitForFunction((f) => window.__cnxProbe.fingerprint() === f && window.__cnxProbe.panels().length > 0, app.a.fingerprint);
     await settled(page, 700);
     s = await state(page);

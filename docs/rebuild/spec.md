@@ -94,8 +94,8 @@
 2. 表达矩阵按基因存成稀疏块，浏览器和 R 读同一批文件。
 3. 写入器是流式的：一类数据写完一类，内存里不再组装完整的大对象。
 4. 视图状态只在浏览器，是可序列化的不可变对象；R 不保存"浏览器现在画着什么"。
-5. 数组走 HTTP 静态文件；websocket 上只有 JSON。
-6. 前端用 TypeScript 模块加构建；整页一个 WebGL2 上下文画所有面板。
+5. 数组走 HTTP 静态文件；websocket 上只有 JSON。大显微图的瓦片是唯一的例外，走一条由 R 处理的 HTTP 路由（决定 27）。
+6. 前端用 TypeScript 模块加构建；整页一个 WebGL2 上下文画所有面板；建不出 WebGL2 时用一个小的 Canvas 2D 后备（决定 8，第 8.7 节）。
 7. R 端用 Shiny 模块，输入只有数据集、参数、选区。
 8. 构建侧只有一个引擎：配方进、数据集出。导出函数、命令行、Builder 是它的三个入口。
 9. 源数据只读一遍，直接写成最终格式的资源；不拷快照，不把所有输入转成 Seurat 对象。
@@ -184,8 +184,8 @@ Pack **不含**：表达矩阵、marker、富集、最高表达基因、分组�
 - 所有读表达矩阵的地方都是"取一个或几个基因，在全部或一部分细胞上的值"。**没有任何功能需要"某个细胞的全部基因"**，也没有在线的差异表达、现算 marker 或伪 bulk；这些都是构建期算好的表。
 - 表达值在 Viewer 里不做 log 或缩放；色标范围是所有值的最小和最大。
 - 有两处会绕开快速路径去挂载整个矩阵：多基因的逐基因全细胞均值（`inst/viewer/gene_expression/obj_projection_expression_levels.R:277-302`），Trekker 取基因名（`inst/viewer/trekker/server.R:21-31`）。
-- 图片经 R 会话下发（`session$registerDataObj`，`inst/viewer/utility_functions.R:6786-6879`），浏览器用 2D 画布画底图。没有瓦片、没有多通道。
-- 点的渲染有 WebGPU 和 WebGL2 两套（`inst/viewer/www/cell_points_gpu.js:237,965`）。
+- 图片经 R 会话下发（`session$registerDataObj`，`inst/viewer/utility_functions.R:6786-6879`），浏览器用 2D 画布画底图。基线上没有瓦片、没有多通道；旧分支 8.7.0、8.8.0 有，9.0 要做（决定 15，`features/images-viv.md`）。
+- 点的渲染有 WebGPU 和 WebGL2 两套（`inst/viewer/www/cell_points_gpu.js:237,965`）；没有 GPU 时整页退回 Canvas 2D 逐点画（`inst/viewer/www/cell_views.js` 的 Canvas 路径，点多时按颜色分批），同时显示的面板限制为 2 个。
 - 支持三维投影（`inst/viewer/www/cell_views.js:1479,1593`）。
 - 统计图大部分用自写的 `cerebro-charts.js`；plotly 只在免疫组库和附加材料里用（6 处 `renderPlotly` 调用（S-04 实测，不含注释））；表格用 DT（18 处）。
 - 登录用 shinymanager，没有"按用户过滤数据集"的功能。
@@ -207,6 +207,7 @@ Pack **不含**：表达矩阵、marker、富集、最高表达基因、分组�
 | 一条数据路径 | 全项目只有 CNX 读写库知道文件布局；除它之外没有任何代码拼数据文件路径 |
 | 结构可维护 | 第 12.3 节的硬性规则全部由自动检查守住 |
 | 能力齐全 | 功能清单逐项通过（TODO 的 S 组产出清单）。清单记的是能力，不是页面形态（第 3.3 节） |
+| 大显微图和多通道图像 | 旧分支 8.7.0、8.8.0 的这部分能力一项不丢（决定 15）：`features/images-viv.md` 逐项通过；第 10.5 节"大显微图和多通道"的预算在 Windows 真 GPU 上对 8.8.0 实测满足 |
 | 对等，没有"以后再说" | 以冻结基线 `cc06cf5e8`（包版本 8.5.18）为准，旧 Viewer 和旧 Builder 能做的每一项，9.0 都要有。唯一的例外：项目所有者在聊天里明确说可以不做，并且写进本文和 `todo.md` 的"对等例外"清单（`todo.md` 的 FP 组末尾）。不得把基线已有的功能推到"9.0 之后" |
 
 ### 3.2 非目标
@@ -216,7 +217,7 @@ Pack **不含**：表达矩阵、marker、富集、最高表达基因、分组�
 - 不重写读入函数（h5ad、SpatialData、Seurat、SCE 的读取）和从源对象取字段的逻辑；重写的是它们之上的调度、状态和落盘。
 - 不把 Builder 做成多人共用、接受任意上传的托管服务（第 6.13 节）。
 - 不给 Builder 增加新的数据处理能力。能力范围以 TODO 的 S-06、S-19 的清单为准。
-- 第一版不引入编译语言，不做瓦片金字塔，不做多通道图像。
+- 第一版不引入我们自己写的编译语言代码。大显微图要用的 JPEG 2000 解码是第三方预编译的 WebAssembly（OpenJPEG，随包带许可证，只在 `store` 的后台线程里实例化），不算引入编译语言。
 - 不提供旧数据的读取或转换。
 
 ### 3.3 页面不是约束
@@ -256,7 +257,7 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 7. 压缩方式逐资源声明，只有两种：`none` 和 `gzip`。数值数组默认不压缩，表达块和文本默认 gzip。
 8. 行号从 0 开始。所有按细胞对齐的数组长度都是 `n_cells`，顺序与 `cells/names.txt.gz` 一致。
 9. 缺失值：`f32` 用 NaN；`i32` 用 −2147483648；分类列用一个显式的 level（见 4.4）。
-10. 清单里不得出现时间、绝对路径、工具版本、用户名。这些写在 `build.json`，它不参与指纹。
+10. 清单里不得出现时间、绝对路径、工具版本、用户名。这些写在 `build.json`，它不参与指纹。唯一的例外是 `tiled` 图片在配方里明写"只记路径"时的 `source.link`（第 4.8.1 节）。
 
 ### 4.2 指纹与版本
 
@@ -275,7 +276,8 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 ```
 
 - `bytes` 是磁盘上的字节数（压缩后）。`shape` 是解压后的逻辑形状。
-- 非数组资源（文本、JSON、图片、R 表）的 `dtype` 分别是 `text`、`json`、`png` / `jpeg` / `svg`、`qs2`，没有 `shape`。
+- 非数组资源（文本、JSON、图片、R 表、显微图原文件）的 `dtype` 分别是 `text`、`json`、`png` / `jpeg` / `svg`、`qs2`、`tiff`（OME-TIFF、QPTIFF、TIFF，原样拷贝的单个文件），没有 `shape`。
+- `tree`：一个目录，里面是很多文件（OME-Zarr 存储、单通道 TIFF 的文件夹、多文件 OME-TIFF）。清单里这一项的 `path` 是目录，`bytes` 是全部文件字节数之和，`hash` 是索引文件的 MD5。目录里每个文件由同名的 `<目录名>.index.json.gz`（`[{path, bytes, hash}]`，路径相对该目录）列出，索引文件属于这一项资源，不算多余文件。`manifest` 级校验核对索引与目录里的文件一一对应、字节数相符；`full` 级核对每个文件的 MD5。只用在 `tiled` 图片（第 4.8.1 节）。
 - `packed`：几个数组首尾相接放在一个文件里（基因索引 `index.bin`、`bounds.bin`）。没有 `shape`，有 `parts`：`[{"name", "dtype", "n"}, …]`，按文件里的顺序。每一部分的起始字节必须是它元素大小的整数倍，浏览器才能直接把那一段当类型化数组用而不复制，所以宽的类型排在前面。
 
 ### 4.4 目录布局
@@ -297,7 +299,9 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
   groupstats/<eid>/<列id>.pct.f32   各基因在各 level 上的表达细胞比例
   spatial/<sid>/rows.u32           本 section 的细胞在全数据集里的行号，升序
   spatial/<sid>/xy.f32             本 section 的坐标，逐点交错
-  spatial/<sid>/img/<iid>/l<k>.<png|jpg>   图片的各个分辨率层
+  spatial/<sid>/img/<iid>/l<k>.<png|jpg>   图片的各个分辨率层（kind 为 rgb）
+  spatial/<sid>/img/<iid>/src/…            kind 为 tiled：显微图原文件（tiff 资源，或 tree 资源的目录）；远程图像没有这一项
+  spatial/<sid>/img/<iid>/tiles.bin        kind 为 tiled：可选，瓦片位置索引（packed）
   spatial/<sid>/bounds.bin         细胞边界多边形
   spatial/<sid>/mol.bin            分子点
   traj/<tid>/…                     轨迹：rows.u32、xy.f32、pseudotime.f32、state 编码、edges.f32
@@ -395,6 +399,8 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 
 已实测 httpuv 1.6.17：`httpuv::staticPath` 对 `Range: bytes=100-199` 返回 200 和完整文件；`If-Modified-Since` 返回 304；响应有 `Last-Modified`，没有 ETag（实验目录 WSL `~/tmp_cerebro/20261211_1613_httpuv-range`）。所以不能依赖范围请求。网址里带指纹，也就不依赖 ETag。`httpuv::staticPathOptions()` 支持自定义响应头（参数 `headers`），用来设不可变缓存。
 
+大显微图的瓦片是这条结论的例外之处：一个 TIFF 有几 GB，不能分块也不能整个下发，所以瓦片走 R 的处理函数、按字节范围读文件（决定 27，第 7.2 节第 4 项）。
+
 ### 4.8 空间数据
 
 一个 section 的清单描述：
@@ -415,20 +421,20 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 
 **一个 section 的细胞是整个数据集的子集**，一个细胞可以属于多个 section。`rows` 是写入器收到的细胞名或 1 起的行号，写成 0 起、升序、无重复的 u32，坐标按行号顺序重排。`expr` 写成特征空间的名字，`finalize()` 时换成它的 `expr_id`（没给就用第一个特征空间，没有特征空间则为 `null`；名字不存在报错）。坐标必须有限（没有位置的细胞不放进 section）。`y_axis = "up"` 表示源坐标 y 向上（旧代码的 `pixels_y_negated` 就是这一类），写入时取反成 y 向下。
 
-**坐标系**：写入器必须把所有 section 规范成同一种坐标系：x 向右、y 向下、单位是该 section 第 0 层图片的像素（没有图片时是源数据的坐标）。现有代码里的"y 取反"等约定（`R/spatial_image_frame.R:19-47`）在写入时一次性处理掉，Viewer 里不得再有坐标翻转的逻辑。
+**坐标系**：写入器必须把所有 section 规范成同一种坐标系：x 向右、y 向下、单位是该 section 第 0 层图片的像素（没有图片时是源数据的坐标）。现有代码里的"y 取反"等约定（`R/spatial_image_frame.R:19-47`）在写入时一次性处理掉，Viewer 里不得再有坐标翻转的逻辑。带 `tiled` 图片的 section 例外于"单位是图片像素"：点的坐标保持源坐标（Xenium、CosMx、MERSCOPE 的微米或像素），写入器不为图片改写点，由图片的 `affine` 把图片像素映到这套坐标（第 4.8.1 节）；带 `rgb` 图片的 section 仍按上面的规则。
 
 **图片**：
 
 | 字段 | 内容 |
 |---|---|
 | `id`、`label` | 编号、显示名 |
-| `kind` | 固定 `"rgb"`。字段保留给以后的多通道图像 |
+| `kind` | `"rgb"`（PNG 或 JPEG 的普通图片，下面各条都适用）或 `"tiled"`（金字塔 OME-TIFF、多通道、Zarr 等大显微图，见第 4.8.1 节） |
 | `affine` | 6 个数 `[a, b, c, d, e, f]`：`x' = a·x + c·y + e`，`y' = b·x + d·y + f`，把第 0 层图片的像素（x 向右、y 向下，像素左上角为整数点）映到 section 坐标；没给时为单位变换 |
 | `levels` | 数组：每层的 `width`、`height`、`res`。第 0 层是原图；之后每层长宽减半，直到长边不超过 512 |
 | `roi` | 作者指定的关注区域 `[xmin, xmax, ymin, ymax]`（section 坐标），或 `null` |
 
 - 源图片是 PNG 或 JPEG 时，第 0 层**直接拷贝原文件的字节**，不解码再编码。
-- 第 0 层长边超过 8,192 像素时，写入器反复减半直到不超过 8,192（所以落在 4,097 到 8,192 之间），第 0 层不再是原文件；`affine` 的前四个数乘以 2^减半次数（第 0 层的一个像素是原图的 2^k 个像素），并在 `build.json` 的 `image_downscaled` 里记录原尺寸和减半次数（第一版不做瓦片）。
+- 第 0 层长边超过 8,192 像素时，写入器反复减半直到不超过 8,192（所以落在 4,097 到 8,192 之间），第 0 层不再是原文件；`affine` 的前四个数乘以 2^减半次数（第 0 层的一个像素是原图的 2^k 个像素），并在 `build.json` 的 `image_downscaled` 里记录原尺寸和减半次数（这是 `rgb` 图片的做法；要保留全部像素的大图用 `tiled`，第 4.8.1 节）。
 - 减半：每个新像素是它盖住的 2×2 个像素各通道的四舍五入平均；边长是奇数时重复最后一行或一列，图片范围不变，所以新边长是原边长除以 2 向上取整。
 - 图片用 R 的 native 光栅（每像素一个整数）处理，内存是普通数值数组的四分之一；PNG 的 alpha 通道保留，JPEG 重新编码质量 0.9。同一个 section 里图片的 `label` 不能重复，`id` 在 section 内从 `000` 起。
 - 缩小的层用 `png` 或 `jpeg` 包生成（两者在 Suggests 里），格式与原图相同。
@@ -436,6 +442,30 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 **边界** `bounds.bin`：`packed` 资源，三个数组首尾相接：`cell`（每个多边形所属细胞的行号，u32，0 起）、`start`（每个多边形的顶点起止，u32，长度为多边形数加 1）、`xy`（顶点坐标，f32，逐点交错）。清单里 `boundaries` 是 `{res, n_polygons, n_vertices}`，没有边界时为 `null`。写入器收到的是 `cell`（名字或 1 起行号）、`x`、`y`、可选 `part` 的数据框：多边形按（细胞行号, 细胞内的片段出现顺序）排序，每个多边形内顶点保持给定的顺序；顶点少于 3 个的多边形丢掉，个数记进 `build.json` 的 `boundaries_dropped`；坐标和 section 一样受 `y_axis` 影响；属于不在该 section 里的细胞报错。
 
 **分子点** `mol.bin`：`packed` 资源：`gene`（基因编码，u32，按编码升序）、`start`（每个基因在上面数组里的起点，u32，长度为基因数加 1）、`xy`（坐标，f32 交错）。基因字典是同目录的 `mol.genes.txt.gz`（每行一个，按字节序排）。清单里 `molecules` 是 `{res, genes, n, total_count, truncated}`。上限沿用现状的每 section 200,000 个：超过时在表里均匀取 `round(seq(1, n, length.out = 200000))` 位置的点，`truncated` 为真；调用方已经自己抽过样时可以传 `list(data = , total_count = )` 说明原来有多少。同基因内保持原来的先后顺序。
+
+#### 4.8.1 大显微图（`kind: "tiled"`，决定 15、27）
+
+`tiled` 图片不解码、不缩小、不重新编码：像素留在原文件里（金字塔就是文件自带的），Viewer 按瓦片读。字段（在上表的 `id`、`label`、`affine`、`roi` 之外）：
+
+| 字段 | 内容 |
+|---|---|
+| `source` | `{format, res, url}`。`format`：`ome-tiff`（单文件，含 BigTIFF、SubIFD 金字塔、Bio-Formats 逐层排法）、`tiff`（普通或条带 TIFF）、`qptiff`（Akoya）、`ome-tiff-multifile`（UUID 关联的多文件，主文件加仅二进制的 companion）、`tiff-folder`（一个文件夹里每个通道一个单通道 TIFF）、`ome-zarr`（NGFF 0.1 至 0.5，Zarr v2 与 v3）。`res` 是原文件资源（`tiff` 或 `tree`）；远程图像没有 `res`，只有 `url`（决定 28）；配方明写"只记路径"（`link`）的图像没有 `res`，只有 `link: {path, bytes}` |
+| `width`、`height` | 第 0 层的像素数 |
+| `dtype` | 样本类型：`u8`、`u16`、`u32`、`i8`、`i16`、`i32`、`f32`（Zarr 的 f64 由 R 转成 f32） |
+| `rgb` | 真时每个像素是 8 位 3 或 4 个交错样本（普通彩色图，如 H&E），只有一个"通道"，没有通道控件 |
+| `size_z`、`size_t` | Z 平面数和时间点数，没有时为 1 |
+| `physical_size` | `{x, y, unit}`：每个像素的物理大小（微米），没有时为 `null` |
+| `channels` | 数组，每项 `{name, color, visible, min, max, colormap}`，是**作者预设**（用户在 Viewer 里改的是视图状态，第 8.3 节）。`min`、`max` 是写入器对最粗层按非零像素的 0.05% 至 99.95% 分位定的初值；`colormap` 为 `null`（用 `color`）或 `viridis`、`magma`、`inferno`、`plasma`、`hot`、`jet`、`bone`、`copper`、`greys` 之一 |
+| `levels` | 数组：每层的 `width`、`height`、`tile_w`、`tile_h`。最粗层的瓦片数超过 400 的文件拒绝（错误码 `image_too_coarse`，提示怎么转一次金字塔）；不做第 0 层减半 |
+| `region` | 图属于 section 的哪个区域：清单顶层 `spatial.roi_column` 的一个取值，或 `null`（整个 section）。CosMx 每个视野（fov）一张图就用它 |
+| `index` | 可选：瓦片位置索引（资源，布局由 VIV-01 定）。本机文件在写入器读完 IFD 链后写下偏移和字节数，服务端之后不再解析 TIFF 头；远程文件没有，运行时读取并缓存 300 秒 |
+| `affine` | 同上表，6 个数里 `b`、`c` 不为零即含剪切。Xenium 的 `*_imagealignment.csv`（方向相反，写入时求逆）、MERSCOPE 的 `micron_to_mosaic_pixel_transform.csv`、SpatialData 的坐标变换、配方里的配准矩阵，都在写入时换成这 6 个数，Viewer 只认 6 个数 |
+
+- **原文件拷入（默认，自包含）**：显微图的原文件（多文件时全部）原样拷进数据集。拷贝是**流式**的：固定大小的缓冲，一遍读、一遍写，读的同时算 MD5（P-B5），不把整个文件读进内存；不用硬链接，因为源文件属于用户、可能被原地改写。引擎里这一步是缓存步骤 `images`（第 6.6 节），键是各文件的身份；直接用写入器时在 `add_section` 里立刻做。构建报告（`build.json`）记每张图的字节数和这一步多出的时间。多文件的所有文件必须同尺寸同类型，否则构建报错。
+- **只记路径（可选，默认关）**：配方里 `spatial.images[].link` 为真时不拷贝，清单只记 `source.link = {path, bytes}`（绝对路径，规格 4.1 第 10 条的唯一例外）；数据集因此不自包含，也不能做 `.cnx.tar`。`manifest` 级校验只核对该路径的文件存在、字节数相符（类别 `link`），文件变了就报错而不是静默读新内容；Viewer 只读 App 的 `linked_image_dirs`（目录名单，默认空）之下的路径，其余返回 403（第 6.13 节）。9.0 不做 Builder 界面，只在配方和 R 接口里可用。
+- **摆放**：`range` 的用法同 `rgb`。有 `physical_size` 且细胞坐标是微米、细胞范围落在图内时，`affine` 的缩放是每个像素的微米数，否则按像素放；自动朝向（四种翻转与细胞密度的相关）是 `derive` 里的纯函数，Builder 可把结果存成 `presets`（`flip_x`、`flip_y`、`rotation_degrees`），数据集有预设就不再自动猜。
+- **远程图像**：清单只存 `url`，所以数据集不再自包含，也不能做单文件（`.cnx.tar`）里的离线分发；TIFF 文件夹不能是远程的。主机名必须在 App 的 `remote_image_hosts` 里（第 6.13 节）。数据集指纹只含网址文本，不含远程文件的内容。
+- **`rgb` 与 `tiled` 可以在同一个 section 里并存**；同一个 section 里图片的 `label` 仍不能重复。网格里先看到的小图（P-C9）：`rgb` 取最小层，`tiled` 取最粗层，不另存缩略图。
 
 ### 4.9 专科数据
 
@@ -560,7 +590,7 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 | 级别 | 检查 | 用在哪 |
 |---|---|---|
 | `manifest` | 清单可解析、版本正确、每个资源存在且字节数相符、没有多余文件 | Viewer 打开数据集时；Builder 发布前 |
-| `full` | 另外核对每个资源的 MD5，并做语义检查：编码小于 level 数、行号升序且小于细胞数、基因索引与块一致、图片尺寸与声明一致 | 写入器的测试；`validateCerebro(level = "full")`；Builder 可选 |
+| `full` | 另外核对每个资源的 MD5，并做语义检查：编码小于 level 数、行号升序且小于细胞数、基因索引与块一致、图片尺寸与声明一致（`tiled` 图片核对原文件头里的宽、高、通道数和样本类型） | 写入器的测试；`validateCerebro(level = "full")`；Builder 可选 |
 
 `validateCerebro()` 返回 `{ok, level, path, problems}`，`problems` 是一张表，每个问题一行：`resource`（问题所在的文件路径）、`check`（类别）、`message`。类别：`manifest`（清单读不了、格式或版本不对，此时只报这一条）、`schema`（清单不符合 `manifest.schema.json`，每处不符一行，路径写在 `message` 里，如 `meta[3].res.hash: …`；此时不再检查文件）、`missing`、`size`、`extra`、`listed-twice`、`chunk-list`（`chunks.txt.gz` 与清单不符）；`full` 级再有 `hash`、`shape`（数组大小与形状不符、长度不等于细胞数）、`codes`（编码不小于 level 数、克隆号越界）、`counts`（清单里的 `counts` 不是编码的计数）、`range`（数值列的 `min`/`max` 不是数据的）、`rows`（行号不升序、重复或出界）、`index`（基因索引与块不符：记录长度、最大值、均值、块号、基因名）、`image`（图片尺寸与清单不符、不是 PNG/JPEG）、`table`（表读不出或行数与清单不符）、`graph`（HLA 网络的边出界、成员起点与成员行号对不上、多边形起点与顶点对不上）、`text`（细胞名重复、level 读不出）。
 
@@ -605,7 +635,7 @@ w$write_expression(source, gene_names, name = "RNA", assay = NULL, layer = NULL,
                    group_columns = NULL)              # 见第 6.3 节
 w$add_gene_lists(lists)
 w$add_section(name, rows, xy, expr = NULL, y_axis = "down",
-              images = list(list(file, label, affine, roi)),
+              images = list(list(file, label, affine, roi, region, channels, url)),
               boundaries = NULL, molecules = NULL, presets = NULL, point_size = NULL)
 w$set_spatial(sample_column = NULL, roi_column = NULL)
 w$add_trajectory(method, name, rows, xy, pseudotime, state = NULL, edges = NULL)
@@ -622,6 +652,7 @@ w$abort()                     # 删除临时目录
 - `finalize()` 之前目标路径不存在或保持原样；`finalize()` 用目录改名一次完成。任何错误都调用 `abort()`，不留半成品。
 - 写入器负责所有规范化：缺失值、level 顺序、坐标系、类型选择、`pages`。调用方传原始的 R 值。
 - 同名重复、长度不符、非法字符一律立刻报错，错误信息指明是哪个调用、哪个名字。
+- `add_section` 的图片 `file` 是 PNG 或 JPEG 时写成 `rgb`；是 TIFF、OME-TIFF、QPTIFF、OME-Zarr 目录、单通道 TIFF 的文件夹或多文件 OME-TIFF 的主文件时写成 `tiled`（第 4.8.1 节）；`url` 与 `file` 二选一，是远程图像。`tiled` 只读文件头和 IFD 链，不读第 0 层像素，原文件立刻流式拷进临时目录（固定缓冲，MD5 同时算）；`link = TRUE` 时不拷；`channels` 没给时由写入器按文件里的信息和最粗层的分位数填初值。
 
 ### 5.2 读取器
 
@@ -860,7 +891,7 @@ cnxAssemble(path, fragments,
 | `d.analyses.markers` | `{"mode": "none"｜"compute"｜"import", "file": 附件引用}`；`file` 仅 `import` 时有 |
 | `d.analyses.{percent_mt_ribo, most_expressed, pathways}` | 布尔 |
 | `d.expression.nomenclature` | 基因按名字还是编号 |
-| `d.spatial.{split_by, reductions, sections, images, transform, point, roi}` | `split_by` 是 `colData` 的一列，用来把细胞分到 section（SCE 源，`ingest` 的键里有它）；`reductions` 是把哪些降维当作空间坐标的名字数组（SCE 源，同样在 `ingest` 的键里；不给时只认 SpatialExperiment 的 `spatialCoords` 和名为 `spatial` 的降维）；`sections` 为要带入的 section 子集；`images` 为 `[{section, file, label, range, align}]`；`transform`、`point`、`roi` 的内部键由 B-13 与 F-11、F-12 一起定，写进 schema 时同步本表 |
+| `d.spatial.{split_by, reductions, sections, images, transform, point, roi}` | `split_by` 是 `colData` 的一列，用来把细胞分到 section（SCE 源，`ingest` 的键里有它）；`reductions` 是把哪些降维当作空间坐标的名字数组（SCE 源，同样在 `ingest` 的键里；不给时只认 SpatialExperiment 的 `spatialCoords` 和名为 `spatial` 的降维）；`sections` 为要带入的 section 子集；`images` 为 `[{section, file, url, label, range, align, channels, region, registration}]`（`file` 可以是 PNG、JPEG、TIFF、OME-TIFF、QPTIFF、OME-Zarr 目录、单通道 TIFF 的文件夹或多文件 OME-TIFF 的主文件；`url` 是远程图像；`channels` 是作者预设的通道设置；`region` 说图属于哪个区域；`registration` 是配准矩阵或配准文件；内部键由 VIV-06 定，写进 schema 时同步本表；`link` 为真表示只记路径、不拷贝，默认假）；`transform`、`point`、`roi` 的内部键由 B-13 与 F-11、F-12 一起定，写进 schema 时同步本表 |
 | `d.attachments.{tables, images, immune, hla}` | `tables`：`[{file, sheet, name}]`；`images`：`[{file, name}]`；`immune`、`hla`：`[{file}]`（用户另外提供的免疫组库文件、HLA 分型表）。`file` 都是 `{path, identity}`，身份与源相同 |
 | `d.appearance` | `{point_size, point_opacity, variable_to_compare}`，并在清单 `defaults` 里有对应项（第 4.5 节）。旧的"显示细胞百分比"随抽样显示一并取消：新 Viewer 把全部点交给 GPU（第 10 节），不抽样 |
 | `d.acknowledged` | `[{"code": "BI-C07", "fact": "<依据的事实的短字符串>"}]`；依据的事实变了，同一编号作为新问题重新出现 |
@@ -868,7 +899,9 @@ cnxAssemble(path, fragments,
 | `d.source` | `{kind:"file", path, format, identity}`、`{kind:"upload", path:"sources/<名>", format, identity}`、`{kind:"example", id}`、`{kind:"object", id, format:"seurat"|"sce"}`（内存里的对象，只给导出函数用，见 6.2）；文件的 `format` 取 `seurat_rds`、`seurat_qs2`、`sce_rds`、`sce_qs2`、`h5ad`、`h5mu`、`spatialdata`；`identity` 是 `{bytes, mtime, file_id}`，目录形式的源另有 `files`（E-06 定义） |
 | `d.expression.nomenclature` 取值 | `name`（基因名）或 `id`（基因编号） |
 | `output.max_upload_mb`、`output.login_timeout_minutes` | 前者仅 `upload_ui` 为真时有意义（封闭 App 固定不接受上传）；后者默认 15，范围 1 至 1440 |
-| 取消的旧项 | `display_mode`、`spatial_image_storage`（图片是资源，只有一种存法）、`cell_barcode` 保留名、Review 阶段每项内容的状态、免疫组库标签页开关（由暂存清单有什么推出） |
+| `output.linked_image_dirs` | 字符串数组：允许 Viewer 读取"只记路径"的图像的目录（第 4.8.1 节），默认空；写进 `config.json`，`launchCerebro(linked_image_dirs = )` 可覆盖 |
+| `output.remote_image_hosts` | 字符串数组：允许远程图像（第 4.8.1 节）的主机名，只写主机名，带用户名或口令的网址一律拒绝；默认空，即不允许任何远程图像。写进 App 的 `config.json`，`launchCerebro(remote_image_hosts = )` 可覆盖（决定 28） |
+| 取消的旧项 | `display_mode`、`spatial_image_storage`（图片是资源，每种 `kind` 只有一种存法）、`cell_barcode` 保留名、Review 阶段每项内容的状态、免疫组库标签页开关（由暂存清单有什么推出） |
 
 校验级别的两处改判（旧为阻塞，新为提醒）：缺质控列（nUMI/nGene）、没有任何投影。特征名重复时第二个起加 `.1`、`.2` 并提醒；空特征名丢弃并提醒；Ensembl 版本后缀原样保留。
 
@@ -926,6 +959,7 @@ cnxAssemble(path, fragments,
 | `groupstats` | 为之后新增的分组列算分组统计（读表达块） | `expression` 的键、该列内容的哈希 | 中 |
 | `analysis:<名>` | marker、富集、线粒体与核糖体比例、最高表达基因 | 所依赖步骤的键、分析参数 | marker 分钟级 |
 | `attach` | 用户另外提供的表、marker 文件、图片 | 文件身份、导入参数 | 秒级 |
+| `images` | 把 `tiled` 图片的原文件流式拷进缓存（固定缓冲，一遍读一遍写，读的同时算 MD5，不解码像素；`link` 和远程图像不做这一步） | 各文件的身份（字节数、修改时间、文件编号）、格式 | 几 GB 的图是分钟级，受磁盘限制；可提前在后台做；报告记字节数和耗时 |
 | `assemble` | 按配方挑选和改名资源，写清单，得到 `.cnx` | 以上各键加配方里与该数据集有关的全部字段 | 秒级 |
 | `package` | 写 App 的 `config.json`，放入各数据集目录，发布 | 各数据集的指纹加输出选项 | 秒级 |
 
@@ -936,6 +970,7 @@ cnxAssemble(path, fragments,
 - `assemble` 把缓存里的资源放进数据集目录时，同一个卷上用硬链接（文件系统支持时用写时复制），否则拷贝。资源写成后不可修改，链接是安全的。
 - 输入键相同就不重算。结果按键登记，所以同一步被请求两次、或结果在配方改掉之后才回来，都不需要特殊处理：没人再引用的键留在缓存里，由清理逻辑回收（保留当前配方引用的全部键和最近用过的若干个；可设容量上限）。
 - **提前计算**：`ingest` 完成后，`expression` 立刻在后台开始（assay 和 layer 取默认值）；分析在用户勾选后立刻开始。用户改了 assay 或 layer，就取消正在跑的那一步并按新键重跑。磁盘空间不足时不提前算，等用户点构建。
+- 显微图的原文件和别的资源一样进缓存（步骤 `images`），`assemble` 同卷时硬链接、跨卷时拷贝（那时几 GB 要多写一遍，报告里记）；只改名、改颜色时 `images` 的键不变，不重拷。
 - 分析步骤的输入是暂存数据集（表达块加分组列），不是源对象。需要 Seurat 对象的分析函数在步骤内部临时组装一个最小的对象，用完即弃。结果必须与数值参考一致。
 
 效果：
@@ -957,7 +992,7 @@ cnxAssemble(path, fragments,
 - `ingest`：写 `fragment/`（`cnxWriter(fragment = TRUE)`），不做取舍，写进去的是：
   - **元数据**：全部列，按源的顺序；`group_colors()` 里的颜色跟着对应的列（颜色对不上 level 时丢颜色、列照写，记一条说明）。不是向量的列不写。缺失值按写入器的规则成为 `N/A` level。**不声明分组列**：哪些列是分组列由 E-14 推断、配方决定，表达步骤带上自己需要的分组列。
   - **投影**：2 维或 3 维的降维（写入器只收这两种）；其余（PCA 等）记一条说明不写。**某个 section 的坐标来自的那个降维**（源适配器的 `from` 写 `reducedDim.<名>`）不再作为投影写一遍，坐标在 section 里。
-  - **section**：每个 section 的点按细胞名对到数据集的行，不在数据集里的点丢掉并说明；行按升序排（写入器要求）；图片、边界、分子点原样交给写入器；`expr` 不填（特征空间由组装解析）。
+  - **section**：每个 section 的点按细胞名对到数据集的行，不在数据集里的点丢掉并说明；行按升序排（写入器要求）；图片、边界、分子点原样交给写入器（`tiled` 图片的原文件由写入器拷入，`ingest` 不读像素）；`expr` 不填（特征空间由组装解析）。
   - **表**：`marker_genes`、`enriched_pathways`（按方法和分组）、`most_expressed_genes`、`tree`；源给的是一句话（"没有找到"之类）时写一张空表并标 `no_markers_found` 或 `no_pathways_found`。`mean_expression` 不写（它由表达矩阵给出）。
   - **轨迹**：每个（方法，名字）一条：`meta` 的行名是细胞名，坐标取 `pseudotime`、`state` 之外的前两列，边取 `source_dim_1/2` 和 `target_dim_1/2` 四列；行名对不上细胞时，行数等于细胞数才按位置，否则这条不写并说明。
   - **免疫组库**：源的统一组库（`immune_repertoire`，按样本的表）经现有的整理函数后交给 `add_immune()`；旧的分开的 TCR、BCR 表**不读**（E-13 作为附加输入导入）。
@@ -1014,7 +1049,7 @@ cnxAssemble(path, fragments,
 | `analyses.markers` 的 `mode = "import"` | 表 `marker_genes`，键 `{method, group}` | 来源是 `.csv`、`.tsv`、`.xlsx`，每个来源 ≤ 100 MiB、≤ 1,000,000 行。`single` 的来源整个属于配方的 `level`，`multiple` 的来源用 `column` 那一列的值作水平（该列不再保留）。所有来源合成一张表，第一列是分组列（因子，水平按数据集里的顺序，只留有行的水平），其余列保持各来源的列，各来源的列名集合必须一致。水平必须是数据集该分组列的水平，两个 `single` 来源不能指向同一个水平；数据集里有水平在导入里没有行时只记一笔（"no imported rows for …"），不是错误 |
 | `attachments.immune`（`[{file}]`） | 免疫组库 | 文件是 `.rds`，内容是命名列表，每个样本一张表（与 `immune_repertoire` 相同，也就是旧 `addImmuneRepertoire()` 的结果），多个文件的样本合并，样本名不能重复。条形码按数据集的细胞名核对，与 `ingest` 对源里的免疫组库做的一样 |
 | `attachments.hla`（`[{file}]`，最多一个） | HLA 分型 | 文件是 `.rds`、`.csv`、`.tsv`、`.txt`，内容是 `hla_normalize_typing()` 接受的任一种形状。同一步里有免疫组库时写成 motif 网络，否则写成表 `hla_typing` |
-| `attachments.images`（`[{file, name}]`） | 不写，只检查 | PNG 或 JPEG（TIFF 明确拒绝并提示先转格式），读头部确认不是被截断或改了扩展名的文件；宽、高、字节数记在 `analysis.json`。图片作为 section 背景由配方的 `spatial.images` 指定，这里不重复登记（见 open-questions Q-007） |
+| `attachments.images`（`[{file, name}]`） | 不写，只检查 | PNG 或 JPEG（附加材料里的普通图片；TIFF 和 OME-TIFF 是 section 背景，遇到时提示改放到 `spatial.images`），读头部确认不是被截断或改了扩展名的文件；宽、高、字节数记在 `analysis.json`。图片作为 section 背景由配方的 `spatial.images` 指定，这里不重复登记（见 open-questions Q-007） |
 
 - 出错的文件以 `eng_bad_attachment` 失败，消息是 `<文件名>: line <行号>: <原因>`（行号能确定时才有：未闭合的引号指向没闭合的那一行，列数与表头不符指向那一行），错误对象带 `file` 和 `line`。
 - 同一类内容在 `ingest` 里已经带了，`attach` 又带一份时（免疫组库、HLA、基因列表），装配（E-16）按 `content.sources` 选一份；片段本身不判断。
@@ -1044,7 +1079,7 @@ cnxAssemble(path, fragments,
 **色板**（`eng_palette_colors(id, n)`）：`cerebro`（Viewer 自己的 40 色）、`distinct`（25 个手调的颜色）、`okabe_ito`（8 色）都是"先用它自己的颜色，不够时每多一个 level 取离已选颜色最远的候选"（CIELAB 距离，候选是 sRGB 网格去掉太暗、太亮和灰色的），`hue` 是均匀色相（`grDevices::hcl`）。与旧 Builder 的 `.cerebroExtendPalette()` 同一算法，但这里自成一份，不调用 `inst/`；超过 2,000 个 level 循环使用。颜色在清单里按写入器的规则存成小写。
 
 还没做的，记在 `left_out`（不静默丢）：
-- `spatial.images`：有 `file` 的条目由 `cnxAssemble(pictures = )` 把图片放到 section 后面（`file` 是 PNG 或 JPEG，第 0 层就是这个文件，超过 8192 像素才减半；section 已有同名图片是错误，不替换）。`range` 说图片落在哪里，坐标是已存的（y 向下）：`pixels` 一个图片像素等于一个单位、左上角在原点，`units` 同上但一个像素是 `per_pixel` 个单位，`cell_box`（默认）铺满该 section 点的外框。`align` 和没有 `file` 的条目（要改源自带图片的对齐）还不应用，记在 `left_out`，随 B-13 和空间页的对齐一起做；`transform`、`point`、`roi` 同样还不应用。成像数据（Xenium）的图片与点的对齐靠 `align`，不靠 `range`。
+- `spatial.images`：有 `file` 的条目由 `cnxAssemble(pictures = )` 把图片放到 section 后面（`file` 是 PNG 或 JPEG 时第 0 层就是这个文件，超过 8192 像素才减半；是 TIFF、OME-TIFF、QPTIFF、OME-Zarr、TIFF 文件夹或多文件 OME-TIFF 时写成 `tiled`，原文件拷入、不减半，第 4.8.1 节，VIV-05；section 已有同名图片是错误，不替换）。`range` 说图片落在哪里，坐标是已存的（y 向下）：`pixels` 一个图片像素等于一个单位、左上角在原点，`units` 同上但一个像素是 `per_pixel` 个单位，`cell_box`（默认）铺满该 section 点的外框。`align` 和没有 `file` 的条目（要改源自带图片的对齐）还不应用，记在 `left_out`，随 B-13 和空间页的对齐一起做；`transform`、`point`、`roi` 同样还不应用。成像数据（Xenium）的图片与点的对齐靠 `align`，不靠 `range`。`channels`、`region`、`registration`、`url` 随 VIV 组做（VIV-06）。
 - `content.exclude` 的 `mean_expression`：分组统计是 Groups 页和 Expression 页读的，排除它们没有意义，记一条说明。
 - `projections.linked`：清单没有位置。
 - **HLA 的分组汇总**（6.6.2 留给本步的那一项）：`ingest` 写 HLA 网络时没有传元数据，所以节点上没有按分组列的汇总；在装配时补要重算网络，需要源里的免疫数据，本步不读它们，留作后续（记入 `open-questions.md`）。
@@ -1235,7 +1270,7 @@ src$spatial(); src$trajectories(); src$immune(); src$hla(); src$trekker(); src$e
 - 各方法的返回（E-02 定稿，`R/eng_source.R` 顶部有同样的说明）：`probe()` 只看路径（容器种类、字节数、修改时间，不打开对象，坏文件也能 probe）；`format()` 打开源后给出配方里的格式串（`seurat_rds` 等）；`cell_names()` 字符向量；`meta()` 数据框（一行一细胞，行名去掉）；`embeddings()` 以名字为键的矩阵列表，行名是细胞名，可以只覆盖部分细胞；`layers()` 给出每个 assay 的物理层和可以合并出的逻辑层（`counts.1`、`counts.2` 合并成 `counts`）；`expression(assay, layer)` 返回 `dgCMatrix`（基因 × 细胞，列顺序同 `cell_names()`），实际读的层记在属性 `layer`；`spatial()` 返回 section 列表，每个是 `list(name, cells, xy, y_axis, images, boundaries, molecules, from)`，字段就是写入器 `add_section()` 的参数（Visium 的点按"像素行向下"给 `y_axis = "down"`，图片是磁盘上的 PNG 加仿射；FOV 和降维坐标是 `"up"`）；`misc()` 是源里自由形式的结果，`trajectories()`、`immune()`（`unified`、`tcr`、`bcr`）、`hla()`、`trekker()`、`extra()`、`tables()`、`group_colors()` 从它里面取。没有的内容返回 `NULL`。
 - SingleCellExperiment 适配器（E-03）：主实验是一个 assay，名字取 `mainExpName()`，没有时叫 `main`；每个 alternative experiment 是另一个 assay，它的特征行叫 `<实验名>:<特征名>`，不会与主实验的特征混淆；assay 的层就是 SCE 的 assay 名。`spatial(split_by = NULL)`：坐标取 SpatialExperiment 的 `spatialCoords()` 或名为 `spatial` 的降维；`split_by` 给细胞数据里的一列，把一张坐标表分成多个 section（默认：SpatialExperiment 按 `sample_id`，其余不拆）；section 名是该列的取值（数字样的按数值排序，其余按字节序），不拆时是坐标的名字。图片来自 `imgData()`（取 hires，没有则 lowres）或 `metadata(sce)$spatial_images`（h5ad 读入时留下的），都写成磁盘上的 PNG，`affine` 由比例因子或边界算出。
 - h5ad、h5mu 适配器（E-04，`R/eng_source_h5ad.R`，引擎里唯一可以用 HDF5 包的文件）：用 `readH5adAsSCE(.metadata_only = TRUE, .deferred_facts = FALSE, spatial_images = FALSE)` 读元数据、降维、空间坐标、轨迹、免疫组库和颜色，由 SCE 适配器提供；**不读矩阵**，也不再为 `convertSCEToSeurat()` 预先算每个细胞的总数（`.deferred_facts`，那要把整个 CSR 矩阵读一遍）。显微图在 `spatial()` 里才读。`layers()`：表达模态一个 assay（h5ad 叫 `main`，h5mu 用模态名），层是 `X` 和 `layers/*`；h5mu 的其他模态（抗体等，不含 airr）各是一个 assay，特征行叫 `<模态>:<特征>`。`expression(assay, layer, as)`：非零值不超过 `getOption("cerebro.eng_stream_nnz", 2^26)` 的矩阵读进内存成 `dgCMatrix`；更大的 CSR 矩阵（细胞在行，scanpy 的写法）返回按细胞分块读的流式源（`cnx_cell_source`）；`as = "memory"` 或 `"stream"` 强制；CSC 和稠密矩阵总是整个读入，CSC 要求流式时报 `eng_unsupported_source`。实测见 `measure-source-open.md`：1m（26 亿个非零值）打开加元数据加降维 1.9 s（只读 obs 和 var 要 1.5 s），R 堆峰值 1.2 GB，不随矩阵增长。
-- SpatialData 适配器（E-05，`R/eng_source_spatialdata.R`）：`readSpatialDataAsSCE(path, spatial_images = "auto")` 读目录或 zip 形式的存储得到 SCE，再走 SCE 适配器，只把 `kind` 换成 `spatialdata`；没有自己的读取代码。一个 SpatialData 里每个区域（Visium 的每张切片）是一个 section，名字取区域名；没有显微图的存储（单细胞坐标）是一个叫 `spatial` 的 section，`images` 为空。需要 `arrow`（读 parquet 坐标）。
+- SpatialData 适配器（E-05，`R/eng_source_spatialdata.R`）：`readSpatialDataAsSCE(path, spatial_images = "auto")` 读目录或 zip 形式的存储得到 SCE，再走 SCE 适配器，只把 `kind` 换成 `spatialdata`；没有自己的读取代码。一个 SpatialData 里每个区域（Visium 的每张切片）是一个 section，名字取区域名；没有显微图的存储（单细胞坐标）是一个叫 `spatial` 的 section，`images` 为空。需要 `arrow`（读 parquet 坐标）。存储里的图像（Image 和 Labels 元素，OME-Zarr）作为 `tiled` 图片：多个坐标系各成一组 section，同一坐标系里的几个区域并成一个 section，mask 型区域按 mask 的中心放点，带标签的表（MIBI-TOF、IMC）按标签号对到细胞（VIV-08，`features/images-viv.md` 的 F 组）。
 - 源的身份（E-06，`R/eng_source_identity.R`）：`eng_identity(path)` 只读文件系统的元数据（`fs::file_info()`），不打开文件。文件是 `{bytes, mtime, file_id}`：`bytes` 是字节数（数字，可超过 2^31）；`mtime` 是 UTC 时间，写到毫秒、截断（`2026-11-02T08:11:09.123Z`），同一个文件两次读到同样的文本，同一秒内的改写也看得出；`file_id` 是 `<设备号>:<索引>`，文件系统不报告时是 `null`。目录（Zarr、10x）另有 `files`（其下文件个数），`bytes` 是其下文件字节数之和，`mtime` 取目录自己和其下所有文件里最新的，`file_id` 是目录自己的。比较：`eng_identity_equal()` 逐字段比；`eng_source_same()` 在身份之外还比（规范化后的）路径，所以拷到别处的同一文件是另一个源；`eng_identity_changed(path, identity)` 返回变了的字段名，文件不见了是 `"missing"`。实测（E-06，开放问题 19）：同一台机器上，Windows 和 WSL 各自对同一个文件连取两次结果相同；跨系统读同一个文件时 `file_id` 的设备号不同（NTFS 卷号对 WSL 的 9P 设备号），目录的 `mtime` 可差 1 毫秒（9P 的舍入），所以身份只在记录它的那个系统里比较；配方里的路径在另一个系统里本来也不同（`D:/` 对 `/mnt/d/`）。文件编号超过 2^53 时在双精度里丢低位，不影响稳定性。20 GB 的稀疏文件取身份耗时在毫秒级（WSL 实测）。
 - Seurat 的 rds、qs2 在 `probe()` 里分不出 Seurat 还是 SingleCellExperiment（要打开对象才知道），所以配方的 `format` 由第一次打开时写入；以后换文件时核对。
 - `ingest` 和 `expression` 做完后，工作进程就可以丢掉源对象。之后不再需要源，除非用户换 assay 或 layer，那时重新打开源文件（先核对身份）。
@@ -1333,7 +1368,7 @@ Project 是一个目录：
 - **添加数据集**：选文件后数据集立刻出现在栏里，状态依次为：读取文件头、读入内容（可配置之前）、可配置（表达矩阵在后台写）、就绪。多个文件并行读入，受工作进程数和内存预算限制。排队只存在于服务端。
 - **默认值**：`ingest` 完成后按规则自动填好。物种自动识别；识别不出时不阻塞，只有勾选了依赖物种的分析才要求选择。
 - **预览**：直接用 Viewer 的渲染模块画暂存数据集的真实数据（全部细胞，不抽样），和最终 Viewer 里看到的一致。改分组、改颜色时预览在浏览器里即时更新，不经工作进程。
-- **空间对齐**：在浏览器里用同一个渲染模块编辑，结果是配方里的一组变换参数。服务端只保存参数。
+- **空间对齐**：在浏览器里用同一个渲染模块编辑，结果是配方里的一组变换参数。服务端只保存参数。大显微图 9.0 只做**最小形态**，与旧 Builder 对等（挂单个本机 TIFF），再加通道和 Z/T 轴的自动识别并显示：选一个本机 TIFF（png、jpg、jpeg、tif、tiff），读出尺寸、通道数和名字、Z 与 T 的个数、物理像素并显示，预览画的是真实瓦片（可切 Z/T，通道按文件里的颜色显示）。通道改名、颜色、对比度预设、配准、区域归属、自动朝向存预设、文件夹、Zarr、多文件、网址的添加界面，9.0 的 Builder 里不做，已记在 `docs/backlog.md` 的 B7，项目所有者已认可（2026-12-13，`todo.md` FP-10）；这些能力在配方 `spatial.images` 和 R 接口里全部可用（VIV-06、VIV-26），远程图像的读取（Viewer 端）照常做（`features/images-viv.md` 的 G 组）。
 - **可选分析**：勾选后立刻在后台开始，状态和错误显示在该数据集的页面上，不等到构建时才暴露。
 - **构建**：点"构建"后，等尚未完成的步骤跑完，然后 `assemble`、`package`、发布。提前计算都已完成时，这一步是秒级的。第一次构建前若没选过输出位置，这时选一次。
 - **构建完**：打开 App、打开所在目录、复制路径、复制报告。
@@ -1381,6 +1416,8 @@ Project 是一个目录：
 - 上传：本地不设上限，源文件按路径引用；公开演示模式不接受上传。公开演示模式的限制清单以 `builder-trust.md` 的 D1 至 D11 为验收清单。
 - 启动时清理进程已死的临时目录；发布名被符号链接占用时不跟随。登录凭据文件权限 0600，发布后的目录权限跟随 umask。
 - 构建报告不含本机绝对路径（E-25 的验收）。
+- 远程图像：Viewer 的 R 端只向 `remote_image_hosts` 里的主机名取数，网址里带用户名或口令的一律拒绝；取数只由 `R/img_remote*.R` 发起，每个出口前必有一道主机检查；Builder 里"添加远程图像"受同一张清单限制；远程文件的大小和修改时间按网址缓存 300 秒（决定 28）。
+- 瓦片路由（第 7.2 节第 4 项）只认清单里登记的 section 和图片，请求里不带路径；本机显微图只能来自数据集目录里拷入的文件，或"只记路径"的图像且路径在 App 的 `linked_image_dirs` 之下（默认空，即不读）。
 
 如果以后要把 Builder 作为多人共用、接受任意上传的托管服务，需要另行设计隔离，本规格不覆盖。
 
@@ -1430,6 +1467,7 @@ buildCerebro(recipe, cache = NULL, workers = 1L, progress = interactive())
    - 有登录：会话建立后经 `cnx_datasets` 消息下发，静态路径的前缀里带一段会话令牌，会话结束时注销。
    实现要点（S-12 踩到的）：`removeStaticPath()` 的参数必须带前导斜杠（`"/s-xxx"`），不带时静默无效，所以注销后要有测试断言该前缀返回 404；`onStart` 里取不到 server 对象，用 `later::later(f, 0)` 到下一轮事件循环再加响应头。已验证：路径穿越返回 400，Range 请求返回 200 和完整文件，`If-Modified-Since` 返回 304，没有 ETag。
 3. **算派生量**：见第 9.3 节。请求进队列，每个事件循环回合只处理一个，同一个 key 只算一次。
+4. **提供瓦片**（`R/vapp_tile_service.R`）：`GET <前缀>/tile/<指纹>/<sid>/<iid>?l=&x=&y=&c=&z=&t=`（登录模式下前缀带会话令牌）；`c` 可列多个通道（最多 64 个）。响应体：`u32` 块数、每块的 `u32` 字节数、各块的字节，缺的块字节数为 0。本机 TIFF 按 `index`（没有时读 IFD 链并缓存）从数据集里的原文件按字节范围读，原样发回压缩字节，由浏览器的后台线程解码；OME-Zarr 由 R 解码块、发回原始样本；远程图像由 3 个后台守护进程（mirai）取，不占主线程，发回同样的字节。响应头 `Cache-Control: public, max-age=31536000, immutable`（登录模式 `private`）。请求越界返回 404，远程主机不在 `remote_image_hosts` 里返回 403。因为 httpuv 的静态路径不支持范围请求（第 4.7 节），所以不能用第 1 项的静态路径；这条路由是 R 的处理函数，会占用主线程片刻，所以第 10.5 节有对应的预算行，超出时按决定 27 的改判条件处理。
 
 ### 7.3 统计页模块
 
@@ -1461,18 +1499,18 @@ buildCerebro(recipe, cache = NULL, workers = 1L, progress = interactive())
 - 源码在 `srcts/`，产物在 `inst/web/dist/` 并提交进仓库。用户安装包不需要 node。CI 重新构建并核对产物与提交的一致。
 - 两个打包入口：`viewer` 和 `builder`（第 6.12 节）。共用的模块由打包工具拆成共享块，两个应用加载同一份。
 - 界面层用 Preact 加 signals，只在 `ui` 和 `pages` 里用。
-- 浏览器基线：必须有 WebGL2。
+- 浏览器基线：有 WebGL2；没有时用 Canvas 2D 后备（第 8.7 节），功能相同、较慢、有点数上限。
 
 ### 8.2 模块（依赖只能从上往下）
 
 | 模块 | 职责 | 不得做的事 |
 |---|---|---|
 | `protocol` | 清单、资源描述、控制消息的类型；二进制解码（类型化数组、gzip、差分） | 发请求 |
-| `store` | `get(key): Promise`；取数、后台线程解码、按字节数淘汰、出错可重试 | 了解页面或视图 |
+| `store` | `get(key): Promise`；取数、后台线程解码（含 TIFF 瓦片的 LZW、Deflate、PackBits、JPEG、JPEG 2000）、按字节数淘汰、出错可重试 | 了解页面或视图 |
 | `dataset` | 数据集目录、当前数据集、清单、资源网址的拼接 | 持有视图状态 |
 | `state` | 视图状态的类型、修改函数、序列化与还原 | 取数 |
-| `derive` | 可见掩码、绘制顺序、色域、图例计数、选区统计；按输入对象身份记忆化 | 修改输入 |
-| `render` | WebGL2：点、底图、边界、分子点、覆盖层的合成 | 读状态对象以外的全局变量 |
+| `derive` | 可见掩码、绘制顺序、色域、图例计数、选区统计；显微图的自动对比度（非零像素的 0.05% 至 99.95% 分位）、直方图、自动朝向；按输入对象身份记忆化 | 修改输入 |
+| `render` | WebGL2（主）和 Canvas 2D（后备，同一个 `Renderer` 接口，第 8.7 节）：点、底图（含多通道瓦片的逐通道叠加）、边界与轮廓、分子点、覆盖层的合成 | 读状态对象以外的全局变量 |
 | `interact` | 相机、悬停命中、套索、框选 | 直接改 DOM |
 | `layout` | 面板排布、网格、分面 | |
 | `charts` | 统计图：小提琴、柱、密度线、散点、桑基（由 `cerebro-charts.js` 移植）。纯函数，输入数据和样式（颜色、字体由页面给），输出 SVG；Preact 组件 `Chart` 负责图例开关、悬停提示和 SVG/PNG 保存按钮；另有从列算出图输入的函数（小提琴的箱和形状、两列的交叉计数） | 碰画布（PNG 和散点的点要画布，由页面把 `render` 的 `chartHost` 交给它） |
@@ -1480,7 +1518,7 @@ buildCerebro(recipe, cache = NULL, workers = 1L, progress = interactive())
 | `pages` | 每个散点页的组装 | |
 | `bridge` | 与 Shiny 的全部往来 | |
 
-只有 `bridge` 可以调用 `Shiny.*`。只有 `store` 可以调用 `fetch`。只有 `render` 可以碰 WebGL。
+只有 `bridge` 可以调用 `Shiny.*`。只有 `store` 可以调用 `fetch`。只有 `render` 可以碰 WebGL。只有 `store` 可以实例化 WebAssembly。
 
 统计图（C-06）的画布工作都在 `render`（`render/chartimage.ts`）：散点的点画到画布、导出 PNG 时把 SVG 栅格化。`charts` 只定义接口 `ChartHost`，页面把 `render` 的 `chartHost` 传给 `Chart` 组件。散点导出 SVG 时，点数不超过 2 万的写成矢量形状，更多的要由 `ChartHost` 画成内嵌图片。统计图在浏览器里画，R 端不需要图的输出绑定；统计页（ST-xx）从列里用 `violinPanelOf`、`crossCounts` 等直接算图的输入，是否仍交给 R 算由各页决定。
 
@@ -1515,10 +1553,12 @@ type ViewState = {
   selection: Selection | null        // 行号位图
   appearance: { pointSize: number; opacity: number; pct: number; ... }
   palette: Record<string, string[]>  // 用户改过的颜色
+  imageViews: Record<string, ImageView> // "section/底图" → 通道（开关、颜色、范围、色带）、Z、T、概览、拆分、轮廓；只对 tiled 图片有意义
 }
 ```
 
 - **未加载就是未决的 Promise**。渲染由状态算出需要的 key，到了的画，没到的显示骨架。不得有占位值和"是否已请求"的标志。
+- **显微图的通道设置**在 `imageViews` 里，是用户的视图状态，随保存视图和分享链接走；清单 `channels` 是作者预设，只是初值：状态里没有某个键就用预设。
 - **选区是行号位图**。细胞名只在导出和详情卡片时取。
 - **迟到的响应无害**：它只是往 `store` 填了一个 key。不得有序号、令牌、"是否过期"的判断。
 - **派生量按输入对象的身份记忆化**。不得手拼缓存键。
@@ -1539,13 +1579,14 @@ type ViewState = {
 - 显示比例：每个细胞有一个固定的随机序号（由数据集指纹做种子，在浏览器里生成一次），着色器丢弃序号超过比例的点。拖动滑块不重传任何缓冲。
 - 绘制顺序：索引缓冲，沿用现有做法（`inst/viewer/www/cell_points_gpu.js:132-194`）。
 - 三维投影：正交投影加轨道相机（沿用现状的选择，`inst/viewer/www/cell_views.js:1479`）。
-- 底图：作为纹理在同一个上下文里画，仿射变换是 uniform。按面板在屏幕上的像素大小选图片层。
+- 底图（`rgb`）：作为纹理在同一个上下文里画，仿射变换是 uniform。按面板在屏幕上的像素大小选图片层。
+- 大显微图（`tiled`）：按面板的视口和缩放选金字塔层，只请求视口里的瓦片；每个通道的瓦片是各自的单通道纹理，每个通道一次绘制、加色叠加，对比度窗口、颜色或色带在着色器里做，所以改开关、颜色、范围、色带不取数、不重传；瓦片纹理按字节预算淘汰（默认 256 MB），每帧绘制的瓦片数和在途请求数有上限；最粗层先画，细层到了再盖上；仿射含剪切，与点共用一个相机。建不出 WebGL2 时由 Canvas 2D 后备在 CPU 上合成（第 8.7 节）。
 - 用户临时的旋转、翻转是 uniform，不经 R。
 - 只重画脏的面板；所有重画合并到一个动画帧里。
 
 ### 8.5 后台线程
 
-`store` 维护一个小的 Web Worker 池（数量为逻辑核数减一，上限 4）。在线程里做：取数、gzip 解压（`DecompressionStream`）、差分还原、稀疏转稠密、套索的点在多边形内判断、悬停用的网格索引。数组用转移（transfer）交回主线程，不拷贝。
+`store` 维护一个小的 Web Worker 池（数量为逻辑核数减一，上限 4）。在线程里做：取数、gzip 解压（`DecompressionStream`）、差分还原、TIFF 瓦片解码（LZW、Deflate、PackBits、预测器、JPEG、JPEG 2000；JPEG 2000 用第三方预编译的 WebAssembly）、稀疏转稠密、套索的点在多边形内判断、悬停用的网格索引。数组用转移（transfer）交回主线程，不拷贝。
 
 ### 8.6 由状态模型直接得到的功能
 
@@ -1567,7 +1608,7 @@ type ViewDocument = {
     crossHighlight: boolean; topFirst: boolean; showAll: boolean
     source: string | null                 // 选区是在哪个面板里画的
     images: Record<string, string | null> // section 编号 → 显示的底图（null 为不显示）
-    align: Record<string, ImageAlign>     // "section/底图" → 用户挪动的变换
+    align: Record<string, ImageAlign>     // "section/底图" → 用户挪动的变换（含剪切）
     selectionNames: string[] | null       // 选区细胞的条码（与位图是同一批细胞）；无选区或超过 10 万个时为 null
   }
 }
@@ -1581,7 +1622,14 @@ type ViewDocument = {
 |---|---|
 | 有集显或独显 | 正常 |
 | 浏览器用 CPU 模拟 WebGL2 | 同一套代码；检测到后自动限制同时画的点数并提示。检测规则：`failIfMajorPerformanceCaveat` 建不出上下文，**或**渲染器名匹配 `SwiftShader|Basic Render Driver|llvmpipe|softpipe|Software|WARP`（S-13 实测只靠前者不够：显式 SwiftShader 和 Firefox 的 WARP 上它都不失败）。点数上限初值 10 万（仅点的绘制，实测 10 万点时 WARP 约 48 帧/秒、SwiftShader 约 77 帧/秒；P-05 用真实页面重测） |
-| 建不出 WebGL2 | 散点页显示说明；统计页照常可用 |
+| 建不出 WebGL2 | 用 Canvas 2D 后备（下面）画点、底图和显微图；统计页照常可用 |
+
+**Canvas 2D 后备**（决定 8，FP-11）：建不出 WebGL2 时，`render` 改用同一个 `Renderer` 接口的 Canvas 2D 实现（`srcts/src/render/canvas2d*.ts`）。它只求功能对等，不求速度，也不另起一套渲染架构：状态、`derive`、`interact`、页面代码都不知道换了后端，只有 `render` 里多一组文件（目标合计不超过约 1,200 行，推测）。
+
+- 做：点（分类、数值、RGB 三种着色，隐藏和选区标志，绘制顺序，显示比例用同一个固定随机序号）、二维相机、三维投影（CPU 逐点投影）、`rgb` 底图（`drawImage` 加仿射）、边界与轮廓（折线）、`tiled` 图片的 CPU 合成（只合成视野内的瓦片，按屏幕分辨率逐通道加色，窗口和颜色或色带在 CPU 上算；交互时先画上一次合成的结果，停下后再合成）、`snapshot` 与 PNG 导出。
+- 限制（数字是推测，FP-11 实测后定）：每个面板最多画 10 万个点，超过时按显示比例的随机序号取前一部分并提示；平移缩放时再减到 2 万个点；同时显示的面板数沿用无 GPU 的上限 2（PRJ-118，可在设置里解除）；一次最多合成 8 个通道；不保证帧率；点的抗锯齿和叠加结果与 WebGL2 路径在像素级不要求相同（契约用容差，不逐像素比）。
+- 检测：`getContext("webgl2")` 返回 `null` 或抛错，或上下文丢失后重建失败。软件渲染的 WebGL2（SwiftShader、WARP）仍走 WebGL2 路径。`gpu` 探针里 `backend` 为 `"canvas2d"`。
+- 不做：没有第二套"后备专用"的功能；WebGL2 路径里为性能做的缓冲复用、着色器内筛点，在后备里是简单的循环。后备若长到需要自己的渲染架构（超过上面的行数，或要改 `Renderer` 接口），按决定 8 的改判条件停下重估。
 
 这里的 GPU 指开浏览器的机器，与跑 R 的服务器无关。
 
@@ -1613,6 +1661,7 @@ S-13 实测（Chrome 158、Edge 158、Firefox 162，RTX 4060 加 Intel UHD 770�
 |---|---|---|---|
 | 浏览器→服务器 | `GET <前缀>/<指纹>/<资源路径>` | HTTP | 数据集里的文件 |
 | 浏览器→服务器 | `GET <前缀>/derived/<指纹>/<键的哈希>.<扩展名>` | HTTP | 已算好的派生量 |
+| 浏览器→服务器 | `GET <前缀>/tile/<指纹>/<sid>/<iid>?l=&x=&y=&c=&z=&t=` | HTTP（R 的处理函数） | 大显微图的瓦片（二进制，第 7.2 节第 4 项） |
 | R→浏览器 | `cnx_datasets` | websocket | `[{key, label, fingerprint, base_url}]` |
 
 `base_url` 是 `<前缀>/<指纹>`，即数据集目录的地址，末尾没有斜杠；资源的地址是 `base_url` 加 `/` 加资源路径。
@@ -1620,7 +1669,7 @@ S-13 实测（Chrome 158、Edge 158、Firefox 162，RTX 4060 加 Intel UHD 770�
 | R→浏览器 | `cnx_derived` | websocket | `{rid, res}` 或 `{rid, error}`；`res` 是资源描述加网址 |
 | 浏览器→R | `cnx_view`（Shiny 输入） | websocket | `{page, fingerprint, selection, palette}`，只供统计页读取 |
 
-全部是 JSON。此外只有统计页自己的 Shiny 输入输出。**不得新增其他自定义消息**；确有需要时先修改本节。
+websocket 上全部是 JSON。此外只有统计页自己的 Shiny 输入输出，和 HTTP 上的瓦片响应（二进制）。**不得新增其他自定义消息**；确有需要时先修改本节。
 
 ### 9.2 选区的编码
 
@@ -1649,7 +1698,7 @@ S-13 实测（Chrome 158、Edge 158、Firefox 162，RTX 4060 加 Intel UHD 770�
 
 ### 9.4 错误
 
-资源或派生量失败时，对应的 Promise 被拒绝，该面板显示错误和"重试"。不得有"换一条通道重发"的回退。
+资源或派生量失败时，对应的 Promise 被拒绝，该面板显示错误和"重试"。不得有"换一条通道重发"的回退。瓦片失败时，该瓦片留空（较粗的层继续显示），面板角上显示失败的瓦片数和"重试"，不自动重发。
 
 ---
 
@@ -1668,6 +1717,8 @@ S-13 实测（Chrome 158、Edge 158、Firefox 162，RTX 4060 加 Intel UHD 770�
 | P-F7 | 网址带指纹，响应头声明不可变 | 二次打开直接用浏览器缓存，不发请求 |
 | P-F8 | 每个 section 是独立资源 | 网格按可见性决定先取谁 |
 | P-F9 | 细胞名单独成文件且压缩 | 不用就不取 |
+| P-F10 | 大显微图存原文件字节（金字塔在文件里），瓦片按字节范围读 | 不重新编码几个 GB 的像素；不丢像素 |
+| P-F11 | 本机 TIFF 的瓦片位置索引可预存（`index`） | 打开大图不解析 IFD 链 |
 
 ### 10.2 构建层
 
@@ -1690,6 +1741,7 @@ S-13 实测（Chrome 158、Edge 158、Firefox 162，RTX 4060 加 Intel UHD 770�
 | P-B15 | 预览在浏览器里画暂存数据集；改分组和颜色不经工作进程 | 配置时的响应 |
 | P-B16 | 代码在包的命名空间里，工作进程加载已安装的包 | 没有每次构建核对约 250 个文件哈希，没有字节码缓存 |
 | P-B17 | 配方自动保存是一个小文件的写入 | 现状保存要拷源文件和产物 |
+| P-B18 | 大显微图流式拷贝（固定缓冲）并顺带算 MD5，缓存步骤 `images` 按文件身份缓存；只读文件头和 IFD 链，不解码像素 | 一遍读、一遍写；几 GB 的图不进内存；只改配置时不重拷 |
 
 ### 10.3 服务端
 
@@ -1702,6 +1754,8 @@ S-13 实测（Chrome 158、Edge 158、Firefox 162，RTX 4060 加 Intel UHD 770�
 | P-S5 | 长计算放后台进程 | 不挡主线程 |
 | P-S6 | 派生量请求每回合处理一个 | 一个用户连续请求不饿死别人 |
 | P-S7 | 无登录时数据集列表写进页面 | 首屏不等 websocket |
+| P-S8 | 瓦片响应声明不可变；远程瓦片由后台守护进程取 | 重复看同一视野不再请求；远程慢不挡主线程 |
+| P-S9 | 远程图像在选定数据集时先读头信息（HEAD 加 IFD 链），远程的大小和修改时间缓存 300 秒 | 打开远程图时少等一轮 |
 
 ### 10.4 浏览器
 
@@ -1720,6 +1774,9 @@ S-13 实测（Chrome 158、Edge 158、Firefox 162，RTX 4060 加 Intel UHD 770�
 | P-C11 | `store` 按字节数淘汰；表达块只保留解出的基因 | 内存 |
 | P-C12 | 切页面不销毁显卡缓冲 | 切回页面 |
 | P-C13 | 选区位图发给 R 前去抖 | 统计页不被拖动中的选区刷屏 |
+| P-C14 | 瓦片纹理按字节预算淘汰；每帧绘制和在途请求数有上限；最粗层先画 | 显存和缩放平移时的帧率 |
+| P-C15 | 通道合成在着色器里，开关、颜色、范围、色带都是 uniform | 改通道设置不取数、不重传 |
+| P-C16 | 瓦片解码在后台线程池，JPEG 2000 只在文件里有它时才取解码器 | 主线程不卡；不用的不下载 |
 
 ### 10.5 预算
 
@@ -1735,6 +1792,21 @@ S-13 实测（Chrome 158、Edge 158、Firefox 162，RTX 4060 加 Intel UHD 770�
 | 换基因（块已在缓存） | 100 毫秒内（推测） |
 | 百万级点的平移缩放 | 不低于 30 帧每秒（推测） |
 | 一个会话连续取大数组时，另一个会话的统计页响应 | 不慢于空闲时的 +10% |
+| Canvas 2D 后备（Chrome 用 `--disable-3d-apis` 之类的参数禁掉 WebGL2 后测） | 不设帧率预算；5 万个点以内的 Projection 页，首帧和一次重画各不超过 1 秒；大显微图在后备下第一块瓦片可见不超过 10 秒（推测，FP-11 实测后定） |
+
+**大显微图和多通道（Windows 真 GPU，本机；分母是 8.8.0 在同一机器、同一场景的实测，由 VIV-24 测定；数字都是推测，实测后定）**
+
+| 操作 | 预算 |
+|---|---|
+| 打开一张大显微图（xenium5k 的 4 通道多文件 OME-TIFF，约 5.8 GB），从选定 section 到第一块瓦片可见 | 不慢于 8.8.0 的 +5% 或 +50 毫秒（取大者） |
+| 缩放、平移 | 不低于 30 帧每秒；停下后视野内瓦片到齐的时间不慢于 8.8.0 的 +5% |
+| 开关通道、改颜色、改对比度范围、换色带 | 一帧内完成，不发任何请求 |
+| 第一次打开某个通道，该通道视野内瓦片到齐 | 不慢于 8.8.0 的 +5% 或 +50 毫秒（取大者） |
+| 切 Z 或 T | 不慢于 8.8.0 的 +5% 或 +50 毫秒（取大者） |
+| 带轮廓（xenium5k：约 158 万个顶点）时的打开和缩放 | 不慢于 8.8.0 的 +5% |
+| 远程图像（先用本机起的支持范围请求的服务器做可重复的替身，再测一次真实站点）：第一块瓦片可见 | 不慢于 8.8.0 的 +5%；R 主线程的停顿有记录 |
+| 瓦片路由工作时，另一个会话的统计页响应 | 不慢于空闲时的 +10%（决定 27 的改判条件） |
+| 瓦片纹理占用的显存 | 一张图不超过 256 MB（与 8.8.0 的内存预算相同） |
 
 **构建**
 
@@ -1745,6 +1817,7 @@ S-13 实测（Chrome 158、Edge 158、Firefox 162，RTX 4060 加 Intel UHD 770�
 | 构建后的校验 | 读回并比对 | 降到与数据集大小基本无关（只核对清单） |
 | 只改元数据后的重建 | 复用 H5 时 7 秒（`NEWS.md:1287-1300`） | 不慢于现状 |
 | 磁盘占用 | `.crb` 加各附属文件 | 不超过现状的 1.5 倍；超过则调整块的压缩（决定 2） |
+| 大显微图拷入数据集（xenium5k 的 4 个文件，5.8 GB） | 8.8.0 构建时也是原样拷贝（`cf70b23c1`）；时间由 VIV-24 测定 | 与"读一遍、写一遍、同时算 MD5"相同，不慢于 8.8.0 的 +10%；内存不随文件大小增长；`build.json` 记每张图的字节数和耗时 |
 
 **Builder 的流程**（"现状"一栏来自代码调查和以前的计时记录，S-20 重测后以重测为准）
 
@@ -1835,7 +1908,7 @@ docs/rebuild/             本文、TODO、功能清单、行为契约
 
 ### 12.3 硬性规则（由 `tools/check_rebuild_rules.R` 自动检查，CI 必过）
 
-下表里"新 R 代码"指 `R/cnx_*.R`、`R/eng_*.R`、`R/vapp_*.R`、`R/bapp_*.R`。
+下表里"新 R 代码"指 `R/cnx_*.R`、`R/eng_*.R`、`R/vapp_*.R`、`R/bapp_*.R`，VIV 组再加 `R/img_*.R`（显微图的读取：TIFF、Zarr、远程）。
 
 | 规则 | 范围 |
 |---|---|
@@ -1853,17 +1926,19 @@ docs/rebuild/             本文、TODO、功能清单、行为契约
 | 单个 R 文件不超过 1,000 行；单个 TypeScript 模块文件不超过 800 行 | 新代码 |
 | 模块之间没有循环依赖；依赖方向符合第 8.2 节 | `srcts/` |
 | `Shiny.` 只出现在 `bridge`；`fetch(` 只出现在 `store`；`getContext(` 只出现在 `render` | `srcts/` |
+| `WebAssembly.` 只出现在 `store` | `srcts/` |
+| 远程取数（`httr2`、`curl`、`download.file`、`url(`）只出现在 `R/img_remote*.R`；该文件里每个出口前必须调用 `img_host_allowed()`（决定 28） | 新 R 代码 |
 | 测试里不得读源码文件做正则匹配 | 新测试 |
 | 没有"旧格式""兼容""legacy"分支 | 新代码 |
 | 前端不另存一份队列或忙闲状态：不声明名为 `queue`、`pending*`、`inFlight*`、`activeJob*`、`runningJobs`、`busy*`、`isBusy*` 的变量或字段（队列和任务状态只来自 R 的 `bld_state`、`bld_jobs`） | `srcts/src/builder*` |
 
 检查脚本对上表的解释（S-17 定）：
 
-- “新 R 代码”按文件名前缀 `cnx_`、`eng_`、`vapp_`、`bapp_` 划定。导出和转换文件（`export_*.R`、`convert*.R`）在 X 组改写时加入检查范围（改脚本里的 `NEW_R`）。
+- “新 R 代码”按文件名前缀 `cnx_`、`eng_`、`vapp_`、`bapp_` 划定；`img_` 由 VIV-01 随显微图读取器一起加进脚本的 `NEW_R`。导出和转换文件（`export_*.R`、`convert*.R`）在 X 组改写时加入检查范围（改脚本里的 `NEW_R`）。
 - 读 h5ad 的源适配器文件固定命名 `R/eng_source_h5ad*.R`，`rhdf5`、`HDF5Array` 只允许出现在它们里面。
 - 数据集内部路径字面量指以 `cells/`、`expr/`、`meta/`、`proj/`、`groupstats/`、`tables/`、`spatial/`、`traj/`、`immune/`、`hla/`、`trekker/`、`images/`、`extra/` 开头的字符串，或 `file.path()` 的第一个参数是它们。新增资源目录时同步改脚本里的 `CNX_DIRS`。
 - 检查是逐行的文本匹配，注释里的内容不算。确有规格允许的例外（例如 Builder 的访问令牌），在该行或上一行写注释 `# cnx-rules: allow <规则名>`（TypeScript 用 `//`），并写明理由。
-- 规则名：`no-superassign`、`no-renderui-input`、`no-later-order`、`no-custom-message`、`no-old-format`、`hdf5-only-in-h5ad-adapter`、`no-path-literal`、`no-runtime-source`、`no-shiny-in-engine`、`no-staleness-field`、`no-file-hash`、`no-recipe-password`、`max-lines-r`、`max-lines-ts`、`no-module-cycle`、`module-direction`、`bridge-only-shiny`、`store-only-fetch`、`render-only-getcontext`、`no-source-regex-in-tests`、`no-legacy-branch`、`no-builder-local-state`。
+- 规则名：`no-superassign`、`no-renderui-input`、`no-later-order`、`no-custom-message`、`no-old-format`、`hdf5-only-in-h5ad-adapter`、`no-path-literal`、`no-runtime-source`、`no-shiny-in-engine`、`no-staleness-field`、`no-file-hash`、`no-recipe-password`、`max-lines-r`、`max-lines-ts`、`no-module-cycle`、`module-direction`、`bridge-only-shiny`、`store-only-fetch`、`render-only-getcontext`、`wasm-only-in-store`、`remote-fetch-only-in-img-remote`（后两条随 VIV-01 加入脚本）、`no-source-regex-in-tests`、`no-legacy-branch`、`no-builder-local-state`。
 - 脚本和样例在 `tools/check_rebuild_rules.R`、`tools/test_check_rebuild_rules.R`、`tools/rules-fixtures/`；CI 在 `.github/workflows/rebuild-rules.yaml`。
 
 ### 12.4 验证
@@ -1905,6 +1980,7 @@ docs/rebuild/             本文、TODO、功能清单、行为契约
 | M2 骨架与 Projection | 前端工具链和基础模块；R 端数据服务；Projection 页端到端 | XL | **闸门 A** |
 | M3 公共功能与 Gene expression | 过滤、图例、选区、表、导出、设置；基因着色 | L | 契约测试全过；预算满足 |
 | M4 Spatial | 单 section、底图、网格、边界、分子点 | XL | 网格相关预算满足 |
+| M4b 大显微图与多通道（VIV 组） | 金字塔 OME-TIFF、多通道、Zarr、Z/T、概览、拆分、轮廓、配准、远程图像；格式、引擎、Builder、Viewer 四处；演示与验收数据。格式与引擎部分在 M1 之后即可开始，Viewer 部分在 M4 之后 | XL | `features/images-viv.md` 逐项通过；第 10.5 节大显微图预算在 Windows 真 GPU 上对 8.8.0 实测满足 |
 | M5 Linked views 与状态 | 联动、保存、分享、恢复 | L | 契约测试全过 |
 | M6 专科散点 | Trajectory、免疫克隆投影、motif 网络、Trekker | L | 契约测试全过 |
 | M7 统计页 | 全部统计页写成模块；登录 | XL | 每页输出符合数值参考 |
@@ -1912,6 +1988,8 @@ docs/rebuild/             本文、TODO、功能清单、行为契约
 | MB Builder | 先做骨架（外壳、配方同步、添加数据集、任务进度、问题列表、输出栏、构建、预览），过**闸门 B**，再做各配置面板和 Project。骨架依赖 ME 和闸门 A 之前的前端基础模块 | XL | 流程契约全过；流程预算满足；功能清单逐项通过 |
 | M8 发布 | 切换两个入口；删除旧 Viewer、旧 Builder、旧格式代码和选项；9.0.0 | L | 功能清单逐项通过；全部预算满足 |
 | M9 之后 | R 端和引擎的热点评估 | M | 有数据支持的结论 |
+
+Canvas 2D 后备（FP-11）在闸门 A 之后随 FP 组做，M8 发布前必须完成（对等）。
 
 **闸门 A（M2 结束）是 Viewer 的去留点**，四项都过才继续：
 
@@ -1947,14 +2025,14 @@ Viewer 和 Builder 是同一个项目的两条并行工作线，共用格式、�
 | 5 | 统计页直接写成模块 | 没有新旧并存阶段 | 无 |
 | 6 | 发布前旧 Viewer 只修严重问题，不再加跨接缝的优化 | 这些代码在新设计里不存在 | 无 |
 | 7 | 旧 Viewer 冻结新功能 | 清单不冻结，重写没有终点 | 无 |
-| 8 | 只走 GPU；整页一个上下文；**第一版只有 WebGL2 一个后端** | 少一条渲染路径；现有 WebGL2 路径已能画全部功能 | 闸门 A 上 WebGL2 在最大数据集上帧率不达标，则在同一接口后加 WebGPU 后端；单上下文不可用则退回"每面板一块画布、共享一个离屏上下文"；建不出 WebGL2 的情况在真实使用里不少见，则补一个只画点的 2D 后端 |
+| 8 | **WebGL2 为主；整页一个上下文；建不出 WebGL2 时用一个小的 Canvas 2D 后备**（2026-12-13 改判；原为"第一版只有 WebGL2 一个后端"） | 主路径只有一条，现有 WebGL2 路径已能画全部功能；对等原则：旧版没有 GPU 时 Projection 页和图像都能画（Canvas 2D 与 CPU 合成），项目所有者要求旧功能一项不丢；后备只实现同一个 `Renderer` 接口，慢可以，不为它另起渲染架构 | 闸门 A 上 WebGL2 在最大数据集上帧率不达标，则在同一接口后加 WebGPU 后端；单上下文不可用则退回"每面板一块画布、共享一个离屏上下文"；后备长到需要自己的渲染架构（超过约 1,200 行，或要改 `Renderer` 接口），则停下来重估 |
 | 9 | R 的表用 qs2 | 只有 R 读；不加依赖 | 需要让浏览器或其他语言读这些表时再换 |
 | 10 | 取消 `.crb` 和 `Cerebro` R6 类；`readCerebro()` 返回只读句柄；没有 `saveCerebro()` | 整对象在内存里组装再序列化，是不能流式、取一个基因也要读整个对象的根源 | 无 |
 | 11 | 格式、构建引擎、Builder、Viewer 作为一个项目统筹，一起开发，一次发布 | 四者通过格式耦合，分开做或分开发布必然要留兼容层 | 无 |
 | 12 | **Builder 整个重写**：流程、状态、进程模型、Project（上一版判为"不重写，发布后再审计"，已推翻） | 优化流程本身是重写的目的；补做的调查显示，95 个 fix 里约一半落在 Project、进程、发布和产物格式这些机器上，而不是数据处理上（第 6.4 节） | 无 |
 | 13 | 新代码在集成分支上开发，不进上游主线，直到发布 | 上游仓库不属于本项目；半成品不应进发布包 | 项目所有者另有安排 |
 | 14 | 校验和用 MD5，浏览器不验 | R 自带，不加依赖 | 大数据集上算校验和成为构建瓶颈时换更快的算法 |
-| 15 | 第一版不做瓦片和多通道图像；清单里留了 `kind` 字段 | 现状没有这些功能 | 功能清单确认要纳入时再设计 |
+| 15 | **做瓦片金字塔和多通道图像，范围见 `features/images-viv.md`**（2026-12-13 改判；原决定为"第一版不做瓦片和多通道图像"） | 项目所有者要求 9.0 包含旧分支 8.7.0、8.8.0 里的这部分功能（旧功能一项不丢） | 无 |
 | 16 | 一个构建引擎，三个入口；配方是构建侧唯一的状态 | 界面、命令行、函数调用走同一条路，才能脱离界面测试和复现 | 无 |
 | 17 | 步骤按输入键缓存；`ingest` 写出源里的全部内容，取舍只在组装时做；贵的步骤提前在后台跑 | 多数编辑只重跑组装；迟到的结果无害，不需要防过期的协议 | 暂存全部内容的磁盘占用在大数据集上成为问题，则提前计算改为默认关闭、`ingest` 只写配方引用的列 |
 | 18 | 不拷源文件快照；源的身份用字节数、修改时间、文件编号 | 快照让每个源文件多读一遍、多写一遍；整文件哈希对 20 GB 的文件是分钟级 | 实际使用里出现"三项都没变但内容变了"的情况，则加首尾各 1 MiB 的抽样哈希，仍不做整文件哈希 |
@@ -1966,8 +2044,10 @@ Viewer 和 Builder 是同一个项目的两条并行工作线，共用格式、�
 | 24 | Builder 的信任模型是"本地、单用户"；公开演示模式只读示例数据 | 现状的多重复核没有成文的威胁模型；本地工具里工作进程与界面进程同权限 | 要做托管的多人 Builder 时另行设计隔离 |
 | 25 | 旧 Builder 冻结到发布，不做"两种落盘方式"的开发期开关 | 旧 Builder 整个要删，给它接新格式是白做 | 无 |
 | 26 | 页面为功能和性能让路；功能清单按能力写；旧 Builder 的界面不作参考 | 项目所有者明确：两个应用的页面都可以让步；Builder 很重要，但它现有的页面前端质量差，需要改就改 | 无 |
+| 27 | 大显微图的像素留在原文件里，默认原样（流式）拷入数据集，配方可选只记路径；瓦片由 R 的处理函数按字节范围读，TIFF 瓦片由浏览器后台线程解码（Zarr 由 R 解码）；不预先切成瓦片文件，不转格式 | httpuv 静态路径不支持范围请求（第 4.7 节），而一个 TIFF 有几 GB 不能整个下发；原文件已有金字塔；不转格式就不丢像素，也不用重新编码几个 GB | 瓦片路由使另一个会话的统计页响应慢于空闲时的 +10%（第 10.5 节），则构建时把图切成每个瓦片一个静态文件（磁盘占用另算） |
+| 28 | 远程图像在清单里只记网址；允许的主机由 App 的 `remote_image_hosts` 决定，默认空 | 数据集目录要保持自包含和不可变，远程图像是唯一的例外，必须由部署者明确放行；清单里不带口令和本机路径 | 无 |
 
-与更早版本的差别：决定 8 从"WebGPU 优先"改为"只有 WebGL2"；决定 10 从"保留 `Cerebro` 对象"改为"取消"；决定 12 从"Builder 界面不重写"改为"整个重写"；新增 16 至 26。
+与更早版本的差别：决定 8 从"WebGPU 优先"改为"只有 WebGL2"，2026-12-13 又补上 Canvas 2D 后备；决定 10 从"保留 `Cerebro` 对象"改为"取消"；决定 12 从"Builder 界面不重写"改为"整个重写"；新增 16 至 28；决定 15 于 2026-12-13 由"不做"改为"做"。
 
 ---
 
@@ -1987,13 +2067,15 @@ Viewer 和 Builder 是同一个项目的两条并行工作线，共用格式、�
 | 分析改为读暂存数据 | marker 等函数现在吃 Seurat 对象，改为从表达块组装输入后结果可能有细微差别 | 结果必须与数值参考一致（容差见第 11 节）；不一致就按决定 19 的改判条件处理 |
 | 表达分块 | 块大小影响取数速度和文件数；最大数据集可能有近万个块文件 | TODO F-24 实测后定；按千分目录 |
 | 磁盘占用 | 不再用 HDF5 的压缩，体积可能上升 | 差分加 gzip；预算 1.5 倍；实测 |
-| 只有 WebGL2 | 旧实现优先用 WebGPU，原因未查清 | 闸门 A 实测；接口留好 |
+| 只有 WebGL2 做主路径 | 旧实现优先用 WebGPU，原因未查清；后备只在建不出 WebGL2 时用 | 闸门 A 实测；接口留好；Canvas 2D 后备见 FP-11 |
 | 没有图形硬件 | 浏览器是否还自动回退到软件渲染未核实 | TODO S-13 实测；三档处理 |
 | 静态路径在托管环境下 | Shiny Server、Connect、shinyapps.io 未验证 | TODO S-12；有后备方案 |
 | 登录下的静态文件 | 靠带令牌的前缀，网址泄露即可访问直到会话结束 | 需要更强保护时改用经 R 的处理函数 |
 | 多个 AI 并行实现时的漂移 | 各自对规格理解不同 | 规格为准、规则自动检查、协议样本两端共用、清单有 JSON Schema |
 | 用户侧的断裂 | 旧数据要重新导出，视图和链接作废 | 大版本号；发布说明 |
-| 别的分支上的功能 | 多通道图像（8.7.0、8.8.0）、区域子集等不在基线上 | S-15 已查清：见 `open-questions.md` Q-006，默认不纳入 |
+| 别的分支上的功能 | 区域子集等不在基线上（8.7.0、8.8.0 的图像功能已纳入，决定 15） | S-15 已查清：见 `open-questions.md` Q-006，其余默认不纳入 |
+| 大显微图的长尾 | 单文件几 GB；压缩方式和文件布局很多（JPEG 2000、条带、Bio-Formats 变体、Zarr 编码）；R 的处理函数占主线程；拷贝耗时和磁盘占用 | 旧分支的测试和 Viv 的 MIT 夹具带进来（VIV-22）；决定 27 的改判条件；预算在 Windows 真 GPU 上对 8.8.0 实测（VIV-24、VIV-25） |
+| 远程图像 | 数据集不再自包含；远程站点的行为（范围请求、跨域、限速）不受控 | 决定 28；只放行名单上的主机；失败的瓦片留空并可重试；用本机的范围请求服务器做可重复的测试（VIV-18） |
 
 ---
 
@@ -2003,9 +2085,9 @@ Viewer 和 Builder 是同一个项目的两条并行工作线，共用格式、�
 |---|---|---|---|
 | 1 | ~~httpuv 静态文件是否支持范围请求~~ 已测：不支持 | — | 分块文件 |
 | 2 | 托管环境和登录模式下静态路径是否可用 | S-12 | 第 7.4 节 |
-| 3 | 没有图形硬件时各浏览器的行为 | S-13 | 决定 8 |
+| 3 | 没有图形硬件时各浏览器的行为；Canvas 2D 后备在关闭 WebGL2 的浏览器里的可用性和点数上限 | S-13；FP-11 | 决定 8 |
 | 4 | 现状为什么把 Viewer 源码拷进 App | S-14 | 第 6.7 节 |
-| 5 | ~~有多少数据集的 section 表达与主矩阵不一致~~：没有（Q-005）；别的分支上的图像功能是否纳入：默认不纳入（Q-006） | S-15 已完成 | 第 4.6、4.8 节 |
+| 5 | ~~有多少数据集的 section 表达与主矩阵不一致~~：没有（Q-005）；别的分支上的图像功能：已纳入（决定 15，Q-006） | S-15 已完成 | 第 4.6、4.8 节 |
 | 6 | 块大小、压缩方式、磁盘占用、冷热缓存下的取数耗时 | F-24 | 决定 2 |
 | 7 | 旧 Viewer 和旧构建的全部基线 | S-10、S-11 | 所有预算的分母 |
 | 8 | 单上下文多面板的帧率和显存 | P-05 | 决定 8 |
@@ -2023,6 +2105,9 @@ Viewer 和 Builder 是同一个项目的两条并行工作线，共用格式、�
 | 20 | 工作进程同时读入两个大数据集时的内存峰值 | E-20 | 默认的工作进程数 |
 | 21 | 暂存数据集（全部列）比最终数据集多占多少磁盘 | E-08 | 决定 17 |
 | 22 | 旧 Builder 里父进程复核子进程结果的原因（没有成文记录，目前是推测） | S-21 | 第 6.13 节 |
+| 23 | 8.8.0 在 Windows 真 GPU 上打开大显微图、缩放平移、切通道、切 Z/T 的用时（预算的分母） | VIV-24 | 第 10.5 节大显微图预算 |
+| 24 | R 的瓦片路由发瓦片时，另一个会话统计页的响应变化 | VIV-25 | 决定 27 |
+| 25 | 大显微图拷入数据集的耗时和磁盘；是否允许"只记路径、不拷" | VIV-05、VIV-25；所有者（Q-011） | 决定 27、第 4.8.1 节 |
 
 ---
 

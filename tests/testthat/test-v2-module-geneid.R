@@ -22,11 +22,12 @@ test_that("the table of the species chosen is the one shown, whole, with the fou
   options <- widget$x$options
   expect_equal(unlist(options$buttons), c("copy", "excel", "csv", "print"))
   expect_equal(options$pageLength, 50)
-  expect_equal(options$lengthMenu, c(15, 30, 50, 100))
   expect_true(options$scrollX)
   expect_true(options$deferRender)
   # the search box is there, the row of filters under the header is not
   expect_match(options$dom, "f")
+  # there is no menu of page lengths, as on the old page
+  expect_false(grepl("l", options$dom, fixed = TRUE))
   expect_equal(widget$x$filter, "none")
   # every row goes to the browser
   expect_equal(length(widget$x$data[[1L]]), nrow(vapp_geneid_table("human")))
@@ -42,6 +43,12 @@ test_that("the page's table is the table of the species, as the old page read it
     fixed = TRUE
   )
   expect_match(html, 'id="g-table"', fixed = TRUE)
+  # the box has the old title, a label with a colon, and an info button for the shell's hook
+  expect_match(html, "Convert gene ID &lt;-&gt; gene symbol", fixed = TRUE)
+  expect_match(html, "Organism:", fixed = TRUE)
+  expect_match(html, 'data-cnx-title="Gene ID/symbol conversion"', fixed = TRUE)
+  expect_match(html, 'data-cnx-body-id="g-info"', fixed = TRUE)
+  expect_match(html, 'id="g-info"', fixed = TRUE)
 })
 
 test_that("About shows the version of the app, or unknown (ABT-001)", {
@@ -83,6 +90,10 @@ test_that("About has the names, the links that open in a new window, the citatio
   expect_match(html, 'id="a-version"', fixed = TRUE)
   expect_match(html, 'id="a-citation_version"', fixed = TRUE)
   expect_match(html, "MIT license", fixed = TRUE)
+  # a coloured glyph leads each heading, and the citation and the license end as the old page's do
+  expect_match(html, 'href="#cnx-icon-tag"', fixed = TRUE)
+  expect_match(html, "MIT license.</a>", fixed = TRUE)
+  expect_match(html, "please cite:\\s*<br")
   # the logo has a text
   expect_match(html, 'aria-label="CerebroNexus logo"', fixed = TRUE)
   # nothing a debug build left behind

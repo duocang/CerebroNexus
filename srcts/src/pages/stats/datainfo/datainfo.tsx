@@ -5,7 +5,8 @@ import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { levelColors } from "@cnx/derive";
 import type { Manifest } from "@cnx/protocol";
-import { Select } from "@cnx/ui";
+import { LoadingCard, Select } from "@cnx/ui";
+import { UploadHost } from "../../shell/shell";
 import type { PageProps } from "../../shell/shell";
 import { loadLevels } from "../../projection/data";
 import { statsReport } from "../report";
@@ -51,7 +52,28 @@ interface Loaded {
   sample: Composition | null;
 }
 
-export function DataInfoPage({ shell, dataset, report }: PageProps): VNode {
+/** What the old Viewer says at the top of Data info when its author said nothing. */
+export const WELCOME_CLOSED = "Explore the loaded dataset using the pages in the sidebar.";
+export const WELCOME_OPEN = "Please load your data set or explore the pre-loaded data.";
+
+/** The welcome of the author (HTML, as the old Viewer took it), or the usual line; then the upload, where the app takes one. */
+export function Top({ welcome, uploadSlot }: { welcome: string | undefined; uploadSlot: HTMLElement | null | undefined }): VNode {
+  const upload = uploadSlot !== null && uploadSlot !== undefined;
+  return (
+    <>
+      <h1 class="cnx-page-title">Data info</h1>
+      <div class="cnx-welcome">{welcome !== undefined && welcome !== "" ? <div dangerouslySetInnerHTML={{ __html: welcome }} /> : <p>{upload ? WELCOME_OPEN : WELCOME_CLOSED}</p>}</div>
+      {upload && (
+        <section class="cnx-load" aria-label="Load data">
+          <h2>Load data</h2>
+          <UploadHost slot={uploadSlot} />
+        </section>
+      )}
+    </>
+  );
+}
+
+export function DataInfoPage({ shell, dataset, report, welcome, uploadSlot }: PageProps): VNode {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -99,14 +121,22 @@ export function DataInfoPage({ shell, dataset, report }: PageProps): VNode {
   if (failure !== null) {
     snapshot.current = { kind: "data_info", ready: false, error: failure };
     return (
-      <p class="cnx-error" role="alert">
-        {failure}
-      </p>
+      <>
+        <Top welcome={welcome} uploadSlot={uploadSlot} />
+        <p class="cnx-error" role="alert">
+          {failure}
+        </p>
+      </>
     );
   }
   if (loaded === null) {
     snapshot.current = { kind: "data_info", ready: false };
-    return <p class="cnx-loading">Loading…</p>;
+    return (
+      <>
+        <Top welcome={welcome} uploadSlot={uploadSlot} />
+        <LoadingCard />
+      </>
+    );
   }
   const { m, sample } = loaded;
   const head = describe(m);
@@ -129,61 +159,65 @@ export function DataInfoPage({ shell, dataset, report }: PageProps): VNode {
     explore: links,
   };
   return (
-    <section class="cnx-datainfo" aria-label="Data set overview">
-      <header class="cnx-datainfo-head">
-        <h2>{head.name}</h2>
-        {head.description !== null && <p class="cnx-description">{head.description}</p>}
-        {(head.organism !== null || head.date !== null) && (
-          <p class="cnx-hint cnx-datainfo-meta">
-            {head.organism !== null && <span data-field="organism">{head.organism}</span>}
-            {head.date !== null && <span data-field="date">Exported {head.date}</span>}
-          </p>
-        )}
-      </header>
-      <div class="cnx-cards" role="list">
-        {cards.map((c) => (
-          <div class="cnx-stat" role="listitem" key={c.label} data-card={c.label}>
-            <strong>{thousands(c.value)}</strong>
-            <span>{c.label}</span>
-          </div>
-        ))}
-      </div>
-      <div class="cnx-compositions">
-        {sample !== null && (
-          <section class="cnx-panel" aria-label="Sample composition">
-            <h3>Sample composition</h3>
-            <p class="cnx-hint">Cells per sample</p>
-            <Bars m={m} composition={sample} palette={palette} />
+    <>
+      <Top welcome={welcome} uploadSlot={uploadSlot} />
+      <section class="cnx-datainfo" aria-label="Dataset overview">
+        <header class="cnx-datainfo-head">
+          <h2>{head.name}</h2>
+          {head.description !== null && <p class="cnx-description">{head.description}</p>}
+          {(head.organism !== null || head.date !== null) && (
+            <p class="cnx-hint cnx-datainfo-meta">
+              {head.organism !== null && <span data-field="organism">{head.organism}</span>}
+              {head.date !== null && <span data-field="date">Exported {head.date}</span>}
+            </p>
+          )}
+        </header>
+        <div class="cnx-cards" role="list">
+          {cards.map((c) => (
+            <div class="cnx-stat" role="listitem" key={c.label} data-card={c.label}>
+              <strong>{thousands(c.value)}</strong>
+              <span>{c.label}</span>
+            </div>
+          ))}
+        </div>
+        <div class="cnx-compositions">
+          {sample !== null && (
+            <section class="cnx-panel" aria-label="Sample composition">
+              <h3>Sample composition</h3>
+              <p class="cnx-hint">Cells per sample</p>
+              <Bars m={m} composition={sample} palette={palette} />
+            </section>
+          )}
+          {candidates.length > 0 && chosen !== null && (
+            <section class="cnx-panel" aria-label="Cell annotations">
+              <h3>Cell annotations</h3>
+              <Select label="Group by" value={chosen} options={candidates.map((c) => ({ value: c, label: c }))} onChange={(c) => setChosen(c)} />
+              {annotation !== null && annotation.column === chosen ? <Bars m={m} composition={annotation} palette={palette} /> : <LoadingCard />}
+            </section>
+          )}
+        </div>
+        {links.length > 0 && (
+          <section class="cnx-explore" aria-label="Explore this dataset">
+            <h3>Explore this dataset</h3>
+            <div class="cnx-explore-grid">
+              {links.map((l) => (
+                <button type="button" class="cnx-explore-link" key={l.page} data-page-link={l.page} onClick={() => shell.goto(l.page)}>
+                  <strong>{l.title}</strong>
+                  <small>{l.detail}</small>
+                  <span aria-hidden="true">→</span>
+                </button>
+              ))}
+            </div>
           </section>
         )}
-        {candidates.length > 0 && chosen !== null && (
-          <section class="cnx-panel" aria-label="Cell annotations">
-            <h3>Cell annotations</h3>
-            <Select label="Group by" value={chosen} options={candidates.map((c) => ({ value: c, label: c }))} onChange={(c) => setChosen(c)} />
-            {annotation !== null && annotation.column === chosen ? <Bars m={m} composition={annotation} palette={palette} /> : <p class="cnx-loading">Loading…</p>}
+        {head.source !== null && (
+          <section class="cnx-source" aria-label="Data source">
+            <h3>Data source</h3>
+            <p>{head.source}</p>
           </section>
         )}
-      </div>
-      {links.length > 0 && (
-        <section class="cnx-explore" aria-label="Explore this data set">
-          <h3>Explore this data set</h3>
-          <div class="cnx-explore-grid">
-            {links.map((l) => (
-              <button type="button" class="cnx-explore-link" key={l.page} data-page-link={l.page} onClick={() => shell.goto(l.page)}>
-                <strong>{l.title}</strong>
-                <small>{l.detail}</small>
-                <span aria-hidden="true">→</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-      {head.source !== null && (
-        <section class="cnx-source" aria-label="Data source">
-          <h3>Data source</h3>
-          <p>{head.source}</p>
-        </section>
-      )}
-    </section>
+
+      </section>
+    </>
   );
 }

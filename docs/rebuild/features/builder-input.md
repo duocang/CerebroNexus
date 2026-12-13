@@ -56,7 +56,7 @@
 | 能力 | 格式与限制 | 旧实现的规则 |
 |---|---|---|
 | **BI-F20 附加表**（进 `extra_material`） | `.csv`、`.tsv`、`.txt`、`.xls`、`.xlsx`、`.xlsm`；Excel 每个工作表是一张表（需要 `readxl`） | 分隔符：`.tsv` 固定制表符；`.csv`/`.txt` 看首行里逗号、分号、制表符哪个最多；分号分隔时小数点是逗号。所有单元格先按文本读，**一列的值全部无损才转成数字**（带前导零、十六进制、位数太多的保持文本）；制表符文件不处理引号；其他文件里有未闭合的引号就报错，防止吞掉后面的行。Excel 类型猜测用全部行。空表跳过，全部为空则报错 |
-| **BI-F21 显微图片**（空间对齐用，也含 Trekker 图） | PNG、JPEG（扩展名不区分大小写，两端空格忽略）；**TIFF/OME-TIFF 不读**，提示先转成 PNG 或 JPEG | 检查：文件尾标记完整（不是被截断的）、PNG 有像素数据；宽度×高度不超过解码上限（默认不限）；PNG 在不超过 32 兆像素时做一次完整解码确认；记录宽、高、字节数。规格第 4.8 节：PNG/JPEG 原样拷贝字节；长边超过 8,192 像素时写入器缩小并记录 |
+| **BI-F21 显微图片**（空间对齐用，也含 Trekker 图） | PNG、JPEG（扩展名不区分大小写，两端空格忽略）；**基线上 TIFF/OME-TIFF 不读**，提示先转成 PNG 或 JPEG。2026-12-13 起 TIFF、OME-TIFF、QPTIFF、OME-Zarr、单通道 TIFF 文件夹、多文件 OME-TIFF 和远程图像由 VIV 组接管（`images-viv.md` 的 A、G、H 组），这一条只管 PNG 和 JPEG | 检查：文件尾标记完整（不是被截断的）、PNG 有像素数据；宽度×高度不超过解码上限（默认不限）；PNG 在不超过 32 兆像素时做一次完整解码确认；记录宽、高、字节数。规格第 4.8 节：PNG/JPEG 原样拷贝字节；长边超过 8,192 像素时写入器缩小并记录 |
 | **BI-F22 已有的 marker 表** | `.csv`、`.tsv`、`.xlsx`（每个工作表一个来源）；单文件 ≤ 100 MiB，≤ 1,000,000 行 | 见第 2.9 节 |
 | **BI-F23 源对象里自带的内容** | 见第 2.10 节 | 不是用户另外提供的，是 `ingest` 从源里取出来的 |
 
@@ -164,7 +164,7 @@
 | 编号 | 能力 | 取值 | 默认值 | 校验 | 影响产物 | 配方路径 |
 |---|---|---|---|---|---|---|
 | BI-P01 | 决定用哪些 section | 源里识别出的 section 的子集 | 全部有效 section | 无效 section 不可用（原因见第 3 节 BI-P02）；用户可以选择"不要空间内容"（处置为 `filtered`） | 清单 `spatial.sections[]` | ＊`d.spatial.sections`（排除列表）；整体不要则 `d.content.spatial = "filtered"` |
-| BI-P03 | 给每个 section 配显微图片（一个 section 可有多张，各有名字） | PNG/JPEG 文件（BI-F21）；图片标签在同一 section 内不重名 | 源对象自带的图片（Seurat 的 Visium image、SpatialData 的图、`@misc$cerebro_source_images` 的 PNG）；没有则无图，用点图显示 | 标签唯一、非空；文件可解码（BI-X03）；坐标范围用户可选三种：**像素**（细胞坐标就是图像像素：范围 `[0,宽]×[0,高]`）、**物理单位**（给每像素多少单位，范围 = 像素数×该值，必须 > 0）、**取细胞包围盒**（最后手段，通常不对） | 清单 `images[]`；写入器按规格第 4.8 节处理 | ＊`d.spatial.images`（section → 图片标签 → {文件, 范围方式, 对齐}） |
+| BI-P03 | 给每个 section 配显微图片（一个 section 可有多张，各有名字） | PNG/JPEG 文件（BI-F21）；TIFF 类大显微图见 `images-viv.md` 的 H 组；图片标签在同一 section 内不重名 | 源对象自带的图片（Seurat 的 Visium image、SpatialData 的图、`@misc$cerebro_source_images` 的 PNG）；没有则无图，用点图显示 | 标签唯一、非空；文件可解码（BI-X03）；坐标范围用户可选三种：**像素**（细胞坐标就是图像像素：范围 `[0,宽]×[0,高]`）、**物理单位**（给每像素多少单位，范围 = 像素数×该值，必须 > 0）、**取细胞包围盒**（最后手段，通常不对） | 清单 `images[]`；写入器按规格第 4.8 节处理 | ＊`d.spatial.images`（section → 图片标签 → {文件, 范围方式, 对齐}） |
 | BI-P04 | 对齐图片与细胞坐标 | 位移 `dx`、`dy`（取整）、缩放 `scale`（> 0）、旋转 `rotation`、水平翻转、垂直翻转；图片不透明度 0–1（默认 0.8）；点不透明度 0–1（默认 0.85）；点大小 > 0（默认 4） | 全部取默认；"适配"= 图片等比缩放并居中，铺满坐标视口（`builder_alignment_fit_bounds`） | 数值有限；缩放、点大小 > 0；不透明度在 [0,1] | 清单 `images[].affine` | ＊`d.spatial.images[…].alignment` |
 | BI-P05 | 一张图片套用到所有 section（同一张切片扫描图切出多个 section） | 是/否 | 否 | **只共享图片文件和它自己的尺寸；每个 section 的范围和覆盖统计各算各的**（旧实现里"应用到全部"把整条记录拷过去，范围也一起拷了，导致其余 section 的图片画到几千个单位之外，不显示又不报错） | 同上 | 同上 |
 | BI-P06 | 每个 section 调整坐标变换 | `rotation_degrees`、`scale`（按 FOV/section 名） | 不变换 | section 名必须是已知 section，名字唯一、非空；变换规格需通过 `.spx_coordinate_transform_spec_normalize` | 清单 `spatial.sections[].presets`（旋转、翻转、ROI） | ＊`d.spatial.transform[section]` |
@@ -404,7 +404,7 @@
 
 | 编号 | 触发 | 级别 | 旧来源 | 处置 |
 |---|---|---|---|---|
-| BI-X03 | 图片不可用：格式不是 PNG/JPEG、扩展名与内容不符、被截断、不能解码、尺寸超出解码上限 | 阻塞 | `builder_validate_image`、`builder_image_info`；TIFF/OME-TIFF 被明确拒绝 | 阻塞，TIFF 的提示附转换办法 |
+| BI-X03 | 图片不可用：格式不是 PNG/JPEG、扩展名与内容不符、被截断、不能解码、尺寸超出解码上限 | 阻塞 | `builder_validate_image`、`builder_image_info`；TIFF/OME-TIFF 被明确拒绝 | 阻塞，TIFF 的提示附转换办法（2026-12-13 起 TIFF 类不再被拒绝，改走 `tiled` 图片，见 `images-viv.md`；这一条只管 PNG、JPEG 的问题，TIFF 的错误码见 VIV-1001 至 1021） |
 | BI-X04 | 表文件不可读（空表、未闭合引号、不支持的格式、没装 `readxl`） | 阻塞（该表不可用） | `builder_read_table` 的各错误 | 阻塞 |
 | BI-X05 | 表重名（同一数据集内显示名） | 阻塞 → 改为自动加后缀（见 BI-X01），不再是问题 | 旧：`.builder_unique_table_name` | 自动处理，不作问题 |
 
