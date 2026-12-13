@@ -48,6 +48,39 @@ describe("render (pixels)", () => {
     expect(got.empty).toEqual([255, 255, 255, 255]);
   });
 
+  maybe("draws a grey ring on the edge of a point when it has a border, and leaves the middle as it is", async () => {
+    const got = await page().evaluate(() => {
+      const r = L.mount(100, 100);
+      const xy = new Float32Array([5, 5]);
+      r.addSpace("s", { xy, rank: new Uint32Array([0]), bounds: [[0, 10], [0, 10]], yDown: false });
+      const base = {
+        space: "s",
+        rect: { x: 0, y: 0, width: 100, height: 100 },
+        camera: { kind: "2d" as const, cx: 5, cy: 5, zoom: 1, rotation_degrees: 0, flip_x: false, flip_y: false },
+        coloring: { kind: "cat" as const, codes: new Uint8Array([0]), colors: ["#ff0000"] },
+        size: 6,
+        opacity: 1,
+        share: 1,
+        background: "#ffffff",
+      };
+      const space = { bounds: [[0, 10], [0, 10]] as [[number, number], [number, number]], yDown: false };
+      const [cx, cy] = L.where(base, space, 5, 5);
+      const read = (border: boolean) => {
+        r.setPanel("p", { ...base, border });
+        r.flush();
+        // the ring is the outer 0.7 px of a point of radius 3
+        return { centre: L.pixel(r, cx, cy), edge: L.pixel(r, cx + 2, cy) };
+      };
+      return { plain: read(false), ringed: read(true) };
+    });
+    expect(got.plain.centre).toEqual([255, 0, 0, 255]);
+    expect(got.ringed.centre).toEqual([255, 0, 0, 255]);
+    expect(got.plain.edge).toEqual([255, 0, 0, 255]);
+    // the edge turns towards grey: less red, more of the other colours
+    expect(got.ringed.edge[0]).toBeLessThan(got.plain.edge[0] as number);
+    expect(got.ringed.edge[1]).toBeGreaterThan(got.plain.edge[1] as number);
+  });
+
   maybe("draws each point at its own size, and a line marked as below under the points", async () => {
     const got = await page().evaluate(() => {
       const r = L.mount(100, 100);
