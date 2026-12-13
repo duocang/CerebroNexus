@@ -1,11 +1,12 @@
 // Runs inside the browser page: the render module plus a few helpers that
 // make a canvas and read one pixel back.
-import { createRenderer } from "@cnx/render";
-import type { PanelSpec, Renderer, RendererOptions, SpaceInput } from "@cnx/render";
+import { createCanvas2dRenderer, createRenderer } from "@cnx/render";
+import type { Canvas2dOptions, PanelSpec, Renderer, RendererOptions, SpaceInput } from "@cnx/render";
 import { dataToPanel, project3, sphereOf } from "@cnx/state";
 import type { Sphere } from "@cnx/state";
 
 export * from "@cnx/render";
+export * from "./scenes";
 export { sphereOf };
 
 export function mount(width: number, height: number, options?: RendererOptions): Renderer {
@@ -13,6 +14,16 @@ export function mount(width: number, height: number, options?: RendererOptions):
   canvas.style.cssText = `position:fixed;left:0;top:0;width:${width}px;height:${height}px`;
   document.body.append(canvas);
   const r = createRenderer(canvas, options);
+  r.resize(width, height, 1);
+  return r;
+}
+
+/** A renderer that draws on a 2D canvas, whatever the browser can do (the one `mount` gives when it cannot make WebGL2). */
+export function mount2d(width: number, height: number, options?: Canvas2dOptions): Renderer {
+  const canvas = document.createElement("canvas");
+  canvas.style.cssText = `position:fixed;left:0;top:0;width:${width}px;height:${height}px`;
+  document.body.append(canvas);
+  const r = createCanvas2dRenderer(canvas, options);
   r.resize(width, height, 1);
   return r;
 }
