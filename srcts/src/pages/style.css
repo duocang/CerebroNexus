@@ -316,3 +316,25 @@ input[type="range"] { accent-color: var(--cnx-color-accent); }
 .cnx-paged-foot { display: flex; flex-wrap: wrap; gap: var(--cnx-space-2); align-items: center; }
 .cnx-paged-info { margin-right: auto; color: var(--cnx-color-muted); }
 .cnx-paged-nav { display: flex; gap: var(--cnx-space-1); }
+
+/* statistics pages that R serves: Marker genes, Enriched pathways, Most expressed genes */
+.cnx-r-page { display: flex; flex-direction: column; gap: var(--cnx-space-3); min-width: 0; }
+.cnx-result { display: flex; flex-direction: column; gap: var(--cnx-space-2); min-width: 0; }
+.cnx-result-head { display: flex; flex-direction: column; gap: var(--cnx-space-1); }
+.cnx-result-head h2 { margin: 0; font-size: calc(var(--cnx-font-size) * 1.4); }
+.cnx-result-info { padding: var(--cnx-space-1) var(--cnx-space-2); border: var(--cnx-line-width) solid var(--cnx-color-border-soft); border-radius: var(--cnx-radius); background: var(--cnx-color-surface); max-width: calc(var(--cnx-dialog-width) * 3); }
+.cnx-result-info summary { cursor: pointer; font-weight: var(--cnx-font-weight-strong); }
+.cnx-result-choose, .cnx-result-controls { display: flex; flex-wrap: wrap; gap: var(--cnx-space-2) var(--cnx-space-4); align-items: end; }
+.cnx-result .shiny-input-container { margin: 0; }
+.cnx-result label { display: block; margin-bottom: var(--cnx-space-0); }
+.cnx-result .checkbox label { display: inline-flex; gap: var(--cnx-space-1); align-items: center; }
+.cnx-result select { min-width: var(--cnx-control-min); max-width: 100%; }
+.cnx-result-note, .cnx-result-message { margin: 0; color: var(--cnx-color-muted); }
+.cnx-result-downloads { display: flex; gap: var(--cnx-space-2); }
+.cnx-result .dataTables_wrapper { color: var(--cnx-color-text); }
+.cnx-result table.dataTable { border-collapse: collapse; width: 100%; }
+.cnx-result table.dataTable th, .cnx-result table.dataTable td { padding: var(--cnx-space-1) var(--cnx-space-2); border-bottom: var(--cnx-line-width) solid var(--cnx-color-border-soft); }
+.cnx-result table.dataTable th { text-align: center; }
+.cnx-result .dataTables_filter input, .cnx-result .dataTables_length select { margin: 0 var(--cnx-space-1); }
+.cnx-result .dataTables_paginate .paginate_button { padding: var(--cnx-space-0) var(--cnx-space-1); cursor: pointer; }
+.cnx-result .dataTables_paginate .paginate_button.current { font-weight: var(--cnx-font-weight-strong); }
