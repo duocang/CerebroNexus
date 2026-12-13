@@ -19,6 +19,8 @@ import type { ScatterSession } from "./session";
 
 const CLICK_SLOP = 3;
 const TOOL_LABEL: Record<Tool, string> = { lasso: "Lasso", box: "Box", pan: "Pan", rotate: "Rotate" };
+/** What a screen reader and the tests call the tools (as the Projection page's pane bar does). */
+const TOOL_NAME: Record<Tool, string> = { lasso: "Lasso select", box: "Box select", pan: "Pan · or shift-drag", rotate: "Rotate · 3-D embedding" };
 
 interface Drag {
   kind: "lasso" | "box" | "pan";
@@ -236,7 +238,7 @@ export function ScatterStage({ session, canvas, frame, failure, bridge, tools, o
         <div class="cnx-bar">
           <div class="cnx-tools" role="toolbar" aria-label="Tools">
             {toolNames.map((t) => (
-              <button type="button" key={t} aria-pressed={session.tool.value === t} onClick={() => (session.tool.value = t)}>
+              <button type="button" key={t} title={TOOL_NAME[t]} aria-label={TOOL_NAME[t]} aria-pressed={session.tool.value === t} onClick={() => (session.tool.value = t)}>
                 {TOOL_LABEL[t]}
               </button>
             ))}
