@@ -272,7 +272,7 @@ bapp_build_wait <- function(ws) {
   }
   bapp_ws_refresh(ws)
   plan <- ws$plan
-  recipe <- bapp_engine_recipe(ws$recipe, ws$scratch)
+  recipe <- bapp_engine_recipe(ws$recipe, bapp_ws_home(ws))
   ids <- vapply(recipe$datasets, function(d) d$id, "")
   app <- !is.null(recipe$output$dir) &&
     !identical(recipe$output$kind %||% "app", "datasets")

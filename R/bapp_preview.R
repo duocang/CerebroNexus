@@ -32,7 +32,7 @@ bapp_ws_previews <- function(ws) {
   if (!isTRUE(ws$engine) || is.null(ws$jobs) || is.null(ws$scratch)) {
     return(invisible(FALSE))
   }
-  recipe <- bapp_engine_recipe(ws$recipe, ws$scratch)
+  recipe <- bapp_engine_recipe(ws$recipe, bapp_ws_home(ws))
   plan <- tryCatch(eng_plan(recipe), error = function(e) NULL)
   changed <- FALSE
   now <- list()
