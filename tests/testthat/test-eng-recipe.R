@@ -47,6 +47,8 @@ recipe_full <- function() {
         ),
         spatial = list(
           sections = list("s1", "s2"),
+          sample_column = "sample",
+          roi_column = "seurat_clusters",
           images = list(
             list(
               section = "s1",
@@ -54,33 +56,43 @@ recipe_full <- function() {
               file = file("D:/he.png"),
               range = list(mode = "units", per_pixel = 0.5),
               align = list(
-                dx = 3L,
-                dy = -2L,
-                scale = 1.1,
+                dx = 3.5,
+                dy = -2.25,
+                scale_x = 1.1,
+                scale_y = 0.9,
                 rotation = 5,
                 flip_x = TRUE,
                 flip_y = FALSE,
-                image_opacity = 0.8,
-                point_opacity = 0.85,
-                point_size = 4
-              )
+                opacity = 0.8
+              ),
+              region = "a"
+            ),
+            list(
+              section = "s1",
+              label = "fitted",
+              file = file("D:/fit.jpg"),
+              range = list(mode = "fit")
             ),
             list(
               section = "s2",
               label = "own",
               file = NULL,
-              range = list(mode = "pixels")
+              align = list(rotation = -90, flip_y = TRUE)
             )
           ),
-          transform = list(s1 = list(rotation_degrees = 90, scale = 2)),
+          transform = list(
+            s1 = list(rotation_degrees = 90, flip_x = TRUE, flip_y = FALSE)
+          ),
           point = list(s1 = list(point_opacity = 0.5, point_size = 6)),
           roi = list(
-            s1 = list(list(
-              rect = list(0, 0, 10, 10),
-              rotation_degrees = 15,
-              point_opacity = 1,
-              point_size = 3
-            ))
+            s1 = list(
+              a = list(
+                rotation_degrees = 15,
+                point_opacity = 1,
+                point_size = 3
+              ),
+              b = list(point_size = 8)
+            )
           )
         ),
         content = list(
@@ -166,8 +178,13 @@ test_that("a recipe with every choice is valid and keeps all of them", {
   canon <- eng_recipe_canon(r)
   expect_identical(eng_recipe_check(canon), character())
   expect_identical(canon$datasets[[1]]$meta$colors$sample$b, "#00BB00")
-  expect_identical(canon$datasets[[1]]$spatial$images[[2]]$file, NULL)
-  expect_true("file" %in% names(canon$datasets[[1]]$spatial$images[[2]]))
+  expect_identical(canon$datasets[[1]]$spatial$images[[3]]$file, NULL)
+  expect_true("file" %in% names(canon$datasets[[1]]$spatial$images[[3]]))
+  # the numbers of a placement are kept as they are: no rounding, two scales
+  align <- canon$datasets[[1]]$spatial$images[[1]]$align
+  expect_identical(align$dx, 3.5)
+  expect_identical(align$dy, -2.25)
+  expect_identical(c(align$scale_x, align$scale_y), c(1.1, 0.9))
   expect_true("welcome" %in% names(canon$output))
 })
 
@@ -443,4 +460,292 @@ test_that("a recipe for one data set takes its name from the file", {
   expect_identical(eng_recipe_check(e), character())
   expect_match(eng_recipe_json(e), "\"datasets\": \\[\\]")
   expect_match(eng_recipe_json(e), "\"output\": \\{\\}")
+})
+
+# -- the spatial keys (spec 4.8.2 and 6.5.1, B-13a) ---------------------------
+
+# The schema's keys for one data set's spatial choices, by the path the spec
+# gives them. B-13b to B-13l build on these names.
+spatial_defs <- function() eng_recipe_schema()[["$defs"]]
+
+test_that("the spatial keys are the ones spec 6.5.1 names, and no others", {
+  d <- spatial_defs()
+  expect_identical(
+    names(d$spatial$properties),
+    c(
+      "split_by",
+      "reductions",
+      "sections",
+      "sample_column",
+      "roi_column",
+      "images",
+      "transform",
+      "point",
+      "roi"
+    )
+  )
+  expect_identical(
+    names(d$spatial_image$properties),
+    c("section", "label", "file", "range", "align", "region")
+  )
+  expect_identical(
+    names(d$image_align$properties),
+    c(
+      "dx",
+      "dy",
+      "scale_x",
+      "scale_y",
+      "rotation",
+      "flip_x",
+      "flip_y",
+      "opacity"
+    )
+  )
+  expect_identical(
+    names(d$section_view$properties),
+    c("rotation_degrees", "flip_x", "flip_y")
+  )
+  expect_identical(
+    names(d$point_look$properties),
+    c("point_size", "point_opacity")
+  )
+  expect_identical(
+    names(d$roi_look$properties),
+    c("rotation_degrees", "point_size", "point_opacity")
+  )
+  modes <- vapply(
+    d$image_range$oneOf,
+    function(b) b$properties$mode$const,
+    ""
+  )
+  expect_identical(modes, c("pixels", "units", "cell_box", "fit"))
+})
+
+test_that("spatial choices are written, edited and removed one key at a time", {
+  r <- eng_recipe_canon(recipe_full())
+  at <- c("datasets", "d01", "spatial")
+  # a picture's placement is replaced whole and may be any real number
+  new <- eng_recipe_edit(
+    r,
+    c(at, "images"),
+    list(list(
+      section = "s1",
+      label = "HE",
+      file = r$datasets[[1]]$spatial$images[[1]]$file,
+      align = list(dx = 0.125, scale_x = 2)
+    ))
+  )
+  expect_identical(
+    new$datasets[[1]]$spatial$images[[1]]$align,
+    list(dx = 0.125, scale_x = 2)
+  )
+  # a section's look and a ROI's look are maps keyed by names
+  new <- eng_recipe_edit(r, c(at, "point", "s2"), list(point_size = 12))
+  expect_identical(new$datasets[[1]]$spatial$point$s2$point_size, 12)
+  expect_identical(new$datasets[[1]]$spatial$point$s1$point_size, 6)
+  new <- eng_recipe_edit(
+    r,
+    c(at, "roi", "s1", "c"),
+    list(rotation_degrees = -30)
+  )
+  expect_identical(new$datasets[[1]]$spatial$roi$s1$c$rotation_degrees, -30)
+  expect_identical(new$datasets[[1]]$spatial$roi$s1$a$point_size, 3)
+  # the two columns, and taking one away brings the default back
+  new <- eng_recipe_edit(r, c(at, "roi_column"), "fov")
+  expect_identical(new$datasets[[1]]$spatial$roi_column, "fov")
+  gone <- eng_recipe_edit(new, c(at, "roi_column"), NULL)
+  expect_false("roi_column" %in% names(gone$datasets[[1]]$spatial))
+  # Reset: no placement at all
+  none <- eng_recipe_edit(
+    r,
+    c(at, "images"),
+    list(list(section = "s1", label = "HE"))
+  )
+  expect_identical(
+    names(none$datasets[[1]]$spatial$images[[1]]),
+    c("section", "label")
+  )
+})
+
+test_that("a spatial choice the schema does not allow is refused", {
+  r <- eng_recipe_canon(recipe_full())
+  at <- c("datasets", "d01", "spatial")
+  img <- function(...) {
+    list(list(section = "s1", label = "HE", ...))
+  }
+  refused <- function(path, value) {
+    expect_error(eng_recipe_edit(r, path, value), class = "eng_bad_recipe")
+  }
+  # a scale of nothing or less, an opacity outside 0 to 1
+  refused(c(at, "images"), img(align = list(scale_x = 0)))
+  refused(c(at, "images"), img(align = list(scale_y = -1)))
+  refused(c(at, "images"), img(align = list(opacity = 1.5)))
+  refused(c(at, "images"), img(align = list(dx = "3")))
+  refused(c(at, "images"), img(align = list(flip_x = "yes")))
+  # the keys of the first draft of the schema are gone
+  refused(c(at, "images"), img(align = list(scale = 1.2)))
+  refused(c(at, "images"), img(align = list(image_opacity = 0.8)))
+  refused(c(at, "images"), img(align = list(point_size = 4)))
+  refused(c(at, "images"), img(align = list(point_opacity = 0.85)))
+  refused(c(at, "transform", "s1"), list(scale = 2))
+  refused(c(at, "roi", "s1", "a"), list(rect = list(0, 0, 10, 10)))
+  # a range is one of four, `per_pixel` goes with `units` only
+  refused(c(at, "images"), img(range = list(mode = "stretch")))
+  refused(c(at, "images"), img(range = list(mode = "units")))
+  refused(c(at, "images"), img(range = list(mode = "units", per_pixel = 0)))
+  refused(c(at, "images"), img(range = list(mode = "fit", per_pixel = 1)))
+  refused(c(at, "images"), img(range = list(mode = "pixels", per_pixel = 1)))
+  # a picture needs its section and its name
+  refused(c(at, "images"), list(list(label = "HE")))
+  refused(c(at, "images"), list(list(section = "s1")))
+  refused(c(at, "images"), img(region = ""))
+  refused(c(at, "images"), img(opacity = 0.5))
+  # the looks of points: the ranges of the Viewer's own controls
+  refused(c(at, "point", "s1"), list(point_size = 21))
+  refused(c(at, "point", "s1"), list(point_size = 0.5))
+  refused(c(at, "point", "s1"), list(point_opacity = 0.05))
+  refused(c(at, "point", "s1"), list(point_opacity = 1.1))
+  refused(c(at, "roi", "s1", "a"), list(point_size = 25))
+  refused(c(at, "roi", "s1", "a"), list(flip_x = TRUE))
+  refused(c(at, "transform", "s1"), list(rotation_degrees = "90"))
+  refused(c(at, "transform", "s1"), list(point_size = 4))
+  # a column is a name
+  refused(c(at, "sample_column"), "")
+  refused(c(at, "roi_column"), 3)
+  # no key of the spatial choices is made up on the way
+  refused(c(at, "names"), list(s1 = "A"))
+  # the first draft's ROI: a list of rectangles per section. `eng_recipe_edit()`
+  # cannot show this one (the canonical form turns an array where a map is
+  # wanted into an empty map), so the check is asked directly.
+  old_roi <- r
+  old_roi$datasets[[1]]$spatial$roi <- list(
+    s1 = list(list(rect = list(0, 0, 10, 10), rotation_degrees = 15))
+  )
+  expect_match(eng_recipe_check(old_roi), "should be object", all = FALSE)
+})
+
+test_that("a spatial recipe is valid as the spec's examples write it", {
+  r <- eng_recipe_canon(recipe_full())
+  for (range in list(
+    list(mode = "pixels"),
+    list(mode = "units", per_pixel = 0.65),
+    list(mode = "cell_box"),
+    list(mode = "fit")
+  )) {
+    new <- eng_recipe_edit(
+      r,
+      c("datasets", "d01", "spatial", "images"),
+      list(list(
+        section = "s1",
+        label = "HE",
+        file = r$datasets[[1]]$spatial$images[[1]]$file,
+        range = range
+      ))
+    )
+    expect_identical(eng_recipe_check(new), character())
+  }
+  # rotation is any real number; the Builder's slider stops at 180
+  new <- eng_recipe_edit(
+    r,
+    c("datasets", "d01", "spatial", "transform"),
+    list(s1 = list(rotation_degrees = 450.5))
+  )
+  expect_identical(eng_recipe_check(new), character())
+})
+
+# The placement of spec 4.8.2 for the numeric examples written there: the
+# reference B-13b turns into `eng_spatial_affine()` and its vectors. It lives
+# here so that the examples of the spec cannot drift from the formula.
+spec_placement <- function(range, w, h, box, per_pixel = NULL, align = list()) {
+  W <- box[[2]] - box[[1]]
+  H <- box[[4]] - box[[3]]
+  m0 <- switch(
+    range,
+    pixels = c(1, 0, 0, 1, 0, 0),
+    units = c(per_pixel, 0, 0, per_pixel, 0, 0),
+    cell_box = c(W / w, 0, 0, H / h, box[[1]], box[[3]]),
+    fit = {
+      s <- min(W / w, H / h)
+      c(
+        s,
+        0,
+        0,
+        s,
+        (box[[1]] + box[[2]]) / 2 - s * w / 2,
+        (box[[3]] + box[[4]]) / 2 - s * h / 2
+      )
+    }
+  )
+  g <- function(key, default) align[[key]] %||% default
+  mid <- c(
+    m0[[1]] * w / 2 + m0[[3]] * h / 2 + m0[[5]],
+    m0[[2]] * w / 2 + m0[[4]] * h / 2 + m0[[6]]
+  )
+  # The recipe turns counter-clockwise and moves up for positive values; the
+  # formula below is the one of the Viewer's `imageMatrix` (y down, clockwise,
+  # `dy` down), so the two signs are flipped here (the "sign conversion" of
+  # spec 4.8.2).
+  t <- -g("rotation", 0) * pi / 180
+  sx <- g("scale_x", 1) * if (isTRUE(align$flip_x)) -1 else 1
+  sy <- g("scale_y", 1) * if (isTRUE(align$flip_y)) -1 else 1
+  ra <- cos(t) * sx
+  rb <- sin(t) * sx
+  rc <- -sin(t) * sy
+  rd <- cos(t) * sy
+  c(
+    ra * m0[[1]] + rc * m0[[2]],
+    rb * m0[[1]] + rd * m0[[2]],
+    ra * m0[[3]] + rc * m0[[4]],
+    rb * m0[[3]] + rd * m0[[4]],
+    ra *
+      (m0[[5]] - mid[[1]]) +
+      rc * (m0[[6]] - mid[[2]]) +
+      mid[[1]] +
+      g("dx", 0),
+    rb *
+      (m0[[5]] - mid[[1]]) +
+      rd * (m0[[6]] - mid[[2]]) +
+      mid[[2]] -
+      g("dy", 0)
+  )
+}
+
+test_that("the numeric examples of spec 4.8.2 follow from its formula", {
+  box <- c(0, 1000, 0, 600)
+  at <- function(range, ...) spec_placement(range, 400, 200, box, ...)
+  expect_equal(at("pixels"), c(1, 0, 0, 1, 0, 0))
+  expect_equal(at("units", per_pixel = 0.5), c(0.5, 0, 0, 0.5, 0, 0))
+  expect_equal(at("cell_box"), c(2.5, 0, 0, 3, 0, 0))
+  expect_equal(at("fit"), c(2.5, 0, 0, 2.5, 0, 50))
+  expect_equal(
+    at("fit", align = list(rotation = 90, dx = 10, dy = 5)),
+    c(0, -2.5, 2.5, 0, 260, 795)
+  )
+  expect_equal(
+    at("fit", align = list(flip_x = TRUE)),
+    c(-2.5, 0, 0, 2.5, 1000, 50)
+  )
+  expect_equal(
+    at("fit", align = list(scale_x = 2)),
+    c(5, 0, 0, 2.5, -500, 50)
+  )
+  expect_equal(
+    round(at("fit", align = list(rotation = 30)), 6),
+    c(2.165064, -1.25, 1.25, 2.165064, -58.012702, 333.493649)
+  )
+  expect_equal(
+    round(at("fit", align = list(rotation = -30)), 6),
+    c(2.165064, 1.25, -1.25, 2.165064, 191.987298, -166.506351)
+  )
+  expect_equal(at("fit", align = list(dy = 5)), c(2.5, 0, 0, 2.5, 0, 45))
+  # the centre pixel lands on the middle of the picture plus the shift
+  m <- at("fit", align = list(rotation = 90, dx = 10, dy = 5))
+  px <- function(u, v) {
+    c(m[[1]] * u + m[[3]] * v + m[[5]], m[[2]] * u + m[[4]] * v + m[[6]])
+  }
+  expect_equal(px(200, 100), c(510, 295))
+  expect_equal(px(0, 0), c(260, 795))
+  # a positive rotation turns the right edge of the picture up on the screen
+  # (smaller y), a positive `dy` moves the picture up, a positive `dx` right
+  expect_equal(px(400, 100), c(510, -205))
 })

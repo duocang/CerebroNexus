@@ -239,7 +239,7 @@ Rscript tools/reference/content_export.R <检出> <输入目录> <输出目录> 
 | `attachments.hla` | `.rds`/`.csv`/`.tsv`/`.txt` | 长表：`sample`、`donor_id`、`locus`、`copy`、`allele`、`resolution`，另有 `source_type`（`genotyped` 等）；`make_hla_dextramer` 写的 `hla_typing.rds` 是示例（14 行） |
 | `attachments.tables` | `.csv`/`.tsv`/`.txt`/`.xls`/`.xlsx` | 一个文件一张表（xlsx 每个工作表一张） |
 | `analyses.markers`（`mode = "import"`） | 同上 | `sources = [{file, sheet, mapping = "single", level}]` |
-| `spatial.images` | `.png`/`.jpg` | `[{section, label, file, range{mode: pixels\|units\|cell_box}, align{flip_y, ...}}]` |
+| `spatial.images` | `.png`/`.jpg` | `[{section, label, file, range{mode: pixels\|units\|cell_box\|fit}, align{flip_y, ...}}]` |
 | Trekker | 没有文件形式 | 只能放在 Seurat 的 `@misc$trekker`（旧槽结构：`barcodes`、`x`、`y`、`ux`、`uy`、`clusters`、`celltype`、`fields`、`conf`、`moran`、`evidence`、`qc`、`qc_examples`、`meta`），`make_trekker_demo` 是示例 |
 
 ### 已知限制和这次发现的差距
