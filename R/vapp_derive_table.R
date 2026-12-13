@@ -54,6 +54,46 @@ vapp_decode_selection <- function(selection, n_cells) {
   bad("the selection encoding is neither rows nor bits")
 }
 
+# The expression columns of a table: `{space, columns: {<name>: [genes]}}`, each
+# column the mean over its genes in the selected cells (a single gene is its own
+# mean). The names must not be the name of a metadata column.
+vapp_table_expression <- function(expression, dataset) {
+  if (is.null(expression)) {
+    return(NULL)
+  }
+  bad <- function(message) {
+    vapp_derive_error(message, "vapp_derive_bad_params")
+  }
+  columns <- expression$columns
+  if (
+    !is.list(expression) ||
+      !is.list(columns) ||
+      length(columns) == 0L ||
+      is.null(names(columns)) ||
+      !all(nzchar(names(columns)))
+  ) {
+    bad("`expression` needs a feature space and named columns of genes")
+  }
+  columns <- lapply(columns, function(genes) {
+    genes <- unlist(genes, use.names = FALSE)
+    if (!is.character(genes) || length(genes) == 0L || anyNA(genes)) {
+      bad("each expression column needs a list of gene names")
+    }
+    genes
+  })
+  taken <- c(VAPP_TABLE_CELL, dataset$meta_names())
+  if (any(names(columns) %in% taken)) {
+    bad(sprintf(
+      "an expression column has the name of another column: %s",
+      paste(intersect(names(columns), taken), collapse = ", ")
+    ))
+  }
+  list(
+    space = vapp_expression_space(expression$space, dataset),
+    columns = columns
+  )
+}
+
 vapp_table_canonical <- function(params, dataset) {
   bad <- function(message) {
     vapp_derive_error(message, "vapp_derive_bad_params")
@@ -65,8 +105,9 @@ vapp_table_canonical <- function(params, dataset) {
   if (length(rows) == 0L) {
     bad("nothing is selected")
   }
+  expression <- vapp_table_expression(params$expression, dataset)
   columns <- unlist(params$columns, use.names = FALSE)
-  known <- c(VAPP_TABLE_CELL, dataset$meta_names())
+  known <- c(VAPP_TABLE_CELL, dataset$meta_names(), names(expression$columns))
   if (!is.character(columns) || length(columns) == 0L || anyNA(columns)) {
     bad("`columns` must be a list of column names")
   }
@@ -91,16 +132,21 @@ vapp_table_canonical <- function(params, dataset) {
       format(VAPP_XLSX_MAX_ROWS, big.mark = ",")
     ))
   }
-  list(rows = rows, columns = columns, format = format)
+  list(rows = rows, columns = columns, format = format, expression = expression)
 }
 
 # What goes into the key: the rows only as their hash.
 vapp_table_key_parts <- function(canonical) {
-  list(
+  parts <- list(
     rows = rlang::hash(canonical$rows),
     columns = as.list(canonical$columns),
     format = canonical$format
   )
+  # a table without expression columns keeps the key it always had
+  if (!is.null(canonical$expression)) {
+    parts$expression <- canonical$expression
+  }
+  parts
 }
 
 # The table: a column per name asked for, the cell names under their own
@@ -110,6 +156,14 @@ vapp_table_frame <- function(dataset, canonical) {
   cols <- lapply(canonical$columns, function(name) {
     if (identical(name, VAPP_TABLE_CELL)) {
       return(dataset$cell_names()[rows + 1L])
+    }
+    genes <- canonical$expression$columns[[name]]
+    if (!is.null(genes)) {
+      return(dataset$expression_mean(
+        genes,
+        rows = rows,
+        expr = canonical$expression$space
+      ))
     }
     x <- dataset$meta(name, rows)
     if (is.factor(x)) as.character(x) else x
