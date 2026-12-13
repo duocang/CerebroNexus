@@ -59,7 +59,7 @@ bapp_ws_jobs <- function(ws) {
   if (is.null(ws$jobs)) {
     o <- ws$queue_options
     args <- list(
-      cache = file.path(ws$scratch, "cache"),
+      cache = bapp_ws_cache_dir(ws),
       workers = o$workers %||% eng_workers_default(),
       init = o$init %||% bapp_worker_init(),
       tries = o$tries %||% 2L
@@ -78,6 +78,8 @@ bapp_ws_jobs <- function(ws) {
 #' Stop what the workspace runs
 #' @noRd
 bapp_ws_close <- function(ws) {
+  # what is not written yet is, and the Project is let go of
+  tryCatch(bapp_project_release(ws), error = function(e) NULL)
   ws$closed <- TRUE
   if (!is.null(ws$jobs)) {
     eng_jobs_stop(ws$jobs)
@@ -112,16 +114,32 @@ bapp_engine_recipe <- function(recipe, base) {
   recipe
 }
 
-# The data sets whose source can be read: nothing is asked of the queue for
-# the others, so a missing file is a problem of the list and not a failed task.
+# The data sets the queue is asked about: the ones whose source can be read,
+# and the ones whose source changed or moved but whose staging is all in the
+# cache (nothing is run for those, so no source is opened, and the page can
+# be configured from what was read). Nothing is asked of the queue for the
+# others, so a missing file is a problem of the list and not a failed task.
 bapp_ws_usable <- function(ws, recipe) {
-  keep <- vapply(
-    recipe$datasets,
-    function(d) {
-      identical(ws$source_state[[d$id]]$state %||% "ok", "ok")
-    },
-    NA
-  )
+  state <- function(d) ws$source_state[[d$id]]$state %||% "ok"
+  keep <- vapply(recipe$datasets, function(d) identical(state(d), "ok"), NA)
+  gone <- !keep &
+    vapply(
+      recipe$datasets,
+      function(d) state(d) %in% c("changed", "moved"),
+      NA
+    )
+  if (any(gone)) {
+    plan <- tryCatch(
+      eng_plan_with_cache(recipe, ws$jobs$cache),
+      error = function(e) NULL
+    )
+    for (i in which(gone)) {
+      done <- if (!is.null(plan)) {
+        bapp_ws_results(ws, plan, recipe$datasets[[i]]$id)
+      }
+      keep[[i]] <- all(c("probe", "ingest", "expression") %in% names(done))
+    }
+  }
   recipe$datasets <- recipe$datasets[keep]
   recipe
 }
@@ -153,7 +171,7 @@ bapp_ws_staged <- function(ws) {
   if (!isTRUE(ws$engine) || is.null(ws$jobs) || !length(ws$recipe$datasets)) {
     return(out)
   }
-  recipe <- bapp_engine_recipe(ws$recipe, ws$scratch)
+  recipe <- bapp_engine_recipe(ws$recipe, bapp_ws_home(ws))
   plan <- tryCatch(
     eng_plan_with_cache(recipe, ws$jobs$cache),
     error = function(e) NULL
@@ -389,7 +407,7 @@ bapp_ws_refresh <- function(ws) {
   }
   recipe <- bapp_ws_usable(
     ws,
-    bapp_engine_recipe(ws$recipe, ws$scratch)
+    bapp_engine_recipe(ws$recipe, bapp_ws_home(ws))
   )
   ids <- vapply(recipe$datasets, function(d) d$id, "")
   if (!length(ids)) {
@@ -426,7 +444,7 @@ bapp_ws_note_read <- function(ws) {
     return(invisible(NULL))
   }
   plan <- tryCatch(
-    eng_plan(bapp_engine_recipe(ws$recipe, ws$scratch)),
+    eng_plan(bapp_engine_recipe(ws$recipe, bapp_ws_home(ws))),
     error = function(e) NULL
   )
   if (is.null(plan)) {
@@ -492,6 +510,7 @@ bapp_task_signature <- function(tasks) {
 #' @return `TRUE` when the state changed.
 #' @noRd
 bapp_ws_tick <- function(ws) {
+  bapp_ws_project_tick(ws)
   jobs <- ws$jobs
   if (is.null(jobs) || isTRUE(ws$closed)) {
     return(invisible(FALSE))

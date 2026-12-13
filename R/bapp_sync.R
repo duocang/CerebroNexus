@@ -101,6 +101,7 @@ bapp_workspace <- function(
     report = bapp_action_report
   )
   bapp_build_init(ws)
+  bapp_project_init(ws)
   if (is.null(tasks) && !is.null(scratch)) {
     bapp_ws_attach_queue(ws, queue)
   }
@@ -122,7 +123,10 @@ bapp_sources_of <- function(recipe) {
 # content: that is the queue's). A source is looked at when its data set is new
 # or its source was edited, and again on `recheck_sources`.
 bapp_ws_sources <- function(ws, before = list(), all = FALSE) {
-  now <- bapp_sources_of(bapp_engine_recipe(ws$recipe, ws$scratch %||% ""))
+  now <- bapp_sources_of(bapp_engine_recipe(
+    ws$recipe,
+    bapp_ws_home(ws) %||% ""
+  ))
   mine <- bapp_sources_of(ws$recipe)
   for (id in names(now)) {
     fresh <- all ||
@@ -159,7 +163,7 @@ bapp_ws_issues <- function(
 #' @noRd
 bapp_ws_state <- function(ws) {
   tasks <- bapp_ws_tasks_by_dataset(ws, ws$tasks())
-  bapp_state_message(
+  state <- bapp_state_message(
     ws$recipe,
     ws$version,
     bapp_ws_issues(ws, tasks),
@@ -176,6 +180,8 @@ bapp_ws_state <- function(ws) {
     ),
     heads = bapp_ws_heads(ws)
   )
+  state$project <- bapp_project_state(ws)
+  state
 }
 
 # -- the pages ---------------------------------------------------------------------------
@@ -304,6 +310,10 @@ bapp_ws_edit <- function(ws, text) {
   }
   message <- parsed$message
   rid <- parsed$rid
+  held <- bapp_project_guard(ws)
+  if (!is.null(held)) {
+    return(bapp_reply(rid, FALSE, held))
+  }
   path <- bapp_edit_path(message$path)
   if (is.null(path)) {
     return(bapp_reply(
@@ -360,6 +370,10 @@ bapp_ws_replace <- function(ws, edited) {
 # A change the server itself makes (the folder the user chose): the same path
 # as an edit of the page, so the rules of the recipe apply to it too.
 bapp_ws_set <- function(ws, path, value) {
+  held <- bapp_project_guard(ws)
+  if (!is.null(held)) {
+    return(bapp_reply(NULL, FALSE, held))
+  }
   edited <- tryCatch(
     eng_recipe_edit(ws$recipe, path, value),
     error = function(e) e
@@ -442,7 +456,13 @@ bapp_action_sync <- function(ws, message, origin) {
 
 # Look at the source files again (one may have been put back, or changed).
 bapp_action_recheck_sources <- function(ws, message, origin) {
+  before <- ws$source_state
   bapp_ws_sources(ws, all = TRUE)
+  if (identical(before, ws$source_state)) {
+    return(list(ok = TRUE, scope = "none"))
+  }
+  # what the queue is asked for depends on which sources can be read
+  bapp_ws_refresh(ws)
   list(ok = TRUE, scope = "all")
 }
 
