@@ -42,7 +42,13 @@ vapp_json_for_html <- function(x) {
   gsub("<", "\\u003c", text, fixed = TRUE)
 }
 
-vapp_server <- function(config, service, derive, registry) {
+vapp_server <- function(
+  config,
+  service,
+  derive,
+  registry,
+  limiter = vapp_login_limiter()
+) {
   function(input, output, session) {
     # the address prefix of this session, once it is known
     session_prefix <- shiny::reactiveVal(NULL)
@@ -58,7 +64,7 @@ vapp_server <- function(config, service, derive, registry) {
     )
     vapp_stat_pages_session(input, registry)
     if (service$login) {
-      auth <- vapp_login_server(config)
+      auth <- vapp_login_server(config, session, limiter)
       # the data are shown only to a user who has signed in
       shiny::observeEvent(
         auth$user,
