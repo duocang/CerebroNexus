@@ -241,10 +241,13 @@ describe("CLN-C-07 a selection", () => {
     await choose(page, "Clone definition", "Nucleotide sequence");
     await settled(page, 500);
     await page.locator(".cnx-tools button", { hasText: "Box" }).first().click();
+    // the legend lies over the top of the canvas: the cells are zoomed out from under it first
+    for (let k = 0; k < 2; k++) await page.getByRole("button", { name: "Zoom out" }).click();
+    await settled(page, 300);
     const b = await canvasBox(page);
-    await page.mouse.move(b.x + 2, b.y + 2);
+    await page.mouse.move(b.x + b.w - 20, b.y + b.h - 20); // from the far corner: the legend lies over the top of the canvas
     await page.mouse.down();
-    await page.mouse.move(b.x + b.w - 2, b.y + b.h - 2, { steps: 6 });
+    await page.mouse.move(b.x + 20, b.y + 60, { steps: 6 }); // just below the legend, which lies over the top of the canvas
     await page.mouse.up();
     await settled(page, 400);
     const s = await snapshot(page);

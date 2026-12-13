@@ -72,6 +72,8 @@ const open = async (id) => {
   await settled(page, 500);
   return page;
 };
+/** How far down the canvas the legend reaches, in pixels. */
+const LEGEND_CLEAR = 60;
 const slider = (page, label, value) => page.locator(".cnx-slider", { has: page.locator("label", { hasText: label }) }).locator("input").fill(String(value));
 const readout = (page) => page.locator("[data-readout]").innerText();
 /** The node table of a chain, as columns. */
@@ -218,11 +220,11 @@ describe("HLA-C-04 colour and the legend", () => {
     // Always show brings the legend of the motifs back; Hide takes any legend away
     await choose(page, "Colour by", "Motif cluster");
     await openSettings(page);
-    await choose(page, "Legend", "Always show");
+    await page.locator('input[name="hla-legend"][value="always"]').check();
     await closeSettings(page);
     await page.waitForFunction(() => window.__cnxProbe.legend()[0]?.items.length > 12);
     await openSettings(page);
-    await choose(page, "Legend", "Hide");
+    await page.locator('input[name="hla-legend"][value="never"]').check();
     await closeSettings(page);
     await page.waitForFunction(() => (window.__cnxProbe.legend()[0]?.items.length ?? 0) === 0);
     assert.deepEqual(page.problems, []);
@@ -292,9 +294,12 @@ describe("HLA-C-07 a selection of nodes", () => {
     const page = await open("a");
     await useTool(page, "Box");
     const b = await canvasBox(page);
-    await page.mouse.move(b.x + 2, b.y + 2);
+    // the legend lies over the top of the canvas and takes the drag: the network is zoomed out from under it, and the drag runs from the far corner to just below it
+    for (let k = 0; k < 2; k++) await page.getByRole("button", { name: "Zoom out" }).click();
+    await settled(page, 300);
+    await page.mouse.move(b.x + b.w - 20, b.y + b.h - 20);
     await page.mouse.down();
-    await page.mouse.move(b.x + b.w - 2, b.y + b.h - 2, { steps: 6 });
+    await page.mouse.move(b.x + 20, b.y + LEGEND_CLEAR, { steps: 6 });
     await page.mouse.up();
     await settled(page, 400);
     const s = await snapshot(page);
@@ -425,9 +430,10 @@ describe("HLA-C-09 the rows follow the Motif Network", () => {
     const all = (await snapshot(page)).panels[0].nVisible;
     await useTool(page, "Box");
     const b = await canvasBox(page);
-    await page.mouse.move(b.x + 2, b.y + 2);
+    // the top-left quarter, from its inner corner: the legend lies over the top of the canvas and takes a press there
+    await page.mouse.move(b.x + b.w / 2, b.y + b.h / 2);
     await page.mouse.down();
-    await page.mouse.move(b.x + b.w / 2, b.y + b.h / 2, { steps: 6 });
+    await page.mouse.move(b.x + 20, b.y + LEGEND_CLEAR, { steps: 6 });
     await page.mouse.up();
     await settled(page, 400);
     const picked = (await snapshot(page)).stats.network.selectedNodes;

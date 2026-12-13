@@ -5,7 +5,8 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
-import { startApp, startBrowser } from "../projection/harness.mjs";
+import { startBrowser } from "../projection/harness.mjs";
+import { startMany, TINY, variant } from "../specialist/harness.mjs";
 import { openStats, ready } from "./helpers.mjs";
 
 const SHOTS = process.env.CNX_E2E_SHOTS ?? "C:/Users/wangx/Projects/catch/rebuild/st2";
@@ -16,7 +17,11 @@ let app;
 before(async () => {
   mkdirSync(SHOTS, { recursive: true });
   browser = await startBrowser();
-  app = await startApp();
+  // the author chose three tabs for the sample; the page shows only those (IMR-002), so the others are asked for here
+  app = await startMany(
+    (tmp) => [{ id: "a", name: "Alpha", dir: variant(tmp, TINY, "a", (m) => (m.defaults.immune_tabs = ["Clonal UMAP", "Abundance", "Diversity", "Homeostasis", "Isotype", "Paired Scatter", "Clone Sharing", "Compare", "SizeDist"])) }],
+    "immune_repertoire",
+  );
 });
 after(async () => {
   await app?.stop();
@@ -44,7 +49,7 @@ describe("the immune repertoire page", () => {
     assert.deepEqual(s.controls.definition.choices, ["gene", "nt", "aa", "strict"]);
     assert.equal(s.controls.definition.value, "gene");
     assert.deepEqual(s.controls.chain.choices, ["both", "TRA", "TRB"]);
-    assert.equal(s.controls.tab.value, "abundance");
+    assert.equal(await page.locator("[data-tab][aria-selected=true]").getAttribute("data-tab"), "Abundance");
     assert.deepEqual(names(s.figures.figure), ["s1", "s2"]);
     // the gene definition puts the 60 cells of a sample into one clone
     assert.equal(s.figures.figure.traces[0].n, 1);

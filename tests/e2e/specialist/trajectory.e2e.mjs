@@ -233,9 +233,9 @@ describe("TRJ-C-05 the boxes under the picture", () => {
     assert.equal(dist.trendWidth, 2);
     await page.locator(".cnx-distribution .cnx-gear-button").click();
     await page.locator(".cnx-slider", { has: page.locator("label", { hasText: "Bandwidth" }) }).locator("input").fill("20");
-    await page.locator(".cnx-slider", { has: page.locator("label", { hasText: "Line width" }) }).locator("input").fill("5");
+    await page.locator(".cnx-slider", { has: page.locator("label", { hasText: "Width of line" }) }).locator("input").fill("5");
     await page.waitForFunction(() => window.__cnxProbe.stats().distribution.bandwidth === 20 && window.__cnxProbe.stats().distribution.trendWidth === 5);
-    await page.locator("label", { hasText: "Trend line" }).locator("input").uncheck();
+    await page.locator(".cnx-switch[data-switch='Show trend line'] input").uncheck();
     await page.waitForFunction(() => window.__cnxProbe.stats().distribution.trend === false);
     await page.locator(".cnx-distribution .cnx-gear-button").click();
     // the size and opacity of the points follow the page's settings
@@ -263,7 +263,7 @@ describe("TRJ-C-05 the boxes under the picture", () => {
     assert.deepEqual(comp.rows.map((r) => r.level), ["a", "b", "c"]);
     await choose(page, "Plot type", "Sankey plot");
     await page.waitForFunction(() => window.__cnxProbe.stats().states.chart?.kind === "sankey");
-    await page.locator("label", { hasText: "Show table" }).locator("input").check();
+    await page.locator(".cnx-switch[data-switch='Show table'] input").check();
     assert.equal(await page.locator("[aria-label='States by group table'] tbody tr").count(), 3);
     assert.deepEqual(s.stats.metrics.tabs.map((t) => t.metric), ["nUMI", "nGene", "mito"]);
     await page.locator("[data-metric=nGene]").click();

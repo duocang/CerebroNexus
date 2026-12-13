@@ -40,8 +40,9 @@ describe("the HLA & TCR motifs page", () => {
     assert.deepEqual(page.problems, []);
     const subtitle = await page.locator(".cnx-page-meta").innerText();
     assert.equal(subtitle, "Exploratory HLA context and association — not inferred restriction.");
-    assert.deepEqual(s.controls.tab.choices, ["associations", "data_qc"]);
-    assert.equal(s.controls.tab.value, "associations");
+    // the tabs are the page's own row of four, and R's radio of two is hidden and set by it
+    assert.deepEqual(await page.locator("[data-tab]").evaluateAll((els) => els.map((e) => e.dataset.tab)), ["Motif Network", "Network data", "HLA Associations", "Data & QC"]);
+    assert.equal(await page.locator("[data-tab][aria-selected=true]").getAttribute("data-tab"), "HLA Associations");
     assert.equal(s.texts.selection_headline, "Fabricated fixture - nothing below is a measurement.");
     assert.match(s.texts.selection_body, /constructed/);
     await page.close();
