@@ -1325,7 +1325,7 @@
   - 验收：只有启用了依赖物种的分析时，物种才是必填
   - 备注（2026-12-13，分支 `rebuild/b-10-12-expression-projection`，细节见 `issues-builder.md` 的 "B-10 表达来源与物种、B-12 投影"）：assay、layer（一条修改带上新 assay 的层）、基因写法、物种已做，e2e 15/15 与 R 测试覆盖验收；没有做按基因名自动设 `nomenclature`
 
-- [ ] **B-11 元数据、分组与颜色**（L）
+- [x] **B-11 元数据、分组与颜色**（L） `960440567` — 分组、主分组、调色板、指标列角色、列排除与改名、颜色、虚拟滚动（1,000 列画 11 行）；每种修改只触发 assemble（新增分组列另加 groupstats），expression 键不变（R 测试 + e2e）；level 排序做了（`meta.level_order`，BI-M15），level 改名没做（Q-013，待所有者定）；开分析时 main_group/groups 对分析键的影响、每列 level 很多时详情面板耗时未测
   - 依赖：GATE-B
   - 参考：`inst/builder/recommend.R:306`、`inst/builder/profile.R`
   - 产物：列的排除与改名、分组列的选择、主分组、level 的改名和排序、颜色、指标列的角色
