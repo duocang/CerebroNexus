@@ -340,7 +340,7 @@ describe("HLA-C-08 the Network data tab", () => {
   test("is the second tab; lists the nodes behind the picture with the columns of the node table, then the cells behind them", async () => {
     const page = await open("a");
     const names = await page.locator('.cnx-tabs [role=tab]').evaluateAll((els) => els.map((e) => e.dataset.tab));
-    assert.deepEqual(names, ["Motif Network", "Network data", "Association and QC"]);
+    assert.deepEqual(names, ["Motif Network", "Network data", "HLA Associations", "Data & QC"]);
     await toTab(page, TAB);
     let s = await table(page, (x) => x.total === 5);
     assert.equal(s.chain, "TRB");

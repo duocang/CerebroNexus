@@ -150,7 +150,7 @@
   --cnx-dialog-width: 360px;
   --cnx-drawer-min: 400px;
   --cnx-drawer-max: 480px;
-  --cnx-dialog-width: 720px;
+  --cnx-info-dialog-width: 720px;
   --cnx-notice-width: 340px;
   --cnx-stat-min: 145px;
   --cnx-share-columns: minmax(80px, 1fr) minmax(55px, 1.35fr) 100px;
@@ -603,7 +603,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--cnx-color-acce
 .cnx-page-meta { flex: 1 1 calc(var(--cnx-control-min) * 2); min-width: 0; overflow: hidden; color: var(--cnx-color-muted); font-size: var(--cnx-font-size-table); text-overflow: ellipsis; white-space: nowrap; }
 .cnx-page-info-button { display: inline-flex; align-items: center; gap: var(--cnx-space-2); height: var(--cnx-control-height); margin-left: auto; padding: 0 var(--cnx-nav-pad-x); border-color: var(--cnx-color-accent-edge); background: var(--cnx-color-accent-soft); color: var(--cnx-color-accent-strong); font-weight: var(--cnx-font-weight-bold); }
 .cnx-page-info-button:hover, .cnx-page-info-button:focus-visible { border-color: var(--cnx-color-accent); background: var(--cnx-color-accent-tint); }
-.cnx-dialog { width: min(var(--cnx-dialog-width), calc(100vw - var(--cnx-page-pad-x) * 2)); max-height: calc(100vh - var(--cnx-page-pad-x) * 2); padding: 0; border: var(--cnx-line-width) solid var(--cnx-color-border); border-radius: var(--cnx-radius-lg); background: var(--cnx-color-surface); color: var(--cnx-color-text); box-shadow: var(--cnx-shadow-4); }
+.cnx-dialog { width: min(var(--cnx-info-dialog-width), calc(100vw - var(--cnx-page-pad-x) * 2)); max-height: calc(100vh - var(--cnx-page-pad-x) * 2); padding: 0; border: var(--cnx-line-width) solid var(--cnx-color-border); border-radius: var(--cnx-radius-lg); background: var(--cnx-color-surface); color: var(--cnx-color-text); box-shadow: var(--cnx-shadow-4); }
 .cnx-dialog::backdrop { background: var(--cnx-color-scrim); }
 .cnx-dialog-body > header { display: flex; align-items: center; justify-content: space-between; gap: var(--cnx-space-3); padding: var(--cnx-card-head-pad-y) var(--cnx-card-pad-x); border-bottom: var(--cnx-line-width) solid var(--cnx-color-border-soft); }
 .cnx-dialog-body > header h3 { margin: 0; font-size: var(--cnx-font-size-title); }
@@ -643,3 +643,28 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--cnx-color-acce
 .cnx-order-list li:focus-visible { outline: var(--cnx-outline-width) solid var(--cnx-color-focus); }
 .cnx-order-list li.cnx-dragging { opacity: var(--cnx-opacity-off); border-color: var(--cnx-color-accent); }
 .cnx-order-actions { margin-bottom: var(--cnx-space-2); }
+.cnx-warning { margin: 0; color: var(--cnx-color-warning); font-size: var(--cnx-font-size-small); }
+.cnx-scope-notes { display: flex; flex-direction: column; gap: var(--cnx-space-1); }
+.cnx-scope-notes p { margin: 0; }
+.cnx-scrolled-filters { display: flex; flex-wrap: wrap; gap: var(--cnx-space-2); align-items: end; }
+.cnx-scrolled-filters input { flex: 1 1 var(--cnx-control-min); width: auto; }
+
+/* The drawing of the Trekker Info (TRK-016) */
+.cnx-tg-figure { display: block; width: 100%; max-width: var(--cnx-info-dialog-width); height: auto; margin: var(--cnx-space-1) auto var(--cnx-space-4); }
+.cnx-tg-panel { fill: var(--cnx-color-surface); stroke: var(--cnx-color-border); stroke-width: var(--cnx-line-width); }
+.cnx-tg-label { fill: var(--cnx-color-text); font-weight: var(--cnx-font-weight-strong); font-size: var(--cnx-font-size-small); }
+.cnx-tg-note { fill: var(--cnx-color-warning); font-weight: var(--cnx-font-weight-strong); font-size: var(--cnx-font-size-caption); }
+.cnx-tg-box { fill: var(--cnx-color-select-fill); stroke: var(--cnx-color-select-line); stroke-width: var(--cnx-line-width); stroke-dasharray: 4 3; }
+.cnx-tg-arrow { fill: none; stroke: var(--cnx-color-warning); stroke-width: var(--cnx-line-width); marker-end: url(#cnx-tg-arrow); }
+.cnx-tg-head { fill: var(--cnx-color-warning); }
+.cnx-tg-c0 { fill: var(--cnx-color-muted); }
+.cnx-tg-c1 { fill: var(--cnx-color-accent); }
+.cnx-tg-c2 { fill: var(--cnx-color-ok); }
+.cnx-tg-c3 { fill: var(--cnx-color-warning); }
+.cnx-tg-c4 { fill: var(--cnx-color-danger); }
+.cnx-tg-lit { stroke: var(--cnx-color-text); stroke-width: var(--cnx-rule-width); }
+
+/* The neighbourhood of a nucleus in the Trekker inspector (FP-06) */
+.cnx-niche { list-style: none; margin: var(--cnx-space-2) 0; padding: 0; }
+.cnx-niche li { display: grid; grid-template-columns: var(--cnx-label-min) 1fr auto; align-items: center; gap: var(--cnx-space-2); font-size: var(--cnx-font-size-small); }
+.cnx-niche-bar { display: block; height: var(--cnx-space-3); background: var(--cnx-color-accent); border-radius: var(--cnx-radius-xs); }

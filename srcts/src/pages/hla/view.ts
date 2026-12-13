@@ -48,7 +48,7 @@ export function viewOf(net: Network, size: Uint32Array, min: number, unconnected
   const motifs = new Set<number>();
   for (let i = 0; i < net.n; i++) {
     const s = size[i] as number;
-    const keep = s >= 2 ? s >= min : unconnected;
+    const keep = net.active !== undefined && net.active[i] !== 1 ? false : s >= 2 ? s >= min : unconnected;
     if (!keep) continue;
     shown[i] = 1;
     nodes++;
