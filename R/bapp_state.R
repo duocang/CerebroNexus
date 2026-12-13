@@ -232,6 +232,7 @@ bapp_state_message <- function(
   previews = list(),
   preview_errors = list(),
   heads = list(),
+  pictures = list(),
   metas = list()
 ) {
   datasets <- unname(lapply(recipe$datasets, function(d) {
@@ -246,6 +247,7 @@ bapp_state_message <- function(
       reductions = heads[[d$id]]$reductions,
       assays = heads[[d$id]]$assays,
       detected = heads[[d$id]]$detected,
+      pictures = unname(pictures[[d$id]] %||% list()),
       preview = previews[[d$id]],
       preview_error = preview_errors[[d$id]],
       meta = metas[[d$id]]
