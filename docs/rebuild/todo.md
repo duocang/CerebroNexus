@@ -1322,6 +1322,7 @@
   - 依赖：GATE-B
   - 产物：assay 和 layer 的选择（改动会取消并重排 `expression`）；物种的自动识别和手动选择
   - 验收：只有启用了依赖物种的分析时，物种才是必填
+  - 备注（2026-12-13，分支 `rebuild/b-10-12-expression-projection`，细节见 `issues-builder.md` 的 "B-10 表达来源与物种、B-12 投影"）：assay、layer（一条修改带上新 assay 的层）、基因写法、物种已做，e2e 15/15 与 R 测试覆盖验收；没有做按基因名自动设 `nomenclature`
 
 - [ ] **B-11 元数据、分组与颜色**（L）
   - 依赖：GATE-B
@@ -1333,6 +1334,7 @@
   - 依赖：GATE-B
   - 产物：投影的排除、改名、默认投影、三维投影的轴
   - 验收：只触发 `assemble`
+  - 备注（2026-12-13，同上分支）：保留与否、默认投影已做，只有 `assemble` 与 `package` 的键变（`test-bapp-expression.R`），e2e 里任务列表不变；**没做**：投影改名、三维投影的轴（配方和旧 Builder 都没有这两项）、`projections.linked`（清单没有位置），原因和待所有者决定的事见 `issues-builder.md`
 
 - [ ] **B-13 空间**（XL，开工前再拆）
   - 规格：第 6.11 节
