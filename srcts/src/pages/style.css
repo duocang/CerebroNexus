@@ -791,3 +791,4 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--cnx-color-acce
 .cnx-share-section h3 { margin: 0 0 var(--cnx-space-1); font-size: var(--cnx-font-size-title); }
 .cnx-share-section p { margin: 0 0 var(--cnx-space-3); }
 .cnx-share-actions { display: flex; flex-wrap: wrap; gap: var(--cnx-space-3); }
+.cnx-legend-row { flex: none; min-width: 0; }
