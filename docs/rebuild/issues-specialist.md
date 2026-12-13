@@ -39,7 +39,7 @@
 
 ## 3. Motif network（HLA & TCR motifs 页的第一个选项卡）
 
-1. **选项卡：Motif Network 和 "Association and QC"。** 页面有 `[data-subtitle=hla]` 的固定副标题和选项卡注册表（`hla/hlapage.tsx` 的 `TABS`）；ST-10、ST-11 的 HLA Associations 和 Data & QC 是 R 出的整页，合并 rebuild/main 时放进第二个选项卡（见第 5 节）。Network data（ST-12）没做，可以直接往注册表里加。
+1. **选项卡：Motif Network、Network data 和 "Association and QC"。** 页面有 `[data-subtitle=hla]` 的固定副标题和选项卡注册表（`hla/hlapage.tsx` 的 `TABS`）；ST-10、ST-11 的 HLA Associations 和 Data & QC 是 R 出的整页，合并 rebuild/main 时放进第二个选项卡（见第 5 节）。Network data 是 ST-12 加进注册表的（见 `issues-st.md` 第 13 节）。
 2. **没有的功能：** 按 V 基因拆分、范围 allele/pair、队列筛选、HLA 携带者着色（需要清单里的分型，当前页面只列基序、来源样本、MHC 类别和清单里声明的分组列）、信息/分享/下载按钮。
 3. **颜色的取舍。** "Motif cluster"按节点表的 `motif_group` 着色，基序编号是任意的，所以基序多于 12 个时图例 Auto 模式隐藏并写明原因（Always show / Hide 可改）；一个节点的分组列取值不止一个时显示 "Mixed"（颜色 `#8a8f98`）；孤立点 `#b8bcc4`；来源样本里多个样本共有的是黑色 "Shared"。
 4. **默认视图的最小基序大小按链取清单里的 `default_min_nodes`**（TRA 2、TRB 4、其它 6，沿用旧 R 的规则），不是全局 2。

@@ -1,6 +1,6 @@
 # 统计页（ST-01 至 ST-16）：设计取舍、缺口和没做的东西
 
-本文记录 M7 里 Data info、Groups、Most expressed genes、Marker genes、Enriched pathways 五页（六项任务，第 1 至 5 节）和 Immune repertoire、HLA、Extra material、Gene ID conversion、About、登录、后台计算（ST-07 至 ST-11、ST-13 至 ST-16，第 6 至 12 节）实现时的取舍。**ST-12 没做**（依赖 T-03，由别人做）。规格第 7.3 节、第 8.2 节是依据；与规格不一致处已在同一提交里改了规格或契约。
+本文记录 M7 里 Data info、Groups、Most expressed genes、Marker genes、Enriched pathways 五页（六项任务，第 1 至 5 节）和 Immune repertoire、HLA、Extra material、Gene ID conversion、About、登录、后台计算（ST-07 至 ST-11、ST-13 至 ST-16，第 6 至 12 节）实现时的取舍。ST-12（HLA 的 Network data 与分析包下载，第 13 节）在 T-03 之后做。规格第 7.3 节、第 8.2 节是依据；与规格不一致处已在同一提交里改了规格或契约。
 
 ## 1. 哪些页在浏览器里算，哪些在 R 里
 
@@ -58,9 +58,9 @@ todo 对 ST 组的产物约定是 `R/vapp_<页>_{ui,server,compute}.R` 加两个
 - **图的建造放进后台。** 187 个样本的 Abundance 图有 188 条轨迹，`plotly_build` 要 3.3 s（Diversity 189 条 2.6 s），所以多于 30 条轨迹的图在 worker 里建好再交给 `renderPlotly`（第 12 节）。
 - **顺手改的：** `scale=TRUE` 的密度线不再带 `marker`，plotly 对"mode 里没有 markers 却给了 marker"每次建图都警告。
 
-## 7. HLA & TCR motifs（ST-10、ST-11；ST-12 不做）
+## 7. HLA & TCR motifs（ST-10、ST-11；ST-12 见第 13 节）
 
-- **只做两个页签：HLA Associations 和 Data & QC。** Motif Network 和 Network data 属于 T-03 与 ST-12，由别人做；它们要进同一个 `rPage` 块时需要整合（未做）。
+- **这一节只做两个页签：HLA Associations 和 Data & QC。** Motif Network 是 T-03，Network data 是 ST-12（第 13 节）；R 的页签进同一个 `rPage` 块的整合不在这里。
 - **没有真实的 HLA 数据，也没有 HLA 参考。** 11 个真实样例都没有 `hla/`，只有 tiny 样例（`tcr_selection` 为 "synthetic"），所以验收是：tiny 样例加合成数据，计算结果与旧的 `hla_*` 函数逐项相等（旧函数只当测试里的对照，新代码不调用；`R/hla_typing.R` 是保留的包代码，写入器也用，可以调用）。
 - **特征**取 CNX 里存的 All-cells 网络里显示的节点（`cluster` 非 NA）：motif 组件（最大的在前，标签 "<id> (N CDR3)"）或 CDR3 节点。重叠按堆叠的免疫行解析出的片段算。
 - **只做描述，不做推断。** 没有 p 值，从不说 "restriction"；副标题固定为 "Exploratory HLA context and association — not inferred restriction."，三条选择说明（`VAPP_HLA_SELECTION`）照 `manifest.hla.tcr_selection` 给出。
@@ -117,3 +117,16 @@ todo 对 ST 组的产物约定是 `R/vapp_<页>_{ui,server,compute}.R` 加两个
 
 - **未测：** 暗色主题下 ST-07 至 ST-14 各页的外观；登录页的浏览器测试与截图；真实样例里的 HLA（没有）、免疫组库（只有旧对象 tcell）、Extra material（没有）；已安装的包做 worker 的 `init` 时的 A 打开时间；WSL 里的 Chrome（e2e 用 Windows 上的真实 Chrome）；单元测试在 Windows 的 R 4.6.1 上跑过，WSL 上的 `rtest.sh` 另跑。
 - **改了的现有文件：** `R/vapp_result_table.R`（`filter` 参数）、`R/vapp_stat_pages.R`、`R/vapp_app.R`、`R/vapp_immune_data.R`、`tests/e2e/projection/harness.mjs`（`startApp(extra)` 合并配置，如 `upload_ui`）、`tests/e2e/projection/serve.R`（worker 的 `init`、`CNX_TASK_WORKERS`、`CNX_HEARTBEAT`）。
+
+## 13. HLA 的 Network data 与分析包（ST-12）
+
+- **Network data 在浏览器里算，不经 R。** 功能清单 HLA-020 至 HLA-022 写明"需要 R：否"，ST-10 的 R 模块注释也把网络及其表当浏览器视图。表读 `hla/<链>/` 里的 `graph.bin`、`members.bin` 和 `nodes.tsv.gz`，与 Motif Network 同一份数据。分析包（HLA-019）在 R 里做，因为分型和重叠只在 R 里有（`hla_typing` 是 qs2，浏览器读不了）；下载按钮在 R 页签 "Association and QC" 的新小节 "Analysis package"。
+- **三个选项卡共用一个 `HlaLink`（`hla/link.ts`）。** 换选项卡会销毁页签的会话，所以链、最小基序大小、孤立点、着色和选中的节点放在页面级的链接里：Network data 的行就是 Motif Network 当前图的行；在图上选了节点，表只列这些节点，回到图时选区还在，清除后表回到全部。选区读 `HlaLink.selected`，不另发请求。
+- **表的语义照旧的 `network_table.R`。** 节点粒度的列：CDR3、V、J、`<单位复数>`、motif cluster、（有谱系列时的）MHC context、清单里声明的注释列（谱系列在前，然后是 `color_levels` 的键，去掉 `sample`；一个节点有多个取值时显示 `_dist` 的分布字符串）、samples（第一个样本加省略号，完整列表在悬停里）、sample origin。细胞粒度：sample、CDR3、V、J、MHC context、注释。"motif cluster" 的编号与 igraph 对显示图的连通分量编号一致（从 1 起，按分量里第一个节点），这一点由 `tests/specialist-fixtures/network-table-reference.json` 对夹具网络 min 2 至 10 乘孤立点有无共 36 个视图逐个核对（`make-network-table.R` 用 `hla_finalize_motif_graph()` 生成）。每页 25 行，每列有包含式（不分大小写）的过滤框，点表头排序。
+- **与功能清单不同的两处：** (a) 一个节点有多个取值时，清单写 "k types" 加一个 `_dist` 列，我按旧代码在单元格里写分布字符串（没有多出的列）；(b) CSV 是表当前列出的行，**包括列过滤的结果**（旧 CSV 不看列过滤），文件名 `hla_network_node.csv` / `hla_network_cell.csv`，全部列、完整文本，空表给只有表头的文件。
+- **细胞粒度的取舍：** V、J 是节点级的（数据里没有每个细胞自己的 V/J）；sample、谱系和注释优先读数据集里每个细胞的元数据列（`ColumnReader`），没有这一列时回到节点的 `samples_all` 和节点级取值；同一个（节点，细胞）对只列一次。
+- **分析包是一个 zip：** `manifest.csv`、`nodes.csv`、`edges.csv`、`motifs.csv`，有分型时加 `hla_typing.csv`，锁定了特征时加 `allele_overlap.csv`（没锁时 manifest 的 `allele_overlap` 一行写"not written: no feature is locked"）。`manifest.csv` 记录数据集、版本、链、节点/边/基序数、最小基序大小、是否含孤立点、分型来源（`hla_input_channel`）、显示的等位基因、分析单位数、解释警告。文件名 `hla_tcr_motifs_<链>_<日期>.zip`。
+- **包里的网络用包自己的两个控件，不跟 Motif Network 的滑块。** "Minimum motif size of the package"（默认取所选链的 `default_min_nodes`）和 "Include unconnected CDR3s in the package"；R 看不到浏览器里的滑块（R 页签和图是两个独立的会话），所以没有把图上的设置带进 zip，manifest 记下实际用的参数。**范围固定为全部细胞**：清单里只存了全部细胞的网络，等位基因/配对范围和队列筛选的网络没有存，包不声称任何别的范围。
+- **R 侧的几处：** `zip` 包在 Suggests，下载时 `rlang::check_installed("zip")`，没装会提示安装；没有免疫表时 `n_analysis_units` 回到清单的 `hla$filters$sample`；R 页签的链选择框不再只在有分型时出现（无分型的数据集也可以下载网络表）；R 的两个包控件的标签带 "of the package" / "in the package"，是因为页面里 R 页签和图的控件同时在 DOM 里，同名标签会让按标签取元素的测试取到两个。
+- **未做：** 单个等位基因/配对范围的网络表，队列筛选，会话里上传的分型随 zip 的 manifest 通道（只有 stored 通道有测试；上传的 `hla_input_channel` 单元测试里覆盖，e2e 没有）；Network data 的虚拟滚动（表是分页的，每页 25 行）；图片/截图导出。
+- **未测：** 暗色主题下 Network data 的外观；真实的 HLA 数据（11 个真实样例都没有 `hla/`，只有 tiny 样例和合成夹具）；超过 2.5 万行的表的速度（没测，不下速度结论）；R 的单元测试只在 Windows 的 R 4.6.1 上跑过（`wt.sh`），WSL 上没跑；托管环境；Network data 的 e2e 只在 Windows 的 Chrome 上跑。
