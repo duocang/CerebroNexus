@@ -10,7 +10,7 @@ indications, not budgets. Each figure is a single run; none was repeated, so no 
 | Suite | Result |
 |---|---|
 | `test/linked.test.ts` and `test/shell.test.tsx` (vitest) | 50 passed (30 linked, 20 shell), 0 failed |
-| `npm run e2e:linked` (`tests/e2e/linked/linked.e2e.mjs`, tiny sample, real R server) | 13 tests in 10 suites, 13 passed, 0 failed, 84.5 s in the last run |
+| `npm run e2e:linked` (`tests/e2e/linked/linked.e2e.mjs`, tiny sample, real R server) | 13 tests in 10 suites, 13 passed, 0 failed, 84.5 s before the merge of rebuild/main; after the merge 13 passed again once the file input was picked by its label |
 | `npm run e2e:linked:reference` (`tests/e2e/linked/reference.e2e.mjs`) | 5 data sets, all passed: visium-breast, xenium-prime, cosmx, ms (ran as two batches; the first visium-breast run failed on an assertion that did not allow the barcode read, see issues-linked.md section 3, and passed after the assertion was fixed) |
 | The other reference data sets (eae, allen, visium-dlpfc, visium-mouse_brain, visium-prostate) | 未测 |
 
