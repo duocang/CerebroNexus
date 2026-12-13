@@ -83,6 +83,9 @@ export function NetworkData(props: PageProps & { link: HlaLink }): VNode {
   const kept = link.selected.value;
   const selected = kept !== null && chain !== undefined && kept.chain === chain.id ? kept.nodes : null;
 
+  // what the table is of: the chain, the grain and the view
+  const wanted = chain === undefined ? "" : `${chain.id}|${grain}|${min}|${unconnected}|${selected === null ? "-" : selected.join(",")}`;
+
   // the network of the chain
   useEffect(() => {
     setNet(null);
@@ -106,10 +109,9 @@ export function NetworkData(props: PageProps & { link: HlaLink }): VNode {
       return undefined;
     }
     let live = true;
-    const key = `${chain.id}|${grain}|${min}|${unconnected}|${selected === null ? "-" : selected.join(",")}`;
     const done = (table: NetTable) => {
       if (!live) return;
-      setMade({ table, key });
+      setMade({ table, key: wanted });
       setFilters(table.columns.map(() => ""));
       setSorting(null);
       setPage(0);
@@ -119,9 +121,10 @@ export function NetworkData(props: PageProps & { link: HlaLink }): VNode {
     return () => {
       live = false;
     };
-  }, [net, rows, grain, manifest]);
+  }, [net, rows, grain, manifest, wanted]);
 
-  const table = made?.table ?? null;
+  // the table of the grain and the view asked for; while another is being made there is none
+  const table = made !== null && made.key === wanted ? made.table : null;
   const order = useMemo(() => (table === null ? null : arrange(table, filters, sorting)), [table, filters, sorting]);
   const pages = order === null ? 1 : Math.max(1, Math.ceil(order.length / PAGE_LENGTH));
   const at = Math.min(page, pages - 1);

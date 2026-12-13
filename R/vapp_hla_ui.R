@@ -136,7 +136,7 @@ vapp_hla_ui <- function(id) {
         class = "cnx-result-choose",
         shiny::numericInput(
           ns("pkg_min"),
-          "Minimum motif size",
+          "Minimum motif size of the package",
           value = 2L,
           min = VAPP_HLA_MIN_NODES[[1L]],
           max = VAPP_HLA_MIN_NODES[[2L]],
@@ -144,7 +144,7 @@ vapp_hla_ui <- function(id) {
         ),
         shiny::checkboxInput(
           ns("pkg_isolated"),
-          "Show unconnected CDR3s",
+          "Include unconnected CDR3s in the package",
           value = FALSE
         )
       ),

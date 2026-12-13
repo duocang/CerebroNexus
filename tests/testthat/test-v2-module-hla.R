@@ -357,8 +357,8 @@ unpack <- function(zipfile) {
 test_that("the page offers the package whether or not there is a typing, and the chain is chosen above both (ST-12)", {
   html <- as.character(vapp_hla_ui("hla"))
   expect_match(html, "Download analysis (tables + manifest)", fixed = TRUE)
-  expect_match(html, "Minimum motif size", fixed = TRUE)
-  expect_match(html, "Show unconnected CDR3s", fixed = TRUE)
+  expect_match(html, "Minimum motif size of the package", fixed = TRUE)
+  expect_match(html, "Include unconnected CDR3s in the package", fixed = TRUE)
   chain <- regexpr("id=\"hla-chain\"", html, fixed = TRUE)
   typed <- regexpr("output.has_typing === &#39;yes&#39;", html, fixed = TRUE)
   expect_gt(chain, 0L)
