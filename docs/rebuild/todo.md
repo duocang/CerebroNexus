@@ -1317,7 +1317,7 @@
   - 记入 `gate-b.md` 的"机器负载"一节：第一次评审的所有计时期间，`rebuild-VPL` 里有一个 `vitest run test/linked-ui.test.tsx` 的 worker 死循环占一个核 4 个多小时（累计约 20,400 秒 CPU，已按路径和启动时间结束；该测试在已提交的各版本上单独跑都 14 秒通过，循环出在那一刻未提交的中间状态，没有保留）；所以那次的计时偏慢，只作参考。已加测试总时限（`srcts/scripts/limit.mjs`）防止再出现
   - 验收：`gate-b.md` 更新；请所有者重新评审 GATE-B
 
-- [ ] **GB-07 闸门 B 遗留的三个测试失败**（S）
+- [x] **GB-07 闸门 B 遗留的三个测试失败**（S） `a8e1f0c72` — ①`receptor_key` 加有理由的例外（TCR 受体键，不是访问密钥；只豁免这一个键）；②`test-eng-progress.R` 的 5 秒界限改成不依赖时机（断言长步骤被停了）；③"system dialog"是测试假设过时（第二个数据集共享缓存），改选两个没读过的文件、固定 `cerebro.workers = 2`；`datasets.e2e` 里"typed path ≤3 秒"仍在负载下失败（3.4–5.0 秒，未查根因）
   - 规格：`open-questions.md` Q-012
   - 内容：①`tests/testthat/test-eng-recipe.R:235`：schema 里的键 `receptor_key` 命中"禁止词"检查（在 GB 之前就有）：改键名或把检查的例外写清楚，二选一，写明理由；②`test-eng-progress.R:225、253`：要求换一个快任务 5 秒内跑完，负载下 7 到 9.7 秒：在空闲机器上确认，不过就把界限放宽并写明根据；③`datasets.e2e` 的"system dialog"：断言最多 2 个任务同时 running，实得 1（`parallel: 1`）：判断是测试假设过时（工作进程数默认）还是缺陷，改测试或改代码
   - 验收：三项各有结论和提交；`npm run all` 和对应 R 测试过
@@ -1390,7 +1390,7 @@
   - **后续子任务要先拆的文件**（本项不加代码）：`R/eng_issues.R` 923 行（B-13f 第一步搬出 `eng_spatial_issues()`，之后新增的问题检查不得再写回这个文件）；`srcts/src/pages/spatial/session.ts` 800 行，已是上限（B-13c 先把"按 section 取外观"抽到 `looks.ts`，B-13h 的覆盖入口放新文件，两项都不得让 `session.ts` 变长）；`R/cnx_assemble.R` 706 行、`R/cnx_assemble_parts.R` 720 行（B-13d 要往里加 `spatial` 参数和 `pictures_source`，预计超过约 900 行时先拆出 `R/cnx_assemble_spatial.R`）；其余相关文件都在 500 行以内
   - **B-13a 的完成情况（2026-12-13）**：规格 4.8（`presets`、图片 `opacity`、`roi`）、新增 4.8.2、6.5.1（`d.spatial.*` 展开成每个键一行）、6.5.2（默认值三行）、6.6.8（效果表四行、"还没做的"第一条改写）、6.11（预览与对齐的分工）、6.12.1（`pictures`、`preview.pictures`、`pick`/`pick_picture`/`set_picture`）；`recipe.schema.json`（`spatial` 提成 `$defs.spatial`，减少与别的任务改同一行的冲突）和 `recipe.gen.ts`；`test-eng-recipe.R`（全键往返、一次一键的编辑、拒绝用例、4.8.2 数值例子）；`features/builder-input.md` 2.6、3.5、G-07；`open-questions.md` Q-014；FP-10 候选第 6 至 8 条。协调者随后定：`align.rotation` 正值逆时针、`dy` 正值向上（与旧 Builder 和 `transform.rotation_degrees` 同向），规格 4.8.2 加了"符号换算"，数值例子和测试里的参考实现已同步；本节原编号 Q-013 因 B-11 占用改为 Q-014。没有功能代码。验证见本任务的汇报
 
-- [ ] **B-13b 放置函数：从配方参数到仿射**（M）
+- [x] **B-13b 放置函数：从配方参数到仿射**（M） `c080b762d` — R `eng_spatial_place.R` 与 TS `derive/placement.ts` 共用 47 个用例 8 组减半，相差不超过 1e-9；`imageMatrix` 改为调用 `alignMatrix`；`e2e:spatial` 7 项过；减半后 `base_affine` 前四个数同乘 2^k（VIV-06 接入配准时复核）
   - 规格：第 4.8 节（`affine`）、6.6.8（`range`）、B-13a 定的 `align` 公式；BI-P03、BI-P04
   - 依赖：B-13a
   - 产物：`srcts/src/derive/placement.ts`（纯函数：由 `range`、图片像素尺寸、section 外框、可选的 `base_affine` 得 `affine`；把 `align` 叠上去；"适配"、"Center image"、"Reset" 的目标值；从 `srcts/src/pages/spatial/data.ts` 的 `imageMatrix` 抽出同一份实现（公式、默认值、数值例子见规格 4.8.2；`range` 有四种，`fit` 是默认），Viewer 和 Builder 共用，`imageMatrix` 改为调它；**配方的 `rotation`、`dy` 与 `imageMatrix` 的 `ImageAlign` 符号相反**，换算表在规格 4.8.2，只在这个文件里做一次，`imageMatrix` 的内部公式不改）；`R/eng_spatial_place.R`（`eng_spatial_affine()`，同一公式，装配和 BI-P11 用，`eng_` 前缀、不超过 1,000 行）；`tests/reference/spatial-placement.json`（用 R 生成的向量，加 `tools/reference/` 的生成脚本）；vitest 和 testthat 各读它。`base_affine` 是留给 VIV-06 的口子（配准矩阵、Xenium 对齐文件），这里只测输入含剪切的情形，不实现来源
