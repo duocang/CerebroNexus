@@ -87,7 +87,8 @@ eng_run_ingest <- function(ctx) {
     src,
     file.path(ctx$dir, "fragment"),
     hooks = list(progress = ctx$progress, check = ctx$check),
-    spatial = ctx$dataset$spatial
+    spatial = ctx$dataset$spatial,
+    hla = ctx$dataset$content$hla
   )
   writeBin(
     charToRaw(enc2utf8(paste0(

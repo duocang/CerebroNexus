@@ -6,6 +6,7 @@ import type { Manifest } from "@cnx/protocol";
 import type { ColumnReader } from "../projection/columnreader";
 import { shownNumber } from "../projection/columnreader";
 import type { TrekkerData } from "./data";
+import type { CloneRow, Neighbourhood } from "./neighbours";
 
 export type InsightTab = "cell" | "qc" | "moran";
 
@@ -23,6 +24,10 @@ export interface InspectorRecord {
   evidence: string | null;
   /** Every metadata column of the cell. */
   meta: Array<[string, string]>;
+  /** The nuclei around it by type, within the page's radius. */
+  neighbourhood: Neighbourhood | null;
+  /** The clone of each receptor the data set has that the cell belongs to; empty for a data set without a receptor. */
+  clones: CloneRow[];
 }
 
 /** The names the numbers of a nucleus's placement are shown under, in the order shown. */
@@ -48,7 +53,16 @@ export class Inspector {
     private readonly conf: () => Record<string, ArrayLike<number>>,
     private readonly fields: () => Promise<Array<{ label: string; values: Float32Array }>>,
     private readonly titleOf: () => ((i: number) => string) | null,
+    private readonly around: (i: number) => Neighbourhood | null = () => null,
+    private readonly clonesOf: (row: number) => Promise<CloneRow[]> = () => Promise.resolve([]),
   ) {}
+
+  private shown: { row: number; i: number; evidence: { path: string } | null } | null = null;
+
+  /** Shows the same nucleus again, for a radius that changed. */
+  async refresh(): Promise<void> {
+    if (this.shown !== null) await this.show(this.shown.row, this.shown.i, this.shown.evidence, false);
+  }
 
   openTab(tab: InsightTab): void {
     this.tab.value = tab;
@@ -60,11 +74,12 @@ export class Inspector {
   }
 
   /** Shows nucleus `i`, which is the cell `row` of the data set, and `evidence` is its picture when it has one. */
-  async show(row: number, i: number, evidence: { path: string } | null): Promise<void> {
+  async show(row: number, i: number, evidence: { path: string } | null, open = true): Promise<void> {
     const d = this.data();
     if (d === null) return;
     const ticket = ++this.latest;
-    const [names, fields, meta] = await Promise.all([this.dataset.cellNames(), this.fields(), Promise.all(this.manifest.meta.map((c) => this.reader.value(c.name, row)))]);
+    this.shown = { row, i, evidence };
+    const [names, fields, meta, clones] = await Promise.all([this.dataset.cellNames(), this.fields(), Promise.all(this.manifest.meta.map((c) => this.reader.value(c.name, row))), this.clonesOf(row)]);
     if (ticket !== this.latest) return;
     const conf = this.conf();
     const positioning: Array<[string, string]> = fields.map((f): [string, string] => {
@@ -86,18 +101,21 @@ export class Inspector {
       positioning,
       evidence: evidence === null ? null : this.dataset.url(evidence),
       meta: this.manifest.meta.map((c, k): [string, string] => [c.name, meta[k] as string]),
+      neighbourhood: this.around(i),
+      clones,
     };
-    this.openTab("cell");
+    if (open) this.openTab("cell");
   }
 
   clear(): void {
     this.latest++;
+    this.shown = null;
     this.record.value = null;
   }
 
   /** What the probe sees of the inspector. */
   report(): Record<string, unknown> | null {
     const r = this.record.value;
-    return r === null ? null : { row: r.row, title: r.title, barcode: r.barcode, tissue: r.tissue, umap: r.umap, positioning: Object.fromEntries(r.positioning), evidence: r.evidence !== null, meta: Object.fromEntries(r.meta) };
+    return r === null ? null : { row: r.row, title: r.title, barcode: r.barcode, tissue: r.tissue, umap: r.umap, positioning: Object.fromEntries(r.positioning), evidence: r.evidence !== null, meta: Object.fromEntries(r.meta), neighbourhood: r.neighbourhood, clones: r.clones };
   }
 }

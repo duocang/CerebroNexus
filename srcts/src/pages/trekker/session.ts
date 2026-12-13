@@ -4,12 +4,13 @@
 import { signal } from "@preact/signals";
 import type { Dataset } from "@cnx/dataset";
 import type { Manifest } from "@cnx/protocol";
-import type { ProbePanel } from "@cnx/bridge";
+import type { Bridge, ProbePanel } from "@cnx/bridge";
 import type { PanelSpec } from "@cnx/render";
 import { levelColors } from "@cnx/derive";
 import type { Tokens } from "@cnx/ui";
 import { shownNumber } from "../projection/columnreader";
 import { loadNumeric } from "../projection/data";
+import { loadReceptor, receptorsOf } from "../clonal/data";
 import type { PickerPort } from "../projection/session";
 import { extraKey } from "../projection/table";
 import type { TableExtra } from "../projection/table";
@@ -26,16 +27,22 @@ import type { Decoration, Paint, Panel, PointSet } from "../scatter/types";
 import { CLUSTER, colourChoices, fadedCat, fadedValues, FIELD, GENE, leastConfident, META, metaChoices, rangeOf, RAMP, suggestedGenes, TYPE } from "./colouring";
 import { laidInto, loadConf, loadField, loadInfo, loadTrekker, placement } from "./data";
 import type { Info, TrekkerData } from "./data";
+import { EXTERNAL_ID, externalImage, parseExternal } from "./external";
+import type { ExternalPicture } from "./external";
 import { Inspector } from "./inspector";
+import { CloneIndex, neighbourhood, NICHE } from "./neighbours";
+import type { CloneRow, Neighbourhood } from "./neighbours";
 
 export type View = "pair" | "space" | "umap" | "morph";
 export const VIEWS: ReadonlyArray<{ value: View; label: string }> = [
   { value: "pair", label: "Side by side" },
-  { value: "space", label: "Spatial" },
-  { value: "umap", label: "UMAP" },
+  { value: "space", label: "Spatial only" },
+  { value: "umap", label: "UMAP only" },
   { value: "morph", label: "Transition" },
 ];
 export const TRANSITION_LABEL = "UMAP → Spatial";
+/** The slider of the transition, as the old page names it. */
+export const TRANSITION_SLIDER = `Transition (${TRANSITION_LABEL})`;
 const SPACE = "space";
 const UMAP = "umap";
 const MORPH = "morph";
@@ -53,11 +60,15 @@ export class TrekkerSession extends ScatterSession {
   readonly metaColumn = signal<string | null>(null);
   /** The share of the least confidently placed nuclees that are dissolved, in percent. */
   readonly dissolve = signal(0);
+  /** The radius of the neighbourhood the inspector counts, in the units of the tissue coordinates (the old "Niche radius"). */
+  readonly radius = signal<number>(NICHE.initial);
   readonly evidenceOn = signal(false);
   readonly info = signal<Info>({});
   readonly names = signal<GeneNames | null>(null);
   /** The range and the name of the continuous colouring in view, for the colour bar. */
   readonly bar = signal<{ label: string; min: number; max: number } | null>(null);
+  /** The picture the app's settings give instead of the data set's own, once R has answered; `null` when there is none. */
+  readonly external = signal<ExternalPicture | null>(null);
   readonly images: SectionImages;
   readonly inspector: Inspector;
   readonly empty: boolean;
@@ -78,14 +89,14 @@ export class TrekkerSession extends ScatterSession {
   private readonly evidenceXy = new Map<string, Float32Array>();
   private readonly pictured: Pictured;
 
-  constructor(dataset: Dataset, manifest: Manifest, renderer: ScatterRenderer & ImagePort, picker: PickerPort | null, tokens: Tokens) {
+  constructor(dataset: Dataset, manifest: Manifest, renderer: ScatterRenderer & ImagePort, picker: PickerPort | null, tokens: Tokens, private readonly bridge: Pick<Bridge, "derive"> | null = null) {
     super(dataset, manifest, renderer, picker, tokens, "trekker");
     this.empty = manifest.trekker === null;
     this.entry = (manifest.trekker ?? {}) as NonNullable<Manifest["trekker"]>;
     this.metas = metaChoices(manifest);
     this.images = new SectionImages(dataset, renderer, () => this.push());
     this.pictured = { id: PICTURED, images: this.entry.image === null || this.entry.image === undefined ? [] : [this.entry.image as unknown as SectionImage] };
-    this.inspector = new Inspector(dataset, manifest, this.reader, () => this.data, () => this.conf, () => this.everyField(), () => this.positioningTitle());
+    this.inspector = new Inspector(dataset, manifest, this.reader, () => this.data, () => this.conf, () => this.everyField(), () => this.positioningTitle(), (i) => this.neighbourhoodOf(i), (row) => this.clonesOf(row));
     // what the inspector shows is in the report as soon as it changes, not at the next paint
     for (const signal of [this.inspector.record, this.inspector.open, this.inspector.tab]) signal.subscribe(() => this.refreshReport());
   }
@@ -100,9 +111,10 @@ export class TrekkerSession extends ScatterSession {
       this.status.value = "ready";
       return;
     }
-    const [data, conf, info] = await Promise.all([loadTrekker(this.dataset, this.manifest), loadConf(this.dataset, this.manifest), loadInfo(this.dataset, this.manifest)]);
+    const [data, conf, info, external] = await Promise.all([loadTrekker(this.dataset, this.manifest), loadConf(this.dataset, this.manifest), loadInfo(this.dataset, this.manifest), this.askExternal()]);
     if (this.disposed || this.dataset.closed) return;
     this.data = data;
+    this.useExternal(external);
     this.conf = conf;
     this.info.value = info;
     this.metaColumn.value = this.metas.first;
@@ -122,6 +134,50 @@ export class TrekkerSession extends ScatterSession {
     this.showPanels();
     this.status.value = "ready";
     this.push();
+  }
+
+  /** The types of the nuclei around nucleus `i`, within the radius. */
+  private neighbourhoodOf(i: number): Neighbourhood | null {
+    const d = this.data;
+    return d === null ? null : neighbourhood(d.xy, i, this.radius.value, d.type.codes, d.type.levels);
+  }
+
+  private readonly cloneIndex = new Map<string, Promise<CloneIndex>>();
+
+  /** The clone the cell has under each receptor of the data set (gene definition, as the Clonal UMAP starts); none for a data set without one. */
+  private async clonesOf(row: number): Promise<CloneRow[]> {
+    const out: CloneRow[] = [];
+    for (const r of receptorsOf(this.manifest)) {
+      let index = this.cloneIndex.get(r.receptor);
+      if (index === undefined) {
+        index = loadReceptor(this.dataset, r, "gene").then((l) => new CloneIndex({ receptor: r.receptor, rows: l.rows, ids: l.ids, nClones: r.n_clones.gene }));
+        this.cloneIndex.set(r.receptor, index);
+        index.catch(() => this.cloneIndex.delete(r.receptor));
+      }
+      const found = (await index).find(row);
+      if (found !== null) out.push(found);
+    }
+    return out;
+  }
+
+  /** The radius changed: the open nucleus is counted again. */
+  setRadius(v: number): void {
+    this.radius.value = Math.min(NICHE.max, Math.max(NICHE.min, v));
+    void this.inspector.refresh();
+    this.refreshReport();
+  }
+
+  /** The picture the app's settings name for this data set; a refusal or a missing way to R is no picture. */
+  private askExternal(): Promise<ExternalPicture | null> {
+    if (this.bridge === null) return Promise.resolve(null);
+    return this.bridge.derive({ fingerprint: this.dataset.fingerprint, kind: "trekker_image", params: {} }).then(parseExternal, () => null);
+  }
+
+  /** The app's picture goes before the data set's own, which stays to be chosen (TRK-010). Opacity 0.5 as for the own one. */
+  private useExternal(picture: ExternalPicture | null): void {
+    if (picture === null || this.data === null) return;
+    this.pictured.images = [externalImage(picture, this.data.xyBounds), ...this.pictured.images];
+    this.external.value = picture;
   }
 
   /** The sets of the three views, made once each, from the same nuclei. */
@@ -620,13 +676,14 @@ export class TrekkerSession extends ScatterSession {
       picture: (() => {
         const img = this.images.current(this.pictured);
         const al = img === null ? NO_ALIGN : this.images.alignOf(this.pictured, img);
-        return img === null ? null : { shown: al.shown, opacity: al.opacity };
+        return img === null ? null : { id: img.id, label: img.label, external: img.id === EXTERNAL_ID, shown: al.shown, opacity: al.opacity };
       })(),
     };
   }
 
   /** The nuclei picture, for the settings drawer; `null` when the data set has none. */
   picture(): Pictured | null {
+    void this.external.value; // the page draws again when the app's picture arrives
     return this.pictured.images.length === 0 ? null : this.pictured;
   }
 

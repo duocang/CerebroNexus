@@ -19,6 +19,8 @@ import type { ScatterSession } from "./session";
 
 const CLICK_SLOP = 3;
 const TOOL_LABEL: Record<Tool, string> = { lasso: "Lasso", box: "Box", pan: "Pan", rotate: "Rotate" };
+/** What a screen reader and the tests call the tools (as the Projection page's pane bar does). */
+const TOOL_NAME: Record<Tool, string> = { lasso: "Lasso select", box: "Box select", pan: "Pan · or shift-drag", rotate: "Rotate · 3-D embedding" };
 
 interface Drag {
   kind: "lasso" | "box" | "pan";
@@ -110,12 +112,12 @@ export function AppearanceSection({ session, name }: { session: ScatterSession; 
   const a = session.state.value.appearance;
   return (
     <>
-      <Section title="Appearance" info={`How the cells are drawn: the size of a point (1 is the size the data set suggests) and how see-through it is. These are the ${name} page's own settings.`}>
+      <Section title="Appearance" info={`The elements in this panel allow you to control what and how results are displayed across the whole tab (${name}). Point size: Controls how large the cells should be. Point opacity: Controls the transparency of the cells. Show % of cells: Using the slider, you can randomly remove a fraction of cells from the plot. This can be useful for large data sets and/or computers with limited resources.`}>
         <Slider label="Point size" min={0.25} max={4} step={0.25} value={a.pointSize} onChange={(v) => session.setAppearance({ pointSize: v })} />
-        <Slider label="Opacity" min={0.1} max={1} step={0.05} value={a.opacity} onChange={(v) => session.setAppearance({ opacity: v })} />
+        <Slider label="Point opacity" min={0.1} max={1} step={0.05} value={a.opacity} onChange={(v) => session.setAppearance({ opacity: v })} />
       </Section>
       <Section title="Data" info="How many of the cells are drawn. The same cells are drawn every time, and the counts of the legend follow what is drawn.">
-        <Slider label="Cells shown (%)" min={10} max={100} step={5} value={a.pct} onChange={(v) => session.setAppearance({ pct: v })} />
+        <Slider label="Show % of cells" min={10} max={100} step={10} value={a.pct} onChange={(v) => session.setAppearance({ pct: v })} />
       </Section>
     </>
   );
@@ -236,7 +238,7 @@ export function ScatterStage({ session, canvas, frame, failure, bridge, tools, o
         <div class="cnx-bar">
           <div class="cnx-tools" role="toolbar" aria-label="Tools">
             {toolNames.map((t) => (
-              <button type="button" key={t} aria-pressed={session.tool.value === t} onClick={() => (session.tool.value = t)}>
+              <button type="button" key={t} title={TOOL_NAME[t]} aria-label={TOOL_NAME[t]} aria-pressed={session.tool.value === t} onClick={() => (session.tool.value = t)}>
                 {TOOL_LABEL[t]}
               </button>
             ))}

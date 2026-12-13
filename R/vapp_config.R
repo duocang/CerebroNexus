@@ -78,6 +78,54 @@ vapp_is_absolute <- function(path) {
   grepl("^([A-Za-z]:[/\\\\]|/|\\\\\\\\)", path)
 }
 
+# The picture a data set's Trekker page lays behind the nuclei in place of the
+# one inside the data set (TRK-010): `file` is a PNG or JPEG relative to the app
+# folder, `label` names it, `bounds` is where it lies in the coordinates of the
+# nuclei (`[xmin, xmax, ymin, ymax]`); without bounds it is fitted to the
+# nuclei. Returns the entry with `file` made absolute.
+vapp_check_trekker_image <- function(image, id, root) {
+  where <- sprintf("config.json: the trekker_image of %s", id)
+  if (!is.list(image) || !vapp_is_text(image[["file"]])) {
+    vapp_bad_config(where, " has no `file`")
+  }
+  file <- image[["file"]]
+  absolute <- vapp_is_absolute(file)
+  if (!absolute && any(strsplit(file, "[/\\\\]")[[1]] == "..")) {
+    vapp_bad_config(where, " leaves the app folder: ", file)
+  }
+  path <- if (absolute) file else file.path(root, file)
+  if (!file.exists(path)) {
+    vapp_bad_config(where, " is missing: ", file)
+  }
+  if (!grepl("\\.(png|jpe?g)$", file, ignore.case = TRUE)) {
+    vapp_bad_config(where, " is not a PNG or JPEG file: ", file)
+  }
+  label <- image[["label"]]
+  if (!is.null(label) && !vapp_is_text(label)) {
+    vapp_bad_config(where, ": `label` is not a text")
+  }
+  bounds <- image[["bounds"]]
+  if (!is.null(bounds)) {
+    bounds <- suppressWarnings(as.numeric(unlist(bounds, use.names = FALSE)))
+    if (
+      length(bounds) != 4L ||
+        any(!is.finite(bounds)) ||
+        bounds[[1L]] >= bounds[[2L]] ||
+        bounds[[3L]] >= bounds[[4L]]
+    ) {
+      vapp_bad_config(
+        where,
+        ": `bounds` is not [xmin, xmax, ymin, ymax] with min below max"
+      )
+    }
+  }
+  list(
+    file = normalizePath(path, winslash = "/", mustWork = TRUE),
+    label = label,
+    bounds = bounds
+  )
+}
+
 # Checks the settings and adds `dir` (absolute) to every data set. Stops with
 # class `vapp_bad_config` and a message that names the field.
 vapp_check_config <- function(config, root) {
@@ -179,6 +227,13 @@ vapp_check_config <- function(config, root) {
       vapp_bad_config("the data set folder of ", d$id, " is missing: ", d$path)
     }
     datasets[[i]]$dir <- normalizePath(dir, winslash = "/", mustWork = TRUE)
+    if (!is.null(d$trekker_image)) {
+      datasets[[i]]$trekker_image <- vapp_check_trekker_image(
+        d$trekker_image,
+        d$id,
+        root
+      )
+    }
     found <- tryCatch(
       cnx_open_dataset(datasets[[i]]$dir)$fingerprint,
       error = function(e) {

@@ -40,6 +40,8 @@ export interface Network {
   rows: Uint32Array;
   /** The columns of the node table, by name, one text per node. */
   table: ReadonlyMap<string, readonly string[]>;
+  /** In the network of a scope (`restrict`): 1 for a node that has a cell in it. The others are not part of the network. */
+  active?: Uint8Array;
 }
 
 const NO_CLUSTER = -2147483648;

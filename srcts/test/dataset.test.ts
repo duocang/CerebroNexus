@@ -53,6 +53,14 @@ describe("the open data set", () => {
     expect(await ds.manifest()).toBe(m);
   });
 
+  it("keeps an address that is already whole, as a derived value's is", async () => {
+    const c = new Catalog(store);
+    c.setEntries(entries());
+    const ds = c.select("tiny");
+    for (const whole of ["/cnx-data/derived/fp/x.png", "http://host/x.png", "https://host/x.png", "//host/x.png"]) expect(ds.url({ path: whole })).toBe(whole);
+    expect(ds.url({ path: "images/0.png" })).toBe(`${server.url}/tiny.cnx/images/0.png`);
+  });
+
   it("gives arrays, text and packed files as the manifest describes them", async () => {
     const c = new Catalog(store);
     c.setEntries(entries());

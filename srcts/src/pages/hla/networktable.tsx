@@ -6,18 +6,23 @@ import type { VNode } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Manifest } from "@cnx/protocol";
 import { saveBlob } from "@cnx/charts";
-import { Select } from "@cnx/ui";
+import { Select, VirtualTable } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { ColumnReader } from "../projection/columnreader";
 import { statsReport } from "../stats/report";
 import { defaultChain, whyNoNetwork } from "./data";
 import type { Chain, Network } from "./data";
-import type { HlaLink } from "./link";
+import type { HlaLink, Scoped } from "./link";
+import { specKey } from "./scope";
 import { arrange, cellTable, clusterNumbers, csvName, nodeTable, SAMPLES, toCsv, unitWords } from "./nettable";
 import type { Grain, NetTable, Sorting } from "./nettable";
 import { componentSizes, viewOf } from "./view";
 
 export const PAGE_LENGTH = 25;
+/** A table of more rows than this is scrolled, not paged: only the rows in view are drawn (FP-05). */
+export const VIRTUAL_ROWS = 25_000;
+const BODY_HEIGHT = 360;
+const COLUMN_WIDTH = 150;
 export const NO_ROWS = "No rows in the current network scope.";
 const PAGE = "hla_tcr_motifs";
 
@@ -46,10 +51,12 @@ interface Made {
   key: string;
 }
 
-export function NetworkData(props: PageProps & { link: HlaLink }): VNode {
+export function NetworkData(props: PageProps & { link: HlaLink; virtualFrom?: number }): VNode {
   const { dataset, report, link } = props;
+  const virtualFrom = props.virtualFrom ?? VIRTUAL_ROWS;
   const [manifest, setManifest] = useState<Manifest | null>(null);
-  const [net, setNet] = useState<Network | null>(null);
+  const [base, setBase] = useState<Network | null>(null);
+  const [scoped, setScoped] = useState<Scoped | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [grain, setGrain] = useState<Grain>("node");
   const [made, setMade] = useState<Made | null>(null);
@@ -84,21 +91,38 @@ export function NetworkData(props: PageProps & { link: HlaLink }): VNode {
   const selected = kept !== null && chain !== undefined && kept.chain === chain.id ? kept.nodes : null;
 
   // what the table is of: the chain, the grain and the view
-  const wanted = chain === undefined ? "" : `${chain.id}|${grain}|${min}|${unconnected}|${selected === null ? "-" : selected.join(",")}`;
+  const spec = link.scope.value;
+  const scopeText = specKey(spec);
+  const wanted = chain === undefined ? "" : `${chain.id}|${grain}|${min}|${unconnected}|${scopeText}|${selected === null ? "-" : selected.join(",")}`;
 
   // the network of the chain
   useEffect(() => {
-    setNet(null);
+    setBase(null);
     if (chain === undefined || chain.status !== "ok") return undefined;
     let live = true;
     link.network(dataset, chain).then(
-      (n) => live && setNet(n),
+      (n) => live && setBase(n),
       (e: unknown) => live && setFailure(e instanceof Error ? e.message : String(e)),
     );
     return () => {
       live = false;
     };
   }, [dataset, link, chain?.id]);
+
+  // the network as the scope and the cohort of the Motif Network leave it (HLA-020)
+  useEffect(() => {
+    setScoped(null);
+    if (base === null || manifest === null || chain === undefined || chain.status !== "ok") return undefined;
+    let live = true;
+    link.scoped(dataset, manifest, chain, base).then(
+      (s) => live && setScoped(s),
+      (e: unknown) => live && setFailure(e instanceof Error ? e.message : String(e)),
+    );
+    return () => {
+      live = false;
+    };
+  }, [base, manifest, scopeText, chain?.id]);
+  const net = scoped === null ? null : scoped.net;
 
   const rows = useMemo(() => (net === null ? null : nodesOf(net, min, unconnected, selected)), [net, min, unconnected, selected]);
 
@@ -116,8 +140,12 @@ export function NetworkData(props: PageProps & { link: HlaLink }): VNode {
       setSorting(null);
       setPage(0);
     };
-    if (grain === "node") done(nodeTable(net, hla, rows.nodes, rows.clusters));
-    else void cellTable(net, hla, rows.nodes, readerOf(manifest, dataset)).then(done, (e: unknown) => live && setFailure(e instanceof Error ? e.message : String(e)));
+    const pair = spec.kind === "pair" && spec.pairI !== null && spec.pairII !== null ? { one: spec.pairI, two: spec.pairII } : undefined;
+    if (grain === "node") done(nodeTable(net, hla, rows.nodes, rows.clusters, pair === undefined ? undefined : { ...pair, ...(scoped?.restricted === null || scoped === null ? {} : { sides: scoped.restricted.sides }) }));
+    else {
+      const side = scoped?.cells?.side;
+      void cellTable(net, hla, rows.nodes, readerOf(manifest, dataset), side === undefined ? undefined : { side, ...(pair === undefined ? {} : { pair }) }).then(done, (e: unknown) => live && setFailure(e instanceof Error ? e.message : String(e)));
+    }
     return () => {
       live = false;
     };
@@ -126,6 +154,8 @@ export function NetworkData(props: PageProps & { link: HlaLink }): VNode {
   // the table of the grain and the view asked for; while another is being made there is none
   const table = made !== null && made.key === wanted ? made.table : null;
   const order = useMemo(() => (table === null ? null : arrange(table, filters, sorting)), [table, filters, sorting]);
+  // by the rows of the table, not of the filtered list, so that typing in a filter does not change the table under the reader
+  const scrolled = table !== null && table.rows > virtualFrom;
   const pages = order === null ? 1 : Math.max(1, Math.ceil(order.length / PAGE_LENGTH));
   const at = Math.min(page, pages - 1);
   const shown = order === null ? [] : Array.from(order.subarray(at * PAGE_LENGTH, (at + 1) * PAGE_LENGTH));
@@ -148,7 +178,10 @@ export function NetworkData(props: PageProps & { link: HlaLink }): VNode {
     rows: table === null ? [] : shown.map((r) => table.columns.map((_, c) => table.text(c, r))),
     total: order === null ? 0 : order.length,
     unfiltered: table === null ? 0 : table.rows,
-    pageLength: PAGE_LENGTH,
+    pageLength: scrolled ? null : PAGE_LENGTH,
+    scrolled,
+    scope: spec.kind,
+    scopeNotes: scoped?.cells === null || scoped === null ? [] : scoped.cells.notes.map((n) => n.text),
     page: at,
     filters,
     sorting,
@@ -197,6 +230,7 @@ export function NetworkData(props: PageProps & { link: HlaLink }): VNode {
       <p class="cnx-note" data-note="hla-table">
         {`The rows behind the network shown on Motif Network, under its chain, minimum motif size (${min}) and ${unconnected ? "with" : "without"} the unconnected CDR3s. 'By motif' is one row per CDR3 node; 'By ${unit.singular}' is one row per ${unit.singular}.`}
         {selected === null ? "" : ` Only the ${selected.length.toLocaleString("en-US")} nodes selected on Motif Network are listed.`}
+        {scoped?.cells === null || scoped === null ? "" : ` ${scoped.cells.notes[0]?.text ?? ""}.`}
       </p>
       {failure !== null && (
         <p class="cnx-error" role="alert">
@@ -213,7 +247,50 @@ export function NetworkData(props: PageProps & { link: HlaLink }): VNode {
           {NO_ROWS}
         </p>
       )}
-      {table !== null && table.rows > 0 && order !== null && (
+      {table !== null && table.rows > 0 && order !== null && scrolled && (
+        <div class="cnx-paged cnx-scrolled" aria-label="Network data" data-scrolled>
+          <div class="cnx-paged-filter cnx-scrolled-filters">
+            <Select
+              label="Sort by"
+              value={sorting === null ? "" : `${sorting.column}:${sorting.descending ? "d" : "a"}`}
+              options={[{ value: "", label: "Unsorted" }, ...table.columns.flatMap((c, k) => [{ value: `${k}:a`, label: `${c} (ascending)` }, { value: `${k}:d`, label: `${c} (descending)` }])]}
+              onChange={(v) => setSorting(v === "" ? null : { column: Number(v.split(":")[0]), descending: v.endsWith(":d") })}
+            />
+            {table.columns.map((c, k) => (
+              <input
+                key={c}
+                type="text"
+                placeholder={c}
+                aria-label={`Filter ${c}`}
+                value={filters[k] ?? ""}
+                onInput={(e) => {
+                  const next = filters.slice();
+                  next[k] = (e.currentTarget as HTMLInputElement).value;
+                  setFilters(next);
+                }}
+              />
+            ))}
+          </div>
+          {order.length === 0 ? (
+            <p class="cnx-hint">No matching entries</p>
+          ) : (
+            <VirtualTable
+              key={`${table.grain}|${table.columns.join("\u0001")}|${filters.join("\u0001")}|${sorting === null ? "" : `${sorting.column}${sorting.descending}`}`}
+              label="Network data"
+              columns={table.columns.map((c) => ({ key: c, title: c, width: COLUMN_WIDTH }))}
+              rowCount={order.length}
+              height={BODY_HEIGHT}
+              cell={(r, c) => table.text(c, order[r] as number)}
+            />
+          )}
+          <div class="cnx-paged-foot">
+            <span class="cnx-paged-info" role="status">
+              {`Showing all ${order.length.toLocaleString("en-US")} entries, scrolled${order.length === table.rows ? "" : ` (filtered from ${table.rows.toLocaleString("en-US")})`}`}
+            </span>
+          </div>
+        </div>
+      )}
+      {table !== null && table.rows > 0 && order !== null && !scrolled && (
         <div class="cnx-paged" aria-label="Network data">
           <div class="cnx-paged-scroll">
             <table>
