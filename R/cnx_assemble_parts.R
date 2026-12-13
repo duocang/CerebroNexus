@@ -287,6 +287,11 @@ cnx_asm_expression <- function(asm, select, rename, meta, new_name) {
         )
       }
     }
+    # listed by column, whichever fragment held the statistics: the pass over
+    # the blocks counts the columns the recipe had at the time, and the later
+    # steps add the rest, so the order they arrive in is not the same from one
+    # build to the next, and the manifest (and the fingerprint) must be
+    stats <- stats[order(vapply(stats, function(s) s$id, ""), method = "radix")]
     body <- old
     body$groupstats <- NULL
     e <- cnx_asm_rewrite(

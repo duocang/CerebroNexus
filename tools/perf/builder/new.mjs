@@ -1,5 +1,6 @@
 // The new Builder (the rebuild), driven the way a person would with every default: Add files (system dialog),
-// Build (system dialog for the folder, asked once). Same shape as old.mjs: `launch`, `build`; there is no
+// Build (system dialog for the folder, asked once), Open App (a link; the app is a stand-in that
+// answers "ok"). Same shape as old.mjs: `launch`, `build`; there is no
 // Project to save or open in the new Builder yet, so there is no `open` (measure.mjs then skips it).
 import { randomBytes } from "node:crypto";
 import path from "node:path";
@@ -13,7 +14,7 @@ export function launch({ lib, port }) {
   return {
     command: "Rscript",
     args: [path.join(ROOT, "tests", "e2e", "builder", "serve.R"), ROOT, String(port), key, path.join(HERE, "new-setup.R")],
-    env: { CNX_E2E_LIB: lib },
+    env: { CNX_E2E_LIB: lib, R_LIBS: lib },
     ready: /Listening on (\S+)/,
     url: () => `http://127.0.0.1:${port}/?access_key=${key}`,
   };
@@ -69,5 +70,16 @@ export async function build(ctx) {
   });
   if (done.s.phase !== "done") throw new Error(`the build did not complete: ${done.s.notice.slice(0, 300)}`);
   mark("build_done", done.t);
-  ctx.wouldClick("Open App");
+  // Open App is a link to the app, which the stand-in launcher (new-setup.R) answers with "ok": the click is
+  // made, the page it opens is looked at and closed
+  await page.waitForSelector("[data-action=open-app]", { timeout: 120_000 });
+  const [popup] = await Promise.all([
+    page.context().waitForEvent("page"),
+    click("Open App", () => page.locator("[data-action=open-app]").click()),
+  ]);
+  await popup.waitForLoadState("load");
+  const body = (await popup.locator("body").textContent()).trim();
+  mark("app_opened");
+  await popup.close();
+  if (body !== "ok") throw new Error(`the app answered ${JSON.stringify(body)}`);
 }
