@@ -189,6 +189,9 @@ eng_export_build <- function(
       class = "eng_bad_args"
     )
   }
+  # a file is read once, for what this function asks of it and for the steps
+  eng_read_cache_begin()
+  on.exit(eng_read_cache_end(), add = TRUE)
   if (from_file) {
     src <- eng_source(object)
     source <- list(

@@ -7,6 +7,7 @@ import type { PackedPart } from "@cnx/protocol";
 import type { OverlayLayer } from "@cnx/render";
 import type { Tokens } from "@cnx/ui";
 import { GeneNames } from "../expression/genes";
+import { baseOf, pointOf } from "./data";
 import type { SectionData } from "./data";
 import { checkBoundaries, checkMolecules, moleculePoints, outlineOf, sameBytes, visiblePolygons } from "./overlaydata";
 import type { BoundaryData, MoleculeData, Outline } from "./overlaydata";
@@ -61,6 +62,7 @@ export class SectionOverlays {
   private disposed = false;
   private readonly bounds = new Map<string, BoundaryData | Promise<void>>();
   private readonly cuts = new Map<string, Cut>();
+  private readonly inside = new Map<string, { rows: Uint32Array; bytes: Uint8Array }>();
   private readonly dictionaries = new Map<string, GeneNames | Promise<void>>();
   private readonly files = new Map<string, MoleculeData | Promise<void>>();
   private readonly slices = new Map<string, { xy: Float32Array; points: number }>();
@@ -104,20 +106,21 @@ export class SectionOverlays {
   private readDictionaries(): void {
     if (!this.molecules.peek()) return;
     for (const sec of this.view) {
-      if (sec.molecules === null || this.dictionaries.has(sec.id)) continue;
+      const id = baseOf(sec);
+      if (sec.molecules === null || this.dictionaries.has(id)) continue;
       const done = this.dataset.text(sec.molecules.genes).then(
         (lines) => {
           if (!this.live()) return;
-          this.dictionaries.set(sec.id, new GeneNames(lines));
+          this.dictionaries.set(id, new GeneNames(lines));
           this.offer();
           this.hooks.changed();
         },
         (e: unknown) => {
-          this.dictionaries.delete(sec.id);
+          this.dictionaries.delete(id);
           if (this.live()) this.hooks.failed(e);
         },
       );
-      this.dictionaries.set(sec.id, done);
+      this.dictionaries.set(id, done);
     }
     this.offer();
   }
@@ -128,7 +131,7 @@ export class SectionOverlays {
     const all: string[] = [];
     let ready = false;
     for (const sec of this.view) {
-      const d = this.dictionaries.get(sec.id);
+      const d = this.dictionaries.get(baseOf(sec));
       if (d === undefined || d instanceof Promise) continue;
       ready = true;
       for (const g of d.names) {
@@ -192,7 +195,7 @@ export class SectionOverlays {
     const layer: OverlayLayer = {};
     const b = this.boundaries.value && sec.boundaries !== null ? this.readBoundaries(sec) : undefined;
     if (b !== undefined) {
-      const cut = this.cut(sec.id, b, shown);
+      const cut = this.cut(sec, b, shown);
       info.polygons = cut.outline.polygons;
       info.vertices = cut.outline.vertices;
       layer.lines = { xy: b.xy, segments: cut.outline.segments, color: tokens.boundary, opacity: OUTLINE_OPACITY };
@@ -202,7 +205,7 @@ export class SectionOverlays {
       if (m !== undefined) {
         const codes = this.codes(m.names);
         info.genes = codes.map((c) => m.names.names[c] as string);
-        const cut = this.slice(sec.id, m.data, codes);
+        const cut = this.slice(baseOf(sec), m.data, codes);
         info.points = cut.points;
         layer.points = { xy: cut.xy, color: tokens.molecule, size: MOLECULE_SIZE, opacity: 1 };
       }
@@ -213,28 +216,35 @@ export class SectionOverlays {
 
   /** The outlines of a section, once they are here. */
   private readBoundaries(sec: SectionData): BoundaryData | undefined {
-    const have = this.bounds.get(sec.id);
+    const id = baseOf(sec);
+    const have = this.bounds.get(id);
     if (have !== undefined) return have instanceof Promise ? undefined : have;
     const info = sec.boundaries;
     if (info === null) return undefined;
     const done = this.dataset.packed({ ...info.res, parts: info.res.parts as PackedPart[] }).then(
       (parts) => {
         if (!this.live()) return;
-        this.bounds.set(sec.id, checkBoundaries(parts, info.n_polygons, info.n_vertices));
+        this.bounds.set(id, checkBoundaries(parts, info.n_polygons, info.n_vertices));
         this.hooks.changed();
       },
       (e: unknown) => {
-        this.bounds.delete(sec.id);
+        this.bounds.delete(id);
         if (this.live()) this.hooks.failed(e);
       },
     );
-    this.bounds.set(sec.id, done);
+    this.bounds.set(id, done);
     return undefined;
   }
 
   /** The polygons whose cells are drawn; the same arrays again while the same cells are drawn. */
-  private cut(id: string, b: BoundaryData, shown: Uint8Array): Cut {
+  private cut(sec: SectionData, b: BoundaryData, shown: Uint8Array): Cut {
+    const id = sec.id;
     const visible = visiblePolygons(b, shown);
+    // a view that holds some of the section's cells outlines only those (a sample, a ROI)
+    if (baseOf(sec) !== sec.id) {
+      const inside = this.members(sec, b);
+      for (let p = 0; p < visible.length; p++) if (inside[p] === 0) visible[p] = 0;
+    }
     const old = this.cuts.get(id);
     if (old !== undefined && sameBytes(old.visible, visible)) return old;
     const cut = { visible, outline: outlineOf(b, visible) };
@@ -242,26 +252,37 @@ export class SectionOverlays {
     return cut;
   }
 
+  /** One byte for each polygon: its cell is one of the view's cells. Made once for a view. */
+  private members(sec: SectionData, b: BoundaryData): Uint8Array {
+    const have = this.inside.get(sec.id);
+    if (have !== undefined && have.rows === sec.rows) return have.bytes;
+    const bytes = new Uint8Array(b.cell.length);
+    for (let p = 0; p < bytes.length; p++) bytes[p] = pointOf(sec.rows, b.cell[p] as number) >= 0 ? 1 : 0;
+    this.inside.set(sec.id, { rows: sec.rows, bytes });
+    return bytes;
+  }
+
   /** The molecules of a section and its dictionary, once both are here. */
   private readMolecules(sec: SectionData): { data: MoleculeData; names: GeneNames } | undefined {
     const info = sec.molecules;
     if (info === null) return undefined;
-    const d = this.dictionaries.get(sec.id);
-    const f = this.files.get(sec.id);
+    const id = baseOf(sec);
+    const d = this.dictionaries.get(id);
+    const f = this.files.get(id);
     if (f === undefined) {
       const done = this.dataset.packed({ ...info.res, parts: info.res.parts as PackedPart[] }).then(
         async (parts) => {
           const names = await this.dataset.text(info.genes);
           if (!this.live()) return;
-          this.files.set(sec.id, checkMolecules(parts, info.n, names.length));
+          this.files.set(id, checkMolecules(parts, info.n, names.length));
           this.hooks.changed();
         },
         (e: unknown) => {
-          this.files.delete(sec.id);
+          this.files.delete(id);
           if (this.live()) this.hooks.failed(e);
         },
       );
-      this.files.set(sec.id, done);
+      this.files.set(id, done);
     }
     if (d === undefined || d instanceof Promise || f === undefined || f instanceof Promise) return undefined;
     return { data: f, names: d };

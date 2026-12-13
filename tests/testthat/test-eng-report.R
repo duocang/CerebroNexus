@@ -126,3 +126,36 @@ test_that("a report of another version is not read, and leaks are found", {
   ))
   expect_length(found, 3L)
 })
+
+test_that("the report names what the ingest left out of the source", {
+  rp_skip()
+  file <- rp_source()
+  out <- withr::local_tempdir()
+  cache <- withr::local_tempdir()
+  # a source of 120 cells has no column the rule leaves out: say it of the
+  # third one of the fixture (`batch_note`)
+  calls <- 0L
+  local_mocked_bindings(
+    eng_ingest_skip_reason = function(values, cells, ...) {
+      calls <<- calls + 1L
+      if (calls == 3L) "oversized high-cardinality string column"
+    }
+  )
+  built <- buildCerebro(rp_recipe(file, out), cache = cache, progress = FALSE)
+  d <- built$report$datasets[[1L]]
+  expect_match(
+    unlist(d$left_out),
+    "metadata column batch_note left out: oversized",
+    all = FALSE
+  )
+  expect_identical(
+    as.character(unlist(
+      cnx_read_json(file.path(
+        built$cache,
+        "reports",
+        list.files(file.path(built$cache, "reports"))[[1L]]
+      ))$datasets[[1L]]$left_out
+    )),
+    as.character(unlist(d$left_out))
+  )
+})

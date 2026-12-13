@@ -19,8 +19,31 @@ export interface ExportStyle {
   font: string;
 }
 
+/** A name written on the picture, at a place of the panel in CSS pixels. */
+export interface ExportLabel {
+  text: string;
+  x: number;
+  y: number;
+  /** Font size in CSS pixels. */
+  size: number;
+}
+
+/** What a panel is called, written at its top left, and the colour scale of its values (the Gene expression page's panels). */
+export interface ExportKey {
+  /** Where the panel is in the picture, in CSS pixels. */
+  x: number;
+  y: number;
+  label: string;
+  /** The ends of the scale as they are written, and the colours between them; `null` for a panel with no scale. */
+  scale: { min: string; max: string; ramp: readonly string[] } | null;
+}
+
 export interface ExportSpec {
   legend: ExportLegend | null;
+  /** The name and the colour scale of every panel. */
+  keys?: ReadonlyArray<ExportKey>;
+  /** Names written over the points (the group names of the Spatial page). */
+  labels?: ReadonlyArray<ExportLabel>;
   /** A line at the bottom left: what the axes are and the extent of the data. */
   note: string | null;
   style: ExportStyle;
@@ -36,6 +59,8 @@ const PAD = 8;
 const SMALL = 12;
 const GAP = 6;
 const DIM = 0.35;
+const BAR_WIDTH = 80;
+const BAR_HEIGHT = 8;
 
 const defaultMake: MakeCanvas = (w, h) => {
   const c = document.createElement("canvas");
@@ -52,6 +77,15 @@ export function legendRows(items: ExportLegend["items"], room: number, rowHeight
   return { shown: items.slice(0, keep), more: items.length - keep };
 }
 
+/** The part of `source` that is `w` x `h` device pixels at (`x`, `y`): one panel of a canvas that holds several. */
+export function cropImage(source: HTMLCanvasElement | OffscreenCanvas, x: number, y: number, w: number, h: number, make: MakeCanvas = defaultMake): HTMLCanvasElement | OffscreenCanvas {
+  const out = make(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
+  const g = out.getContext("2d") as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+  if (g === null) throw new Error("this browser cannot draw a picture");
+  g.drawImage(source, Math.round(x), Math.round(y), Math.round(w), Math.round(h), 0, 0, out.width, out.height);
+  return out;
+}
+
 /** The picture: `source` (the points) on the background, then the legend and the note. Same size as `source`. */
 export function composeImage(source: HTMLCanvasElement | OffscreenCanvas, spec: ExportSpec, make: MakeCanvas = defaultMake): HTMLCanvasElement | OffscreenCanvas {
   const W = source.width;
@@ -65,6 +99,19 @@ export function composeImage(source: HTMLCanvasElement | OffscreenCanvas, spec: 
   g.drawImage(source, 0, 0);
   const font = (px: number, bold = false) => `${bold ? "bold " : ""}${px * s}px ${spec.style.font}`;
   g.textBaseline = "middle";
+
+  if (spec.labels !== undefined && spec.labels.length > 0) {
+    g.textAlign = "center";
+    g.lineJoin = "round";
+    for (const l of spec.labels) {
+      g.font = `600 ${l.size * s}px ${spec.style.font}`;
+      g.lineWidth = 3 * s;
+      g.strokeStyle = spec.style.background;
+      g.strokeText(l.text, l.x * s, l.y * s);
+      g.fillStyle = spec.style.text;
+      g.fillText(l.text, l.x * s, l.y * s);
+    }
+  }
 
   if (spec.legend !== null && spec.legend.items.length > 0) {
     const row = SMALL * 1.5 * s;
@@ -109,6 +156,28 @@ export function composeImage(source: HTMLCanvasElement | OffscreenCanvas, spec: 
       g.textAlign = "left";
       g.fillText(`… ${more.toLocaleString("en-US")} more`, x0 + PAD * s, y0 + head + shown.length * row + row / 2);
     }
+  }
+  for (const k of spec.keys ?? []) {
+    const x = (k.x + PAD) * s;
+    const y = (k.y + PAD) * s + (SMALL * 0.75 * s);
+    g.textAlign = "left";
+    g.font = font(SMALL, true);
+    g.fillStyle = spec.style.text;
+    g.fillText(k.label, x, y);
+    if (k.scale === null) continue;
+    let at = x + g.measureText(k.label).width + GAP * 2 * s;
+    g.font = font(SMALL);
+    g.fillStyle = spec.style.muted;
+    g.fillText(k.scale.min, at, y);
+    at += g.measureText(k.scale.min).width + GAP * s;
+    const bar = BAR_WIDTH * s;
+    const gradient = g.createLinearGradient(at, 0, at + bar, 0);
+    k.scale.ramp.forEach((c, i, all) => gradient.addColorStop(all.length === 1 ? 0 : i / (all.length - 1), c));
+    g.fillStyle = gradient;
+    g.fillRect(at, y - (BAR_HEIGHT * s) / 2, bar, BAR_HEIGHT * s);
+    at += bar + GAP * s;
+    g.fillStyle = spec.style.muted;
+    g.fillText(k.scale.max, at, y);
   }
   if (spec.note !== null && spec.note !== "") {
     g.font = font(SMALL);

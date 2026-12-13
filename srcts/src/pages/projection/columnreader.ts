@@ -10,6 +10,9 @@ import type { GroupData } from "./data";
 /** A number as a person reads it: no trailing noise of 32-bit floats. */
 export const shownNumber = (v: number): string => (Number.isFinite(v) ? String(Number(v.toPrecision(7))) : "NA");
 
+/** A column as the table of selected cells filters, sorts and colours it. */
+export type TypedColumn = { kind: "categorical"; codes: ArrayLike<number>; levels: readonly string[]; colors: readonly string[] } | { kind: "numeric"; values: ArrayLike<number> };
+
 export class ColumnReader {
   private readonly groups = new Map<string, Promise<GroupData>>();
   private readonly numbers = new Map<string, Promise<NumericColumn>>();
@@ -37,6 +40,15 @@ export class ColumnReader {
       p.catch(() => this.numbers.delete(name));
     }
     return p;
+  }
+
+  /** The codes and colours of a grouping column, or the numbers of a numeric one; `null` for a column the data set does not have. */
+  async typed(name: string): Promise<TypedColumn | null> {
+    const c = this.manifest.meta.find((m) => m.name === name);
+    if (c === undefined) return null;
+    if (c.kind === "numeric") return { kind: "numeric", values: (await this.number(name)).values };
+    const g = await this.group(name);
+    return { kind: "categorical", codes: g.column.codes, levels: g.levels, colors: g.colors };
   }
 
   /** A function from row to text for one column, once the column is here. */

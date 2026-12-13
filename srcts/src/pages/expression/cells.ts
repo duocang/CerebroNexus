@@ -14,11 +14,12 @@ import { SUPERSEDED } from "@cnx/interact";
 import type { Box } from "@cnx/interact";
 import { FLAG_HIDDEN, FLAG_SELECTED } from "@cnx/render";
 import type { Renderer } from "@cnx/render";
-import { clearSelection, countSelected, initialState, removeFilter, selectedRows, setFilter, setSelection } from "@cnx/state";
+import { clearSelection, countSelected, initialState, removeFilter, selectedRows, setAppearance, setFilter, setSelection } from "@cnx/state";
 import type { Camera, Filter, Selection, ViewState } from "@cnx/state";
 import { CellCard } from "../projection/card";
 import { ColumnReader } from "../projection/columnreader";
 import { filterColumns } from "../projection/data";
+import { onlyOnSpace, trajectoryCard } from "../projection/trajectoryspace";
 import type { FilterColumn, GroupData, SpaceData } from "../projection/data";
 import type { PickerPort, Tool } from "../projection/session";
 import { SelectionTable } from "../projection/table";
@@ -92,7 +93,7 @@ export class CellTools {
         return sp.z === null ? [sp.xy[row * 2] as number, sp.xy[row * 2 + 1] as number] : [sp.xy[row * 2] as number, sp.xy[row * 2 + 1] as number, sp.z[row] as number];
       },
       axes: () => src.space()?.data.axes ?? [],
-      extra: (row) => src.extra.card(row),
+      extra: (row) => [...trajectoryCard(src.space()?.data, row), ...src.extra.card(row)],
     });
   }
 
@@ -161,9 +162,12 @@ export class CellTools {
   /** The mask of the filters, told to the renderer (hidden and selected points) and the picker (what cannot be picked); the selection is cut down to what is drawn. */
   apply(what: "mask" | "selection" = "mask"): void {
     const s = this.state.value;
-    this.mask = s.filters.length === 0 ? null : computeMask(this.n, {}, s.filters, { pct: 100 }, this.columns(), this.src.rank);
-    this.shown.value = this.mask === null ? this.n : countShown(this.mask);
+    const pct = s.appearance.pct;
     const at = this.src.space();
+    // a trajectory has only some of the cells: the others are not drawn, so they are in the mask as hidden
+    const some = at?.data.trajectory !== undefined;
+    this.mask = s.filters.length === 0 && pct === 100 && !some ? null : onlyOnSpace(computeMask(this.n, {}, s.filters, { pct }, this.columns(), this.src.rank), at?.data);
+    this.shown.value = this.mask === null ? this.n : countShown(this.mask);
     if (at !== null) {
       const flags = new Uint8Array(this.n);
       if (this.mask !== null) for (let i = 0; i < this.n; i++) if (this.mask[i] === 0) flags[i] = FLAG_HIDDEN;
@@ -287,8 +291,14 @@ export class CellTools {
     return {
       hidden: {},
       active: s.filters.map((f) => (f.kind === "categorical" ? { kind: "categorical" as const, column: f.column, levels: f.levels.map((l) => this.groups.get(f.column)?.levels[l] ?? String(l)) } : { ...f })),
-      pct: 100,
+      pct: this.state.value.appearance.pct,
     };
+  }
+
+  /** The share of the cells that are drawn, in percent (Settings, Data): a share of the cells, the same ones every time. */
+  setPct(pct: number): void {
+    this.state.value = setAppearance(this.state.value, { pct });
+    this.apply("mask");
   }
 
   /** The rows that are drawn, ascending. */

@@ -331,11 +331,17 @@ describe("PRJ-C-06 a three-dimensional projection", () => {
 });
 
 describe("PRJ-C-05 filters: the cells that pass every one, and none at all", () => {
-  const filterRow = (page, column) => page.locator(`.cnx-filter[data-column="${column}"]`);
+  const chip = (page, column) => page.locator(`.cnx-chip-button[data-column="${column}"]`);
+  /** The menu of a chip, open. */
+  const menuOf = async (page, column) => {
+    if ((await page.locator(".cnx-chip-menu").count()) === 0) await chip(page, column).click();
+    return page.locator(".cnx-chip-menu");
+  };
   const keepOnly = async (page, column, levels) => {
-    const row = filterRow(page, column);
-    await row.locator("button", { hasText: "None" }).click();
-    for (const l of levels) await row.locator(".cnx-check", { hasText: new RegExp(`^\\s*${l}\\s*$`) }).locator("input").check();
+    const menu = await menuOf(page, column);
+    await menu.locator("button", { hasText: "None" }).click();
+    for (const l of levels) await menu.locator(".cnx-check", { hasText: new RegExp(`^\\s*${l}\\s*$`) }).locator("input").check();
+    await page.keyboard.press("Escape");
     await settled(page);
   };
 
@@ -343,11 +349,19 @@ describe("PRJ-C-05 filters: the cells that pass every one, and none at all", () 
     const page = await open("a");
     await openSettings(page);
     const n = A.n;
-    // a filter on a column the colour is not by
-    await choose(page, "Add a filter", "sample");
-    await settled(page);
-    assert.equal((await probe(page)).statusLine.shown, n, "a filter that keeps every level changes nothing");
+    // a chip for every grouping column, "label n/N": all levels kept is no filter
     const sample = A.columns.sample;
+    assert.equal((await chip(page, "sample").innerText()).trim(), `sample ${sample.levels.length}/${sample.levels.length}`);
+    assert.equal((await probe(page)).statusLine.shown, n, "no filter changes nothing");
+    assert.deepEqual((await probe(page)).filters.active, []);
+    // the menu: All and None first, then a colour dot and a box for every level
+    const menu = await menuOf(page, "sample");
+    assert.deepEqual(await menu.locator(".cnx-chip-actions button").allInnerTexts(), ["All", "None"]);
+    assert.equal(await menu.locator(".cnx-chip-levels .cnx-check").count(), sample.levels.length);
+    assert.equal(await menu.locator(".cnx-chip-levels .cnx-dot").count(), sample.levels.length);
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator(".cnx-chip-menu").count(), 0);
+    assert.equal(await page.locator(".cnx-drawer").count(), 1, "Escape closes the menu and leaves the drawer");
     const keep = sample.levels[0];
     await keepOnly(page, "sample", [keep]);
     const rowsOf = (pred) => Array.from({ length: n }, (_, i) => i).filter(pred);
@@ -355,10 +369,11 @@ describe("PRJ-C-05 filters: the cells that pass every one, and none at all", () 
     let s = await probe(page);
     assert.equal(s.statusLine.shown, afterSample.length);
     assert.deepEqual(s.filters.active, [{ kind: "categorical", column: "sample", levels: [keep] }]);
+    assert.equal((await chip(page, "sample").innerText()).trim(), `sample 1/${sample.levels.length}`);
     assert.equal(legendOf(s).reduce((a, i) => a + i.count, 0), afterSample.length);
     assert.match(await page.locator(".cnx-status").innerText(), new RegExp(`showing ${afterSample.length} of ${n} cells`));
     // a numeric one on top
-    await choose(page, "Add a filter", "nUMI");
+    await choose(page, "Add a filter on a number", "nUMI");
     const meta = app.a.manifest.meta.find((c) => c.name === "nUMI");
     const buf = readFileSync(path.join(app.a.dir, meta.res.path));
     const umi = new Int32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4);
@@ -375,7 +390,8 @@ describe("PRJ-C-05 filters: the cells that pass every one, and none at all", () 
     assert.deepEqual(await page.evaluate(() => window.__cnxProbe.drawnRows(0)), both);
     // removing both brings every cell back
     await page.getByRole("button", { name: "Remove the filter on nUMI" }).click();
-    await page.getByRole("button", { name: "Remove the filter on sample" }).click();
+    await (await menuOf(page, "sample")).locator("button", { hasText: "All" }).click();
+    await page.keyboard.press("Escape");
     await settled(page);
     s = await probe(page);
     assert.equal(s.statusLine.shown, n);
@@ -387,9 +403,7 @@ describe("PRJ-C-05 filters: the cells that pass every one, and none at all", () 
   test("a filter that keeps no level leaves an empty panel with the reason, and one level brings it back", async () => {
     const page = await open("a");
     await openSettings(page);
-    await choose(page, "Add a filter", "cluster");
-    await settled(page);
-    const row = filterRow(page, "cluster");
+    const row = await menuOf(page, "cluster");
     await row.locator("button", { hasText: "None" }).click();
     await settled(page);
     let s = await probe(page);
@@ -397,7 +411,7 @@ describe("PRJ-C-05 filters: the cells that pass every one, and none at all", () 
     assert.match(s.panels[0].reason, /No cells match these filters/);
     assert.equal(s.statusLine.shown, 0);
     assert.equal(s.panels[0].nVisible, 0);
-    await row.locator(".cnx-check input").first().check();
+    await row.locator(".cnx-chip-levels .cnx-check input").first().check();
     await settled(page);
     s = await probe(page);
     assert.equal(s.panels[0].state, "ready");
@@ -427,7 +441,10 @@ describe("PRJ-C-08 the card of a cell", () => {
     const row = c.row;
     assert.equal(c.title, names()[row]);
     const type = A.columns.cell_type;
-    assert.deepEqual(c.values, { cell_type: type.levels[type.codes[row]] });
+    assert.equal(Object.keys(c.values)[0], "cell_type", "the colour column comes first");
+    assert.equal(c.values.cell_type, type.levels[type.codes[row]]);
+    assert.ok(Object.keys(c.values).length <= 6, "six columns at most");
+    assert.equal((await page.locator(".cnx-cellcard-title").innerText()).startsWith("Cell: "), true);
     const requestsBefore = (await probe(page)).requests.length;
     await page.mouse.click(x, y);
     await page.waitForFunction(() => window.__cnxProbe.card().stage === "pinned");
@@ -448,10 +465,20 @@ describe("PRJ-C-08 the card of a cell", () => {
     await page.waitForFunction(() => window.__cnxProbe.card().stage === "detail");
     c = await card(page);
     assert.equal(c.details.Barcode, names()[c.row]);
-    for (const [name, col] of Object.entries(A.columns)) assert.equal(c.details[name], col.levels[col.codes[c.row]], name);
+    // the level of the missing values is written "NA" on the card
+    for (const [name, col] of Object.entries(A.columns)) assert.equal(c.details[name], col.levels[col.codes[c.row]].replace(/^N\/A$/, "NA"), name);
     const derived = (await probe(page)).requests.slice(requestsBefore).filter((r) => r.kind === "derive");
     assert.deepEqual(derived, [], "the card asks R for nothing");
-    assert.ok(await page.locator(".cnx-drawer .cnx-details").isVisible());
+    const dialog = page.locator(".cnx-details-dialog");
+    assert.ok(await dialog.locator(".cnx-details").first().isVisible());
+    assert.deepEqual(await dialog.locator("h4").allTextContents(), ["Position", "Meta data"]);
+    assert.equal(await page.locator(".cnx-cellcard").count(), 0, "the dialog takes the pinned card away");
+    const at = await dialog.boundingBox();
+    const frame = await canvasBox(page);
+    assert.ok(Math.abs(at.x + at.width / 2 - (frame.x + frame.w / 2)) < 3, "in the middle of the picture");
+    assert.equal(Math.round(at.width), 400);
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
     s = await probe(page);
     clean(page);
     await page.close();
@@ -517,7 +544,7 @@ describe("PRJ-C-11 the table of the selected cells", () => {
     await settled(page);
     const selected = (await probe(page)).selection;
     assert.ok(selected.n > 5);
-    await page.locator(".cnx-selection-bar button", { hasText: "Table" }).click();
+    await page.locator(".cnx-seltable-collapsed button", { hasText: "Show table" }).click();
     await page.waitForFunction(() => window.__cnxProbe.table().open && !window.__cnxProbe.table().loading);
     let t = await page.evaluate(() => window.__cnxProbe.table());
     assert.equal(t.nRows, selected.visibleN);
@@ -530,8 +557,9 @@ describe("PRJ-C-11 the table of the selected cells", () => {
       t.columns.slice(1).forEach((c, k) => assert.equal(first[r][k + 1], A.columns[c].levels[A.columns[c].codes[rows[r]]], c));
     }
     // another column is read when it is chosen
-    await page.locator(".cnx-table-columns summary").click();
-    await page.locator(".cnx-table-panel label", { hasText: /^\s*phase\s*$/ }).locator("input").check();
+    await page.locator(".cnx-seltable-buttons button", { hasText: "Column visibility" }).click();
+    await page.locator(".cnx-popmenu-list button", { hasText: /^\s*phase\s*$/ }).click();
+    await page.keyboard.press("Escape");
     await page.waitForFunction(() => window.__cnxProbe.table().columns.includes("phase") && !window.__cnxProbe.table().loading);
     t = await page.evaluate(() => window.__cnxProbe.table());
     const at = t.columns.indexOf("phase");
@@ -591,7 +619,7 @@ describe("PRJ-C-11 the table of the selected cells", () => {
     await settled(page);
     const selected = (await probe(page)).selection;
     assert.ok(selected.n > 5);
-    await page.locator(".cnx-selection-bar button", { hasText: "Table" }).click();
+    await page.locator(".cnx-seltable-collapsed button", { hasText: "Show table" }).click();
     await page.waitForFunction(() => window.__cnxProbe.table().open && !window.__cnxProbe.table().loading);
     let t = await page.evaluate(() => window.__cnxProbe.table());
     assert.equal(t.nRows, selected.visibleN);
@@ -604,17 +632,20 @@ describe("PRJ-C-11 the table of the selected cells", () => {
       t.columns.slice(1).forEach((c, k) => assert.equal(first[r][k + 1], A.columns[c].levels[A.columns[c].codes[rows[r]]], c));
     }
     // another column is read when it is chosen
-    await page.locator(".cnx-table-columns summary").click();
-    await page.locator(".cnx-table-panel label", { hasText: /^\s*phase\s*$/ }).locator("input").check();
+    await page.locator(".cnx-seltable-buttons button", { hasText: "Column visibility" }).click();
+    await page.locator(".cnx-popmenu-list button", { hasText: /^\s*phase\s*$/ }).click();
+    await page.keyboard.press("Escape");
     await page.waitForFunction(() => window.__cnxProbe.table().columns.includes("phase") && !window.__cnxProbe.table().loading);
     t = await page.evaluate(() => window.__cnxProbe.table());
     const at = t.columns.indexOf("phase");
     const cells = await page.evaluate(() => window.__cnxProbe.tableCells([0]));
     assert.equal(cells[0][at], A.columns.phase.levels[A.columns.phase.codes[rows[0]]]);
     // the file R makes
-    await page.locator(".cnx-table-head button", { hasText: "Download CSV" }).click();
-    await new Promise((r) => setTimeout(r, 4000));
-    const [download] = await Promise.all([page.waitForEvent("download"), page.locator(".cnx-table-head button", { hasText: "Download CSV" }).click()]);
+    const save = async (format) => {
+      await page.locator(".cnx-seltable-buttons button", { hasText: "Download" }).click();
+      await page.locator(".cnx-popmenu-list button", { hasText: format }).click();
+    };
+    const [download] = await Promise.all([page.waitForEvent("download"), save("CSV")]);
     assert.match(download.suggestedFilename(), /^selection_\d+_cells\.csv$/);
     const lines = parseCsv(readFileSync(await download.path(), "utf8"));
     assert.deepEqual(lines[0], t.columns.map((c) => (c === "@cell" ? "barcode" : c)));
@@ -628,7 +659,7 @@ describe("PRJ-C-11 the table of the selected cells", () => {
     assert.equal(out.nRows, selected.n);
     assert.deepEqual(out.columns, t.columns);
     // Excel: a zip with the same number of rows
-    const [book] = await Promise.all([page.waitForEvent("download"), page.locator(".cnx-table-head button", { hasText: "Download Excel" }).click()]);
+    const [book] = await Promise.all([page.waitForEvent("download"), save("Excel")]);
     assert.match(book.suggestedFilename(), /\.xlsx$/);
     const bytes = readFileSync(await book.path());
     assert.equal(bytes.subarray(0, 2).toString("latin1"), "PK");
@@ -643,12 +674,12 @@ describe("PRJ-C-11 the table of the selected cells", () => {
     await useTool(page, "Box");
     await drag(page, [0.2, 0.2], [0.8, 0.8]);
     await settled(page);
-    await page.locator(".cnx-selection-bar button", { hasText: "Table" }).click();
+    await page.locator(".cnx-seltable-collapsed button", { hasText: "Show table" }).click();
     await page.waitForFunction(() => window.__cnxProbe.table().open);
     const all = (await page.evaluate(() => window.__cnxProbe.table())).nRows;
     await page.locator(".cnx-selection-bar button", { hasText: "Clear" }).click();
     await page.waitForFunction(() => window.__cnxProbe.table().nRows === 0);
-    assert.equal(await page.locator(".cnx-table-panel").count(), 0, "no selection, no table");
+    assert.equal(await page.locator(".cnx-seltable").count(), 0, "no selection, no table");
     assert.ok(all > 0);
     clean(page);
     await page.close();
@@ -656,15 +687,22 @@ describe("PRJ-C-11 the table of the selected cells", () => {
 });
 
 describe("PRJ-C-12 the settings drawer", () => {
-  test("holds appearance, data and filters; shuts the page behind it; Escape closes it; it can be moved", async () => {
+  test("holds appearance, data and filters; leaves the page behind free; Escape closes it; it moves by its handle", async () => {
     const page = await open("a");
+    await page.setViewportSize({ width: 1500, height: 720 });
     await page.locator(".cnx-settings-button").click();
     const drawer = page.locator(".cnx-drawer[aria-label=Settings]");
     await drawer.waitFor();
+    await settled(page);
+    // on a wide window the picture keeps its place to the left of the drawer
+    const edge = await drawer.boundingBox();
+    const under = await canvasBox(page);
+    assert.ok(under.x + under.w <= edge.x + 1, `the picture reaches ${under.x + under.w}, the drawer starts at ${edge.x}`);
     for (const title of ["Appearance", "Data", "Group filters"]) assert.equal(await drawer.locator(".cnx-section h4", { hasText: title }).count(), 1, title);
     // the explanation of a section is behind its info button
     assert.equal(await page.locator("dialog[open]").count(), 0);
     await page.locator("button[aria-label='About Data']").click();
+    await page.locator("dialog[open]").waitFor();
     assert.equal(await page.locator("dialog[open]").isVisible(), true);
     await page.keyboard.press("Escape");
     await page.locator("dialog[open]").waitFor({ state: "detached" });
@@ -673,27 +711,43 @@ describe("PRJ-C-12 the settings drawer", () => {
     await page.locator(".cnx-slider", { has: page.locator("label", { hasText: "Show % of cells" }) }).locator("input").fill("50");
     await settled(page);
     assert.ok((await probe(page)).statusLine.shown < before);
-    // the picture behind does not take a drag while the drawer is open (the press closes the drawer)
+    // the drawer is not modal on a wide window: the picture behind takes the drag and the drawer stays
+    assert.equal(await page.locator(".cnx-drawer-scrim").count(), 0, "no scrim on a wide window");
+    await useTool(page, "Box");
     const box = await canvasBox(page);
-    await page.mouse.move(box.x + box.w * 0.3, box.y + box.h * 0.3);
+    await page.mouse.move(box.x + box.w * 0.15, box.y + box.h * 0.3);
     await page.mouse.down();
-    await page.mouse.move(box.x + box.w * 0.5, box.y + box.h * 0.5, { steps: 4 });
+    await page.mouse.move(box.x + box.w * 0.35, box.y + box.h * 0.5, { steps: 4 });
     await page.mouse.up();
-    assert.equal((await probe(page)).selection.n, 0);
-    // the press on the page behind only closes the drawer
-    await drawer.waitFor({ state: "detached" });
-    await page.locator(".cnx-settings-button").click();
-    await drawer.waitFor();
-    // it moves to the other side and keeps the side for the next time
-    const side = () => drawer.getAttribute("data-side");
-    assert.equal(await side(), "right");
-    await drawer.locator("button[aria-label='Move to the left']").click();
-    assert.equal(await side(), "left");
+    await settled(page);
+    assert.ok((await probe(page)).selection.n > 0, "a drag on the picture selects with the drawer open");
+    assert.equal(await drawer.isVisible(), true);
+    await page.locator(".cnx-selection-bar button", { hasText: "Clear" }).click();
+    // it moves sideways by its handle, and keeps its place for the next time
+    const right = () => drawer.evaluate((el) => el.getBoundingClientRect().right);
+    const handle = drawer.locator(".cnx-drawer-handle");
+    const start = await right();
+    await handle.focus();
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    assert.equal(Math.round(start - (await right())), 48, "two arrow presses move it 2 x 24 px");
+    const moved = await right();
     await page.keyboard.press("Escape");
     await drawer.waitFor({ state: "detached" });
     await page.locator(".cnx-settings-button").click();
-    assert.equal(await drawer.getAttribute("data-side"), "left");
-    await drawer.locator("button[aria-label='Move to the right']").click();
+    await drawer.waitFor();
+    assert.equal(Math.round(await right()), Math.round(moved), "the place is kept");
+    const hb = await handle.boundingBox();
+    await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(hb.x + hb.width / 2 + 30, hb.y + hb.height / 2, { steps: 5 });
+    await page.mouse.up();
+    assert.ok((await right()) > moved + 20, "dragging the handle to the right moves it back");
+    await handle.focus();
+    await page.keyboard.press("Home");
+    assert.equal(Math.round(await drawer.evaluate((el) => el.getBoundingClientRect().left)), 0, "Home puts it at the left edge");
+    await page.keyboard.press("End");
+    assert.equal(Math.round(await right()), await page.evaluate(() => document.documentElement.clientWidth), "End puts it back at the right edge");
     // on a narrow screen it fills the page
     await page.setViewportSize({ width: 600, height: 720 });
     const w = await drawer.evaluate((el) => el.getBoundingClientRect().width);
@@ -722,11 +776,11 @@ describe("PRJ-C-13 the colours of the levels", () => {
     await goTo(page, "Colour management");
     const box = page.locator('.cnx-colour-column[data-column="cell_type"]');
     await box.waitFor();
-    await box.locator("button", { hasText: "Show" }).click();
     const requestsBefore = (await probe(page)).requests.length;
     const target = "#123456";
-    await box.locator(".cnx-color").first().locator("input[type=text]").fill(target);
-    await box.locator(".cnx-color").first().locator("input[type=text]").press("Tab");
+    await box.locator(".cnx-color-button").first().click();
+    await box.locator(".cnx-color-pop input[type=text]").fill(target);
+    await box.locator(".cnx-color-pop input[type=text]").press("Tab");
     assert.deepEqual((await probe(page)).requests.slice(requestsBefore), [], "a colour change asks for nothing");
     await goTo(page, "Projection");
     const changed = await legendColors(page);
@@ -735,10 +789,108 @@ describe("PRJ-C-13 the colours of the levels", () => {
     // another page opened later still has it, and Reset brings the data set's colours back
     await goTo(page, "Colour management");
     await box.waitFor();
-    await box.locator("button", { hasText: "Show" }).click();
     await box.locator("button", { hasText: "Reset cell_type" }).click();
     await goTo(page, "Projection");
     assert.deepEqual(await legendColors(page), first);
+    clean(page);
+    await page.close();
+  });
+});
+
+describe("PRJ-C-14 Split by, the labels of the groups, the border and square pictures", () => {
+  const sw = (page, label) => page.locator(`.cnx-switch[data-switch="${label}"] input`);
+  /** The camera of every panel, as text. */
+  const cameras = async (page) => (await probe(page)).panels.map((p) => JSON.stringify(p.camera));
+  const zoomIn = (page) => page.locator('.cnx-tools button', { hasText: /^Zoom in$/ }).first().click();
+
+  test("one panel for each level of the column, the same cells, a legend of all of them, Sync zoom, and back to one picture", async () => {
+    const page = await open("a");
+    const sample = A.columns.sample;
+    await useTool(page, "Box");
+    await drag(page, [0.3, 0.3], [0.7, 0.7]);
+    await settled(page);
+    const picked = (await probe(page)).selection;
+    assert.ok(picked.n > 0);
+    // a three-dimensional projection has no Split by; the first one is two-dimensional
+    await choose(page, "Split by", "sample");
+    await page.locator(".cnx-controls label", { hasText: "Show all panels" }).locator("input").check();
+    await page.waitForFunction((k) => window.__cnxProbe.panels().length === k, sample.levels.length);
+    await settled(page, 600);
+    let s = await probe(page);
+    // each panel holds every cell and draws the cells of its own level
+    assert.deepEqual(s.panels.map((p) => p.nPoints), sample.levels.map(() => A.n));
+    assert.deepEqual(s.panels.map((p) => p.nVisible), sample.counts);
+    assert.deepEqual(s.panels.map((p) => p.label), sample.levels);
+    // the legend counts the cells of every panel together, and the selection came along
+    assert.deepEqual(countsOf(legendOf(s)), expectedLegend(A, s.panels[0].colorBy.column));
+    assert.deepEqual(s.selection.rows, picked.rows);
+    // Sync zoom is on: one zoom moves every panel; off, only the one that is zoomed
+    const before = await cameras(page);
+    await zoomIn(page);
+    await settled(page);
+    const synced = await cameras(page);
+    assert.ok(synced.every((c, i) => c !== before[i]), "every panel zoomed");
+    assert.equal(new Set(synced).size, 1, "to the same view");
+    await sw(page, "Sync zoom").uncheck();
+    await zoomIn(page);
+    await settled(page);
+    const apart = await cameras(page);
+    assert.notEqual(apart[0], synced[0]);
+    assert.deepEqual(apart.slice(1), synced.slice(1));
+    // Columns
+    await choose(page, "Columns", "1");
+    await settled(page);
+    assert.equal(await page.evaluate(() => window.__cnxProbe.controls().columns), 1);
+    // back to one picture with what the split had
+    await choose(page, "Split by", "None");
+    await page.waitForFunction(() => window.__cnxProbe.panels().length === 1);
+    await settled(page, 600);
+    s = await probe(page);
+    assert.deepEqual(s.selection.rows, picked.rows);
+    assert.equal(s.panels[0].nVisible, A.n);
+    clean(page);
+    await page.close();
+  });
+
+  test("Group labels: the name of every level on the picture, none when the switch is off", async () => {
+    const page = await open("a");
+    const levels = A.columns.cell_type.levels;
+    await openSettings(page);
+    // the sample says the author wants them, so they are there before anything is switched
+    assert.equal(await sw(page, "Group labels").isChecked(), true);
+    await sw(page, "Group labels").uncheck();
+    assert.equal(await page.locator(".cnx-group-labels").count(), 0);
+    await sw(page, "Group labels").check();
+    await page.waitForSelector(".cnx-group-labels text");
+    assert.deepEqual((await page.locator(".cnx-group-labels text").allTextContents()).sort(), [...levels].sort());
+    // every label is inside the picture, and takes no pointer
+    const box = await canvasBox(page);
+    for (const t of await page.locator(".cnx-group-labels text").all()) {
+      const r = await t.boundingBox();
+      assert.ok(r.x >= box.x - 1 && r.x + r.width <= box.x + box.w + 1 && r.y >= box.y - 1 && r.y + r.height <= box.y + box.h + 1, "inside");
+    }
+    assert.equal(await page.$eval(".cnx-group-labels", (e) => getComputedStyle(e).pointerEvents), "none");
+    await sw(page, "Group labels").uncheck();
+    assert.equal(await page.locator(".cnx-group-labels").count(), 0);
+    clean(page);
+    await page.close();
+  });
+
+  test("Keep plots square makes the picture as wide as it is high; Draw border draws the cells again", async () => {
+    const page = await open("a");
+    await openSettings(page);
+    const before = (await probe(page)).panels[0].drawCount;
+    await sw(page, "Draw border around cells").check();
+    await settled(page);
+    assert.ok((await probe(page)).panels[0].drawCount > before, "the panel was drawn again with the ring");
+    await sw(page, "Keep plots square").check();
+    await settled(page);
+    const b = await canvasBox(page);
+    assert.ok(Math.abs(b.w - b.h) <= 1, `${b.w} by ${b.h}`);
+    await sw(page, "Keep plots square").uncheck();
+    await settled(page);
+    const free = await canvasBox(page);
+    assert.ok(Math.abs(free.w - free.h) > 1);
     clean(page);
     await page.close();
   });

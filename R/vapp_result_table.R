@@ -4,9 +4,17 @@
 
 VAPP_RESULT_PAGE_LENGTHS <- c(20, 50, 100)
 
+# The colours of the highlighted tables, those of the old Viewer's chart theme
+# (`cerebro_plotly_theme()`): the ramp ends in the accent, bars are the signal
+# blue, a logical is a muted green or a muted brick.
+VAPP_RESULT_ACCENT <- "#f97316"
+VAPP_RESULT_SIGNAL <- "#2f6fd6"
+VAPP_RESULT_UP <- "#4c9a6b"
+VAPP_RESULT_DOWN <- "#c05b5b"
+
 # 101 steps from white to the accent colour of the Viewer.
 vapp_result_ramp <- function(n = 102L) {
-  grDevices::colorRampPalette(c("#ffffff", "#e69f00"))(n)
+  grDevices::colorRampPalette(c("white", VAPP_RESULT_ACCENT))(n)
 }
 
 # A background colour for each value, by steps over the column's own range.
@@ -28,32 +36,88 @@ vapp_result_style_steps <- function(range, colors) {
   ))
 }
 
-# The table of a page with nothing in it: the header and a line saying so.
+# The class of the old tables: striped, bordered and condensed (Bootstrap's
+# names; the Viewer's stylesheet draws them, the page has no Bootstrap).
+VAPP_RESULT_TABLE_CLASS <- "stripe table-bordered table-condensed"
+
+# The table of a page with nothing in it: the header only, as the old page had.
 vapp_result_empty_table <- function(table) {
   DT::datatable(
     table[0, , drop = FALSE],
     rownames = FALSE,
     selection = "none",
-    class = "stripe compact",
+    class = VAPP_RESULT_TABLE_CLASS,
+    filter = "none",
     options = list(
-      dom = "t",
-      ordering = FALSE,
-      language = list(emptyTable = "No rows to show.")
+      dom = "Brtip",
+      lengthMenu = VAPP_RESULT_PAGE_LENGTHS,
+      pageLength = VAPP_RESULT_PAGE_LENGTHS[[1L]],
+      scrollX = TRUE
     )
   )
 }
 
+# The "Download" button of the table's toolbar, which opens "CSV" and "Excel".
+# The files are written by R (the table is paged on the server, so the
+# browser holds one page only): each entry presses the link of that download
+# (`ids`, the ids of the two links), which writes the rows the table shows
+# after its filters.
+vapp_result_download_buttons <- function(ids) {
+  press <- function(id) {
+    DT::JS(sprintf(
+      "function(e, dt, node, config) { var a = document.getElementById(%s); if (a) { a.click(); } }",
+      jsonlite::toJSON(id, auto_unbox = TRUE)
+    ))
+  }
+  list(
+    "colvis",
+    list(
+      extend = "collection",
+      text = "Download",
+      buttons = list(
+        # `extend` names the button the entry is made from (DT wants one);
+        # `action` replaces what that button would do
+        list(extend = "csv", text = "CSV", action = press(ids[["csv"]])),
+        list(extend = "excel", text = "Excel", action = press(ids[["xlsx"]]))
+      )
+    )
+  )
+}
+
+# Puts the name of each column into the label of its filter, so that a screen
+# reader can say what the field filters.
+VAPP_RESULT_FILTER_LABELS <- paste(
+  "function() {",
+  "  var api = this.api();",
+  "  var table = $(api.table().container());",
+  "  var headers = api.columns().header().toArray();",
+  "  setTimeout(function() {",
+  "    table.find('thead tr:last-child, tfoot tr:first-child').each(function() {",
+  "      $(this).children('td').each(function(index) {",
+  "        var label = 'Filter ' + $(headers[index]).text().trim();",
+  "        $(this).find('input, select').attr('aria-label', label);",
+  "      });",
+  "    });",
+  "  }, 0);",
+  "}",
+  sep = "\n"
+)
+
 # The widget for `table`. `hide` names columns that start hidden, `colors` is
 # the colour of each level of the first column (a named vector, or empty);
 # `filter = FALSE` leaves out the row of filters under the header (TBL-004: a
-# very large table has none).
+# very large table has none); `hide_long = FALSE` keeps a column with long text
+# in view; `downloads` are the ids of the links the "Download" button presses
+# (`c(csv =, xlsx =)`), none for a table without that button.
 vapp_result_datatable <- function(
   table,
   format = TRUE,
   highlight = TRUE,
   hide = character(),
   colors = character(),
-  filter = TRUE
+  filter = TRUE,
+  hide_long = TRUE,
+  downloads = NULL
 ) {
   table <- as.data.frame(table, stringsAsFactors = FALSE)
   if (!nrow(table)) {
@@ -67,19 +131,23 @@ vapp_result_datatable <- function(
   }
   hidden <- unique(c(
     match(hide, names(table)),
-    vapp_result_long_columns(table)
+    if (hide_long) vapp_result_long_columns(table)
   ))
   hidden <- hidden[!is.na(hidden)] - 1L
   widget <- DT::datatable(
     table,
-    class = "stripe compact",
+    class = VAPP_RESULT_TABLE_CLASS,
     extensions = c("Buttons", "ColReorder"),
     filter = if (filter) list(position = "top", clear = TRUE) else "none",
     rownames = FALSE,
     selection = "none",
     options = list(
       dom = "Bfrtlip",
-      buttons = list("colvis"),
+      buttons = if (is.null(downloads)) {
+        list("colvis")
+      } else {
+        vapp_result_download_buttons(downloads)
+      },
       columnDefs = c(
         list(list(targets = "_all", className = "dt-middle")),
         if (length(hidden)) list(list(targets = hidden, visible = FALSE))
@@ -87,9 +155,20 @@ vapp_result_datatable <- function(
       colReorder = list(realtime = FALSE),
       lengthMenu = VAPP_RESULT_PAGE_LENGTHS,
       pageLength = VAPP_RESULT_PAGE_LENGTHS[[1L]],
-      scrollX = TRUE
+      scrollX = TRUE,
+      initComplete = DT::JS(VAPP_RESULT_FILTER_LABELS)
     )
   )
+  # barcodes in a monospace face
+  barcode <- match("cell_barcode", names(table))
+  if (!is.na(barcode)) {
+    widget <- DT::formatStyle(
+      widget,
+      columns = barcode,
+      target = "cell",
+      fontFamily = "courier"
+    )
+  }
   align <- function(widget, columns, side) {
     if (!length(columns)) {
       return(widget)
@@ -159,7 +238,7 @@ vapp_result_highlight <- function(widget, original, kinds, colors) {
     DT::formatStyle(
       widget,
       columns = columns,
-      background = DT::styleColorBar(range, "#56b4e9"),
+      background = DT::styleColorBar(range, VAPP_RESULT_SIGNAL),
       backgroundSize = "98% 88%",
       backgroundRepeat = "no-repeat",
       backgroundPosition = "center"
@@ -174,7 +253,10 @@ vapp_result_highlight <- function(widget, original, kinds, colors) {
     widget <- DT::formatStyle(
       widget,
       kinds$logical,
-      color = DT::styleEqual(c(TRUE, FALSE), c("#009e73", "#d55e00")),
+      color = DT::styleEqual(
+        c(TRUE, FALSE),
+        c(VAPP_RESULT_UP, VAPP_RESULT_DOWN)
+      ),
       fontWeight = DT::styleEqual(c(TRUE, FALSE), c("bold", "normal"))
     )
   }

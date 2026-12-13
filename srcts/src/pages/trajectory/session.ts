@@ -18,7 +18,7 @@ import { ScatterSession } from "../scatter/session";
 import type { ScatterRenderer } from "../scatter/session";
 import { lookupOf, pointIndex, subsetRank } from "../scatter/types";
 import type { Decoration, Paint, Panel, PointSet } from "../scatter/types";
-import { defaultTrajectory, loadTrajectory, methodChoices } from "./data";
+import { defaultTrajectory, EDGE_COLOR, edgeLines, loadTrajectory, methodChoices } from "./data";
 import { loadVariable } from "./variables";
 import type { Variable } from "./variables";
 import type { MethodChoice, TrajectoryData } from "./data";
@@ -26,8 +26,6 @@ import type { MethodChoice, TrajectoryData } from "./data";
 export const STATE_COLOR = "@state";
 export const PSEUDOTIME_COLOR = "@pseudotime";
 export const RAMP = "viridis";
-/** The colour of the lines between the states (TRJ-004). */
-const EDGE_COLOR = "#303030";
 const PANEL = "main";
 
 /** The states of a trajectory as a column over the whole data set, with the cells of the trajectory as a mask. */
@@ -126,7 +124,7 @@ export class TrajectorySession extends ScatterSession {
             return { key, n: data.n, rows: data.rows, ...(inverse === undefined ? {} : { inverse }), xy: data.xy, bounds: data.bounds, yDown: false, rank: subsetRank(this.rank, data.rows, data.n) };
           })();
     this.set = set;
-    this.edgeLines = edgesOf(data);
+    this.edgeLines = edgeLines(data);
     if (!this.tableExtended) {
       this.tableExtended = true;
       this.table.addExtras();
@@ -337,17 +335,4 @@ export class TrajectorySession extends ScatterSession {
       keepSquare: this.manifest.defaults?.display?.trajectory_keep_square ?? false,
     };
   }
-}
-
-/** The lines between the states as vertices and segments for the renderer. */
-function edgesOf(data: TrajectoryData): { xy: Float32Array; segments: Uint32Array } | null {
-  const e = data.edges;
-  if (e === null || e.length === 0) return null;
-  const m = e.length / 4;
-  const segments = new Uint32Array(m * 2);
-  for (let i = 0; i < m; i++) {
-    segments[i * 2] = i * 2;
-    segments[i * 2 + 1] = i * 2 + 1;
-  }
-  return { xy: e, segments };
 }

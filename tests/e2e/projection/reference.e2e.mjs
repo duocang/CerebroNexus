@@ -117,11 +117,12 @@ for (const name of names) {
         await settled(page, 500);
         const sel = await page.evaluate(() => ({ n: window.__cnxProbe.selection().n, visibleN: window.__cnxProbe.selection().visibleN }));
         assert.ok(sel.visibleN > 0, "the box selected nothing");
-        await page.locator(".cnx-selection-bar button", { hasText: "Table" }).click();
+        await page.locator(".cnx-seltable-collapsed button", { hasText: "Show table" }).click();
         await page.waitForFunction(() => window.__cnxProbe.table().open && !window.__cnxProbe.table().loading, null, { timeout: 120_000 });
         const t = await page.evaluate(() => window.__cnxProbe.table());
         assert.equal(t.nRows, sel.visibleN);
-        const [download] = await Promise.all([page.waitForEvent("download", { timeout: 1_800_000 }), page.locator(".cnx-table-head button", { hasText: "Download CSV" }).click()]);
+        await page.locator(".cnx-seltable-buttons button", { hasText: "Download" }).click();
+        const [download] = await Promise.all([page.waitForEvent("download", { timeout: 1_800_000 }), page.locator(".cnx-popmenu-list button", { hasText: "CSV" }).click()]);
         const lines = readFileSync(await download.path(), "utf8").split("\n");
         if (lines[lines.length - 1] === "") lines.pop();
         assert.equal(lines.length - 1, sel.visibleN, "one row per selected cell");

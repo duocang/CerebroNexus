@@ -4,9 +4,10 @@ export { PALETTE_WIDTH, paletteBytes, parseColor, RAMPS, rampBytes, rampColor, R
 export type { RampName } from "./palette";
 export { fitCamera, fitScale, FIT_MARGIN, toPanelPixel, viewMatrix, viewMatrix3 } from "./view";
 export type { Bounds, Rect, View } from "./view";
-export { composeImage, legendRows, pngOf } from "./export";
-export type { ExportLegend, ExportSpec, ExportStyle, MakeCanvas } from "./export";
+export { composeImage, cropImage, legendRows, pngOf } from "./export";
+export type { ExportKey, ExportLabel, ExportLegend, ExportSpec, ExportStyle, MakeCanvas } from "./export";
 export { SOFTWARE_RENDERER } from "./gl";
 export type { UploadStats } from "./gl";
 export { chartHost, paintCanvas, pointsImage, svgToPng } from "./chartimage";
 export type { LoadImage } from "./chartimage";
+export { pictureIsDark } from "./luma";

@@ -319,3 +319,41 @@ test_that("validateCerebro reports a manifest that breaks the schema", {
   expect_match(v$problems$message[[1]], "`extra` is not a known key")
   expect_identical(v$problems$resource[[1]], "manifest.json")
 })
+
+test_that("a list of plain numbers or strings is checked in one go, and still named when it is wrong", {
+  schema <- jsonlite::fromJSON(
+    '{
+      "type": "object",
+      "properties": {
+        "n": {"type": "array", "items": {"$ref": "#/$defs/count"}},
+        "s": {"type": "array", "items": {"type": "string"}},
+        "x": {"type": "array", "items": {"type": "number", "maximum": 2}}
+      },
+      "$defs": {"count": {"type": "integer", "minimum": 0}}
+    }',
+    simplifyVector = FALSE
+  )
+  chk <- function(json) cnx_schema_check(json, schema)
+  expect_true(cnx_schema_plain_items(
+    list(1L, 2L, 0L),
+    schema$properties$n,
+    schema
+  ))
+  expect_identical(
+    chk('{"n": [0, 5, 7], "s": ["a", "b"], "x": [0.5, 2]}'),
+    character()
+  )
+  expect_match(chk('{"n": [0, -1]}'), "n[2]: -1 is below 0", fixed = TRUE)
+  expect_match(chk('{"n": [0, 1.5]}'), "n[2]: should be integer", fixed = TRUE)
+  expect_match(chk('{"n": [0, "a"]}'), "n[2]: should be integer", fixed = TRUE)
+  expect_match(chk('{"n": [0, null]}'), "n[2]: should be integer", fixed = TRUE)
+  expect_match(chk('{"n": [0, [1]]}'), "n[2]: should be integer", fixed = TRUE)
+  expect_match(chk('{"s": ["a", 1]}'), "s[2]: should be string", fixed = TRUE)
+  expect_match(
+    chk('{"s": ["a", null]}'),
+    "s[2]: should be string",
+    fixed = TRUE
+  )
+  expect_match(chk('{"x": [1, 3]}'), "x[2]: 3 is above 2", fixed = TRUE)
+  expect_identical(chk('{"n": [], "s": []}'), character())
+})

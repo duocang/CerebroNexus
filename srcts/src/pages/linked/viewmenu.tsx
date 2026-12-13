@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { VNode } from "preact";
 import { saveBlob } from "@cnx/charts";
+import { Icon, ShareButton, ShareDialog } from "@cnx/ui";
 import { locationSearch } from "../shell/pages";
 import type { Shell } from "../shell/state";
 import type { LinkedSession } from "./session";
@@ -63,14 +64,18 @@ export function ViewBanner({ session, gate }: { session: LinkedSession; gate: Sa
   );
 }
 
-export function ViewMenu({ session, shell, gate }: { session: LinkedSession; shell: Pick<Shell, "palette" | "setPalette" | "datasetKey" | "entries">; gate: SaveGate }): VNode {
+export function ViewMenu({ session, shell, gate, onPng }: { session: LinkedSession; shell: Pick<Shell, "palette" | "setPalette" | "datasetKey" | "entries">; gate: SaveGate; onPng?: () => Promise<void> }): VNode {
   const input = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
   const [link, setLink] = useState<string | null>(null);
   const selection = session.state.value.selection;
   const { waiting, names } = gate;
 
   const save = (): void => {
-    if (waiting !== null) return;
+    if (waiting !== null) {
+      session.viewNote.value = { kind: "info", text: waiting };
+      return;
+    }
     const text = viewText(viewOf(session, names), true);
     const file = `linked-view-${(shell.datasetKey.value ?? "data").replace(/[^\w.-]+/g, "_")}-${stamp(new Date())}.json`;
     saveBlob(new Blob([text], { type: "application/json" }), file);
@@ -107,16 +112,21 @@ export function ViewMenu({ session, shell, gate }: { session: LinkedSession; she
     }
   };
 
+  const note = session.viewNote.value;
   return (
-    <div class="cnx-view-menu" role="group" aria-label="View">
-      <button type="button" data-action="save-view" disabled={waiting !== null} title={waiting ?? "Save the view as a file"} onClick={save}>
-        Save view
-      </button>
-      <button type="button" data-action="share-link" disabled={waiting !== null} title={waiting ?? "Make a link that opens this view"} onClick={() => void share()}>
+    <>
+      <ShareButton disabled={waiting !== null} onClick={() => setOpen(true)} />
+      <ShareDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        {...(onPng === undefined ? {} : { onPng: () => void onPng() })}
+        onDownloadJson={save}
+        onOpenJson={() => input.current?.click()}
+        status={note?.text ?? waiting ?? ""}
+      />
+      <button type="button" class="cnx-copy-link" data-action="share-link" disabled={waiting !== null} title={waiting ?? "Make a link that opens this view"} onClick={() => void share()}>
+        <Icon name="share-alt" />
         Copy link
-      </button>
-      <button type="button" data-action="load-view" onClick={() => input.current?.click()}>
-        Load view
       </button>
       <input
         ref={input}
@@ -131,7 +141,7 @@ export function ViewMenu({ session, shell, gate }: { session: LinkedSession; she
           el.value = "";
         }}
       />
-      {link !== null && <input type="text" class="cnx-link-box" readOnly aria-label="Link to this view" value={link} onFocus={(e) => (e.currentTarget as HTMLInputElement).select()} />}
-    </div>
+      {link !== null && <input type="text" class="cnx-link-box cnx-link-float" readOnly aria-label="Link to this view" value={link} onFocus={(e) => (e.currentTarget as HTMLInputElement).select()} />}
+    </>
   );
 }

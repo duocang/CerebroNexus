@@ -2,6 +2,7 @@
 // Extra material, Gene ID conversion, About), read from the page itself: every
 // control R wrote, every sentence, every figure and every table. The probe
 // takes its numbers from here, so it says what a person would see.
+import { downloadLinks } from "./downloads";
 import { tableOf, type TableState } from "./read";
 
 export interface ControlState {
@@ -103,6 +104,6 @@ export function readBlock(page: string): BlockState {
     texts,
     figures,
     tables,
-    downloads: Array.from(root.querySelectorAll("a.shiny-download-link")).filter(visible).map((a) => text(a)),
+    downloads: downloadLinks(root),
   };
 }

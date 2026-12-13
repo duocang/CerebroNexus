@@ -26,11 +26,14 @@ export interface GeneSelectorProps {
   /** The id of the text box, when a page has more than one gene box; and the words above it. */
   inputId?: string;
   label?: string;
+  /** The field of a toolbar: the list of genes is a pop-up under it, open while the focus is in the selector, and the names not found are said by the page. */
+  compact?: boolean;
 }
 
-export function GeneSelector({ names, chosen, missing, onText, onToggle, onClear, onHover, inputId = "cnx-gene-input", label = "Genes" }: GeneSelectorProps): VNode {
+export function GeneSelector({ names, chosen, missing, onText, onToggle, onClear, onHover, inputId = "cnx-gene-input", label = "Genes", compact = false }: GeneSelectorProps): VNode {
   const [text, setText] = useState("");
   const [top, setTop] = useState(0);
+  const [open, setOpen] = useState(false);
   const matches = useMemo(() => names.search(text, MOST_MATCHES), [names, text]);
   const picked = new Set(chosen);
   const [start, end] = visibleRange(top, BODY, ROW, matches.length, 4);
@@ -58,7 +61,17 @@ export function GeneSelector({ names, chosen, missing, onText, onToggle, onClear
     );
   }
   return (
-    <div class="cnx-geneselector">
+    <div
+      class={compact ? "cnx-geneselector cnx-compact" : "cnx-geneselector"}
+      onFocusIn={compact ? () => setOpen(true) : undefined}
+      onFocusOut={
+        compact
+          ? (e) => {
+              if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) setOpen(false);
+            }
+          : undefined
+      }
+    >
       <label class="cnx-label" for={inputId}>
         {label}
       </label>
@@ -108,19 +121,21 @@ export function GeneSelector({ names, chosen, missing, onText, onToggle, onClear
           ))}
         </ul>
       )}
-      {missing.length > 0 && (
+      {!compact && missing.length > 0 && (
         <p class="cnx-error" role="status">
           Not found in the data set: {missing.join(", ")}
         </p>
       )}
-      <p class="cnx-hint">
-        {matches.length.toLocaleString("en-US")}
-        {matches.length === MOST_MATCHES ? "+" : ""} of {names.size.toLocaleString("en-US")} genes
-      </p>
-      <ul class="cnx-gene-list" role="listbox" aria-label="Genes" aria-multiselectable="true" tabIndex={0} style={{ height: `${BODY}px` }} onScroll={(e) => setTop((e.currentTarget as HTMLElement).scrollTop)}>
-        <li class="cnx-gene-room" role="presentation" style={{ height: `${matches.length * ROW}px` }} />
-        {rows}
-      </ul>
+      <div class="cnx-gene-popup" hidden={compact && !open}>
+        <p class="cnx-hint">
+          {matches.length.toLocaleString("en-US")}
+          {matches.length === MOST_MATCHES ? "+" : ""} of {names.size.toLocaleString("en-US")} genes
+        </p>
+        <ul class="cnx-gene-list" role="listbox" aria-label="Genes" aria-multiselectable="true" tabIndex={0} style={{ height: `${BODY}px` }} onScroll={(e) => setTop((e.currentTarget as HTMLElement).scrollTop)}>
+          <li class="cnx-gene-room" role="presentation" style={{ height: `${matches.length * ROW}px` }} />
+          {rows}
+        </ul>
+      </div>
     </div>
   );
 }

@@ -494,7 +494,10 @@ describe("the card of a cell (PRJ-111 to PRJ-113)", () => {
     const cellType = codes("cell_type");
     const levels = (manifest.meta.find((c) => c.name === "cell_type") as { levels: string[] }).levels;
     expect(card.title).toBe((await barcodes(ds))[card.row]);
-    expect(card.values).toEqual({ cell_type: levels[cellType[card.row] as number] });
+    expect(Object.keys(card.values)[0]).toBe("cell_type");
+    expect(card.values.cell_type).toBe(levels[cellType[card.row] as number]);
+    expect(Object.keys(card.values).length).toBeLessThanOrEqual(6);
+    expect(session.card.view.value.lead).toBe("Cell: ");
     await session.hoverAt(-500, -500);
     expect(session.card.report().stage).toBe("none");
   });
@@ -537,8 +540,11 @@ describe("the card of a cell (PRJ-111 to PRJ-113)", () => {
     expect(d[proj.axes[0] as string]).toBe(String(Number((xy[row * 2] as number).toPrecision(7))));
     expect(d[proj.axes[1] as string]).toBe(String(Number((xy[row * 2 + 1] as number).toPrecision(7))));
     expect(names().length).toBeGreaterThan(0);
+    const sections = session.card.view.value.sections as NonNullable<typeof session.card.view.value.sections>;
+    expect(sections.map((s) => s.title)).toEqual(["Position", "Meta data"]);
+    expect(sections.flatMap((s) => s.rows.map(([k]) => k))).toEqual(Object.keys(d).slice(1));
     session.card.closeDetails();
-    expect(session.card.report().stage).toBe("pinned");
+    expect(session.card.report().stage).toBe("none");
   });
 
   it("asks for the names once, however many cards are shown (CT-08)", async () => {

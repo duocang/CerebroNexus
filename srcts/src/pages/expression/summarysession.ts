@@ -11,11 +11,15 @@ import { levelColors } from "@cnx/derive";
 import type { GeneRecord } from "@cnx/protocol";
 import type { Selection } from "@cnx/state";
 import type { GroupData } from "../projection/data";
+import { chartOfVariable } from "./variable";
+import type { Variable } from "./variable";
 import { assembleViolins, barsOfMeans, meansOverMask, REST_COLOR, SELECTED_COLOR, SELECTED_LEVELS, selectedAgainstRest, topGenes, violinOne } from "./summary";
 import type { Made, Series } from "./summary";
 
-export type Part = "bars" | "group" | "selected";
-const ALL: readonly Part[] = ["bars", "group", "selected"];
+export type Part = "bars" | "group" | "selected" | "variable";
+const ALL: readonly Part[] = ["bars", "group", "selected", "variable"];
+/** What the genes decide: the chart by a variable of the metadata does not depend on them. */
+export const GENE_PARTS: readonly Part[] = ["bars", "group", "selected"];
 
 /** What the summary reads of the page. */
 export interface SummarySource {
@@ -35,6 +39,8 @@ export interface SummarySource {
   /** The selected cells that are drawn. */
   selection(): Selection | null;
   group(column: string): Promise<GroupData>;
+  /** A column of the metadata, categorical or numeric, for the chart of the selected cells by a variable. */
+  variable(column: string): Promise<Variable>;
   /** The colours of the levels of a column: the data set's, or the reader's choice. */
   colors(group: GroupData): readonly string[];
 }
@@ -55,6 +61,10 @@ export class ExpressionSummary {
   readonly bars = signal<Made<BarSpec> | null>(null);
   readonly byGroup = signal<Made<ViolinSpec> | null>(null);
   readonly inSelection = signal<Made<ViolinSpec> | null>(null);
+  /** The selected cells by a variable of the metadata (EXP-025). */
+  readonly byVariable = signal<Made<BarSpec> | Made<ViolinSpec> | null>(null);
+  /** The variable to compare. */
+  readonly variableColumn = signal<string | null>(null);
   /** The grouping column of the violins of the levels. */
   readonly column = signal<string | null>(null);
   /** The charts are on screen: nothing is made while they are not. */
@@ -63,7 +73,7 @@ export class ExpressionSummary {
   readonly busy = signal(0);
   readonly error = signal<string | null>(null);
   private readonly dirty = new Set<Part>(ALL);
-  private readonly tickets: Record<Part, number> = { bars: 0, group: 0, selected: 0 };
+  private readonly tickets: Record<Part, number> = { bars: 0, group: 0, selected: 0, variable: 0 };
   private disposed = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -72,8 +82,11 @@ export class ExpressionSummary {
     /** The grouping columns offered. */
     readonly columns: readonly string[],
     first: string | null,
+    /** The variables the chart of the selected cells can be made by: every column of the metadata. */
+    readonly variables: readonly string[] = [],
   ) {
     this.column.value = first;
+    this.variableColumn.value = first ?? variables[0] ?? null;
   }
 
   dispose(): void {
@@ -91,6 +104,12 @@ export class ExpressionSummary {
     if (name === this.column.value) return;
     this.column.value = name;
     this.refresh(["group"]);
+  }
+
+  setVariable(name: string): void {
+    if (name === this.variableColumn.value) return;
+    this.variableColumn.value = name;
+    this.refresh(["variable"]);
   }
 
   /** What these charts are about changed: they are made again when they are in view. */
@@ -138,6 +157,19 @@ export class ExpressionSummary {
       this.error.value = null;
       return;
     }
+    if (part === "variable") {
+      const selection = this.src.selection();
+      const name = this.variableColumn.value;
+      if (selection === null || name === null) {
+        this.byVariable.value = null;
+        return;
+      }
+      const v = await this.src.variable(name);
+      if (stale()) return;
+      this.byVariable.value = chartOfVariable(v, selection, this.src.mask(), this.src.n);
+      this.error.value = null;
+      return;
+    }
     const series = this.src.series();
     const selection = this.src.selection();
     const column = this.column.value;
@@ -169,7 +201,7 @@ export class ExpressionSummary {
 
   /** The numbers of the charts that are drawn, for the probe. */
   charts(): ProbeChart[] {
-    return [this.bars.value, this.byGroup.value, this.inSelection.value].filter((m): m is Made<BarSpec> | Made<ViolinSpec> => m !== null).map((m) => m.probe);
+    return [this.bars.value, this.byGroup.value, this.inSelection.value, this.byVariable.value].filter((m): m is Made<BarSpec> | Made<ViolinSpec> => m !== null).map((m) => m.probe);
   }
 }
 
