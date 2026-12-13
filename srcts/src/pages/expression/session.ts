@@ -1,24 +1,36 @@
-// The session of the Gene expression page (EXP-001 to EXP-018): a projection
+// The session of the Gene expression page (EXP-001 to EXP-025): a projection
 // coloured by the expression of genes. One gene colours with its values; several
 // colour with their mean, or get a panel each, or three of them are the red,
 // green and blue channels. The values of a gene come from its chunk, once; the
 // largest value of a gene comes from the gene index, so the colour scale is
-// known before any cell is read.
+// known before any cell is read. The cells can be filtered and selected, and the
+// charts under the picture (summary.ts) are made from the same values.
 import { signal } from "@preact/signals";
-import type { Bridge, PageReport, ProbePanel } from "@cnx/bridge";
+import type { Bridge, PageReport } from "@cnx/bridge";
 import type { Dataset } from "@cnx/dataset";
 import { randomRank } from "@cnx/derive";
 import type { GeneIndex, Manifest } from "@cnx/protocol";
-import { rampColor } from "@cnx/render";
-import type { Coloring, PanelSpec, Renderer } from "@cnx/render";
-import { defaultCamera3dFor, fitCamera, orbit, pan3, panBy, panelToData, sphereOf, zoomAt, zoomAt3 } from "@cnx/state";
-import type { Camera } from "@cnx/state";
+import type { PanelSpec, Renderer } from "@cnx/render";
+import { defaultCamera3dFor, fitCamera, orbit, pan3, panBy, sphereOf, zoomAt, zoomAt3 } from "@cnx/state";
+import type { Camera, Filter } from "@cnx/state";
 import type { Tokens } from "@cnx/ui";
 import { DEFAULT_TOKENS } from "@cnx/ui";
-import { loadSpace } from "../projection/data";
+import { shownNumber } from "../projection/columnreader";
+import { groupNames, loadSpace } from "../projection/data";
 import type { SpaceData } from "../projection/data";
+import type { PickerPort } from "../projection/session";
+import { CellTools } from "./cells";
+import { colorOfRows, probePanelsOf, RAMP, uniqueNames } from "./drawn";
+import type { Drawn, ExprColumn } from "./drawn";
 import { GeneNames } from "./genes";
+import { previewOf } from "./preview";
+import type { Preview } from "./preview";
+import { CHANNEL_COLORS } from "./summary";
+import type { Series } from "./summary";
+import { colorsFor, ExpressionSummary } from "./summarysession";
 import { ascendingOrder, denseValues, maxValue, meanValues } from "./values";
+
+export { RAMP };
 
 export type RendererPort = Pick<Renderer, "addSpace" | "removeSpace" | "setFlags" | "setOrder" | "setPanel" | "removePanel" | "invalidate"> & Partial<Pick<Renderer, "stats" | "device">>;
 
@@ -26,8 +38,6 @@ export type RendererPort = Pick<Renderer, "addSpace" | "removeSpace" | "setFlags
 export const MOST_FACETS = 9;
 /** From this many genes the mean is made by R (spec 9.3). */
 export const DERIVE_FROM = 10;
-/** The ramp every continuous colouring uses. */
-export const RAMP = "viridis";
 /** What the legend says while no gene is chosen. */
 export const NO_GENE = "No gene chosen";
 export const FACET_NOTICE = "Separate panels need a 2D projection and 2 to 9 genes";
@@ -41,17 +51,8 @@ export interface Size {
   height: number;
 }
 
-/** One panel as drawn: what it is called, what colours it, and the values behind the colours. */
-interface Drawn {
-  id: string;
-  label: string;
-  genes: string[];
-  rect: PanelSpec["rect"];
-  coloring: Coloring;
-  range: [number, number];
-  values: Float32Array | null;
-  order: Uint32Array | null;
-}
+/** How long the pointer rests on a gene of the list before its card is made, so that sweeping over the list reads nothing (EXP-005). */
+export const PREVIEW_DELAY_MS = 150;
 
 const PANEL_PREFIX = "expr";
 
@@ -77,6 +78,17 @@ export class ExpressionSession {
   readonly drawn = signal<ReadonlyArray<{ label: string; genes: string[]; range: [number, number]; rect: PanelSpec["rect"] }>>([]);
   readonly names = signal<GeneNames | null>(null);
   readonly camera = signal<Camera | null>(null);
+  /** The card of a gene of the list that is not chosen, once it is made (EXP-005). */
+  readonly preview = signal<Preview | null>(null);
+  /** The filters, the selection, the card of a cell and the table (EXP-C-11 to EXP-C-13). */
+  readonly tools: CellTools;
+  /** The charts under the picture (EXP-021 to EXP-023). */
+  readonly summary: ExpressionSummary;
+  readonly filterable: CellTools["filterable"];
+  readonly state: CellTools["state"];
+  readonly card: CellTools["card"];
+  readonly table: CellTools["table"];
+  readonly effective: CellTools["effective"];
 
   private space: SpaceData | null = null;
   private index: GeneIndex | null = null;
@@ -91,6 +103,11 @@ export class ExpressionSession {
   private panelIds: string[] = [];
   private readonly rank: Uint32Array;
   private readonly spaceName: string;
+  /** The columns of expression of what is drawn, for the card, the table and the charts. */
+  private exprColumns: ExprColumn[] = [];
+  private palette: Readonly<Record<string, readonly string[]>> = {};
+  private previewTimer: ReturnType<typeof setTimeout> | null = null;
+  private previewTicket = 0;
 
   constructor(
     private readonly dataset: Dataset,
@@ -98,10 +115,90 @@ export class ExpressionSession {
     private readonly renderer: RendererPort,
     private tokens: Tokens = DEFAULT_TOKENS,
     private readonly bridge: Bridge | null = null,
+    private readonly picker: PickerPort | null = null,
   ) {
     this.projections = manifest.projections.map((p) => ({ id: p.id, name: p.name, dims: p.dims }));
     this.rank = randomRank(manifest.n_cells, dataset.fingerprint);
     this.spaceName = manifest.expression[0]?.id ?? "";
+    const text = (c: ExprColumn, row: number): string => shownNumber(c.values[row] as number);
+    this.tools = new CellTools(
+      {
+        dataset,
+        manifest,
+        renderer,
+        picker,
+        rank: this.rank,
+        space: () => (this.space === null ? null : { key: this.space_key, data: this.space }),
+        view: () => (this.camera.value === null ? null : { camera: this.camera.value, panels: this.rows.map((r) => r.rect) }),
+        panelIds: () => this.panelIds,
+        changed: (what) => {
+          // a selection dims the cells that are not in it
+          if (what === "selection") this.pushAll();
+          this.summary.refresh(what === "mask" ? undefined : ["selected"]);
+        },
+        extra: {
+          names: () => this.exprColumns.map((c) => c.name),
+          text: (name, row) => {
+            const c = this.exprColumns.find((x) => x.name === name);
+            return c === undefined ? "" : text(c, row);
+          },
+          recipe: () => ({ space: this.spaceName, columns: Object.fromEntries(this.exprColumns.map((c) => [c.name, c.genes])) }),
+          card: (row) => this.exprColumns.map((c): [string, string] => [c.name, text(c, row)]),
+        },
+      },
+      manifest.n_cells,
+    );
+    this.filterable = this.tools.filterable;
+    this.state = this.tools.state;
+    this.card = this.tools.card;
+    this.table = this.tools.table;
+    this.effective = this.tools.effective;
+    const groups = groupNames(manifest);
+    const first = [manifest.defaults?.color_by, manifest.groups.main_group, "cell_type"].find((c): c is string => typeof c === "string" && groups.includes(c)) ?? groups[0] ?? null;
+    this.summary = new ExpressionSummary(
+      {
+        n: manifest.n_cells,
+        ramp: RAMP,
+        series: (): Series[] => this.exprColumns.map((c) => ({ label: c.label, values: c.values, color: c.color })),
+        barGenes: () => (this.rgbOn.value ? [...new Set(this.channels.value.filter((g): g is string => g !== null))] : [...this.genes.value]),
+        indexMean: (gene) => this.index?.mean[this.geneNumber(gene)] ?? 0,
+        record: (gene) => this.dataset.geneRecord(this.spaceName, this.geneNumber(gene)),
+        mask: () => this.tools.mask,
+        drawn: () => this.tools.shown.value,
+        selection: () => this.tools.effective.value,
+        group: (column) => this.tools.reader.group(column),
+        colors: (g) => {
+          const meta = this.manifest.meta.find((m) => m.name === g.name);
+          return colorsFor(g, meta?.kind === "categorical" ? meta.colors : null, this.palette[g.name]);
+        },
+      },
+      groups,
+      first,
+    );
+  }
+
+  // ---- what the filter rows of the Projection page ask of a page ----
+
+  levelsOf(column: string): readonly string[] {
+    return this.tools.levelsOf(column);
+  }
+
+  addFilter(column: string): Promise<void> {
+    return this.tools.addFilter(column);
+  }
+
+  changeFilter(filter: Filter): Promise<void> {
+    return this.tools.changeFilter(filter);
+  }
+
+  removeFilterOn(column: string): void {
+    this.tools.removeFilterOn(column);
+  }
+
+  /** The colours the reader chose on the colour page: the violins by group take them. */
+  usePalette(palette: Readonly<Record<string, readonly string[]>>): void {
+    this.palette = palette;
+    this.summary.refresh(["group"]);
   }
 
   get n(): number {
@@ -112,6 +209,7 @@ export class ExpressionSession {
     try {
       const first = this.projections[0];
       if (first === undefined) throw new Error("this data set has no projection");
+      this.tools.open(this.dataset.fingerprint);
       const wanted = this.manifest.defaults?.projection;
       this.projection.value = this.projections.find((p) => p.name === wanted)?.id ?? first.id;
       const [names, index] = await Promise.all([this.dataset.geneNames(this.spaceName), this.dataset.geneIndex(this.spaceName)]);
@@ -127,6 +225,9 @@ export class ExpressionSession {
   dispose(): void {
     this.disposed = true;
     this.ticket++;
+    if (this.previewTimer !== null) clearTimeout(this.previewTimer);
+    this.tools.dispose();
+    this.summary.dispose();
   }
 
   private fail(e: unknown): void {
@@ -154,11 +255,17 @@ export class ExpressionSession {
     try {
       const space = await loadSpace(this.dataset, this.manifest, id);
       if (ticket !== this.ticket || this.disposed) return;
-      if (this.space !== null) this.renderer.removeSpace(this.space_key);
+      if (this.space !== null) {
+        this.renderer.removeSpace(this.space_key);
+        this.picker?.dropSpace(this.space_key);
+      }
       this.space = space;
       this.spaceId = id;
       this.space_key = `${this.dataset.fingerprint}:${id}:expr`;
       this.renderer.addSpace(this.space_key, { xy: space.xy, rank: this.rank, bounds: space.bounds, yDown: false, ...(space.z === null ? {} : { z: space.z }) });
+      this.picker?.setSpace({ id: this.space_key, xy: space.xy, z: space.z, rows: null, total: this.n, bounds: space.bounds, yDown: false });
+      // the filters and the selection belong to the cells, so they are told to the new space as they are
+      this.tools.apply();
       this.camera.value = space.z === null ? fitCamera(space.bounds) : defaultCamera3dFor(sphereOf(space.xy, space.z));
       this.status.value = "ready";
       this.error.value = null;
@@ -181,6 +288,7 @@ export class ExpressionSession {
 
   async setGenes(genes: readonly string[]): Promise<void> {
     this.genes.value = [...genes];
+    if (this.preview.value !== null && genes.includes(this.preview.value.gene)) this.preview.value = null;
     await this.render();
   }
 
@@ -201,6 +309,7 @@ export class ExpressionSession {
   /** Turns the RGB colouring on or off. Going in fills the channels from the first genes of the list that are not set yet; going out adds the genes of the channels to the list (EXP-016). */
   async setRgb(on: boolean): Promise<void> {
     if (on === this.rgbOn.value) return;
+    this.preview.value = null;
     if (on) {
       const list = this.genes.value;
       this.channels.value = [list[0] ?? null, list[1] ?? null, list[2] ?? null];
@@ -324,18 +433,21 @@ export class ExpressionSession {
       }
       const plain = this.tokens.pointNone;
       const rows: Drawn[] = [];
+      const columns: ExprColumn[] = [];
       const genes = this.genes.value;
       if (mode === "none") {
         rows.push({ id: `${PANEL_PREFIX}0`, label: "", genes: [], rect: this.grid(1)[0] as PanelSpec["rect"], coloring: { kind: "none", color: plain }, range: [0, 0], values: null, order: null });
       } else if (mode === "mean") {
         const values = await this.meanOf(genes);
         const max = genes.length === 1 ? this.geneMax(genes[0] as string) : maxValue(values);
+        columns.push({ name: genes.length === 1 ? (genes[0] as string) : `Mean of ${genes.length} genes`, label: genes.length === 1 ? (genes[0] as string) : `Mean expression (${genes.length} genes)`, genes: [...genes], values, color: null });
         rows.push({ id: `${PANEL_PREFIX}0`, label: genes.length === 1 ? (genes[0] as string) : `Mean of ${genes.length} genes`, genes: [...genes], rect: this.grid(1)[0] as PanelSpec["rect"], coloring: { kind: "num", values, ramp: RAMP, min: 0, max }, range: [0, max], values, order: null });
       } else if (mode === "facets") {
         const cols = await Promise.all(genes.map((g) => this.column(g)));
         const shared = Math.max(...genes.map((g) => this.geneMax(g)));
         const rects = this.grid(genes.length);
         genes.forEach((g, i) => {
+          columns.push({ name: g, label: g, genes: [g], values: cols[i] as Float32Array, color: null });
           const max = this.scale.value === "shared" ? shared : this.geneMax(g);
           rows.push({ id: `${PANEL_PREFIX}${i}`, label: g, genes: [g], rect: rects[i] as PanelSpec["rect"], coloring: { kind: "num", values: cols[i] as Float32Array, ramp: RAMP, min: 0, max }, range: [0, max], values: cols[i] as Float32Array, order: null });
         });
@@ -345,6 +457,10 @@ export class ExpressionSession {
         const cols = await Promise.all(chs.map((g) => (g === null ? Promise.resolve(zero) : this.column(g))));
         const maxes = chs.map((g) => (g === null ? 0 : this.geneMax(g))) as [number, number, number];
         const split = this.layout.value === "split";
+        ([0, 1, 2] as const).forEach((i) => {
+          const g = chs[i];
+          if (g !== null) columns.push({ name: g, label: `${["R", "G", "B"][i]} · ${g}`, genes: [g], values: cols[i] as Float32Array, color: CHANNEL_COLORS[i] });
+        });
         if (!split) {
           rows.push({ id: `${PANEL_PREFIX}0`, label: "RGB", genes: chs.filter((g): g is string => g !== null), rect: this.grid(1)[0] as PanelSpec["rect"], coloring: { kind: "rgb", values: [cols[0] as Float32Array, cols[1] as Float32Array, cols[2] as Float32Array], max: maxes }, range: [0, Math.max(...maxes)], values: null, order: null });
         } else {
@@ -365,7 +481,12 @@ export class ExpressionSession {
       this.rows = rows;
       this.notice.value = notice;
       this.drawn.value = rows.map((r) => ({ label: r.label, genes: r.genes, range: r.range, rect: r.rect }));
+      // the names the card and the table give the columns of expression are not those of the metadata (EXP-024)
+      const names = uniqueNames(columns.map((c) => c.name), new Set(this.manifest.meta.map((m) => m.name)));
+      this.exprColumns = columns.map((c, i) => ({ ...c, name: names[i] as string }));
       this.pushAll();
+      this.table.syncExtra();
+      this.summary.refresh();
     } catch (e) {
       if (ticket === this.ticket) this.fail(e);
     }
@@ -374,14 +495,12 @@ export class ExpressionSession {
   private pushAll(): void {
     const camera = this.camera.value;
     if (camera === null || this.status.value !== "ready" && this.status.value !== "loading") return;
-    const flags = new Uint8Array(this.n);
-    this.renderer.setFlags(this.space_key, flags);
     for (const old of this.panelIds) if (!this.rows.some((r) => r.id === old)) this.renderer.removePanel(old);
     this.panelIds = this.rows.map((r) => r.id);
     // the order belongs to the space, so the first panel's order is the one used; several panels with different orders draw in the first's
     this.renderer.setOrder(this.space_key, this.rows[0]?.order ?? null);
     for (const r of this.rows) {
-      this.renderer.setPanel(r.id, { space: this.space_key, rect: r.rect, camera, coloring: r.coloring, size: 3, opacity: 0.85, share: 1 });
+      this.renderer.setPanel(r.id, { space: this.space_key, rect: r.rect, camera, coloring: r.coloring, size: 3, opacity: 0.85, share: 1, dimUnselected: this.tools.state.value.selection !== null });
       this.renderer.invalidate(r.id);
     }
   }
@@ -425,30 +544,58 @@ export class ExpressionSession {
     return this.space?.z !== null && this.space !== null;
   }
 
+  // ---- the card of a gene of the list (EXP-005) ----
+
+  /** The pointer is on a gene of the list, or has left it (`null`): the card of a gene that is not chosen. Nothing of the picture changes. */
+  hoverGene(gene: string | null): void {
+    if (this.previewTimer !== null) clearTimeout(this.previewTimer);
+    this.previewTimer = null;
+    const ticket = ++this.previewTicket;
+    const chosen = gene !== null && (this.genes.value.includes(gene) || (this.rgbOn.value && this.channels.value.includes(gene)));
+    if (gene === null || chosen) {
+      this.preview.value = null;
+      return;
+    }
+    this.previewTimer = setTimeout(() => void this.makePreview(gene, ticket), PREVIEW_DELAY_MS);
+  }
+
+  private async makePreview(gene: string, ticket: number): Promise<void> {
+    try {
+      const record = await this.dataset.geneRecord(this.spaceName, this.geneNumber(gene));
+      if (ticket !== this.previewTicket || this.disposed) return;
+      this.preview.value = previewOf(gene, record, this.tools.mask, this.tools.shown.value);
+    } catch {
+      // a card that cannot be made is not shown; the list still works
+      if (ticket === this.previewTicket) this.preview.value = null;
+    }
+  }
+
   // ---- what the probe may ask ----
 
   report(): PageReport {
+    const t = this.tools;
     return {
       page: "gene_expression",
-      panels: () => this.probePanels(),
+      panels: () =>
+        probePanelsOf(this.rows, { space: this.space, spaceId: this.spaceId, camera: this.camera.value, status: this.status.value, n: this.n, shown: t.shown.value, selected: t.selected.value, drawCount: this.renderer.stats?.panelDraws ?? 0 }),
       legend: () => (this.rows.length > 0 && this.rows.every((r) => r.coloring.kind === "none") ? [{ panel: 0, items: [{ label: NO_GENE, color: this.tokens.pointNone, count: this.n, hidden: false }] }] : []),
-      selection: () => ({ n: 0, rows: [], visibleN: 0 }),
-      filters: () => ({ hidden: {}, active: [], pct: 100 }),
-      statusLine: () => (this.status.value === "ready" ? { shown: this.n, total: this.n } : null),
-      errors: () => (this.error.value === null ? [] : [this.error.value]),
+      selection: () => t.selectionReport(),
+      filters: () => t.filtersReport(),
+      statusLine: () => (this.status.value === "ready" ? { shown: t.shown.value, total: this.n } : null),
+      errors: () => [this.error.value, this.summary.error.value].filter((e): e is string => e !== null),
       gpu: () => ({ webgl2: true, software: this.renderer.device?.software ?? false }),
       coords: (_panel, rows) => {
         const sp = this.space;
         if (sp === null) return [];
         return rows.map((r) => (sp.z === null ? [sp.xy[r * 2] as number, sp.xy[r * 2 + 1] as number] : [sp.xy[r * 2] as number, sp.xy[r * 2 + 1] as number, sp.z[r] as number]));
       },
-      drawnRows: () => Array.from({ length: this.n }, (_, i) => i),
-      summary: () => ({ total: 0, composition: [] }),
-      card: () => ({ stage: "none", row: -1, title: null, values: {}, details: null }),
-      lastExport: () => null,
-      table: () => ({ open: false, nRows: 0, columns: [], loading: false, error: null }),
-      tableCells: () => [],
-      colorOf: (panel, rows) => this.colorOf(panel, rows),
+      drawnRows: () => t.drawnRows(),
+      summary: () => ({ total: t.selected.value, composition: [] }),
+      card: () => t.card.report(),
+      lastExport: () => t.lastExport.value,
+      table: () => t.table.report(),
+      tableCells: (rows) => t.table.cells(rows),
+      colorOf: (panel, rows) => colorOfRows(this.rows[panel], rows, this.tokens.pointNone),
       drawOrder: (panel, k) => {
         const order = this.rows[panel]?.order;
         return Array.from({ length: Math.min(k, this.n) }, (_, i) => (order === null || order === undefined ? i : (order[i] as number)));
@@ -463,55 +610,12 @@ export class ExpressionSession {
         layout: this.layout.value,
         topFirst: this.topFirst.value,
         notice: this.notice.value,
+        tool: t.tool.value,
+        groupColumn: this.summary.column.value,
+        expressionColumns: this.exprColumns.map((c) => c.name),
+        preview: this.preview.value === null ? null : { ...this.preview.value, bins: [...this.preview.value.bins] },
       }),
+      charts: () => this.summary.charts(),
     };
-  }
-
-  private colorOf(panel: number, rows: readonly number[]): string[] {
-    const r = this.rows[panel];
-    if (r === undefined) return [];
-    const c = r.coloring;
-    if (c.kind === "none") return rows.map(() => this.tokens.pointNone);
-    if (c.kind === "num") return rows.map((i) => rampColor(c.ramp, c.values[i] as number, c.min, c.max));
-    if (c.kind === "rgb") {
-      return rows.map((i) => {
-        const hex = (k: 0 | 1 | 2): string => Math.round(Math.min(1, Math.max(0, (c.values[k][i] as number) / Math.max(c.max[k], 1e-30))) * 255).toString(16).padStart(2, "0");
-        return `#${hex(0)}${hex(1)}${hex(2)}`;
-      });
-    }
-    return [];
-  }
-
-  private probePanels(): ProbePanel[] {
-    const sp = this.space;
-    const cam = this.camera.value;
-    return this.rows.map((r, index) => {
-      let camera: ProbePanel["camera"] = { x0: 0, x1: 0, y0: 0, y1: 0 };
-      const size = { width: r.rect.width, height: r.rect.height };
-      if (sp !== null && cam !== null && cam.kind === "2d") {
-        const a = panelToData(cam, sp.bounds, size, false, 0, size.height);
-        const b = panelToData(cam, sp.bounds, size, false, size.width, 0);
-        camera = { x0: Math.min(a[0], b[0]), x1: Math.max(a[0], b[0]), y0: Math.min(a[1], b[1]), y1: Math.max(a[1], b[1]) };
-      } else if (sp !== null && sp.z !== null && cam !== null && cam.kind === "3d") {
-        const sph = sphereOf(sp.xy, sp.z);
-        camera = { x0: sph.center[0] - sph.radius, x1: sph.center[0] + sph.radius, y0: sph.center[1] - sph.radius, y1: sph.center[1] + sph.radius, rot: [cam.yaw, cam.pitch] };
-      }
-      const kind = r.coloring.kind === "num" ? "gene" : r.coloring.kind === "rgb" ? "rgb" : "none";
-      return {
-        index,
-        id: r.id,
-        space: `projection:${this.spaceId}`,
-        loaded: this.status.value === "ready",
-        state: this.status.value === "error" ? "error" : this.status.value === "ready" ? "ready" : "loading",
-        nPoints: this.n,
-        nVisible: this.n,
-        nSelected: 0,
-        drawCount: this.renderer.stats?.panelDraws ?? 0,
-        colorBy: kind === "none" ? { kind } : { kind, genes: r.genes },
-        ...(r.label === "" ? {} : { label: r.label }),
-        ...(r.coloring.kind === "none" ? {} : { color: { ramp: r.coloring.kind === "num" ? RAMP : "rgb", range: r.range } }),
-        camera,
-      } satisfies ProbePanel;
-    });
   }
 }

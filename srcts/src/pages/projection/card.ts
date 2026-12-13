@@ -33,6 +33,8 @@ export interface CardSource {
   /** Where the cell is in the projection on show (`x, y` or `x, y, z`). */
   position(row: number): number[] | null;
   axes(): readonly string[];
+  /** More rows of the card that the page knows without reading anything, such as the expression of the genes it shows (EXP-C-11); they follow the colour column's. */
+  extra?(row: number): Array<[string, string]>;
   /** The columns, shared with whoever else shows them; one of its own if not given. */
   reader?: ColumnReader;
 }
@@ -79,7 +81,7 @@ export class CellCard {
     const [names, value] = await Promise.all([this.src.dataset.cellNames(), column === null ? Promise.resolve(null) : this.value(column, row)]);
     const now = this.view.value;
     if (ticket !== this.latest || now.row !== row || now.stage === "none") return;
-    this.view.value = { ...now, title: names[row] ?? String(row), summary: column === null || value === null ? [] : [[column, value]] };
+    this.view.value = { ...now, title: names[row] ?? String(row), summary: [...(column === null || value === null ? [] : [[column, value] as [string, string]]), ...(this.src.extra?.(row) ?? [])] };
   }
 
   /** Closes the card; the selection is not the card's to change. */
@@ -106,7 +108,7 @@ export class CellCard {
     if (ticket !== this.latest || this.view.value.row !== row || this.view.value.stage !== "pinned") return;
     const axes = this.src.axes();
     const where: Array<[string, string]> = at === null ? [] : at.map((v, i) => [axes[i] ?? ["x", "y", "z"][i] ?? `axis ${i + 1}`, shownNumber(v)]);
-    this.view.value = { ...this.view.value, stage: "detail", title: names[row] ?? String(row), details: [["Barcode", names[row] ?? String(row)], ...where, ...meta.map((c, i): [string, string] => [c.name, values[i] as string])] };
+    this.view.value = { ...this.view.value, stage: "detail", title: names[row] ?? String(row), details: [["Barcode", names[row] ?? String(row)], ...where, ...(this.src.extra?.(row) ?? []), ...meta.map((c, i): [string, string] => [c.name, values[i] as string])] };
   }
 
   /** Back from the record to the pinned card. */
