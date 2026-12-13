@@ -1847,6 +1847,8 @@ websocket 上全部是 JSON。此外只有统计页自己的 Shiny 输入输出�
 | 打开已有 Project 到可以编辑 | 实测（单次，模式"Reload from source file"，保存后数据集是 Not cached）：小档 22 到 25 秒、1m 347 秒，等于重新读一遍源；有缓存时的用时未测 | 缓存在时 3 秒内，不读源文件（推测） |
 | 改一个分组的颜色到预览更新 | 经后台进程重新生成预览 | 一帧内，不发请求 |
 
+**行数预算**（第 13 节闸门 B 条件 5）：引擎调度部分加 Builder 服务端骨架，窄口径约 5,200 行（2026-12-13 实测 5,188 行，`tools/perf/builder/count-skeleton.R`）；新增的会话（`eng_jobs_session`）和表达块统计（`eng_expression_stats`）是必要功能，不为凑数拆分或挪动文件；以后每超出 5%（约 5,460 行）要在合并请求里说明原因。
+
 **规则**：每个合并请求如果触及第 10.1 至 10.4 节的机制，必须在描述里写明测了什么、数字是多少、在什么机器上测的。没测就写"未测"，不得写"应该更快"。
 
 ---
@@ -2014,7 +2016,7 @@ Canvas 2D 后备（FP-11）在闸门 A 之后随 FP 组做，M8 发布前必须�
 2. 文件访问计数符合第 10.5 节：源文件读一遍，没有整文件哈希，产物不读回，同卷时产物字节只写一遍。
 3. 大档 h5ad 的"可以开始配置"时间满足第 10.5 节的预算（T_start + 1.5 × T_adapter，定义见第 6.11 节）。
 4. 用 Builder 保存下来的 `recipe.json` 调 `buildCerebro()`，产物与 Builder 构建的逐字节相同。
-5. 引擎的调度部分（配方、步骤框架、缓存、任务、发布；不含源适配器和分析函数）加 Builder 的服务端骨架，合计不超过约 5,000 行。**口径（2026-12-13 评审后改，闸门 B 实测基线）**：数 `R/` 下不是空行也不是注释行的行（`tools/perf/builder/count-skeleton.R`）；窄口径 = 配方（`eng_recipe`）、步骤框架（`eng_steps*` 的框架部分）、缓存、任务、发布、`buildCerebro()` 入口（`eng_build`），加全部 `bapp_*`；2026-12-13 实测 4,724 行，约 5,000 是留了一点余量的上限。不含源适配器、分析函数、ingest、默认值与问题规则（`eng_defaults`、`eng_issues`、`eng_palette`）、包装与报告（`eng_package`、`eng_report`、`eng_login`、`eng_export`）、步骤体。原先的 4,000 是推测，没有口径；现状对应的 `worker.R`、`coordinator.R`、`publish.R`、`project.R`、`server/project.R`、`async.R`、`plan/` 合计远超 20,000 行。`eng_issues`（811 行）是最大的一块，记作以后可精简，不为过这一条去拆或挪文件。
+5. 引擎的调度部分（配方、步骤框架、缓存、任务、发布；不含源适配器和分析函数）加 Builder 的服务端骨架，合计约 5,200 行（2026-12-13 实测 5,188 行；以后每超出 5% 要说明原因）。**口径（2026-12-13 评审后改，闸门 B 实测基线，所有者第二次评审定为现状）**：数 `R/` 下不是空行也不是注释行的行（`tools/perf/builder/count-skeleton.R`）；窄口径 = 配方（`eng_recipe`）、步骤框架（`eng_steps*` 的框架部分）、缓存、任务、发布、`buildCerebro()` 入口（`eng_build`），加全部 `bapp_*`；2026-12-13 第一次评审实测 4,724 行，GB-01 至 GB-04 之后实测 5,188 行，所有者第二次评审把预算定为这个基线：约 5,200 行。多出来的是必要功能——会话（`eng_jobs_session`，源只读一遍，GB-02）和表达块统计（`eng_expression_stats`，GB-01/GB-04）、值状态与状态消息；不为凑数拆文件。不含源适配器、分析函数、ingest、默认值与问题规则（`eng_defaults`、`eng_issues`、`eng_palette`）、包装与报告（`eng_package`、`eng_report`、`eng_login`、`eng_export`）、步骤体。原先的 4,000 是推测，没有口径；现状对应的 `worker.R`、`coordinator.R`、`publish.R`、`project.R`、`server/project.R`、`async.R`、`plan/` 合计远超 20,000 行。`eng_issues`（811 行）是最大的一块，记作以后可精简，不为过这一条去拆或挪文件。
 
 任何一个闸门不过就停下来改设计。此时改格式、协议和配方的代价最小。
 

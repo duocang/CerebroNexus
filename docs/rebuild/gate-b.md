@@ -2,6 +2,8 @@
 
 ## 第二次评审（GB-06）：空闲机器上的重测
 
+**所有者 2026-12-13 评审通过，带下面的条件**：①条件 5 的行数预算改为实测基线，窄口径约 5,200 行（实测 5,188），会话和表达块统计是必要功能、不为凑数拆文件，以后每超 5% 要说明原因（规格 13 节、10.5）；②没量出来的几项（按步骤的读写字节与耗时、1m 上 MD5 读回的时间占比、缓存与输出不同卷、冷缓存下的"可以配置"、峰值内存对旧 Builder 的 1/5、xenium-prime 与 1m 的逐字节对照）并入 REL-02 的验收清单，条件 2 的整条路径读写倍数（小档 3.6、中档 4.7、1m 15.8 倍源）也在 REL-02 里再核对一次；③三个已知测试失败记入 `open-questions.md` 的 Q-012 并排任务（`todo.md` 的 GB-07）；④B-10 及以后开始。
+
 日期 2026-12-13 晚。被评审的代码：`rebuild/main` 在 `90c546172`（含 GB-01 至 GB-04 的全部合并、`gb-followup`、`gb-values`），从同一棵树（`rebuild-GBD`，`1292a07f0`）装进 `catch\rebuild\gb6\lib`。量测驱动同第一次（`tools/perf/builder/measure.mjs --entry new`），另加 `new.mjs` 的 `CNX_STOP_AT=values_ready`（只量到"可以配置"，`81a765699`）；每次量测顺序跑，**量测期间没有别的测试、构建、e2e 或子代理在跑**。原始数据：`catch\rebuild\gb6\`（`run.log` 顺序和时刻，`perf\gb6\*\result.json`，`cpu.tsv` 每 5 秒的整机 CPU，`install.log`，`count-skeleton.out`，`npm-all.log`，`rb-test.log`）。
 
 | 项 | 判定 | 一句话 |
