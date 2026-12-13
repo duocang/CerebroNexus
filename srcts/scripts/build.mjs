@@ -2,7 +2,7 @@
 // first argument). Output is a function of the sources and the lock file only:
 // no timestamps, no absolute paths, no source maps.
 import { build } from "esbuild";
-import { rm } from "node:fs/promises";
+import { cp, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -36,6 +36,9 @@ export async function buildAll(outdir = DEFAULT_OUT) {
     jsxImportSource: "preact",
     logLevel: "warning",
   });
+  // The JPEG 2000 decoder (OpenJPEG, BSD 2-clause) is not part of any bundle:
+  // a store worker loads it from `j2k/` beside its script, when a tile needs it.
+  await cp(path.join(root, "assets", "j2k"), path.join(outdir, "j2k"), { recursive: true });
   return outdir;
 }
 

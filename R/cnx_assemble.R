@@ -427,7 +427,7 @@ cnx_asm_rewrite <- function(asm, frag, x, map, carry = TRUE) {
     if (!is.null(nm) && all(c("path", "bytes", "hash") %in% nm)) {
       new <- map(v$path)
       if (carry) {
-        cnx_asm_file(asm, frag, v$path, new)
+        cnx_asm_carry(asm, frag, v, new)
       }
       v$path <- new
       return(v)
@@ -443,6 +443,35 @@ cnx_asm_rewrite <- function(asm, frag, x, map, carry = TRUE) {
     v
   }
   walk(x)
+}
+
+# Carry the file of a resource to its new path. A tree resource is a directory:
+# its index file and every file the index lists go instead (spec 4.3).
+cnx_asm_carry <- function(asm, frag, res, new) {
+  if (!identical(res$dtype, "tree")) {
+    return(cnx_asm_file(asm, frag, res$path, new))
+  }
+  members <- cnx_read_tree_index(frag$dir, res)
+  if (!is.data.frame(members)) {
+    cnx_abort(
+      sprintf(
+        "the tree %s of a fragment has no usable index (%s)",
+        res$path,
+        members %||% "missing"
+      ),
+      class = "cnx_assemble_failed"
+    )
+  }
+  cnx_asm_file(
+    asm,
+    frag,
+    cnx_tree_index_path(res$path),
+    cnx_tree_index_path(new)
+  )
+  for (m in members$path) {
+    cnx_asm_file(asm, frag, paste0(res$path, "/", m), paste0(new, "/", m))
+  }
+  invisible(NULL)
 }
 
 # A path mapper: `from` and `to` are prefixes; a path that does not start

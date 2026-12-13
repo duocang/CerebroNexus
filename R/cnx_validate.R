@@ -29,7 +29,8 @@ CNX_CHECKS <- c(
   "table",
   "graph",
   "text",
-  "tree"
+  "tree",
+  "link"
 )
 
 cnx_problem_set <- function() {
@@ -855,6 +856,7 @@ validateCerebro <- function(path, level = c("manifest", "full")) {
     for (i in seq_len(nrow(files))) {
       acc$add(files$resource[i], files$check[i], files$message[i])
     }
+    cnx_check_links(manifest, acc)
     if (level == "full") {
       cnx_check_hashes(dir, manifest, acc)
       cnx_full_checks(dir, manifest, acc)
