@@ -104,7 +104,7 @@
 两件事 E-16 没有做，都记在 `assemble.json` 的 `left_out`，没有静默丢：
 
 1. **HLA 节点的分组汇总**：`ingest` 写 HLA 网络时没有元数据，所以节点属性里没有按分组列的汇总。要在装配时补，必须用源里的免疫数据重算网络，但 `assemble` 不读源和免疫数据。默认处理：页面照常显示网络，没有分组汇总。若 HLA 页确实要它，办法是让 `ingest` 知道配方的分组列（改了分组就重跑 `ingest`），或者把免疫数据也存进缓存供 `assemble` 重算；两者都比现在重，等 HLA 页的实际需要出来再定。
-2. **`spatial.images`、`transform`、`point`、`roi`**：X-03 起 `spatial.images` 里有 `file` 的条目由 `cnxAssemble(pictures = )` 应用（见规格 6.6.8）；`align`、没有 `file` 的条目、`transform`、`point`、`roi` 仍未应用，记在 `left_out`，与 B-13、空间页的图片对齐一起定。2026-12-13：TIFF 类条目、`channels`、`region`、`registration`、`url` 随 VIV-05、VIV-06 做。
+2. **`spatial.images`、`transform`、`point`、`roi`**：X-03 起 `spatial.images` 里有 `file` 的条目由 `cnxAssemble(pictures = )` 应用（见规格 6.6.8）；`align`、没有 `file` 的条目、`transform`、`point`、`roi` 仍未应用，记在 `left_out`，与 B-13、空间页的图片对齐一起定（B-13a 的决定见 Q-013）。2026-12-13：TIFF 类条目、`channels`、`region`、`registration`、`url` 随 VIV-05、VIV-06 做。
 
 
 ## Q-010 免疫组库、HLA、Trekker、附加材料的样本数值参考（2026-12-12，X-04；2026-12-13 FP-09 更新）
@@ -147,3 +147,71 @@ X-04 要每类内容至少一个样本数据集与数值参考一致。原来只
 1. `tests/testthat/test-eng-recipe.R:235`：schema 里的键 `receptor_key` 命中"禁止词"检查。要决定：改键名，还是给这个检查写一条有理由的例外。
 2. `tests/testthat/test-eng-progress.R:225、253`：断言"换一个快任务 5 秒内跑完"，负载下实测 7.0 到 9.7 秒（测的是合成步骤的 mirai 工作进程启动）。空闲机器上没有重跑：先在空闲机器上确认，不过再放宽界限，并写明根据。
 3. `datasets.e2e`"system dialog"：断言最多 2 个任务同时 running，实得 1（`parallel: 1`）。在 `rebuild/main` 上同样失败。要判断是测试假设过时（默认工作进程数）还是缺陷。
+
+## Q-013 空间配方与清单的缺口：B-13a 的决定（2026-12-13，待所有者确认）
+
+B-13（空间）拆分时查到 13 个规格缺口（`todo.md` 的 B-13a 条目）。所有者的标准指示是"问题自己决定"：对标"所有者"的几条（1 至 5、7、11），B-13a 先读旧代码的实际行为，按对等原则（旧版用户可见的行为都要有，确实要舍弃的列出来）定了结论，已写进规格（4.8、4.8.2、6.5.1、6.5.2、6.6.8、6.11、6.12.1）、`recipe.schema.json` 和 `features/builder-input.md` 2.6，全部**待确认**。下面逐项写结论、依据（旧代码的位置）、被舍弃或改变的东西、推翻要花多少。公式、字段名、默认值以规格 4.8.2 和 6.5.1 为准，这里不重抄。
+
+旧代码里读过的：旧 Builder `inst/builder/extras.R`（`builder_alignment_*`、`builder_alignment_viewer_setting`）、`inst/builder/spatial_alignment_server.R`、`inst/builder/www/builder-spatial-canvas.js`、`inst/builder/spatial.R`；`R/spatial_coordinate_transform.R`、`R/spatial_image_manifest.R`；旧 Viewer `inst/viewer/www/background-model.js`、`inst/viewer/utility_functions.R`；新 Viewer `srcts/src/pages/spatial/data.ts` 的 `imageMatrix`、`views.ts` 的 `imagesForRoi`、`srcts/src/state/camera.ts`。
+
+**1. `align` 到 `affine` 的公式（要所有者看）**
+- 结论：取 Viewer `imageMatrix` 的公式：绕图片中点，先缩放和翻转、再旋转、最后平移（规格 4.8.2，附六个数的展开和数值例子）。旧 Builder 画布的顺序是同一个（`drawImage`：平移到中心、旋转、翻转、缩放），旧 `builder_alignment_viewer_setting` 的注释写的也是"绕自己的中心旋转，再平移 `(dx, dy)`"，所以结构相同，只有下面几点不同。
+- `scale` 改为 `scale_x`、`scale_y`：Viewer 页（SPT-023）有 X、Y 分开的缩放，"复制为预设"要能放进配方；旧的单个 `scale` 是两者相等的特例。
+- `dx`、`dy` 是实数，不取整：旧版取整是它的滑块步长（`round(parameters$dx)`），不是想要的行为；`units` 范围下坐标单位可以小于 1，取整会让对齐粗得没法用，也让下面第 3 条的换算不精确。
+- 图片不透明度 `opacity` 默认 **1**，清单图片加可省的 `opacity`（不写等于 1）。旧 Builder 的默认是 0.8，并且会导出到旧 Viewer 的初始不透明度（`builder_alignment_viewer_setting` 的 `image_opacity`），所以旧 Builder 导出的数据集图片默认半透明；新版统一一个默认（直接用写入器的数据集本来就是 1），不让"源自带的图"和"手加的图"各有各的默认。要改回 0.8：只改规格 4.8.2 的默认值和 B-13d 的一个常量。
+- **方向与旧版相反（说明，不是功能缺失）**：Viewer 已有的 `imageMatrix` 在 y 向下的坐标里，`rotation` 为正在屏幕上顺时针，`dy` 为正向下；旧 Builder（y 向上的源坐标）是逆时针、`dy` 为正向上。新旧的数值不能直接对换（旧项目也不迁移，规格 6.5）。同一份配方里 `transform.rotation_degrees`（相机的朝向）为正是逆时针，`align.rotation` 为正是顺时针，两个方向相反，规格里都写了。要统一成逆时针：改 `imageMatrix` 的一个符号和相关向量，Viewer 现有的 `spatial` 测试与 `e2e:spatial` 的读像素夹具要重做，B-13b 之前改最便宜。
+
+**2. `transform[section].scale`：取消（要所有者看）**
+- 依据：旧 Builder 的界面里没有点缩放的控件（`spatial_alignment_server.R` 里只有 `enhance-coordinate_rotation`，`restore_coordinate_controls` 只设旋转，ROI 的 `scale` 写死为 1）；`scale` 只存在于内部的 `.spx_coordinate_transform_spec_normalize`。清单 `presets` 和 Viewer 也没有对应。
+- 被舍弃：点绕支点缩放（无界面，只能由 R 内部调用）。进 FP-10 候选清单（第 6 条）。
+
+**3. `transform.rotation_degrees` 的语义（要所有者看）**
+- 旧版实际行为：转的是**点**，绕 section 点外框的中心（`pivot_method = "bounds_center"`），图不动（画布注释"the image is fixed in the plane"）；导出时烧进坐标（`.spx_apply_coordinate_transform`），旧 Viewer 的 `spatial_plot_rotation` 同样"只转细胞，图靠自己的 `rotation`"。ROI 的旋转在旧 Viewer 显示时做，绕该 ROI 点外框中心（`rotateSpatialCoordinatesByRoi`），图也不动。
+- 结论：配方 `transform[section]` 是**视图的初始朝向**：`rotation_degrees`、`flip_x`、`flip_y`，写进清单 `presets` 同名三项（4.8），**点和图一起转**，不改坐标。支点和方向与旧版一致（外框中心；ROI 用该 ROI 的细胞外框中心；正值逆时针，同旧 `counterclockwise_degrees`）。`flip_x`、`flip_y` 是清单 `presets` 已有的，配方补上（零成本，R 接口用得到）。
+- 被舍弃：**"只转点、图不动"作为单独的一个控件**。它的效果用两个量合成能得到，能力没丢：点相对图转 θ（逆时针）= `transform.rotation_degrees += θ`、`align.rotation += θ`、`align.dx, dy += R_θ(m - c) - (m - c)`（`c` 是 section 外框中心，`m` 是图片中点，`R_θ` 是 4.8.2 的 `R`）。数值例子：`c = (500, 300)`，`m = (100, 100)`，θ = 30°：`(dx, dy)` 增加 `(153.59, -173.21)`。这就是为什么 `dx`、`dy` 不能取整。进 FP-10 候选清单（第 7 条）；所有者不认可时，B-13j、B-13k 里做一个"只转点"的按钮写这三个量，**不用改格式**。
+
+**4. 点大小、点不透明度、ROI（要所有者看；改格式）**
+- 结论：清单 `presets` 加 `point_size`（1 至 20）、`point_opacity`（0.1 至 1），单位和范围同 `defaults.point_size`、`defaults.point_opacity`（不是数据坐标）；另加 `rois: {<ROI 列的取值>: {rotation_degrees, point_size, point_opacity}}`（4.8）。配方：`point: {section: {point_size, point_opacity}}`、`roi: {section: {取值: {rotation_degrees, point_size, point_opacity}}}`（6.5.1）。这些进 `presets` 的优先级：作者预设 > `defaults` > 页面默认，用户在页面里改了仍覆盖，"重置"回预设（SPT-019；B-13c 实现）。
+- 旧 `roi: {section: [{rect, ...}]}` 取消：基线的 ROI 是 ROI 列的**取值**（`spatial_roi_settings[[section]][[roi]]`），图也属于某个取值（`roi_field`、`roi_value`）；矩形是旧 schema 的猜测，基线没有。图属于哪个 ROI 用配方 `images[].region`（B-13a 先加进 schema，VIV-06 沿用同名键，含义同 4.8.1 的 `region`）；`rgb` 图由装配按该取值的细胞算清单图片的 `roi` 外框，Viewer 的 `imagesForRoi` 本来就按外框盖住 ROI 中点来选图，不用改。已知局限：两个 ROI 的外框互相盖住对方的中点时，两个面板都会看到这张图。
+- 被舍弃：点不透明度 0 至 0.1 的区间（Viewer 控件的下限是 0.1，预设不能超出控件）；旧 Builder 界面的初值 0.85、4 不再无条件写出，没写就没有预设；ROI 矩形（旧 schema 里的，基线没有）。
+
+**5. section 的命名与排序：不做（要所有者看）**
+- 基线没有（只能选子集）；`cnxAssemble()` 的 `rename$sections` 保留给 R 用户，配方不开口。改名要级联改 `images[].section`、`transform`、`point`、`roi` 里的引用，排序要改 Viewer 的下拉顺序，都是新能力，没有任务靠它。以后要加：`spatial.names` 加一个可选键，`sections` 的数组顺序变得有意义，无迁移。B-13k 因此不做命名和排序（已改 `todo.md`）。
+- `features/builder-input.md` BI-P01 写的"排除列表"和规格 6.5.1 写的"带入的子集"二者写反了，以装配（`select$sections`，子集）为准，BI-P01 已改。`sections` 数组里的顺序没有意义，输出是源里的顺序。
+
+**6. 源自带的图片：只改对齐，不加隐藏键**
+- 配方 `images` 里 `file` 为 `null`、`label` 是源自带那张图的名字的条目，只能带 `align`（`range` 对它没有意义，B-13f 的 BI-P14 拒绝）。旧 Builder 的"Remove image"也只对上传的图有效，所以对等。装配新增 `pictures_source`（6.6.8）。
+
+**7. "一张图套用到所有 section"（BI-P05）：展开成每个 section 一条（要所有者看）**
+- Builder 展开：`file` 相同，`range`、`align` 各 section 各自记，配方不加共享键。59 个 section 时配方里有 59 条，每条一个 `file` 对象（路径与身份）加 `range`、`align`，按每条约 250 字节估，约 15 KB（估算，未量），配方的写盘与键的计算不受影响；图片文件只读一次（身份相同、按身份缓存）。理由：配方是唯一真相，共享键要引入"哪些 section 共享"的第二份状态，且旧版的缺陷正是共享时把范围也共享了（BI-P05 的备注）。
+
+**8. PNG、JPEG 的检查放在哪个进程**
+- 头部的事实（宽、高、字节数、类型、文件尾标记）在主进程里只读文件头和尾；完整解码（不超过 32 兆像素时）放工作进程，结果按文件身份缓存在工作区里（不写盘，不拷文件）。事实的形状见 6.12.1 的 `datasets[].pictures`。
+- `rgb` 图的金字塔（解码、减半、缩小各层）仍在 `assemble` 的 `cnxAssemble(pictures = )` 里，**`images` 缓存步骤只管 `tiled`**，不扩到 `rgb`：减半后第 0 层长边不超过 8,192，图小；预览数据集用同一个函数，在工作进程里做。触发条件：B-13g 测一张 100 MB 的 PNG 在 `assemble` 和预览里的耗时，超过 10 秒就把 `rgb` 放进 `images` 步骤（键仍是文件身份，`assemble` 硬链接各层）。VIV 组不用为此改 VIV-06。
+
+**9. 大于 8,192 像素的图**：预览数据集用与装配同一个函数、同一个减半，所以预览的第 0 层就是最终 Viewer 看到的那一层；`preview.pictures` 里带减半次数，B-13g 和 B-13l 用它核对。
+
+**10. 预览数据集的键**：`ingest` 的键加各图的文件身份、`section`、`label`、`range`；不含 `align`、`transform`、`point`、`roi`、`sections`、`sample_column`、`roi_column`（6.11）。改这些由浏览器里的草稿覆盖，不重做预览数据集。
+
+**11. `range` 的默认（要所有者看）**
+- 新增 `range.mode = "fit"` 并作默认（配方没写 `range` 就是 `fit`）：等比缩放、居中、一个方向铺满点的外框，即旧 Builder 的默认（`builder_alignment_fit_bounds`）。不算成 `align` 的数：那样每张图都带一组 `dx`、`dy`、`scale_x`、`scale_y`，用户一点 Reset 就丢了"适配"的含义，也让 `align` 里的缩放不再是"相对默认的倍数"。`cell_box` 保留，仍是两个方向各自铺满，只是不再默认。`cnxAssemble(pictures = )` 的默认也改成 `fit`（B-13d，现有测试都写明了 `range`）。
+
+**12. `sample_column`、`roi_column`：加进配方**
+- 查到的：`ingest` 从不调用 `w$set_spatial()`，所以 Builder 构建的数据集清单里 `spatial.sample_column`、`spatial.roi_column` 总是 `null`，Viewer（`scope.ts` 只读清单里的声明）因此看不到 Sample、ROI 选择；旧 Viewer 是靠固定列名猜的（SPT-007、008）。
+- 结论：配方加 `d.spatial.sample_column`、`d.spatial.roi_column`（元数据的分类列名）。默认由 6.5.2 的规则算（旧 Viewer 的猜法搬到 Builder：Sample 取 `sample`、`sample_id`、`orig.ident`，ROI 取 `sample_roi`、`roi`、`roi_id`、`region_of_interest`，不分大小写，取第一个存在且没被排除的分类列）；写了就按写的，用户可以改成别的列（例如 CosMx 的视野列）。只影响 `assemble` 和 `package`。不提供"明确不要"的取值：不想要就排除那一列。这是对旧 Viewer 行为的修复，不是新能力。
+
+**13. y 向上的数据上图与点是否镜像**：不在这里定。B-13d 用 `xenium-mouse-brain` 按 4.8.2 的公式算标志点的位置并写结论，页面像素核对在 B-13l。
+
+**被舍弃或改变的东西（FP-10 候选，需要所有者认可才算例外）**
+
+| 旧版有 | 9.0 | 说明 |
+|---|---|---|
+| 点绕支点缩放（`transform.scale`） | 取消 | 旧 Builder 界面里没有控件，只有内部接口（第 2 条） |
+| "只转点、图不动"的单独控件 | 由 `transform` 加 `align` 合成，没有单独的键 | 公式见第 3 条；不认可时 B-13j、B-13k 做一个按钮，不改格式 |
+| 图片不透明度默认 0.8 | 默认 1 | 默认值，不是功能（第 1 条） |
+| 旋转为正逆时针、`dy` 为正向上（旧 Builder） | `align.rotation` 为正顺时针、`dy` 为正向下 | Viewer 已有的 `imageMatrix` 的方向（第 1 条） |
+| `dx`、`dy` 取整 | 实数 | 旧滑块的步长（第 1 条） |
+| 点不透明度可到 0 | 下限 0.1 | 控件范围（第 4 条） |
+| ROI 矩形（旧 schema） | 取消 | 基线的 ROI 是取值（第 4 条） |
+
+**没做、以后要加的**：section 命名与排序（第 5 条）；`range` 之外的 `base_affine` 来源（VIV-06）；"隐藏源自带图片"（第 6 条）。
