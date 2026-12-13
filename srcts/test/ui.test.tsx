@@ -3,7 +3,7 @@
 import { act } from "preact/test-utils";
 import { render } from "preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Box, Card, ColorPicker, Dialog, Drawer, drawerSide, Icon, IconSprite, Legend, MultiSelect, nextEnabled, NumberRange, PageHeader, Section, Select, SettingsButton, Slider, Switch, typeAhead, VirtualTable, visibleRange } from "@cnx/ui";
+import { Box, Card, ColorPicker, Dialog, Drawer, drawerSide, Icon, IconSprite, Legend, MultiSelect, nextEnabled, NumberRange, PageHeader, PaneBar, SelectionStatus, ShareButton, ShareDialog, Section, Select, SettingsButton, Slider, Switch, typeAhead, VirtualTable, visibleRange } from "@cnx/ui";
 import type { Option } from "@cnx/ui";
 
 let host: HTMLElement | null = null;
@@ -230,7 +230,8 @@ describe("Legend", () => {
     const root = mount(<Legend title="Cell type" items={items} onToggle={onToggle} onIsolate={onIsolate} />);
     const buttons = [...root.querySelectorAll("button")];
     expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
-    expect(buttons[0]?.textContent).toContain("12,345");
+    expect(buttons[0]?.textContent).toContain("(12,345)");
+    expect(root.querySelector("h4")?.textContent).toBe("Cell type:");
     click(buttons[1] as HTMLElement);
     expect(onToggle).toHaveBeenLastCalledWith(1);
     act(() => {
@@ -239,6 +240,22 @@ describe("Legend", () => {
     expect(onIsolate).toHaveBeenLastCalledWith(0);
     key(buttons[1] as HTMLElement, "i");
     expect(onIsolate).toHaveBeenLastCalledWith(1);
+  });
+});
+
+describe("Legend when long", () => {
+  it("keeps three rows with a button that opens the rest, and writes no count for a single level", () => {
+    const many = Array.from({ length: 30 }, (_, i) => ({ label: `L${i}`, color: "#000000", count: i, hidden: false }));
+    const root = mount(<Legend title="Cluster" items={many} onToggle={() => undefined} onIsolate={() => undefined} />);
+    const more = q(root, ".cnx-legend-more");
+    expect(more.textContent).toBe("Show all 30");
+    expect(q(root, "section").classList.contains("cnx-legend-open")).toBe(false);
+    click(more);
+    expect(more.textContent).toBe("Show less");
+    expect(q(root, "section").classList.contains("cnx-legend-open")).toBe(true);
+    const one = mount(<Legend title="Cluster" items={[many[0] as (typeof many)[number]]} onToggle={() => undefined} onIsolate={() => undefined} />);
+    expect(one.querySelector(".cnx-legend-count")).toBeNull();
+    expect(one.querySelector(".cnx-legend-more")).toBeNull();
   });
 });
 
@@ -478,5 +495,54 @@ describe("VirtualTable", () => {
     expect(seen[seen.length - 1]).toBe(0);
     key(body, "PageDown");
     expect(seen[seen.length - 1]).toBe(9);
+  });
+});
+
+describe("PaneBar, SelectionStatus and Share", () => {
+  it("draws one icon button for each tool, skips a hidden one, and reports pressed", () => {
+    const done: string[] = [];
+    const root = mount(
+      <PaneBar
+        tools={[
+          { icon: "vector-square", label: "Box select", pressed: true, onClick: () => done.push("box") },
+          { icon: "eraser", label: "Clear selection", hidden: true, onClick: () => done.push("clear") },
+          { icon: "download", label: "Download PNG", onClick: () => done.push("png") },
+        ]}
+      />,
+    );
+    const buttons = root.querySelectorAll("button");
+    expect([...buttons].map((b) => b.getAttribute("aria-label"))).toEqual(["Box select", "Download PNG"]);
+    expect(buttons[0]?.getAttribute("aria-pressed")).toBe("true");
+    expect(buttons[0]?.querySelector("svg.cnx-icon")).not.toBeNull();
+    click(buttons[1] as Element);
+    expect(done).toEqual(["png"]);
+  });
+
+  it("says Selection workspace with no cells and Active cohort with the buttons for them", () => {
+    const done: string[] = [];
+    const root = mount(<SelectionStatus count={0} onFocus={() => done.push("focus")} onClear={() => done.push("clear")} />);
+    expect(root.textContent).toContain("Selection workspace");
+    expect(root.querySelector("button")).toBeNull();
+    again(<SelectionStatus count={1234} total={50000} onFocus={() => done.push("focus")} onClear={() => done.push("clear")} />);
+    expect(root.textContent).toContain("Active cohort");
+    expect(root.textContent).toContain("Selected 1,234 / 50,000 cells");
+    click(q(root, ".cnx-selection-focus"));
+    click(q(root, ".cnx-selection-clear"));
+    expect(done).toEqual(["focus", "clear"]);
+  });
+
+  it("opens the Share dialog with only the parts a page can do", () => {
+    const done: string[] = [];
+    const root = mount(
+      <>
+        <ShareButton onClick={() => done.push("open")} />
+        <ShareDialog open onClose={() => done.push("close")} onPng={() => done.push("png")} />
+      </>,
+    );
+    click(q(root, ".cnx-share-button"));
+    expect(root.textContent).toContain("Download the current view as an image.");
+    expect(root.textContent).not.toContain("View JSON");
+    click([...root.querySelectorAll("button")].find((b) => b.textContent === "Download PNG") as Element);
+    expect(done).toEqual(["open", "png"]);
   });
 });
