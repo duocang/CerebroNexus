@@ -68,7 +68,7 @@ vapp_upload_open <- function(file, max_mb) {
 }
 
 # The file input and the line that says what became of the file; the page
-# moves this block onto its Load data page, so it is hidden until then.
+# moves this block to the top of its Data info page, so it is hidden until then.
 vapp_upload_ui <- function(config) {
   if (!isTRUE(config$upload_ui)) {
     return(NULL)
@@ -78,9 +78,11 @@ vapp_upload_ui <- function(config) {
     hidden = NA,
     shiny::fileInput(
       "cnx_upload",
-      "Data set (.cnx.tar)",
+      "Select input data (.cnx.tar file)",
       accept = ".tar",
-      width = "100%"
+      width = "350px",
+      buttonLabel = "Browse...",
+      placeholder = "No file selected"
     ),
     shiny::textOutput("cnx_upload_status")
   )

@@ -75,7 +75,7 @@ describe("PRJ-C-01 what is shown when the author chose nothing", () => {
 describe("CT-01, CT-02 a data set switch followed by a change of the colour", () => {
   test("CT-01 B, then another column at once", async () => {
     const page = await open("a");
-    const t = await pick(page, [{ label: "Data set", option: "Beta" }, { label: "Colour by", option: "cell_type" }]);
+    const t = await pick(page, [{ label: "Dataset", option: "Beta" }, { label: "Colour by", option: "cell_type" }]);
     assert.ok(t[1] >= t[0]);
     await settled(page);
     const s = await probe(page);
@@ -91,7 +91,7 @@ describe("CT-01, CT-02 a data set switch followed by a change of the colour", ()
     const page = await open("a");
     for (const gap of [0, 50, 200]) {
       for (let i = 0; i < 10; i++) {
-        await pick(page, [{ label: "Data set", option: "Beta" }, { label: "Data set", option: "Alpha", after: gap }]);
+        await pick(page, [{ label: "Dataset", option: "Beta" }, { label: "Dataset", option: "Alpha", after: gap }]);
       }
       await settled(page);
       const s = await probe(page);
@@ -207,9 +207,9 @@ describe("CT-12, CT-13 a hidden level belongs to its column and to its data set"
     await page.locator(".cnx-legend button", { hasText: "NK" }).first().click();
     await settled(page);
     assert.equal((await probe(page)).panels[0].nVisible, A.n - 75);
-    await pick(page, [{ label: "Data set", option: "Beta" }]);
+    await pick(page, [{ label: "Dataset", option: "Beta" }]);
     await settled(page);
-    await pick(page, [{ label: "Data set", option: "Alpha" }]);
+    await pick(page, [{ label: "Dataset", option: "Alpha" }]);
     await settled(page);
     const s = await probe(page);
     assert.equal(s.fingerprint, app.a.fingerprint);
@@ -252,7 +252,7 @@ describe("PRJ-C-03 the share of cells shown", () => {
     const page = await open("a");
     const requests = (await probe(page)).requests.length;
     const rowsAt = async (pct) => {
-      await setSlider(page, "Cells shown", pct);
+      await setSlider(page, "Show % of cells", pct);
       await settled(page);
       const s = await probe(page);
       assert.ok(Math.abs(s.panels[0].nVisible - (A.n * pct) / 100) <= A.n / 100 + 1, `${pct}% shows ${s.panels[0].nVisible}`);
@@ -291,7 +291,7 @@ describe("PRJ-C-04 a hidden level inside a selection", () => {
     assert.equal(s1.selection.visibleN, N - h);
     assert.equal(s1.summary.total, N - h);
     assert.equal(s1.summary.composition.reduce((a, r) => a + r.count, 0), N - h);
-    assert.match(await page.locator(".cnx-selection-bar").innerText(), new RegExp(`${N - h} cells selected`));
+    assert.match(await page.locator(".cnx-selection-bar").innerText(), new RegExp(`Selected ${N - h} / `));
     await page.locator(".cnx-legend button", { hasText: level }).first().click();
     await settled(page);
     const s2 = await probe(page);
@@ -356,7 +356,7 @@ describe("PRJ-C-05 filters: the cells that pass every one, and none at all", () 
     assert.equal(s.statusLine.shown, afterSample.length);
     assert.deepEqual(s.filters.active, [{ kind: "categorical", column: "sample", levels: [keep] }]);
     assert.equal(legendOf(s).reduce((a, i) => a + i.count, 0), afterSample.length);
-    assert.match(await page.locator(".cnx-status").innerText(), new RegExp(`Showing ${afterSample.length} of ${n} cells`));
+    assert.match(await page.locator(".cnx-status").innerText(), new RegExp(`showing ${afterSample.length} of ${n} cells`));
     // a numeric one on top
     await choose(page, "Add a filter", "nUMI");
     const meta = app.a.manifest.meta.find((c) => c.name === "nUMI");
@@ -464,7 +464,7 @@ describe("PRJ-C-10 the picture of the panel", () => {
     await useTool(page, "Box");
     await drag(page, [0.3, 0.3], [0.6, 0.6]);
     await settled(page);
-    const [download] = await Promise.all([page.waitForEvent("download"), page.locator(".cnx-tools button", { hasText: "Download PNG" }).click()]);
+    const [download] = await Promise.all([page.waitForEvent("download"), page.locator(".cnx-tools button[aria-label=\"Download PNG\"]").click()]);
     assert.match(download.suggestedFilename(), /^projection-umap-\d{8}-\d{6}\.png$/);
     const bytes = readFileSync(await download.path());
     assert.equal(bytes.subarray(1, 4).toString("latin1"), "PNG");
@@ -538,7 +538,7 @@ describe("PRJ-C-11 the table of the selected cells", () => {
     const cells = await page.evaluate(() => window.__cnxProbe.tableCells([0]));
     assert.equal(cells[0][at], A.columns.phase.levels[A.columns.phase.codes[rows[0]]]);
     // the file R makes
-    const [download] = await Promise.all([page.waitForEvent("download"), page.locator(".cnx-tools button", { hasText: "Download PNG" }).click()]);
+    const [download] = await Promise.all([page.waitForEvent("download"), page.locator(".cnx-tools button[aria-label=\"Download PNG\"]").click()]);
     assert.match(download.suggestedFilename(), /^projection-umap-\d{8}-\d{6}\.png$/);
     const bytes = readFileSync(await download.path());
     assert.equal(bytes.subarray(1, 4).toString("latin1"), "PNG");
@@ -661,15 +661,16 @@ describe("PRJ-C-12 the settings drawer", () => {
     await page.locator(".cnx-settings-button").click();
     const drawer = page.locator(".cnx-drawer[aria-label=Settings]");
     await drawer.waitFor();
-    for (const title of ["Appearance", "Data", "Filters"]) assert.equal(await drawer.locator(".cnx-section h4", { hasText: title }).count(), 1, title);
+    for (const title of ["Appearance", "Data", "Group filters"]) assert.equal(await drawer.locator(".cnx-section h4", { hasText: title }).count(), 1, title);
     // the explanation of a section is behind its info button
-    const info = drawer.locator(".cnx-section", { has: page.locator("h4", { hasText: "Data" }) }).locator(".cnx-info");
-    assert.equal(await info.isHidden(), true);
+    assert.equal(await page.locator("dialog[open]").count(), 0);
     await page.locator("button[aria-label='About Data']").click();
-    assert.equal(await info.isVisible(), true);
+    assert.equal(await page.locator("dialog[open]").isVisible(), true);
+    await page.keyboard.press("Escape");
+    await page.locator("dialog[open]").waitFor({ state: "detached" });
     // a control of the drawer works
     const before = (await probe(page)).statusLine.shown;
-    await page.locator(".cnx-slider", { has: page.locator("label", { hasText: "Cells shown" }) }).locator("input").fill("50");
+    await page.locator(".cnx-slider", { has: page.locator("label", { hasText: "Show % of cells" }) }).locator("input").fill("50");
     await settled(page);
     assert.ok((await probe(page)).statusLine.shown < before);
     // the picture behind does not take a drag while the drawer is open (the press closes the drawer)
