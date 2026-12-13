@@ -14,7 +14,7 @@ export function launch({ lib, port }) {
   return {
     command: "Rscript",
     args: [path.join(ROOT, "tests", "e2e", "builder", "serve.R"), ROOT, String(port), key, path.join(HERE, "new-setup.R")],
-    env: { CNX_E2E_LIB: lib },
+    env: { CNX_E2E_LIB: lib, R_LIBS: lib },
     ready: /Listening on (\S+)/,
     url: () => `http://127.0.0.1:${port}/?access_key=${key}`,
   };
