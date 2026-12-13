@@ -1414,16 +1414,19 @@
   - 依赖：ST-09、FP-09
   - 内容：IMR-006 拖动排序；IMR-019 分面和两层配对散点；Clonal UMAP 页签；两个会话同时第一次打开同一数据集时只读一次
   - 验收：IMR 契约逐条通过；用 FP-09 的免疫组库数据验数值（与旧实现对表）
+  - 2026-12-13 代码合入 `9f1aff1cf`（e2e：clonal 9/9、hla 18/18+6/6、trekker 14/14、trajectory 11/11、immune 8/8）；未用 FP-09 数据做数值核对，未做并排截图，所以不勾选；IMR 项已做。
 
 - [ ] **FP-05 HLA 补齐**（L）
   - 依赖：ST-12、FP-09
   - 内容：scope（单个等位基因或配对范围）；队列筛选；Class I × II 配对；Network data 的虚拟滚动（超过 2.5 万行）；HLA 节点按分组列的汇总（Q-009 第 1 条，旧页面如有则做，先核对基线）
   - 验收：HLA 契约逐条通过；用 FP-09 的 HLA 数据验数值（与旧 `hla_*` 函数逐项相等）
+  - 2026-12-13 代码合入 `9f1aff1cf`（e2e：clonal 9/9、hla 18/18+6/6、trekker 14/14、trajectory 11/11、immune 8/8）；未用 FP-09 数据做数值核对，未做并排截图，所以不勾选；HLA 第 7 至 11 项未做（见 issues-specialist-parity.md）。
 
 - [ ] **FP-06 Trekker 补齐**（M）
   - 依赖：T-04、FP-09
   - 内容：外部组织学图片配置；信息按钮（TRK-016）；邻域与免疫信息
   - 验收：TRK 契约逐条通过；用 FP-09 的 Trekker 数据验数值
+  - 2026-12-13 代码合入 `9f1aff1cf`（e2e：clonal 9/9、hla 18/18+6/6、trekker 14/14、trajectory 11/11、immune 8/8）；未用 FP-09 数据做数值核对，未做并排截图，所以不勾选；Trekker 第 19 项未做；Builder/配方里还没有 `trekker_image` 输入（待所有者定放 config 还是配方）。
 
 - [x] **FP-07 登录加固与 EXP-025**（M） `c7a9e19db` — 登录一次性授权加固与浏览器级锁定测试（登录 e2e 7/7）、EXP-025、RGB 小提琴通道色；e2e:expression:reference 未跑；并排截图未做；
   - 依赖：ST-15、G-08
