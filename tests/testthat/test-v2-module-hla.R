@@ -324,3 +324,199 @@ test_that("the matrix and the three tables exist for the page the reader is on",
     expect_equal(nrow(m), 3L)
   })
 })
+
+# the sample data set without its HLA typing: the network and nothing else
+hla_sample_without_typing <- function(envir = parent.frame()) {
+  dir <- withr::local_tempdir(.local_envir = envir)
+  file.copy(vapp_test_sample(), dir, recursive = TRUE)
+  path <- file.path(dir, "tiny.cnx")
+  file <- file.path(path, "manifest.json")
+  m <- jsonlite::read_json(file)
+  m$tables <- Filter(function(t) !identical(t$kind, "hla_typing"), m$tables)
+  m$hla$typing <- FALSE
+  jsonlite::write_json(m, file, auto_unbox = TRUE, null = "null", digits = NA)
+  cnx_open_dataset(path)
+}
+
+unpack <- function(zipfile) {
+  dir <- withr::local_tempdir(.local_envir = parent.frame())
+  utils::unzip(zipfile, exdir = dir)
+  files <- list.files(dir)
+  stats::setNames(
+    lapply(files, function(f) {
+      utils::read.csv(
+        file.path(dir, f),
+        colClasses = "character",
+        na.strings = character()
+      )
+    }),
+    files
+  )
+}
+
+test_that("the page offers the package whether or not there is a typing, and the chain is chosen above both (ST-12)", {
+  html <- as.character(vapp_hla_ui("hla"))
+  expect_match(html, "Download analysis (tables + manifest)", fixed = TRUE)
+  expect_match(html, "Minimum motif size", fixed = TRUE)
+  expect_match(html, "Show unconnected CDR3s", fixed = TRUE)
+  chain <- regexpr("id=\"hla-chain\"", html, fixed = TRUE)
+  typed <- regexpr("output.has_typing === &#39;yes&#39;", html, fixed = TRUE)
+  expect_gt(chain, 0L)
+  expect_lt(chain, typed)
+})
+
+test_that("the package holds the tables of the network of the chain at the size chosen, and the typing and overlap (HLA-019)", {
+  skip_if_not_installed("zip")
+  ds <- vapp_stats_sample()
+  shiny::testServer(vapp_hla_server, args = hla_args(ds), {
+    session$setInputs(
+      tab = "associations",
+      chain = "TRB",
+      feature_type = "motif",
+      allele = "HLA-A*02:01"
+    )
+    session$flushReact()
+    session$setInputs(feature = "M13_3")
+    # the size opens at the one the data set chose for the chain
+    expect_equal(vapp_hla_min_nodes(entry()$default_min_nodes), 2L)
+    got <- unpack(output$package)
+    expect_setequal(
+      names(got),
+      c(
+        "manifest.csv",
+        "nodes.csv",
+        "edges.csv",
+        "motifs.csv",
+        "hla_typing.csv",
+        "allele_overlap.csv"
+      )
+    )
+    # 5 nodes of two motifs, 3 edges
+    expect_equal(nrow(got$nodes.csv), 5L)
+    expect_equal(nrow(got$edges.csv), 3L)
+    expect_equal(sort(got$motifs.csv$n_cdr3), c("2", "3"))
+    expect_equal(nrow(got$hla_typing.csv), 3L)
+    expect_equal(got$allele_overlap.csv$analysis_unit, c("s1", "s2", "s3"))
+    manifest <- stats::setNames(got$manifest.csv$value, got$manifest.csv$field)
+    expect_equal(unname(manifest["chain"]), "TRB")
+    expect_equal(unname(manifest["n_nodes"]), "5")
+    expect_equal(unname(manifest["minimum_motif_nodes"]), "2")
+    expect_equal(unname(manifest["hla_input_channel"]), "stored")
+    expect_equal(unname(manifest["hla_allele_shown"]), "HLA-A*02:01")
+    expect_equal(unname(manifest["dataset"]), "tiny")
+    expect_equal(unname(manifest["CerebroNexus_version"]), "unknown")
+    expect_match(
+      manifest[["allele_overlap"]],
+      "written for HLA-A*02:01, motif M13_3 of chain TRB",
+      fixed = TRUE
+    )
+    expect_match(manifest[["interpretation_warning"]], "FABRICATED FIXTURE")
+  })
+})
+
+test_that("a larger smallest size and the unconnected nodes change the tables, and the manifest says so (HLA-019)", {
+  skip_if_not_installed("zip")
+  ds <- vapp_stats_sample()
+  shiny::testServer(vapp_hla_server, args = hla_args(ds), {
+    session$setInputs(
+      tab = "associations",
+      chain = "TRB",
+      feature_type = "motif",
+      allele = "HLA-A*02:01"
+    )
+    session$flushReact()
+    session$setInputs(feature = "M13_3", pkg_min = 3)
+    got <- unpack(output$package)
+    expect_equal(nrow(got$nodes.csv), 3L)
+    expect_equal(nrow(got$edges.csv), 2L)
+    expect_equal(nrow(got$motifs.csv), 1L)
+    expect_equal(
+      got$manifest.csv$value[got$manifest.csv$field == "minimum_motif_nodes"],
+      "3"
+    )
+    session$setInputs(pkg_min = 2, pkg_isolated = TRUE)
+    got <- unpack(output$package)
+    expect_equal(nrow(got$nodes.csv), 6L)
+    expect_equal(
+      got$manifest.csv$value[got$manifest.csv$field == "show_unconnected_cdr3"],
+      "TRUE"
+    )
+    # a size the slider does not have is kept inside it
+    session$setInputs(pkg_min = 99, pkg_isolated = FALSE)
+    got <- unpack(output$package)
+    expect_equal(
+      got$manifest.csv$value[got$manifest.csv$field == "minimum_motif_nodes"],
+      "10"
+    )
+    expect_equal(nrow(got$nodes.csv), 0L)
+  })
+})
+
+test_that("without a locked feature the overlap is left out and the manifest says why (HLA-019)", {
+  skip_if_not_installed("zip")
+  ds <- vapp_stats_sample()
+  shiny::testServer(vapp_hla_server, args = hla_args(ds), {
+    session$setInputs(
+      tab = "associations",
+      chain = "TRB",
+      feature_type = "motif",
+      allele = "HLA-A*02:01",
+      feature = ""
+    )
+    session$flushReact()
+    got <- unpack(output$package)
+    expect_false("allele_overlap.csv" %in% names(got))
+    expect_true("hla_typing.csv" %in% names(got))
+    expect_match(
+      got$manifest.csv$value[got$manifest.csv$field == "allele_overlap"],
+      "not written: no feature is locked",
+      fixed = TRUE
+    )
+  })
+})
+
+test_that("without a typing the package has the network and no typing files, and the chain is still chosen (HLA-001, HLA-019)", {
+  skip_if_not_installed("zip")
+  ds <- hla_sample_without_typing()
+  shiny::testServer(vapp_hla_server, args = hla_args(ds), {
+    session$setInputs(tab = "associations", chain = "TRB")
+    session$flushReact()
+    expect_equal(output$has_typing, "no")
+    expect_equal(chain(), "TRB")
+    got <- unpack(output$package)
+    expect_setequal(
+      names(got),
+      c("manifest.csv", "nodes.csv", "edges.csv", "motifs.csv")
+    )
+    expect_equal(nrow(got$nodes.csv), 5L)
+    value <- function(f) got$manifest.csv$value[got$manifest.csv$field == f]
+    expect_equal(value("hla_input_channel"), "none")
+    expect_equal(value("hla_allele_shown"), "(none)")
+  })
+})
+
+test_that("an upload is the channel the manifest names, with its provenance (HLA-019, HLA-031)", {
+  skip_if_not_installed("zip")
+  ds <- vapp_stats_sample()
+  shiny::testServer(
+    vapp_hla_server,
+    args = hla_args(ds, uploads = TRUE),
+    {
+      session$setInputs(
+        tab = "associations",
+        chain = "TRB",
+        feature_type = "motif",
+        source_type = "genotyped"
+      )
+      file <- hla_upload_file()
+      session$setInputs(upload = list(datapath = file, name = "typing.csv"))
+      session$flushReact()
+      session$setInputs(allele = "HLA-A*02:01", feature = "M13_3")
+      got <- unpack(output$package)
+      value <- function(f) got$manifest.csv$value[got$manifest.csv$field == f]
+      expect_equal(value("hla_input_channel"), "session upload")
+      expect_equal(value("hla_source_type"), "genotyped")
+      expect_equal(nrow(got$hla_typing.csv), 6L)
+    }
+  )
+})
