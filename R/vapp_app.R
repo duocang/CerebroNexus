@@ -62,7 +62,7 @@ vapp_server <- function(
       service,
       session_prefix
     )
-    vapp_stat_pages_session(input, registry)
+    vapp_stat_pages_session(input, registry, config)
     if (service$login) {
       auth <- vapp_login_server(config, session, limiter)
       # the data are shown only to a user who has signed in
@@ -156,6 +156,8 @@ vapp_app_object <- function(config) {
     onStart = function() {
       shiny::addResourcePath("cnx-web", web)
       shiny::onStop(function() shiny::removeResourcePath("cnx-web"))
+      # the worker processes of the long computations (ST-16) end with the app
+      shiny::onStop(vapp_task_stop)
       # the upload limit lasts as long as the app (SHL-006)
       previous <- options(
         shiny.maxRequestSize = vapp_upload_limit_mb(config) * 1024^2

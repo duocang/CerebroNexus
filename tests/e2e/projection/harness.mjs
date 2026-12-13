@@ -38,13 +38,13 @@ function freePort() {
 }
 
 /** Two data sets, `a` (the sample) and `b` (the variant), served by the Viewer. */
-export async function startApp() {
+export async function startApp(extra = {}) {
   const tmp = mkdtempSync(path.join(process.env.CNX_E2E_TMP ?? os.tmpdir(), "cnx-e2e-"));
   const a = path.join(tmp, "datasets", "a.cnx");
   const b = path.join(tmp, "datasets", "b.cnx");
   cpSync(SAMPLE, a, { recursive: true });
   makeVariant(b);
-  return serve(tmp, a, b);
+  return serve(tmp, a, b, extra);
 }
 
 /** One data set at `dir` (kept where it is), served as `a`. */
@@ -53,7 +53,7 @@ export async function startAppOn(dir) {
   return serve(tmp, dir, null);
 }
 
-async function serve(tmp, a, b) {
+async function serve(tmp, a, b, extra = {}) {
   const config = {
     config: 1,
     package_version: "9.0.0",
@@ -71,6 +71,7 @@ async function serve(tmp, a, b) {
     upload_ui: false,
     max_upload_mb: null,
     login: false,
+    ...extra,
   };
   writeFileSync(path.join(tmp, "config.json"), JSON.stringify(config));
   const port = await freePort();

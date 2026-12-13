@@ -27,6 +27,26 @@ vapp_stat_pages <- function() {
       page = "immune_repertoire",
       ui = vapp_immune_ui,
       server = vapp_immune_server
+    ),
+    list(
+      page = "hla_tcr_motifs",
+      ui = vapp_hla_ui,
+      server = vapp_hla_server
+    ),
+    list(
+      page = "extra_material",
+      ui = vapp_extra_ui,
+      server = vapp_extra_server
+    ),
+    list(
+      page = "gene_id_conversion",
+      ui = vapp_geneid_ui,
+      server = vapp_geneid_server
+    ),
+    list(
+      page = "about",
+      ui = vapp_about_ui,
+      server = vapp_about_server
     )
   )
 }
@@ -93,15 +113,20 @@ vapp_stat_page_dataset <- function(inputs, page) {
 }
 
 # One session's pages.
-vapp_stat_pages_session <- function(input, registry) {
+vapp_stat_pages_session <- function(input, registry, config = list()) {
   inputs <- vapp_stat_inputs(input, registry)
   lapply(vapp_stat_pages(), function(p) {
-    p$server(
+    args <- list(
       p$page,
       vapp_stat_page_dataset(inputs, p$page),
       inputs$selection,
       inputs$palette
     )
+    # a page that depends on how the app was set up (uploads) asks for it
+    if ("config" %in% names(formals(p$server))) {
+      args$config <- config
+    }
+    do.call(p$server, args)
   })
   invisible(NULL)
 }

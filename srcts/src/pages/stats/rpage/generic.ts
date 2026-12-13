@@ -92,7 +92,9 @@ export function readBlock(page: string): BlockState {
     const table = tableOf(root, base);
     if (table !== null) tables[base === page ? "table" : base.slice(prefix.length)] = table;
   }
-  const busy = document.documentElement.classList.contains("shiny-busy") || root.querySelector(".recalculating") !== null;
+  // an output under a hidden control is held back by Shiny and stays "recalculating"; only what is shown counts
+  const working = Array.from(root.querySelectorAll(".recalculating")).some((el) => visible(el));
+  const busy = document.documentElement.classList.contains("shiny-busy") || working;
   const controls = controlsOf(root, prefix);
   return {
     kind: page,
