@@ -13,6 +13,7 @@ import type { RampName } from "./palette";
 import { OverlayDrawer } from "./overlay";
 import { fragmentSource, imageFragment, imageVertex, vertexSource } from "./shaders";
 import type { Mode } from "./shaders";
+import type { DecodedTile, TileKey, TileLayer, TileStats } from "./tiletypes";
 import { viewMatrix, viewMatrix3 } from "./view";
 import type { Bounds, Rect } from "./view";
 
@@ -72,6 +73,8 @@ export interface PanelSpec {
   background?: string;
   /** A picture drawn behind the points. */
   image?: ImageLayer;
+  /** A large tiled, multi-channel picture drawn behind the points, over `image` (VIV-13); its samples come through `putTile`. */
+  tiles?: TileLayer;
   /** Lines and points drawn over the points, with the same camera. */
   overlay?: OverlayLayer;
   /** A ring round each point: a colour (`#rrggbb[aa]`, its alpha says how strong) and a width in CSS pixels. */
@@ -178,6 +181,18 @@ export interface Renderer {
   addImage(id: string, source: TexImageSource, width: number, height: number): void;
   removeImage(id: string): void;
   hasImage(id: string): boolean;
+  /**
+   * Gives the renderer the samples of one channel's tile of the picture `image` (a `TileLayer.id`), or `null` when the
+   * file has no tile there (the tile then counts as held and draws nothing). A tile that is already held is replaced.
+   * The renderer keeps no CPU copy. Throws `RenderError` for a key outside the picture's levels, a sample type that is
+   * not the picture's, or a fifth picture (`TILE_IMAGE_LIMIT`).
+   */
+  putTile(image: string, key: TileKey, tile: DecodedTile | null): void;
+  /** Whether `putTile` was given this tile and it has not been taken out since (to stay in the budget, or by `dropTiles`). */
+  hasTile(image: string, key: TileKey): boolean;
+  /** Frees every tile of the picture `image`. */
+  dropTiles(image: string): void;
+  tileStats(): TileStats;
   setPanel(id: string, spec: PanelSpec): void;
   removePanel(id: string): void;
   /** Redraw `id`, or every panel. Frames are merged: this only marks. */
@@ -544,6 +559,17 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     },
     hasImage(id) {
       return images.has(id);
+    },
+    // the tile cache is VIV-13c's
+    putTile() {
+      throw new RenderError("tiled pictures are not drawn by the WebGL2 renderer yet (VIV-13c)");
+    },
+    hasTile() {
+      return false;
+    },
+    dropTiles() {},
+    tileStats() {
+      return { images: 0, tiles: 0, bytes: 0, uploads: 0, evictions: 0, drawn: 0 };
     },
     setPanel(id, spec) {
       const old = panels.get(id);

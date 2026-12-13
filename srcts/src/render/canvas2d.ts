@@ -246,6 +246,17 @@ export function createCanvas2dRenderer(canvas: HTMLCanvasElement | OffscreenCanv
     hasImage(id) {
       return pictures.has(id);
     },
+    // CPU composition of tiles is VIV-13h's
+    putTile() {
+      throw new RenderError("tiled pictures are not drawn by the Canvas 2D renderer yet (VIV-13h)");
+    },
+    hasTile() {
+      return false;
+    },
+    dropTiles() {},
+    tileStats() {
+      return { images: 0, tiles: 0, bytes: 0, uploads: 0, evictions: 0, drawn: 0 };
+    },
     setPanel(id, spec) {
       const old = panels.get(id);
       panels.set(id, spec);
