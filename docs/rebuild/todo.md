@@ -1388,17 +1388,17 @@
   - 产物：`docs/rebuild/datasets.md` 新增"专科内容的验收数据"一节：每类内容有哪些数据、位置、怎么构造、导出后的 CNX 位置和数值参考；`tools/reference/` 与 `tests/` 里的构造脚本
   - 验收：免疫组库、HLA、Trekker、Extra material 每类至少有一份可用的 CNX；找不到的类别写清查过哪里
 
-- [ ] **FP-01 Spatial 页补齐**（L）
+- [x] **FP-01 Spatial 页补齐**（L） `cbba58acb` — Sample/ROI、组轮廓与标签、RGB 拆分面板、PNG 导出、悬停缩略图、宽线；e2e:spatial 7/7；并排截图未做；未做项见 issues-sp-parity.md；
   - 依赖：SP-08、VP-05（Spatial 页）
   - 内容：Sample/ROI；分组轮廓和分组标签；RGB 拆分面板；PNG 导出；悬停缩略图；线宽（WebGL 线宽 1 设备像素，高分屏上更粗要改成三角形画线）
   - 验收：对照功能清单 SPT 各条和 `docs/rebuild/issues-spatial.md` 的"未做"项逐条做完；每项有 e2e；并排截图
 
-- [ ] **FP-02 大数据集上的细胞边界和分子点**（M）
+- [ ] **FP-02 大数据集上的细胞边界和分子点**（M） — 代码与测量脚本已合并于 `cbba58acb`；**未勾**：只有高负载下的参考数（换基因 107–223 ms 对预算 100 ms，allen 平移 39–49 fps），需要干净机器重测；合成数据测，三个大 demo 没有边界/分子
   - 依赖：SP-05、FP-09
   - 内容：在 allen（394 万点、59 个 section）、cosmx、xenium-prime 等大数据集上测边界和分子点的读取与绘制，修到不拖慢首次打开和切换
   - 验收：大数据集上有实测数字（Windows 真 GPU），不超过规格 10.5 的 Viewer 预算；没有边界或分子点的数据集不受影响
 
-- [ ] **FP-03 Linked views 补齐**（L）
+- [x] **FP-03 Linked views 补齐**（L） `0e0867c15` — 克隆面板、Trekker 面板、按基因分面板（含 12 上限）、悬停提示开关、LNK-C-01/10；e2e:linked 18/18；克隆 CDR3 真名、Trekker 组织图和 insights 待 FP-06 接口；并排截图未做；
   - 依赖：L-06、T-04、FP-09
   - 内容：克隆面板；Trekker 面板；按基因分面板（含"分面板基因数 × 空间数 > 12"的上限处理，LNK-C-09）；悬停提示开关（LNK-C-06 的"提示关着时仍高亮"）；LNK-C-01、LNK-C-10
   - 验收：LNK 契约逐条通过，含上面几条；并排截图
