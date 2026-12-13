@@ -5,7 +5,8 @@
 // request, and a data set of a thousand columns draws a screenful of them.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { openBuilder, ROOT, startBrowser, startBuilder } from "./harness.mjs";
@@ -32,8 +33,11 @@ const jobKeys = (page) => probe(page, (x) => x.jobs.map((j) => `${j.id}|${j.step
 describe("the metadata of a data set", () => {
   let app;
   let page;
+  let out;
   before(async () => {
+    out = mkdtempSync(path.join(process.env.CNX_E2E_TMP ?? os.tmpdir(), "bld-meta-out-"));
     process.env.CNX_E2E_PICK = SEURAT;
+    process.env.CNX_E2E_OUT = out;
     app = await startBuilder({ setup: readFileSync(path.join(here, "add.R"), "utf8") });
     page = await openBuilder(browser, app);
     await page.waitForSelector("#bld-app[data-ready=true]", { timeout: 30_000 });
@@ -92,6 +96,7 @@ describe("the metadata of a data set", () => {
     await edited(page, v);
     const color = (await recipeOf(page)).meta.colors[column][level];
     assert.match(color, /^#[0-9A-F]{6}$/);
+    await page.keyboard.press("Escape");
     await page.locator('[data-list="levels"] li').first().locator('[data-action="color-reset"]').click();
     await page.waitForFunction((c) => !JSON.parse(window.__bldProbe.recipe.json).datasets[0].meta.colors?.[c], column, { timeout: 15_000 });
 
@@ -149,6 +154,40 @@ describe("the metadata of a data set", () => {
     assert.deepEqual(await probe(page, (x) => x.problems.filter((p) => p.level === "block").map((p) => p.code)), []);
   });
 
+  test("what was chosen is what the built data set has, and the build only ran what the choices needed", async () => {
+    const meta = (await recipeOf(page)).meta;
+    const renamed = Object.entries(meta.rename)[0];
+    const keys = await jobKeys(page);
+    await page.locator(".bld-build").click();
+    await page.waitForFunction(() => ["done", "failed"].includes(window.__bldProbe.buildState.phase), null, { timeout: 240_000, polling: 100 });
+    assert.equal(await probe(page, (x) => x.buildState.phase), "done", await page.locator(".bld-notice").textContent());
+    // the expensive steps are the ones that were already done; the build adds the two that make the data set
+    const costly = (list) => list.filter((j) => ["probe", "ingest", "expression"].includes(j.split("|")[1]));
+    const after = await jobKeys(page);
+    assert.deepEqual(costly(after), costly(keys));
+    assert.deepEqual(
+      after.filter((j) => !keys.includes(j) && j.split("|")[2] === "done").map((j) => j.split("|")[1]).sort(),
+      ["assemble", "package"],
+    );
+    const found = [];
+    const look = (dir) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        if (e.isDirectory() && e.name.endsWith(".cnx")) found.push(path.join(dir, e.name));
+        else if (e.isDirectory()) look(path.join(dir, e.name));
+      }
+    };
+    look(out);
+    assert.equal(found.length, 1, `the built data set under ${out}`);
+    assert.ok(existsSync(path.join(found[0], "manifest.json")));
+    const manifest = JSON.parse(readFileSync(path.join(found[0], "manifest.json"), "utf8"));
+    const names = manifest.meta.map((m) => m.name);
+    assert.ok(names.includes(renamed[1]), `the new name ${renamed[1]} is in ${names.join(", ")}`);
+    assert.ok(!names.includes(renamed[0]), "the old name is not");
+    assert.deepEqual(manifest.groups.columns, meta.groups.map((g) => meta.rename?.[g] ?? g));
+    const group = manifest.meta.find((m) => m.name === (meta.rename?.[meta.groups[0]] ?? meta.groups[0]));
+    assert.equal(group.colors[0], "#e69f00", "the palette chosen is the data set's");
+  });
+
   test("the page showed no error", async () => {
     assert.deepEqual(page.problems, []);
   });
@@ -159,11 +198,12 @@ describe("a data set of a thousand columns", () => {
   let page;
   let wide;
   before(async () => {
-    app = await startBuilder({ setup: readFileSync(path.join(here, "add.R"), "utf8") });
-    wide = path.join(app.tmp, "wide.rds");
+    wide = path.join(mkdtempSync(path.join(process.env.CNX_E2E_TMP ?? os.tmpdir(), "bld-wide-")), "wide.rds");
     const made = spawnSync("Rscript", [path.join(here, "wide.R"), wide, "1000"], { encoding: "utf8" });
     assert.equal(made.status, 0, made.stderr);
+    // the stand-in dialog reads the environment of the process the Builder runs in, so it is set before that starts
     process.env.CNX_E2E_PICK = wide;
+    app = await startBuilder({ setup: readFileSync(path.join(here, "add.R"), "utf8") });
     page = await openBuilder(browser, app);
     await page.waitForSelector("#bld-app[data-ready=true]", { timeout: 30_000 });
     await page.locator("[data-action=add-files]").click();

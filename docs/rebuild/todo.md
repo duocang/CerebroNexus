@@ -1328,6 +1328,7 @@
   - 参考：`inst/builder/recommend.R:306`、`inst/builder/profile.R`
   - 产物：列的排除与改名、分组列的选择、主分组、level 的改名和排序、颜色、指标列的角色
   - 验收：这里的每一种修改都只触发 `assemble`（新增分组列另加 `groupstats`）；1,000 列的数据集上面板可用（虚拟滚动）
+  - 备注（B-11 实现者）：level 的改名和排序**没做**，待所有者决定（理由见 `issues-builder.md` B-11）；其余产物已做；1,000 列画 11 行（vitest 与 Chrome e2e）；分析打开时 `main_group`/`groups` 对分析 key 的影响未测。
 
 - [ ] **B-12 投影**（S）
   - 依赖：GATE-B

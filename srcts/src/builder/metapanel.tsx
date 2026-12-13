@@ -33,7 +33,7 @@ interface PanelProps {
   refusals: number;
 }
 
-const levelsText = (c: MetaColumn): string => (c.kind === "numeric" ? "number" : `${(c.n_levels ?? 0).toLocaleString("en-US")} levels`);
+const levelsText = (c: MetaColumn): string => (c.kind === "numeric" ? "number" : `${(c.n_levels ?? 0).toLocaleString("en-US")} ${c.n_levels === 1 ? "level" : "levels"}`);
 
 function ColumnRow({ column, choice, id, recipe, connected, shown, send, show }: { column: MetaColumn; choice: MetaChoice; id: string; recipe: RecipeDataset; connected: boolean; shown: boolean; send(e: Edit | null): void; show(name: string): void }): VNode {
   const out = choice.exclude.includes(column.name);

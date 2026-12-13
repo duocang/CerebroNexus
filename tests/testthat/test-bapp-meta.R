@@ -63,6 +63,8 @@ test_that("the columns of a data set are listed from what ingest wrote", {
     )
   }
   expect_true(all(c("2", "3") %in% names(view$palettes$hue)))
+  # a choice of colours for a picker even where the levels are few
+  expect_gte(length(view$palettes$cerebro), 40L)
   expect_false(view$own_colors)
 
   # the recipe has no say in it: the file is not made again by an edit, and

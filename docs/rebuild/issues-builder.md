@@ -106,6 +106,20 @@
 - **组装失败时没有预览，也没有提示**：`bapp_preview_make()` 把错误记在 `ws$previews[[id]]$error`，状态里 `preview` 为 `null`。页面上现在不显示原因。要显示的话给 `datasets[]` 加一个字段，这个任务没做。
 - **点数很多时**：预览画的是全部细胞（BC 要求）。画 100 万点的时间没有在 Builder 页里量过；Viewer 的数字（`measure-interact.md`）是同一个渲染器的数字，但那是 Viewer 页里的，不能直接拿来当预览的。
 
+## B-11
+
+- **没做：level 的改名和排序**（todo 产物里有，这里**没有实现**，需要所有者决定）。原因：规格 6.5 与 `cnx-format.md` 说配方不记 level；`recipe.schema.json` 没有这个字段；旧 Builder 也没有这个功能；改 level 名会让按 level 文本为键的标记基因、最常表达基因、通路表对不上。`cnxAssemble(levels=)` 已支持重编码，所以以后要做是可行的；只做"排序"（新字段 `meta.level_order`，加一个不匹配的问题码并接到 `assemble`）是风险较小的子集，也没做。
+- **列的细节不放进 `bld_state`，放进静态文件**：每个 `ingest` key 一份 `<预览根>/<id>-<key前十位>.meta.json`（`bapp_meta_write()`），`bld_state.datasets[].meta = {url, fingerprint}` 指向它，页面按 fingerprint 读一次。1,000 列、每列水平和计数很多，放进每条状态会让每次编辑都重发。契约见规格 6.12.1 与 BC-20。
+- **预览不再用配方里的 `meta`**：`bapp_preview_make()` 在组装前把 `dataset$meta` 去掉，预览里所有列都在；预览的颜色由页面按"有效调色板加覆盖"算（`previewColors`），走 `session.usePalette()`，不发请求。因此 B-09 记的"预览里调色板预设不即时更新"已解决（e2e 里换到 `okabe_ito` 图例第一个颜色变成 `#e69f00`，请求数不变）。
+- **默认值**：`expression` 做完（`ready`）前配方里还没有 `meta.groups`、`meta.main_group` 等；页面显示"有效值 = 配方里的值，没有则取 R 给的默认"（`choiceOf`），所以 `values` 到了但 `expression` 没做完时也能配。用户写了 `groups` 没写 `main_group` 时，默认的主分组是 `groups[0]`。
+- **调色板预设**：`cerebro`、`distinct`、`okabe_ito` 的颜色序列是前缀稳定的，R 一次给至少 40 个（水平数更多时给到水平数），页面取前 k 个；`hue` 与水平数有关，R 按每个出现过的水平数各给一份。`dataset` 预设用该列自带的颜色，没有自带颜色的水平退回 `cerebro`（**这是一个选择，请所有者确认**）。缺失值水平（N/A）固定灰 `#898989`，不占调色板位置，不可编辑。
+- **指标列的角色**：`nUMI`、`nGene`、`sample`、`cell_cycle[]`。`nUMI` 和 `nGene` 没有"无"这个选项（规格里它们是必有的，默认来自 `eng_default_dataset()`）；`sample` 可以选"无"；`cell_cycle` 是多选。候选来自 `eng_numeric_columns()` 和 `eng_group_candidates()`。
+- **被 `ingest` 跳过的列（`left_out`）在面板上列出**，只读，说明原因；这就是 E-26 追加里"Builder 端没做"的那一项。
+- **改动只触发什么**：`tests/testthat/test-bapp-meta.R` 对改名、排除、颜色、预设（两次）、主分组、分组、`roles.nGene`、`roles.sample`、`cell_cycle` 逐个断言只有 `<id>/assemble` 和 `package` 的 key 变，`expression` 的 key 不变；加一个分组列只多 `<id>/groupstats:<列>`，去掉后没有。**分析（`analyses`）打开时**，按规格 6.6 的表，`meta.main_group` 还会改 `analysis:most_expressed`，`meta.groups` 会改 `analysis:markers`、`pathways`；这个测试用的配方没开分析，所以这一部分**未测**。
+- **虚拟滚动**：行高固定 36 px，列表高 288 px，`visibleRange`（`@cnx/ui`）算出画哪些行，行有 `aria-posinset` 和 `aria-setsize`。测量：vitest（happy-dom，负载下）1,000 列画 11 行；e2e（Windows Chrome，swiftshader，负载下）1,000 列画 11 行、页面共 944 个元素，滚到底并画出末尾列 37 ms（`tests/e2e/builder/meta.e2e.mjs`）。**键盘**：窗口外的行不在 DOM 里，Tab 只经过画出的行；用过滤框按名字找列是到远处列的路径，滚动条也可用。没有做"按方向键在行间移动"。
+- **e2e 的数据**：`tests/e2e/builder/wide.R` 现场生成 1,000 列（含 `seurat_clusters`、`sample`、umap）、200 个细胞的 Seurat 对象；不是真实数据，列的水平数只有 3，所以没有量"每列有很多水平"时详情面板的时间。
+- **构建后的核对**：e2e 里构建后读 `manifest.json`，改名后的列在、旧名不在，`groups.columns` 等于选中的分组（用改名后的名字），第一个分组列的 `colors[0]` 是 `okabe_ito` 的第一色；构建只多做 `assemble`、`package`，`probe`、`ingest`、`expression` 没有重做。
+
 ## E-26 追加：ingest 跳过的文本列
 
 - **引擎已做**：`ingest` 对"与细胞名完全重复"和"每细胞一个互不相同的大字符串"这两类文本列（规则照旧导出的 `.exportShouldSkipExtraMetaColumn`，见规格 6.6.2）不写不排序，列名和原因记在 `ingest.json` 的 `left_out` 和构建报告 `datasets[].left_out` 里（`buildCerebro()` 的返回值里就有）。

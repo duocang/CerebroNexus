@@ -48,9 +48,9 @@ bapp_meta_levels <- function(m) {
   )
 }
 
-# The first `n` colours of each palette, and the colours of `hue` for each
-# number of levels the columns have (they depend on it). The others only add
-# colours past their own, so a column with k levels takes the first k.
+# The first colours of each palette, and the colours of `hue` for each number
+# of levels the columns have (they depend on it). The others only add colours
+# past their own, so a column with k levels takes the first k.
 bapp_meta_palettes <- function(manifest, candidates) {
   counts <- vapply(
     manifest$meta[vapply(
@@ -64,7 +64,9 @@ bapp_meta_palettes <- function(manifest, candidates) {
     },
     1L
   )
-  top <- if (length(counts)) max(counts) else 0L
+  # at least the forty colours of the Viewer's own palette, so the picker of
+  # a level offers a choice even where the levels are few
+  top <- max(counts, 40L)
   out <- stats::setNames(
     lapply(c("cerebro", "distinct", "okabe_ito"), function(id) {
       I(eng_palette_colors(id, top))
