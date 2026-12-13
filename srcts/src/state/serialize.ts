@@ -74,7 +74,7 @@ function oneOf<T extends string>(x: unknown, allowed: readonly T[], where: strin
 
 function space(x: unknown, where: string): SpaceRef {
   const o = obj(x, where);
-  return { kind: oneOf(o["kind"], ["projection", "section"], `${where}.kind`), id: str(o["id"], `${where}.id`) };
+  return { kind: oneOf(o["kind"], ["projection", "section", "trajectory", "clonal", "trekker", "network"], `${where}.kind`), id: str(o["id"], `${where}.id`) };
 }
 
 function colorBy(x: unknown, where: string): ColorBy {

@@ -1,0 +1,265 @@
+{
+  "format": "cnx",
+  "version": 1,
+  "dataset": {
+    "name": "fixture-motif",
+    "organism": "human",
+    "description": "synthetic TCR repertoire for the Motif network page",
+    "date_of_analysis": null,
+    "observation_unit": "cell",
+    "source": null
+  },
+  "n_cells": 4000,
+  "cells": {
+    "names": {
+      "path": "cells/names.txt.gz",
+      "dtype": "text",
+      "bytes": 8964,
+      "hash": "md5:0764a6c9d7d2b9a32e37db733068ce5c",
+      "codec": "gzip"
+    }
+  },
+  "meta": [
+    {
+      "id": "000",
+      "name": "sample",
+      "kind": "categorical",
+      "dtype": "u8",
+      "levels": ["s1", "s2", "s3"],
+      "counts": [1334, 1334, 1332],
+      "colors": null,
+      "na_level": null,
+      "res": {
+        "path": "meta/000.u8",
+        "dtype": "u8",
+        "shape": [4000],
+        "bytes": 4000,
+        "hash": "md5:269b3757a367e57180eef9ca446078a2",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "001",
+      "name": "cell_type",
+      "kind": "categorical",
+      "dtype": "u8",
+      "levels": ["CD4 T", "CD8 T", "NK"],
+      "counts": [1333, 1334, 1333],
+      "colors": null,
+      "na_level": null,
+      "res": {
+        "path": "meta/001.u8",
+        "dtype": "u8",
+        "shape": [4000],
+        "bytes": 4000,
+        "hash": "md5:2d9a2b8f14f0ce23051d55547fa810a9",
+        "codec": "none"
+      }
+    }
+  ],
+  "groups": {
+    "columns": ["sample", "cell_type"],
+    "main_group": "cell_type",
+    "cell_cycle": null
+  },
+  "sample_column": null,
+  "projections": [
+    {
+      "id": "000",
+      "name": "umap",
+      "dims": 2,
+      "axes": ["UMAP_1", "UMAP_2"],
+      "bounds": [
+        [-3.94315434, 3.17967629],
+        [-3.59157014, 3.56451654]
+      ],
+      "res": {
+        "path": "proj/000.f32",
+        "dtype": "f32",
+        "shape": [4000, 2],
+        "bytes": 32000,
+        "hash": "md5:baa9c988e2e5042ebd532c2476b3b2f2",
+        "codec": "none"
+      }
+    }
+  ],
+  "expression": [],
+  "gene_lists": null,
+  "spatial": null,
+  "trajectories": [],
+  "immune": null,
+  "hla": {
+    "chains": [
+      {
+        "id": "000",
+        "chain": "TRA",
+        "status": "ok",
+        "message": null,
+        "n_cells": 4000,
+        "n_segments": 4000,
+        "n_nodes": 240,
+        "n_edges": 0,
+        "n_components": 240,
+        "n_motifs": 0,
+        "n_shown": 0,
+        "default_min_nodes": 2,
+        "graph": {
+          "path": "hla/000/graph.bin",
+          "dtype": "packed",
+          "parts": [
+            {
+              "name": "xy",
+              "dtype": "f32",
+              "n": 480
+            },
+            {
+              "name": "count",
+              "dtype": "u32",
+              "n": 240
+            },
+            {
+              "name": "comp",
+              "dtype": "u32",
+              "n": 240
+            },
+            {
+              "name": "cluster",
+              "dtype": "i32",
+              "n": 240
+            },
+            {
+              "name": "edges",
+              "dtype": "u32",
+              "n": 0
+            }
+          ],
+          "bytes": 4800,
+          "hash": "md5:bd89d41ab9b7bdc7ab6c9ce8e523f031",
+          "codec": "none"
+        },
+        "members": {
+          "path": "hla/000/members.bin",
+          "dtype": "packed",
+          "parts": [
+            {
+              "name": "start",
+              "dtype": "u32",
+              "n": 241
+            },
+            {
+              "name": "rows",
+              "dtype": "u32",
+              "n": 4000
+            }
+          ],
+          "bytes": 16964,
+          "hash": "md5:637f7d9d6ac72f6b92cae9bd4a8536ba",
+          "codec": "none"
+        },
+        "nodes": {
+          "path": "hla/000/nodes.tsv.gz",
+          "dtype": "text",
+          "bytes": 8140,
+          "hash": "md5:15c4528507461b6b4fe132a389579d2c",
+          "codec": "gzip"
+        },
+        "node_columns": ["node_id", "cdr3", "v_gene", "j_gene", "v_gene_dist", "j_gene_dist", "samples_all", "sample", "sample_dist", "cell_type", "cell_type_dist", "mhc_context", "mhc_context_dist", "sample_origin", "cdr3_length", "motif_group", "motif_size", "motif_max_mismatch", "motif_consensus"]
+      },
+      {
+        "id": "001",
+        "chain": "TRB",
+        "status": "ok",
+        "message": null,
+        "n_cells": 4000,
+        "n_segments": 4000,
+        "n_nodes": 1369,
+        "n_edges": 714,
+        "n_components": 819,
+        "n_motifs": 121,
+        "n_shown": 514,
+        "default_min_nodes": 4,
+        "graph": {
+          "path": "hla/001/graph.bin",
+          "dtype": "packed",
+          "parts": [
+            {
+              "name": "xy",
+              "dtype": "f32",
+              "n": 2738
+            },
+            {
+              "name": "count",
+              "dtype": "u32",
+              "n": 1369
+            },
+            {
+              "name": "comp",
+              "dtype": "u32",
+              "n": 1369
+            },
+            {
+              "name": "cluster",
+              "dtype": "i32",
+              "n": 1369
+            },
+            {
+              "name": "edges",
+              "dtype": "u32",
+              "n": 1428
+            }
+          ],
+          "bytes": 33092,
+          "hash": "md5:f9dc696ea1e5e679c6302918f92472f0",
+          "codec": "none"
+        },
+        "members": {
+          "path": "hla/001/members.bin",
+          "dtype": "packed",
+          "parts": [
+            {
+              "name": "start",
+              "dtype": "u32",
+              "n": 1370
+            },
+            {
+              "name": "rows",
+              "dtype": "u32",
+              "n": 4000
+            }
+          ],
+          "bytes": 21480,
+          "hash": "md5:62b8fc7d2f25a9b81878ce1f3217f0ad",
+          "codec": "none"
+        },
+        "nodes": {
+          "path": "hla/001/nodes.tsv.gz",
+          "dtype": "text",
+          "bytes": 31265,
+          "hash": "md5:6e0da387b7e6dd9a2484b498875a4774",
+          "codec": "gzip"
+        },
+        "node_columns": ["node_id", "cdr3", "v_gene", "j_gene", "v_gene_dist", "j_gene_dist", "samples_all", "sample", "sample_dist", "cell_type", "cell_type_dist", "mhc_context", "mhc_context_dist", "sample_origin", "cdr3_length", "motif_group", "motif_size", "motif_max_mismatch", "motif_consensus"]
+      }
+    ],
+    "initial_samples": ["s1", "s2", "s3"],
+    "filters": {
+      "sample": ["s1", "s2", "s3"],
+      "cell_type": ["CD4 T", "CD8 T", "NK"]
+    },
+    "color_levels": {
+      "sample": 3,
+      "cell_type": 3
+    },
+    "lineage_column": "cell_type",
+    "lineage_declared": true,
+    "tcr_selection": "synthetic",
+    "tcr_selection_detail": null,
+    "observation_unit": "cell",
+    "receptor_key": "cdr3",
+    "typing": false
+  },
+  "trekker": null,
+  "tables": [],
+  "defaults": null,
+  "pages": ["projection", "linked_views", "hla"]
+}

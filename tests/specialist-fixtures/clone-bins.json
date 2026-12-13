@@ -1,0 +1,10 @@
+{
+  "bins": [
+    { "level": "Single", "upper": 1, "color": "#c7dcf0" },
+    { "level": "Small", "upper": 5, "color": "#8bb8de" },
+    { "level": "Medium", "upper": 20, "color": "#5e9bc7" },
+    { "level": "Large", "upper": 100, "color": "#2f6fd6" },
+    { "level": "Hyperexpanded", "upper": null, "color": "#1d4ea0" }
+  ],
+  "other": "#D9D9D9"
+}

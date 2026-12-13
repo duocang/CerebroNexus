@@ -40,6 +40,10 @@ export interface SpaceInput {
   yDown: boolean;
   /** The third coordinate; a space that has it is drawn with a 3D camera. */
   z?: Float32Array;
+  /** The size of every point relative to the panel's `size` (a node standing for many cells is larger); one for each point. */
+  sizes?: Float32Array;
+  /** Where each point is when a panel's `mix` is 1; `xy` is where it is when `mix` is 0. Both stay on the GPU: moving the mix changes a number, not a buffer. */
+  xy2?: Float32Array;
 }
 
 export interface PanelSpec {
@@ -54,6 +58,8 @@ export interface PanelSpec {
   opacity: number;
   /** Share of the points drawn, 0 to 1. */
   share: number;
+  /** How far the points of a space with `xy2` are from `xy` to `xy2`, 0 to 1 (default 0). */
+  mix?: number;
   /** Draw the points not selected faint. */
   dimUnselected?: boolean;
   /** `#rrggbb[aa]`; default transparent. */
@@ -67,6 +73,8 @@ export interface PanelSpec {
 /** What a panel draws over its points, in the coordinates of its space (a 2D camera only). */
 export interface OverlayLayer {
   lines?: {
+    /** Draw the lines under the points instead of over them (the edges of a network). */
+    below?: boolean;
     /** x, y of the vertices, interleaved. */
     xy: Float32Array;
     /** Two vertex numbers for each line segment. */
@@ -125,8 +133,8 @@ interface ProgramInfo {
   attr: Record<string, number>;
 }
 
-const UNIFORMS = ["uRot", "uTarget", "uRadius", "uView", "uSize", "uShare", "uBase", "uDim", "uOpacity", "uPalette", "uRamp", "uRange", "uMax"];
-const ATTRIBUTES = ["aXY", "aRank", "aFlag", "aZ", "aCode", "aVal", "aV0", "aV1", "aV2"];
+const UNIFORMS = ["uMix", "uRot", "uTarget", "uRadius", "uView", "uSize", "uShare", "uBase", "uDim", "uOpacity", "uPalette", "uRamp", "uRange", "uMax", "uMaxPoint"];
+const ATTRIBUTES = ["aXY", "aRank", "aFlag", "aZ", "aCode", "aVal", "aV0", "aV1", "aV2", "aSize", "aXY2"];
 
 export interface Renderer {
   readonly stats: UploadStats & { frames: number; panelDraws: number };
@@ -186,11 +194,11 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
   const raf = options.raf ?? ((cb: () => void) => globalThis.requestAnimationFrame(cb));
   const cancelRaf = options.cancelRaf ?? ((h: number) => globalThis.cancelAnimationFrame(h));
 
-  function program(mode: Mode, space3d: boolean): ProgramInfo {
-    const key = `${mode}${space3d ? "3" : "2"}`;
+  function program(mode: Mode, space3d: boolean, sized: boolean, morph: boolean): ProgramInfo {
+    const key = `${mode}${space3d ? "3" : "2"}${sized ? "s" : ""}${morph ? "m" : ""}`;
     const have = programs.get(key);
     if (have !== undefined) return have;
-    const prog = compileProgram(gl as WebGL2RenderingContext, vertexSource(mode, space3d), fragmentSource());
+    const prog = compileProgram(gl as WebGL2RenderingContext, vertexSource(mode, space3d, sized, morph), fragmentSource());
     const loc: ProgramInfo["loc"] = {};
     for (const u of UNIFORMS) loc[u] = (gl as WebGL2RenderingContext).getUniformLocation(prog, u);
     const attr: ProgramInfo["attr"] = {};
@@ -267,12 +275,13 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     for (const a of overlayArrays(gone)) if (!held.has(a)) buffers.release(a);
   }
 
-  function drawOverlay(spec: PanelSpec, space: Space): void {
+  /** The overlay: the lines meant to lie under the points (`below`), or the rest, over them. */
+  function drawOverlay(spec: PanelSpec, space: Space, below: boolean): void {
     const layer = spec.overlay;
     const camera = spec.camera;
     if (layer === undefined || camera.kind !== "2d") return;
-    const lines = layer.lines !== undefined && layer.lines.segments.length > 0 ? layer.lines : undefined;
-    const points = layer.points !== undefined && layer.points.xy.length > 0 ? layer.points : undefined;
+    const lines = layer.lines !== undefined && layer.lines.segments.length > 0 && (layer.lines.below === true) === below ? layer.lines : undefined;
+    const points = !below && layer.points !== undefined && layer.points.xy.length > 0 ? layer.points : undefined;
     if (lines === undefined && points === undefined) return;
     const g = gl as WebGL2RenderingContext;
     if (overlayProgram === null) {
@@ -327,7 +336,10 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     if ((camera.kind === "3d") !== (space.sphere !== null)) {
       throw new RenderError(`panel ${id}: a ${camera.kind} camera on a space ${space.sphere === null ? "without" : "with"} z`);
     }
-    const info = program(modeOf(c), space.sphere !== null);
+    const sized = space.sizes !== undefined;
+    const morph = space.xy2 !== undefined && space.sphere === null;
+    const info = program(modeOf(c), space.sphere !== null, sized, morph);
+    drawOverlay(spec, space, true);
     g.useProgram(info.program);
     for (let k = 0; k < ATTRIBUTES.length; k++) g.disableVertexAttribArray(k);
     if (camera.kind === "3d" && space.sphere !== null && space.z !== undefined) {
@@ -340,7 +352,12 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     } else if (camera.kind === "2d") {
       g.uniformMatrix3fv(info.loc.uView ?? null, false, viewMatrix(camera, space.bounds, rect, space.yDown).matrix);
     }
-    g.uniform1f(info.loc.uSize ?? null, Math.min(maxPoint, Math.max(1, spec.size * dpr)));
+    g.uniform1f(info.loc.uSize ?? null, sized ? spec.size * dpr : Math.min(maxPoint, Math.max(1, spec.size * dpr)));
+    if (space.sizes !== undefined) {
+      check("sizes", space.n, space.sizes.length);
+      g.uniform1f(info.loc.uMaxPoint ?? null, maxPoint);
+      attrib(info.attr.aSize ?? -1, buffers.get(space.sizes), 1, g.FLOAT, false);
+    }
     g.uniform1f(info.loc.uShare ?? null, spec.share);
     g.uniform1f(info.loc.uOpacity ?? null, spec.opacity);
     g.uniform1f(info.loc.uDim ?? null, spec.dimUnselected === true ? 0.2 : 1);
@@ -348,6 +365,11 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     g.uniform4f(info.loc.uBase ?? null, base[0] / 255, base[1] / 255, base[2] / 255, 1);
 
     attrib(info.attr.aXY ?? -1, buffers.get(space.xy), 2, g.FLOAT, false);
+    if (morph && space.xy2 !== undefined) {
+      check("xy2", space.n * 2, space.xy2.length);
+      g.uniform1f(info.loc.uMix ?? null, Math.min(1, Math.max(0, spec.mix ?? 0)));
+      attrib(info.attr.aXY2 ?? -1, buffers.get(space.xy2), 2, g.FLOAT, false);
+    }
     attrib(info.attr.aRank ?? -1, buffers.get(space.rankF), 1, g.FLOAT, false);
     attrib(info.attr.aFlag ?? -1, buffers.get(space.flags), 1, g.UNSIGNED_BYTE, true);
 
@@ -394,8 +416,20 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, buffers.get(space.order, g.ELEMENT_ARRAY_BUFFER));
       g.drawElements(g.POINTS, space.order.length, g.UNSIGNED_INT, 0);
     }
-    drawOverlay(spec, space);
+    drawOverlay(spec, space, false);
     stats.panelDraws += 1;
+  }
+
+  /** Empties the part of the canvas a panel had, so that what it drew does not stay where no panel draws now. */
+  function wipe(rect: Rect): void {
+    const g = gl as WebGL2RenderingContext;
+    if (g.isContextLost()) return;
+    const w = Math.round(rect.width * dpr);
+    const h = Math.round(rect.height * dpr);
+    g.enable(g.SCISSOR_TEST);
+    g.scissor(Math.round(rect.x * dpr), canvas.height - Math.round((rect.y + rect.height) * dpr), w, h);
+    g.clearColor(0, 0, 0, 0);
+    g.clear(g.COLOR_BUFFER_BIT);
   }
 
   function flush(): number {
@@ -438,6 +472,8 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
   function dropSpace(space: Space): void {
     buffers.release(space.xy);
     if (space.z !== undefined) buffers.release(space.z);
+    if (space.sizes !== undefined) buffers.release(space.sizes);
+    if (space.xy2 !== undefined) buffers.release(space.xy2);
     buffers.release(space.rankF);
     buffers.release(space.flags);
     if (space.order !== null) buffers.release(space.order);
@@ -461,6 +497,7 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       const rankF = new Float32Array(n);
       for (let i = 0; i < n; i++) rankF[i] = (input.rank[i] as number) / n;
       if (input.z !== undefined) check("z", n, input.z.length);
+      if (input.xy2 !== undefined) check("xy2", n * 2, input.xy2.length);
       const sphere = input.z === undefined ? null : sphereOf(input.xy, input.z);
       spaces.set(id, { ...input, n, sphere, rankF, flags: new Uint8Array(n), order: null });
       invalidateSpace(id);
@@ -513,6 +550,7 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     setPanel(id, spec) {
       const old = panels.get(id);
       panels.set(id, spec);
+      if (old !== undefined && (old.rect.x !== spec.rect.x || old.rect.y !== spec.rect.y || old.rect.width !== spec.rect.width || old.rect.height !== spec.rect.height)) wipe(old.rect);
       if (old?.overlay !== undefined && old.overlay !== spec.overlay) releaseOverlay(old.overlay);
       dirty.add(id);
       schedule();
@@ -520,6 +558,7 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     removePanel(id) {
       const old = panels.get(id);
       panels.delete(id);
+      if (old !== undefined) wipe(old.rect);
       if (old?.overlay !== undefined) releaseOverlay(old.overlay);
       dirty.delete(id);
       const slot = gpu.get(id);

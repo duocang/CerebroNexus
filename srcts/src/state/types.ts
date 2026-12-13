@@ -3,8 +3,15 @@
 
 export const STATE_VERSION = 1;
 
-/** What a panel shows the points of: a projection or a spatial section (by id in the manifest). */
-export type SpaceRef = { kind: "projection"; id: string } | { kind: "section"; id: string };
+/**
+ * What a panel shows the points of: a projection or a spatial section (by id in the manifest), or the points of a
+ * specialist page: one trajectory, the clonal view of a projection, one of the two coordinate sets of a Trekker
+ * data set, or the motif network of a chain.
+ */
+export type SpaceRef =
+  | { kind: "projection"; id: string }
+  | { kind: "section"; id: string }
+  | { kind: "trajectory" | "clonal" | "trekker" | "network"; id: string };
 
 /** What decides the colour of a point. */
 export type ColorBy =

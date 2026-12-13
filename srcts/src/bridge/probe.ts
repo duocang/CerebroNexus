@@ -33,7 +33,7 @@ export type ProbeColorBy = { kind: "category" | "number" | "gene" | "rgb" | "non
 export interface ProbePanel {
   index: number;
   id: string;
-  /** `projection:<id>` or `section:<id>`. */
+  /** `projection:<id>`, `section:<id>`, `traj:<method>/<name>`, `clonal:<receptor>`, `network:<chain>` or `trekker`. */
   space: string;
   /** Everything the panel needs has arrived and been drawn. */
   loaded: boolean;
@@ -61,6 +61,8 @@ export interface ProbePanel {
   section?: string;
   /** What is laid over the points (docs/rebuild/contracts.md, SP-05 coverage). */
   overlays?: ProbeOverlays;
+  /** The lines laid over the points of a panel that is not a section (the edges of a trajectory, the links of a network). */
+  lines?: { segments: number };
 }
 
 /** The cell outlines and molecule points of a section's panel. */
@@ -111,6 +113,8 @@ export interface ProbeSelection {
 export interface ProbeSummary {
   total: number;
   composition: Array<{ level: string; count: number }>;
+  /** The clones of the selection, most selected cells first (the Clonal UMAP; CLN-C-07). */
+  clonotypes?: Array<{ rank: number; clone: string; selected: number; size: number }>;
   /** Linked views: for each panel, how many of the selected cells it can draw (LNK-043). */
   coverage?: number[];
 }

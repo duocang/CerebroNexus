@@ -37,15 +37,26 @@ export interface CardSource {
   extra?(row: number): Array<[string, string]>;
   /** The columns, shared with whoever else shows them; one of its own if not given. */
   reader?: ColumnReader;
+  /** What the card tells of a cell instead of the colour column's value (a page whose points have values of their own). */
+  summary?(row: number): Promise<Array<[string, string]>> | Array<[string, string]>;
+  /** The title of the card, instead of the cell's name; `null` for the name. */
+  title?(row: number): string | null;
+  /** The card has a record of the cell to open (default yes). */
+  details?: boolean;
+  /** Rows only the record of the cell has, besides the metadata columns: the size of the clone of the cell, say. */
+  record?(row: number): Array<[string, string]>;
 }
 
 export class CellCard {
   readonly view = signal<CardView>(NONE);
+  /** The card has a record of the cell to open. */
+  readonly hasRecord: boolean;
   private readonly reader: ColumnReader;
   private latest = 0;
 
   constructor(private readonly src: CardSource) {
     this.reader = src.reader ?? new ColumnReader(src.dataset, src.manifest);
+    this.hasRecord = src.details !== false;
   }
 
   /** The value of a metadata column for a row, as text. */
@@ -78,10 +89,15 @@ export class CellCard {
     const ticket = ++this.latest;
     this.view.value = { stage, row, x, y, title: null, summary: [], details: null };
     const column = this.src.colorColumn();
-    const [names, value] = await Promise.all([this.src.dataset.cellNames(), column === null ? Promise.resolve(null) : this.value(column, row)]);
+    const own = this.src.summary;
+    const [names, value] = await Promise.all([
+      this.src.dataset.cellNames(),
+      own !== undefined ? Promise.resolve(own(row)) : column === null ? Promise.resolve(null) : this.value(column, row),
+    ]);
     const now = this.view.value;
     if (ticket !== this.latest || now.row !== row || now.stage === "none") return;
-    this.view.value = { ...now, title: names[row] ?? String(row), summary: [...(column === null || value === null ? [] : [[column, value] as [string, string]]), ...(this.src.extra?.(row) ?? [])] };
+    const base: Array<[string, string]> = Array.isArray(value) ? value : column === null || value === null ? [] : [[column, value]];
+    this.view.value = { ...now, title: this.src.title?.(row) ?? names[row] ?? String(row), summary: [...base, ...(this.src.extra?.(row) ?? [])] };
   }
 
   /** Closes the card; the selection is not the card's to change. */
@@ -108,7 +124,7 @@ export class CellCard {
     if (ticket !== this.latest || this.view.value.row !== row || this.view.value.stage !== "pinned") return;
     const axes = this.src.axes();
     const where: Array<[string, string]> = at === null ? [] : at.map((v, i) => [axes[i] ?? ["x", "y", "z"][i] ?? `axis ${i + 1}`, shownNumber(v)]);
-    this.view.value = { ...this.view.value, stage: "detail", title: names[row] ?? String(row), details: [["Barcode", names[row] ?? String(row)], ...where, ...(this.src.extra?.(row) ?? []), ...meta.map((c, i): [string, string] => [c.name, values[i] as string])] };
+    this.view.value = { ...this.view.value, stage: "detail", title: names[row] ?? String(row), details: [["Barcode", names[row] ?? String(row)], ...where, ...(this.src.extra?.(row) ?? []), ...(this.src.record?.(row) ?? []), ...meta.map((c, i): [string, string] => [c.name, values[i] as string])] };
   }
 
   /** Back from the record to the pinned card. */

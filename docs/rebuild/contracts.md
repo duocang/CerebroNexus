@@ -205,7 +205,7 @@
 | 编号 | 前置 | 操作 | 可观察结果 |
 |---|---|---|---|
 | TRJ-C-01 | 三个数据集：有受支持方法的轨迹的 T、只有不受支持方法轨迹的、没有轨迹的 | 看页面列表 | （TRJ-001、TRJ-003）只有第一个有 Trajectory 页；第二个没有页面（或显示"没有可显示的轨迹"，二选一，以功能清单为准） |
-| TRJ-C-02 | 数据集 T，Trajectory 页 | 选一个方法和一条轨迹 | （TRJ-002、TRJ-004）默认第一个受支持方法和第一条轨迹；`nPoints` = 该轨迹的 `rows` 长度（只含有 pseudotime 的细胞）；`coords` 与轨迹坐标一致；边条数（`overlays.edges`）= 边集的长度 |
+| TRJ-C-02 | 数据集 T，Trajectory 页 | 选一个方法和一条轨迹 | （TRJ-002、TRJ-004）默认第一个受支持方法和第一条轨迹；`nPoints` = 该轨迹的 `rows` 长度（只含有 pseudotime 的细胞）；`coords` 与轨迹坐标一致；边条数（`lines.segments`，见 T 组覆盖）= 边集的长度 |
 | TRJ-C-03 | 同上 | 着色依次选 State、Pseudotime、一个分组变量 | （TRJ-005）State 与分组变量是分类图例（可隐藏），Pseudotime 是连续色带 `{min, max}`；默认是全局默认着色分组，没有则 `state` |
 | TRJ-C-04 | 同上 | 框选 N 个点；打开选中细胞表 | （TRJ-016、TRJ-009）`selection.rows` 是**全数据集**行号（`rows.u32` 映射后）；`table.nRows` = N；`table.names` 与主投影里同名细胞一致；表里有 `DR_1`、`DR_2`、`pseudotime`、`state` 列 |
 | TRJ-C-05 | 首次打开 Trajectory 页，尚未向下滚动 | 记录 `requests`；再滚动到下方三个区块 | （TRJ-015）首次打开只发投影需要的请求；滚动后才出现"分布""状态与分组""表达指标"所需的请求；不可见时不请求 |
@@ -234,7 +234,7 @@
 |---|---|---|---|
 | TRK-C-01 | 数据集 K（带 Trekker）和 A（没有） | 看页面列表 | （TRK-001）只有 K 有 Trekker 页 |
 | TRK-C-02 | K，Trekker 页，视图选"并排" | 稳定 | （TRK-002、TRK-003）`panels.length` = 2，`space` 为 `trekker:space` 和 `trekker:umap`，两者 `nPoints` 相等且都等于核数；在一个面板里框选 N 个核，两个面板 `nSelected` 都是 N，`selection.rows` 一致 |
-| TRK-C-03 | 同上，视图选"过渡"；滑块在 0 | 把滑块拖到 0.5、1、再回 0 | （TRK-004）`coords` 在 0 时等于 UMAP 参考坐标，在 1 时等于物理空间参考坐标，0.5 时是两者的线性插值（误差 ≤ 1e-6）；**拖动期间没有新的请求** |
+| TRK-C-03 | 同上，视图选"过渡"；滑块在 0 | 把滑块拖到 0.5、1、再回 0 | （TRK-004）`coords` 在 0 时等于 UMAP 参考坐标放进组织坐标框后的位置（一个固定的线性变换：缩放取两个方向较小的比值、中心对齐，由两套坐标的外框算出），在 1 时等于物理空间参考坐标，0.5 时是两者的线性插值（相对误差 ≤ 1e-4，float32）；**拖动期间没有新的请求，`controls.gpu` 里每次移动只多一次上传，内容是每核一个字节的标志位（共 N 字节），没有坐标上传** |
 | TRK-C-04 | 同上 | 着色依次选：细胞类型（默认）、基因 g、一个 Trekker 连续字段 | （TRK-005、TRK-007、TRK-009）细胞类型数 = 类型名数；基因着色 `color.range` = 参考值的最小最大；Trekker 字段着色 `color.range` = 该字段在清单里声明的 `min`、`max` |
 | TRK-C-05 | 同上 | 点一个核，打开"细胞检查器" | （TRK-012）卡里的条码、位置、元数据值与参考值逐项相同；`requests` 里**没有** `derive` 请求（元数据从 `meta/` 取） |
 | TRK-C-06 | 同上 | 展开"数据与 QC"；展开"Moran's I"并点第一行的"在图中显示" | （TRK-014、TRK-015）六张统计卡的数值等于参考值（总核数、各比例）；Moran's I 表行数 = 数据里的 `moran` 记录数，按排名升序；点击后 `panels[i].colorBy.genes` = 该基因 |
@@ -421,3 +421,21 @@
 - `truncated` 为真时，设置里写一行 "A sample of the molecules is drawn (s_a: 400 of 5,000)."：写的是文件里的点数和原来的点数（`total_count`）；没有别的提示。
 - 多个 section 同时在视口里时，基因框列出它们字典的并集；一个基因只在有它的 section 里画。
 - 两个叠加层画在细胞点之上，同一面板、同一相机，不另开面板；三维相机的面板不画（Spatial 页只有二维）。
+
+**T 组覆盖**（专科散点页，`tests/e2e/specialist/`，`npm run e2e:specialist`；数值核对在 `srcts/test/trajectory*.test.ts`）：
+
+- Trajectory：TRJ-C-01 至 TRJ-C-08 全部覆盖（`trajectory.e2e.mjs`，tiny 样例加几个改过清单的变体）。TRJ-C-01 的"二选一"取两种都做：清单 `pages` 里没有 `trajectory` 的数据集没有这一页；`pages` 里有但没有受支持轨迹的，页面显示 "There is no trajectory to show."（`data-empty="trajectory"`）。夹具 `fixture-trajectory` 的六条轨迹对 S-09 的数值参考由单元测试核对（点数、边数、每个状态的 pseudotime、状态与分组、指标小提琴），e2e 只核对点数和边数。
+- 探针的改动：`ProbePanel.lines: {segments}`（轨迹边、以后网络的边的条数），**代替**契约 TRJ-C-02 里写的 `overlays.edges`（`overlays` 的类型是 Spatial 页的 `{boundaries, molecules}`，不把别的页的叠加层塞进去）；`stats()` 在 Trajectory 页返回 `{distribution, states, metrics}` 三个对象，每个有 `opened`（这个区块是否已经靠近过屏幕）；`controls` 的键：`method`、`name`、`colorBy`（`state`/`pseudotime`/列名）、`methods`、`names`、`variableChoices`、`groupLabels`、`pointBorder`、`keepSquare`、`pointSize`、`opacity`、`pct`。`panels[i].space` 是 `traj:<方法>/<名字>`。
+- TRJ-C-05 的"首次打开只发投影需要的请求"：页面首次画出时，请求只有清单、`traj/<id>/` 的文件和默认着色列；视口矮于 700 px 时三个区块都不在屏幕附近，`stats().*.opened` 为 `false`。区块按 `distribution`、`states`、`metrics` 的顺序滚进视口后各自读自己的列。
+- TRJ-C-07 里的 `variable_to_compare` 读法见 `issues-specialist.md` 第 1 节第 2 条。
+- **未覆盖**：TRJ-007 的组标签、点边框、保持方形、Split by（Projection 页还没有，见 issues-specialist.md）；TRJ-010 分享按钮；TRJ-C-04 的"表里的颜色高亮开关"。
+- Clonal UMAP：CLN-C-01 至 CLN-C-05、CLN-C-07 覆盖（`clonal.e2e.mjs`，tiny 样例）；各档计数对数据文件另行数出的数（vitest 与 e2e 各一份），大数据（tcell 加合成免疫块，397,810 个细胞）的图例六行对 R 的计数逐项相等，见 `measure-specialist.md`。CLN-C-04 的"隐藏一个等级"取 `issues-specialist.md` 第 2 节第 1 条的读法；有 NA 的分组列用把 `stage` 加进 `groups.columns` 的变体测。没有图形硬件时分屏只画 2 个面板，e2e 先勾选"Show all panels"。
+- 探针的改动：`ProbeSummary.clonotypes: [{rank, clone, selected, size}]`（选区读数，最多 8 行，`clone` 写成 "Clone N"）；`panels[i].space` 是 `clonal:<TCR|BCR>`；`stats().clonal` 是 `{receptor, definition, cellsWithReceptor, levels, shownPanels, withReceptor, lead}`；`controls` 的键：`receptor`、`receptors`、`projection`、`projections`、`splitBy`、`splitChoices`、`definition`、`showBackground`、`notice`、`groupLabels`、`pointBorder`、`keepSquare`。拆分时 `panels[i].label` 是面板标题。
+- **未覆盖**：CLN-C-06（组标签、点描边、保持方形：Projection 页还没有）、CLN-C-08（Linked views 里的克隆面板还没有）。
+- Motif network（HLA 页的第一个选项卡）：contracts.md 原来没有 HLA 契约，T-03 定义 HLA-C-01 至 HLA-C-07，全部在 `hla.e2e.mjs` 覆盖：HLA-C-01 页面只在清单有 `hla` 时列出、副标题为固定句子；HLA-C-02 默认链 TRB（`controls.chains` = [TRA, TRB]）、切到只有 1 个节点的 TRA 显示 "No CDR3 motif clusters..." 提示、守卫链显示写入器的原话且不画；HLA-C-03 滑块与"显示孤立点"改变的节点数、边数（`lines.segments`）、基序数（`stats().network.motifs`）与 `tests/specialist-fixtures/motif-reference.json` 相等，且不发请求；HLA-C-04 换着色不改节点和边、不发请求，基序多于 12 个时图例 Auto 隐藏，Always show / Hide，MHC 与来源样本的固定颜色；HLA-C-05 节点直径（`stats().network.diameters`）和设置里的 "Node size" 比例；HLA-C-06 悬停卡片标题为 CDR3，行为 Cells、Motif、Max mismatches、V gene、J gene；HLA-C-07 框选按节点计数、选区细胞为节点代表的细胞。
+- 探针的改动：`panels[i].space` 是 `network:<链>`；`controls` 增加 `chain`、`chains`、`minSize`、`showUnconnected`、`colourBy`、`colourChoices`、`legend`、`nodeScale`、`message`；`stats().network` 是 `{chain, nodes, edges, motifs, unconnected, selectedNodes, minSize, showUnconnected, legendOff, message, nPoints, shown, lead, diameters}`。
+- **未覆盖**：按 V 基因拆分、allele/pair 范围、队列筛选、HLA 携带者着色、Network data / Associations / Data & QC 选项卡（ST-10 至 ST-12），见 `issues-specialist.md` 第 3 节。
+- Trekker：TRK-C-01 至 TRK-C-08 全部在 `trekker.e2e.mjs` 覆盖（14 个用例），数值对 `tests/specialist-fixtures/trekker-reference.json`（由 `make-trekker.R` 从真实的 `demo_trekker.crb` 数出，1,000 个核；组织学图片是合成的）。TRK-C-01 的"没有 Trekker 的数据集"用 tiny 去掉 `trekker` 的变体；TRK-C-02 加 tiny 样例（60 个核）和单面板的坐标核对；TRK-C-03 的 0、0.5、1、0.25、0 各点的 `coords` 对另算的帧相等，并断言 `controls.gpu` 每次移动只多一次 N 字节的上传（没有坐标）、`stats().trekker.uploads` 不变，另有一个用例在 0.5 处点选；TRK-C-04 用 spatial_purity、xspace_concordance、position_confidence、Dgkb、Myelination 的范围；TRK-C-05 点第 3 个核，另点一个有证据图的核；TRK-C-06 的位置表、来源行、示例图张数、Moran 的排名与 I 值；TRK-C-07 的淡化恰好 200 个核，`colorOf` 为 9 位；TRK-C-08 的图片不透明度、显示开关、旋转不发请求，没有图片的变体里 `controls.picture` 为 `null`。
+- 探针的改动：`panels[i].space` 是 `trekker:space`、`trekker:umap` 或 `trekker:transition`（过渡面板的 `label` 为 "UMAP → Spatial"）；`controls` 增加 `view`、`mix`、`colourBy`、`colourChoices`、`gene`、`meta`、`dissolve`、`evidence`、`picture`（没有图片时 `null`）和 `gpu: {bufferUploads, bufferBytes}`（到目前为止送进 GPU 缓冲的次数与字节）；`stats().trekker` 是 `{view, nuclei, mix, colour, gene, meta, suggested, metaChoices, fields, types, clusters, dissolved, evidence: {on, nuclei}, moran, inspector, insights: {open, tab}, uploads}`，其中 `inspector` 是当前检查器的 `{row, title, barcode, tissue, umap, positioning, evidence, meta}` 或 `null`。
+- **未覆盖**：TRK-010 的外部图片配置、TRK-016 的信息按钮、邻域与免疫信息、Linked views 里的 Trekker 面板、没有 QC 记录/Moran 表/证据图时的提示文字；见 `issues-specialist.md` 第 4 节。
+- 与统计页合并：`immune_repertoire`、`hla_tcr_motifs` 的页面是散点页加第二个选项卡（"Repertoire statistics"、"Association and QC"，装着 R 出的整页），IMR/HLA 的统计契约在那个选项卡里验证；打开这两页做统计契约时要先点该选项卡（见 `issues-specialist.md` 第 5 节）。

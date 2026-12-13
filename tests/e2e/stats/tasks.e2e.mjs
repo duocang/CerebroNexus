@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
 import { startAppOn, startBrowser } from "../projection/harness.mjs";
-import { openStats, ready, stats } from "./helpers.mjs";
+import { openStats, R_TAB, ready, stats } from "./helpers.mjs";
 
 const SHOTS = process.env.CNX_E2E_SHOTS ?? "C:/Users/wangx/Projects/catch/rebuild/st2";
 const DATA = process.env.CNX_E2E_IMMUNE ?? "C:/Users/wangx/Projects/catch/rebuild/st2/perf/immune187.cnx";
@@ -64,6 +64,7 @@ async function run(workers) {
     let done = null;
     const opened = (async () => {
       await a.locator('[data-page="immune_repertoire"]').click();
+      await a.locator(`[data-tab="${R_TAB.immune_repertoire}"]`).click();
       await ready(a, (s) => s.figures.figure !== undefined && s.figures.figure.traces.length > 0, 180_000);
       done = performance.now() - t0;
     })();

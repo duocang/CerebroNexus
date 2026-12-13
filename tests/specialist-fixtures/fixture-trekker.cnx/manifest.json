@@ -1,0 +1,1012 @@
+{
+  "format": "cnx",
+  "version": 1,
+  "dataset": {
+    "name": "fixture-trekker",
+    "organism": "mouse",
+    "description": "1,000 nuclei of the bundled Trekker demo",
+    "date_of_analysis": null,
+    "observation_unit": "cell",
+    "source": null
+  },
+  "n_cells": 1000,
+  "cells": {
+    "names": {
+      "path": "cells/names.txt.gz",
+      "dtype": "text",
+      "bytes": 5193,
+      "hash": "md5:c3fe892fdab6811c88c2ea3e008ac1d1",
+      "codec": "gzip"
+    }
+  },
+  "meta": [
+    {
+      "id": "000",
+      "name": "cell_type",
+      "kind": "categorical",
+      "dtype": "u8",
+      "levels": ["Astro", "DG", "ExN", "InN", "Micro", "Neuron", "OPC", "Oligo"],
+      "counts": [63, 77, 372, 245, 22, 89, 23, 109],
+      "colors": null,
+      "na_level": null,
+      "res": {
+        "path": "meta/000.u8",
+        "dtype": "u8",
+        "shape": [1000],
+        "bytes": 1000,
+        "hash": "md5:a7b06b402a6ba12368e75240684a8026",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "001",
+      "name": "cluster",
+      "kind": "categorical",
+      "dtype": "u8",
+      "levels": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17"],
+      "counts": [149, 164, 109, 100, 63, 81, 56, 57, 45, 41, 23, 22, 34, 21, 14, 8, 7, 6],
+      "colors": null,
+      "na_level": null,
+      "res": {
+        "path": "meta/001.u8",
+        "dtype": "u8",
+        "shape": [1000],
+        "bytes": 1000,
+        "hash": "md5:801b409bda1969956b4be52482ef3349",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "002",
+      "name": "nUMI",
+      "kind": "numeric",
+      "dtype": "i32",
+      "min": 1391,
+      "max": 3529,
+      "res": {
+        "path": "meta/002.i32",
+        "dtype": "i32",
+        "shape": [1000],
+        "bytes": 4000,
+        "hash": "md5:4325225614c94784589140714a5d2f4d",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "003",
+      "name": "nGene",
+      "kind": "numeric",
+      "dtype": "i32",
+      "min": 543,
+      "max": 2699,
+      "res": {
+        "path": "meta/003.i32",
+        "dtype": "i32",
+        "shape": [1000],
+        "bytes": 4000,
+        "hash": "md5:c95d95d9d9ed389e5409dd81fc205439",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "004",
+      "name": "percent.mt",
+      "kind": "numeric",
+      "dtype": "f32",
+      "min": 0,
+      "max": 2.38568592,
+      "res": {
+        "path": "meta/004.f32",
+        "dtype": "f32",
+        "shape": [1000],
+        "bytes": 4000,
+        "hash": "md5:ea4761a3e03bba0d1326a85a8397ddc5",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "005",
+      "name": "Myelination",
+      "kind": "numeric",
+      "dtype": "f32",
+      "min": -0.316284537,
+      "max": 1.70265615,
+      "res": {
+        "path": "meta/005.f32",
+        "dtype": "f32",
+        "shape": [1000],
+        "bytes": 4000,
+        "hash": "md5:301d31a015522aca00304468587db390",
+        "codec": "none"
+      }
+    }
+  ],
+  "groups": {
+    "columns": ["cell_type", "cluster"],
+    "main_group": "cell_type",
+    "cell_cycle": null
+  },
+  "sample_column": null,
+  "projections": [
+    {
+      "id": "000",
+      "name": "umap",
+      "dims": 2,
+      "axes": ["UMAP_1", "UMAP_2"],
+      "bounds": [
+        [-13.1020002, 10.6859999],
+        [-9.93200016, 13.0719995]
+      ],
+      "res": {
+        "path": "proj/000.f32",
+        "dtype": "f32",
+        "shape": [1000, 2],
+        "bytes": 8000,
+        "hash": "md5:7f9622bbaf3ce090f7f9ba2e7c0ee470",
+        "codec": "none"
+      }
+    }
+  ],
+  "expression": [
+    {
+      "id": "000",
+      "name": "RNA",
+      "assay": null,
+      "layer": null,
+      "n_genes": 100,
+      "value_dtype": "f32",
+      "codec": "gzip",
+      "n_chunks": 1,
+      "genes": {
+        "path": "expr/000/genes.txt.gz",
+        "dtype": "text",
+        "bytes": 434,
+        "hash": "md5:e80280283ebea953f78a761d13c17dbf",
+        "codec": "gzip"
+      },
+      "index": {
+        "path": "expr/000/index.bin",
+        "dtype": "packed",
+        "parts": [
+          {
+            "name": "chunk",
+            "dtype": "u32",
+            "n": 100
+          },
+          {
+            "name": "offset",
+            "dtype": "u32",
+            "n": 100
+          },
+          {
+            "name": "nnz",
+            "dtype": "u32",
+            "n": 100
+          },
+          {
+            "name": "max",
+            "dtype": "f32",
+            "n": 100
+          },
+          {
+            "name": "mean",
+            "dtype": "f32",
+            "n": 100
+          }
+        ],
+        "bytes": 2000,
+        "hash": "md5:b51071d23e6ba80bfa86ee0967ffaa77",
+        "codec": "none"
+      },
+      "chunks": {
+        "path": "expr/000/chunks.txt.gz",
+        "dtype": "text",
+        "bytes": 59,
+        "hash": "md5:30f29034121b9372d68086870726cedd",
+        "codec": "gzip"
+      },
+      "chunk_path": "expr/000/c/{d}/{n}.bin.gz",
+      "groupstats": [
+        {
+          "id": "000",
+          "mean": {
+            "path": "groupstats/000/000.mean.f32",
+            "dtype": "f32",
+            "shape": [100, 8],
+            "bytes": 3200,
+            "hash": "md5:591574c2875d230bdd6d4bb19a2ebdf7",
+            "codec": "none"
+          },
+          "pct": {
+            "path": "groupstats/000/000.pct.f32",
+            "dtype": "f32",
+            "shape": [100, 8],
+            "bytes": 3200,
+            "hash": "md5:2002b22196d7f00b0d04b5cb6336b0e8",
+            "codec": "none"
+          }
+        },
+        {
+          "id": "001",
+          "mean": {
+            "path": "groupstats/000/001.mean.f32",
+            "dtype": "f32",
+            "shape": [100, 18],
+            "bytes": 7200,
+            "hash": "md5:2581bc923bcfbf5c322389bfb9a59750",
+            "codec": "none"
+          },
+          "pct": {
+            "path": "groupstats/000/001.pct.f32",
+            "dtype": "f32",
+            "shape": [100, 18],
+            "bytes": 7200,
+            "hash": "md5:3e22213d36e2ebab5d519fd430508abf",
+            "codec": "none"
+          }
+        }
+      ]
+    }
+  ],
+  "gene_lists": null,
+  "spatial": null,
+  "trajectories": [],
+  "immune": null,
+  "hla": null,
+  "trekker": {
+    "n": 1000,
+    "rows": {
+      "path": "trekker/rows.u32",
+      "dtype": "u32",
+      "shape": [1000],
+      "bytes": 4000,
+      "hash": "md5:2934e1a7ae11b11b88c9b0e520efd978",
+      "codec": "none"
+    },
+    "xy": {
+      "path": "trekker/xy.f32",
+      "dtype": "f32",
+      "shape": [1000, 2],
+      "bytes": 8000,
+      "hash": "md5:1981e08190f818a7a9464bfe0649496b",
+      "codec": "none"
+    },
+    "umap": {
+      "path": "trekker/umap.f32",
+      "dtype": "f32",
+      "shape": [1000, 2],
+      "bytes": 8000,
+      "hash": "md5:7f9622bbaf3ce090f7f9ba2e7c0ee470",
+      "codec": "none"
+    },
+    "cluster": {
+      "dtype": "u8",
+      "levels": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17"],
+      "counts": [149, 164, 109, 100, 63, 81, 56, 57, 45, 41, 23, 22, 34, 21, 14, 8, 7, 6],
+      "na_level": null,
+      "res": {
+        "path": "trekker/cluster.u8",
+        "dtype": "u8",
+        "shape": [1000],
+        "bytes": 1000,
+        "hash": "md5:801b409bda1969956b4be52482ef3349",
+        "codec": "none"
+      }
+    },
+    "type": {
+      "dtype": "u8",
+      "levels": ["Astro", "DG", "ExN", "InN", "Micro", "Neuron", "OPC", "Oligo"],
+      "counts": [63, 77, 372, 245, 22, 89, 23, 109],
+      "na_level": null,
+      "res": {
+        "path": "trekker/type.u8",
+        "dtype": "u8",
+        "shape": [1000],
+        "bytes": 1000,
+        "hash": "md5:a7b06b402a6ba12368e75240684a8026",
+        "codec": "none"
+      }
+    },
+    "fields": [
+      {
+        "id": "000",
+        "name": "spatial_purity",
+        "label": "Spatial purity",
+        "desc": "Fraction of each nucleus's 15 nearest physical neighbours that share its cell type (computed on the full positioned set). Low = dispersed / tiled / infiltrating; high = tight anatomical domain. In this HEALTHY brain, low microglial / astrocyte purity is baseline tiling, not activation.",
+        "min": 0,
+        "max": 1,
+        "by_type": [
+          {
+            "type": "Astro",
+            "n": 516,
+            "median": 0.067,
+            "dispersed": 0.983
+          },
+          {
+            "type": "DG",
+            "n": 574,
+            "median": 0.8,
+            "dispersed": 0.101
+          },
+          {
+            "type": "ExN",
+            "n": 2825,
+            "median": 0.667,
+            "dispersed": 0.035
+          },
+          {
+            "type": "InN",
+            "n": 1679,
+            "median": 0.467,
+            "dispersed": 0.4
+          },
+          {
+            "type": "Micro",
+            "n": 156,
+            "median": 0,
+            "dispersed": 1
+          },
+          {
+            "type": "Neuron",
+            "n": 636,
+            "median": 0.133,
+            "dispersed": 0.602
+          },
+          {
+            "type": "Oligo",
+            "n": 792,
+            "median": 0.2,
+            "dispersed": 0.782
+          },
+          {
+            "type": "OPC",
+            "n": 242,
+            "median": 0,
+            "dispersed": 1
+          }
+        ],
+        "res": {
+          "path": "trekker/field.000.f32",
+          "dtype": "f32",
+          "shape": [1000],
+          "bytes": 4000,
+          "hash": "md5:aeb43d719a45057b21f63cc75c5e6daf",
+          "codec": "none"
+        }
+      },
+      {
+        "id": "001",
+        "name": "xspace_concordance",
+        "label": "Cross-space concordance",
+        "desc": "Overlap between a nucleus's 15 nearest neighbours in expression space (PCA) and in physical space. High = its transcriptomic neighbours are also its physical neighbours (organized domain); low = its identity is spatially mixed.",
+        "min": 0,
+        "max": 1,
+        "res": {
+          "path": "trekker/field.001.f32",
+          "dtype": "f32",
+          "shape": [1000],
+          "bytes": 4000,
+          "hash": "md5:654f016e347019bc241902a383c38fad",
+          "codec": "none"
+        }
+      },
+      {
+        "id": "002",
+        "name": "position_confidence",
+        "label": "Position confidence",
+        "desc": "Share of this nucleus's spatial-barcode UMI mass that falls in its adopted position's bead cluster (vendor statistic). Higher = the position is well supported; lower = it rests on a small sliver of a noisy bead cloud. A per-cell position confidence no other spatial platform has -- Visium / Xenium positions are given, not inferred. Use the confidence slider to dissolve the least-confident nuclei.",
+        "min": 0.00300000003,
+        "max": 0.657999992,
+        "res": {
+          "path": "trekker/field.002.f32",
+          "dtype": "f32",
+          "shape": [1000],
+          "bytes": 4000,
+          "hash": "md5:d2219495b69a6bd57dc5a2136707017a",
+          "codec": "none"
+        }
+      }
+    ],
+    "conf": {
+      "path": "trekker/conf.bin",
+      "dtype": "packed",
+      "parts": [
+        {
+          "name": "prop_top",
+          "dtype": "f32",
+          "n": 1000
+        },
+        {
+          "name": "prop_noise",
+          "dtype": "f32",
+          "n": 1000
+        },
+        {
+          "name": "sb_total",
+          "dtype": "i32",
+          "n": 1000
+        },
+        {
+          "name": "sb_umi_top",
+          "dtype": "i32",
+          "n": 1000
+        }
+      ],
+      "bytes": 16000,
+      "hash": "md5:38b0f791fe32605b4b4b10537669b8db",
+      "codec": "none"
+    },
+    "image": {
+      "id": "000",
+      "label": "Made-up histology",
+      "kind": "rgb",
+      "affine": [50, 0, 0, -50, 0, 0],
+      "levels": [
+        {
+          "width": 190,
+          "height": 190,
+          "res": {
+            "path": "trekker/img/000/l0.png",
+            "dtype": "png",
+            "bytes": 1453,
+            "hash": "md5:5a32a3768880e0ad6d5a822f4d0da6cb",
+            "codec": "none"
+          }
+        }
+      ],
+      "roi": null
+    },
+    "preset": {
+      "rotation_degrees": 0,
+      "flip_x": false,
+      "flip_y": false
+    },
+    "evidence": [
+      {
+        "cell": 70,
+        "res": {
+          "path": "trekker/evidence/000.jpg",
+          "dtype": "jpeg",
+          "bytes": 18066,
+          "hash": "md5:97fe9da6da3414f3d4ef8fd1732a954d",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 75,
+        "res": {
+          "path": "trekker/evidence/001.jpg",
+          "dtype": "jpeg",
+          "bytes": 18017,
+          "hash": "md5:e26daabb792e08088d55789d3555e20f",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 119,
+        "res": {
+          "path": "trekker/evidence/002.jpg",
+          "dtype": "jpeg",
+          "bytes": 18748,
+          "hash": "md5:b8926db8a7e207fdcb9e635157ac495e",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 127,
+        "res": {
+          "path": "trekker/evidence/003.jpg",
+          "dtype": "jpeg",
+          "bytes": 17793,
+          "hash": "md5:28cfc3d8664bf16de84eda06e895d92d",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 134,
+        "res": {
+          "path": "trekker/evidence/004.jpg",
+          "dtype": "jpeg",
+          "bytes": 14737,
+          "hash": "md5:1a033c220f3a8b9dd5d1c2d27936a1cf",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 137,
+        "res": {
+          "path": "trekker/evidence/005.jpg",
+          "dtype": "jpeg",
+          "bytes": 18189,
+          "hash": "md5:c28367fac2309c51df517c642b51c753",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 148,
+        "res": {
+          "path": "trekker/evidence/006.jpg",
+          "dtype": "jpeg",
+          "bytes": 18257,
+          "hash": "md5:728d5110694e5f0ee7ced55533187cfc",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 158,
+        "res": {
+          "path": "trekker/evidence/007.jpg",
+          "dtype": "jpeg",
+          "bytes": 18350,
+          "hash": "md5:afc20c63ff2366019ee6bfce44aec583",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 202,
+        "res": {
+          "path": "trekker/evidence/008.jpg",
+          "dtype": "jpeg",
+          "bytes": 18401,
+          "hash": "md5:6822038e6bf66b1cf1b516c53a56a09c",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 234,
+        "res": {
+          "path": "trekker/evidence/009.jpg",
+          "dtype": "jpeg",
+          "bytes": 18406,
+          "hash": "md5:89956fccc9b6e2752206ff23960c7a80",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 235,
+        "res": {
+          "path": "trekker/evidence/010.jpg",
+          "dtype": "jpeg",
+          "bytes": 17873,
+          "hash": "md5:bb12dd02a2a97f7e667ab14457ba7a3d",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 255,
+        "res": {
+          "path": "trekker/evidence/011.jpg",
+          "dtype": "jpeg",
+          "bytes": 18705,
+          "hash": "md5:7fa25e2d7ec48962c63d4a7d2f639d55",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 258,
+        "res": {
+          "path": "trekker/evidence/012.jpg",
+          "dtype": "jpeg",
+          "bytes": 18434,
+          "hash": "md5:851a63faacc4fa58d90b06d4fcb42a78",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 263,
+        "res": {
+          "path": "trekker/evidence/013.jpg",
+          "dtype": "jpeg",
+          "bytes": 18280,
+          "hash": "md5:720a3ce03c0e2799f3692eb9667a40cd",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 290,
+        "res": {
+          "path": "trekker/evidence/014.jpg",
+          "dtype": "jpeg",
+          "bytes": 18517,
+          "hash": "md5:4c2b51400501f2c684b2c4c5aaa3e9f3",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 318,
+        "res": {
+          "path": "trekker/evidence/015.jpg",
+          "dtype": "jpeg",
+          "bytes": 18007,
+          "hash": "md5:8ca20a3c7d95b88da86a5b92948cbaef",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 354,
+        "res": {
+          "path": "trekker/evidence/016.jpg",
+          "dtype": "jpeg",
+          "bytes": 18191,
+          "hash": "md5:54ddf16f4c71c18ece98ced78ae2915d",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 361,
+        "res": {
+          "path": "trekker/evidence/017.jpg",
+          "dtype": "jpeg",
+          "bytes": 18121,
+          "hash": "md5:295a70766b0b3e0184a7a2e6f043515d",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 363,
+        "res": {
+          "path": "trekker/evidence/018.jpg",
+          "dtype": "jpeg",
+          "bytes": 18068,
+          "hash": "md5:c685ceb0a5e2fc7cc454d12abe014a12",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 370,
+        "res": {
+          "path": "trekker/evidence/019.jpg",
+          "dtype": "jpeg",
+          "bytes": 18390,
+          "hash": "md5:623b5c1092d7cc4c514167bbd2c06e07",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 375,
+        "res": {
+          "path": "trekker/evidence/020.jpg",
+          "dtype": "jpeg",
+          "bytes": 17899,
+          "hash": "md5:e4257666ae8d7977f1d07d76a37f6545",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 398,
+        "res": {
+          "path": "trekker/evidence/021.jpg",
+          "dtype": "jpeg",
+          "bytes": 17572,
+          "hash": "md5:804e54b0142d37d9d52eb26b50f33f4b",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 412,
+        "res": {
+          "path": "trekker/evidence/022.jpg",
+          "dtype": "jpeg",
+          "bytes": 18769,
+          "hash": "md5:f29afde1450d7b5987d914deae7caa59",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 419,
+        "res": {
+          "path": "trekker/evidence/023.jpg",
+          "dtype": "jpeg",
+          "bytes": 18014,
+          "hash": "md5:174f3ccb41de701652908b27d4e6d1fa",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 421,
+        "res": {
+          "path": "trekker/evidence/024.jpg",
+          "dtype": "jpeg",
+          "bytes": 17327,
+          "hash": "md5:17e659629539a7c8d1b70a3c049b8df7",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 424,
+        "res": {
+          "path": "trekker/evidence/025.jpg",
+          "dtype": "jpeg",
+          "bytes": 18314,
+          "hash": "md5:472613ad641bb5ae65c08739c2b3ad4e",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 447,
+        "res": {
+          "path": "trekker/evidence/026.jpg",
+          "dtype": "jpeg",
+          "bytes": 20417,
+          "hash": "md5:fff704914546bc1a5988d1c7c67d6018",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 463,
+        "res": {
+          "path": "trekker/evidence/027.jpg",
+          "dtype": "jpeg",
+          "bytes": 18240,
+          "hash": "md5:2fc4d1d641a61b0271a7ca584e7b196e",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 476,
+        "res": {
+          "path": "trekker/evidence/028.jpg",
+          "dtype": "jpeg",
+          "bytes": 18765,
+          "hash": "md5:325b756634909a9050f2ca48f7fe97f4",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 594,
+        "res": {
+          "path": "trekker/evidence/029.jpg",
+          "dtype": "jpeg",
+          "bytes": 18388,
+          "hash": "md5:ba054a3d101a15d264e6c954e506514d",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 596,
+        "res": {
+          "path": "trekker/evidence/030.jpg",
+          "dtype": "jpeg",
+          "bytes": 18808,
+          "hash": "md5:36528c3d8664bb33cdf654e6abcbd997",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 610,
+        "res": {
+          "path": "trekker/evidence/031.jpg",
+          "dtype": "jpeg",
+          "bytes": 18614,
+          "hash": "md5:3b28ab0706e963b1c29f1cd2b7fbd4bf",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 616,
+        "res": {
+          "path": "trekker/evidence/032.jpg",
+          "dtype": "jpeg",
+          "bytes": 20526,
+          "hash": "md5:1c88576b0610e90cd0004fcc20783b36",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 619,
+        "res": {
+          "path": "trekker/evidence/033.jpg",
+          "dtype": "jpeg",
+          "bytes": 17944,
+          "hash": "md5:baac249a8d971f7f50c3f1f2600f79d4",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 658,
+        "res": {
+          "path": "trekker/evidence/034.jpg",
+          "dtype": "jpeg",
+          "bytes": 18583,
+          "hash": "md5:23daf2faef8edc896c61ab77f581e48e",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 704,
+        "res": {
+          "path": "trekker/evidence/035.jpg",
+          "dtype": "jpeg",
+          "bytes": 18627,
+          "hash": "md5:7c0f850248d4b6cf20b783eb752f3a75",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 706,
+        "res": {
+          "path": "trekker/evidence/036.jpg",
+          "dtype": "jpeg",
+          "bytes": 20263,
+          "hash": "md5:8bcc9f22ec4f3b30f595d21363963719",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 717,
+        "res": {
+          "path": "trekker/evidence/037.jpg",
+          "dtype": "jpeg",
+          "bytes": 18277,
+          "hash": "md5:b2b32efc684a70a7a6348100b335dff3",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 730,
+        "res": {
+          "path": "trekker/evidence/038.jpg",
+          "dtype": "jpeg",
+          "bytes": 17551,
+          "hash": "md5:35e053084f1a5e7ba2f36efef0c20b57",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 734,
+        "res": {
+          "path": "trekker/evidence/039.jpg",
+          "dtype": "jpeg",
+          "bytes": 17667,
+          "hash": "md5:ca3b481a31bdff73572a9abcabae957b",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 757,
+        "res": {
+          "path": "trekker/evidence/040.jpg",
+          "dtype": "jpeg",
+          "bytes": 18008,
+          "hash": "md5:5a00f35367f9e2d4b1b6290bc23f6765",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 798,
+        "res": {
+          "path": "trekker/evidence/041.jpg",
+          "dtype": "jpeg",
+          "bytes": 18376,
+          "hash": "md5:e3b3fe6cb9000f81ef7a4915dc42bd2f",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 818,
+        "res": {
+          "path": "trekker/evidence/042.jpg",
+          "dtype": "jpeg",
+          "bytes": 17918,
+          "hash": "md5:049d6c65f0466137e000e21033b1ebf2",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 821,
+        "res": {
+          "path": "trekker/evidence/043.jpg",
+          "dtype": "jpeg",
+          "bytes": 18703,
+          "hash": "md5:041dd0960f6c9783082b15d4b4cc8eda",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 847,
+        "res": {
+          "path": "trekker/evidence/044.jpg",
+          "dtype": "jpeg",
+          "bytes": 17336,
+          "hash": "md5:02e9799e085d1c95655f4c4207920b2b",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 919,
+        "res": {
+          "path": "trekker/evidence/045.jpg",
+          "dtype": "jpeg",
+          "bytes": 17716,
+          "hash": "md5:5741020b460088cfb4e2d90b4cc81a3a",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 920,
+        "res": {
+          "path": "trekker/evidence/046.jpg",
+          "dtype": "jpeg",
+          "bytes": 18256,
+          "hash": "md5:94daa03cb33ba6d6c6817c7f12d5bcb9",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 948,
+        "res": {
+          "path": "trekker/evidence/047.jpg",
+          "dtype": "jpeg",
+          "bytes": 20689,
+          "hash": "md5:e72065eeec19ad5b3013317e9baade8b",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 954,
+        "res": {
+          "path": "trekker/evidence/048.jpg",
+          "dtype": "jpeg",
+          "bytes": 18168,
+          "hash": "md5:4d3cb5e330a022eb48e2c847b0517edb",
+          "codec": "none"
+        }
+      },
+      {
+        "cell": 957,
+        "res": {
+          "path": "trekker/evidence/049.jpg",
+          "dtype": "jpeg",
+          "bytes": 18237,
+          "hash": "md5:4a940436b945b24f8d44d570053a4333",
+          "codec": "none"
+        }
+      }
+    ],
+    "examples": [
+      {
+        "class": "0",
+        "n": 50,
+        "res": {
+          "path": "trekker/examples/000.jpg",
+          "dtype": "jpeg",
+          "bytes": 18666,
+          "hash": "md5:ce12dc637745cdf24db8bef8d9ba523b",
+          "codec": "none"
+        }
+      },
+      {
+        "class": "2",
+        "n": 50,
+        "res": {
+          "path": "trekker/examples/001.jpg",
+          "dtype": "jpeg",
+          "bytes": 18281,
+          "hash": "md5:c36520d5a3815ea5c12b3c31f978d011",
+          "codec": "none"
+        }
+      },
+      {
+        "class": "3",
+        "n": 50,
+        "res": {
+          "path": "trekker/examples/002.jpg",
+          "dtype": "jpeg",
+          "bytes": 18262,
+          "hash": "md5:667fb7387459ae42905526905dd2e7ac",
+          "codec": "none"
+        }
+      }
+    ],
+    "info": {
+      "path": "trekker/info.json",
+      "dtype": "json",
+      "bytes": 2518,
+      "hash": "md5:42fec304daae5555bba24af8342dbd59",
+      "codec": "none"
+    }
+  },
+  "tables": [],
+  "defaults": null,
+  "pages": ["projection", "expression", "linked_views", "trekker"]
+}

@@ -48,6 +48,76 @@ describe("render (pixels)", () => {
     expect(got.empty).toEqual([255, 255, 255, 255]);
   });
 
+  maybe("draws each point at its own size, and a line marked as below under the points", async () => {
+    const got = await page().evaluate(() => {
+      const r = L.mount(100, 100);
+      // two points on a row: a small one at (2, 5) and a large one at (8, 5); a line between them, drawn under
+      const xy = new Float32Array([2, 5, 8, 5]);
+      r.addSpace("s", { xy, rank: new Uint32Array([0, 1]), bounds: [[0, 10], [0, 10]], yDown: false, sizes: new Float32Array([1, 4]) });
+      const spec = {
+        space: "s",
+        rect: { x: 0, y: 0, width: 100, height: 100 },
+        camera: { kind: "2d" as const, cx: 5, cy: 5, zoom: 1, rotation_degrees: 0, flip_x: false, flip_y: false },
+        coloring: { kind: "cat" as const, codes: new Uint8Array([0, 0]), colors: ["#ff0000"] },
+        size: 6,
+        opacity: 1,
+        share: 1,
+        background: "#ffffff",
+        overlay: { lines: { below: true, xy, segments: new Uint32Array([0, 1]), color: "#0000ff", opacity: 1 } },
+      };
+      r.setPanel("p", spec);
+      r.flush();
+      const space = { bounds: [[0, 10], [0, 10]] as [[number, number], [number, number]], yDown: false };
+      const [lx, ly] = L.where(spec, space, 2, 5);
+      const [hx, hy] = L.where(spec, space, 8, 5);
+      // a pixel 8 px right of the large point's centre is inside it (radius 12), 10 px right of the small one's is outside (radius 3)
+      return { small: L.pixel(r, lx + 10, ly + 6), large: L.pixel(r, hx + 8, hy), onLarge: L.pixel(r, hx, hy), line: L.pixel(r, (lx + hx) / 2, ly), lx, hx };
+    });
+    expect(got.large).toEqual([255, 0, 0, 255]);
+    expect(got.small).toEqual([255, 255, 255, 255]);
+    expect(got.onLarge).toEqual([255, 0, 0, 255]);
+    // the line is blue between the points, and the large point covers its end
+    expect(got.line[2]).toBe(255);
+    expect(got.line[0]).toBeLessThan(80);
+  });
+
+  maybe("moves the points of a space with a second place between the two by the panel's mix, without sending a buffer", async () => {
+    const got = await page().evaluate(() => {
+      const r = L.mount(100, 100);
+      // one point at (2, 5) that is at (8, 5) when the mix is 1
+      r.addSpace("s", { xy: new Float32Array([2, 5]), xy2: new Float32Array([8, 5]), rank: new Uint32Array([0]), bounds: [[0, 10], [0, 10]], yDown: false });
+      const base = {
+        space: "s",
+        rect: { x: 0, y: 0, width: 100, height: 100 },
+        camera: { kind: "2d" as const, cx: 5, cy: 5, zoom: 1, rotation_degrees: 0, flip_x: false, flip_y: false },
+        coloring: { kind: "cat" as const, codes: new Uint8Array([0]), colors: ["#ff0000"] },
+        size: 10,
+        opacity: 1,
+        share: 1,
+        background: "#ffffff",
+      };
+      const space = { bounds: [[0, 10], [0, 10]] as [[number, number], [number, number]], yDown: false };
+      const at = (mix: number) => {
+        r.setPanel("p", { ...base, mix });
+        r.flush();
+        const [x, y] = L.where(base, space, 2 + 6 * mix, 5);
+        return L.pixel(r, x, y);
+      };
+      // the first draw sends the buffers; the mixes after it send none
+      const zero = at(0);
+      const uploadsBefore = r.stats.bufferUploads;
+      const out = { zero, half: at(0.5), one: at(1), left: (() => { r.setPanel("p", { ...base, mix: 1 }); r.flush(); const [x, y] = L.where(base, space, 2, 5); return L.pixel(r, x, y); })() };
+      return { ...out, uploaded: r.stats.bufferUploads - uploadsBefore };
+    });
+    expect(got.zero).toEqual([255, 0, 0, 255]);
+    expect(got.half).toEqual([255, 0, 0, 255]);
+    expect(got.one).toEqual([255, 0, 0, 255]);
+    // at mix 1 the point has left its first place
+    expect(got.left).toEqual([255, 255, 255, 255]);
+    // every mix reused the buffers
+    expect(got.uploaded).toBe(0);
+  });
+
   maybe("draws a picture behind the points where its affine says, upright, with opacity", async () => {
     const got = await page().evaluate(() => {
       const r = L.mount(100, 100);
