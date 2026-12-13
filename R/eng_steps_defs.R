@@ -36,12 +36,17 @@ eng_steps <- function() {
       opens_source = TRUE,
       run = eng_run_ingest
     ),
+    # the grouping columns it counts statistics for come from outside the
+    # recipe (the default groups of the `ingest` result, with the hash of each
+    # column), so the key holds them and does not follow the recipe's groups
     eng_step(
       "expression",
+      version = 2L,
       fields = c("source", "expression.assay", "expression.layer"),
       except = "source.format",
       opens_source = TRUE,
       run = eng_run_expression,
+      input = TRUE,
       params = function() {
         list(chunk_bytes = cnx_chunk_bytes(), cnx_version = CNX_VERSION)
       }

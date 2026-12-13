@@ -154,7 +154,10 @@ bapp_ws_staged <- function(ws) {
     return(out)
   }
   recipe <- bapp_engine_recipe(ws$recipe, ws$scratch)
-  plan <- tryCatch(eng_plan(recipe), error = function(e) NULL)
+  plan <- tryCatch(
+    eng_plan_with_cache(recipe, ws$jobs$cache),
+    error = function(e) NULL
+  )
   if (is.null(plan)) {
     return(out)
   }

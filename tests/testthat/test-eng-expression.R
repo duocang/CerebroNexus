@@ -25,9 +25,10 @@ h5ad_recipe <- function(file, edits = list()) {
 expression_of <- function(
   recipe,
   cache = withr::local_tempdir(.local_envir = env),
-  env = parent.frame()
+  env = parent.frame(),
+  inputs = list()
 ) {
-  plan <- eng_plan(recipe)
+  plan <- eng_plan(recipe, inputs = inputs)
   result <- eng_run(plan, cache, targets = "d01/expression")[["d01/expression"]]
   fragment <- file.path(result$dir, "fragment")
   path <- file.path(withr::local_tempdir(.local_envir = env), "x.cnx")
@@ -93,7 +94,7 @@ test_that("a layer the recipe names is the one read", {
   )
 })
 
-test_that("the grouping columns the recipe has get their statistics in the same pass", {
+test_that("the columns the step is given get their statistics in the same pass", {
   skip_if_no_h5ad()
   file <- anndata("small_csr.h5ad")
   src <- eng_source(file)
@@ -103,10 +104,10 @@ test_that("the grouping columns the recipe has get their statistics in the same 
     function(v) is.factor(v) || is.character(v),
     NA
   )][[1]]
-  x <- expression_of(h5ad_recipe(
-    file,
-    list(list(c("meta", "groups"), list(column)))
-  ))
+  x <- expression_of(
+    h5ad_recipe(file),
+    inputs = list(d01 = list(expression = stats::setNames(list("h"), column)))
+  )
   stats <- x$manifest$expression[[1]]$groupstats
   expect_length(stats, 1L)
   mean <- x$ds$group_stats(column, "mean")
@@ -146,6 +147,93 @@ test_that("a matrix read whole and a matrix read in pieces give the same bytes",
   b <- fragment_bytes(pieces$fragment)
   differ <- setdiff(names(a)[a != b], "build.json")
   expect_identical(differ, character(), info = paste(differ, collapse = ", "))
+})
+
+test_that("the recipe's grouping columns do not decide what the pass counts", {
+  skip_if_no_h5ad()
+  file <- anndata("small_csr.h5ad")
+  src <- eng_source(file)
+  meta <- src$meta()
+  columns <- names(meta)[vapply(
+    meta,
+    function(v) is.factor(v) || is.character(v),
+    NA
+  )]
+  skip_if(length(columns) < 2L)
+  # the recipe names the second column; the step is given the first
+  recipe <- h5ad_recipe(
+    file,
+    list(list(c("meta", "groups"), list(columns[[2]])))
+  )
+  x <- expression_of(
+    recipe,
+    inputs = list(
+      d01 = list(expression = stats::setNames(list("h"), columns[[1]]))
+    )
+  )
+  stats <- x$manifest$expression[[1]]$groupstats
+  expect_length(stats, 1L)
+  expect_identical(x$ds$meta_names(), columns[[1]])
+  # without a value it counts none, whatever the recipe says
+  none <- expression_of(recipe)
+  expect_length(none$manifest$expression[[1]]$groupstats, 0L)
+})
+
+test_that("the key follows the columns the step counts, with the content of each", {
+  skip_if_no_h5ad()
+  file <- anndata("small_csr.h5ad")
+  recipe <- h5ad_recipe(file)
+  key <- function(...) {
+    value <- list(...)
+    inputs <- if (length(value)) list(d01 = list(expression = value))
+    eng_plan(recipe, inputs = inputs)$nodes[["d01/expression"]]$key
+  }
+  base <- key(a = "h1", b = "h2")
+  expect_identical(key(b = "h2", a = "h1"), base)
+  expect_false(identical(key(a = "h1"), base))
+  expect_false(identical(key(a = "h1", b = "changed"), base))
+  expect_false(identical(key(), base))
+})
+
+test_that("the default grouping columns, with the hash of each, are the input of the step", {
+  skip_if_no_h5ad()
+  file <- anndata("small_csr.h5ad")
+  cache <- withr::local_tempdir()
+  recipe <- h5ad_recipe(file)
+  plan <- eng_plan(recipe)
+  done <- eng_run(plan, cache, targets = "d01/ingest")
+  input <- eng_expression_input(done[["d01/ingest"]]$dir)
+  manifest <- cnx_read_json(file.path(
+    done[["d01/ingest"]]$dir,
+    "fragment",
+    "fragment.json"
+  ))
+  expect_true(length(input) >= 1L)
+  expect_identical(names(input), sort(names(input), method = "radix"))
+  for (column in names(input)) {
+    entry <- Find(function(m) identical(m$name, column), manifest$meta)
+    expect_identical(input[[column]], entry$res$hash)
+  }
+  # what the engine would make the groups of an untouched recipe
+  groups <- eng_default_groups(eng_group_candidates(manifest)$candidates)
+  expect_setequal(names(input), groups)
+  # the plan made from the cache has the same value in the key
+  with <- eng_plan_with_cache(recipe, cache)
+  by_hand <- eng_plan(recipe, inputs = list(d01 = list(expression = input)))
+  expect_identical(
+    with$nodes[["d01/expression"]]$key,
+    by_hand$nodes[["d01/expression"]]$key
+  )
+  expect_false(identical(
+    with$nodes[["d01/expression"]]$key,
+    plan$nodes[["d01/expression"]]$key
+  ))
+  # a data set that is not ingested has the step without a value
+  empty <- eng_plan_with_cache(recipe, withr::local_tempdir())
+  expect_identical(
+    empty$nodes[["d01/expression"]]$key,
+    plan$nodes[["d01/expression"]]$key
+  )
 })
 
 test_that("the key follows the source, assay, layer and block size, and nothing else", {

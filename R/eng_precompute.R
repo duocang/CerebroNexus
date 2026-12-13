@@ -51,7 +51,11 @@ eng_precompute <- function(
   plan <- eng_plan(recipe)
   head <- eng_precompute_results(plan, paste0(ids, "/probe"), have)
   recipe <- eng_stage_expression(recipe, head)
+  # `expression` counts the statistics of the default grouping columns, which
+  # the `ingest` result shows: its key is known once `ingest` is done
   plan <- eng_plan(recipe)
+  inputs <- eng_expression_inputs(plan, cache)
+  plan <- eng_plan(recipe, inputs = inputs)
   now <- paste0(ids, "/probe")
   ahead <- character()
   skipped <- data.frame(id = character(), reason = character())
@@ -107,14 +111,16 @@ eng_precompute <- function(
   }
   # the data sets whose expression is there: their defaults, their statistics,
   # their analyses
-  inputs <- list()
   if (length(ready)) {
     part <- recipe
     part$datasets <- recipe$datasets[match(ready, ids)]
     facts <- eng_stage_facts(part, head, staged)
     part <- eng_stage_resolve(part, facts)
     recipe$datasets[match(ready, ids)] <- part$datasets
-    inputs <- eng_build_inputs(part, staged)
+    more <- eng_build_inputs(part, staged)
+    for (id in names(more)) {
+      inputs[[id]] <- more[[id]]
+    }
     plan <- eng_plan(recipe, inputs = inputs)
     for (id in ready) {
       mine <- names(plan$nodes)[vapply(

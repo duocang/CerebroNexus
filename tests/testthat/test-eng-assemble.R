@@ -64,7 +64,9 @@ asm_build <- function(
   env = parent.frame()
 ) {
   resolved <- asm_resolved(recipe, cache)
-  plan <- eng_plan(resolved)
+  # `expression` counts the statistics of the default groups, which `ingest`
+  # (in the cache now) shows
+  plan <- eng_plan_with_cache(resolved, cache)
   res <- eng_run(plan, cache, targets = "d01/assemble")
   list(
     plan = plan,
@@ -157,7 +159,10 @@ test_that("the dataset palette keeps the colours the file brought", {
 test_that("a group that is left out, or a number, is refused with the reason", {
   asm_skip()
   built <- asm_build(asm_recipe(asm_source()))
-  plan <- eng_plan(asm_edit(built$recipe, meta.exclude = list("cell_type")))
+  plan <- eng_plan_with_cache(
+    asm_edit(built$recipe, meta.exclude = list("cell_type")),
+    built$cache
+  )
   err <- tryCatch(
     eng_run(plan, built$cache, targets = "d01/assemble"),
     eng_step_failed = function(e) e
@@ -268,7 +273,7 @@ test_that("a change of looks reruns the assemble step and nothing before it", {
     name = "Another name",
     meta.rename = list(donor = "Donor")
   )
-  plan <- eng_plan(renamed)
+  plan <- eng_plan_with_cache(renamed, cache)
   res <- eng_run(plan, cache, targets = "d01/assemble")
   reused <- vapply(res, function(r) r$reused, NA)
   expect_false(reused[["d01/assemble"]])
@@ -286,9 +291,9 @@ test_that("the table of effects in spec 6.6 holds", {
   file <- asm_source()
   cache <- withr::local_tempdir()
   base <- asm_build(asm_recipe(file), cache)$recipe
-  plan <- eng_plan(base)
+  plan <- eng_plan_with_cache(base, cache)
   diff <- function(recipe, inputs = list()) {
-    eng_plan_diff(plan, eng_plan(recipe, inputs = inputs))
+    eng_plan_diff(plan, eng_plan_with_cache(recipe, cache, inputs = inputs))
   }
   # name, columns, colours, default projection, looks, author's presets
   for (edited in list(

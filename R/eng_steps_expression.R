@@ -1,9 +1,11 @@
 # The `expression` step (spec 6.3, 6.6): the matrix of one assay and layer,
 # written as an expression fragment. The matrix is read from the source in one
 # pass (in memory, or in pieces of cells when it is too large), and the same
-# pass counts the group statistics of the grouping columns the recipe has at
-# this time. Grouping columns added later get their statistics from the
-# `groupstats` step (E-10), which reads these blocks and not the source.
+# pass counts the group statistics of the columns the step is given as its
+# input (`eng_expression_input()`: the default grouping columns of the source,
+# so the result is a function of the key). Grouping columns the recipe has
+# besides those get their statistics from the `groupstats` step (E-10), which
+# reads these blocks and not the source.
 
 # The layer to read when the recipe does not name one: the processed values
 # first (Seurat `data`, SCE `logcounts`, AnnData `X`), then the raw counts, then
@@ -44,7 +46,7 @@ eng_run_expression <- function(ctx) {
   on.exit(src$release(), add = TRUE)
   choice <- eng_expression_choice(dataset, src)
   cells <- src$cell_names()
-  groups <- as.character(unlist(dataset$meta$groups))
+  groups <- names(ctx$input)
   w <- cnxWriter(
     file.path(ctx$dir, "fragment"),
     cells,
