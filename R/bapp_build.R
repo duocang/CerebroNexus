@@ -299,6 +299,16 @@ bapp_build_look <- function(ws) {
   if (all(done)) {
     return(bapp_build_publish(ws))
   }
+  # a step that was cancelled is what the user asked for; the steps that needed
+  # it end as failed too, and must not hide that
+  cancelled <- vapply(
+    keys,
+    function(k) identical(ws$ended[[k]]$state, "cancelled"),
+    NA
+  )
+  if (any(cancelled)) {
+    return(bapp_build_fail(ws, "the build was cancelled"))
+  }
   tasks <- eng_jobs_status(jobs)
   failed <- tasks[tasks$key %in% keys & tasks$state == "failed", ]
   if (nrow(failed)) {
@@ -311,7 +321,7 @@ bapp_build_look <- function(ws) {
       )
     ))
   }
-  if (any(keys %in% c(jobs$stopped_keys, names(ws$ended)))) {
+  if (any(keys %in% names(ws$ended))) {
     return(bapp_build_fail(ws, "the build was cancelled"))
   }
   invisible(NULL)
