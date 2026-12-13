@@ -164,13 +164,14 @@
 
 | 编号 | 能力 | 取值 | 默认值 | 校验 | 影响产物 | 配方路径 |
 |---|---|---|---|---|---|---|
-| BI-P01 | 决定用哪些 section | 源里识别出的 section 的子集 | 全部有效 section | 无效 section 不可用（原因见第 3 节 BI-P02）；用户可以选择"不要空间内容"（处置为 `filtered`） | 清单 `spatial.sections[]` | ＊`d.spatial.sections`（排除列表）；整体不要则 `d.content.spatial = "filtered"` |
-| BI-P03 | 给每个 section 配显微图片（一个 section 可有多张，各有名字） | PNG/JPEG 文件（BI-F21）；TIFF 类大显微图见 `images-viv.md` 的 H 组；图片标签在同一 section 内不重名 | 源对象自带的图片（Seurat 的 Visium image、SpatialData 的图、`@misc$cerebro_source_images` 的 PNG）；没有则无图，用点图显示 | 标签唯一、非空；文件可解码（BI-X03）；坐标范围用户可选三种：**像素**（细胞坐标就是图像像素：范围 `[0,宽]×[0,高]`）、**物理单位**（给每像素多少单位，范围 = 像素数×该值，必须 > 0）、**取细胞包围盒**（最后手段，通常不对） | 清单 `images[]`；写入器按规格第 4.8 节处理 | ＊`d.spatial.images`（section → 图片标签 → {文件, 范围方式, 对齐}） |
-| BI-P04 | 对齐图片与细胞坐标 | 位移 `dx`、`dy`（取整）、缩放 `scale`（> 0）、旋转 `rotation`、水平翻转、垂直翻转；图片不透明度 0–1（默认 0.8）；点不透明度 0–1（默认 0.85）；点大小 > 0（默认 4） | 全部取默认；"适配"= 图片等比缩放并居中，铺满坐标视口（`builder_alignment_fit_bounds`） | 数值有限；缩放、点大小 > 0；不透明度在 [0,1] | 清单 `images[].affine` | ＊`d.spatial.images[…].alignment` |
-| BI-P05 | 一张图片套用到所有 section（同一张切片扫描图切出多个 section） | 是/否 | 否 | **只共享图片文件和它自己的尺寸；每个 section 的范围和覆盖统计各算各的**（旧实现里"应用到全部"把整条记录拷过去，范围也一起拷了，导致其余 section 的图片画到几千个单位之外，不显示又不报错） | 同上 | 同上 |
-| BI-P06 | 每个 section 调整坐标变换 | `rotation_degrees`、`scale`（按 FOV/section 名） | 不变换 | section 名必须是已知 section，名字唯一、非空；变换规格需通过 `.spx_coordinate_transform_spec_normalize` | 清单 `spatial.sections[].presets`（旋转、翻转、ROI） | ＊`d.spatial.transform[section]` |
-| BI-P07 | 每个 section 的点外观 | `point_opacity`（0–1）、`point_size`（1–20） | 取图片对齐记录里的值（BI-P04）；没有则不设，用 Viewer 的默认 | 范围内的有限数 | 清单 `spatial.sections[].point_size` 及预设 | ＊`d.spatial.point[section]` |
-| BI-P08 | 圈定感兴趣区域（ROI），区域有自己的点外观和旋转 | 每个 section 若干 ROI：`rotation_degrees`、`point_opacity`、`point_size` | 无 | 点大小 1–20，不透明度 0–1，旋转有限 | 清单 `images[].roi`、`presets` | ＊`d.spatial.roi[section]` |
+| BI-P01 | 决定用哪些 section | 源里识别出的 section 的子集 | 全部有效 section | 无效 section 不可用（原因见第 3 节 BI-P02）；用户可以选择"不要空间内容"（处置为 `filtered`） | 清单 `spatial.sections[]` | `d.spatial.sections`（**要带入的子集**，不是排除列表；按 section 名；不给等于全部）；整体不要则 `d.content.exclude` 含 `spatial`。不提供 section 改名和排序（基线没有，`open-questions.md` Q-014 第 5 条） |
+| BI-P03 | 给每个 section 配显微图片（一个 section 可有多张，各有名字） | PNG/JPEG 文件（BI-F21）；TIFF 类大显微图见 `images-viv.md` 的 H 组；图片标签在同一 section 内不重名；图可以只属于某个 ROI（`region`，取 ROI 列的一个值，BI-P08） | 源对象自带的图片（Seurat 的 Visium image、SpatialData 的图、`@misc$cerebro_source_images` 的 PNG）；没有则无图，用点图显示 | 标签唯一、非空；文件可解码（BI-X03）；坐标范围用户可选四种：**适配**（默认：等比缩放并居中，一个方向铺满点的外框，旧 Builder 的默认）、**像素**（细胞坐标就是图像像素：范围 `[0,宽]×[0,高]`）、**物理单位**（给每像素多少单位，范围 = 像素数×该值，必须 > 0）、**取细胞包围盒**（两个方向各自铺满，会拉伸，最后手段，通常不对）；公式和数值例子见规格 4.8.2 | 清单 `images[]`；写入器按规格第 4.8 节处理 | `d.spatial.images`（`[{section, label, file, range, align, region}]`；源自带图片的条目 `file` 为 `null`，只能改 `align`，不能隐藏，与旧 Builder 的"Remove image"只对上传的图有效一致） |
+| BI-P04 | 对齐图片与细胞坐标 | 位移 `dx`、`dy`（section 坐标单位的实数，不取整）、缩放 `scale_x`、`scale_y`（> 0，旧版只有一个 `scale`，两个相同即旧行为）、旋转 `rotation`（度，正值在屏幕上逆时针，与旧版同向）、`dy` 正值向上、水平翻转、垂直翻转；图片不透明度 0–1（默认 1，旧默认 0.8 不保留） | 全部取默认；"适配"（Fit）= `range` 取 `fit` 并清掉位移和缩放；Center image = 位移使图片中点落在点的外框中心；Reset = 删掉整个 `align`（目标值见规格 4.8.2） | 数值有限；缩放 > 0；不透明度在 [0,1]；绕图片中点，先缩放翻转、再旋转、最后平移 | 清单 `images[].affine`、`images[].opacity` | `d.spatial.images[…].align`（`{dx, dy, scale_x, scale_y, rotation, flip_x, flip_y, opacity}`，只写和默认不同的）。点不透明度和点大小不在这里，见 BI-P07 |
+| BI-P05 | 一张图片套用到所有 section（同一张切片扫描图切出多个 section） | 是/否 | 否 | **只共享图片文件和它自己的尺寸；每个 section 的范围和覆盖统计各算各的**（旧实现里"应用到全部"把整条记录拷过去，范围也一起拷了，导致其余 section 的图片画到几千个单位之外，不显示又不报错） | 同上 | 同上：Builder 展开成每个 section 一条（`file` 相同，`range` 和 `align` 各自记），配方不加共享键；图片只处理一次（按文件身份缓存） |
+| BI-P06 | 每个 section 调整初始朝向 | `rotation_degrees`、`flip_x`、`flip_y`（按 section 名；点和图一起转，正值在屏幕上逆时针，绕 section 外框中心）。旧版的"只转点、图不动"和点的 `scale` 没有单独的键（旧界面没有点缩放的控件）：图和点的相对位置用 BI-P04 的旋转调，`open-questions.md` Q-014 第 2、3 条 | 不变换 | section 名必须是已知 section，名字唯一、非空；`rotation_degrees` 是有限的数 | 清单 `spatial.sections[].presets`（`rotation_degrees`、`flip_x`、`flip_y`） | `d.spatial.transform[section]` |
+| BI-P07 | 每个 section 的点外观 | `point_opacity`（0.1–1）、`point_size`（1–20，单位同页面的点大小） | 不设（用 Viewer 的默认；旧 Builder 界面的初值是 0.85 和 4，新版没写就没有预设） | 范围内的有限数 | 清单 `spatial.sections[].presets` 的 `point_size`、`point_opacity` | `d.spatial.point[section]` |
+| BI-P08 | 圈定感兴趣区域（ROI），区域有自己的点外观、旋转和图片 | ROI 是 ROI 列（BI-P18）的**取值**；每个 section 的每个取值：`rotation_degrees`、`point_opacity`（0.1–1）、`point_size`（1–20）；图属于某个取值用 BI-P03 的 `region` | 无 | 点大小 1–20，不透明度 0.1–1，旋转有限；取值要在 ROI 列里 | 清单 `spatial.sections[].presets.rois`、`images[].roi`（由该取值的细胞外框算出） | `d.spatial.roi[section][取值]` |
+| BI-P18 | 声明哪一列是 Sample、哪一列是 ROI（Viewer 的 Sample、ROI 选择只认这两个声明） | 元数据里的分类列 | 按旧 Viewer 的猜法：Sample 取 `sample`、`sample_id`、`orig.ident`，ROI 取 `sample_roi`、`roi`、`roi_id`、`region_of_interest`（不分大小写，按顺序取第一个存在的、没被排除的）；没有就不声明 | 必须是保留的分类列 | 清单 `spatial.sample_column`、`spatial.roi_column` | `d.spatial.sample_column`、`d.spatial.roi_column` |
 | BI-P09 | 打开 Spatial 页时多 section 的呈现 | `grid`（全部 section 网格）、`single`（一次一个） | `grid`；只有一个 section 时总是 `single` | 取值之一 | 作者预设 | ＊`d.appearance.display.spatial_layout` |
 | BI-P10 | 决定是否使用 Trekker | 源里带有 Trekker 内容（`@misc$trekker`）时，用/不用 | 有且有效则用 | 内容校验见第 3 节 BI-P20 起 | 清单 `trekker` | `d.content.trekker`（见 2.10）；Trekker 的图片和对齐与 BI-P03、P04 相同，section 名固定为 `trekker` |
 
@@ -353,8 +354,8 @@
 | BI-P11 | 细胞坐标落在图片范围之外（对齐后） | 阻塞 | `spatial_alignment_outside` | 阻塞，说明哪个 section、多少细胞 |
 | BI-P12 | 同一 section 内图片标签重名、为空 | 阻塞 | `duplicate_spatial_image_label` | 阻塞 |
 | BI-P13 | 图片读不了（BI-X03 的各类原因） | 阻塞 | `invalid_external_spatial_image` 等 | 阻塞；旧版对"文件内容与记录的 md5 不符"也报错：新设计用身份核对取代（BI-S06） |
-| BI-P14 | 对齐参数非法（缩放、点大小 ≤ 0，不透明度越界，数值非有限） | 阻塞（编辑时拒绝，兜底） | `builder_spatial_alignment_validation` | 编辑时拒绝 |
-| BI-P15 | 变换/ROI 指向不存在的 section，或同名 | 阻塞 | `.spx_coordinate_transform_spec_normalize` 错误 | 编辑时拒绝 |
+| BI-P14 | 对齐参数非法（缩放 ≤ 0，不透明度越界，点大小或点不透明度越界，数值非有限；源自带图的条目带 `range`；`units` 缺 `per_pixel`；用外框的 `range` 而点的外框宽或高为 0） | 阻塞（编辑时拒绝，兜底） | `builder_spatial_alignment_validation` | 编辑时拒绝 |
+| BI-P15 | 变换/ROI/点外观/图片指向不存在的 section，或 section 重名；`sample_column`、`roi_column`、`region` 指向不存在、已排除或不是分类的列或取值 | 阻塞 | `.spx_coordinate_transform_spec_normalize` 错误 | 编辑时拒绝（需要暂存清单才能判断的，在问题列表里） |
 | BI-P16 | 外置图片或 ROI 设置要求"必须在 App 里打开" | **删除** | `external_images_require_app`、`spatial_roi_settings_require_app` | 新格式没有"外置图片"概念，全部是 CNX 里的文件 |
 | BI-P17 | 图片过大（长边 > 8,192）被写入器缩小 | 说明（写入器行为，记进构建报告） | 旧：图片字节/像素上限选项 | 说明；不再有"超限拒绝"（规格第 4.8 节） |
 | BI-P20 | Trekker 内容缺必要部分（坐标、图、细胞对应）、条形码在数据集外 | 阻塞（处置可改为 `filtered`/`stored_only`） | 旧 Trekker 诊断（`missing_required_columns`、`barcodes_outside_dataset`、……） | 阻塞 |
@@ -483,7 +484,7 @@
 | G-04 | 专科内容的来源选择与处置（`preserved`/`generated`/`converted`/`attached`/`filtered`/`stored_only`）、免疫/HLA 的来源选择 | `d.content.dispositions`、`d.content.sources.*` |
 | G-05 | `analyses.markers` 除 `none` 之外的取值（`compute`、`import`）与导入的字段 | 见 BI-K 表 |
 | G-06 | `analyses.pathways`、`analyses.percent_mt_ribo`、`analyses.most_expressed` 的字段名 | 暂用这三个名字 |
-| G-07 | 空间：`{}` 占位。需要 section 子集、图片（文件/标签/范围方式/对齐）、变换、点外观、ROI、显示比例 | `d.spatial.{sections,images,transform,point,roi,percentage_cells}` |
+| G-07 | 空间：`{}` 占位。需要 section 子集、图片（文件/标签/范围方式/对齐）、变换、点外观、ROI、显示比例 | **已定（B-13a，2026-12-13，待所有者确认）**：`d.spatial.{sections, sample_column, roi_column, images, transform, point, roi}`，各键的形状在规格 6.5.1 和 `recipe.schema.json`；`percentage_cells` 取消（规格 4.14） |
 | G-08 | `attachments.tables`、`attachments.images` 的条目形状 | `tables: [{file, sheet, name}]` |
 | G-09 | `appearance` 里的字段与清单 `defaults` 的对应关系：显示默认（BI-L05）、免疫子页、点大小/透明度是否都进清单（**已定，规格 4.14：都进，`percentage_cells` 取消**） | `d.appearance.{point_size,point_opacity,percentage_cells,display,immune_tabs}` |
 | G-10 | 新 Viewer 是否仍按"显示比例"抽样（旧 `overview_percentage_cells_to_show`） | 暂记，由 V 组定；若不抽样则 BI-L03、L04 删除 |
@@ -500,7 +501,7 @@
 
 ## 7. 条目统计
 
-- 能力条目：BI-F（格式与输入方式）约 14 条；BI-D/E/M/J/A/P/T/I/K/X/L/N 各域 约 80 条，合计 **约 94 条**。
+- 能力条目：BI-F（格式与输入方式）约 14 条；BI-D/E/M/J/A/P/T/I/K/X/L/N 各域 约 81 条（B-13a 加了 BI-P18），合计 **约 95 条**。
 - 检查与问题条目：**66 条**（第 3 节）。
 - 不要的项：**19 条**（第 4 节）。
 - 规格缺口：**18 条**（第 6 节）。

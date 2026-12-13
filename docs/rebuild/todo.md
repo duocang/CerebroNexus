@@ -1354,7 +1354,7 @@
   - 基线有、9.0 不做的（不是缺漏）：旧"Cells shown (%)"（规格 4.14 取消，FP-10 第 1 条）、图片的外置与嵌入两种存法和 BI-P16（规格 4.8）
   - S-19 空间部分各项落在哪：BI-P01 → B-13k（加 B-13d）；BI-P02 → B-13f、B-13k；BI-P03 → B-13i（加 B-13d、B-13g）；BI-P04 → B-13b、B-13j；BI-P05 → B-13i；BI-P06、P07、P08 → B-13c、B-13k（加 B-13d）；BI-P09 → B-17；BI-P10 → B-14；BI-P11 至 P15 → B-13f；BI-P17 → B-13d（构建报告）；BI-X03 的 PNG/JPEG → B-13e、B-13f；全部逐项通过由 B-13l 核对
 
-- [ ] **B-13a 空间配方与清单的缺口定稿**（S；只改规格、schema、生成的类型和测试，不写功能代码；需要所有者点头的几条见下）
+- [x] **B-13a 空间配方与清单的缺口定稿**（S；只改规格、schema、生成的类型和测试，不写功能代码；需要所有者点头的几条见下） `156633f39` — 13 个缺口全部给了结论并标"待确认"（Q-014，方向与旧 Builder 同向：`align.rotation` 逆时针、`dy` 向上，`imageMatrix` 内部公式不动，换算写在规格 4.8.2）；schema、类型、测试、数值例子（8 个）；`npm run all` 通过，R 的 eng-recipe 等通过，只有 `receptor_key` 旧失败（GB-07）
   - 规格：第 4.8、6.5.1、6.6.8、6.12.1 节；`features/builder-input.md` 2.6、3.5、第 6 节 G-07；`open-questions.md` Q-009 第 2 条
   - 依赖：GATE-B（已过）
   - 产物：规格 4.8 表、6.5.1 表（`d.spatial.*` 那一行展开成每个键一行）、6.6.8"还没做的"第一条、6.12.1（本组给 `bld_state` 加的字段：`datasets[].pictures`，每张配方里的图的事实 `{section, label, width, height, bytes, kind, error}`；`datasets[].preview.pictures`）；`inst/cnx/recipe.schema.json` 里 `spatial` 的改动，重新生成 `srcts/src/protocol/recipe.gen.ts`；`tests/testthat/test-eng-recipe.R` 加往返与拒绝用例；`features/builder-input.md` 2.6 的配方路径列；本条目里每个缺口的结论
@@ -1373,32 +1373,48 @@
     12. `sample_column`、`roi_column`：清单顶层有，配方没有给用户选的字段，`meta.roles.sample` 只管样本列；旧版靠固定列名猜。拆分时没有查 `ingest` 现在怎么定 `roi_column`；先查，再决定是否加 `d.spatial.roi_column`
     13. y 向上的数据（FOV、非 Visium 的 Seurat）上图可能与点上下镜像（`datasets.md` 第 252 行，未在页面里看过）：不在本项定，交 B-13d 用真数据核对
   - 验收：每个缺口在规格对应位置有结论（或"待所有者"一行）；schema 与规格表一致，`test-eng-recipe.R`、`npm run all` 通过；B-13b 到 B-13l 能照着写
+  - **B-13a 的结论（2026-12-13，全部待所有者确认；依据、被舍弃的功能、推翻的代价见 `open-questions.md` Q-014；公式、字段名、默认值在规格 4.8、4.8.2、6.5.1、6.5.2）**：
+    1. 公式取 `imageMatrix`：绕图片中点，先缩放翻转、再旋转、最后平移；`scale` 改 `scale_x`、`scale_y`；`dx`、`dy` 是实数、**不取整**；图片不透明度 `opacity` 默认 **1**（旧 0.8 不保留）；`align.rotation` 正值逆时针、`dy` 正值向上（与旧 Builder、`transform.rotation_degrees` 同向；协调者定）：`imageMatrix` 的内部公式不改，规格 4.8.2 有"符号换算"（`rotation`、`dy` 取负传给 `ImageAlign`）
+    2. `transform.scale` 取消（旧界面没有控件），FP-10 候选第 6 条
+    3. `transform` = 视图初始朝向（`rotation_degrees`、`flip_x`、`flip_y`，点和图一起转，写进清单 `presets`）；旧"只转点、图不动"由 `transform` 加 `align` 合成，FP-10 候选第 7 条
+    4. `presets` 加 `point_size`、`point_opacity`、`rois`；配方 `point`、`roi`（`{section: {取值: {…}}}`，去掉 `rect`）；图属于哪个 ROI 用 `images[].region`，`rgb` 图装配时换成 `roi` 外框
+    5. section 命名与排序**不做**（基线没有）；BI-P01 的"排除列表"改为"子集"
+    6. 源自带图片：`file` 为 `null` 的条目只改 `align`，不加隐藏键
+    7. 套用到所有 section：Builder 展开成每个 section 一条，不加共享键
+    8. PNG/JPEG：头部事实在主进程、完整解码在工作进程、按文件身份缓存；`rgb` 金字塔留在 `assemble`，`images` 步骤只管 `tiled`（B-13g 测 100 MB 的 PNG，超过 10 秒再议）
+    9. 大图：预览用与装配同一个减半层，`preview.pictures` 带减半次数
+    10. 预览数据集的键：`ingest` 的键加各图的文件身份、`section`、`label`、`range`
+    11. `range` 加 `fit` 并作默认（配方没写就是 `fit`，`cnxAssemble(pictures = )` 的默认同改）
+    12. 加 `d.spatial.sample_column`、`d.spatial.roi_column`（查到 `ingest` 从不调 `w$set_spatial()`，清单里这两项总是 `null`）；默认用旧 Viewer 的列名猜法
+    13. y 向上的镜像问题仍交 B-13d（用 `xenium-mouse-brain` 和 4.8.2 的公式算）
+  - **后续子任务要先拆的文件**（本项不加代码）：`R/eng_issues.R` 923 行（B-13f 第一步搬出 `eng_spatial_issues()`，之后新增的问题检查不得再写回这个文件）；`srcts/src/pages/spatial/session.ts` 800 行，已是上限（B-13c 先把"按 section 取外观"抽到 `looks.ts`，B-13h 的覆盖入口放新文件，两项都不得让 `session.ts` 变长）；`R/cnx_assemble.R` 706 行、`R/cnx_assemble_parts.R` 720 行（B-13d 要往里加 `spatial` 参数和 `pictures_source`，预计超过约 900 行时先拆出 `R/cnx_assemble_spatial.R`）；其余相关文件都在 500 行以内
+  - **B-13a 的完成情况（2026-12-13）**：规格 4.8（`presets`、图片 `opacity`、`roi`）、新增 4.8.2、6.5.1（`d.spatial.*` 展开成每个键一行）、6.5.2（默认值三行）、6.6.8（效果表四行、"还没做的"第一条改写）、6.11（预览与对齐的分工）、6.12.1（`pictures`、`preview.pictures`、`pick`/`pick_picture`/`set_picture`）；`recipe.schema.json`（`spatial` 提成 `$defs.spatial`，减少与别的任务改同一行的冲突）和 `recipe.gen.ts`；`test-eng-recipe.R`（全键往返、一次一键的编辑、拒绝用例、4.8.2 数值例子）；`features/builder-input.md` 2.6、3.5、G-07；`open-questions.md` Q-014；FP-10 候选第 6 至 8 条。协调者随后定：`align.rotation` 正值逆时针、`dy` 正值向上（与旧 Builder 和 `transform.rotation_degrees` 同向），规格 4.8.2 加了"符号换算"，数值例子和测试里的参考实现已同步；本节原编号 Q-013 因 B-11 占用改为 Q-014。没有功能代码。验证见本任务的汇报
 
 - [ ] **B-13b 放置函数：从配方参数到仿射**（M）
   - 规格：第 4.8 节（`affine`）、6.6.8（`range`）、B-13a 定的 `align` 公式；BI-P03、BI-P04
   - 依赖：B-13a
-  - 产物：`srcts/src/derive/placement.ts`（纯函数：由 `range`、图片像素尺寸、section 外框、可选的 `base_affine` 得 `affine`；把 `align` 叠上去；"适配"、"Center image"、"Reset" 的目标值；从 `srcts/src/pages/spatial/data.ts` 的 `imageMatrix` 抽出同一份实现，Viewer 和 Builder 共用，`imageMatrix` 改为调它）；`R/eng_spatial_place.R`（`eng_spatial_affine()`，同一公式，装配和 BI-P11 用，`eng_` 前缀、不超过 1,000 行）；`tests/reference/spatial-placement.json`（用 R 生成的向量，加 `tools/reference/` 的生成脚本）；vitest 和 testthat 各读它。`base_affine` 是留给 VIV-06 的口子（配准矩阵、Xenium 对齐文件），这里只测输入含剪切的情形，不实现来源
-  - 验收：R 与 TS 对全部向量相差不超过 1e-9（三种 `range`、旋转、翻转、缩放、平移的单项和组合、含剪切的 `base_affine`、奇数尺寸）；抽出 `imageMatrix` 后 Viewer 现有的 `spatial` 测试和 `e2e:spatial` 不变；`dx`、`dy` 是否取整按 B-13a 的结论，有向量
+  - 产物：`srcts/src/derive/placement.ts`（纯函数：由 `range`、图片像素尺寸、section 外框、可选的 `base_affine` 得 `affine`；把 `align` 叠上去；"适配"、"Center image"、"Reset" 的目标值；从 `srcts/src/pages/spatial/data.ts` 的 `imageMatrix` 抽出同一份实现（公式、默认值、数值例子见规格 4.8.2；`range` 有四种，`fit` 是默认），Viewer 和 Builder 共用，`imageMatrix` 改为调它；**配方的 `rotation`、`dy` 与 `imageMatrix` 的 `ImageAlign` 符号相反**，换算表在规格 4.8.2，只在这个文件里做一次，`imageMatrix` 的内部公式不改）；`R/eng_spatial_place.R`（`eng_spatial_affine()`，同一公式，装配和 BI-P11 用，`eng_` 前缀、不超过 1,000 行）；`tests/reference/spatial-placement.json`（用 R 生成的向量，加 `tools/reference/` 的生成脚本）；vitest 和 testthat 各读它。`base_affine` 是留给 VIV-06 的口子（配准矩阵、Xenium 对齐文件），这里只测输入含剪切的情形，不实现来源
+  - 验收：R 与 TS 对全部向量相差不超过 1e-9（四种 `range`、旋转、翻转、`scale_x` 与 `scale_y` 不同的缩放、平移（含小数）的单项和组合、含剪切的 `base_affine`、奇数尺寸、第 0 层减半后的图；规格 4.8.2 的八个数值例子逐个在内）；抽出 `imageMatrix` 后 Viewer 现有的 `spatial` 测试和 `e2e:spatial` 不变；`dx`、`dy` 不取整（B-13a），向量里有小数
   - 不含：界面；装配（B-13d）
 
 - [ ] **B-13c 清单的作者预设与 Viewer 的读取**（M）
   - 规格：第 4.8 节（`presets`）；`features/spatial.md` SPT-001、SPT-019；B-13a 对缺口 2 至 4 的结论
   - 依赖：B-13a
-  - 产物：`inst/cnx/manifest.schema.json`、写入器（`R/cnx_spatial.R` 和 `add_section(presets = )`）、`validateCerebro()` 对新键的检查、`docs/rebuild/cnx-format.md`、`srcts/src/protocol/manifest.gen.ts`；Viewer：`srcts/src/pages/spatial/data.ts` 和 `session.ts` 里点大小、点不透明度、初始旋转按 section 和 ROI 取作者预设（先于页面默认，用户在页面里改了仍覆盖，"重置"回预设）。`session.ts` 已是 800 行：先把"按 section 取外观"相关的几个函数抽到新文件（如 `looks.ts`），不得让 `session.ts` 变长
+  - 产物：`inst/cnx/manifest.schema.json`（`presets` 加 `point_size`、`point_opacity`、`rois`，图片加可省的 `opacity`，见规格 4.8；`opacity` 不写等于 1，所以现有 `.cnx` 夹具不用重写）、写入器（`R/cnx_spatial.R` 和 `add_section(presets = )`）、`validateCerebro()` 对新键的检查、`docs/rebuild/cnx-format.md`、`srcts/src/protocol/manifest.gen.ts`；Viewer：`srcts/src/pages/spatial/data.ts` 和 `session.ts` 里点大小、点不透明度、初始旋转按 section 和 ROI 取作者预设（先于页面默认，用户在页面里改了仍覆盖，"重置"回预设）。`session.ts` 已是 800 行：先把"按 section 取外观"相关的几个函数抽到新文件（如 `looks.ts`），不得让 `session.ts` 变长
   - 验收：用写入器造带预设的夹具，打开后该 section 或 ROI 的点大小、不透明度、初始旋转等于预设（SPT-019 的验收线索）；没有预设的现有数据集显示逐像素不变（`e2e:spatial` 的读像素比对不变）；schema 通过与不通过的样例各一组；`validateCerebro(level = "full")` 对新键有测试
   - 不含：配方到清单的装配（B-13d）
 
 - [ ] **B-13d 装配应用空间配方**（L）
   - 规格：第 6.6.8 节（删掉"还没做的"里 spatial 的部分）；`open-questions.md` Q-009 第 2 条；B-13a、B-13b、B-13c 的结论
   - 依赖：B-13a、B-13b、B-13c
-  - 产物：`R/eng_steps_assemble.R`、`R/cnx_assemble.R`、`R/cnx_assemble_parts.R`：`cnxAssemble()` 新参数（图片的 `align`、源自带图片的对齐覆盖、作者预设和点外观、ROI 预设、section 的顺序和重命名，按 B-13a）；`left_out` 里去掉这些条目；配方键在 `eng_plan` 里只落到 `assemble` 与 `package`
-  - 验收：`test-eng-assemble.R`：(1) 三种 `range` 与 `align` 的组合，产物里的 `affine` 等于 B-13b 的向量；(2) 改 `align`、`transform`、`point`、`roi`、section 名、顺序之后，`eng_plan` 里只有 `assemble`、`package` 的键变，`eng_precompute()` 要的步骤集合不变（"对齐的编辑不经工作进程"的 R 端）；(3) 同一配方装配两次逐字节相同，`validateCerebro(level = "full")` 通过；(4) 只改源自带图片（`visium-breast-crop`）的对齐时，产物里只有该图的 `affine` 变；(5) y 向上的数据（`xenium-mouse-brain`）上图与点的方向，用 B-13b 的公式算出标志点的位置并写结论（页面上的像素核对在 B-13l）
+  - 产物：`R/eng_steps_assemble.R`、`R/cnx_assemble.R`、`R/cnx_assemble_parts.R`：`cnxAssemble()` 新参数（图片的 `align`、源自带图片的对齐覆盖（`pictures_source`）、作者预设和点外观、ROI 预设、`spatial = list(sample_column, roi_column)`，按 B-13a；**不做** section 的顺序和重命名；`pictures` 的 `range` 默认改 `fit`，`region` 换成清单图片的 `roi` 外框）；`R/eng_defaults.R` 加 6.5.2 新加的两行（Sample、ROI 列的猜法）；`left_out` 里去掉这些条目；配方键在 `eng_plan` 里只落到 `assemble` 与 `package`
+  - 验收：`test-eng-assemble.R`：(1) 四种 `range` 与 `align` 的组合，产物里的 `affine` 等于 B-13b 的向量；(2) 改 `align`、`transform`、`point`、`roi`、`sample_column`、`roi_column` 之后，`eng_plan` 里只有 `assemble`、`package` 的键变，`eng_precompute()` 要的步骤集合不变（"对齐的编辑不经工作进程"的 R 端）；(3) 同一配方装配两次逐字节相同，`validateCerebro(level = "full")` 通过；(4) 只改源自带图片（`visium-breast-crop`）的对齐时，产物里只有该图的 `affine` 变；(5) y 向上的数据（`xenium-mouse-brain`）上图与点的方向，用 B-13b 的公式算出标志点的位置并写结论（页面上的像素核对在 B-13l）
   - 不含：问题列表（B-13f）；预览（B-13g）
 
 - [ ] **B-13e 图片文件：选取、检查、描述**（M）
   - 规格：`features/builder-input.md` BI-F21、BI-X03、BI-P13、BI-P17；`features/images-viv.md` VIV-701 至 703、708（PNG/JPEG 的部分）；B-13a 对缺口 8 的结论
   - 依赖：B-13a
-  - 产物：`R/bapp_pick.R` 加一类 `image_file`（选单个文件，png、jpg、jpeg、tif、tiff；没有系统对话框时的键入路径和上传同 B-05）；新文件 `R/bapp_images.R`：`bapp_image_facts(path)`（宽、高、字节数、类型，检查文件尾标记，完整解码的检查按 B-13a 放工作进程；错误带原因），事实按文件身份缓存，同一个文件不重读；`bld_action` 里 `pick_picture`、`set_picture` 两个动作的处理（`R/bapp_sync.R`、`R/bapp_app.R` 里只加分发）；事实放进 `bld_state.datasets[].pictures`（形状按 B-13a）；扩展名是 tif、tiff 时转给 VIV-09 的描述函数（接口名在 VIV-09 里定，之前返回"这类图尚不能读"的阻塞问题）；`BI-X03` 登记的原因文案
+  - 产物：`R/bapp_pick.R` 加一类 `image_file`（选单个文件，png、jpg、jpeg、tif、tiff；没有系统对话框时的键入路径和上传同 B-05）；新文件 `R/bapp_images.R`：`bapp_image_facts(path)`（宽、高、字节数、类型，检查文件尾标记，完整解码的检查按 B-13a 放工作进程；错误带原因），事实按文件身份缓存，同一个文件不重读；`bld_action` 里 `pick_picture`、`set_picture` 两个动作的处理（`R/bapp_sync.R`、`R/bapp_app.R` 里只加分发）；事实放进 `bld_state.datasets[].pictures`（形状和 `pick`、`pick_picture`、`set_picture` 的消息见规格 6.12.1）；扩展名是 tif、tiff 时转给 VIV-09 的描述函数（接口名在 VIV-09 里定，之前返回"这类图尚不能读"的阻塞问题）；`BI-X03` 登记的原因文案
   - 验收：每类坏文件（截断、扩展名与内容不符、不能解码、超出解码上限）一个夹具一条测试，问题编号 `BI-X03`，原因写在问题里；选一张 100 MB 的 PNG：从选好到事实出现的时间有记录，页面不卡（主进程里没有超过 100 ms 的阻塞，初测）；会话目录里没有该文件的拷贝；同一文件第二次选取不重新解码（计数器）；没有系统对话框时的上传路径落在会话的 `sources/` 下，配方不引用后清掉
   - 不含：TIFF 的描述（VIV-09）；列表界面（B-13i）；预览（B-13g）
 
@@ -1411,7 +1427,7 @@
 - [ ] **B-13g 预览数据集带图片**（R；M）
   - 规格：第 6.11 节（预览）；`features/images-viv.md` VIV-707；B-13a 对缺口 8、9、10 的结论
   - 依赖：B-13b、B-13c、B-13e
-  - 产物：`R/bapp_preview.R`：预览数据集在 `ingest` 片段之外再放配方里的图片（`cnxAssemble(pictures = )`，与装配同函数、同 `range`；键 = `ingest` 的键 + 各图的文件身份 + `range`，**不含** `align`、`transform`、`point`、`roi`）；做的事在工作进程里，不在主进程；新预览做好之前旧的继续显示；`R/bapp_sync.R` 里 `preview` 的 `pictures` 字段；`srcts/src/bridge/` 里对应的解析和测试
+  - 产物：`R/bapp_preview.R`：预览数据集在 `ingest` 片段之外再放配方里的图片（`cnxAssemble(pictures = )`，与装配同函数、同 `range`；键 = `ingest` 的键 + 各图的文件身份 + `range`，**不含** `align`、`transform`、`point`、`roi`）；做的事在工作进程里，不在主进程；新预览做好之前旧的继续显示；`R/bapp_sync.R` 里 `preview.pictures` 字段（形状见规格 6.12.1：每张图第 0 层的宽高、减半次数、错误）；`srcts/src/bridge/` 里对应的解析和测试
   - 验收：改 `align`、`transform`、`point`、`roi` 不重做预览数据集（计数器）；换图或改 `range` 才重做，且在工作进程里（主进程里的耗时有记录）；大于 8,192 像素的图预览用的是与装配相同的减半层，`images[].affine` 在无 `align` 时与最终装配逐数相同；失败时预览位置显示原因，不是空白；FP-08 的 Sections 预览 e2e 不退化
   - 与 VIV 的边界：只管 `rgb` 图；`tiled` 图的预览会话是 VIV-09
 
@@ -1425,7 +1441,7 @@
 - [ ] **B-13i 图片列表：添加、替换、改名、删除**（M）
   - 规格：`features/builder-input.md` BI-P03、BI-P05、BI-X03；`features/images-viv.md` VIV-701、708（PNG/JPEG 的部分，TIFF 的部分是 VIV-10）
   - 依赖：B-13e、B-13g、B-13h
-  - 产物：新目录 `srcts/src/builder/spatial/`：`pictures.tsx`：每个 section 的图片列表（源自带的和配方里加的）；添加（选文件，菜单按扩展名分发，TIFF 项由 VIV-10 接入）；替换（保留名字、范围、对齐）；改名（同 section 内不重名、不为空）；删除（只对配方里加的，需确认；源自带图片的处理按 B-13a 缺口 6）；范围方式（像素、物理单位加每像素多少、取细胞包围盒、适配）；"套用到所有 section"（只共享文件，各 section 的范围各算各的）；图的描述（宽、高、字节数、类型）；`srcts/src/builder/datasetpage.tsx` 里只加一处挂载（这个文件别的 B 任务也要加，只追加一行）；所有改动都是 `bld_edit`（路径在 `spatial.images`）
+  - 产物：新目录 `srcts/src/builder/spatial/`：`pictures.tsx`：每个 section 的图片列表（源自带的和配方里加的）；添加（选文件，菜单按扩展名分发，TIFF 项由 VIV-10 接入）；替换（保留名字、范围、对齐）；改名（同 section 内不重名、不为空）；删除（只对配方里加的，需确认；源自带图片的处理按 B-13a 缺口 6）；范围方式（像素、物理单位加每像素多少、取细胞包围盒、适配；不写等于适配）；图属于哪个 ROI（`region`，下拉取 ROI 列的取值，旧 Builder 有；TIFF 类图的区域归属界面是 FP-10 第 5 条的例外，不在这里）；"套用到所有 section"（只共享文件，各 section 的范围各算各的）；图的描述（宽、高、字节数、类型）；`srcts/src/builder/datasetpage.tsx` 里只加一处挂载（这个文件别的 B 任务也要加，只追加一行）；所有改动都是 `bld_edit`（路径在 `spatial.images`）
   - 验收：添加一张 PNG 到出现在预览里的时间有记录；替换后 `align` 保持；重名、空名在页面上被拒并说明；"套用到所有 section"在 3 个 section 的夹具上各 section 的范围不同（旧缺陷的回归，BI-P05）；键盘可达、窄屏可用；vitest 加 e2e
 
 - [ ] **B-13j 对齐编辑**（L）
@@ -1437,8 +1453,8 @@
 - [ ] **B-13k section 列表、Sample 与 ROI、点外观**（M）
   - 规格：`features/builder-input.md` BI-P01、P02、P06 至 P08；`features/spatial.md` SPT-007、008、019；B-13a 对缺口 2 至 5、12 的结论
   - 依赖：B-13a、B-13c、B-13h
-  - 产物：`srcts/src/builder/spatial/sections.tsx`（section 清单：要不要（`spatial.sections`，整体不要是 `content.exclude` 里的 `spatial`）、命名、排序，section 很多时虚拟滚动，无效的 section 显示原因）、`looks.tsx`（点大小 1 至 20、点不透明度、旋转、翻转、"Reset coordinates"；ROI 视图"全部、分开、某一个"和每个 ROI 自己的设置）；Sample 选择（只用于预览里导航）；写 `spatial.sections`、`names`、`transform`、`point`、`roi`（按 B-13a 的结论）；不做"Cells shown (%)"
-  - 验收：59 个 section 的数据集上列表可用，一次渲染的 DOM 行数有上限（初测）；改名后预览与最终 Viewer 里的名字一致；排序后 Viewer 的 Sections 下拉顺序一致；"分开的 ROI"时每个 ROI 的点大小、不透明度、旋转在预览里各按各自的值；这些编辑只发 `bld_edit`，不经工作进程（断言同 B-13j）；SPT-019 的"预设优先于页面默认"在构建后的 Viewer 里成立（用 B-13c 的夹具）
+  - 产物：`srcts/src/builder/spatial/sections.tsx`（section 清单：要不要（`spatial.sections` 是要带入的子集，整体不要是 `content.exclude` 里的 `spatial`），section 很多时虚拟滚动，无效的 section 显示原因；**不做命名和排序**，B-13a 缺口 5）、`looks.tsx`（点大小 1 至 20、点不透明度、旋转、翻转、"Reset coordinates"；ROI 视图"全部、分开、某一个"和每个 ROI 自己的设置）；Sample 选择（只用于预览里导航）；写 `spatial.sections`、`transform`、`point`、`roi`、`sample_column`、`roi_column`（按 B-13a 的结论：`transform` 是视图的初始朝向，点和图一起转）；不做"Cells shown (%)"
+  - 验收：59 个 section 的数据集上列表可用，一次渲染的 DOM 行数有上限（初测）；改 Sample 列、ROI 列后预览里的 Sample、ROI 选择随之变；"分开的 ROI"时每个 ROI 的点大小、不透明度、旋转在预览里各按各自的值；这些编辑只发 `bld_edit`，不经工作进程（断言同 B-13j）；SPT-019 的"预设优先于页面默认"在构建后的 Viewer 里成立（用 B-13c 的夹具）
 
 - [ ] **B-13l 对等核对、端到端与测量**（L）
   - 规格：第 11 节；`contracts.md` 第 3 节
@@ -1603,6 +1619,10 @@
     4. 页面说明里的"95% 置信椭圆"：旧实现里没有（Q-003 第 4 条）
   - **已由所有者认可的例外**（经协调会话转达，2026-12-13，尚未在聊天里直接核对）：
     5. Builder 里大显微图的配置项：通道改名、颜色、对比度预设、配准输入、区域归属、自动朝向存预设、文件夹/Zarr/多文件/网址的添加界面、远程图像的界面，9.0 不做；Builder 只做最小形态（与旧 Builder 对等的单个本机 TIFF，加通道和 Z/T 轴的自动识别并显示）。对应能力在配方和 R 接口里保留，想法记在 `docs/backlog.md` 的 B7（VIV-704 至 706、Q-011 第 7 条）
+  - **空间配方里与基线不一致的决定**（B-13a 新增，2026-12-13，待所有者确认；全文见 `open-questions.md` Q-014）：
+    6. 空间配方（B-13a，Q-014）：旧 Builder 的点绕支点缩放（`transform.scale`）取消，旧界面本来就没有这个控件
+    7. 空间配方（B-13a，Q-014）：旧 Builder 的"只转点、图不动"没有单独的键，由 `transform`（点和图一起转）加 `align`（图再转回去）合成；不认可时 B-13j、B-13k 做一个按钮，格式不变
+    8. 空间配方（B-13a，Q-014）：默认值不同——图片不透明度默认 1（旧 Builder 0.8）、`dx`/`dy` 不取整、点不透明度下限 0.1（旧 0）、ROI 矩形取消
   - 产物：所有者逐条的答复写进本节和规格；不同意的转成 FP 任务
 
 - [x] **FP-11 无 WebGL2 的 Canvas 2D 后备**（L） `ced7e3a0e` — 后备 684 行、e2e:canvas2d 7/7、读像素 13/13、WebGL2 测试不变；`tiled` 图片 CPU 合成待 VIV-13 之后；点数上限 10 万/2 万与提示文字待所有者认可；Firefox/Safari/真无 WebGL2 机器未测；
