@@ -1553,6 +1553,27 @@ type ViewState = {
 - 切换数据集：浏览器选定后直接取数出图，不等 R。
 - 选中细胞表：浏览器按需取各列，虚拟滚动显示；导出大表经派生量请求由 R 生成文件。
 
+**联动视图页的保存视图文件（版本 1，LNK-080 至 LNK-082）**：一个 JSON 文档，`state` 就是 8.3 的视图状态（选区是 base64 位图），外加状态里没有的页面选项（选区的细胞条码列在 `options.selectionNames`，不放进 `state`，这样分享链接和切页保存用的状态不带它）：
+
+```ts
+type ViewDocument = {
+  format: "cerebronexus-view"; version: 1; page: "linked_views"
+  dataset: { fingerprint: string; cells: number }
+  state: ViewState                       // 序列化形式：selection = { n, data: base64 }
+  options: {
+    columns: number | "auto"; enlarged: SpaceRef | null
+    clip: 0 | 0.01 | 0.02 | 0.05         // 连续着色两端截取的比例
+    crossHighlight: boolean; topFirst: boolean; showAll: boolean
+    source: string | null                 // 选区是在哪个面板里画的
+    images: Record<string, string | null> // section 编号 → 显示的底图（null 为不显示）
+    align: Record<string, ImageAlign>     // "section/底图" → 用户挪动的变换
+    selectionNames: string[] | null       // 选区细胞的条码（与位图是同一批细胞）；无选区或超过 10 万个时为 null
+  }
+}
+```
+
+读入先整体校验、再改页面，出错时页面原样不动：文件 ≤ 5 MB，嵌套 ≤ 10 层，值 ≤ 30 万个；顶层、`state`、面板、相机、过滤器、`options` 的字段只能是已知的；指纹和细胞数必须与当前数据集一致，否则明确说"这个视图属于另一批细胞"并不载入；面板、列、层级序号、过滤、隐藏、基因、底图、选区位（不得超过细胞数）都对照当前数据集检查，错误信息写出字段路径（如 `$.state.panels[1].space.id`）。条码列表要先取回细胞名才能写：名字没取回、或工作区的面板还在读时，"保存视图"按钮不可用并写明在等什么（CT-11、LNK-084）；载入时每个条码必须是数据集的细胞、不重复、且与位图是同一批细胞（CT-22）。选区超过 10 万个细胞时只存位图，不列条码（文件会超过 5 MB 的上限），保存时对用户说明。
+
 ### 8.7 没有图形硬件时
 
 | 情况 | 行为 |

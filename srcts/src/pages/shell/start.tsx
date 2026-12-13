@@ -8,7 +8,7 @@ import type { Bridge, PageReport, ShinyPort } from "@cnx/bridge";
 import { Catalog } from "@cnx/dataset";
 import type { DatasetEntry } from "@cnx/protocol";
 import type { Store } from "@cnx/store";
-import { parseLocation, locationSearch } from "./pages";
+import { linkPayload, parseLocation, locationSearch } from "./pages";
 import { ShellView } from "./shell";
 import type { PageComponent } from "./shell";
 import { createShell } from "./state";
@@ -62,6 +62,7 @@ export function startViewer({ doc, boot, store, port, components = {}, log = new
     ...(boot.initial_page === undefined ? {} : { initialPage: boot.initial_page }),
     upload,
     where,
+    link: linkPayload(doc.location.hash),
   });
   let reported: PageReport | null = null;
   if (probeTarget !== undefined) {

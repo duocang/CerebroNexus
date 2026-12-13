@@ -51,8 +51,8 @@ export interface ProbePanel {
   colorBy: ProbeColorBy;
   /** What the panel is named, for a panel that is one of several (the gene or the channel). */
   label?: string;
-  /** The ramp and the range of a continuous colouring. */
-  color?: { ramp: string; range: [number, number] };
+  /** The ramp and the range of a continuous colouring; `clip` is the share of cells cut from each end of the range (0 for the whole range). */
+  color?: { ramp: string; range: [number, number]; clip?: number };
   /** The part of the data the panel shows; a 3D panel has `rot` (yaw, pitch in degrees). */
   camera: { x0: number; x1: number; y0: number; y1: number; rot?: [number, number] };
   /** The picture behind the points of a section: which one, and what the user changed about it. */
@@ -65,6 +65,8 @@ export interface ProbePanel {
 
 /** The cell outlines and molecule points of a section's panel. */
 export interface ProbeOverlays {
+  /** The rows marked in this panel because the pointer is on them in another panel (LNK-033). */
+  highlight?: number[];
   boundaries: {
     /** The section has outlines in its manifest. */
     available: boolean;
@@ -90,6 +92,8 @@ export interface ProbeOverlays {
 export interface ProbeLegend {
   panel: number;
   items: Array<{ label: string; color: string; count: number; hidden: boolean }>;
+  /** The colour bar of a continuous colouring: what it shows, its two ends, and whether the ends cut off part of the values (shown as "<=" and ">="). */
+  bar?: { label: string; ramp: string; min: number; max: number; clipped: boolean };
 }
 
 export interface ProbeSelection {
@@ -99,12 +103,16 @@ export interface ProbeSelection {
   rows: number[];
   /** Those of them that are drawn: not hidden or filtered away. */
   visibleN: number;
+  /** Where the selection was made: the name of the panel, or "Clonotype table". */
+  source?: string | null;
 }
 
 /** The composition card under a selection: cells selected and drawn, by level, biggest first. */
 export interface ProbeSummary {
   total: number;
   composition: Array<{ level: string; count: number }>;
+  /** Linked views: for each panel, how many of the selected cells it can draw (LNK-043). */
+  coverage?: number[];
 }
 
 /** A filter as the page holds it: the levels a categorical one keeps (as labels), the bounds of a numeric one (`null` is open). */
@@ -150,8 +158,24 @@ export interface ProbeFileExport {
   columns: string[];
 }
 
+/** A view the page saved as JSON (L-03): the text as it was written. */
+export interface ProbeJsonExport {
+  kind: "json";
+  file: string;
+  json: string;
+}
+
+/** A link the page made for the view (L-04): the address, and whether the selection is in it. */
+export interface ProbeLinkExport {
+  kind: "link";
+  url: string;
+  withSelection: boolean;
+  /** What the page told the reader about the selection when it was left out, or `null`. */
+  note: string | null;
+}
+
 /** The last file the page made. */
-export type ProbeExport = ProbePngExport | ProbeFileExport;
+export type ProbeExport = ProbePngExport | ProbeFileExport | ProbeJsonExport | ProbeLinkExport;
 
 /** The table of the selected cells (PRJ-006): the rows are the selected cells that are drawn. */
 export interface ProbeTable {

@@ -40,6 +40,7 @@
   --cnx-point-other: #9ca3af;
   --cnx-point-boundary: #1f2937;
   --cnx-point-molecule: #d55e00;
+  --cnx-point-highlight: #111827;
 
   /* type: sans-serif, never smaller than 8 px (6 pt) */
   --cnx-font-family: Arial, Helvetica, "Liberation Sans", sans-serif;
@@ -116,6 +117,7 @@
   --cnx-point-other: #6b7280;
   --cnx-point-boundary: #e5e7eb;
   --cnx-point-molecule: #f0a070;
+  --cnx-point-highlight: #f9fafb;
 }
 
 html,
@@ -282,6 +284,11 @@ input[type="range"] { accent-color: var(--cnx-color-accent); }
 .cnx-panel-label { position: absolute; z-index: var(--cnx-layer-float); background: var(--cnx-color-float); padding: var(--cnx-space-0) var(--cnx-space-1); border-radius: var(--cnx-radius); font-size: var(--cnx-font-size-small); pointer-events: none; display: flex; flex-direction: column; gap: var(--cnx-space-0); }
 .cnx-colorbar { display: flex; align-items: center; gap: var(--cnx-space-1); }
 .cnx-ramp { display: inline-block; width: var(--cnx-ramp-width); height: var(--cnx-space-2); }
+.cnx-view-menu { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cnx-space-1) var(--cnx-space-2); }
+.cnx-canvas-frame .cnx-view-note { position: absolute; left: var(--cnx-space-2); right: var(--cnx-space-2); top: var(--cnx-space-2); z-index: var(--cnx-layer-float); margin: 0; background: var(--cnx-color-float); border: var(--cnx-line-width) solid var(--cnx-color-border-soft); border-radius: var(--cnx-radius); padding: var(--cnx-space-1) var(--cnx-space-2); cursor: pointer; }
+.cnx-link-box { flex: 1; min-width: var(--cnx-bar-width); }
+.cnx-linked-bar { position: absolute; right: var(--cnx-space-2); bottom: var(--cnx-space-2); z-index: var(--cnx-layer-float); background: var(--cnx-color-float); border-radius: var(--cnx-radius); padding: var(--cnx-space-1) var(--cnx-space-2); font-size: var(--cnx-font-size-small); }
+.cnx-linked .cnx-panel-label[data-thumb="true"] { font-size: var(--cnx-font-size-small); opacity: 0.8; }
 .cnx-spatial .cnx-multiselect { max-height: var(--cnx-list-max); overflow-y: auto; }
 .cnx-spatial-corner { position: absolute; left: var(--cnx-space-2); bottom: var(--cnx-space-2); z-index: var(--cnx-layer-float); display: flex; flex-direction: column; gap: var(--cnx-space-1); max-width: var(--cnx-list-max); background: var(--cnx-color-float); border-radius: var(--cnx-radius); padding: var(--cnx-space-1) var(--cnx-space-2); font-size: var(--cnx-font-size-small); }
 .cnx-moran { display: flex; align-items: center; gap: var(--cnx-space-1); }

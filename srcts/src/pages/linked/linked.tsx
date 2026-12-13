@@ -1,0 +1,347 @@
+// The Linked views page (LNK-001 to LNK-006, LNK-011 to LNK-014, LNK-032 to
+// LNK-044): panels that are projections or sections on one canvas, one
+// colouring, one set of filters and one selection that all of them show.
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { VNode } from "preact";
+import { browserPickWorker, createPicker } from "@cnx/interact";
+import type { Picker } from "@cnx/interact";
+import { createRenderer } from "@cnx/render";
+import type { Renderer } from "@cnx/render";
+import type { SpaceRef } from "@cnx/state";
+import { Drawer, Legend, readTokens, THEME_EVENT } from "@cnx/ui";
+import type { PageProps } from "../shell/shell";
+import { CellCardView } from "../projection/cardview";
+import { TableView } from "../projection/tableview";
+import type { Tool } from "../projection/session";
+import { ColourBar, LinkedControls, LinkedGenes, LinkedSettings } from "./controls";
+import { LinkedSession } from "./session";
+import { openLink } from "./link";
+import { viewText } from "./view";
+import { loadView, viewOf } from "./viewapply";
+import { takePalette, useSaveGate, ViewBanner, ViewMenu } from "./viewmenu";
+import { sameSpace } from "./space";
+import { GAP, STRIP } from "./arrange";
+
+const CLICK_SLOP = 3;
+const TOOL_LABEL: Record<Tool, string> = { lasso: "Lasso", box: "Box", pan: "Pan", rotate: "Rotate" };
+
+interface Drag {
+  kind: "lasso" | "box" | "pan" | "rotate";
+  /** The panel the press began in, and the origin of that panel on the canvas. */
+  ref: SpaceRef;
+  ox: number;
+  oy: number;
+  /** Points of a lasso, in pixels of the panel. */
+  points: number[];
+  x: number;
+  y: number;
+}
+
+export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const [session, setSession] = useState<LinkedSession | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const dragRef = useRef<Drag | null>(null);
+  const [settings, setSettings] = useState(false);
+
+  useEffect(() => {
+    const el = canvas.current;
+    const box = frame.current;
+    if (el === null || box === null) return;
+    let renderer: Renderer;
+    try {
+      renderer = createRenderer(el);
+    } catch (e) {
+      setFailure(e instanceof Error ? e.message : String(e));
+      return;
+    }
+    const picker: Picker = createPicker(browserPickWorker() as unknown as Parameters<typeof createPicker>[0]);
+    let live = true;
+    let made: LinkedSession | null = null;
+    const fit = (): void => {
+      const r = box.getBoundingClientRect();
+      const w = Math.max(1, Math.floor(r.width));
+      const h = Math.max(1, Math.floor(r.height));
+      renderer.resize(w, h, window.devicePixelRatio || 1);
+      made?.resize({ width: w, height: h });
+    };
+    void dataset.manifest().then(async (m) => {
+      if (!live) return;
+      made = new LinkedSession(dataset, m, renderer, picker, readTokens());
+      made.usePalette(shell.palette.value);
+      fit();
+      setSession(made);
+      report(made.report());
+      await made.open();
+      // a shared link carries a view: it replaces the one the data set opened on, and the address is clean again
+      const link = shell.takeLink();
+      const back = shell.keptView(dataset.fingerprint, "linked_views");
+      if (!live || (link === null && back === null)) return;
+      try {
+        if (link !== null) {
+          const doc = await openLink(made, link);
+          takePalette(shell, doc.state.palette);
+          made.viewNote.value = { kind: "info", text: "Opened the shared view." };
+        } else if (back !== null) await loadView(made, back);
+      } catch (e) {
+        made.viewNote.value = { kind: "error", text: e instanceof Error ? e.message : String(e) };
+      }
+      if (link !== null) window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+    });
+    const watch = new ResizeObserver(fit);
+    watch.observe(box);
+    const retheme = (): void => made?.setTokens(readTokens());
+    document.addEventListener(THEME_EVENT, retheme);
+    return () => {
+      live = false;
+      document.removeEventListener(THEME_EVENT, retheme);
+      watch.disconnect();
+      // the view stays with the shell while the reader is on another page (LNK-091)
+      if (made !== null && made.status.value === "ready") shell.keepView(dataset.fingerprint, "linked_views", viewText(viewOf(made), false));
+      made?.dispose();
+      report(null);
+      picker.close();
+      renderer.dispose();
+      setSession(null);
+    };
+  }, [dataset]);
+
+  const chosen = shell.palette.value;
+  useEffect(() => session?.usePalette(chosen), [session, chosen]);
+
+  const gate = useSaveGate(session);
+  const state = session?.state.value;
+  const status = session?.status.value;
+  const selection = state?.selection ?? null;
+  const colorBy = state?.panels[0]?.colorBy;
+  const colors = colorBy?.kind === "meta" ? session?.group(colorBy.column)?.colors : undefined;
+  useEffect(() => {
+    if (bridge === null || session === null || state === undefined) return;
+    bridge.publishView({
+      page: "linked_views",
+      fingerprint: dataset.fingerprint,
+      selection,
+      palette: { ...Object.fromEntries(Object.entries(chosen).map(([k, v]) => [k, [...v]])), ...(colorBy?.kind === "meta" && colors !== undefined ? { [colorBy.column]: colors } : {}) },
+    });
+  }, [bridge, session, selection, colors, chosen]);
+
+  const at = (e: PointerEvent | WheelEvent): [number, number] => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+  const down = (e: PointerEvent): void => {
+    if (session === null) return;
+    const [cx, cy] = at(e);
+    const p = session.panelAt(cx, cy);
+    if (p === null) return;
+    if (p.thumb) {
+      session.enlarge(p.ref);
+      return;
+    }
+    if (p.ref.kind === "section") session.focus.value = p.ref.id;
+    const cam = session.state.value.panels[session.index(p.ref)]?.camera;
+    const flat = cam?.kind === "2d";
+    let kind: Drag["kind"] | null = null;
+    if (e.button === 1 || e.shiftKey) kind = "pan";
+    else if (e.button === 0) kind = !flat ? "rotate" : session.tool.value === "rotate" ? "pan" : (session.tool.value as Drag["kind"]);
+    if (kind === null) return;
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const d: Drag = { kind, ref: p.ref, ox: cx - p.x, oy: cy - p.y, points: [p.x, p.y], x: p.x, y: p.y };
+    dragRef.current = d;
+    setDrag(d);
+  };
+  const move = (e: PointerEvent): void => {
+    const d = dragRef.current;
+    if (session === null) return;
+    const [cx, cy] = at(e);
+    if (d === null) {
+      void session.hoverAt(cx, cy);
+      return;
+    }
+    const x = cx - d.ox;
+    const y = cy - d.oy;
+    if (d.kind === "pan") {
+      session.panPixels(d.ref, x - d.x, y - d.y);
+      d.x = x;
+      d.y = y;
+    } else if (d.kind === "rotate") {
+      session.rotatePixels(d.ref, x - d.x, y - d.y);
+      d.x = x;
+      d.y = y;
+    } else if (d.kind === "lasso") {
+      const px = d.points[d.points.length - 2] as number;
+      const py = d.points[d.points.length - 1] as number;
+      if (Math.hypot(x - px, y - py) >= 2) {
+        d.points.push(x, y);
+        setDrag({ ...d, points: [...d.points] });
+      }
+    } else {
+      d.x = x;
+      d.y = y;
+      setDrag({ ...d });
+    }
+  };
+  const up = (e: PointerEvent): void => {
+    const d = dragRef.current;
+    dragRef.current = null;
+    setDrag(null);
+    if (d === null || session === null) return;
+    const [cx, cy] = at(e);
+    const x = cx - d.ox;
+    const y = cy - d.oy;
+    const [x0, y0] = d.points as [number, number];
+    const still = Math.hypot(x - x0, y - y0) < CLICK_SLOP;
+    if (d.kind === "lasso" && d.points.length >= 6) void session.lasso(d.ref, Float32Array.from(d.points));
+    else if (d.kind === "box" && Math.abs(x - x0) > 1 && Math.abs(y - y0) > 1) void session.box(d.ref, { x0: Math.min(x0, x), y0: Math.min(y0, y), x1: Math.max(x0, x), y1: Math.max(y0, y) });
+    else if (still) void session.clickAt(cx, cy);
+  };
+  /** The wheel zooms the panel under the pointer; over a grid that is taller than the canvas it scrolls, and with Ctrl it zooms. */
+  const wheel = (e: WheelEvent): void => {
+    if (session === null || e.currentTarget === null) return;
+    const [cx, cy] = at(e);
+    const layout = session.arranged();
+    const room = layout.contentHeight - (frame.current?.clientHeight ?? 0);
+    const p = session.panelAt(cx, cy);
+    if (p !== null && p.thumb) {
+      const side = layout.stripWidth - session.size.width;
+      if (side <= 0) return;
+      e.preventDefault();
+      session.scrollStrip(session.stripLeft.value + e.deltaY + e.deltaX);
+      return;
+    }
+    if (room > 0 && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      session.scroll(Math.min(room, Math.max(0, session.scrollTop + e.deltaY)));
+      return;
+    }
+    if (p === null) return;
+    e.preventDefault();
+    session.zoom(p.ref, e.deltaY < 0 ? 1.15 : 1 / 1.15, p.x, p.y);
+  };
+  useEffect(() => {
+    const el = canvas.current;
+    if (el === null) return;
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  });
+
+  const layout = session?.arranged();
+  const refs = session?.shownPanels() ?? [];
+  const rubber = drag?.kind === "box" ? { x: drag.ox + Math.min(drag.points[0] as number, drag.x), y: drag.oy + Math.min(drag.points[1] as number, drag.y), w: Math.abs(drag.x - (drag.points[0] as number)), h: Math.abs(drag.y - (drag.points[1] as number)) } : null;
+  const lasso = drag?.kind === "lasso" ? drag.points.map((v, i) => v + (i % 2 === 0 ? drag.ox : drag.oy)).join(",") : null;
+  const tools: Tool[] = ["lasso", "box", "pan"];
+  const focusRef = (): SpaceRef => session?.state.value.panels.find((p) => session.enlarged.value !== null && sameSpace(p.space, session.enlarged.value))?.space ?? session?.state.value.panels[0]?.space ?? { kind: "projection", id: "" };
+
+  return (
+    <section class="cnx-projection cnx-spatial cnx-linked" data-status={status ?? "loading"}>
+      <div class="cnx-controls">
+        {session !== null && state !== undefined && (
+          <>
+            <LinkedControls session={session} />
+            <button type="button" class="cnx-settings-button" aria-haspopup="dialog" onClick={() => setSettings(true)}>
+              Settings
+            </button>
+            <ViewMenu session={session} shell={shell} gate={gate} />
+          </>
+        )}
+      </div>
+      {session !== null && state !== undefined && <LinkedGenes session={session} />}
+      {session !== null && state !== undefined && (
+        <Drawer open={settings} title="Settings" movable onClose={() => setSettings(false)}>
+          <LinkedSettings session={session} />
+        </Drawer>
+      )}
+      {session !== null && state !== undefined && (
+        <div class="cnx-bar">
+          <div class="cnx-tools" role="toolbar" aria-label="Tools">
+            {tools.map((t) => (
+              <button type="button" key={t} aria-pressed={session.tool.value === t} onClick={() => (session.tool.value = t)}>
+                {TOOL_LABEL[t]}
+              </button>
+            ))}
+            <button type="button" onClick={() => session.zoom(focusRef(), 1.5)}>
+              Zoom in
+            </button>
+            <button type="button" onClick={() => session.zoom(focusRef(), 1 / 1.5)}>
+              Zoom out
+            </button>
+            <button type="button" onClick={() => session.resetView(focusRef())}>
+              Reset view
+            </button>
+          </div>
+          <p class="cnx-status" role="status">
+            {session.notice.value ?? ""}
+          </p>
+          {selection !== null && (
+            <div class="cnx-selection-bar">
+              <span>
+                {session.selected.value.toLocaleString("en-US")} cells selected{session.source.value === null ? "" : ` in ${session.source.value}`}
+              </span>
+              <button type="button" aria-pressed={session.focused.value} onClick={() => session.focusSelection()}>
+                Focus
+              </button>
+              <button type="button" aria-pressed={session.table.open.value} onClick={() => (session.table.open.value ? session.table.hide() : void session.table.show())}>
+                Table
+              </button>
+              <button type="button" onClick={() => session.clearSelection()}>
+                Clear
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      <div class="cnx-canvas-frame" ref={frame}>
+        <canvas ref={canvas} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => session?.leave()} />
+        <svg class="cnx-overlay" aria-hidden="true">
+          {lasso !== null && <polygon points={lasso} />}
+          {rubber !== null && <rect x={rubber.x} y={rubber.y} width={rubber.w} height={rubber.h} />}
+        </svg>
+        {session !== null &&
+          layout !== undefined &&
+          layout.boxes.map((b) => {
+            const ref = refs[b.index];
+            return b.visible && ref !== undefined ? (
+              <div key={`${ref.kind}:${ref.id}`} class="cnx-panel-label" data-thumb={b.thumb ? "true" : "false"} style={{ left: `${b.rect.x}px`, top: `${b.rect.y}px` }}>
+                {session.nameOf(ref)}
+              </div>
+            ) : null;
+          })}
+        {session !== null && session.legend.value.length > 0 && colorBy?.kind === "meta" && (
+          <div class="cnx-legend-box">
+            <Legend title={colorBy.column} items={session.legend.value} onToggle={(i) => session.toggleLevel(i)} onIsolate={(i) => session.isolateLevel(i)} />
+          </div>
+        )}
+        {session !== null && selection !== null && session.composition.value.length > 0 && (
+          <div class="cnx-composition" aria-label="Selection composition" style={session.enlarged.value === null ? undefined : { bottom: `${STRIP + GAP + 2 * GAP}px` }}>
+            <h4>
+              {session.selected.value.toLocaleString("en-US")} / {session.shown.value.toLocaleString("en-US")}
+            </h4>
+            <ul>
+              {session.composition.value.map((r) => (
+                <li key={r.label}>
+                  <span class="cnx-dot" style={{ background: r.color }} aria-hidden="true" />
+                  <span class="cnx-legend-label">{r.label}</span>
+                  <span>{r.count.toLocaleString("en-US")}</span>
+                  <span class="cnx-percent">{r.percent.toFixed(1)}%</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {session !== null && <ColourBar session={session} />}
+        {session !== null && <CellCardView session={session} frame={frame.current} />}
+        {session !== null && <ViewBanner session={session} gate={gate} />}
+        {status === "loading" && <p class="cnx-loading">Loading…</p>}
+        {(failure ?? session?.error.value) !== null && (failure ?? session?.error.value) !== undefined && (
+          <p class="cnx-error" role="alert">
+            Unable to update this view: {failure ?? session?.error.value}
+          </p>
+        )}
+      </div>
+      {session !== null && <TableView session={session} bridge={bridge} />}
+    </section>
+  );
+}
