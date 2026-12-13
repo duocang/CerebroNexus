@@ -517,3 +517,13 @@ test_that("the folder of a picture says what it is opened as", {
   expect_identical(info$dtype, "float32")
   expect_identical(nrow(info$levels), 1L)
 })
+
+test_that("a chunk that is not what its codec says is an image error", {
+  dir <- withr::local_tempdir()
+  write_test_zarr(dir, zarr_data(1L, 20L, 20L), codec = "zstd")
+  writeBin(as.raw(1:40), file.path(dir, "0", "0.0.0"))
+  expect_error(
+    img_zarr_read_tile(img_zarr_open(dir), 1L, 1L, 0L, 0L),
+    class = "image_corrupt"
+  )
+})

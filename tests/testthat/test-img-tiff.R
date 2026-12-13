@@ -580,3 +580,28 @@ test_that("the readers know TIFF paths and companions by their names", {
   expect_true(img_is_companion_path("x.companion.ome"))
   expect_false(img_is_companion_path("x.ome"))
 })
+
+test_that("a damaged file ends in an image error, never a bare R error", {
+  set.seed(7)
+  path <- withr::local_tempfile(fileext = ".ome.tif")
+  write_test_tiff(path, tiff_test_planes(40L, 30L, 2L), compression = "deflate")
+  bytes <- readBin(path, "raw", file.size(path))
+  damaged <- withr::local_tempfile(fileext = ".ome.tif")
+  outcomes <- character()
+  for (i in 1:150) {
+    broken <- bytes
+    at <- sample(seq(max(1L, length(bytes) - 800L), length(bytes)), 3L)
+    broken[at] <- as.raw(sample(0:255, 3L, replace = TRUE))
+    writeBin(broken, damaged)
+    outcomes[[i]] <- suppressWarnings(tryCatch(
+      {
+        image <- img_tiff_open(damaged)
+        tryCatch(img_tiff_index_parts(image), finally = image$close())
+        "ok"
+      },
+      img_error = function(e) "image error",
+      error = function(e) conditionMessage(e)
+    ))
+  }
+  expect_identical(setdiff(outcomes, c("ok", "image error")), character())
+})

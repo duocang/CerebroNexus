@@ -243,13 +243,16 @@ img_tiff_open <- function(path) {
   files <- img_tiff_files()
   done <- FALSE
   on.exit(if (!done) files$close(), add = TRUE)
-  image <- if (dir.exists(path)) {
-    img_tiff_folder(files, normalizePath(path, winslash = "/"))
-  } else if (!is.null(xml <- img_ome_companion_xml(path))) {
-    img_tiff_companion(files, path, xml)
-  } else {
-    img_tiff_single(files, path)
-  }
+  image <- img_guard(
+    path,
+    if (dir.exists(path)) {
+      img_tiff_folder(files, normalizePath(path, winslash = "/"))
+    } else if (!is.null(xml <- img_ome_companion_xml(path))) {
+      img_tiff_companion(files, path, xml)
+    } else {
+      img_tiff_single(files, path)
+    }
+  )
   done <- TRUE
   image$close <- files$close
   image

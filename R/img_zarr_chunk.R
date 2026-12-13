@@ -113,6 +113,13 @@ img_zarr_fill_plane <- function(value, type, n) {
 # A chunk the store does not hold is the fill value; a position outside the
 # level's chunk grid is NULL. The samples are little-endian.
 img_zarr_read_tile <- function(image, channel, level, tx, ty, z = 0, t = 0) {
+  img_guard(
+    image$path,
+    img_zarr_tile(image, channel, level, tx, ty, z, t)
+  )
+}
+
+img_zarr_tile <- function(image, channel, level, tx, ty, z, t) {
   zarr <- image$zarr
   array <- zarr$arrays[[level]]
   axes <- zarr$axes

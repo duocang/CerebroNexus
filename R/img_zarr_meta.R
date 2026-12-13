@@ -350,6 +350,10 @@ img_zarr_channels <- function(omero, n_channels) {
 # `format = "ome-zarr"`, the manifest's names for the samples and levels whose
 # tiles are the chunks along y and x. `zarr` holds what reading a chunk needs.
 img_zarr_open <- function(path) {
+  img_guard(path, img_zarr_describe(path))
+}
+
+img_zarr_describe <- function(path) {
   context <- sprintf("OME-Zarr `%s`", basename(path))
   path <- normalizePath(path, winslash = "/", mustWork = TRUE)
   group <- img_zarr_group(path)

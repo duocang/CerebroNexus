@@ -112,6 +112,10 @@ img_tiff_tile_arrays <- function(state, ifd, level) {
 # default is the order of `image$files`. Files at a link or one TIFF have the
 # position 0.
 img_tiff_index_parts <- function(image, file_order = NULL) {
+  img_guard(image$path, img_tiff_index_build(image, file_order))
+}
+
+img_tiff_index_build <- function(image, file_order) {
   directories <- img_tiff_directories(image)
   n_levels <- length(image$levels)
   position <- if (is.null(file_order)) {

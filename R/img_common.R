@@ -14,6 +14,28 @@ img_unique_names <- function(names) {
   names
 }
 
+# Runs `expr` for the picture at `path`. A file that is damaged in a way the
+# readers did not foresee ends in an error of the class `image_corrupt` that
+# names the file, never in a bare R error from deep inside the reader.
+img_guard <- function(path, expr) {
+  tryCatch(
+    expr,
+    error = function(e) {
+      if (inherits(e, "img_error")) {
+        stop(e)
+      }
+      img_abort(
+        sprintf(
+          "`%s` is damaged or not a picture this reader understands (%s).",
+          basename(path),
+          conditionMessage(e)
+        ),
+        "image_corrupt"
+      )
+    }
+  )
+}
+
 # Opens the picture at `path`: an OME-Zarr store (a folder with multiscales
 # metadata), or a TIFF file, a folder of TIFF files or an OME companion file.
 # The description has a `close()` to call when it is no longer needed.
