@@ -955,8 +955,8 @@ cnxAssemble(path, fragments,
 |---|---|---|---|
 | `probe` | 读文件头：格式、细胞数、基因数、有哪些 assay 和 layer、元数据列名 | 源的身份 | 秒级 |
 | `ingest` | 写出细胞名、**全部**元数据列、**全部**降维坐标、空间坐标与图片、轨迹、免疫、HLA、Trekker 等源里自带的内容 | 源的身份、适配器版本 | 秒到分钟 |
-| `expression` | 写表达块、基因索引、当时已知分组列的分组统计 | 源的身份、assay、layer、分块参数 | 最贵 |
-| `groupstats` | 为之后新增的分组列算分组统计（读表达块） | `expression` 的键、该列内容的哈希 | 中 |
+| `expression` | 写表达块、基因索引、默认分组列的分组统计 | 源的身份、assay、layer、分块参数、默认分组列（名字与内容哈希，见 6.6.3） | 最贵 |
+| `groupstats` | 为配方里、不在默认分组列里的分组列算分组统计（读表达块） | `expression` 的键、该列内容的哈希 | 中 |
 | `analysis:<名>` | marker、富集、线粒体与核糖体比例、最高表达基因 | 所依赖步骤的键、分析参数 | marker 分钟级 |
 | `attach` | 用户另外提供的表、marker 文件、图片 | 文件身份、导入参数 | 秒级 |
 | `images` | 把 `tiled` 图片的原文件流式拷进缓存（固定缓冲，一遍读一遍写，读的同时算 MD5，不解码像素；`link` 和远程图像不做这一步） | 各文件的身份（字节数、修改时间、文件编号）、格式 | 几 GB 的图是分钟级，受磁盘限制；可提前在后台做；报告记字节数和耗时 |
@@ -1006,7 +1006,9 @@ cnxAssemble(path, fragments,
 
 从源读 `expression.assay` 的 `expression.layer`（配方没写就取源自己的默认：assay 取适配器的 `default_assay`；layer 在这个 assay 的可用层里按 `data`、`logcounts`、`X`、`counts` 的顺序取第一个，都没有取第一个），交给写入器的 `write_expression()`，写成 `fragment/`：细胞名、**配方当时的分组列**（`meta.groups`，以 `group = TRUE` 写入）、表达块、基因索引、这些分组列的分组统计。矩阵名取 assay 名，清单里记 `assay` 和实际读的 `layer`。
 
-- 键只含源、assay、layer 和块大小、CNX 版本（见 6.6.1）；**分组列不在键里**，所以缓存里这一步的结果带哪些分组列的统计，是它运行时配方的 `meta.groups`。之后配方里多出的分组列由 `groupstats`（E-10）补，装配（E-16）读片段清单里的 `groupstats` 知道哪些列已经有。
+- **它算哪几列的统计，由键决定，与配方的 `meta.groups` 无关**（GB-01；之前这几列取运行时的 `meta.groups`，键里没有，同一个键的结果可以带不同的统计）。这几列是 `ingest` 结果里的**默认分组列**：`eng_default_groups(eng_group_candidates(清单))`，不应用 `meta.exclude`（所以只由源决定，用户排除一列不改键），按名字的字节序排；每列带它内容的哈希（取自 `ingest` 片段的清单）。它们作为从配方之外传入的值（`eng_expression_input()`）进键、也交给步骤（`ctx$input`）；没有可作分组的列时没有这个值。`eng_plan_with_cache()` 从缓存里的 `ingest` 结果取这个值，所以 `expression` 在 `ingest` 之后才有确定的键（提前计算本来就是 `ingest` 之后才要它）。
+- **选了方案 (a) 的一个变体，没有选 (b)**：(b)（`expression` 不算任何统计，全部交给 `groupstats`）会让默认路径每个数据集多一步 `groupstats`、把表达块再读一遍（visium-prostate 15.8 秒、xenium-prime 55.4 秒，负载下），与 GB-04 冲突；(a) 的原样（把配方的 `meta.groups` 放进键）会让"新增一个分组列"重算 `expression`（1m 要 1,000 秒以上），与下面的效果表冲突。所以键里放的是**默认分组列**而不是配方的分组列：默认路径（分组列就是默认值）没有 `groupstats`，配方里多出来的列仍由 `groupstats` 补，`expression` 的键不变。
+- 配方的分组列与默认分组列的关系：配方的分组列在默认分组列里的，统计已在块里，不排 `groupstats`；不在里面的（用户加的列，或排除了默认列之后补上来的列），排 `groupstats:<列>`（`eng_build_inputs()` 比较片段清单里已有的统计）。默认分组列里配方没用的，统计留在缓存里，装配只取配方的分组列（`asm$group_ids`）。代价：直接给了不在默认分组列里的分组列的配方（例如 `exportFromSeurat(groups = )`），每个这样的列比以前多一个 `groupstats` 步骤，多读一遍表达块。
 - 内存里的矩阵和分段源走同一个写入算法，结果逐字节相同（片段里除了 `build.json` 的创建时间，没有别的差别；测试用 `cerebro.eng_stream_nnz = 1` 加很小的 `cerebro.cnx_expr_budget` 强制分段，与整块读入比较整个目录）。
 - 配方里指的 assay 在源里没有、或分组列不在源里时，步骤以 `eng_step_failed` 失败，原因里写明。
 
@@ -1109,8 +1111,8 @@ cnxAssemble(path, fragments,
 `eng_precompute(jobs, owner, recipe, current, enabled, free)` 在配方变了或一个任务结束时调用，由缓存里已有的东西决定下一步要什么，交给任务队列（`eng_jobs_want()`）；它自己什么都不算。要的东西分两个所有者：`<owner>/now`（用户在等：所有数据集的 `probe`、当前数据集的 `ingest`）和 `<owner>/ahead`（提前算，优先级靠后）。一步一步往前推：
 
 1. 没有任何结果时：要 `probe`；探测完了，要 `ingest`（当前数据集的在 `now`，其他的在 `ahead`），并用探测出的层补上配方里没写的 assay 和 layer。
-2. `ingest` 完成后，要 `expression`（`ahead`）。**磁盘空间不足时不要**：需要的空间按存储值数的 12 倍字节估计（表达块加分块读时的排序文件），没有探测结果时用文件大小的 2 倍，至少 1 GB；卷上的空闲空间读不到时当作够。
-3. `expression` 完成后，用暂存清单把配方里没写的默认值固定下来，再要这个数据集除 `assemble` 以外的全部步骤：补出的分组列的 `groupstats`、配方里已勾选的 `analysis:*`、`attach`。**分析在配方里一勾选就排队**，不用等点构建。
+2. `ingest` 完成后，要 `expression`（`ahead`；它的键里有默认分组列，从这时的 `ingest` 结果取，`eng_plan_with_cache()`）。**磁盘空间不足时不要**：需要的空间按存储值数的 12 倍字节估计（表达块加分块读时的排序文件），没有探测结果时用文件大小的 2 倍，至少 1 GB；卷上的空闲空间读不到时当作够。
+3. `expression` 完成后，用暂存清单把配方里没写的默认值固定下来，再要这个数据集除 `assemble` 以外的全部步骤：配方里不在默认分组列里的分组列的 `groupstats`（默认路径没有）、配方里已勾选的 `analysis:*`、`attach`。**分析在配方里一勾选就排队**，不用等点构建。
 4. 总开关：参数 `enabled`（缺省取选项 `cerebro.precompute`，默认 `TRUE`）为 `FALSE` 时，只做第 1 步（配置本身要用的），不提前算。
 
 配方改了（换 assay 或 layer）之后，新一轮调用要的是另一把键：旧的 `expression` 不在要的集合里，排队中的被拿掉，运行中的被取消（6.9.3），依赖它的分析随之不再被要。失败的步骤和用户手动取消的步骤（`jobs$stopped_keys`）不会被再次提前要，直到配方给了它们另一把键；用户手动要（点构建）则不受这个限制。
@@ -1119,7 +1121,7 @@ cnxAssemble(path, fragments,
 
 #### 6.6.1 步骤的登记与输入键（E-07，`R/eng_steps*.R`）
 
-每个步骤登记：名字、依赖的步骤、读配方的哪些字段（`fields`，路径相对数据集，`.` 是整个数据集；`except` 扣掉的路径）、版本号、常量参数。**输入键**是这些东西的哈希（`rlang::hash()` 的前 24 个十六进制字符，96 位）：字段的取值（键按字节序排序）、依赖步骤的键、步骤名、版本号、参数、以及从配方之外传入的一个值（`groupstats` 用列内容的哈希）。没有登记的字段改了，任何键都不变。键不含数据集的 `id`，所以两个数据集用同样的源和同样的设置时共用缓存。键的哈希值在 Windows 和 WSL 下相同（测试里钉死了一个值；这个值变了，所有缓存作废，要改的是步骤的版本号）。
+每个步骤登记：名字、依赖的步骤、读配方的哪些字段（`fields`，路径相对数据集，`.` 是整个数据集；`except` 扣掉的路径）、版本号、常量参数。**输入键**是这些东西的哈希（`rlang::hash()` 的前 24 个十六进制字符，96 位）：字段的取值（键按字节序排序）、依赖步骤的键、步骤名、版本号、参数、以及从配方之外传入的一个值（`groupstats` 用列内容的哈希；`expression` 用默认分组列的名字和各自内容的哈希，6.6.3）。没有登记的字段改了，任何键都不变。键不含数据集的 `id`，所以两个数据集用同样的源和同样的设置时共用缓存。键的哈希值在 Windows 和 WSL 下相同（测试里钉死了一个值；这个值变了，所有缓存作废，要改的是步骤的版本号）。
 
 计划 `eng_plan(recipe, steps, inputs)`：每个数据集按登记的顺序生成步骤，名字是 `<数据集>/<步骤>`（`d01/expression`），`package` 是整个配方的一步。有的步骤只在配方要求时才有（`attach` 要有附加输入，`analysis:*` 要勾选，`analysis:pathways` 还要有 marker）；`groupstats:<列>` 每个传入的列一步。`eng_run(plan, cache, targets, progress)` 在当前进程里按依赖顺序运行：键已在缓存里的步骤不运行；结果写进 `<缓存>/res/<键>.tmp-<进程号>`，写好 `step.json`（步骤、版本、键、依赖的键）后改名，所以结果要么完整要么没有；没有 `step.json` 的目录当作没做过。步骤失败时抛 `eng_step_failed`（带步骤名和键），不留半成品，之前完成的步骤保留。登记了但还没写的步骤抛 `eng_step_unimplemented`。
 
@@ -1129,7 +1131,7 @@ cnxAssemble(path, fragments,
 |---|---|---|---|
 | `probe` | — | `source` | — |
 | `ingest` | — | `source` | 适配器版本 `ENG_ADAPTER_VERSION` |
-| `expression` | — | `source`、`expression.assay`、`expression.layer` | 块大小、CNX 版本 |
+| `expression` | — | `source`、`expression.assay`、`expression.layer`；外部传入：默认分组列（名字和内容哈希） | 块大小、CNX 版本 |
 | `groupstats:<列>` | `ingest`、`expression` | —（列内容的哈希由外部传入） | — |
 | `attach` | `ingest` | `attachments`、`analyses.markers` | — |
 | `analysis:percent_mt_ribo` | `expression` | `organism`、`expression.nomenclature` | — |
@@ -1435,9 +1437,9 @@ buildCerebro(recipe, cache = NULL, workers = 1L, progress = interactive())
 实现（E-17，`R/eng_build.R`）的顺序：
 1. 每个源先查状态（`eng_source_state()`）：不存在、不可读、身份变了都不开工（`eng_build_blocked`；身份变了是 `eng_source_changed`）。
 2. `probe`；配方没写的 assay 和 layer 由它的结果补上（`expression` 的键里是真正读的那一层）。
-3. `ingest`、`expression`；随后按 6.5.2 补全默认值（物种要用基因名，所以在这一步之后）。
+3. `ingest`；`expression`（键里带 `ingest` 结果显示的默认分组列）；随后按 6.5.2 补全默认值（物种要用基因名，所以在这一步之后）。
 4. `eng_issues()`：有阻塞问题就以 `eng_build_blocked` 拒绝，消息列出每一条，`err$issues` 是数据框；未确认的提醒随结果返回。
-5. 配方里的分组列，`expression` 片段没有统计的，排 `groupstats:<列>`（输入是该列内容的哈希，取自 `ingest` 片段）；然后各数据集的 `assemble`，最后发布。
+5. 配方里的分组列，`expression` 片段没有统计的（默认路径没有），排 `groupstats:<列>`（输入是该列内容的哈希，取自 `ingest` 片段）；然后各数据集的 `assemble`，最后发布。
 - 返回 `cerebro_build`：`datasets`（每个数据集的 `id`、`name`、`fingerprint`、`path`、`n_cells`、`expression`、`files`、`bytes`、`steps`——每一步的键、是新算的还是缓存里已有的、当初运行用的秒数，按"第一次遇到"算，所以第一次构建全是新算的）、`app`、`report`（6.7.3）、`issues`、`cache`。
 - `cache = NULL` 且配方没有输出目录是错（什么都留不下，`eng_bad_recipe`）。
 - **只做到数据集**：`output.kind = "datasets"` 时发布成 `<输出目录>/<名字>.cnx`（一个数据集用 `output.name`，多个用各自的名字；文件名里不能有的字符换成 `_`），临时目录里组好、清单级校验、旧的改名为 `.previous` 再换上；`kind = "app"`（默认）发布成 App 目录，见 6.7。没写输出目录时只放在缓存里。
