@@ -93,7 +93,7 @@ export function tableOf(root: ParentNode, id: string): TableState | null {
     total,
     unfiltered: numbers[3] ?? total,
     // A table without the length menu (dom "Bfrtip", as the old Gene ID page has) shows the page length in its info line.
-    pageLength: length !== null ? Number(length.value) : numbers[0] === 1 && (numbers[1] ?? 0) < total ? numbers[1] : null,
+    pageLength: length !== null ? Number(length.value) : numbers[0] === 1 && (numbers[1] ?? 0) < total ? (numbers[1] ?? null) : null,
     filters: holder.querySelector(".dataTables_scrollHead thead tr:nth-child(2) input, thead tr:nth-child(2) input") !== null,
     columnMenu: Array.from(holder.querySelectorAll("button")).some((b) => /column visibility/i.test(text(b))),
     downloadMenu: Array.from(holder.querySelectorAll("button")).some((b) => /^download/i.test(text(b))),

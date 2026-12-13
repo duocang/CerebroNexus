@@ -4,7 +4,7 @@
 // of the state and of the renderer's small inputs; nothing goes to R, and the
 // coordinates of a projection go to the GPU once (spec 8.4, P-01).
 import { computed, signal } from "@preact/signals";
-import type { ReadonlySignal } from "@preact/signals";
+import type { ReadonlySignal, Signal } from "@preact/signals";
 import type { Dataset } from "@cnx/dataset";
 import { computeMask, countShown, legendCounts, levelColors, randomRank, selectionLevelCounts } from "@cnx/derive";
 import type { Column, Columns, NumericColumn } from "@cnx/derive";
@@ -17,6 +17,7 @@ import { FLAG_HIDDEN, FLAG_SELECTED } from "@cnx/render";
 import {
   clearSelection,
   countSelected,
+  dataToPanel,
   defaultCamera3dFor,
   fitCamera,
   fitScale,
@@ -45,15 +46,25 @@ import { DEFAULT_TOKENS, OTHER_COLOR } from "@cnx/ui";
 import type { LegendItem, Tokens } from "@cnx/ui";
 import { CellCard } from "./card";
 import { ColumnReader } from "./columnreader";
+import { groupAnchors } from "./labels";
 import { SelectionTable } from "./table";
 import { filterColumns, groupNames, initialChoice, loadGroup, loadNumeric } from "./data";
 import type { FilterColumn, GroupData, SpaceData } from "./data";
 import { loadAnySpace, onlyOnSpace, probeLines, probeSpace, spaceChoices, trajectoryCard } from "./trajectoryspace";
 import type { SpaceChoice } from "./trajectoryspace";
 
+/** The label of a group on the picture, where it goes in the pixels of the panel (Group labels). */
+export interface LabelPlace {
+  label: string;
+  x: number;
+  y: number;
+}
+
 export const PANEL_ID = "main";
 /** How far from a point a pointer still means that point, in pixels. */
 const HOVER_RADIUS = 8;
+/** The most grouping columns the card of a cell tells. */
+const HOVER_MAX_GROUPS = 6;
 
 export type RendererPort = Pick<Renderer, "addSpace" | "removeSpace" | "setFlags" | "setOrder" | "setPanel" | "invalidate"> & Partial<Pick<Renderer, "stats" | "device">>;
 
@@ -116,14 +127,20 @@ export class ProjectionSession {
   readonly effective = signal<Selection | null>(null);
   /** The table of the selected cells (PRJ-006, PRJ-007). */
   readonly table: SelectionTable;
+  /** What the Settings drawer sets about the look of the picture (PJ-07); the data set's author gives the start. */
+  readonly look: { border: Signal<boolean>; labels: Signal<boolean>; square: Signal<boolean> };
+  private anchors: { key: string; list: ReturnType<typeof groupAnchors> } | null = null;
+  /** The reader of the columns of the data set (the table and the plot of the selected cells read through it). */
+  readonly reader: ColumnReader;
   private rank: Uint32Array;
+  private drawnNow: Uint8Array | null = null;
   private size: Size = { width: 600, height: 400 };
   private latest = 0;
   private disposed = false;
 
   constructor(
     private readonly dataset: Dataset,
-    private readonly manifest: Manifest,
+    readonly manifest: Manifest,
     private readonly renderer: RendererPort,
     private readonly picker: PickerPort | null = null,
     private tokens: Tokens = DEFAULT_TOKENS,
@@ -133,12 +150,21 @@ export class ProjectionSession {
     this.groups = groupNames(manifest);
     this.filterable = filterColumns(manifest);
     const reader = new ColumnReader(dataset, manifest);
+    this.reader = reader;
+    const display = manifest.defaults?.display;
+    this.look = {
+      border: signal(display?.projection_draw_border ?? display?.draw_border ?? false),
+      labels: signal(display?.projection_group_labels ?? display?.group_labels ?? false),
+      square: signal(display?.projection_keep_square ?? display?.keep_square ?? false),
+    };
     this.table = new SelectionTable({ dataset, manifest, reader, selection: () => this.effective.value, exported: (e) => (this.lastExport.value = e) });
     this.card = new CellCard({
       dataset,
       manifest,
       reader,
       colorColumn: () => this.colorColumn(),
+      titleLead: "Cell: ",
+      summary: (row) => this.hoverRows(row),
       position: (row) => {
         const sp = this.space();
         if (sp === undefined) return null;
@@ -156,6 +182,53 @@ export class ProjectionSession {
     };
     this.rank = randomRank(manifest.n_cells, dataset.fingerprint);
     this.pointSize = computed(() => this.base.pointSize * this.state.value.appearance.pointSize);
+  }
+
+  /** What the card of a cell tells: the colour column and the other grouping columns, six at most (the old Viewer's hover card). */
+  private async hoverRows(row: number): Promise<Array<[string, string]>> {
+    const first = this.colorColumn();
+    const names = [...(first === null ? [] : [first]), ...this.groups.filter((g) => g !== first)].slice(0, HOVER_MAX_GROUPS);
+    const values = await Promise.all(names.map((name) => this.reader.value(name, row)));
+    return names.map((name, i): [string, string] => [name, values[i] as string]);
+  }
+
+  /** Changes how the picture looks: a ring around the points, the labels of the groups, a square picture. */
+  setLook(patch: Partial<{ border: boolean; labels: boolean; square: boolean }>): void {
+    if (patch.border !== undefined) this.look.border.value = patch.border;
+    if (patch.labels !== undefined) this.look.labels.value = patch.labels;
+    if (patch.square !== undefined) this.look.square.value = patch.square;
+    if (patch.border !== undefined) this.push();
+  }
+
+  /** The labels of the groups of the colour column: the middle of the cells that are drawn, in pixels of the panel; none for a 3D view. */
+  labelPlaces(): LabelPlace[] {
+    const view = this.view();
+    const space = this.space();
+    const name = this.colorColumn();
+    const group = name === null ? undefined : this.groupData.get(name);
+    if (view === null || view.camera.kind !== "2d" || space === undefined || group === undefined || name === null || this.drawnNow === null) return [];
+    const s = this.state.value;
+    const key = [space.id, name, this.shown.value, JSON.stringify(s.hidden[name] ?? []), JSON.stringify(s.filters), s.appearance.pct].join("|");
+    if (this.anchors === null || this.anchors.key !== key) this.anchors = { key, list: groupAnchors(space.xy, group.column.codes, group.levels.length, this.drawnNow, space.bounds) };
+    const camera = view.camera;
+    return this.anchors.list.map((a) => {
+      const [x, y] = dataToPanel(camera, space.bounds, view.size, false, a.x, a.y);
+      return { label: group.levels[a.level] as string, x, y };
+    });
+  }
+
+  /** Takes over what the split panels showed when the split is taken away: the colour, the appearance, the hidden levels, the filters and the selection. */
+  async adopt(back: { column: string | null; state: ViewState }): Promise<void> {
+    if (back.column !== null && back.column !== this.colorColumn()) await this.setColumn(back.column);
+    const s = back.state;
+    this.state.value = { ...this.state.value, appearance: s.appearance, hidden: s.hidden, selection: s.selection, filters: [] };
+    for (const f of s.filters) await this.keep(f);
+    this.push();
+  }
+
+  /** The cells that are drawn (one byte each, 1 drawn), from the last picture; `null` before the first. */
+  drawn(): Uint8Array | null {
+    return this.drawnNow;
   }
 
   /** The loaded data of the colour column, if it is loaded. */
@@ -278,7 +351,7 @@ export class ProjectionSession {
     if (this.status.value === "ready") this.push();
   }
 
-  private colorColumn(): string | null {
+  colorColumn(): string | null {
     const by = this.state.value.panels[0]?.colorBy;
     return by !== undefined && by.kind === "meta" ? by.column : null;
   }
@@ -658,11 +731,13 @@ export class ProjectionSession {
       opacity: s.appearance.opacity,
       share: s.appearance.pct / 100,
       ...(space.trajectory?.overlay != null ? { overlay: space.trajectory.overlay } : {}),
+      border: this.look.border.value,
     });
     this.renderer.invalidate(PANEL_ID);
     // what the legend and the status line say counts the cells that are drawn
     const shown = s.appearance.pct === 100 ? mask : onlyOnSpace(computeMask(n, this.activeHidden(s), s.filters, s.appearance, columns, this.rank), space);
     this.shown.value = countShown(shown);
+    this.drawnNow = shown;
     // points not drawn are not picked either
     if (this.picker !== null) {
       const skip = new Uint8Array(n);

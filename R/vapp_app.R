@@ -13,7 +13,8 @@ vapp_ui <- function(config, service) {
     upload_ui = isTRUE(config$upload_ui),
     welcome = config$welcome,
     logo = vapp_shell_logo(),
-    datasets = service$page_entries()
+    datasets = service$page_entries(),
+    idle_seconds = vapp_idle_seconds()
   )
   function(req) {
     htmltools::tagList(
@@ -100,6 +101,7 @@ vapp_server <- function(
       session_prefix
     )
     vapp_stat_pages_session(input, registry, config)
+    vapp_idle_session(input, session)
     if (service$login) {
       access <- vapp_login_server(config, input, session, limiter, grants)
       # the data are shown only to a user who has signed in and whose session

@@ -45,6 +45,7 @@ uniform vec4 uBase;
 uniform float uDim;
 
 out vec4 vColor;
+out float vPx;
 
 #if defined(SIZED)
 #define POINT_SIZE min(uSize * aSize, uMaxPoint)
@@ -89,6 +90,7 @@ void main() {
 #endif
   gl_PointSize = POINT_SIZE;
 #endif
+  vPx = gl_PointSize;
   gl_Position = hidden ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(p.xy, 0.0, 1.0);
 }
 `;
@@ -96,7 +98,10 @@ void main() {
 const FRAGMENT = `#version 300 es
 precision highp float;
 in vec4 vColor;
+in float vPx;
 uniform float uOpacity;
+// the width of the grey ring around a point in pixels; 0 draws none
+uniform float uBorder;
 // the colour of a ring round each point (alpha 0: none) and its width as a share of the radius
 uniform vec4 uRim;
 uniform float uRimFrac;
@@ -107,6 +112,10 @@ void main() {
   if (r > 1.0) discard;
   float a = vColor.a * uOpacity * (1.0 - smoothstep(0.85, 1.0, r));
   vec3 rgb = vColor.rgb;
+  if (uBorder > 0.0) {
+    float inner = 1.0 - 2.0 * uBorder / max(vPx, 1.0);
+    rgb = mix(rgb, vec3(0.353), 0.42 * smoothstep(inner - 0.05, inner, r));
+  }
   if (uRim.a > 0.0) {
     float t = smoothstep(1.0 - uRimFrac - 0.1, 1.0 - uRimFrac, r);
     rgb = mix(rgb, uRim.rgb, t * uRim.a);
