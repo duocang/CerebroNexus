@@ -875,7 +875,7 @@
   - 产物：`R/img_zarr_*.R`：NGFF 0.1 至 0.5、Zarr v2 与 v3；编码 Blosc（lz4、zstd、zlib，无重排与字节重排）、zstd、zlib、gzip，v3 的 bytes、zstd、gzip、blosc、crc32c；块在 R 里解码成原始样本（f64 转 f32）；`multiscales` 与坐标变换；不新增 Imports，需要新增 Suggests 时在任务里列出由所有者看
   - 验收：每种编码一个夹具，解码后的样本与用 Python（zarr）读出的逐个值相同；缺失的块按填充值；v2 与 v3 各一个多尺度存储；格式不认识时报错并列出支持的编码
 
-- [ ] **VIV-05 写入器：`tiled` 图片**（L）
+- [x] **VIV-05 写入器：`tiled` 图片**（L） `eb7f58c26` — 单 TIFF、文件夹、多文件、Zarr、QPTIFF、rgb 的写入器，流式拷贝与 MD5，`link`，通道窗口；MD5 是拷完再读一遍不是单遍；LZW 解码慢（512×512 u16 噪声瓦片 3.7 秒）；伴随文件多文件集、与 Python zarr/tifffile 对照未测；DESCRIPTION Suggests 加了 `tiff`（待所有者确认）
   - 规格：第 4.8.1、5.1 节；P-B18
   - 依赖：VIV-01、VIV-02、VIV-03、VIV-04、F-11、F-12
   - 产物：`w$add_section(images = )` 接受 TIFF 类、Zarr 目录、文件夹、`url`、`link`；原文件**流式**拷入 `spatial/<sid>/img/<iid>/src/`（固定大小的缓冲，一遍读一遍写，MD5 在拷贝时顺带算，不把整个文件读进内存）；`link = TRUE` 时不拷，清单记 `source.link`，`validateCerebro()` 新增类别 `link`；`channels` 初值（最粗层按非零像素的 0.05% 至 99.95% 分位）；`levels`、`index`、`region`、`affine`；`build.json` 记录每张图的字节数和拷贝耗时；`R/cnx_writer_*.R` 对应的新文件
@@ -917,7 +917,7 @@
   - 产物：B-13i（图片列表）里"添加和替换"对 TIFF 的部分：选单个本机 TIFF、显示描述（通道名、Z/T 个数、像素大小）、预览画真实瓦片（Z/T 可切换，通道按文件里的颜色显示，开关通道只影响预览）；不新开渲染代码，用 Viewer 的模块。**不做**：通道改名、颜色、对比度预设的存盘，配准输入，区域归属，朝向预设，其余格式和远程的添加界面（backlog B7）
   - 验收：同一个 TIFF 在 Builder 预览和最终 Viewer 里的显示逐像素一致（固定视口截图比对，用 B-13h 的 `pixelcompare.mjs`）；预览里切 Z/T 不发配方改动；配方里只有路径等参数；B7 里的每一项在界面上没有入口，也没有半成品控件
 
-- [ ] **VIV-11 瓦片服务（R）**（L）
+- [ ] **VIV-11 瓦片服务（R）**（L） — 已合并 `eb7f58c26`，未勾选：验收"统计页不慢于空闲时 +10%"没有证明（满载瓦片流约 92 块/秒时页面延迟中位数慢 19%，远程慢 2%，机器有负载只作参考，正式测在 VIV-25）；远程 OME-Zarr 没做；公开的 `launchCerebro()` 未加 `remote_image_hosts`/`linked_image_dirs`（`vapp_launch()` 已有，等 REL-05）；`DESCRIPTION` Suggests 加了 `curl`（待所有者确认）；预读改成会话开始时读初始数据集（Viewer 不告诉 R 选了哪个数据集，规格 7.1）
   - 规格：第 7.2 节第 4 项、第 9.1 节、第 6.13 节；决定 27、28
   - 依赖：V-02、VIV-02、VIV-04、VIV-05
   - 参考：旧 `R/spatial_image_payload.R`（瓦片打包）、`df08b4cf1`、`67ee30622`、`358b83e61`
@@ -925,7 +925,7 @@
   - 验收：同一瓦片两端（R 与 TypeScript）解析一致；登录模式下前缀带令牌、会话结束后 404；请求里带路径或 `..` 一律拒绝；远程服务器没有 `Accept-Ranges` 时报明确的错误；一个会话连续取瓦片时另一个会话的统计页响应不慢于空闲时的 +10%（初测，正式测在 VIV-25）
   - 备注（2026-12-13，rebuild/viv-writer-tiles）：已做完：`R/vapp_tile_service.R`、`R/vapp_tile_image.R`（路由挂在 `app$httpHandler` 外层；本机按 `index`、Zarr 在 R 里解码、远程由 3 个 mirai 守护进程取；400/403/404/409/502；前缀表由数据服务维护，登录会话结束后 404）、`R/img_remote_*.R`、`config.json` 的 `remote_image_hosts`/`linked_image_dirs`（`vapp_launch()` 也收；公开的 `launchCerebro()` 仍是旧函数，参数随 REL-05 改名后加）、写入器 `url` 分支（主机来自 `options(cerebro.remote_image_hosts)`，引擎 VIV-06 从配方 `output.remote_image_hosts` 设进来）、协议样本 `tests/protocol-samples/tile/` 与 R、TypeScript 两端测试、测试夹具（范围服务器）。度量与决定见 `measure-viv11.md`。**+10% 没有证明**：满载本机瓦片流（约 92 块/秒）时页面中位数慢 19%（一次），远程 2%，但机器有负载、空闲数本身波动 1.5 倍，正式测在 VIV-25。没做：远程 OME-Zarr；远程多文件 OME-TIFF 与多文件通道的远程取没有测试；真实登录（shinymanager）流程下的会话结束 404 没测（用假会话测了前缀表）；DESCRIPTION 的 Suggests 加了 `curl`。
 
-- [ ] **VIV-12 `store`：瓦片解码与解码器**（L）
+- [x] **VIV-12 `store`：瓦片解码与解码器**（L） `eb7f58c26` — 无压缩、Deflate、LZW、PackBits、J2K 与 R 参考像素完全一致，JPEG 容差内（最大差 ≤8）；J2K 在现有 store 池里；多分量 J2K、安静机器上的数字未做
   - 规格：第 8.2、8.5 节；P-C16
   - 依赖：W-02、W-03、VIV-11
   - 参考：旧 `inst/viewer/www/ome_tiff.js`、`inst/viewer/www/j2k/`（OpenJPEG 的 WebAssembly，BSD 2 条款）
