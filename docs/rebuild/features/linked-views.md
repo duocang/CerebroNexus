@@ -3,6 +3,7 @@
 - 范围：旧 `inst/viewer/coordinated_views/`（`UI.R`、`server.R`、`config.R`、`bundle.R`）、`www/cell_views.js` 里 Linked 工作区的部分、`www/coordviews-config.js`。散点页共用能力（图例、选区、拆分、过滤、悬停、工具栏、PNG 等）见 `projection.md`（`PRJ-1xx`），Linked views 同样具备，除非本文另有说明；本文只列这一页特有的能力。
 - 写法与列含义同 `projection.md`。Linked views 的核心：**同一批细胞在多个"透镜"里各画一次**，选区以细胞为键，在任一面板选，所有面板高亮同一批细胞。
 - 透镜（panel 的种类）：已选的投影（每个投影一个面板）、已选的空间 section（每个一个面板）、Trekker、克隆（Clonal）。
+- 大显微图和多通道在本页 section 面板里的行为（底图多选里的瓦片图、每个面板各自的通道设置、轮廓）属于旧分支 8.7.0、8.8.0 的能力，见 `images-viv.md` 的 J 组（VIV-901 至 908），扩展 LNK-071。
 - 编号：`LNK-0xx`。Trekker、免疫克隆在本页里的专属行为只列到"在这一页里能做什么"，两类数据的详细能力在 S-04 的 `trekker.md`、`immune.md`（由 S-04 负责）。
 
 ---
