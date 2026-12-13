@@ -231,6 +231,13 @@ test_that("the schema holds no password and nothing read from a source", {
   }
   all_keys <- unique(keys(eng_recipe_schema()))
   expect_gt(length(all_keys), 80L)
+  # `key$` is there to keep access keys and API keys out of the recipe.
+  # `receptor_key` is not one: it says whether a TCR receptor is told apart by
+  # its CDR3 alone or by V gene plus CDR3 (enum "cdr3" | "v_gene+cdr3"). It is
+  # the same name as the `add_hla()` argument and the manifest's `hla` entry, so
+  # renaming it in the recipe alone would split one concept over two names. Only
+  # this exact key is exempt; any other key ending in "key" still fails.
+  all_keys <- setdiff(all_keys, "receptor_key")
   forbidden <- "pass|secret|token|credential|key$|n_cells|n_genes|cell_names|barcode|levels|n_features"
   expect_identical(
     grep(forbidden, all_keys, value = TRUE, ignore.case = TRUE),
