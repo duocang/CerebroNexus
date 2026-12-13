@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { startApp, startBrowser } from "../projection/harness.mjs";
-import { openStats, ready } from "./helpers.mjs";
+import { csvRows, openStats, readZip, ready } from "./helpers.mjs";
 
 const SHOTS = process.env.CNX_E2E_SHOTS ?? "C:/Users/wangx/Projects/catch/rebuild/st2";
 const P = "hla_tcr_motifs";
@@ -115,6 +115,48 @@ describe("the HLA & TCR motifs page", () => {
     assert.equal(s.controls.source_type, undefined);
     assert.deepEqual(s.downloads, ["Download normalized CSV"]);
     await page.screenshot({ path: `${SHOTS}/hla-data-qc.png` });
+    await page.close();
+  });
+
+  test("HLA-019: the analysis package is a zip of the tables of the network, the typing, the overlap and a manifest", async () => {
+    const page = await openStats(browser, app, P);
+    const s = await ready(page, (x) => x.controls.feature?.choices?.length === 2 && x.tables.summary !== undefined);
+    assert.ok(s.downloads.includes("Download analysis (tables + manifest)"));
+    assert.equal(String(s.controls.pkg_min.value), "2");
+    const get = async () => {
+      const [download] = await Promise.all([page.waitForEvent("download"), page.locator(`[id="${P}-package"]`).click()]);
+      const file = path.join(process.env.CNX_E2E_TMP ?? ".", "hla-package.zip");
+      await download.saveAs(file);
+      return { name: download.suggestedFilename(), files: readZip(file) };
+    };
+    const first = await get();
+    assert.match(first.name, /^hla_tcr_motifs_TRB_\d{4}-\d{2}-\d{2}\.zip$/);
+    assert.deepEqual(Object.keys(first.files).sort(), ["allele_overlap.csv", "edges.csv", "hla_typing.csv", "manifest.csv", "motifs.csv", "nodes.csv"]);
+    // the tiny TRB network: 5 nodes of 2 motifs, 3 edges, the typing of 2 samples
+    assert.equal(csvRows(first.files["nodes.csv"]).length - 1, 5);
+    assert.equal(csvRows(first.files["edges.csv"]).length - 1, 3);
+    assert.equal(csvRows(first.files["motifs.csv"]).length - 1, 2);
+    const manifest = Object.fromEntries(csvRows(first.files["manifest.csv"]).slice(1));
+    assert.equal(manifest.chain, "TRB");
+    assert.equal(manifest.n_nodes, "5");
+    assert.equal(manifest.minimum_motif_nodes, "2");
+    assert.equal(manifest.hla_input_channel, "stored");
+    assert.match(manifest.interpretation_warning, /FABRICATED FIXTURE/);
+    assert.match(manifest.allele_overlap, /not written|written for/);
+    // a larger smallest size leaves fewer nodes in the file; the controls of the package are not those of the picture
+    await page.locator(`[id="${P}-pkg_min"]`).fill("3");
+    await page.locator(`[id="${P}-pkg_min"]`).blur();
+    await ready(page, (x) => String(x.controls.pkg_min?.value) === "3");
+    const second = await get();
+    assert.equal(csvRows(second.files["nodes.csv"]).length - 1, 3);
+    assert.equal(Object.fromEntries(csvRows(second.files["manifest.csv"]).slice(1)).minimum_motif_nodes, "3");
+    // the other chain: its own network (one node, no edge) and the size it brings
+    await pick(page, "chain", "TRA");
+    await ready(page, (x) => x.controls.chain?.value === "TRA");
+    const tra = await get();
+    assert.match(tra.name, /^hla_tcr_motifs_TRA_/);
+    assert.equal(csvRows(tra.files["edges.csv"]).length - 1, 0);
+    assert.deepEqual(page.problems, []);
     await page.close();
   });
 

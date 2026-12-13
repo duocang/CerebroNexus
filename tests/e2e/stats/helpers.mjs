@@ -3,6 +3,7 @@
 // implementation (tests/reference/stats).
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { inflateRawSync } from "node:zlib";
 import { ROOT } from "../projection/harness.mjs";
 
 /** The folder with the sample data sets as `<name>.cnx`, or null. */
@@ -47,3 +48,62 @@ export async function ready(page, check = () => true, timeout = 60_000) {
 
 /** The requests the page has made, as the probe lists them. */
 export const requests = (page) => page.evaluate(() => window.__cnxProbe.requests());
+
+/** The files of a zip as `{ name: text }`, read from its central directory (stored or deflated entries). */
+export function readZip(file) {
+  const b = readFileSync(file);
+  let end = b.length - 22;
+  while (end >= 0 && b.readUInt32LE(end) !== 0x06054b50) end--;
+  if (end < 0) throw new Error("not a zip: no end of central directory");
+  const n = b.readUInt16LE(end + 10);
+  let at = b.readUInt32LE(end + 16);
+  const out = {};
+  for (let i = 0; i < n; i++) {
+    if (b.readUInt32LE(at) !== 0x02014b50) throw new Error("bad central directory entry");
+    const method = b.readUInt16LE(at + 10);
+    const size = b.readUInt32LE(at + 20);
+    const nameLength = b.readUInt16LE(at + 28);
+    const extra = b.readUInt16LE(at + 30);
+    const comment = b.readUInt16LE(at + 32);
+    const local = b.readUInt32LE(at + 42);
+    const name = b.toString("utf8", at + 46, at + 46 + nameLength);
+    const start = local + 30 + b.readUInt16LE(local + 26) + b.readUInt16LE(local + 28);
+    const data = b.subarray(start, start + size);
+    out[name] = (method === 0 ? data : inflateRawSync(data)).toString("utf8");
+    at += 46 + nameLength + extra + comment;
+  }
+  return out;
+}
+
+/** The rows of a CSV the package writes: quoted fields with doubled quotes, line breaks allowed inside quotes. */
+export function csvRows(text) {
+  const rows = [];
+  let row = [];
+  let field = "";
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else if (c === '"') quoted = false;
+      else field += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ",") {
+      row.push(field);
+      field = "";
+    } else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = "";
+    } else field += c;
+  }
+  if (field !== "" || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
+  return rows;
+}
