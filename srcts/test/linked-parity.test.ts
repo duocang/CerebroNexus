@@ -434,7 +434,7 @@ describe("the neighbourhood of a Trekker nucleus in the session (LNK-C-10)", () 
 });
 
 describe("the saved view with the new panels", () => {
-  it("is read back as it was: clone layout, a panel for each gene, the cards, the Trekker settings and the enlarged gene panel", async () => {
+  it("is read back as it was: clone layout, a panel for each gene, the Trekker settings and the enlarged gene panel", async () => {
     const a = await opened();
     await settle();
     const names = await a.ds.geneNames("000");
@@ -449,7 +449,6 @@ describe("the saved view with the new panels", () => {
     await a.session.setMode("gene", true);
     a.session.setPanelGenes(genes);
     a.session.setPanelScale("distinct");
-    a.session.setTooltips(false);
     a.session.trekker.dissolve.value = 30;
     a.session.trekker.evidence.value = true;
     a.session.trekker.radius.value = 175;
@@ -458,7 +457,6 @@ describe("the saved view with the new panels", () => {
     const text = viewText(viewOf(a.session), true);
     expect(JSON.parse(text).options.spaces).toEqual({
       cloneLayout: "bands",
-      tooltips: false,
       genePanels: { genes, scale: "distinct" },
       enlargedGene: genes[1],
       trekker: { dissolve: 30, evidence: true, radius: 175, pick: null },
@@ -467,7 +465,6 @@ describe("the saved view with the new panels", () => {
     await loadView(b.session, text);
     await settle();
     expect(b.session.cloneLayout.value).toBe("bands");
-    expect(b.session.tooltips.value).toBe(false);
     expect(b.session.genePanels.on.value).toBe(true);
     expect(b.session.genePanels.genes.value).toEqual(genes);
     expect(b.session.genePanels.scale.value).toBe("distinct");
@@ -483,9 +480,9 @@ describe("the saved view with the new panels", () => {
     const doc = JSON.parse(viewText(viewOf(a.session), false));
     delete doc.options.spaces;
     const b = await opened(a.session.fingerprint);
-    b.session.setTooltips(false);
+    b.session.trekker.radius.value = 100;
     await loadView(b.session, JSON.stringify(doc));
-    expect(b.session.tooltips.value).toBe(true);
+    expect(b.session.trekker.radius.value).toBe(250);
     expect(b.session.genePanels.on.value).toBe(false);
     expect(b.session.cloneLayout.value).toBe("stack");
   });

@@ -35,7 +35,7 @@ const INFO: ComponentChildren = (
       a panel for each gene and three-gene co-expression are there too.
     </p>
     <p>
-      <b>Navigating</b> — zoom with each panel&apos;s toolbar buttons, and drag with the hand tool (or shift-drag / middle-drag from any tool) to pan. The toolbar also has reset and PNG download. A 3-D embedding is marked as such in the picker and gains a rotate
+      <b>Navigating</b> — zoom with each panel&apos;s toolbar buttons, and drag with the hand tool (or shift-drag / middle-drag from any tool) to pan. The toolbar also has reset, and the whole canvas can be saved as an image from Share. A 3-D embedding is marked as such in the picker and gains a rotate
       tool: drag to turn it, and nearer cells are drawn larger so the depth reads.
     </p>
     <p class="cnx-info-note">

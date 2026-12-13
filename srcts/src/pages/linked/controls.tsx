@@ -94,11 +94,6 @@ export function LinkedControls({ session }: { session: LinkedSession }): VNode {
       <CloneLayout session={session} />
       {shown > 1 && <Select label="Columns" value={String(session.columns.value)} options={COLUMN_OPTIONS} onChange={(v) => session.setColumns(v === "auto" ? "auto" : Number(v))} />}
       <Switch label="Cross-view highlight" help={CROSS_HELP} checked={session.crossHighlight.value} onChange={(on) => session.setCrossHighlight(on)} />
-      {session.enlarged.value !== null && (
-        <button type="button" data-action="overview" onClick={() => session.enlarge(null)}>
-          Back to overview
-        </button>
-      )}
     </>
   );
 }

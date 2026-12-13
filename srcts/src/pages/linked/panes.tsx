@@ -2,7 +2,8 @@
 // title with the cells it has, the Enlarge / Restore button, the bar of tools that comes up when the pointer is on the panel,
 // and the names of the axes of a clone panel.
 import type { VNode } from "preact";
-import { Icon } from "@cnx/ui";
+import { Icon, PaneBar } from "@cnx/ui";
+import type { PaneTool } from "@cnx/ui";
 import { dataToPanel } from "@cnx/state";
 import type { Arranged } from "./arrange";
 import { DISTINCT_RAMPS } from "./genepanels";
@@ -32,32 +33,23 @@ function CloneAxes({ session, pref, width, height }: { session: LinkedSession; p
   );
 }
 
-function Tool({ icon, label, pressed, onClick }: { icon: "vector-square" | "draw-polygon" | "up-down-left-right" | "cube" | "search-plus" | "search-minus" | "crop-simple" | "home" | "eraser"; label: string; pressed?: boolean; onClick: () => void }): VNode {
-  return (
-    <button type="button" title={label} aria-label={label} aria-pressed={pressed} onClick={onClick}>
-      <Icon name={icon} />
-    </button>
-  );
-}
-
 /** The tools of one panel, in the order of the old Viewer: select, pan, rotate; zoom; the selection; reset. */
-function PaneBar({ session, pref }: { session: LinkedSession; pref: PanelRef }): VNode {
+function Tools({ session, pref }: { session: LinkedSession; pref: PanelRef }): VNode {
   const flat = session.cameraOf(pref)?.kind === "2d";
   const tool = session.tool.value;
   const selected = session.state.value.selection !== null;
-  return (
-    <div class="cnx-lk-panebar" role="toolbar" aria-label={`${session.titleOf(pref)} tools`}>
-      {flat && <Tool icon="vector-square" label="Box select" pressed={tool === "box"} onClick={() => (session.tool.value = "box")} />}
-      {flat && <Tool icon="draw-polygon" label="Lasso select" pressed={tool === "lasso"} onClick={() => (session.tool.value = "lasso")} />}
-      <Tool icon="up-down-left-right" label="Pan · or shift-drag" pressed={flat ? tool === "pan" : false} onClick={() => (session.tool.value = "pan")} />
-      {!flat && <Tool icon="cube" label="Rotate · 3-D embedding" pressed onClick={() => (session.tool.value = "rotate")} />}
-      <Tool icon="search-plus" label="Zoom in" onClick={() => session.zoom(pref, 1.5)} />
-      <Tool icon="search-minus" label="Zoom out" onClick={() => session.zoom(pref, 1 / 1.5)} />
-      {selected && <Tool icon="crop-simple" label="Zoom this panel to the selection" onClick={() => session.focusSelection()} />}
-      <Tool icon="home" label="Reset view" onClick={() => session.resetView(pref)} />
-      {selected && <Tool icon="eraser" label="Clear selection" onClick={() => session.clearSelection()} />}
-    </div>
-  );
+  const tools: PaneTool[] = [
+    { icon: "vector-square", label: "Box select", pressed: tool === "box", hidden: !flat, onClick: () => (session.tool.value = "box") },
+    { icon: "draw-polygon", label: "Lasso select", pressed: tool === "lasso", hidden: !flat, onClick: () => (session.tool.value = "lasso") },
+    { icon: "up-down-left-right", label: "Pan · or shift-drag", pressed: flat ? tool === "pan" : false, onClick: () => (session.tool.value = "pan") },
+    { icon: "cube", label: "Rotate · 3-D embedding", pressed: true, hidden: flat, onClick: () => (session.tool.value = "rotate") },
+    { icon: "search-plus", label: "Zoom in", onClick: () => session.zoom(pref, 1.5) },
+    { icon: "search-minus", label: "Zoom out", onClick: () => session.zoom(pref, 1 / 1.5) },
+    { icon: "crop-simple", label: "Zoom this panel to the selection", hidden: !selected, onClick: () => session.focusSelection() },
+    { icon: "home", label: "Reset view", onClick: () => session.resetView(pref) },
+    { icon: "eraser", label: "Clear selection", hidden: !selected, onClick: () => session.clearSelection() },
+  ];
+  return <PaneBar tools={tools} label={`${session.titleOf(pref)} tools`} />;
 }
 
 /** The heads and the tools of the panels that are in view. */
@@ -86,7 +78,7 @@ export function Panes({ session, layout, refs }: { session: LinkedSession; layou
                 </button>
               )}
             </div>
-            {!b.thumb && <PaneBar session={session} pref={pref} />}
+            {!b.thumb && <Tools session={session} pref={pref} />}
             {!b.thumb && <CloneAxes session={session} pref={pref} width={width} height={height} />}
           </div>
         );

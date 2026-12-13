@@ -11,8 +11,9 @@ import type { Picker } from "@cnx/interact";
 import { createStore } from "@cnx/store";
 import type { Store } from "@cnx/store";
 import { LinkedControls, LinkedGenes, withChoice } from "../src/pages/linked/controls";
+import { Legend } from "@cnx/ui";
 import { LinkedHeader, subtitleOf, WAITING_LINE } from "../src/pages/linked/header";
-import { endText, LEGEND_LONG, LinkedColourBar, LinkedLegend } from "../src/pages/linked/legendbar";
+import { endText, LinkedColourBar } from "../src/pages/linked/legendbar";
 import { Panes } from "../src/pages/linked/panes";
 import { CohortStrip, Readout } from "../src/pages/linked/readout";
 import { LinkedSession } from "../src/pages/linked/session";
@@ -186,16 +187,6 @@ describe("the controls (LV-03 to LV-13)", () => {
     expect(session.crossHighlight.value).toBe(false);
   });
 
-  it("shows Back to overview once a panel is enlarged, and goes back", async () => {
-    const session = await opened();
-    const el = mount(<LinkedControls session={session} />);
-    expect(el.querySelector('[data-action="overview"]')).toBeNull();
-    act(() => session.enlarge({ kind: "section", id: "000" }));
-    redo(<LinkedControls session={session} />);
-    click(one(el, '[data-action="overview"]'));
-    expect(session.enlarged.value).toBeNull();
-  });
-
   it("asks for the genes of the panels, and how they are coloured, in the mode of a panel for each gene", async () => {
     const session = await opened();
     await act(async () => {
@@ -227,9 +218,9 @@ describe("the head and the tools of each panel (C-15, C-16, LV-12)", () => {
     const session = await opened();
     const mounted = () => <Panes session={session} layout={session.arranged()} refs={session.shownPanels()} />;
     const el = mount(mounted());
-    const labels = (): string[] => all(one(el, ".cnx-lk-panebar"), "button").map((b) => b.getAttribute("aria-label") ?? "");
+    const labels = (): string[] => all(one(el, ".cnx-panebar"), "button").map((b) => b.getAttribute("aria-label") ?? "");
     expect(labels()).toEqual(["Box select", "Lasso select", "Pan · or shift-drag", "Zoom in", "Zoom out", "Reset view"]);
-    click(one(el, '.cnx-lk-panebar [aria-label="Box select"]'));
+    click(one(el, '.cnx-panebar [aria-label="Box select"]'));
     expect(session.tool.value).toBe("box");
     const p = session.panelAt(10, 10);
     await act(async () => {
@@ -237,7 +228,7 @@ describe("the head and the tools of each panel (C-15, C-16, LV-12)", () => {
     });
     redo(mounted());
     expect(labels()).toEqual(["Box select", "Lasso select", "Pan · or shift-drag", "Zoom in", "Zoom out", "Zoom this panel to the selection", "Reset view", "Clear selection"]);
-    click(one(el, '.cnx-lk-panebar [aria-label="Clear selection"]'));
+    click(one(el, '.cnx-panebar [aria-label="Clear selection"]'));
     expect(session.state.value.selection).toBeNull();
   });
 
@@ -245,7 +236,7 @@ describe("the head and the tools of each panel (C-15, C-16, LV-12)", () => {
     const session = await opened();
     const el = mount(<Panes session={session} layout={session.arranged()} refs={session.shownPanels()} />);
     const before = JSON.stringify(session.state.value.panels[1]?.camera);
-    click(all(el, '.cnx-lk-panebar [aria-label="Zoom in"]')[0] as Element);
+    click(all(el, '.cnx-panebar [aria-label="Zoom in"]')[0] as Element);
     expect(JSON.stringify(session.state.value.panels[1]?.camera)).toBe(before);
     expect(session.report().panels()[0]?.camera).not.toEqual(session.report().panels()[1]?.camera);
   });
@@ -270,25 +261,14 @@ describe("the head and the tools of each panel (C-15, C-16, LV-12)", () => {
 });
 
 describe("the legend and the colour bar (C-09 to C-11, C-13, C-14)", () => {
-  it("writes the legend as chips headed by the column with a colon, and the counts in brackets", async () => {
+  it("is the one row of chips of the old Viewer, headed by the column with a colon, the counts in brackets", async () => {
     const session = await opened();
-    const el = mount(<LinkedLegend session={session} />);
-    const title = one(el, ".cnx-lk-legend-title").textContent ?? "";
-    expect(title.endsWith(":")).toBe(true);
-    const first = one(el, "li button");
-    expect(first.textContent).toMatch(/\(\d+\)$/);
-    expect(el.querySelector(".cnx-lk-legend-more")).toBeNull();
-  });
-
-  it("folds a legend of more than 24 levels, with a button that says how many", async () => {
-    const session = await opened();
-    session.legend.value = Array.from({ length: LEGEND_LONG + 6 }, (_, i) => ({ label: `L${i}`, color: "#aaaaaa", count: i + 1, hidden: false }));
-    const el = mount(<LinkedLegend session={session} />);
-    expect(one(el, ".cnx-lk-legend").getAttribute("data-folded")).toBe("true");
-    click(one(el, ".cnx-lk-legend-more"));
-    expect(one(el, ".cnx-lk-legend-more").textContent).toBe("Show less");
-    click(one(el, ".cnx-lk-legend-more"));
-    expect(one(el, ".cnx-lk-legend-more").textContent).toBe(`Show all ${LEGEND_LONG + 6}`);
+    const column = session.state.value.panels[0]?.colorBy.kind === "meta" ? (session.state.value.panels[0].colorBy as { column: string }).column : "";
+    const el = mount(<Legend title={column} items={session.legend.value} onToggle={(i) => session.toggleLevel(i)} onIsolate={(i) => session.isolateLevel(i)} />);
+    expect(one(el, "h4").textContent).toBe(`${column}:`);
+    expect(one(el, "li button").textContent).toMatch(/\(\d+\)$/);
+    click(one(el, "li button"));
+    expect(session.state.value.hidden[column]).toEqual([0]);
   });
 
   it("writes the ends of the colour bar with one decimal, and the cut ends with ≤ and ≥ without a space", async () => {
@@ -329,14 +309,18 @@ describe("the strip of the selection and the readout (LV-15, LV-17, C-17)", () =
     const el = mount(<CohortStrip session={session} />);
     expect(el.textContent).toContain("Linked workspace");
     expect(el.textContent).toContain("Drag in any view to create an active cohort.");
+    expect(el.querySelector('[data-action="overview"]')).toBeNull();
+    act(() => session.enlarge({ kind: "section", id: "000" }));
+    redo(<CohortStrip session={session} />);
+    click(one(el, '[data-action="overview"]'));
+    expect(session.enlarged.value).toBeNull();
     const p = session.panelAt(10, 10);
     await act(async () => {
       await session.box(p?.ref ?? { kind: "projection", id: "000" }, { x0: 0, y0: 0, x1: p?.size.width ?? 0, y1: p?.size.height ?? 0 });
     });
     redo(<CohortStrip session={session} />);
     expect(el.textContent).toContain("Active cohort");
-    expect(el.textContent).toMatch(/Selected 300 \/ 300 cells/);
-    expect(el.textContent).toMatch(/From /);
+    expect(el.textContent).toMatch(/Selected 300 \/ 300 cells in /);
     click(byText(el, "button", "Clear"));
     expect(session.state.value.selection).toBeNull();
   });
@@ -381,7 +365,7 @@ describe("the strip of the selection and the readout (LV-15, LV-17, C-17)", () =
   });
 });
 
-describe("the settings (LV-18, C-20, C-21, LNK-061, LNK-062, LNK-C-06)", () => {
+describe("the settings (LV-18, C-20, C-21, LNK-061, LNK-062)", () => {
   it("uses the old names, and puts the colour range in the Data part when the colour is a number", async () => {
     const session = await opened();
     const el = mount(<LinkedSettings session={session} />);
@@ -394,16 +378,6 @@ describe("the settings (LV-18, C-20, C-21, LNK-061, LNK-062, LNK-C-06)", () => {
     });
     redo(<LinkedSettings session={session} />);
     expect(el.textContent).toContain("Colour range");
-  });
-
-  it("has the switch of the cards, and turning it off shows no card but still marks the cell", async () => {
-    const session = await opened();
-    const el = mount(<LinkedSettings session={session} />);
-    const sw = one<HTMLInputElement>(el, '[data-switch="Cell tooltips"] input');
-    expect(sw.checked).toBe(true);
-    click(sw);
-    expect(session.tooltips.value).toBe(false);
-    expect(session.report().controls().tooltips).toBe(false);
   });
 
   it("has the Trekker settings only with a Trekker panel, and they change what is drawn", async () => {

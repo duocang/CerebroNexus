@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { VNode } from "preact";
 import { saveBlob } from "@cnx/charts";
-import { Dialog, Icon } from "@cnx/ui";
+import { Icon, ShareButton, ShareDialog } from "@cnx/ui";
 import { locationSearch } from "../shell/pages";
 import type { Shell } from "../shell/state";
 import type { LinkedSession } from "./session";
@@ -72,7 +72,10 @@ export function ViewMenu({ session, shell, gate, onPng }: { session: LinkedSessi
   const { waiting, names } = gate;
 
   const save = (): void => {
-    if (waiting !== null) return;
+    if (waiting !== null) {
+      session.viewNote.value = { kind: "info", text: waiting };
+      return;
+    }
     const text = viewText(viewOf(session, names), true);
     const file = `linked-view-${(shell.datasetKey.value ?? "data").replace(/[^\w.-]+/g, "_")}-${stamp(new Date())}.json`;
     saveBlob(new Blob([text], { type: "application/json" }), file);
@@ -109,54 +112,36 @@ export function ViewMenu({ session, shell, gate, onPng }: { session: LinkedSessi
     }
   };
 
-  const wait = waiting ?? undefined;
+  const note = session.viewNote.value;
   return (
     <>
-      <button type="button" class="cnx-share-button" data-action="share" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <ShareButton disabled={waiting !== null} onClick={() => setOpen(true)} />
+      <ShareDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        {...(onPng === undefined ? {} : { onPng: () => void onPng() })}
+        onDownloadJson={save}
+        onOpenJson={() => input.current?.click()}
+        status={note?.text ?? waiting ?? ""}
+      />
+      <button type="button" class="cnx-copy-link" data-action="share-link" disabled={waiting !== null} title={waiting ?? "Make a link that opens this view"} onClick={() => void share()}>
         <Icon name="share-alt" />
-        Share
+        Copy link
       </button>
-      <Dialog open={open} title="Share view" onClose={() => setOpen(false)}>
-        <div class="cnx-share" role="group" aria-label="View">
-          <p class="cnx-share-kicker">View configuration</p>
-          <p>Download this display state and its selected cell barcodes as JSON, then open it in another compatible CerebroNexus session. Source data stays on this device.</p>
-          <h3>Image</h3>
-          <p>Download the current view as an image.</p>
-          <button type="button" data-action="save-png" disabled={waiting !== null} title={wait ?? "Download the current view as a PNG"} onClick={() => void onPng?.()}>
-            <Icon name="download" />
-            Download PNG
-          </button>
-          <h3>View JSON</h3>
-          <p>Download or open a validated view configuration.</p>
-          <div class="cnx-view-menu">
-            <button type="button" data-action="save-view" disabled={waiting !== null} title={wait ?? "Save the view as a file"} onClick={save}>
-              <Icon name="download" />
-              Download JSON
-            </button>
-            <button type="button" data-action="load-view" onClick={() => input.current?.click()}>
-              Open JSON
-            </button>
-            <button type="button" data-action="share-link" disabled={waiting !== null} title={wait ?? "Make a link that opens this view"} onClick={() => void share()}>
-              <Icon name="share-alt" />
-              Copy link
-            </button>
-          </div>
-          <input
-            ref={input}
-            type="file"
-            accept="application/json,.json"
-            aria-label="View file"
-            hidden
-            onChange={(e) => {
-              const el = e.currentTarget as HTMLInputElement;
-              const file = el.files?.[0];
-              if (file !== undefined) void load(file);
-              el.value = "";
-            }}
-          />
-          {link !== null && <input type="text" class="cnx-link-box" readOnly aria-label="Link to this view" value={link} onFocus={(e) => (e.currentTarget as HTMLInputElement).select()} />}
-        </div>
-      </Dialog>
+      <input
+        ref={input}
+        type="file"
+        accept="application/json,.json"
+        aria-label="View file"
+        hidden
+        onChange={(e) => {
+          const el = e.currentTarget as HTMLInputElement;
+          const file = el.files?.[0];
+          if (file !== undefined) void load(file);
+          el.value = "";
+        }}
+      />
+      {link !== null && <input type="text" class="cnx-link-box cnx-link-float" readOnly aria-label="Link to this view" value={link} onFocus={(e) => (e.currentTarget as HTMLInputElement).select()} />}
     </>
   );
 }

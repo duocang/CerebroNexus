@@ -6,6 +6,7 @@ import { rampColor } from "@cnx/render";
 import type { Coloring } from "@cnx/render";
 import { countSelected, panelToData, selectedRows, sphereOf } from "@cnx/state";
 import { RAMP } from "../spatial/genes";
+import { capNote } from "./names";
 import { coveredBy } from "./summary";
 import { panelKey, spaceKey } from "./space";
 import type { LinkedSpace } from "./space";
@@ -208,7 +209,7 @@ export function linkedReport(me: LinkedSession): PageReport {
       pct: s().appearance.pct,
       showAll: me.showAll.value,
       source: me.source.value,
-      notice: me.notice.value,
+      notice: [me.notice.value, capNote(me)].filter((t) => t !== null).join(" ") || null,
       viewNote: me.viewNote.value,
       /** Where each panel is on the canvas, in pixels, and whether it is a small one of the strip. */
       rects: me.arranged().boxes.map((b) => ({ x: b.rect.x, y: b.rect.y, width: b.rect.width, height: b.rect.height, thumb: b.thumb, visible: b.visible })),

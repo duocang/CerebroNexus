@@ -1,53 +1,44 @@
 // What the page says of the selection (LV-15, LV-17, C-17): the line that tells how to make one, the active cohort, the
 // clonotypes it holds most of, and the neighbourhood of a Trekker nucleus.
 import type { VNode } from "preact";
-import { Icon } from "@cnx/ui";
+import { Icon, SelectionStatus } from "@cnx/ui";
 import type { LinkedSession } from "./session";
 
 const thousands = (n: number): string => n.toLocaleString("en-US");
 
-/** "Linked workspace" before a selection is made, "Active cohort" after (LV-15). */
+/** The guide of the workspace, and the line of the active cohort (LV-15, C-17). */
 export function CohortStrip({ session }: { session: LinkedSession }): VNode {
   const selection = session.state.value.selection;
-  if (selection === null) {
-    return (
+  const top = session.composition.value[0];
+  return (
+    <>
       <div class="cnx-lk-strip" data-strip="guide">
-        <Icon name="arrow-pointer" />
+        <Icon name="share-alt" />
         <b>Linked workspace</b>
         <span>Drag in any view to create an active cohort. Use Enlarge to make one view bigger while the others stay linked.</span>
         {session.enlarged.value !== null && (
-          <button type="button" onClick={() => session.enlarge(null)}>
+          <button type="button" data-action="overview" onClick={() => session.enlarge(null)}>
             Back to overview
           </button>
         )}
       </div>
-    );
-  }
-  const top = session.composition.value[0];
-  return (
-    <div class="cnx-lk-strip cnx-selection-bar" data-strip="cohort">
-      <b>Active cohort</b>
-      <span>
-        Selected <b>{thousands(session.selected.value)}</b> / {thousands(session.shown.value)} cells
-      </span>
-      {top !== undefined && (
-        <span>
-          {top.label} · {Math.round(top.percent)}%
-        </span>
-      )}
-      {session.source.value !== null && <span>From {session.source.value}</span>}
-      <button type="button" aria-pressed={session.focused.value} onClick={() => session.focusSelection()}>
-        <Icon name="crop-simple" />
-        Focus
-      </button>
-      <button type="button" aria-pressed={session.table.open.value} onClick={() => (session.table.open.value ? session.table.hide() : void session.table.show())}>
-        Table
-      </button>
-      <button type="button" onClick={() => session.clearSelection()}>
-        <Icon name="eraser" />
-        Clear
-      </button>
-    </div>
+      <SelectionStatus
+        count={selection === null ? 0 : session.selected.value}
+        total={session.shown.value}
+        {...(session.source.value === null ? {} : { where: session.source.value })}
+        onFocus={() => session.focusSelection()}
+        onClear={() => session.clearSelection()}
+      >
+        {top !== undefined && (
+          <span class="cnx-lk-top">
+            {top.label} · {Math.round(top.percent)}%
+          </span>
+        )}
+        <button type="button" aria-pressed={session.table.open.value} onClick={() => (session.table.open.value ? session.table.hide() : void session.table.show())}>
+          Table
+        </button>
+      </SelectionStatus>
+    </>
   );
 }
 

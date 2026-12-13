@@ -38,7 +38,6 @@ export function LinkedSettings({ session }: { session: LinkedSession }): VNode {
       <Section title="Appearance" info="How the cells are drawn: the size of a point (1 is the size the data set suggests) and how see-through it is. The same in every panel.">
         <Slider label="Point size" min={0.25} max={4} step={0.25} value={a.pointSize} onChange={(v) => session.setAppearance({ pointSize: v })} />
         <Slider label="Point opacity" min={0.1} max={1} step={0.05} value={a.opacity} onChange={(v) => session.setAppearance({ opacity: v })} />
-        <Switch label="Cell tooltips" checked={session.tooltips.value} onChange={(on) => session.setTooltips(on)} help="The card of a cell follows the pointer. Off, the cell is still marked in the other panels, and a click still keeps its card." />
       </Section>
       <Section title="Data" info="How many of the cells are drawn, and how the colour of a number or a gene is spread. The same cells are drawn every time, and the counts follow what is drawn.">
         <Slider label="Show % of cells" min={10} max={100} step={10} value={a.pct} onChange={(v) => session.setAppearance({ pct: v })} />
@@ -54,7 +53,6 @@ export function LinkedSettings({ session }: { session: LinkedSession }): VNode {
           />
         )}
         <Switch label="Show all panels, even without graphics hardware" checked={session.showAll.value} onChange={(on) => session.setShowAll(on)} />
-        <Switch label="Highest expression on top" checked={session.genes.topFirst.value} onChange={(on) => session.genes.setTopFirst(on)} />
       </Section>
       <SpatialMapping session={session} />
       <Alignment session={session} />

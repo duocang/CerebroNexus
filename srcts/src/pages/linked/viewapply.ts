@@ -59,7 +59,6 @@ export function viewOf(me: LinkedSession, names: string[] | null = null): ViewDo
     selectionNames: names,
     spaces: {
       cloneLayout: me.cloneLayout.value,
-      tooltips: me.tooltips.value,
       genePanels: me.genePanels.on.value ? { genes: [...me.genePanels.genes.value], scale: me.genePanels.scale.value } : null,
       enlargedGene: e?.gene ?? null,
       trekker: { dissolve: me.trekker.dissolve.value, evidence: me.trekker.evidence.value, radius: me.trekker.radius.value, pick: me.trekker.pick.value },
@@ -115,7 +114,6 @@ export async function applyView(me: LinkedSession, doc: ViewDocument): Promise<v
   me.showAll.value = o.showAll;
   me.columns.value = o.columns;
   const x = o.spaces;
-  me.tooltips.value = x.tooltips;
   me.trekker.dissolve.value = x.trekker.dissolve;
   me.trekker.evidence.value = x.trekker.evidence;
   me.trekker.radius.value = x.trekker.radius;

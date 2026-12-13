@@ -8,14 +8,15 @@ import type { Picker } from "@cnx/interact";
 import { createRenderer } from "@cnx/render";
 import type { Renderer } from "@cnx/render";
 import type { SpaceRef } from "@cnx/state";
-import { Drawer, readTokens, THEME_EVENT } from "@cnx/ui";
+import { Drawer, Legend, readTokens, THEME_EVENT } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { CellCardView } from "../projection/cardview";
 import { TableView } from "../projection/tableview";
 import "./linked.css";
 import { LinkedControls, LinkedGenes } from "./controls";
 import { LinkedHeader } from "./header";
-import { LinkedColourBar, LinkedLegend } from "./legendbar";
+import { capNote } from "./names";
+import { LinkedColourBar } from "./legendbar";
 import { Panes } from "./panes";
 import { downloadPng } from "./png";
 import { CohortStrip, Readout } from "./readout";
@@ -113,6 +114,12 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
       setSession(null);
     };
   }, [dataset]);
+
+  // the cards and the order of the points are the reader's preferences, which every page follows
+  const tooltips = shell.prefs.tooltips.value;
+  const onTop = shell.prefs.highestOnTop.value;
+  useEffect(() => session?.setTooltips(tooltips), [session, tooltips]);
+  useEffect(() => session?.genes.setTopFirst(onTop), [session, onTop]);
 
   const chosen = shell.palette.value;
   useEffect(() => session?.usePalette(chosen), [session, chosen]);
@@ -238,7 +245,7 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
   const refs = session?.shownPanels() ?? [];
   const rubber = drag?.kind === "box" ? { x: drag.ox + Math.min(drag.points[0] as number, drag.x), y: drag.oy + Math.min(drag.points[1] as number, drag.y), w: Math.abs(drag.x - (drag.points[0] as number)), h: Math.abs(drag.y - (drag.points[1] as number)) } : null;
   const lasso = drag?.kind === "lasso" ? drag.points.map((v, i) => v + (i % 2 === 0 ? drag.ox : drag.oy)).join(",") : null;
-  const cap = session !== null && !session.hasGpu() && !session.showAll.value && session.allPanels().length > refs.length;
+  const cap = session === null ? null : capNote(session);
 
   return (
     <section class="cnx-projection cnx-spatial cnx-linked" data-status={status ?? "loading"}>
@@ -260,9 +267,9 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
           ) : null
         }
       />
-      {cap && (
+      {cap !== null && session !== null && (
         <p class="cnx-lk-cap" role="status">
-          No GPU in this browser: showing {refs.length} {refs.length === 1 ? "panel" : "panels"} at a time.{" "}
+          {cap}{" "}
           <button type="button" class="cnx-link-button" onClick={() => session.setShowAll(true)}>
             Show all (slow)
           </button>
@@ -283,7 +290,9 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
           <CohortStrip session={session} />
         </div>
       )}
-      {session !== null && <LinkedLegend session={session} />}
+      {session !== null && colorBy?.kind === "meta" && session.legend.value.length > 0 && (
+        <Legend title={colorBy.column} items={session.legend.value} onToggle={(i) => session.toggleLevel(i)} onIsolate={(i) => session.isolateLevel(i)} />
+      )}
       {session !== null && <LinkedColourBar session={session} />}
       <div class="cnx-canvas-frame" ref={frame}>
         <canvas ref={canvas} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => session?.leave()} />

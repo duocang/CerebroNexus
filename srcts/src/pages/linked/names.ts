@@ -16,6 +16,12 @@ export function titleOf(me: LinkedSession, ref: PanelRef): string {
   return ref.gene === undefined ? nameOf(me, ref) : `${ref.gene} · ${nameOf(me, ref)}`;
 }
 
+/** What a browser without graphics hardware is told: only some of the panels are drawn, and "Show all" draws the rest. */
+export function capNote(me: LinkedSession): string | null {
+  const shown = me.shownPanels().length;
+  return !me.hasGpu() && !me.showAll.value && me.allPanels().length > shown ? `No GPU in this browser: showing ${shown} ${shown === 1 ? "panel" : "panels"} at a time.` : null;
+}
+
 /** Whether the data set has a space of this kind and id. */
 export function knows(me: LinkedSession, r: SpaceRef): boolean {
   if (r.kind === "projection") return me.projections.some((p) => p.id === r.id);

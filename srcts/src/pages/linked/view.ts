@@ -30,7 +30,6 @@ export const NAMES_LIMIT = 100_000;
 /** What the clone, Trekker and per-gene panels add to a view; a file from before has none of it, and these are what it means then. */
 export interface SpaceOptions {
   cloneLayout: CloneLayout;
-  tooltips: boolean;
   /** The genes that have a panel each, and how the panels are coloured; `null` when they do not. */
   genePanels: { genes: string[]; scale: PanelScale } | null;
   /** The gene of the enlarged panel, when each gene has panels. */
@@ -38,7 +37,7 @@ export interface SpaceOptions {
   trekker: { dissolve: number; evidence: boolean; radius: number; pick: number | null };
 }
 
-export const DEFAULT_SPACES: SpaceOptions = { cloneLayout: "stack", tooltips: true, genePanels: null, enlargedGene: null, trekker: { dissolve: 0, evidence: false, radius: 250, pick: null } };
+export const DEFAULT_SPACES: SpaceOptions = { cloneLayout: "stack", genePanels: null, enlargedGene: null, trekker: { dissolve: 0, evidence: false, radius: 250, pick: null } };
 
 export interface ViewOptions {
   /** Panels per row. */
@@ -190,7 +189,7 @@ function checkShape(state: unknown): void {
 function checkSpaces(x: unknown): SpaceOptions {
   if (x === undefined) return DEFAULT_SPACES;
   const w = "$.options.spaces";
-  const o = obj(x, w, ["cloneLayout", "tooltips", "genePanels", "enlargedGene", "trekker"], ["cloneLayout", "tooltips", "genePanels", "enlargedGene", "trekker"]);
+  const o = obj(x, w, ["cloneLayout", "genePanels", "enlargedGene", "trekker"], ["cloneLayout", "genePanels", "enlargedGene", "trekker"]);
   const layout = o["cloneLayout"] ?? DEFAULT_SPACES.cloneLayout;
   if (!isCloneLayout(layout)) bad(`${w}.cloneLayout`, 'must be "stack" or "bands"');
   let genePanels: SpaceOptions["genePanels"] = null;
@@ -211,7 +210,6 @@ function checkSpaces(x: unknown): SpaceOptions {
   if (pick !== null && (!Number.isInteger(pick) || (pick as number) < 0)) bad(`${w}.trekker.pick`, "must be a cell number or null");
   return {
     cloneLayout: layout,
-    tooltips: o["tooltips"] === undefined ? DEFAULT_SPACES.tooltips : truth(o["tooltips"], `${w}.tooltips`),
     genePanels,
     enlargedGene: eg as string | null,
     trekker: { dissolve: within(t["dissolve"], `${w}.trekker.dissolve`, 0, DISSOLVE_MAX), evidence: truth(t["evidence"], `${w}.trekker.evidence`), radius: within(t["radius"], `${w}.trekker.radius`, NICHE_MIN, NICHE_MAX), pick: pick as number | null },
