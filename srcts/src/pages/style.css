@@ -383,6 +383,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--cnx-color-acce
 .cnx-select-list li { padding: calc(var(--cnx-space-2) + var(--cnx-space-0) / 2) var(--cnx-control-pad-x); cursor: pointer; }
 .cnx-select-list li[aria-selected="true"] { font-weight: var(--cnx-font-weight-strong); }
 .cnx-select-list li.cnx-active, .cnx-select-list li:hover { background: var(--cnx-color-accent-soft); color: var(--cnx-color-accent-strong); }
+.cnx-select-list li.cnx-select-group { cursor: default; pointer-events: none; font-size: var(--cnx-font-size-small); font-weight: var(--cnx-font-weight-strong); color: var(--cnx-color-muted); }
 .cnx-select-list li[aria-disabled="true"] { opacity: var(--cnx-opacity-off); cursor: default; }
 .cnx-select-list small { color: var(--cnx-color-muted); }
 .cnx-multiselect { border: var(--cnx-line-width) solid var(--cnx-color-border); border-radius: var(--cnx-radius); padding: var(--cnx-space-1) var(--cnx-space-3); }
