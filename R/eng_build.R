@@ -109,13 +109,23 @@ buildCerebro <- function(
   )
   recipe <- eng_stage_expression(recipe, head)
 
-  # 2. the content, and the defaults it makes possible
-  plan <- eng_plan(recipe)
+  # 2. the content, and the defaults it makes possible: `expression` counts
+  # the statistics of the default grouping columns, which `ingest` shows
   staged <- eng_run(
-    plan,
+    eng_plan(recipe),
     cache,
-    targets = c(paste0(ids, "/ingest"), paste0(ids, "/expression")),
+    targets = paste0(ids, "/ingest"),
     progress = notify
+  )
+  plan <- eng_plan_with_cache(recipe, cache)
+  staged <- c(
+    staged,
+    eng_run(
+      plan,
+      cache,
+      targets = paste0(ids, "/expression"),
+      progress = notify
+    )
   )
   # nothing after this step opens a source
   eng_read_cache_end()
@@ -352,6 +362,9 @@ eng_build_inputs <- function(recipe, staged) {
     )
     need <- setdiff(groups, have)
     hashes <- list()
+    hashes$expression <- eng_expression_input(
+      staged[[paste0(d$id, "/ingest")]]$dir
+    )
     for (g in need) {
       entry <- Find(function(m) identical(m$name, g), ingest$meta)
       if (is.null(entry)) {

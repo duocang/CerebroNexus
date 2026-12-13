@@ -57,8 +57,10 @@ test_that("statistics added later are the bytes the expression pass would have w
 
   # the statistics computed in the same pass as the blocks
   with_group <- eng_plan(
-    recipe_for(file, column),
-    inputs = list(d01 = list())
+    recipe_for(file),
+    inputs = list(
+      d01 = list(expression = stats::setNames(list("hash"), column))
+    )
   )
   eng_run(with_group, cache, targets = c("d01/ingest", "d01/expression"))
   made <- file.path(cache, "res", with_group$nodes[["d01/expression"]]$key)
@@ -172,8 +174,12 @@ test_that("the statistics are listed in the same order whether the expression pa
   # both columns counted in the pass over the blocks, in the order of the
   # recipe: the second column first
   together <- eng_plan(
-    recipe_for(file, rev(columns)),
-    inputs = list(d01 = list())
+    recipe_for(file),
+    inputs = list(
+      d01 = list(
+        expression = stats::setNames(list("h2", "h1"), rev(columns))
+      )
+    )
   )
   one <- eng_run(
     together,

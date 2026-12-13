@@ -79,6 +79,9 @@ test_that("after the source is added the build is left with assemble only", {
     c("probe", "ingest", "expression") %in% status$step
   ))
   expect_false("assemble" %in% status$step)
+  # the defaults are counted in the pass over the blocks: no step reads the
+  # blocks again for the statistics of the default groups
+  expect_false(any(startsWith(status$step, "groupstats")))
   # now the build: everything but assemble is found in the cache
   built <- buildCerebro(recipe, cache = cache, progress = FALSE)
   steps <- built$datasets[[1L]]$steps
@@ -98,7 +101,7 @@ test_that("with working ahead switched off only what configuring needs is done",
   expect_setequal(status$step, c("probe", "ingest"))
   expect_false(eng_result_exists(
     cache,
-    eng_plan(out$recipe)$nodes[["d01/expression"]]$key
+    eng_plan_with_cache(out$recipe, cache)$nodes[["d01/expression"]]$key
   ))
 })
 
@@ -144,7 +147,9 @@ test_that("a changed layer is asked for instead of the old one", {
   skip_if(length(other) == 0L, "the fixture has one layer")
   changed <- pre_recipe(file, expression.layer = other[[1L]])
   second <- pre_settle(jobs, changed)
-  key <- function(r) eng_plan(r)$nodes[["d01/expression"]]$key
+  key <- function(r) {
+    eng_plan_with_cache(r, cache)$nodes[["d01/expression"]]$key
+  }
   expect_false(identical(key(first$recipe), key(second$recipe)))
   wanted <- jobs$wanted[["o/ahead"]]
   expect_true(key(second$recipe) %in% wanted)
