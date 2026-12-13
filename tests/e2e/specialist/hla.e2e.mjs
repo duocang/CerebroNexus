@@ -91,7 +91,7 @@ describe("HLA-C-01 the page", () => {
       await page.close();
     }
     const page = await open("a");
-    assert.equal(await page.locator("[data-subtitle=hla]").innerText(), "Exploratory HLA context and association — not inferred restriction.");
+    assert.equal(await page.locator(".cnx-page-meta").innerText(), "Exploratory HLA context and association — not inferred restriction.");
     assert.deepEqual(page.problems, []);
     await page.close();
   });

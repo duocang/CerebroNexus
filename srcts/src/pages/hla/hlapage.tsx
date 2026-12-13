@@ -3,8 +3,8 @@
 // Associations and Data & QC are the statistics R serves, one page (`rPage`) whose own tab is chosen from this row.
 import type { VNode } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
+import { PageHeader } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
-import { PageHeader } from "../scatter/pageheader";
 import { RPage } from "../stats/rpage";
 import { HlaLink } from "./link";
 import { MotifNetwork } from "./motifnetwork";
@@ -68,7 +68,7 @@ export function HlaPage(props: PageProps): VNode {
   };
   return (
     <section class="cnx-hla-page">
-      <PageHeader title="HLA & TCR Motifs" subtitle={SUBTITLE} subtitleId="hla" info={info} />
+      <PageHeader title="HLA & TCR Motifs" subtitle={SUBTITLE} info={info} />
       <div class="cnx-tabs" role="tablist" aria-label="HLA and TCR motifs">
         {TABS.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={t.id === tab} data-tab={t.id} onClick={() => setTab(t.id)}>

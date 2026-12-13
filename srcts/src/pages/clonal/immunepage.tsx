@@ -4,9 +4,9 @@
 // from this row. More tabs are added to `TABS` by the pages that make them.
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { PageHeader } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { HelpText } from "../scatter/helptext";
-import { PageHeader } from "../scatter/pageheader";
 import { RPage } from "../stats/rpage";
 import { ClonalUmap } from "./clonalumap";
 import { TAB_HELP } from "./immunehelp";

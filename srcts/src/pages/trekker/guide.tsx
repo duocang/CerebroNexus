@@ -1,7 +1,7 @@
 // The Info of the Trekker page (TRK-016): the old Viewer's "Physical space and transcriptome space" dialog, with the
 // same drawing of one region lassoed in the tissue and the same nuclei lit up on the UMAP, and the same paragraphs.
 import type { VNode } from "preact";
-import type { PageInfo } from "../scatter/pageheader";
+import type { ComponentChildren } from "preact";
 
 export const SUBTITLE = "Compare physical position with transcriptome space for the same nuclei.";
 export const INFO_TITLE = "Physical space and transcriptome space";
@@ -75,7 +75,7 @@ export function TrekkerFigure(): VNode {
   );
 }
 
-export const TREKKER_INFO: PageInfo = {
+export const TREKKER_INFO: { title: string; body: ComponentChildren } = {
   title: INFO_TITLE,
   body: (
     <>

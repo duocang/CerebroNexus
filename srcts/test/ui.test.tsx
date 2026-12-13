@@ -3,7 +3,7 @@
 import { act } from "preact/test-utils";
 import { render } from "preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Card, ColorPicker, Drawer, drawerSide, Legend, MultiSelect, nextEnabled, NumberRange, Section, Select, Slider, typeAhead, VirtualTable, visibleRange } from "@cnx/ui";
+import { Box, Card, ColorPicker, Dialog, Drawer, drawerSide, Icon, IconSprite, Legend, MultiSelect, nextEnabled, NumberRange, PageHeader, PaneBar, SelectionStatus, ShareButton, ShareDialog, Section, Select, SettingsButton, Slider, Switch, typeAhead, VirtualTable, visibleRange } from "@cnx/ui";
 import type { Option } from "@cnx/ui";
 
 let host: HTMLElement | null = null;
@@ -230,7 +230,8 @@ describe("Legend", () => {
     const root = mount(<Legend title="Cell type" items={items} onToggle={onToggle} onIsolate={onIsolate} />);
     const buttons = [...root.querySelectorAll("button")];
     expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
-    expect(buttons[0]?.textContent).toContain("12,345");
+    expect(buttons[0]?.textContent).toContain("(12,345)");
+    expect(root.querySelector("h4")?.textContent).toBe("Cell type:");
     click(buttons[1] as HTMLElement);
     expect(onToggle).toHaveBeenLastCalledWith(1);
     act(() => {
@@ -239,6 +240,22 @@ describe("Legend", () => {
     expect(onIsolate).toHaveBeenLastCalledWith(0);
     key(buttons[1] as HTMLElement, "i");
     expect(onIsolate).toHaveBeenLastCalledWith(1);
+  });
+});
+
+describe("Legend when long", () => {
+  it("keeps three rows with a button that opens the rest, and writes no count for a single level", () => {
+    const many = Array.from({ length: 30 }, (_, i) => ({ label: `L${i}`, color: "#000000", count: i, hidden: false }));
+    const root = mount(<Legend title="Cluster" items={many} onToggle={() => undefined} onIsolate={() => undefined} />);
+    const more = q(root, ".cnx-legend-more");
+    expect(more.textContent).toBe("Show all 30");
+    expect(q(root, "section").classList.contains("cnx-legend-open")).toBe(false);
+    click(more);
+    expect(more.textContent).toBe("Show less");
+    expect(q(root, "section").classList.contains("cnx-legend-open")).toBe(true);
+    const one = mount(<Legend title="Cluster" items={[many[0] as (typeof many)[number]]} onToggle={() => undefined} onIsolate={() => undefined} />);
+    expect(one.querySelector(".cnx-legend-count")).toBeNull();
+    expect(one.querySelector(".cnx-legend-more")).toBeNull();
   });
 });
 
@@ -330,22 +347,103 @@ describe("Drawer, moved and covered", () => {
 });
 
 describe("Section", () => {
-  it("has its text hidden until the info button is pressed, and says what it controls", () => {
+  it("shows its text in a dialog when the info button is pressed, and the dialog closes", () => {
     const root = mount(
-      <Section title="Data" info="How many cells are drawn.">
+      <Section title="Data" info={"How many cells are drawn.\n\nA second paragraph."}>
         <p id="inside">x</p>
       </Section>,
     );
     const button = q(root, ".cnx-info-button");
-    const info = q(root, ".cnx-info");
+    expect(button.textContent).toBe("info");
     expect(button.getAttribute("aria-label")).toBe("About Data");
-    expect(button.getAttribute("aria-expanded")).toBe("false");
-    expect(info.hidden).toBe(true);
+    expect(root.querySelector("dialog")).toBeNull();
     click(button);
-    expect(info.hidden).toBe(false);
-    expect(info.textContent).toBe("How many cells are drawn.");
-    expect(button.getAttribute("aria-controls")).toBe(info.id);
+    const dialog = q(root, "dialog.cnx-dialog");
+    expect(q(dialog, "h2").textContent).toBe("Data");
+    expect([...dialog.querySelectorAll("p")].map((p) => p.textContent)).toEqual(["How many cells are drawn.", "A second paragraph."]);
+    click(q(dialog, ".cnx-dialog-close"));
+    expect(root.querySelector("dialog")).toBeNull();
     expect(q(root, "#inside")).not.toBeNull();
+  });
+});
+
+describe("Dialog", () => {
+  it("closes on Escape without the key reaching what is under it", () => {
+    const onClose = vi.fn();
+    const outer = vi.fn();
+    const root = mount(
+      <div onKeyDown={outer}>
+        <Dialog open title="Hello" onClose={onClose}>
+          <p>body</p>
+        </Dialog>
+      </div>,
+    );
+    key(q(root, "dialog"), "Escape");
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(outer).not.toHaveBeenCalled();
+    again(<Dialog open={false} title="Hello" onClose={onClose} />);
+    expect(document.querySelector("dialog")).toBeNull();
+  });
+});
+
+describe("Switch", () => {
+  it("reports the new state and shows its help in a bubble on a click of the i", () => {
+    const onChange = vi.fn();
+    const root = mount(<Switch label="Cell tooltips" checked={false} onChange={onChange} help="Shows a cell's details on hover." />);
+    const input = q<HTMLInputElement>(root, "input[role=switch]");
+    expect(q(root, "label").textContent).toBe("Cell tooltips");
+    click(input);
+    expect(onChange).toHaveBeenCalledWith(true);
+    const info = q(root, ".cnx-switch-info");
+    expect(info.getAttribute("aria-expanded")).toBe("false");
+    click(info);
+    expect(info.getAttribute("aria-expanded")).toBe("true");
+    expect(q(root, ".cnx-switch-tip").textContent).toBe("Shows a cell's details on hover.");
+    expect(input.getAttribute("aria-describedby")).toBe(q(root, ".cnx-switch-tip").id);
+  });
+});
+
+describe("Box, PageHeader, SettingsButton, Icon", () => {
+  it("folds a box, and gives it an info button that opens a dialog", () => {
+    const root = mount(
+      <Box title="Composition" info="About the box.">
+        <p id="in">x</p>
+      </Box>,
+    );
+    const tool = q(root, ".cnx-box-tool");
+    expect(tool.getAttribute("aria-expanded")).toBe("true");
+    click(tool);
+    expect(tool.getAttribute("aria-expanded")).toBe("false");
+    expect(q(root, "#in").parentElement?.hidden).toBe(true);
+    click(q(root, ".cnx-info-button"));
+    expect(q(root, "dialog h2").textContent).toBe("Composition");
+  });
+
+  it("writes the heading of a page with its subtitle and an Info button", () => {
+    const root = mount(<PageHeader title="Groups" subtitle="Compare groups." info={{ title: "Groups", body: "Text." }} />);
+    expect(q(root, "h1").textContent).toBe("Groups");
+    expect(q(root, ".cnx-page-meta").textContent).toBe("Compare groups.");
+    click(q(root, ".cnx-page-info"));
+    expect(q(root, "dialog p").textContent).toBe("Text.");
+  });
+
+  it("has a Settings button that tells whether its drawer is open, and icons that draw only when they are known", () => {
+    const onClick = vi.fn();
+    const root = mount(<SettingsButton open={false} onClick={onClick} controls="drawer" />);
+    const button = q(root, "button");
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(button.textContent).toBe("Settings");
+    click(button);
+    expect(onClick).toHaveBeenCalled();
+    const icons = mount(
+      <div>
+        <Icon name="tag" />
+        <Icon name="no-such-icon" />
+        <IconSprite />
+      </div>,
+    );
+    expect(icons.querySelectorAll("svg.cnx-icon")).toHaveLength(1);
+    expect(q(icons, "symbol#cnx-icon-tag path").getAttribute("d")).toBe(q(icons, "svg.cnx-icon path").getAttribute("d"));
   });
 });
 
@@ -397,5 +495,54 @@ describe("VirtualTable", () => {
     expect(seen[seen.length - 1]).toBe(0);
     key(body, "PageDown");
     expect(seen[seen.length - 1]).toBe(9);
+  });
+});
+
+describe("PaneBar, SelectionStatus and Share", () => {
+  it("draws one icon button for each tool, skips a hidden one, and reports pressed", () => {
+    const done: string[] = [];
+    const root = mount(
+      <PaneBar
+        tools={[
+          { icon: "vector-square", label: "Box select", pressed: true, onClick: () => done.push("box") },
+          { icon: "eraser", label: "Clear selection", hidden: true, onClick: () => done.push("clear") },
+          { icon: "download", label: "Download PNG", onClick: () => done.push("png") },
+        ]}
+      />,
+    );
+    const buttons = root.querySelectorAll("button");
+    expect([...buttons].map((b) => b.getAttribute("aria-label"))).toEqual(["Box select", "Download PNG"]);
+    expect(buttons[0]?.getAttribute("aria-pressed")).toBe("true");
+    expect(buttons[0]?.querySelector("svg.cnx-icon")).not.toBeNull();
+    click(buttons[1] as Element);
+    expect(done).toEqual(["png"]);
+  });
+
+  it("says Selection workspace with no cells and Active cohort with the buttons for them", () => {
+    const done: string[] = [];
+    const root = mount(<SelectionStatus count={0} onFocus={() => done.push("focus")} onClear={() => done.push("clear")} />);
+    expect(root.textContent).toContain("Selection workspace");
+    expect(root.querySelector("button")).toBeNull();
+    again(<SelectionStatus count={1234} total={50000} onFocus={() => done.push("focus")} onClear={() => done.push("clear")} />);
+    expect(root.textContent).toContain("Active cohort");
+    expect(root.textContent).toContain("Selected 1,234 / 50,000 cells");
+    click(q(root, ".cnx-selection-focus"));
+    click(q(root, ".cnx-selection-clear"));
+    expect(done).toEqual(["focus", "clear"]);
+  });
+
+  it("opens the Share dialog with only the parts a page can do", () => {
+    const done: string[] = [];
+    const root = mount(
+      <>
+        <ShareButton onClick={() => done.push("open")} />
+        <ShareDialog open onClose={() => done.push("close")} onPng={() => done.push("png")} />
+      </>,
+    );
+    click(q(root, ".cnx-share-button"));
+    expect(root.textContent).toContain("Download the current view as an image.");
+    expect(root.textContent).not.toContain("View JSON");
+    click([...root.querySelectorAll("button")].find((b) => b.textContent === "Download PNG") as Element);
+    expect(done).toEqual(["open", "png"]);
   });
 });

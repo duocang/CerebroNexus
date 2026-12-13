@@ -3,6 +3,7 @@
 - 范围：旧 `inst/viewer/spatial/`、`ui_background_image_editor.R`，以及它用到的共用引擎。散点页共用能力见 `projection.md`（`PRJ-1xx`），Linked views 里的空间面板见 `linked-views.md`；本页只列**这一页特有**的能力，并写明哪些共用能力在这一页同样可用。
 - 写法与列含义同 `projection.md`。"section"指数据集里一块空间坐标（一张切片、一个 FOV、一个 Visium 样本……）。
 - 编号：`SPT-0xx`。
+- 大显微图和多通道（金字塔 OME-TIFF、Zarr、通道控件、Z/T、概览、拆分、轮廓、配准、远程图像）是旧分支 8.7.0、8.8.0 的能力，不在本清单（本清单以基线为准），9.0 要做，见 `images-viv.md`（VIV-）：它扩展 SPT-021 至 SPT-025 和 SPT-008，并把 SPT-901（细胞边界）转为"做"。
 - 注意：规格 SP-05（边界与分子点）旧 Viewer 里**用户够不到**，见文末观察 1，清单里单列为"待确认"。
 
 ---

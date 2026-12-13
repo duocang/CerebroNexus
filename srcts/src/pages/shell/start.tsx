@@ -9,6 +9,7 @@ import { Catalog } from "@cnx/dataset";
 import type { DatasetEntry } from "@cnx/protocol";
 import type { Store } from "@cnx/store";
 import { linkPayload, parseLocation, locationSearch } from "./pages";
+import { installInfoHook } from "./infohook";
 import { ShellView } from "./shell";
 import type { PageComponent } from "./shell";
 import { createShell } from "./state";
@@ -21,6 +22,10 @@ export interface Boot {
   initial_page?: string;
   initial_dataset?: string;
   upload_ui?: boolean;
+  /** The author's welcome line for Data info (HTML, as the old Viewer took it). */
+  welcome?: string | null;
+  /** The logo as SVG text. */
+  logo?: string;
   /** Without a login the list is already in the page; with one it comes by `cnx_datasets`. */
   datasets?: DatasetEntry[] | null;
 }
@@ -107,11 +112,14 @@ export function startViewer({ doc, boot, store, port, components = {}, log = new
     const next = locationSearch(page, key, shell.entries.value.length >= 2);
     if (doc.location.search !== next) doc.defaultView?.history.replaceState(null, "", next);
   });
+  const stopInfo = installInfoHook(doc);
   const view = (
     <ShellView
       shell={shell}
       title={boot.name}
       {...(boot.version === undefined ? {} : { version: boot.version })}
+      {...(boot.logo === undefined ? {} : { logo: boot.logo })}
+      {...(typeof boot.welcome === "string" ? { welcome: boot.welcome } : {})}
       components={components}
       open={() => catalog.current()}
       bridge={bridge}
@@ -122,12 +130,15 @@ export function startViewer({ doc, boot, store, port, components = {}, log = new
     />
   );
   render(view, root);
+  // the cover the page was sent with has done its work
+  doc.getElementById("cnx-startup")?.remove();
   return {
     shell,
     catalog,
     bridge,
     stop() {
       stopAddress();
+      stopInfo();
       render(null, root);
       bridge.close();
     },

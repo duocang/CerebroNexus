@@ -285,7 +285,7 @@ describe("TRJ-C-06 another data set", () => {
     await settled(page, 400);
     let s = await snapshot(page);
     assert.equal(s.controls.method, "monocle2");
-    await choose(page, "Data set", "Plain");
+    await choose(page, "Dataset", "Plain");
     await page.waitForFunction(() => window.__cnxProbe.controls().methods?.length === 1);
     await settled(page, 500);
     s = await snapshot(page);

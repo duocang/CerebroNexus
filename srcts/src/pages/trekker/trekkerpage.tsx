@@ -2,8 +2,7 @@
 // view and the colouring, and the insights under the picture.
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { Drawer, Section, Select, Slider } from "@cnx/ui";
-import { PageHeader } from "../scatter/pageheader";
+import { Drawer, PageHeader, Section, Select, Slider } from "@cnx/ui";
 import { RAMPS } from "@cnx/render";
 import type { PageProps } from "../shell/shell";
 import { GeneSelector } from "../expression/geneselector";
@@ -52,7 +51,7 @@ export function TrekkerPage(props: PageProps): VNode {
   const picture = live ? session.picture() : null;
   return (
     <section class="cnx-projection cnx-trekker" data-status={status ?? "loading"}>
-      <PageHeader title="Trekker" subtitle={SUBTITLE} subtitleId="trekker" info={TREKKER_INFO} />
+      <PageHeader title="Trekker" subtitle={SUBTITLE} info={TREKKER_INFO} />
       <div class="cnx-controls">
         {ready && (
           <>

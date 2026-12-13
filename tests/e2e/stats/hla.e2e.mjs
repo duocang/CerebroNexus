@@ -38,7 +38,7 @@ describe("the HLA & TCR motifs page", () => {
     const page = await openStats(browser, app, P);
     const s = await ready(page, (x) => x.controls.chain?.choices?.length === 2 && x.tables.summary !== undefined);
     assert.deepEqual(page.problems, []);
-    const subtitle = await page.locator("[data-subtitle=hla]").innerText();
+    const subtitle = await page.locator(".cnx-page-meta").innerText();
     assert.equal(subtitle, "Exploratory HLA context and association — not inferred restriction.");
     assert.deepEqual(s.controls.tab.choices, ["associations", "data_qc"]);
     assert.equal(s.controls.tab.value, "associations");

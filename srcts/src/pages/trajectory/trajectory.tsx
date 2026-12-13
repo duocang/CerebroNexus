@@ -3,10 +3,9 @@
 // group and the expression metrics, each read only when it comes near the screen (TRJ-015).
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { Drawer, Select } from "@cnx/ui";
+import { Drawer, PageHeader, Select } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { AppearanceSection, FilterSection, ScatterStage, useScatter } from "../scatter/frame";
-import { PageHeader } from "../scatter/pageheader";
 import { useChartStyle } from "../stats/chartstyle";
 import { DistributionBox } from "./distributionbox";
 import { MetricsBox } from "./metricsbox";
