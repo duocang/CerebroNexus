@@ -47,36 +47,45 @@ bapp_ws_previews <- function(ws) {
       now[[d$id]] <- kept
       next
     }
-    now[[d$id]] <- bapp_preview_make(ws, d, done$ingest)
+    now[[d$id]] <- bapp_preview_make(ws, d, done$ingest, done$probe)
     changed <- TRUE
   }
   if (!identical(names(now), names(ws$previews))) {
     changed <- TRUE
   }
   # what is not wanted any more goes (the links, not the files they point to)
-  for (id in setdiff(names(ws$previews), names(now))) {
-    unlink(
-      file.path(bapp_preview_root(ws), ws$previews[[id]]$name),
-      recursive = TRUE
-    )
-  }
+  gone <- setdiff(names(ws$previews), names(now))
   for (id in intersect(names(now), names(ws$previews))) {
     if (!identical(now[[id]]$key, ws$previews[[id]]$key)) {
-      unlink(
-        file.path(bapp_preview_root(ws), ws$previews[[id]]$name),
-        recursive = TRUE
-      )
+      gone <- c(gone, id)
     }
+  }
+  for (id in gone) {
+    unlink(
+      file.path(
+        bapp_preview_root(ws),
+        c(ws$previews[[id]]$name, ws$previews[[id]]$meta)
+      ),
+      recursive = TRUE
+    )
   }
   ws$previews <- now
   invisible(changed)
 }
 
-# One preview: the data set of the ingest fragment alone.
-bapp_preview_make <- function(ws, dataset, ingest) {
+# One preview: the data set of the ingest fragment alone, and the file of its
+# columns (`bapp_meta.R`). The recipe's choices of columns (what is left out,
+# renamed, grouped) are not applied: the page applies them to what it has read,
+# so a column that is left out and then wanted again is there to be drawn.
+bapp_preview_make <- function(ws, dataset, ingest, probe = NULL) {
   name <- sprintf("%s-%s.cnx", dataset$id, substr(ingest$key, 1L, 10L))
   dir <- bapp_preview_root(ws)
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  meta <- tryCatch(
+    bapp_meta_write(ws, dataset$id, ingest$key, ingest$dir, probe$dir),
+    error = function(e) e
+  )
+  dataset$meta <- NULL
   made <- tryCatch(
     {
       frags <- eng_assemble_infos(list(ingest = ingest$dir))
@@ -101,14 +110,25 @@ bapp_preview_make <- function(ws, dataset, ingest) {
     },
     error = function(e) e
   )
-  if (inherits(made, "error")) {
-    return(list(key = ingest$key, name = name, error = conditionMessage(made)))
+  out <- list(key = ingest$key, name = name)
+  if (inherits(meta, "error")) {
+    out$meta_error <- paste(
+      "the columns could not be listed:",
+      conditionMessage(meta)
+    )
+  } else {
+    out$meta <- meta
   }
-  list(
-    key = ingest$key,
-    name = name,
-    cells = as.integer(made$cells),
-    sections = as.integer(made$sections)
+  if (inherits(made, "error")) {
+    out$error <- conditionMessage(made)
+    return(out)
+  }
+  c(
+    out,
+    list(
+      cells = as.integer(made$cells),
+      sections = as.integer(made$sections)
+    )
   )
 }
 
@@ -118,7 +138,7 @@ bapp_preview_make <- function(ws, dataset, ingest) {
 #' but cannot be drawn says why instead of showing nothing.
 #' @noRd
 bapp_preview_error <- function(ws, id) {
-  ws$previews[[id]]$error
+  ws$previews[[id]]$error %||% ws$previews[[id]]$meta_error
 }
 
 #' What `bld_state.datasets[].preview` says of a data set

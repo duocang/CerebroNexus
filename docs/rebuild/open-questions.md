@@ -147,3 +147,14 @@ X-04 要每类内容至少一个样本数据集与数值参考一致。原来只
 1. `tests/testthat/test-eng-recipe.R:235`：schema 里的键 `receptor_key` 命中"禁止词"检查。要决定：改键名，还是给这个检查写一条有理由的例外。
 2. `tests/testthat/test-eng-progress.R:225、253`：断言"换一个快任务 5 秒内跑完"，负载下实测 7.0 到 9.7 秒（测的是合成步骤的 mirai 工作进程启动）。空闲机器上没有重跑：先在空闲机器上确认，不过再放宽界限，并写明根据。
 3. `datasets.e2e`"system dialog"：断言最多 2 个任务同时 running，实得 1（`parallel: 1`）。在 `rebuild/main` 上同样失败。要判断是测试假设过时（默认工作进程数）还是缺陷。
+
+## Q-013 level 的改名（B-11，2026-12-13，待所有者定）
+
+B-11 的产物里有"level 的改名和排序"。排序已做（`meta.level_order`，BI-M15）；改名没做，因为下面几件事要所有者定：
+
+1. **要不要做。** 规格 6.5 与 `cnx-format.md` 说配方不记 level；旧 Builder 没有这个功能；做了就是新功能，不是对等。引擎这头已经有：`cnxAssemble(levels=)` 能改名，也能把几个旧 level 并成一个。
+2. **改名后按 level 文本做键的表怎么办。** 标记基因表、最常表达基因表、通路表（以及导入的标记表，`BI-K13` 等检查的是原文里的 level 名）都按 level 文本为键，由 `analysis:*` 步骤在改名前算出；这些步骤的键只看 `meta.main_group`、`meta.groups`，不看 level 名。可选：（a）装配时把这些表里的 level 名也按映射改写（要在 `assemble` 里读并重写这些表，现在它不读）；（b）改名时让这些步骤重算（键要加 `meta.level_names`，代价是分析重跑，与"每种修改只触发 `assemble`"冲突）；（c）只在没开分析时允许改名。
+3. **改名的配方形状**：`meta.level_names = {列: {旧名: 新名}}`（列名是改名前的），与 `meta.colors` 并列；颜色键用旧名还是新名要定（`cnxAssemble()` 的 `colors` 按装配前的片段名算）。是否允许把两个 level 改成同一个名字（即合并）：引擎支持，但会让该列的统计重算，页面要说清楚。
+4. **缺失值 level（`N/A`）不能改名**（`cnxAssemble()` 已拒绝），页面上它本来就不可编辑。
+
+**默认处理**：不做，直到 1 和 2 有答案。

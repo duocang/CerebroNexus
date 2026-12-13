@@ -163,10 +163,13 @@ bapp_ws_issues <- function(
 #' @noRd
 bapp_ws_state <- function(ws) {
   tasks <- bapp_ws_tasks_by_dataset(ws, ws$tasks())
+  # the problems first: working them out reads what the staging holds, which
+  # the heads then report on (what the gene names say)
+  issues <- bapp_ws_issues(ws, tasks)
   state <- bapp_state_message(
     ws$recipe,
     ws$version,
-    bapp_ws_issues(ws, tasks),
+    issues,
     tasks,
     running = bapp_build_running(ws),
     build = bapp_build_extra(ws),
@@ -178,7 +181,11 @@ bapp_ws_state <- function(ws) {
       stats::setNames(nm = vapply(ws$recipe$datasets, function(d) d$id, "")),
       function(id) bapp_preview_error(ws, id)
     ),
-    heads = bapp_ws_heads(ws)
+    heads = bapp_ws_heads(ws),
+    metas = lapply(
+      stats::setNames(nm = vapply(ws$recipe$datasets, function(d) d$id, "")),
+      function(id) bapp_meta_entry(ws, id)
+    )
   )
   state$project <- bapp_project_state(ws)
   state

@@ -24,6 +24,20 @@ export interface BldReduction {
   dims: number;
 }
 
+/** An assay as the file's head says it: its name and the layers of it that cover every cell, in the order they are offered. */
+export interface BldAssay {
+  name: string;
+  layers: string[];
+  /** The layer the expression is read from when the recipe names none. */
+  default_layer: string;
+}
+
+/** What the gene names say, known once the expression matrix is written (spec 6.5.2): the species (`null` when they do not tell) and how the genes are named. */
+export interface BldDetected {
+  organism: "hg" | "mm" | null;
+  nomenclature: "name" | "id";
+}
+
 /** Whether the values of the metadata are written (`ready`) or still being written (`pending`): what needs them (colours, the preview, the defaults) waits for `ready`. */
 export type ValuesState = "pending" | "ready";
 
@@ -49,6 +63,12 @@ export interface BldPreview {
   sections: number;
 }
 
+/** Where the file that lists the columns of the staged data set is (under the page's own address): what the page configures the metadata from, and the key of the staged result it describes. */
+export interface BldMeta {
+  url: string;
+  fingerprint: string;
+}
+
 export interface BldDataset {
   id: string;
   name: string;
@@ -61,10 +81,16 @@ export interface BldDataset {
   columns: BldColumn[] | null;
   /** The projections the head lists; `null` until it is read. */
   reductions: BldReduction[] | null;
+  /** The assays the head lists, with the layers to choose from; `null` until it is read. */
+  assays: BldAssay[] | null;
+  /** What the gene names say; `null` until the expression matrix is written, which is also when the defaults (species, projections, groups) are put into the recipe. */
+  detected: BldDetected | null;
   /** `null` until the content is read. */
   preview: BldPreview | null;
   /** Why the content was read but the preview could not be made from it; `null` when it could, or when it is not read yet. */
   preview_error: string | null;
+  /** `null` until the values are written. */
+  meta: BldMeta | null;
 }
 
 /** Where the build is (spec 6.11): `locating` waits for the output folder, `waiting` for the steps that are not done. */
@@ -204,6 +230,7 @@ function need<T>(o: Record<string, unknown>, key: string, ok: (x: unknown) => x 
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const isArray = (v: unknown): v is unknown[] => Array.isArray(v);
+const isTexts = (v: unknown): v is string[] => isArray(v) && v.every(isText);
 
 function parseIssue(x: unknown, i: number): BldIssue {
   const where = `bld_state.issues[${i}]`;
@@ -230,6 +257,16 @@ function parseHeadList<T>(x: unknown, where: string, one: (c: Record<string, unk
   });
 }
 
+function parseDetected(x: unknown, where: string): BldDetected | null {
+  if (x === undefined || x === null) return null;
+  if (!isObject(x)) throw new BridgeError(`${where} is not an object`);
+  const organism = x.organism === undefined || x.organism === null ? null : need(x, "organism", isText, where);
+  if (organism !== null && organism !== "hg" && organism !== "mm") throw new BridgeError(`${where}.organism is ${organism}`);
+  const nomenclature = need(x, "nomenclature", isText, where);
+  if (nomenclature !== "name" && nomenclature !== "id") throw new BridgeError(`${where}.nomenclature is ${nomenclature}`);
+  return { organism, nomenclature };
+}
+
 function parseDataset(x: unknown, i: number): BldDataset {
   const where = `bld_state.datasets[${i}]`;
   if (!isObject(x)) throw new BridgeError(`${where} is not an object`);
@@ -246,6 +283,12 @@ function parseDataset(x: unknown, i: number): BldDataset {
       sections: need(p, "sections", isNumber, `${where}.preview`),
     };
   }
+  let meta: BldMeta | null = null;
+  if (x.meta !== null && x.meta !== undefined) {
+    const m = x.meta;
+    if (!isObject(m)) throw new BridgeError(`${where}.meta is not an object`);
+    meta = { url: need(m, "url", isText, `${where}.meta`), fingerprint: need(m, "fingerprint", isText, `${where}.meta`) };
+  }
   // R sends `values` with every data set in every state (`bapp_state_message()`
   // is the only way out and always writes it), so a message without it comes from
   // another version of the app or is a bug. It is refused, not read as `ready`:
@@ -260,8 +303,11 @@ function parseDataset(x: unknown, i: number): BldDataset {
     values,
     columns: parseHeadList(x.columns, `${where}.columns`, (c, w) => ({ name: need(c, "name", isText, w), type: need(c, "type", isText, w) })),
     reductions: parseHeadList(x.reductions, `${where}.reductions`, (c, w) => ({ name: need(c, "name", isText, w), dims: need(c, "dims", isNumber, w) })),
+    assays: parseHeadList(x.assays, `${where}.assays`, (c, w) => ({ name: need(c, "name", isText, w), layers: need(c, "layers", isTexts, w), default_layer: need(c, "default_layer", isText, w) })),
+    detected: parseDetected(x.detected, `${where}.detected`),
     preview,
     preview_error: orNull(x.preview_error, isText, `${where}.preview_error`),
+    meta,
   };
 }
 
