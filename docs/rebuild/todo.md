@@ -1286,13 +1286,13 @@
   - 内容：`25b8e3b69` 已合并（assemble 步骤版本 2，`test-eng-groupstats.R`、`test-bapp-recipe-bytes.R`）。`expression` 的缓存键里没有它算统计的那几列，同一个键可以带不同的统计：或者把这些列放进键里，或者让 `expression` 只算与配方无关的部分、其余由 `groupstats` 补；选更简单的并在规格 6.6 写明
   - 验收：同一个源，配方里分组列不同的两次构建，产物与各自"干净缓存"构建逐字节相同；`test-bapp-recipe-bytes.R` 仍过
 
-- [x] **GB-02 条件 2：源读一遍**（L） `3632f3047` — Seurat、SCE 的 `probe`、`ingest`、`expression` 在同一个工作进程里接着做（会话，`R/eng_jobs_session.R`），文件只读一遍；任务、键、进度和取消仍按步；规格 6.9、6.6、10.5、4.13、契约 BC-02 已改；实测 visium-prostate probe 1.10 倍源、xenium-prime 1.05 倍源，其余的读是产物的 MD5 读回（保留，规格改了说法）和 groupstats（GB-04 去掉）
+- [x] **GB-02 条件 2：源读一遍**（L） `3632f3047`（合并 `902d76349`）— Seurat、SCE 的 `probe`、`ingest`、`expression` 在同一个工作进程里接着做（会话，`R/eng_jobs_session.R`），文件只读一遍；任务、键、进度和取消仍按步；规格 6.9、6.6、10.5、4.13、契约 BC-02 已改；实测 visium-prostate probe 1.10 倍源、xenium-prime 1.05 倍源，其余的读是产物的 MD5 读回（保留，规格改了说法）和 groupstats（GB-04 去掉）
   - 规格：第 6.6、6.9、10.5 节
   - 依赖：GB-01
   - 内容：Seurat 和 SCE 源的 `probe`、`ingest`、`expression` 改成同一个工作进程里连续做（一个源一个任务，三步共用打开的对象，RDS 只读一遍）；任务的取消和进度按阶段报告；规格 6.9 里"每个步骤一个新进程"改成"同一个源的前几步可合并"，h5ad 不受影响。产物写后读回算 MD5 的偏差：改规格措辞或做成可关闭，按对 1m 时间的影响选
   - 验收：visium-prostate、xenium-prime 默认路径里 Job Object 读源字节 ≈ 1.1 倍源（不是 3 遍）；取消和进度仍有按阶段的测试；缓存键和产物字节与改前相同（`test-bapp-recipe-bytes.R`）
 
-- [x] **GB-03 条件 3：可以开始配置提前**（L） `f18de2a90`、`87c3130f7` — `configurable` 在 `probe` 之后，状态消息里有 `values`、`columns`、`reductions`，`ingesting` 去掉（8 个状态）；h5ad、h5mu 的 `probe` 和 `ingest` 同一个进程、文件头只读一遍；规格 6.11、10.5 的新定义与预算（T_start + 1.5 × T_adapter）；1m 实测两遍是预算的 82% 和 67%（机器有负载）
+- [x] **GB-03 条件 3：可以开始配置提前**（L） `f18de2a90`、`87c3130f7`（合并 `902d76349`）— `configurable` 在 `probe` 之后，状态消息里有 `values`、`columns`、`reductions`，`ingesting` 去掉（8 个状态）；h5ad、h5mu 的 `probe` 和 `ingest` 同一个进程、文件头只读一遍；规格 6.11、10.5 的新定义与预算（T_start + 1.5 × T_adapter）；1m 实测两遍是预算的 82% 和 67%（机器有负载）
   - 规格：第 6.11、10.5 节
   - 依赖：GB-02（同一批任务划分，不并行改同一批文件时可先做 h5ad 部分）
   - 内容：`configurable` 状态提前到 `probe` 加列名与类型、降维列表之后，元数据值在后台写；h5ad 的 `probe` 和 `ingest` 合成一个任务；改规格 6.11 里"可以开始配置"的定义，按新定义重定预算（写明下限由哪些部分组成）
