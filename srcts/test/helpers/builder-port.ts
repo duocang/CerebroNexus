@@ -63,7 +63,7 @@ export function recipeJson(names: string[] = ["PBMC", "Brain"], output: Record<s
 }
 
 /** A `bld_state` payload as R sends it. */
-export function statePayload(over: Partial<{ version: number; names: string[]; datasets: DatasetRow[]; issues: BldIssue[]; enabled: boolean; blocking: number; warnings: number; running: boolean; reply: unknown; output: Record<string, unknown>; recipe: Record<string, Record<string, unknown>>; upload: { url: string; max_bytes: number | null }; accounts: string[]; result: unknown }> = {}): Record<string, unknown> {
+export function statePayload(over: Partial<{ version: number; names: string[]; datasets: DatasetRow[]; issues: BldIssue[]; enabled: boolean; blocking: number; warnings: number; running: boolean; reply: unknown; output: Record<string, unknown>; recipe: Record<string, Record<string, unknown>>; upload: { url: string; max_bytes: number | null }; accounts: string[]; result: unknown; project: unknown }> = {}): Record<string, unknown> {
   const names = over.names ?? ["PBMC", "Brain"];
   const issues = over.issues ?? [];
   const blocking = over.blocking ?? issues.filter((i) => i.level === "blocking").length;
@@ -76,6 +76,7 @@ export function statePayload(over: Partial<{ version: number; names: string[]; d
   };
   if (over.reply !== undefined) payload.reply = over.reply;
   if (over.upload !== undefined) payload.upload = over.upload;
+  if (over.project !== undefined) payload.project = over.project;
   return payload;
 }
 

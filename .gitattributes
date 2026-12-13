@@ -11,3 +11,8 @@ tests/protocol-samples/** -text
 inst/web/dist/** -text
 srcts/src/protocol/manifest.gen.ts text eol=lf
 srcts/src/protocol/recipe.gen.ts text eol=lf
+
+# OpenJPEG as published, copied unchanged into the build products and into the test fixtures.
+srcts/assets/j2k/** -text
+srcts/test/fixtures/j2k/** -text
+srcts/test/fixtures/tiles/*.bin -text

@@ -243,13 +243,23 @@ cnx_section_image <- function(
   spec,
   root = sprintf("spatial/%s/img", sid)
 ) {
-  if (!is.list(spec) || is.null(spec$file)) {
+  if (!is.list(spec) || (is.null(spec$file) && is.null(spec$url))) {
     cnx_abort(
       "each picture is list(file = , label = , affine = , roi = )",
       class = "cnx_bad_image"
     )
   }
+  if (cnx_image_is_tiled(spec)) {
+    if (!startsWith(root, "spatial/")) {
+      cnx_abort(
+        "only a section's picture can be a TIFF, an OME-Zarr store or a web address",
+        class = "cnx_bad_image"
+      )
+    }
+    return(cnx_tiled_image(st, sid, spec, root))
+  }
   label <- spec$label %||% tools::file_path_sans_ext(basename(spec$file))
+  cnx_check_rgb_spec(spec, label)
   cnx_claim_name(st, paste0("image:", sid), label)
   iid <- cnx_next_id(st, paste0("image:", sid))
   affine <- cnx_image_affine(spec$affine, label)

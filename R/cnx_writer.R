@@ -542,10 +542,16 @@ cnx_finalize <- function(st) {
     observation_unit = ds$observation_unit %||% "cell",
     source = ds$source
   )
+  cnx_check_image_regions(st)
   manifest <- cnx_build_manifest(st)
   json <- paste0(cnx_to_json(manifest), "\n")
   # the writer and the schema must agree on every manifest it makes
   schema_problems <- cnx_schema_check(json)
+  if (!length(schema_problems)) {
+    schema_problems <- cnx_tiled_problems(
+      jsonlite::fromJSON(json, simplifyVector = FALSE)
+    )
+  }
   if (length(schema_problems)) {
     cnx_abort(
       paste(

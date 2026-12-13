@@ -83,7 +83,8 @@ write_test_tiff <- function(
   colors = NULL,
   ome = TRUE,
   strips = FALSE,
-  rgb = FALSE
+  rgb = FALSE,
+  predictor = FALSE
 ) {
   compression <- match.arg(compression)
   endian <- match.arg(endian)
@@ -184,6 +185,16 @@ write_test_tiff <- function(
         } else if (rgb) {
           as.raw(as.integer(aperm(block, c(3L, 2L, 1L))))
         } else {
+          if (predictor) {
+            ## Horizontal differencing (TIFF predictor 2) of 8- and 16-bit rows.
+            modulus <- 2^(bytes_per * 8L)
+            block <- t(apply(block, 1L, function(r) {
+              c(r[[1L]], diff(r)) %% modulus
+            }))
+            if (ncol(block) == 1L) {
+              block <- t(block)
+            }
+          }
           encode_samples(t(block))
         }
         if (compression == "deflate") {
@@ -273,6 +284,13 @@ write_test_tiff <- function(
         values = rep(switch(dtype, float32 = 3L, int16 = 2L, 1L), samples)
       )
     )
+    if (predictor) {
+      entries <- c(
+        entries[1:8],
+        list(list(tag = 317, type = 3L, values = 2L)),
+        entries[-(1:8)]
+      )
+    }
     sizes <- vapply(level$tiles, length, numeric(1))
     if (strips) {
       entries <- c(
