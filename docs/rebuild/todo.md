@@ -1353,7 +1353,7 @@
   - 基线有、9.0 不做的（不是缺漏）：旧"Cells shown (%)"（规格 4.14 取消，FP-10 第 1 条）、图片的外置与嵌入两种存法和 BI-P16（规格 4.8）
   - S-19 空间部分各项落在哪：BI-P01 → B-13k（加 B-13d）；BI-P02 → B-13f、B-13k；BI-P03 → B-13i（加 B-13d、B-13g）；BI-P04 → B-13b、B-13j；BI-P05 → B-13i；BI-P06、P07、P08 → B-13c、B-13k（加 B-13d）；BI-P09 → B-17；BI-P10 → B-14；BI-P11 至 P15 → B-13f；BI-P17 → B-13d（构建报告）；BI-X03 的 PNG/JPEG → B-13e、B-13f；全部逐项通过由 B-13l 核对
 
-- [ ] **B-13a 空间配方与清单的缺口定稿**（S；只改规格、schema、生成的类型和测试，不写功能代码；需要所有者点头的几条见下）
+- [x] **B-13a 空间配方与清单的缺口定稿**（S；只改规格、schema、生成的类型和测试，不写功能代码；需要所有者点头的几条见下） `156633f39` — 13 个缺口全部给了结论并标"待确认"（Q-014，方向与旧 Builder 同向：`align.rotation` 逆时针、`dy` 向上，`imageMatrix` 内部公式不动，换算写在规格 4.8.2）；schema、类型、测试、数值例子（8 个）；`npm run all` 通过，R 的 eng-recipe 等通过，只有 `receptor_key` 旧失败（GB-07）
   - 规格：第 4.8、6.5.1、6.6.8、6.12.1 节；`features/builder-input.md` 2.6、3.5、第 6 节 G-07；`open-questions.md` Q-009 第 2 条
   - 依赖：GATE-B（已过）
   - 产物：规格 4.8 表、6.5.1 表（`d.spatial.*` 那一行展开成每个键一行）、6.6.8"还没做的"第一条、6.12.1（本组给 `bld_state` 加的字段：`datasets[].pictures`，每张配方里的图的事实 `{section, label, width, height, bytes, kind, error}`；`datasets[].preview.pictures`）；`inst/cnx/recipe.schema.json` 里 `spatial` 的改动，重新生成 `srcts/src/protocol/recipe.gen.ts`；`tests/testthat/test-eng-recipe.R` 加往返与拒绝用例；`features/builder-input.md` 2.6 的配方路径列；本条目里每个缺口的结论
