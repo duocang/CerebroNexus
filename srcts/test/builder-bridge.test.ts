@@ -48,6 +48,23 @@ describe("bld_state", () => {
     expect(() => parseState(statePayload({ names: ["a"], datasets: [{ id: "d01", name: "a", status: "configurable", detail: null, columns: [{ name: "x" }] as never }] }))).toThrow(BridgeError);
   });
 
+  it("refuses a data set without values: R says them for every data set in every state", () => {
+    const payload = statePayload({ names: ["a", "b"] });
+    delete (payload.datasets as Array<Record<string, unknown>>)[1]!.values;
+    expect(() => parseState(payload)).toThrow(BridgeError);
+    expect(() => parseState(payload)).toThrow("bld_state.datasets[1].values is missing or of the wrong kind");
+    // a message that arrives like that is a fault of the protocol, not a state
+    const port = new FakeBuilderPort();
+    const bridge = createBuilderBridge(port);
+    const seen: string[] = [];
+    let states = 0;
+    bridge.onFault((m) => seen.push(m));
+    bridge.onState(() => states++);
+    port.receive("bld_state", payload);
+    expect(states).toBe(0);
+    expect(seen).toEqual(["bld_state.datasets[1].values is missing or of the wrong kind"]);
+  });
+
   it("refuses what does not fit the protocol", () => {
     const good = statePayload();
     const without = (key: string) => {

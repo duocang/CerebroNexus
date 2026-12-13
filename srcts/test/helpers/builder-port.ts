@@ -69,7 +69,7 @@ export function statePayload(over: Partial<{ version: number; names: string[]; d
     version: over.version ?? 0,
     recipe: recipeJson(names, over.output ?? {}),
     issues,
-    datasets: over.datasets ?? names.map((name, i) => ({ id: `d${String(i + 1).padStart(2, "0")}`, name, status: "ready", detail: null, preview: null })),
+    datasets: (over.datasets ?? names.map((name, i) => ({ id: `d${String(i + 1).padStart(2, "0")}`, name, status: "ready" as const, detail: null, preview: null }))).map((row) => ({ values: "ready", ...row })),
     build: { enabled: over.enabled ?? blocking === 0, blocking, warnings: over.warnings ?? 0, running: over.running ?? false, phase: over.running ? "running" : "idle", error: null, accounts: over.accounts ?? [], result: over.result ?? null },
   };
   if (over.reply !== undefined) payload.reply = over.reply;

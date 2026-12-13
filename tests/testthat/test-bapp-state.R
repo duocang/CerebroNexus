@@ -177,6 +177,15 @@ test_that("the build is offered when nothing blocks it and no build runs", {
   expect_equal(bapp_build_state(warned)$warnings, 1L)
 })
 
+test_that("the build waits for the values of the metadata, and that is not a problem", {
+  none <- problems_for()
+  waiting <- bapp_build_state(none, values_pending = TRUE)
+  expect_false(waiting$enabled)
+  expect_equal(waiting$blocking, 0L)
+  expect_equal(waiting$warnings, 0L)
+  expect_true(bapp_build_state(none, values_pending = FALSE)$enabled)
+})
+
 test_that("problems are lists with their data set, or none for the output", {
   rows <- bapp_issue_rows(problems_for("missing"))
   expect_length(rows, 1L)
@@ -268,9 +277,80 @@ test_that("the state message says which data sets wait for their values, and lis
   m <- bapp_state_message(recipe, 1L, issues, written, heads = list(d01 = head))
   expect_equal(m$datasets[[1L]]$values, "ready")
   # before the head is read there is nothing to list
-  m <- bapp_state_message(recipe, 1L, issues, task_table(task("probe", "running")))
+  m <- bapp_state_message(
+    recipe,
+    1L,
+    issues,
+    task_table(task("probe", "running"))
+  )
   expect_null(m$datasets[[1L]]$columns)
   expect_equal(m$datasets[[1L]]$values, "pending")
+})
+
+test_that("the build button waits until the values of every data set are written", {
+  dir <- withr::local_tempdir()
+  recipe <- bapp_test_recipe(c(
+    PBMC = bapp_test_file(dir, "a.rds"),
+    Brain = bapp_test_file(dir, "b.rds")
+  ))
+  issues <- eng_issues(
+    recipe,
+    list(
+      d01 = list(source = list(state = "ok")),
+      d02 = list(source = list(state = "ok"))
+    )
+  )
+  written <- function(dataset) {
+    list(
+      task("ingest", "done", dataset = dataset),
+      task("expression", "done", dataset = dataset)
+    )
+  }
+  # d02 is configurable and its values are being written: nothing blocks, and
+  # the button is still off
+  tasks <- do.call(
+    task_table,
+    c(
+      written("d01"),
+      list(task("probe", "done", "d02"), task("ingest", "running", "d02"))
+    )
+  )
+  m <- bapp_state_message(recipe, 1L, issues, tasks)
+  expect_equal(
+    vapply(m$datasets, function(d) d$values, ""),
+    c("ready", "pending")
+  )
+  expect_equal(m$build$blocking, 0L)
+  expect_false(m$build$enabled)
+  # once d02's values are written it is on
+  tasks <- do.call(task_table, c(written("d01"), written("d02")))
+  m <- bapp_state_message(recipe, 1L, issues, tasks)
+  expect_equal(m$build$blocking, 0L)
+  expect_true(m$build$enabled)
+})
+
+test_that("a workspace given tasks and heads (a fixture) tells the page both", {
+  dir <- withr::local_tempdir()
+  recipe <- bapp_test_recipe(c(PBMC = bapp_test_file(dir, "a.rds")))
+  head <- list(
+    columns = list(list(name = "cell_type", type = "character")),
+    reductions = list(list(name = "umap", dims = 2L))
+  )
+  ws <- bapp_workspace(
+    recipe,
+    tasks = function() {
+      task_table(task("probe", "done"), task("ingest", "running"))
+    },
+    heads = list(d01 = head)
+  )
+  state <- bapp_ws_state(ws)
+  expect_equal(state$datasets[[1L]]$columns, head$columns)
+  expect_equal(state$datasets[[1L]]$values, "pending")
+  expect_false(state$build$enabled)
+  expect_equal(state$build$blocking, 0L)
+  # without heads a workspace that runs no queue lists none
+  bare <- bapp_workspace(recipe)
+  expect_null(bapp_ws_state(bare)$datasets[[1L]]$columns)
 })
 
 test_that("the head of a probe result is its columns with their types and its projections", {

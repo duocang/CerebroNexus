@@ -1,7 +1,7 @@
 // B-03, B-04: the workspace in a real browser, against the real R server. The
 // page is read through `window.__bldProbe` and the elements it draws.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { openBuilder, startBrowser, startBuilder } from "./harness.mjs";
@@ -159,6 +159,43 @@ describe("a Builder with its data sets read", () => {
     await settled(page, before + 3);
     const recipe = JSON.parse(await probe(page, (p) => p.recipe.json));
     assert.equal(recipe.output.kind, "datasets");
+    await page.close();
+  });
+});
+
+describe("a data set whose values of the metadata are still being written", () => {
+  let app;
+  before(async () => {
+    app = await startBuilder({ setup: setupOf("values.R") });
+  });
+  after(async () => {
+    await app?.stop();
+  });
+
+  const buildOf = (page) => probe(page, (p) => ({ enabled: p.buildState.enabled, blocking: p.buildState.blocking, running: p.buildState.running }));
+
+  test("says so, and the build waits though nothing blocks it", async () => {
+    const page = await openBuilder(browser, app);
+    await ready(page);
+    assert.deepEqual(await probe(page, (p) => p.datasets.map((d) => ({ status: d.status, values: d.values }))), [{ status: "configurable", values: "pending" }]);
+    assert.equal(await page.locator('[data-field="values.pending"]').count(), 1);
+    assert.deepEqual(await buildOf(page), { enabled: false, blocking: 0, running: false });
+    assert.equal(await page.locator(".bld-build").isDisabled(), true);
+    assert.equal(await page.locator(".bld-problems").count(), 0);
+    assert.deepEqual(page.problems, []);
+    await page.close();
+  });
+
+  test("the build is offered, without a reload, when the values are written", async () => {
+    const page = await openBuilder(browser, app);
+    await ready(page);
+    assert.equal(await page.locator(".bld-build").isDisabled(), true);
+    writeFileSync(path.join(app.tmp, "values.written"), "");
+    await page.waitForFunction(() => window.__bldProbe.datasets[0].values === "ready", null, { timeout: 15_000 });
+    assert.equal(await page.locator('[data-field="values.pending"]').count(), 0);
+    assert.deepEqual(await buildOf(page), { enabled: true, blocking: 0, running: false });
+    assert.equal(await page.locator(".bld-build").isEnabled(), true);
+    assert.deepEqual(page.problems, []);
     await page.close();
   });
 });

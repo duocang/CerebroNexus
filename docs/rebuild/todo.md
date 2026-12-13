@@ -1292,7 +1292,7 @@
   - 内容：Seurat 和 SCE 源的 `probe`、`ingest`、`expression` 改成同一个工作进程里连续做（一个源一个任务，三步共用打开的对象，RDS 只读一遍）；任务的取消和进度按阶段报告；规格 6.9 里"每个步骤一个新进程"改成"同一个源的前几步可合并"，h5ad 不受影响。产物写后读回算 MD5 的偏差：改规格措辞或做成可关闭，按对 1m 时间的影响选
   - 验收：visium-prostate、xenium-prime 默认路径里 Job Object 读源字节 ≈ 1.1 倍源（不是 3 遍）；取消和进度仍有按阶段的测试；缓存键和产物字节与改前相同（`test-bapp-recipe-bytes.R`）
 
-- [x] **GB-03 条件 3：可以开始配置提前**（L） `f18de2a90`、`87c3130f7`（合并 `902d76349`）— `configurable` 在 `probe` 之后，状态消息里有 `values`、`columns`、`reductions`，`ingesting` 去掉（8 个状态）；h5ad、h5mu 的 `probe` 和 `ingest` 同一个进程、文件头只读一遍；规格 6.11、10.5 的新定义与预算（T_start + 1.5 × T_adapter）；1m 实测两遍是预算的 82% 和 67%（机器有负载）
+- [x] **GB-03 条件 3：可以开始配置提前**（L） `f18de2a90`、`87c3130f7`（合并 `902d76349`）— `configurable` 在 `probe` 之后，状态消息里有 `values`、`columns`、`reductions`，`ingesting` 去掉（8 个状态），去掉的条件已落实（所有者 2026-12-13）：有数据集的 `values` 还是 `pending` 时 `build.enabled` 为假、构建键禁用（`blocking` 不变），页面显示"元数据的值正在写入"，写完不刷新就可点（R 测试 `test-bapp-state.R`，e2e `workspace.e2e.mjs` 加夹具 `values.R`）；前端不再把缺 `values` 的状态当 `ready`，报错并显示在页面上（规格 6.12.1，BC-19）；h5ad、h5mu 的 `probe` 和 `ingest` 同一个进程、文件头只读一遍；规格 6.11、10.5 的新定义与预算（T_start + 1.5 × T_adapter）；1m 实测两遍是预算的 82% 和 67%（机器有负载）
   - 规格：第 6.11、10.5 节
   - 依赖：GB-02（同一批任务划分，不并行改同一批文件时可先做 h5ad 部分）
   - 内容：`configurable` 状态提前到 `probe` 加列名与类型、降维列表之后，元数据值在后台写；h5ad 的 `probe` 和 `ingest` 合成一个任务；改规格 6.11 里"可以开始配置"的定义，按新定义重定预算（写明下限由哪些部分组成）
@@ -1581,4 +1581,4 @@
 | REL 发布 | 8 |
 | 合计 | 242 |
 
-- 2026-12-13 所有者对 GATE-B 遗留问题的决定（预算形式、probe 类型优化、`ingesting` 条件、`session_grace`、`values` 缺失、取消测试）：见 `gate-b.md` 末节"所有者对遗留问题的决定"。第 1、2、4、6 条已做；第 3 条（值没写完时构建按钮不可点，加 e2e）和第 5 条（缺 `values` 报错）待做，设计已写在那一节。GB-06 要加：空闲机器上重量条件 3，用 `tools/perf/builder/time-adapter.R`。
+- 2026-12-13 所有者对 GATE-B 遗留问题的决定（预算形式、probe 类型优化、`ingesting` 条件、`session_grace`、`values` 缺失、取消测试）：见 `gate-b.md` 末节"所有者对遗留问题的决定"。第 1、2、4、6 条已做；第 3 条（值没写完时构建按钮不可点，加 e2e）和第 5 条（缺 `values` 报错）在 `rebuild/gb-values` 分支做完，见 `gate-b.md` 同节。GB-06 要加：空闲机器上重量条件 3，用 `tools/perf/builder/time-adapter.R`。
