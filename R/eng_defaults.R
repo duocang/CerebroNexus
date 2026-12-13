@@ -158,6 +158,21 @@ eng_meta_levels_used <- function(column) {
 
 eng_meta_n_used <- function(column) sum(eng_meta_used(column))
 
+# The levels of a categorical column that an author can put in order: all of
+# them but the level of missing values, which stays last (`recipe
+# meta.level_order`). `NULL` when the names are not in the manifest (more than
+# 256 levels).
+eng_meta_orderable <- function(column) {
+  if (is.null(column$levels)) {
+    return(NULL)
+  }
+  lv <- as.character(unlist(column$levels))
+  if (!is.null(column$na_level)) {
+    lv <- lv[-(column$na_level + 1L)]
+  }
+  lv
+}
+
 # The grouping columns a data set can have: `candidates` (in the manifest's
 # order) and, for each other column, why not (`blocked`). A column cannot be a
 # group when it is a number, a quality value, has fewer than two values, has a

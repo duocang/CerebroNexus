@@ -174,12 +174,14 @@ img_tiff_splice_jpeg <- function(tables, bytes) {
   c(tables[seq_len(length(tables) - 2L)], bytes[-(1:2)])
 }
 
-# The stored bytes of one tile of directory `d` (0-based, index order), read
-# through the index `parts` from the files `paths` (in tree-index order). A
-# virtual tile of strips is the list of its strips' bytes; a tile that was never
-# stored is an empty raw vector. `level` is the manifest's description of the
-# level the directory is in.
-img_tiff_read_tile <- function(paths, parts, d, level, tx, ty) {
+# Where the stored bytes of one tile of directory `d` (0-based, index order)
+# are: `list(file, offsets, counts, tables, strips)`, `file` the 0-based
+# position of the file the directory is in, `offsets` and `counts` the byte
+# ranges of the tile (a virtual tile of strips has one per strip, the ones that
+# are stored), `tables` the JPEG tables to splice in. NULL when the tile is
+# outside the level. `level` is the manifest's description of the level the
+# directory is in.
+img_tiff_tile_ranges <- function(parts, d, level, tx, ty) {
   dirs <- parts$dirs[d * 5L + 1:5]
   file <- dirs[[1L]]
   first <- dirs[[2L]]
@@ -207,19 +209,49 @@ img_tiff_read_tile <- function(paths, parts, d, level, tx, ty) {
   } else {
     raw()
   }
-  h <- img_file_open(paths[[file + 1L]])
+  list(
+    file = file,
+    offsets = parts$offsets[at + 1],
+    counts = parts$counts[at + 1],
+    tables = tables,
+    strips = strips
+  )
+}
+
+# The tile that the bytes `pieces` (one per range of `ranges`, a stored piece
+# of a file or `raw()`) make: JPEG pieces get their tables, a virtual tile of
+# strips is the list of its strips' bytes.
+img_tiff_tile_from_pieces <- function(ranges, level, pieces) {
+  if (identical(level$compression, 7L)) {
+    pieces <- lapply(pieces, function(bytes) {
+      if (length(bytes)) {
+        img_tiff_splice_jpeg(ranges$tables, bytes)
+      } else {
+        bytes
+      }
+    })
+  }
+  if (ranges$strips > 1L) pieces else pieces[[1L]]
+}
+
+# The stored bytes of one tile of directory `d` (0-based, index order), read
+# through the index `parts` from the files `paths` (in tree-index order). A
+# virtual tile of strips is the list of its strips' bytes; a tile that was never
+# stored is an empty raw vector. `level` is the manifest's description of the
+# level the directory is in.
+img_tiff_read_tile <- function(paths, parts, d, level, tx, ty) {
+  ranges <- img_tiff_tile_ranges(parts, d, level, tx, ty)
+  if (is.null(ranges)) {
+    return(NULL)
+  }
+  h <- img_file_open(paths[[ranges$file + 1L]])
   on.exit(h$close(), add = TRUE)
-  pieces <- lapply(at, function(i) {
-    count <- parts$counts[[i + 1L]]
+  pieces <- lapply(seq_along(ranges$counts), function(i) {
+    count <- ranges$counts[[i]]
     if (count <= 0) {
       return(raw())
     }
-    bytes <- h$read(parts$offsets[[i + 1L]], count)
-    if (identical(level$compression, 7L)) {
-      img_tiff_splice_jpeg(tables, bytes)
-    } else {
-      bytes
-    }
+    h$read(ranges$offsets[[i]], count)
   })
-  if (strips > 1L) pieces else pieces[[1L]]
+  img_tiff_tile_from_pieces(ranges, level, pieces)
 }

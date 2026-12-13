@@ -234,7 +234,8 @@ bapp_state_message <- function(
   heads = list(),
   contents = list(),
   attached = list(),
-  files = list()
+  files = list(),
+  metas = list()
 ) {
   datasets <- unname(lapply(recipe$datasets, function(d) {
     s <- bapp_dataset_status(d$id, issues, tasks)
@@ -252,7 +253,8 @@ bapp_state_message <- function(
       preview_error = preview_errors[[d$id]],
       content = contents[[d$id]],
       attached = attached[[d$id]],
-      files = unname(files[[d$id]] %||% list())
+      files = unname(files[[d$id]] %||% list()),
+      meta = metas[[d$id]]
     )
   }))
   values_pending <- any(vapply(

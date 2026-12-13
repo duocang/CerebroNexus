@@ -48,7 +48,7 @@
 - 指纹是 `"cnx1-"` 加 `manifest.json` 全部字节的 MD5。清单列出每个资源的字节数和 MD5，所以清单的字节决定全部内容。
 - 清单顶层有 `"format": "cnx"` 和 `"version": 1`。读取器遇到其他版本必须报错，不得尝试读。
 - 同样的输入、同样的参数，写入器写出的清单和资源逐字节相同。唯一的例外是 `tables/*.qs2`：它们是 R 的序列化，字节随 R 和 qs2 的版本而变，内容不变。
-- 校验分两级：`manifest`（清单符合 Schema、每个资源存在且字节数相符、没有多余文件）和 `full`（再核对每个资源的 MD5，并做语义检查：编码小于 level 数、行号升序且不越界、基因索引与块一致、图片尺寸与声明一致、HLA 网络的边不越界等）。R 里是 `validateCerebro(path, level)`，返回每个问题一行的表（资源路径、类别、说明）。
+- 校验分两级：`manifest`（清单符合 Schema、每个资源存在且字节数相符、没有多余文件）和 `full`（再核对每个资源的 MD5，并做语义检查：编码小于 level 数、行号升序且不越界、基因索引与块一致、图片尺寸与声明一致、HLA 网络的边不越界、`tiled` 图的原文件头与清单一致等）。R 里是 `validateCerebro(path, level)`，返回每个问题一行的表（资源路径、类别、说明）；类别 `link` 是只记路径的显微图的文件不在了或字节数变了。
 - 浏览器不验 MD5，只核对字节数。
 
 ## 3. 资源描述
@@ -454,6 +454,21 @@
 目录的次序：`d = level + n_levels × (channel + n_channels × (z + size_z × t))`，都从 0 数，`rgb` 的图 `n_channels` 是 1。一个目录的五个数：`file` 是它所在的文件在 `tree` 索引里的位置（单个 TIFF 为 0）；`first` 和 `n` 是它在 `offsets`、`counts` 里的起点和个数；`tables_at` 和 `tables_len` 是它的 JPEG 表在 `tables` 里的起点和长度（没有则都为 0）。这一层第 `ty` 行第 `tx` 列的瓦片是项 `first + ty × across + tx`（`across` 是每行的瓦片数）；条带并成虚拟瓦片的层，第 `ty` 个虚拟瓦片是项 `first + ty × strips` 起的至多 `strips` 项，`tx` 只能是 0。清单里 `dirs` 的个数一定是 `5 × n_levels × n_channels × size_z × size_t`，`offsets` 和 `counts` 的个数相同；`manifest` 级校验核对这些。
 
 校验：除了 Schema，`manifest` 级核对各部分要彼此一致（`source` 只有一个来源、`source.res` 的类型与 `format` 相配、第 0 层与整图同尺寸、各层依次变小、`rgb` 与 `samples`、`dtype`、通道数相配、通道名不重复且 `min` 小于 `max`、`region` 需要 `roi_column`、OME-Zarr 的 `byte_order` 与 `compression`、索引的个数），问题的类别是 `schema`；文件本身（`tiff`、`tree`）按第 3 节核对。
+
+### 8.2 写入器怎么写 `tiled` 图片（VIV-05，`R/cnx_writer_tiled.R`、`R/cnx_tiled_copy.R`、`R/img_tiff_decode.R`）
+
+`w$add_section(images = list(list(file | url, label, affine, roi, region, channels, link)))`：`file` 是 TIFF 类文件（`.tif`、`.tiff`、`.ome.tif(f)`、`.qptiff`）、`*.companion.ome`、一个文件夹（每通道一个 TIFF，或 OME-Zarr 存储）；PNG、JPEG 仍是 `rgb`。`region`、`channels`、`link`、`url` 只给 `tiled`，给了 PNG 或 JPEG 就报错。
+
+- **只读头和目录**：写入器用 `img_open()` 读描述，不读第 0 层像素；描述里的宽高、类型、通道、物理像素、层原样写进清单。读取器的错误码（`image_too_coarse`、`image_corrupt`、`image_unsupported`、`image_mismatch`、`image_missing`）保留为错误的第一个类，第二个类是 `cnx_bad_image`，引擎据此给问题列表出说明。
+- **文件怎么放**：单个 TIFF 放成 `spatial/<sid>/img/<iid>/src/image<扩展名>`（扩展名取自源文件，小写：`.ome.tif`、`.ome.tiff`、`.tif`、`.tiff`、`.qptiff`），名字固定，所以同一张图换个文件名指纹不变。多文件 OME-TIFF、TIFF 文件夹、OME-Zarr 放成 `src/` 这个 `tree`，成员保持原名（Zarr 保持存储里的相对路径）：多文件和文件夹只拷图描述里实际读的文件（`image$files`，伴随文件 `*.companion.ome` 在内），文件夹里别的东西（说明文件、`._` 开头的残留）不进数据集；Zarr 拷整个存储。两个成员重名（不同目录下同名的 TIFF）报错。
+- **`file_order`**：瓦片位置索引（`tiles.bin`）的 `dirs` 里第一个数（`file`）是文件在 `tree` 索引里的位置，`tree` 索引按路径的字节序排，所以写索引时 `file_order = sort(basename(成员), method = "radix")`，文件出现的次序（通道次序）不影响它。单个 TIFF 和 `link` 的文件位置是 0。校验（`cnx_full_tiled()`）用同一个次序重算索引再逐项核对。
+- **拷贝**：固定缓冲 8 MiB，一遍读一遍写；小于缓冲的文件（Zarr 的几万个小块）交给 `file.copy()`。R 没有能一块块喂的 MD5，所以 MD5 是对刚写好的副本算一遍（规格 4.13 里那个唯一的"第二遍"，文件还在系统缓存里；源文件只读一遍），耗时分开记。`build.json` 的 `images` 数组每张图一项：`section`、`picture`、`label`、`format`、`link`、`files`、`bytes`、`copy_seconds`、`hash_seconds`。
+- **`link = TRUE`**：只对单个 TIFF 文件有效（文件夹、多文件、Zarr 要拷，用 `link` 报错并指出）。不拷贝，清单记 `source.link = {path, bytes}`（绝对路径，正斜杠），`tiles.bin` 照写。`validateCerebro()` 的 `manifest` 与 `full` 级在文件不在或字节数变了时报类别 `link`，`full` 级还会按路径打开原文件核对头和索引。
+- **`url`**（VIV-11）：写入器用 `img_tiff_open_remote()` 经 HEAD 和范围请求读目录（不下载文件，服务器必须发 `Accept-Ranges: bytes`，不跟随重定向）；主机必须在 `options(cerebro.remote_image_hosts = )`（配方的 `output.remote_image_hosts` 由引擎设进来）里，不在名单就报 `image_host`，带用户名口令的地址报 `image_url`，一个请求也不发。清单只记网址、没有 `index`、没有拷贝；像素没有读，所以通道窗口是样本类型的范围，`build.json` 的 `channel_windows` 写明原因。文件夹形式不能是远程（用主文件的地址）；远程 OME-Zarr 9.0 不做。
+- **通道**：每个通道的 `min`、`max` 是写入器对最粗层（第 0 个 z、t）的非零像素按 Viv 的办法定的窗口：把非零值排序，下限取第 `ceiling(n × 0.0005)` 个，上限取第 `floor(n × 0.9995)` 个（从 0 数，不越界；一个值都没有为 `[0, 1]`；下限不小于上限时上限加 1）。R 解码 无压缩、LZW、Deflate（含 32946）、PackBits 和预测器 2；JPEG 2000 和灰度 JPEG 瓦片 R 不解码，那个通道的窗口是样本类型的范围（`u8` 为 0 至 255，`u16` 为 0 至 65535，浮点为 0 至 1），并在 `build.json` 的 `channel_windows` 里记下是哪个通道、为什么。OME-Zarr 带 `omero` 显示窗口时用它，否则同上从最粗层的块算。`rgb` 图的窗口是 0 至 255。颜色和名字取自文件（`img_default_colors()` 补缺）。每个超过 4 个通道的图默认只显示前 4 个（`visible: true`），其余隐藏（VIV-101）。
+- **作者预设**（`channels = `，VIV-112）：名字向量表示只显示这些通道；以通道名为名的列表给 `color`（`#rrggbb`、`#rgb` 或 R 的颜色名，写成小写 `#rrggbb`）、`visible`、`min`、`max`、`label`（显示名，即清单里的 `name`）、`colormap`（9 种之一）；列表没点名的通道隐藏，点名的通道默认显示。错误按旧实现的措辞报：没有这个通道（并列出有哪些）、颜色不合法、`visible` 不是逻辑值、`min` 不小于 `max`、色图不在 9 种之内、未知键、改名后重名。`rgb` 图没有通道设置。
+- **`affine`**：不给是单位变换；给 6 个数照写；给 `"physical"` 时按文件自己的像素大小放：`a = 像素宽（微米）`、`d = 像素高`，Zarr 存储的平移（`coordinateTransformations` 里最终的 `translation`，换成微米）进 `e`、`f`；没有像素大小或单位不是长度时报错。写入器**不**按细胞的范围猜位置（"按像素"还是"物理单位"由引擎在 VIV-06 里按细胞包围盒定，决定 `affine`）。
+- **`region`**：必须是 `roi_column` 那一列的一个取值；`finalize()` 检查（没有 `roi_column` 报错；列的 level 在清单里直接列出时核对取值），再用 `cnx_tiled_problems()` 过一遍清单，写入器写出的清单一定过 `validateCerebro()` 的 `schema` 级。
 
 ## 9. 轨迹
 

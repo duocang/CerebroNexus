@@ -5,15 +5,21 @@
 
 # The files a picture is read from: one opened state per file, kept until
 # `close()`.
-img_tiff_files <- function() {
+#
+# `opener` makes the handle of a path (`img_file_open`, or `img_remote_open` for
+# the addresses of a picture on the web, `remote`).
+img_tiff_files <- function(opener = img_file_open, remote = FALSE) {
   states <- new.env(parent = emptyenv())
   handles <- list()
   list(
+    remote = remote,
     open = function(path) {
-      path <- normalizePath(path, winslash = "/", mustWork = TRUE)
+      if (!remote) {
+        path <- normalizePath(path, winslash = "/", mustWork = TRUE)
+      }
       state <- states[[path]]
       if (is.null(state)) {
-        h <- img_file_open(path)
+        h <- opener(path)
         handles[[length(handles) + 1L]] <<- h
         state <- img_tiff_state(path, h)
         states[[path]] <- state
@@ -34,8 +40,8 @@ img_tiff_files <- function() {
 # The file a plane belongs to when the OME-XML of `state` puts it elsewhere. It
 # sits next to the file that names it.
 img_tiff_sibling <- function(files, state, name) {
-  target <- file.path(dirname(state$path), basename(name))
-  if (!file.exists(target)) {
+  target <- img_tiff_neighbour(files, state$path, name)
+  if (!files$remote && !file.exists(target)) {
     img_abort(
       sprintf(
         "%s is one file of a multi-file OME-TIFF; `%s` must sit next to it.",
@@ -47,6 +53,18 @@ img_tiff_sibling <- function(files, state, name) {
     )
   }
   files$open(target)
+}
+
+# The path (or web address) of the file `name` that sits next to `path`.
+img_tiff_neighbour <- function(files, path, name) {
+  if (files$remote) {
+    paste0(
+      sub("[^/]*$", "", path),
+      utils::URLencode(basename(name), reserved = TRUE)
+    )
+  } else {
+    file.path(dirname(path), basename(name))
+  }
 }
 
 # The pixel size of a picture, as `list(x, y, unit, z)` (`z` only when the file

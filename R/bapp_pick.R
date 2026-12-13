@@ -16,7 +16,11 @@ BAPP_PICK_PROMPTS <- c(
   attach_tables = "Choose table files",
   attach_markers = "Choose marker gene tables",
   attach_immune = "Choose an immune repertoire file",
-  attach_hla = "Choose an HLA typing file"
+  attach_hla = "Choose an HLA typing file",
+  project_save = "Choose a folder for the Project",
+  project_open = "Choose the folder of the Project",
+  relink_file = "Choose the data set file",
+  relink_folder = "Choose the SpatialData folder (.zarr)"
 )
 
 # The dialogs that choose files, and what each offers: the name of the kind
@@ -43,6 +47,16 @@ BAPP_PICK_FILES <- list(
     extensions = BAPP_ATTACH_KINDS$hla$extensions
   )
 )
+
+# The dialogs that choose files; the others choose a folder.
+bapp_pick_files <- function(kind) {
+  kind %in%
+    c(
+      "dataset_files",
+      "relink_file",
+      paste0("attach_", names(BAPP_ATTACH_KINDS))
+    )
+}
 
 bapp_is_wsl <- function() {
   identical(Sys.info()[["sysname"]], "Linux") &&
@@ -128,9 +142,9 @@ public static class CnxFolderPicker {
 bapp_pick_powershell <- function(kind) {
   prompt <- bapp_ps_quote(BAPP_PICK_PROMPTS[[kind]])
   cancel <- bapp_ps_quote(BAPP_PICK_CANCELLED)
-  files <- BAPP_PICK_FILES[[kind]]
+  files <- BAPP_PICK_FILES[[kind]] %||% BAPP_PICK_FILES$dataset_files
   extensions <- paste0("*.", files$extensions, collapse = ";")
-  dialog <- if (!is.null(files)) {
+  dialog <- if (bapp_pick_files(kind)) {
     c(
       "$d = New-Object System.Windows.Forms.OpenFileDialog",
       paste0("$d.Title = ", prompt),
@@ -143,7 +157,10 @@ bapp_pick_powershell <- function(kind) {
           extensions
         ))
       ),
-      "$d.Multiselect = $true",
+      paste0(
+        "$d.Multiselect = ",
+        if (identical(kind, "relink_file")) "$false" else "$true"
+      ),
       "$d.AutoUpgradeEnabled = $true",
       "if ($d.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {",
       "  $d.FileNames | ForEach-Object { [Console]::WriteLine($_) }",
@@ -164,7 +181,7 @@ bapp_pick_powershell <- function(kind) {
       "$ErrorActionPreference = 'Stop'",
       "Add-Type -AssemblyName System.Windows.Forms",
       "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)",
-      if (is.null(files)) {
+      if (!bapp_pick_files(kind)) {
         c(
           "$src = @'",
           BAPP_FOLDER_DIALOG,
@@ -205,7 +222,7 @@ bapp_pick_spec <- function(
   wsl = bapp_is_wsl()
 ) {
   prompt <- BAPP_PICK_PROMPTS[[kind]]
-  files <- kind %in% names(BAPP_PICK_FILES)
+  files <- bapp_pick_files(kind)
   if (
     identical(system, "Windows") || (identical(system, "Linux") && isTRUE(wsl))
   ) {

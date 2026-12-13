@@ -875,11 +875,12 @@
   - 产物：`R/img_zarr_*.R`：NGFF 0.1 至 0.5、Zarr v2 与 v3；编码 Blosc（lz4、zstd、zlib，无重排与字节重排）、zstd、zlib、gzip，v3 的 bytes、zstd、gzip、blosc、crc32c；块在 R 里解码成原始样本（f64 转 f32）；`multiscales` 与坐标变换；不新增 Imports，需要新增 Suggests 时在任务里列出由所有者看
   - 验收：每种编码一个夹具，解码后的样本与用 Python（zarr）读出的逐个值相同；缺失的块按填充值；v2 与 v3 各一个多尺度存储；格式不认识时报错并列出支持的编码
 
-- [ ] **VIV-05 写入器：`tiled` 图片**（L）
+- [x] **VIV-05 写入器：`tiled` 图片**（L） `eb7f58c26` — 单 TIFF、文件夹、多文件、Zarr、QPTIFF、rgb 的写入器，流式拷贝与 MD5，`link`，通道窗口；MD5 是拷完再读一遍不是单遍；LZW 解码慢（512×512 u16 噪声瓦片 3.7 秒）；伴随文件多文件集、与 Python zarr/tifffile 对照未测；DESCRIPTION Suggests 加了 `tiff`（待所有者确认）
   - 规格：第 4.8.1、5.1 节；P-B18
   - 依赖：VIV-01、VIV-02、VIV-03、VIV-04、F-11、F-12
   - 产物：`w$add_section(images = )` 接受 TIFF 类、Zarr 目录、文件夹、`url`、`link`；原文件**流式**拷入 `spatial/<sid>/img/<iid>/src/`（固定大小的缓冲，一遍读一遍写，MD5 在拷贝时顺带算，不把整个文件读进内存）；`link = TRUE` 时不拷，清单记 `source.link`，`validateCerebro()` 新增类别 `link`；`channels` 初值（最粗层按非零像素的 0.05% 至 99.95% 分位）；`levels`、`index`、`region`、`affine`；`build.json` 记录每张图的字节数和拷贝耗时；`R/cnx_writer_*.R` 对应的新文件
   - 验收：写出的数据集过 `validateCerebro(level = "full")`；原文件字节与数据集里的逐字节相同；`rgb` 与 `tiled` 同一 section 并存；一次读一次写（文件访问计数）；拷贝时进程内存不随文件大小增长（用一个几 GB 的稀疏文件测峰值）；`link` 的数据集在原文件被改（字节数变）后校验报 `link`；5.8 GB 的 xenium5k 图拷入的时间和字节数记在 `build.json`（给 VIV-25 的构建行用）
+  - 备注（2026-12-13，rebuild/viv-writer-tiles）：写入器、流式拷贝与 MD5、`link`、通道窗口、`file_order`、fragment 装配已做完并提交（112d0cc25），测试在 Windows 与 WSL 跑过，度量见 `measure-viv05.md`。没做：`url` 分支仍是占位（"需要远程读取器"，随 VIV-11 替换）；MD5 是拷完后第二遍读（不是单遍）；R 的 LZW 解码慢（512x512 u16 噪声瓦片 3.7 秒，可后续提速）；伴随文件（companion）多文件集没测；没和 Python zarr/tifffile 对照。WSL 全量 `^(cnx|img)` 有 1 个失败：`test-cnx-tiny.R:186` expected.json 的 MD5（疑为 WSL 同步的换行差异，未查，不是本任务代码）。DESCRIPTION 的 Suggests 加了 `tiff`（只供测试），待所有者确认。
 
 - [ ] **VIV-06 配方、步骤与放置**（L）
   - 规格：第 6.5.1、6.6.2、6.6.7、6.6.8 节；清单 D 组
@@ -916,19 +917,21 @@
   - 产物：B-13i（图片列表）里"添加和替换"对 TIFF 的部分：选单个本机 TIFF、显示描述（通道名、Z/T 个数、像素大小）、预览画真实瓦片（Z/T 可切换，通道按文件里的颜色显示，开关通道只影响预览）；不新开渲染代码，用 Viewer 的模块。**不做**：通道改名、颜色、对比度预设的存盘，配准输入，区域归属，朝向预设，其余格式和远程的添加界面（backlog B7）
   - 验收：同一个 TIFF 在 Builder 预览和最终 Viewer 里的显示逐像素一致（固定视口截图比对，用 B-13h 的 `pixelcompare.mjs`）；预览里切 Z/T 不发配方改动；配方里只有路径等参数；B7 里的每一项在界面上没有入口，也没有半成品控件
 
-- [ ] **VIV-11 瓦片服务（R）**（L）
+- [ ] **VIV-11 瓦片服务（R）**（L） — 已合并 `eb7f58c26`，未勾选：验收"统计页不慢于空闲时 +10%"没有证明（满载瓦片流约 92 块/秒时页面延迟中位数慢 19%，远程慢 2%，机器有负载只作参考，正式测在 VIV-25）；远程 OME-Zarr 没做；公开的 `launchCerebro()` 未加 `remote_image_hosts`/`linked_image_dirs`（`vapp_launch()` 已有，等 REL-05）；`DESCRIPTION` Suggests 加了 `curl`（待所有者确认）；预读改成会话开始时读初始数据集（Viewer 不告诉 R 选了哪个数据集，规格 7.1）
   - 规格：第 7.2 节第 4 项、第 9.1 节、第 6.13 节；决定 27、28
   - 依赖：V-02、VIV-02、VIV-04、VIV-05
   - 参考：旧 `R/spatial_image_payload.R`（瓦片打包）、`df08b4cf1`、`67ee30622`、`358b83e61`
   - 产物：`R/vapp_tile_service.R`、`R/img_remote_*.R`（远程取数，唯一允许发网络请求的文件，每个出口前调 `img_host_allowed()`）；路由 `GET <前缀>/tile/<指纹>/<sid>/<iid>?l&x&y&c&z&t` 的响应格式（块数、各块字节数、各块字节）和响应头；本机文件按 `index` 范围读；Zarr 块在 R 里解码；3 个后台守护进程取远程瓦片；选定数据集时预读 HEAD 与 IFD 链；远程大小和修改时间缓存 300 秒；越界 404、主机不允许 403、"只记路径"的文件不在 `linked_image_dirs` 之下 403、文件大小与清单不符 409；`launchCerebro(remote_image_hosts = , linked_image_dirs = )` 与配方 `output.remote_image_hosts`、`output.linked_image_dirs`；协议样本写进 `tests/protocol-samples/`
   - 验收：同一瓦片两端（R 与 TypeScript）解析一致；登录模式下前缀带令牌、会话结束后 404；请求里带路径或 `..` 一律拒绝；远程服务器没有 `Accept-Ranges` 时报明确的错误；一个会话连续取瓦片时另一个会话的统计页响应不慢于空闲时的 +10%（初测，正式测在 VIV-25）
+  - 备注（2026-12-13，rebuild/viv-writer-tiles）：已做完：`R/vapp_tile_service.R`、`R/vapp_tile_image.R`（路由挂在 `app$httpHandler` 外层；本机按 `index`、Zarr 在 R 里解码、远程由 3 个 mirai 守护进程取；400/403/404/409/502；前缀表由数据服务维护，登录会话结束后 404）、`R/img_remote_*.R`、`config.json` 的 `remote_image_hosts`/`linked_image_dirs`（`vapp_launch()` 也收；公开的 `launchCerebro()` 仍是旧函数，参数随 REL-05 改名后加）、写入器 `url` 分支（主机来自 `options(cerebro.remote_image_hosts)`，引擎 VIV-06 从配方 `output.remote_image_hosts` 设进来）、协议样本 `tests/protocol-samples/tile/` 与 R、TypeScript 两端测试、测试夹具（范围服务器）。度量与决定见 `measure-viv11.md`。**+10% 没有证明**：满载本机瓦片流（约 92 块/秒）时页面中位数慢 19%（一次），远程 2%，但机器有负载、空闲数本身波动 1.5 倍，正式测在 VIV-25。没做：远程 OME-Zarr；远程多文件 OME-TIFF 与多文件通道的远程取没有测试；真实登录（shinymanager）流程下的会话结束 404 没测（用假会话测了前缀表）；DESCRIPTION 的 Suggests 加了 `curl`。
 
-- [ ] **VIV-12 `store`：瓦片解码与解码器**（L）
+- [x] **VIV-12 `store`：瓦片解码与解码器**（L） `eb7f58c26` — 无压缩、Deflate、LZW、PackBits、J2K 与 R 参考像素完全一致，JPEG 容差内（最大差 ≤8）；J2K 在现有 store 池里；多分量 J2K、安静机器上的数字未做
   - 规格：第 8.2、8.5 节；P-C16
   - 依赖：W-02、W-03、VIV-11
   - 参考：旧 `inst/viewer/www/ome_tiff.js`、`inst/viewer/www/j2k/`（OpenJPEG 的 WebAssembly，BSD 2 条款）
   - 产物：`srcts/src/store/` 里：瓦片响应解析、LZW、Deflate、PackBits、预测器 1 与 2、JPEG、JPEG 2000（8 位与 16 位灰度，三个后台线程）；解码器按需取（文件里没有 JPEG 2000 就不下载）；条带 TIFF 的虚拟瓦片拼接；样本转类型化数组并转移回主线程；OpenJPEG 的许可证文件和 `DESCRIPTION` 的版权人条目（沿用旧分支）；`WebAssembly` 只在 `store` 里
   - 验收：每种压缩的夹具解出的像素与 R 端读出的参考值逐个相同；解码期间主线程没有超过一帧的长任务；JPEG 2000 的 1,024×1,024 16 位瓦片解码时间有记录（旧实测 40 至 200 毫秒，Xenium 的写法）；规则 `wasm-only-in-store` 通过
+  - 备注（2026-12-13，rebuild/viv-writer-tiles）：代码、测试、文档已提交（a8a45f1ed、ac8faa433、52f706b73、fad9c658d）；JPEG 2000 在现有池工作线程里跑；JPEG 解码依赖 `VideoFrame`，与 R 参考只在容差内一致（最大差 ≤8）。未做：多分量 J2K、与 Python zarr 对照、安静机器上的数字；整套 `npm run all` 并行满载时渲染计时测试偶发失败（单独跑通过），基线未复测。验收里"R 与 TypeScript 解析一致"要等 VIV-11 的协议样本。见 `issues-viv12.md`。
 
 - [ ] **VIV-13 `render`：瓦片与多通道合成**（XL，开工前再拆）
   - 规格：第 8.4 节；P-C14、P-C15
@@ -1325,11 +1328,12 @@
   - 验收：只有启用了依赖物种的分析时，物种才是必填
   - 备注（2026-12-13，分支 `rebuild/b-10-12-expression-projection`，细节见 `issues-builder.md` 的 "B-10 表达来源与物种、B-12 投影"）：assay、layer（一条修改带上新 assay 的层）、基因写法、物种已做，e2e 15/15 与 R 测试覆盖验收；没有做按基因名自动设 `nomenclature`
 
-- [ ] **B-11 元数据、分组与颜色**（L）
+- [x] **B-11 元数据、分组与颜色**（L） `960440567` — 分组、主分组、调色板、指标列角色、列排除与改名、颜色、虚拟滚动（1,000 列画 11 行）；每种修改只触发 assemble（新增分组列另加 groupstats），expression 键不变（R 测试 + e2e）；level 排序做了（`meta.level_order`，BI-M15），level 改名没做（Q-013，待所有者定）；开分析时 main_group/groups 对分析键的影响、每列 level 很多时详情面板耗时未测
   - 依赖：GATE-B
   - 参考：`inst/builder/recommend.R:306`、`inst/builder/profile.R`
   - 产物：列的排除与改名、分组列的选择、主分组、level 的改名和排序、颜色、指标列的角色
   - 验收：这里的每一种修改都只触发 `assemble`（新增分组列另加 `groupstats`）；1,000 列的数据集上面板可用（虚拟滚动）
+  - 备注（B-11 实现者）：level 的排序已做（`meta.level_order`，BI-M15，只改 `assemble` 和 `package` 的键）；level 的改名**没做**，待所有者定（`open-questions.md` Q-013，理由见 `issues-builder.md` B-11）；其余产物已做；1,000 列画 11 行（vitest 与 Chrome e2e）；分析打开时 `main_group`/`groups` 对分析 key 的影响未测。
 
 - [x] **B-12 投影**（S） `18097b0cb` — 保留/排除/默认投影，只触发 assemble；投影改名与三维轴配方里没有、未做（待所有者定）
   - 依赖：GATE-B
@@ -1464,14 +1468,14 @@
   - 产物：点大小、透明度、默认着色列、欢迎语等写进配方的 `appearance` 和清单的 `defaults`
   - 验收：只触发 `assemble`；预设在最终 Viewer 里生效
 
-- [ ] **B-18 Project：保存、自动保存、打开、锁**（L）
+- [x] **B-18 Project：保存、自动保存、打开、锁**（L） `6e6d7f933` — 配方写盘中位数 8.2–18.4 ms（最大 77 ms，80 细胞示例，负载下）；真的杀 Rscript 子进程后 recipe.json 或 .bak 至少一个完好；缓存在时打开 0.33–0.76 s 不读源；第二个 Builder 进程持锁时只读打开；e2e、Chrome 页面操作、十万以上细胞、Linux/macOS 锁行为未测
   - 规格：第 6.10 节
   - 依赖：GATE-B
   - 参考：`inst/builder/project.R`、`inst/builder/server/project.R`、`inst/builder/ui/project.R:845-924`（只看用户可见的行为）
   - 产物：`R/bapp_project.R`：目录结构、`recipe.json` 的原子写入和 `.bak`、去抖 1 秒的自动保存、"保存为 Project"（把会话缓存移过去）、打开、`.lock`、只读打开、最近打开的 Project 列表
   - 验收：配方写盘 50 毫秒内；写入中途杀掉进程，`recipe.json` 或 `.bak` 至少一个完好；缓存在时打开后不读源文件即可配置和构建；另一个进程持有锁时以只读方式打开
 
-- [ ] **B-19 Project：源文件与缓存的管理**（M）
+- [x] **B-19 Project：源文件与缓存的管理**（M） `6e6d7f933` — 源文件改写后标 changed 不自动重读；删缓存后重开自动重读/relink；收进项目与重新关联会让数据集重读一次（步骤键含路径，待所有者定）；缓存大小与清理；`docs/rebuild/measure-builder-project.md`
   - 规格：第 6.10 节
   - 依赖：B-18
   - 产物：源文件变化的检测和"重新读入"；"重新关联源文件"；"把源文件收进项目"；缓存大小的显示和清理

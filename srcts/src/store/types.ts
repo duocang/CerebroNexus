@@ -1,6 +1,7 @@
 // What the store is asked for and what it answers (spec 8.2, 8.5).
 import type { Dtype, GeneRecord, TypedArray } from "@cnx/protocol";
 import type { PackedPart } from "@cnx/protocol";
+import type { TileAnswer, TileSpec } from "./tile-types";
 
 export type Codec = "none" | "gzip";
 
@@ -13,7 +14,9 @@ export type Task =
   /** One gene of an expression chunk: `url` is the gzip chunk. */
   | { kind: "gene"; url: string; offset: number; nnz: number }
   /** A picture (PNG or JPEG), decoded in the worker. */
-  | { kind: "image"; url: string };
+  | { kind: "image"; url: string }
+  /** The channels of one tile of a large picture (docs/rebuild/tile-service.md): `url` is the tile address. */
+  | { kind: "tile"; url: string; spec: TileSpec };
 
 /** The answer for each kind of task. */
 export interface Answer {
@@ -23,6 +26,7 @@ export interface Answer {
   packed: Record<string, TypedArray>;
   gene: GeneRecord;
   image: ImageBitmap;
+  tile: TileAnswer;
 }
 
 export type AnswerOf<T extends Task> = Answer[T["kind"]];
@@ -41,6 +45,9 @@ export function taskKey(t: Task): string {
       return `gene|${t.url}|${t.offset}|${t.nnz}`;
     case "image":
       return `image|${t.url}`;
+    case "tile":
+      // the address names the picture and the tile; the spec follows from the manifest
+      return `tile|${t.url}`;
   }
 }
 

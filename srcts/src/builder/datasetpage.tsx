@@ -20,10 +20,14 @@ export interface DatasetPageProps {
   jobs: readonly BldJob[];
   refusals: number;
   connected: boolean;
+  /** The page of its metadata (`<MetaSection>`), where the values are written. */
+  meta?: VNode | null;
   /** The preview of the data set (`<Preview>`), where there is one. */
   preview?: VNode | null;
   /** The groups of settings of the data set (what the source brought and what is attached to it). */
   panels?: VNode | null;
+  /** What can be done about the source file (`<SourceActions>`), where anything can. */
+  sourceActions?: VNode | null;
   onRename(id: string, name: string): void;
   /** Any change of the recipe: the panels of the page send theirs through this one. */
   onEdit(edit: Edit): void;
@@ -32,7 +36,7 @@ export interface DatasetPageProps {
   onAcknowledge(issue: BldIssue): void;
 }
 
-export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected, preview, panels, onRename, onEdit, onCancel, onRetry, onAcknowledge }: DatasetPageProps): VNode {
+export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected, meta, preview, sourceActions, panels, onRename, onEdit, onCancel, onRetry, onAcknowledge }: DatasetPageProps): VNode {
   if (dataset === undefined || recipe === undefined) {
     return (
       <main class="bld-page" id="bld-page" tabIndex={-1}>
@@ -73,7 +77,8 @@ export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected
         <span>{source.kind}</span> <strong>{source.name}</strong>
         {source.path !== null && <small class="bld-path"> {source.path}</small>}
       </p>
-      {dataset.columns !== null && <Head dataset={dataset} />}
+      {sourceActions}
+      {dataset.columns !== null && <Head dataset={dataset} columns={meta === undefined || meta === null} />}
       {waitingValues && (
         <p class="bld-values-pending" role="status" data-field="values.pending">
           The values of the metadata are being written. The colours, the preview and the defaults come when they are.
@@ -82,6 +87,7 @@ export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected
       <IssueList id="bld-issues-page" title="To look at" issues={issues} onAcknowledge={onAcknowledge} />
       <ExpressionPanel dataset={dataset} recipe={recipe} connected={connected} onEdit={onEdit} />
       <ProjectionPanel dataset={dataset} recipe={recipe} connected={connected} onEdit={onEdit} />
+      {meta}
       {preview}
       {panels}
       {dataset.preview_error !== null && (
@@ -106,8 +112,9 @@ export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected
   );
 }
 
-/** What the file's head says, which is known before the values are: the columns with their types (the projections are on their own panel). */
-function Head({ dataset }: { dataset: BldDataset }): VNode {
+/** What the file's head says, which is known before the values are: the columns with their types (the projections are on their own panel). Once the page of the metadata is there it lists the columns, so they are not listed twice. */
+function Head({ dataset, columns: withColumns }: { dataset: BldDataset; columns: boolean }): VNode | null {
+  if (!withColumns) return null;
   const columns = dataset.columns ?? [];
   return (
     <section class="bld-head" aria-label="Columns" data-field="head">

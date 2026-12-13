@@ -4,7 +4,7 @@
 // action and the page shows what R answers.
 import { useState } from "preact/hooks";
 import type { VNode } from "preact";
-import type { BldDataset, BldIssue } from "@cnx/bridge";
+import type { BldDataset, BldIssue, BldProject } from "@cnx/bridge";
 import type { DatasetEntry } from "@cnx/protocol";
 import type { Store } from "@cnx/store";
 import { AddMenu } from "./addmenu";
@@ -13,12 +13,16 @@ import { ContentPanels } from "./contentpanels";
 import { DatasetBar } from "./datasetbar";
 import { DatasetPage } from "./datasetpage";
 import { firstBlocking, firstNote, fieldSelector, issuesOf } from "./issues";
+import { MetaSection } from "./metapanel";
+import { choiceOf, previewColors } from "./metaview";
 import { backgroundText, buildText } from "./jobs";
 import type { BuilderModel } from "./model";
 import { OutputBar } from "./outputbar";
 import { Preview } from "./preview";
 import type { PreviewChoice } from "./preview";
 import { SpatialPreview } from "./spatialpreview";
+import { ProjectBar } from "./projectbar";
+import { SourceActions } from "./sourceactions";
 import type { Edit, RecipeDataset } from "./recipe";
 import { acknowledge, datasetOf, editDatasetName, editOutput } from "./recipe";
 import { FaultNote, StatusBar } from "./statusbar";
@@ -79,10 +83,27 @@ function panelsOf(model: BuilderModel, dataset: BldDataset | undefined, recipe: 
 /** The preview of the open data set: where R says it can be read, drawn with the recipe's choices. */
 function previewOf(model: BuilderModel, store: Store | undefined, dataset: BldDataset | undefined, recipe: RecipeDataset | undefined, doc: Document | null): VNode | null {
   if (store === undefined || dataset === undefined || recipe === undefined || dataset.preview === null || doc === null) return null;
-  const column = recipe.meta?.main_group ?? null;
+  // the choices of the recipe on top of what R says is there, so the preview shows what the data set will have
+  const load = model.metas.value[dataset.id];
+  const view = load?.status === "ready" && load.fingerprint === dataset.meta?.fingerprint ? load.view : null;
+  const mine = view === null ? null : choiceOf(recipe, view);
+  const column = mine === null ? (recipe.meta?.main_group ?? null) : mine.main;
+  const colors = column === null ? null : view === null || mine === null ? (recipe.meta?.colors?.[column] ?? null) : previewColors(view, mine, column);
   const entry = { key: dataset.id, label: dataset.name, fingerprint: dataset.preview.fingerprint, base_url: new URL(dataset.preview.base_url, doc.baseURI).href };
-  const choice = { projection: recipe.projections?.default ?? null, column, colors: column === null ? null : (recipe.meta?.colors?.[column] ?? null) };
+  const choice = { projection: recipe.projections?.default ?? null, column, colors };
   return <PreviewPane key={dataset.id} model={model} store={store} entry={entry} choice={choice} sections={dataset.preview.sections} />;
+}
+
+/** What can be done about the open data set's source file. */
+function sourceActionsOf(model: BuilderModel, project: BldProject | null, dataset: BldDataset | undefined, recipe: RecipeDataset | undefined, connected: boolean): VNode | null {
+  if (dataset === undefined || recipe === undefined) return null;
+  return <SourceActions dataset={dataset} recipe={recipe} project={project} connected={connected} onAction={(name, params) => model.action(name, params)} />;
+}
+
+/** The metadata page of the open data set. */
+function metaOf(model: BuilderModel, store: Store | undefined, dataset: BldDataset | undefined, recipe: RecipeDataset | undefined, connected: boolean, doc: Document | null): VNode | null {
+  if (dataset === undefined || recipe === undefined || doc === null || dataset.values !== "ready" || store === undefined) return null;
+  return <MetaSection key={dataset.id} model={model} store={store} base={doc.baseURI} dataset={dataset} recipe={recipe} connected={connected} refusals={model.refusals.value} />;
 }
 
 export function Workspace({ model, title, store }: WorkspaceProps): VNode {
@@ -108,6 +129,7 @@ export function Workspace({ model, title, store }: WorkspaceProps): VNode {
   return (
     <div class="bld-shell">
       <h1 class="bld-title">{title}</h1>
+      <ProjectBar project={state.project} unsaved={state.project?.path === null && state.datasets.length > 0} connected={connected} onAction={(name, params) => model.action(name, params)} />
       <DatasetBar
         datasets={state.datasets}
         jobs={model.jobs.value}
@@ -131,7 +153,9 @@ export function Workspace({ model, title, store }: WorkspaceProps): VNode {
         jobs={model.jobs.value}
         refusals={model.refusals.value}
         connected={connected}
+        meta={metaOf(model, store, state.datasets.find((d) => d.id === current), current === null ? undefined : datasetOf(state.recipe, current), connected, doc)}
         preview={previewOf(model, store, state.datasets.find((d) => d.id === current), current === null ? undefined : datasetOf(state.recipe, current), doc)}
+        sourceActions={sourceActionsOf(model, state.project, state.datasets.find((d) => d.id === current), current === null ? undefined : datasetOf(state.recipe, current), connected)}
         panels={panelsOf(model, state.datasets.find((d) => d.id === current), current === null ? undefined : datasetOf(state.recipe, current))}
         onRename={(id, name) => model.edit(editDatasetName(id, name))}
         onEdit={(edit) => model.edit(edit)}
