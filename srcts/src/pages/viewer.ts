@@ -7,6 +7,9 @@ import { ColourManagementPage } from "./colours/colours";
 import { ExpressionPage } from "./expression";
 import { SpatialPage } from "./spatial";
 import { ProjectionPage } from "./projection";
+import { DataInfoPage } from "./stats/datainfo";
+import { GroupsPage } from "./stats/groups";
+import { rPage } from "./stats/rpage";
 import { startViewer } from "./shell/start";
 import type { Boot } from "./shell/start";
 
@@ -20,5 +23,5 @@ if (text) {
     cores: navigator.hardwareConcurrency,
     maxBytes: 512 * 1024 * 1024,
   });
-  startViewer({ doc: document, boot, store, port: shinyPort(), components: { projection: ProjectionPage, gene_expression: ExpressionPage, spatial: SpatialPage, color_management: ColourManagementPage }, log, probeTarget: window });
+  startViewer({ doc: document, boot, store, port: shinyPort(), components: { data_info: DataInfoPage, groups: GroupsPage, marker_genes: rPage("marker_genes"), most_expressed_genes: rPage("most_expressed_genes"), enriched_pathways: rPage("enriched_pathways"), projection: ProjectionPage, gene_expression: ExpressionPage, spatial: SpatialPage, color_management: ColourManagementPage }, log, probeTarget: window });
 }

@@ -30,6 +30,7 @@ vapp_ui <- function(config, service) {
       ),
       htmltools::tags$div(id = "cnx-app"),
       vapp_upload_ui(config),
+      vapp_stat_pages_ui(),
       htmltools::tags$script(type = "module", src = "cnx-web/viewer.js")
     )
   }
@@ -55,6 +56,7 @@ vapp_server <- function(config, service, derive, registry) {
       service,
       session_prefix
     )
+    vapp_stat_pages_session(input, registry)
     if (service$login) {
       auth <- vapp_login_server(config)
       # the data are shown only to a user who has signed in

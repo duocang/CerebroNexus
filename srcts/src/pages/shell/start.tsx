@@ -88,6 +88,7 @@ export function startViewer({ doc, boot, store, port, components = {}, log = new
         drawOrder: (panel, k) => reported?.drawOrder(panel, k) ?? [],
         controls: () => reported?.controls() ?? {},
         charts: () => reported?.charts?.() ?? [],
+        stats: () => reported?.stats?.() ?? {},
         card: () => reported?.card() ?? { stage: "none", row: -1, title: null, values: {}, details: null },
       },
       probeTarget,

@@ -52,6 +52,7 @@
 | `card()` | 细胞卡：`{stage: none｜hover｜pinned｜detail, row, title, values: {着色列: 取值}, details: {列: 值}｜null}`；`title` 是条码，名字取回前为 `null`；`details` 含 `Barcode`、投影坐标和每个元数据列。C-03 增加 | 补（C-03） |
 | `controls` | 控件的当前值：`{gene, genes, rgb, layout, split, columns, …}` | 补 |
 | `charts()` | 页面上统计图的数字（不是画出来的形状）：`[{id, kind: "bar"｜"violin", panels: [{title, categories, stats}], empty}]`；`stats` 的键：条形图 `mean`；小提琴 `n`、`mean`、`median`、`q1`、`q3`、`pct`（组内有值的细胞占百分之几），每项一个数，与 `categories` 同序。图还没做出来（不在视野里、没有基因）时没有这一项；没有细胞可画时 `empty` 是原因文字。G-06 增加 | 补（G-06） |
+| `stats()` | 统计页（没有面板）显示的内容：纯数据，键由各页定，都有 `kind`（页名）和 `ready`（页面画完、数值稳定）；出错时有 `error`。各页的键见第 7 节的"ST 覆盖"。散点页返回 `{}` | 补（ST-01） |
 | `statusLine` | 页面状态行 `{shown, total}` | 补 |
 | `requests[]` | 已发出的请求：`{kind: "resource"｜"derive"｜"ws", url｜derive, t0, t1, status}` | 规格 |
 | `errors[]` | 页面上显示的错误和控制台错误 | 补 |
@@ -388,6 +389,12 @@
 3. `legend` 里 `hidden` 对应的是**当前着色列**的隐藏。CT-12 的"隐藏记在列 X 名下"据此落实：`hidden` 按列名保存，但只有当前着色列的隐藏起作用（规格 8.4 已写）。P-02 原先的做法是别列的隐藏继续生效，与 CT-12 不符，已改。
 4. Select 控件的选项用 `mousedown` 选中；端到端测试用 Playwright 的真实点击或页面内派发的 `mousedown`（`pick`，用于契约规定了操作间隔的 CT-01、CT-02、CT-03），不直接改状态。
 5. CT-01 的"100 毫秒内"：新数据集的页面在加载完成前不显示着色控件，`pick` 在控件出现的第一时刻就操作；测试不断言这个间隔的大小，只断言结果。
+
+**ST-01 至 ST-06 覆盖**（统计页，`tests/e2e/stats/`，观察点只有 `window.__cnxProbe.stats()`；这些页没有面板，所以没有 PRJ/EXP 那样的契约编号，验收对象是功能清单条目和 S-09 的参考）：
+
+- **Data info**（`stats()`：`{kind: "data_info", ready, name, description, organism, date, source, cards: [{label, value}], samples: {column, total, missing, items: [{label, count, percent}]} | null, annotation: 同形 | null, candidates: [列名], explore: [{page, title, detail}]}`）：DIN-001 至 DIN-004、DIN-006、DIN-007 在 tiny 样例上逐项测；DIN-008 测"打开页面没有发往 `expr/` 和 `cells/` 的请求"；11 个样例数据集的细胞数、基因数、各分组的 level 数与参考一致（`tests/e2e/stats/datainfo.e2e.mjs`、`srcts/test/stats-datainfo.test.ts`）。
+- **Groups**（`stats()`：`{kind: "groups", ready, groups: [列名], first, second, secondChoices, plot: "Bar chart" | "Sankey plot", percent, showTable, notice, composition: {kind: "bar", categories, series, values, percent} | {kind: "sankey", sources, targets, links: [[源, 目标, 数]]} | null, table: {columns, rows: [[level, 细胞数, ...各列]], percent} | null, metrics: {opened, tabs: [{metric, column, title}], tab, empty, groups: [{group, n, mean, q1, median, q3, lowerFence, upperFence, min, max, approximate}] | null}}`）：GRP-001 至 GRP-009、GRP-012 至 GRP-016 在 tiny 样例上逐项测；11 个样例数据集在 `srcts/test/stats-groups.test.ts` 里与 `tests/reference/stats/<名>/groups.json` 对表（长表/宽表计数与占比、全部细胞与 1000 细胞子集的小提琴 n、均值、中位数、最小、最大），端到端测试（`tests/e2e/stats/groups.e2e.mjs`）在 11 个数据集上核对页面列出的分组、提示语和第一对列的宽表行数与细胞数总和。
+- **Marker genes、Most expressed genes、Enriched pathways**（R 做的页，三页同形；`stats()`：`{kind: "marker_genes" | "most_expressed_genes" | "enriched_pathways", ready, first: {label, value, choices: [{value, label}]} | null, second: 同形 | null, subgroup: 同形 | null, showAll: 布尔 | null, format: 布尔 | null, highlight: 布尔 | null, note, message, table: {columns, rows, info, total, unfiltered, pageLength, filters, columnMenu} | null, downloads: [文件按钮的文字]}`）：`ready` 在没有 `shiny-busy` 且有表（服务端分页的第一页已到、信息行以 "Showing" 开头）或有一句说明时为真；`table.rows` 是当前页显示的行（文字），`total` 是过滤后的行数，`unfiltered` 是过滤前的行数；页被隐藏时 `first` 等为 `null`。MRK-001 至 MRK-010、ENR-002、ENR-007、MEG-002 至 MEG-007 由 `tests/e2e/stats/rpages.e2e.mjs` 测；"每张存储的标记基因表的行数等于旧表"在 ms、eae 上逐表对（只有这两个真实样例有标记基因表）。
 
 **SP-05 覆盖**：SPT-C-11（`tests/e2e/spatial/spatial.e2e.mjs`，tiny 样例；单元侧 `srcts/test/overlays.test.ts` 与 `srcts/test/render.test.ts`）。
 

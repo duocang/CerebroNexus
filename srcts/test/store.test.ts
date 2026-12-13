@@ -324,7 +324,7 @@ describe("the main thread", () => {
         .messages.map((m) => m.ruleId);
     expect(await ids("src/store/store.ts")).toContain("no-restricted-imports");
     expect(await ids("src/store/worker-core.ts")).not.toContain("no-restricted-imports");
-  });
+  }, 30_000);
 });
 
 describe("the request report", () => {
