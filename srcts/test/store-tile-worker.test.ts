@@ -8,7 +8,7 @@ import type { Store, TileSpec } from "@cnx/store";
 import { createCore } from "@cnx/store/worker-core";
 import { nodeWorkerFactory, startServer } from "./helpers/store-harness";
 import type { Server } from "./helpers/store-harness";
-import { responseBody, specOf } from "./helpers/tile-encoders";
+import { readData, readText, responseBody, specOf } from "./helpers/tile-encoders";
 
 const TILES = path.resolve(import.meta.dirname, "fixtures", "tiles");
 const J2K = path.resolve(import.meta.dirname, "fixtures", "j2k");
@@ -31,7 +31,7 @@ afterAll(async () => {
 });
 
 const caseOf = async (name: string) =>
-  JSON.parse(await readFile(path.join(TILES, `${name}.json`), "utf8")) as { spec: TileSpec; expected: number[][] };
+  readData<{ spec: TileSpec; expected: number[][] }>(path.join(TILES, `${name}.json`));
 
 describe("a tile task", () => {
   it("is fetched, decoded in a worker and answered for each channel", async () => {
@@ -78,7 +78,7 @@ describe("the worker's decoder for JPEG 2000", () => {
     const core = createCore({
       fetch: async (url) => {
         asked.push(url);
-        if (url.endsWith("openjpeg_decode.js")) return new Response(await readFile(path.join(ASSETS, "openjpeg_decode.js")) as BodyInit);
+        if (url.endsWith("openjpeg_decode.js")) return new Response(await readText(path.join(ASSETS, "openjpeg_decode.js")));
         if (url.endsWith("openjpeg_decode.wasm")) return new Response(await readFile(path.join(ASSETS, "openjpeg_decode.wasm")) as BodyInit);
         return new Response(body as BodyInit);
       },

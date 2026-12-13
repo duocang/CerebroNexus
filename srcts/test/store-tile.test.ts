@@ -7,7 +7,7 @@ import { decodeTile } from "../src/store/tile-decode";
 import { lzwDecode, packbitsDecode } from "../src/store/tile-codecs";
 import { parseTileResponse } from "@cnx/store";
 import type { SampleType, TileSpec } from "@cnx/store";
-import { compress, lzwEncode, makeSamples, packbitsEncode, responseBody, specOf, storedBytes } from "./helpers/tile-encoders";
+import { compress, lzwEncode, makeSamples, packbitsEncode, readData, readText, responseBody, specOf, storedBytes } from "./helpers/tile-encoders";
 
 const TILES = path.resolve(import.meta.dirname, "fixtures", "tiles");
 const J2K = path.resolve(import.meta.dirname, "fixtures", "j2k");
@@ -187,7 +187,7 @@ describe("tiles written by the R test helper (values read back by the R side)", 
     if (name.includes("jpeg")) continue;
     it(name, async () => {
       const body = new Uint8Array(await readFile(path.join(TILES, `${name}.bin`)));
-      const c = JSON.parse(await readFile(path.join(TILES, `${name}.json`), "utf8")) as Case;
+      const c = await readData<Case>(path.join(TILES, `${name}.json`));
       const answer = await decodeTile(parseTileResponse(body), c.spec, decoders);
       expect(answer).toHaveLength(c.expected.length);
       answer.forEach((tile, i) => {
@@ -206,7 +206,7 @@ describe("JPEG 2000 (OpenJPEG, loaded when a tile needs it)", () => {
       source: {
         script: async () => {
           loads.script++;
-          return readFile(path.join(ASSETS, "openjpeg_decode.js"), "utf8");
+          return readText(path.join(ASSETS, "openjpeg_decode.js"));
         },
         wasm: async () => {
           loads.wasm++;

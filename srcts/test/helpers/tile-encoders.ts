@@ -1,5 +1,6 @@
 // Encoders for the tile tests: the TIFF codecs the store decodes, written the
 // simple way, so that a decoder is checked against bytes it did not make.
+import { readFile } from "node:fs/promises";
 import { deflateSync } from "node:zlib";
 import type { SampleArray, SampleType, TileSpec } from "@cnx/store";
 
@@ -171,4 +172,14 @@ export function specOf(over: Partial<TileSpec> = {}): TileSpec {
     row: 0,
     ...over,
   };
+}
+
+/** A fixture or an asset of the tests, as text (these are data files, not source read to be matched). */
+export async function readText(file: string): Promise<string> {
+  return readFile(file, "utf8");
+}
+
+/** The data of a fixture as parsed JSON. */
+export async function readData<T>(file: string): Promise<T> {
+  return JSON.parse(await readText(file)) as T;
 }

@@ -93,7 +93,17 @@ make_case("f32-none", planes, tx = 0L, ty = 1L, compression = "none", dtype = "f
 make_case("u8-none", lapply(planes, function(p) p %% 256L), tx = 2L, ty = 0L, compression = "none", dtype = "uint8")
 make_case("u16-strips-none", planes, tx = 0L, ty = 0L, compression = "none", dtype = "uint16", strips = TRUE)
 make_case("u16-strips-deflate", planes, tx = 0L, ty = 0L, compression = "deflate", dtype = "uint16", strips = TRUE)
-rgb <- array(as.integer((seq_len(30 * 40 * 3) * 37) %% 256), c(30L, 40L, 3L))
+# smooth, so that two correct JPEG decoders agree to a few levels
+xs <- matrix(rep(0:39, each = 30), 30L, 40L)
+ys <- matrix(rep(0:29, times = 40), 30L, 40L)
+rgb <- array(
+  as.integer(round(c(
+    20 + 5 * xs,
+    30 + 6 * ys,
+    128 + 60 * sin((xs + ys) / 8)
+  ))),
+  c(30L, 40L, 3L)
+)
 make_case("rgb-none", rgb, rgb = TRUE, tx = 1L, ty = 1L, compression = "none")
 make_case("rgb-jpeg", rgb, rgb = TRUE, tx = 1L, ty = 0L, compression = "jpeg")
 make_case("rgb-jpeg-strips", rgb, rgb = TRUE, tx = 0L, ty = 0L, compression = "jpeg", strips = TRUE)

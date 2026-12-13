@@ -33,7 +33,7 @@ describe("build", () => {
   it("has the JPEG 2000 decoder beside the store worker, and no bundle holds it", async () => {
     const out = await buildAll(await tmp());
     const files = (await readdir(path.join(out, "j2k"))).sort();
-    expect(files).toEqual(["LICENSE_OPENJPEG", "openjpeg_decode.js", "openjpeg_decode.wasm"]);
+    expect(files).toEqual(["LICENSE_OPENJPEG", "README.md", "openjpeg_decode.js", "openjpeg_decode.wasm"]);
     for (const f of (await readdir(out)).filter((x) => x.endsWith(".js"))) {
       expect(await text(out, f)).not.toContain("ENVIRONMENT_IS_NODE");
     }
