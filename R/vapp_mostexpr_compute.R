@@ -6,26 +6,34 @@
 VAPP_MOSTEXPR_STORED <- "stored"
 VAPP_MOSTEXPR_MEAN <- "mean"
 
+# The Info text, as the old page had it.
 vapp_mostexpr_info <- function() {
   paste0(
-    "Gene expression statistics for each group. Lists like these help to ",
-    "identify or verify the dominant cell types.",
+    "Table showing gene expression statistics for each group. These lists can ",
+    "help to identify/verify the dominant cell types.",
     "<h4>Expression metrics</h4>",
-    "<b>Stored expression score</b><br>",
-    "The values of the data set's own table, shown as stored, without ",
-    "percentage conversion. What the score means depends on how the table was ",
-    "made: the table says it (a gene's share of the group's expression, a mean, ",
-    "or a percentage of cells) and the note above the table repeats it. Do not ",
-    "compare scores of different definitions.<br><br>",
+    "<b>Stored expression score (pct)</b><br>",
+    "Values are shown as stored, without percentage conversion. The generating ",
+    "methods use pct for different quantities: getMostExpressedGenes stores a ",
+    "gene's fraction of total transcript counts (0\u20131), while ",
+    "convertSeuratToCerebro can store the percentage of cells with nonzero ",
+    "expression (0\u2013100). These quantities are not interchangeable. The ",
+    "table does not identify which definition was used; consult the data set's ",
+    "analysis documentation before interpreting the values.<br>",
+    "<br>",
     "<b>Mean expression</b><br>",
-    "The average expression of each gene over all cells of the group, from the ",
-    "group statistics of the data set. Higher values mean stronger expression ",
-    "in the group.",
-    vapp_result_options_info()
+    "The average normalized expression level of each gene across all cells in ",
+    "each group. Higher values indicate genes with stronger overall expression ",
+    "in the group.<br>",
+    vapp_result_show_all_info(),
+    "<br>",
+    "<em>Columns can be re-ordered by dragging their respective header.</em>"
   )
 }
 
-# What each stored `metric` says about the score column.
+# What each stored `metric` says about the score column. A table that does not
+# declare its metric gets the old page's sentence, which says the definition
+# is not known; one that does gets what it is.
 vapp_mostexpr_describe <- function(metric) {
   switch(
     metric %||% "",
@@ -36,17 +44,23 @@ vapp_mostexpr_describe <- function(metric) {
     mean = "The mean expression of each gene in the group. Shown as stored.",
     pct = "The percentage of cells of the group that express the gene. Shown as stored.",
     paste(
-      "Gene-ranking values as stored in this data set; the table does not say",
-      "what they mean. Values are shown without percentage conversion."
+      "Gene-ranking values as stored in this data set. The definition and",
+      "scale of pct depend on the generating method; check the data set's",
+      "analysis documentation. Values are shown without percentage conversion."
     )
   )
 }
 
 vapp_mostexpr_mean_note <- function() {
   paste(
-    "Average expression per gene over all cells of the group.",
-    "Mean expression = sum of the expression / number of cells in the group."
+    "Average expression level per gene. Calculated from normalized read counts",
+    "across all cells in each group."
   )
+}
+
+# The formula under the note of the mean expression.
+vapp_mostexpr_mean_formula <- function() {
+  "Mean Expression = \u03a3(counts) / (Total cells in group)"
 }
 
 # The stored tables of the page: the grouping variables that have one with
@@ -109,7 +123,7 @@ vapp_mostexpr_metrics <- function(dataset, group) {
         (is.na(index$n_rows) | index$n_rows > 0L)
     )
   ) {
-    out <- c(out, "Stored expression score" = VAPP_MOSTEXPR_STORED)
+    out <- c(out, "Stored expression score (pct)" = VAPP_MOSTEXPR_STORED)
   }
   if (group %in% vapp_mostexpr_mean_groups(dataset)) {
     out <- c(out, "Mean expression" = VAPP_MOSTEXPR_MEAN)
@@ -168,8 +182,13 @@ vapp_mostexpr_source <- function() {
     kind = "most_expressed_genes",
     title = "Most expressed genes",
     info = vapp_mostexpr_info(),
-    labels = c(first = "Grouping variable", second = "Expression metric"),
+    labels = c(first = "Grouping variable", second = "Expression metric:"),
+    # the grouping variable is in the toolbar, the metric in the box; the only
+    # switch is the one that shows all subgroups
+    toolbar = "first",
+    switches = "show_all",
     messages = list(
+      no_methods = "No stored expression summaries available.",
       not_included = paste(
         "Expression summaries are not included in this data set.",
         "Choose a data set with stored expression summaries."
@@ -194,6 +213,11 @@ vapp_mostexpr_source <- function() {
       }
     },
     group_of = function(a, b) a,
+    progress = NULL,
+    hide_long = FALSE,
+    formula = function(ds, a, b) {
+      if (identical(b, VAPP_MOSTEXPR_MEAN)) vapp_mostexpr_mean_formula() else ""
+    },
     note = function(ds, a, b) {
       if (identical(b, VAPP_MOSTEXPR_MEAN)) {
         return(vapp_mostexpr_mean_note())

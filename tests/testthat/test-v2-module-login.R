@@ -51,6 +51,16 @@ test_that("the sign-in page carries the app's name, logo and look, and the provi
   expect_match(html, "--cnx-login-accent", fixed = TRUE)
   expect_match(html, "auth-user_id", fixed = TRUE)
   expect_match(html, 'autocomplete="current-password"', fixed = TRUE)
+  # the words of the old Viewer's sign-in
+  expect_match(html, ">Username<", fixed = TRUE)
+  expect_match(html, ">Password<", fixed = TRUE)
+  expect_match(html, ">Sign in<", fixed = TRUE)
+  expect_false(grepl("Username:", html, fixed = TRUE))
+  expect_false(grepl(">Login<", html, fixed = TRUE))
+  # the button's busy words, the line for a screen reader and the script
+  expect_match(html, "Signing in\u2026", fixed = TRUE)
+  expect_match(html, "cnx-login-status", fixed = TRUE)
+  expect_match(html, "Opening workspace", fixed = TRUE)
   # the application itself is not in the page before the sign-in
   expect_false(grepl("the-app", html, fixed = TRUE))
 })
@@ -78,7 +88,12 @@ test_that("no data set file is served before a sign-in, and a session's prefix i
     }
   }
   expect_equal(
-    vapp_test_get(paste0(server$base, "/cnx-data/derived/", fp, "/x.bin"))$status,
+    vapp_test_get(paste0(
+      server$base,
+      "/cnx-data/derived/",
+      fp,
+      "/x.bin"
+    ))$status,
     404L
   )
 })

@@ -2,6 +2,8 @@
 // controls R filled, the sentence it wrote, and the table it drew. The probe
 // takes its numbers from here, so it says what a person would see.
 
+import { downloadLinks } from "./downloads";
+
 export interface Choice {
   value: string;
   label: string;
@@ -30,6 +32,8 @@ export interface TableState {
   filters: boolean;
   /** The "Column visibility" button is there. */
   columnMenu: boolean;
+  /** The "Download" button is there (it opens CSV and Excel). */
+  downloadMenu: boolean;
 }
 
 export interface RPageState {
@@ -91,6 +95,7 @@ export function tableOf(root: ParentNode, id: string): TableState | null {
     pageLength: length === null ? null : Number(length.value),
     filters: holder.querySelector(".dataTables_scrollHead thead tr:nth-child(2) input, thead tr:nth-child(2) input") !== null,
     columnMenu: Array.from(holder.querySelectorAll("button")).some((b) => /column visibility/i.test(text(b))),
+    downloadMenu: Array.from(holder.querySelectorAll("button")).some((b) => /^download/i.test(text(b))),
   };
 }
 
@@ -118,6 +123,7 @@ export function readRPage(page: string): RPageState {
     note,
     message,
     table,
-    downloads: Array.from(root.querySelectorAll("a.shiny-download-link")).filter(visible).map((a) => text(a)),
+    // the links stay out of sight: the table's "Download" button presses them
+    downloads: downloadLinks(root),
   };
 }

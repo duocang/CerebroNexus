@@ -5,13 +5,13 @@
 // largest value of a gene comes from the gene index, so the colour scale is
 // known before any cell is read. The cells can be filtered and selected, and the
 // charts under the picture (summary.ts) are made from the same values.
-import { signal } from "@preact/signals";
+import { computed, signal } from "@preact/signals";
 import type { Bridge, PageReport } from "@cnx/bridge";
 import type { Dataset } from "@cnx/dataset";
 import { randomRank } from "@cnx/derive";
 import type { GeneIndex, Manifest } from "@cnx/protocol";
 import type { PanelSpec, Renderer } from "@cnx/render";
-import { defaultCamera3dFor, fitCamera, orbit, pan3, panBy, sphereOf, zoomAt, zoomAt3 } from "@cnx/state";
+import { defaultCamera3dFor, fitCamera, fitScale, orbit, pan3, panBy, selectedRows, sphereOf, zoomAt, zoomAt3 } from "@cnx/state";
 import type { Camera, Filter } from "@cnx/state";
 import type { Tokens } from "@cnx/ui";
 import { DEFAULT_TOKENS } from "@cnx/ui";
@@ -27,7 +27,7 @@ import { previewOf } from "./preview";
 import type { Preview } from "./preview";
 import { CHANNEL_COLORS } from "./summary";
 import type { Series } from "./summary";
-import { colorsFor, ExpressionSummary } from "./summarysession";
+import { colorsFor, ExpressionSummary, GENE_PARTS } from "./summarysession";
 import { ascendingOrder, denseValues, maxValue, meanValues } from "./values";
 
 export { RAMP };
@@ -40,11 +40,17 @@ export const MOST_FACETS = 9;
 export const DERIVE_FROM = 10;
 /** What the legend says while no gene is chosen. */
 export const NO_GENE = "No gene chosen";
-export const FACET_NOTICE = "Separate panels need a 2D projection and 2 to 9 genes";
+export const FACET_NOTICE = "Showing mean expression: Separate panels supports 2–9 genes in a 2D projection.";
 
 export type Channels = [string | null, string | null, string | null];
 export type Layout = "merged" | "split";
 export type Scale = "shared" | "own";
+/** The "Display mode" of the page: the mean of the genes, a panel for each gene, or the red, green and blue channels. */
+export type DisplayMode = "combined" | "separate" | "rgb";
+
+/** The size of a point in pixels and how see-through it is, before the reader moves them. */
+export const POINT_SIZE = 3;
+export const POINT_OPACITY = 0.85;
 
 export interface Size {
   width: number;
@@ -74,8 +80,15 @@ export class ExpressionSession {
   /** The points with the highest values are drawn last, on top (EXP-017). */
   readonly topFirst = signal(true);
   readonly notice = signal<string | null>(null);
+  /** How the points are drawn (Settings, Appearance). */
+  readonly pointSize = signal(POINT_SIZE);
+  readonly opacity = signal(POINT_OPACITY);
+  /** Every panel is a square, as large as the room of the panel allows. */
+  readonly square = signal(false);
   /** What is drawn, for the colour bars and the labels. */
   readonly drawn = signal<ReadonlyArray<{ label: string; genes: string[]; range: [number, number]; rect: PanelSpec["rect"] }>>([]);
+  /** The display mode the choices make (a panel for each gene is the choice only when the genes are not RGB). */
+  readonly displayMode = computed<DisplayMode>(() => (this.rgbOn.value ? "rgb" : this.facets.value ? "separate" : "combined"));
   readonly names = signal<GeneNames | null>(null);
   readonly camera = signal<Camera | null>(null);
   /** The card of a gene of the list that is not chosen, once it is made (EXP-005). */
@@ -134,7 +147,7 @@ export class ExpressionSession {
         changed: (what) => {
           // a selection dims the cells that are not in it
           if (what === "selection") this.pushAll();
-          this.summary.refresh(what === "mask" ? undefined : ["selected"]);
+          this.summary.refresh(what === "mask" ? undefined : ["selected", "variable"]);
         },
         extra: {
           names: () => this.exprColumns.map((c) => c.name),
@@ -167,6 +180,11 @@ export class ExpressionSession {
         drawn: () => this.tools.shown.value,
         selection: () => this.tools.effective.value,
         group: (column) => this.tools.reader.group(column),
+        variable: async (name) => {
+          const reader = this.tools.reader;
+          const meta = this.manifest.meta.find((m) => m.name === name);
+          return meta?.kind === "numeric" ? { kind: "numeric", name, values: (await reader.number(name)).values } : { kind: "categorical", name, group: await reader.group(name) };
+        },
         colors: (g) => {
           const meta = this.manifest.meta.find((m) => m.name === g.name);
           return colorsFor(g, meta?.kind === "categorical" ? meta.colors : null, this.palette[g.name]);
@@ -174,6 +192,7 @@ export class ExpressionSession {
       },
       groups,
       first,
+      manifest.meta.map((m) => m.name),
     );
   }
 
@@ -301,6 +320,28 @@ export class ExpressionSession {
     await this.render();
   }
 
+  /** The display mode as the old page's drop-down has it; RGB keeps the choice of panels for when it is left. */
+  async setDisplayMode(mode: DisplayMode): Promise<void> {
+    if (mode === "rgb") return this.setRgb(true);
+    if (this.rgbOn.value) {
+      this.facets.value = mode === "separate";
+      return this.setRgb(false);
+    }
+    return this.setFacets(mode === "separate");
+  }
+
+  async setAppearance(patch: { pointSize?: number; opacity?: number; square?: boolean; pct?: number }): Promise<void> {
+    if (patch.pointSize !== undefined) this.pointSize.value = patch.pointSize;
+    if (patch.opacity !== undefined) this.opacity.value = patch.opacity;
+    if (patch.pct !== undefined) this.tools.setPct(patch.pct);
+    if (patch.square !== undefined && patch.square !== this.square.value) {
+      this.square.value = patch.square;
+      await this.render();
+      return;
+    }
+    this.pushAll();
+  }
+
   async setScale(scale: Scale): Promise<void> {
     this.scale.value = scale;
     await this.render();
@@ -411,6 +452,11 @@ export class ExpressionSession {
     const rows = Math.ceil(k / cols);
     const w = this.size.width / cols;
     const h = this.size.height / rows;
+    if (this.square.value) {
+      // a square in the middle of the room of each panel
+      const side = Math.min(w, h);
+      return Array.from({ length: k }, (_, i) => ({ x: (i % cols) * w + (w - side) / 2, y: Math.floor(i / cols) * h + (h - side) / 2, width: side, height: side }));
+    }
     return Array.from({ length: k }, (_, i) => ({ x: (i % cols) * w, y: Math.floor(i / cols) * h, width: w, height: h }));
   }
 
@@ -486,7 +532,7 @@ export class ExpressionSession {
       this.exprColumns = columns.map((c, i) => ({ ...c, name: names[i] as string }));
       this.pushAll();
       this.table.syncExtra();
-      this.summary.refresh();
+      this.summary.refresh(GENE_PARTS);
     } catch (e) {
       if (ticket === this.ticket) this.fail(e);
     }
@@ -500,7 +546,7 @@ export class ExpressionSession {
     // the order belongs to the space, so the first panel's order is the one used; several panels with different orders draw in the first's
     this.renderer.setOrder(this.space_key, this.rows[0]?.order ?? null);
     for (const r of this.rows) {
-      this.renderer.setPanel(r.id, { space: this.space_key, rect: r.rect, camera, coloring: r.coloring, size: 3, opacity: 0.85, share: 1, dimUnselected: this.tools.state.value.selection !== null });
+      this.renderer.setPanel(r.id, { space: this.space_key, rect: r.rect, camera, coloring: r.coloring, size: this.pointSize.value, opacity: this.opacity.value, share: this.tools.state.value.appearance.pct / 100, dimUnselected: this.tools.state.value.selection !== null });
       this.renderer.invalidate(r.id);
     }
   }
@@ -532,6 +578,30 @@ export class ExpressionSession {
     const s = this.panelSize();
     if (cam.kind === "2d") this.move(zoomAt(cam, sp.bounds, s, false, s.width / 2, s.height / 2, factor));
     else if (sp.z !== null) this.move(zoomAt3(cam, sphereOf(sp.xy, sp.z), s, s.width / 2, s.height / 2, factor));
+  }
+
+  /** Zooms the picture to the cells that are selected (2D only). */
+  focusSelection(): void {
+    const sel = this.tools.effective.value;
+    const cam = this.camera.value;
+    const sp = this.space;
+    if (sel === null || cam === null || cam.kind !== "2d" || sp === null) return;
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    for (const r of selectedRows(sel)) {
+      const x = sp.xy[r * 2] as number;
+      const y = sp.xy[r * 2 + 1] as number;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+    if (x0 === Infinity) return;
+    const room = this.panelSize();
+    const zoom = (Math.min(room.width / Math.max(x1 - x0, 1e-9), room.height / Math.max(y1 - y0, 1e-9)) * 0.9) / fitScale(sp.bounds, room);
+    this.move({ ...cam, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, zoom: Math.min(Math.max(zoom, 0.1), 1e5) });
   }
 
   resetView(): void {
@@ -612,6 +682,12 @@ export class ExpressionSession {
         notice: this.notice.value,
         tool: t.tool.value,
         groupColumn: this.summary.column.value,
+        variableColumn: this.summary.variableColumn.value,
+        displayMode: this.displayMode.value,
+        pointSize: this.pointSize.value,
+        opacity: this.opacity.value,
+        square: this.square.value,
+        pct: this.state.value.appearance.pct,
         expressionColumns: this.exprColumns.map((c) => c.name),
         preview: this.preview.value === null ? null : { ...this.preview.value, bins: [...this.preview.value.bins] },
       }),

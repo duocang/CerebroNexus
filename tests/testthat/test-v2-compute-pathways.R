@@ -84,5 +84,7 @@ test_that("the Info text explains both methods and the options (ENR-010)", {
   info <- vapp_pathways_source()$info
   expect_match(info, "Enrichr")
   expect_match(info, "GSVA")
-  expect_match(info, "Highlight values with colors")
+  expect_match(info, "Highlight values with colours")
+  # the GSVA link is a link (the old page had a comma in its tag)
+  expect_false(grepl("_blank',", info, fixed = TRUE))
 })

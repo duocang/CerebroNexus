@@ -117,8 +117,8 @@ export function violinOne(s: Series, input: ViolinsInput, titled: boolean): { pa
 }
 
 /** The violin panels of the series put together, three to a row. */
-export function assembleViolins(parts: ReadonlyArray<{ panel: ViolinPanel; probe: ProbeChartPanel }>, id: string): Made<ViolinSpec> {
-  const spec: ViolinSpec = { kind: "violin", panels: parts.map((p) => p.panel), mode: "number", yTitle: VALUE_TITLE };
+export function assembleViolins(parts: ReadonlyArray<{ panel: ViolinPanel; probe: ProbeChartPanel }>, id: string, yTitle: string = VALUE_TITLE): Made<ViolinSpec> {
+  const spec: ViolinSpec = { kind: "violin", panels: parts.map((p) => p.panel), mode: "number", yTitle };
   return { spec, probe: { id, kind: "violin", empty: parts.every((p) => p.panel.groups.length === 0) ? "No cell" : null, panels: parts.map((p) => p.probe) }, height: violinHeight(parts.length) };
 }
 
