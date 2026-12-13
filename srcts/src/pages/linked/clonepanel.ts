@@ -55,7 +55,7 @@ export function readPanelGenes(me: LinkedSession, fetching: Set<string>): void {
       me.genes.ensure(sp.data, gene).then(
         () => {
           fetching.delete(key);
-          if (!me.disposed && !me.dataset.closed) me.redraw();
+          if (!me.disposed && !me.dataset.closed) me.push();
         },
         (e: unknown) => {
           fetching.delete(key);

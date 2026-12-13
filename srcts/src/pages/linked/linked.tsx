@@ -8,22 +8,26 @@ import type { Picker } from "@cnx/interact";
 import { createRenderer } from "@cnx/render";
 import type { Renderer } from "@cnx/render";
 import type { SpaceRef } from "@cnx/state";
-import { Drawer, Legend, readTokens, THEME_EVENT } from "@cnx/ui";
+import { Drawer, readTokens, THEME_EVENT } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { CellCardView } from "../projection/cardview";
 import { TableView } from "../projection/tableview";
-import type { Tool } from "../projection/session";
-import { ColourBar, LinkedControls, LinkedGenes, LinkedSettings } from "./controls";
+import "./linked.css";
+import { LinkedControls, LinkedGenes } from "./controls";
+import { LinkedHeader } from "./header";
+import { LinkedColourBar, LinkedLegend } from "./legendbar";
+import { Panes } from "./panes";
+import { downloadPng } from "./png";
+import { CohortStrip, Readout } from "./readout";
+import { LinkedSettings } from "./settings";
 import { LinkedSession } from "./session";
 import { openLink } from "./link";
 import { viewText } from "./view";
 import { loadView, viewOf } from "./viewapply";
 import { takePalette, useSaveGate, ViewBanner, ViewMenu } from "./viewmenu";
-import { sameSpace } from "./space";
 import { GAP, STRIP } from "./arrange";
 
 const CLICK_SLOP = 3;
-const TOOL_LABEL: Record<Tool, string> = { lasso: "Lasso", box: "Box", pan: "Pan", rotate: "Rotate" };
 
 interface Drag {
   kind: "lasso" | "box" | "pan" | "rotate";
@@ -45,6 +49,7 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const [settings, setSettings] = useState(false);
+  const flush = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     const el = canvas.current;
@@ -57,6 +62,7 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
       setFailure(e instanceof Error ? e.message : String(e));
       return;
     }
+    flush.current = () => void renderer.flush();
     const picker: Picker = createPicker(browserPickWorker() as unknown as Parameters<typeof createPicker>[0]);
     let live = true;
     let made: LinkedSession | null = null;
@@ -232,22 +238,37 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
   const refs = session?.shownPanels() ?? [];
   const rubber = drag?.kind === "box" ? { x: drag.ox + Math.min(drag.points[0] as number, drag.x), y: drag.oy + Math.min(drag.points[1] as number, drag.y), w: Math.abs(drag.x - (drag.points[0] as number)), h: Math.abs(drag.y - (drag.points[1] as number)) } : null;
   const lasso = drag?.kind === "lasso" ? drag.points.map((v, i) => v + (i % 2 === 0 ? drag.ox : drag.oy)).join(",") : null;
-  const tools: Tool[] = ["lasso", "box", "pan"];
-  const focusRef = (): SpaceRef => session?.state.value.panels.find((p) => session.enlarged.value !== null && sameSpace(p.space, session.enlarged.value))?.space ?? session?.state.value.panels[0]?.space ?? { kind: "projection", id: "" };
+  const cap = session !== null && !session.hasGpu() && !session.showAll.value && session.allPanels().length > refs.length;
 
   return (
     <section class="cnx-projection cnx-spatial cnx-linked" data-status={status ?? "loading"}>
-      <div class="cnx-controls">
-        {session !== null && state !== undefined && (
-          <>
-            <LinkedControls session={session} />
-            <button type="button" class="cnx-settings-button" aria-haspopup="dialog" onClick={() => setSettings(true)}>
-              Settings
-            </button>
-            <ViewMenu session={session} shell={shell} gate={gate} />
-          </>
-        )}
-      </div>
+      <LinkedHeader
+        session={session}
+        settings={settings}
+        onSettings={() => setSettings(!settings)}
+        share={
+          session !== null && state !== undefined ? (
+            <ViewMenu
+              session={session}
+              shell={shell}
+              gate={gate}
+              onPng={async () => {
+                const el = canvas.current;
+                if (el !== null) session.viewNote.value = { kind: "info", text: `Saved ${(await downloadPng(el, flush.current, window.devicePixelRatio || 1)).file}.` };
+              }}
+            />
+          ) : null
+        }
+      />
+      {cap && (
+        <p class="cnx-lk-cap" role="status">
+          No GPU in this browser: showing {refs.length} {refs.length === 1 ? "panel" : "panels"} at a time.{" "}
+          <button type="button" class="cnx-link-button" onClick={() => session.setShowAll(true)}>
+            Show all (slow)
+          </button>
+        </p>
+      )}
+      <div class="cnx-controls">{session !== null && state !== undefined && <LinkedControls session={session} />}</div>
       {session !== null && state !== undefined && <LinkedGenes session={session} />}
       {session !== null && state !== undefined && (
         <Drawer open={settings} title="Settings" movable onClose={() => setSettings(false)}>
@@ -256,64 +277,21 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
       )}
       {session !== null && state !== undefined && (
         <div class="cnx-bar">
-          <div class="cnx-tools" role="toolbar" aria-label="Tools">
-            {tools.map((t) => (
-              <button type="button" key={t} aria-pressed={session.tool.value === t} onClick={() => (session.tool.value = t)}>
-                {TOOL_LABEL[t]}
-              </button>
-            ))}
-            <button type="button" onClick={() => session.zoom(focusRef(), 1.5)}>
-              Zoom in
-            </button>
-            <button type="button" onClick={() => session.zoom(focusRef(), 1 / 1.5)}>
-              Zoom out
-            </button>
-            <button type="button" onClick={() => session.resetView(focusRef())}>
-              Reset view
-            </button>
-          </div>
           <p class="cnx-status" role="status">
-            {session.notice.value ?? ""}
+            {[session.shown.value === session.n ? "" : `showing ${session.shown.value.toLocaleString("en-US")} of ${session.n.toLocaleString("en-US")} cells`, session.notice.value ?? ""].filter((t) => t !== "").join(" · ")}
           </p>
-          {selection !== null && (
-            <div class="cnx-selection-bar">
-              <span>
-                {session.selected.value.toLocaleString("en-US")} cells selected{session.source.value === null ? "" : ` in ${session.source.value}`}
-              </span>
-              <button type="button" aria-pressed={session.focused.value} onClick={() => session.focusSelection()}>
-                Focus
-              </button>
-              <button type="button" aria-pressed={session.table.open.value} onClick={() => (session.table.open.value ? session.table.hide() : void session.table.show())}>
-                Table
-              </button>
-              <button type="button" onClick={() => session.clearSelection()}>
-                Clear
-              </button>
-            </div>
-          )}
+          <CohortStrip session={session} />
         </div>
       )}
+      {session !== null && <LinkedLegend session={session} />}
+      {session !== null && <LinkedColourBar session={session} />}
       <div class="cnx-canvas-frame" ref={frame}>
         <canvas ref={canvas} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => session?.leave()} />
         <svg class="cnx-overlay" aria-hidden="true">
           {lasso !== null && <polygon points={lasso} />}
           {rubber !== null && <rect x={rubber.x} y={rubber.y} width={rubber.w} height={rubber.h} />}
         </svg>
-        {session !== null &&
-          layout !== undefined &&
-          layout.boxes.map((b) => {
-            const ref = refs[b.index];
-            return b.visible && ref !== undefined ? (
-              <div key={`${ref.kind}:${ref.id}`} class="cnx-panel-label" data-thumb={b.thumb ? "true" : "false"} style={{ left: `${b.rect.x}px`, top: `${b.rect.y}px` }}>
-                {session.nameOf(ref)}
-              </div>
-            ) : null;
-          })}
-        {session !== null && session.legend.value.length > 0 && colorBy?.kind === "meta" && (
-          <div class="cnx-legend-box">
-            <Legend title={colorBy.column} items={session.legend.value} onToggle={(i) => session.toggleLevel(i)} onIsolate={(i) => session.isolateLevel(i)} />
-          </div>
-        )}
+        {session !== null && layout !== undefined && <Panes session={session} layout={layout} refs={refs} />}
         {session !== null && selection !== null && session.composition.value.length > 0 && (
           <div class="cnx-composition" aria-label="Selection composition" style={session.enlarged.value === null ? undefined : { bottom: `${STRIP + GAP + 2 * GAP}px` }}>
             <h4>
@@ -331,7 +309,6 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
             </ul>
           </div>
         )}
-        {session !== null && <ColourBar session={session} />}
         {session !== null && <CellCardView session={session} frame={frame.current} />}
         {session !== null && <ViewBanner session={session} gate={gate} />}
         {status === "loading" && <p class="cnx-loading">Loading…</p>}
@@ -341,6 +318,7 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
           </p>
         )}
       </div>
+      {session !== null && <Readout session={session} />}
       {session !== null && <TableView session={session} bridge={bridge} />}
     </section>
   );

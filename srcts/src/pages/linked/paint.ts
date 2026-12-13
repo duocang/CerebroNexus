@@ -178,7 +178,11 @@ function describeColour(me: LinkedSession, s: ViewState, inView: Uint8Array, fir
   if (by !== undefined && by.kind === "meta" && me.isNumeric(by.column)) {
     const r = me.colour.numberRange(by.column);
     if (r !== undefined) bar = { label: by.column, min: r.lo, max: r.hi, clipped: r.clipped };
-  } else if (by !== undefined && by.kind === "gene" && first !== undefined && !me.genePanels.on.value) {
+  } else if (by !== undefined && by.kind === "gene" && first !== undefined && me.genePanels.on.value) {
+    // each gene has panels: one range, 0 to the largest value of the genes, is what they share (LNK-012)
+    const genes = me.genePanels.genes.value;
+    if (genes.length > 0 && genes.every((g) => me.genes.values(first.data, g) !== undefined)) bar = { label: "Shared expression range", min: 0, max: Math.max(0, ...genes.map((g) => me.genes.max(first.data, g))), clipped: false };
+  } else if (by !== undefined && by.kind === "gene" && first !== undefined) {
     const r = me.colour.geneRange(first.data.exprId, by.gene);
     if (r !== undefined) bar = { label: by.gene, min: r.lo, max: r.hi, clipped: r.clipped };
   }

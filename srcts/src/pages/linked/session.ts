@@ -297,7 +297,8 @@ export class LinkedSession {
 
   // ---- which panels, how laid out (LNK-001, LNK-002, LNK-004 to LNK-006) ----
 
-  private hasGpu(): boolean {
+  /** Whether the browser has graphics hardware; without it only two panels are drawn unless the reader asks for all. */
+  hasGpu(): boolean {
     return !(this.renderer.device?.software ?? false);
   }
 
@@ -314,7 +315,8 @@ export class LinkedSession {
 
   /** What is said of the panels that are left out: the genes that did not fit, and the panels a browser without graphics hardware does not draw. */
   updateNotice(): void {
-    const cap = capPanels(this.allPanels().length, this.hasGpu(), this.showAll.value).notice;
+    // a browser without graphics hardware is told at the top of the page, as the old Viewer does (`capNote`)
+    const cap = this.hasGpu() ? capPanels(this.allPanels().length, true, this.showAll.value).notice : null;
     this.notice.value = [this.genePanels.notice.value, cap].filter((x): x is string => x !== null).join(" ") || null;
   }
 
