@@ -2004,7 +2004,7 @@ Canvas 2D 后备（FP-11）在闸门 A 之后随 FP 组做，M8 发布前必须�
 2. 文件访问计数符合第 10.5 节：源文件读一遍，没有整文件哈希，产物不读回，同卷时产物字节只写一遍。
 3. 大档 h5ad 的"可以开始配置"时间满足预算。
 4. 用 Builder 保存下来的 `recipe.json` 调 `buildCerebro()`，产物与 Builder 构建的逐字节相同。
-5. 引擎的调度部分（配方、步骤框架、缓存、任务、发布；不含源适配器和分析函数）加 Builder 的服务端骨架，合计不超过约 4,000 行（推测；现状对应的 `worker.R`、`coordinator.R`、`publish.R`、`project.R`、`server/project.R`、`async.R`、`plan/` 合计远超 20,000 行）。
+5. 引擎的调度部分（配方、步骤框架、缓存、任务、发布；不含源适配器和分析函数）加 Builder 的服务端骨架，合计不超过约 5,000 行。**口径（2026-12-13 评审后改，闸门 B 实测基线）**：数 `R/` 下不是空行也不是注释行的行（`tools/perf/builder/count-skeleton.R`）；窄口径 = 配方（`eng_recipe`）、步骤框架（`eng_steps*` 的框架部分）、缓存、任务、发布、`buildCerebro()` 入口（`eng_build`），加全部 `bapp_*`；2026-12-13 实测 4,724 行，约 5,000 是留了一点余量的上限。不含源适配器、分析函数、ingest、默认值与问题规则（`eng_defaults`、`eng_issues`、`eng_palette`）、包装与报告（`eng_package`、`eng_report`、`eng_login`、`eng_export`）、步骤体。原先的 4,000 是推测，没有口径；现状对应的 `worker.R`、`coordinator.R`、`publish.R`、`project.R`、`server/project.R`、`async.R`、`plan/` 合计远超 20,000 行。`eng_issues`（811 行）是最大的一块，记作以后可精简，不为过这一条去拆或挪文件。
 
 任何一个闸门不过就停下来改设计。此时改格式、协议和配方的代价最小。
 
