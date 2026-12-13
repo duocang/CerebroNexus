@@ -1,34 +1,44 @@
 /* The sign-in page of an app with a login (spec 7.4). shinymanager owns the
-   form and the check; this only dresses it in the Viewer's palette. Values are
-   defined once, in the first block. */
+   form and the check; this only dresses it as the old Viewer's sign-in page was
+   (inst/viewer/www/auth.css). Values are defined once, in the first block. */
 :root {
-  --cnx-login-page: #f3f4f6;
+  --cnx-login-page: #f7f7f9;
   --cnx-login-surface: #ffffff;
-  --cnx-login-text: #1f2937;
-  --cnx-login-muted: #4b5563;
-  --cnx-login-line: #d1d5db;
-  --cnx-login-accent: #0072b2;
-  --cnx-login-accent-text: #ffffff;
-  --cnx-login-danger-bg: #fbeccb;
-  --cnx-login-danger-line: #e69f00;
-  --cnx-login-danger-text: #7a3300;
-  --cnx-login-font: Arial, Helvetica, "Liberation Sans", sans-serif;
-  --cnx-login-width: 400px;
-  --cnx-login-logo-width: 220px;
-  --cnx-login-radius: 6px;
+  --cnx-login-text: #242424;
+  --cnx-login-muted: #626269;
+  --cnx-login-line: #e5e5e8;
+  --cnx-login-field-line: #929298;
+  --cnx-login-rule: #ededf0;
+  --cnx-login-accent: #ff7800;
+  --cnx-login-accent-hover: #f06e00;
+  --cnx-login-accent-active: #e66400;
+  --cnx-login-accent-text: #242424;
+  --cnx-login-focus: #bd4800;
+  --cnx-login-halo: #ff780026;
+  --cnx-login-shadow: 0 8px 28px #20202008;
+  --cnx-login-danger-bg: #fff2f1;
+  --cnx-login-danger-line: #efc8c4;
+  --cnx-login-danger-text: #963a30;
+  --cnx-login-font: "Source Sans Pro", "Segoe UI", Arial, sans-serif;
+  --cnx-login-width: 432px;
+  --cnx-login-logo-width: 232px;
+  --cnx-login-radius: 8px;
+  --cnx-login-radius-card: 14px;
 }
 .panel-auth {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 24px 12px;
+  padding: 32px 16px;
   background: var(--cnx-login-page);
   color: var(--cnx-login-text);
   font-family: var(--cnx-login-font);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.5;
+  color-scheme: light;
 }
 .panel-auth#auth-auth-mod { background-color: var(--cnx-login-page); overflow-y: auto; }
 .panel-auth > br,
@@ -42,38 +52,45 @@
   max-width: var(--cnx-login-width);
   margin: 0 auto;
   border: 1px solid var(--cnx-login-line);
+  border-radius: var(--cnx-login-radius-card);
+  background: var(--cnx-login-surface);
+  box-shadow: var(--cnx-login-shadow);
+}
+.panel-auth .panel-body { padding: 36px; }
+.cnx-login-brand { margin: 0 0 28px; text-align: left; }
+.cnx-login-brand svg { display: block; width: var(--cnx-login-logo-width); max-width: 100%; height: auto; }
+.panel-auth h1 { margin: 0 0 8px; color: var(--cnx-login-text); font-family: inherit; font-size: 28px; font-weight: 700; line-height: 1.2; letter-spacing: -0.025em; text-align: left; }
+.cnx-login-intro { margin: 0 0 28px; color: var(--cnx-login-muted); font-size: 16px; text-align: left; }
+.panel-auth .form-group { margin-bottom: 20px; }
+.panel-auth label { margin-bottom: 8px; font-weight: 600; }
+.panel-auth .form-control {
+  height: 46px;
+  padding: 10px 12px;
+  border: 1px solid var(--cnx-login-field-line);
   border-radius: var(--cnx-login-radius);
   background: var(--cnx-login-surface);
-  box-shadow: none;
-}
-.panel-auth .panel-body { padding: 32px; }
-.cnx-login-brand { margin: 0 0 24px; }
-.cnx-login-brand svg { display: block; width: var(--cnx-login-logo-width); max-width: 100%; height: auto; }
-.panel-auth h1 { margin: 0 0 8px; font-family: inherit; font-size: 24px; font-weight: 700; line-height: 1.2; text-align: left; }
-.cnx-login-intro { margin: 0 0 24px; color: var(--cnx-login-muted); }
-.panel-auth .form-group { margin-bottom: 16px; }
-.panel-auth label { margin-bottom: 6px; font-weight: 600; }
-.panel-auth .form-control {
-  height: 40px;
-  padding: 8px 10px;
-  border: 1px solid var(--cnx-login-line);
-  border-radius: var(--cnx-login-radius);
+  color: var(--cnx-login-text);
   box-shadow: none;
   font-family: inherit;
-  font-size: 15px;
+  font-size: 16px;
 }
+.panel-auth .form-control:focus { border-color: var(--cnx-login-focus); box-shadow: 0 0 0 3px var(--cnx-login-halo); }
 .panel-auth .form-control:focus-visible,
-.panel-auth .btn:focus-visible { outline: 2px solid var(--cnx-login-accent); outline-offset: 2px; }
+.panel-auth .btn:focus-visible,
+.panel-auth a:focus-visible { outline: 2px solid var(--cnx-login-focus); outline-offset: 3px; }
 .panel-auth .btn {
-  min-height: 40px;
+  min-height: 46px;
   border-radius: var(--cnx-login-radius);
   font-family: inherit;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
+  touch-action: manipulation;
 }
 .panel-auth .btn-primary { border-color: var(--cnx-login-accent); background: var(--cnx-login-accent); color: var(--cnx-login-accent-text); }
 .panel-auth .btn-primary:hover,
-.panel-auth .btn-primary:focus { border-color: var(--cnx-login-accent); background: var(--cnx-login-accent); color: var(--cnx-login-accent-text); opacity: 0.9; }
+.panel-auth .btn-primary:focus { border-color: var(--cnx-login-accent-hover); background: var(--cnx-login-accent-hover); color: var(--cnx-login-accent-text); }
+.panel-auth .btn-primary:active { border-color: var(--cnx-login-accent-active); background: var(--cnx-login-accent-active); color: var(--cnx-login-accent-text); }
+.panel-auth .btn[disabled] { opacity: .65; cursor: wait; }
 .panel-auth #auth-spinner_msg_ok { display: none !important; }
 .panel-auth #auth-result_auth:empty { display: none; }
 .panel-auth .alert { margin: 16px 0 0; border-radius: var(--cnx-login-radius); overflow-wrap: anywhere; }
@@ -82,8 +99,11 @@
   border-color: var(--cnx-login-danger-line);
   color: var(--cnx-login-danger-text);
 }
-.panel-auth hr { margin: 24px 0 16px; border-color: var(--cnx-login-line); }
-.cnx-login-footer { color: var(--cnx-login-muted); font-size: 13px; }
+.panel-auth hr { margin: 26px 0 20px; border-color: var(--cnx-login-rule); }
+.cnx-login-footer { color: var(--cnx-login-muted); font-size: 14px; line-height: 1.5; text-align: left; }
 @media (max-width: 480px) {
-  .panel-auth .panel-body { padding: 24px 20px; }
+  .panel-auth { padding: 24px 12px; }
+  .panel-auth .panel-body { padding: 28px 24px; }
+  .cnx-login-brand svg { width: 216px; }
 }
+@media (max-height: 600px) { .panel-auth { justify-content: flex-start; } }
