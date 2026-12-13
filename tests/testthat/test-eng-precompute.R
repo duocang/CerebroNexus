@@ -225,3 +225,16 @@ test_that("the room work ahead needs follows what is stored, not only the file",
     2^30
   )
 })
+
+test_that("the mitochondrial step waits for the species instead of failing", {
+  pre_skip()
+  recipe <- pre_recipe(pre_source(), analyses.percent_mt_ribo = TRUE)
+  wanted <- function(recipe) {
+    names(eng_plan(eng_precompute_runnable(recipe))$nodes)
+  }
+  expect_false("d01/analysis:percent_mt_ribo" %in% wanted(recipe))
+  other <- eng_recipe_edit(recipe, c("datasets", "d01", "organism"), "other")
+  expect_false("d01/analysis:percent_mt_ribo" %in% wanted(other))
+  mouse <- eng_recipe_edit(recipe, c("datasets", "d01", "organism"), "mm")
+  expect_true("d01/analysis:percent_mt_ribo" %in% wanted(mouse))
+})
