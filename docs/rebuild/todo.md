@@ -673,11 +673,29 @@
   - 产物：规格里的样式约定一节；`srcts/src/pages/style.css` 和各控件按变量重写
   - 验收：现有功能测试（单元和 `tests/e2e/projection/`）全过；改前改后各测一次首帧和切换数据集（`tools/perf/viewer/measure.mjs`），不得超过第 10.5 节预算
 
-- [ ] **VP-02 Viewer 视觉打磨**（M）
+- [ ] **VP-02 Viewer 视觉打磨**（M）— 被 VP-03 至 VP-06 取代：用户的新指示是"原 Viewer 的设计是基线"，不再另选视觉风格；用户的不满意清单作为 VP-04 差异清单的补充输入
   - 依赖：VP-01；GATE-A 评审里用户列出的不满意清单（作为输入）
-  - 范围：配色、字体和字号、间距、点的大小和透明度、图例和控件的样式、深色和浅色。不改数据格式和交互行为
-  - 产物：逐条改清单里的每一项，每项附改前改后截图（`docs/rebuild/visual-polish.md`）
-  - 验收：逐条对照用户的清单给出前后截图；不改变现有功能测试；改完样式后重测首帧、切换数据集等，不超过第 10.5 节 Viewer 预算
+
+- [ ] **VP-03 样式约定改成"原设计为基线"，变量值取自原 CSS**（M）
+  - 规格：第 8.8 节改写：写明"原 Viewer（`inst/viewer/`、`inst/viewer/www/*.css`）的设计是基线，新 Viewer 与它保持一致，偏离须记录原因"；删掉"取值依据：Okabe–Ito"那类自选配色的依据，改成变量值与原 CSS 的对应表
+  - 范围：只读参考原 CSS（`custom.css`、`coordviews.css`、`hla_motifs.css`、`trekker.css`、AdminLTE/shinydashboard 皮肤、R 里内联的样式）；VP-01 的 53 个变量值按原 CSS 重取（颜色、字体、字号、间距、圆角、线宽、控件尺寸），原来散乱的样式整理成统一一套（变量、去重、去死样式、命名一致），整理后外观与原来一致
+  - 产物：规格 8.8；`srcts/src/pages/style.css` 与 `srcts/src/ui` 各控件按变量重写；`docs/rebuild/style-map.md`（每个变量的值来自原 CSS 的哪一条规则；原设计无法保留的地方及原因）
+  - 验收：`npm run all` 全绿；`check-style` 仍通过；首帧和切换数据集用 `tools/perf/viewer/measure.mjs` 重测，不超过第 10.5 节预算
+
+- [ ] **VP-04 逐页对照：差异清单**（M）
+  - 依赖：VP-03
+  - 范围：页面 Projection、Data info、Linked views、Groups、Gene expression、Spatial、Gene ID conversion、Colour management、About，以及选中细胞表、导出、详情卡片等公共部件；以及已做完的 P、C、G、SP、L、T、ST 各页。原 Viewer 与新 Viewer 同一数据集、同一状态并排截图
+  - 产物：`docs/rebuild/visual-diff.md`：每页一张差异清单（整体布局、菜单与页面的组织、控件的位置和样子、颜色、字体、间距、图例、按钮、各页版式、术语和文案），每条标"保留原设计/因新架构必须改（写原因）"；原 Viewer 截图放 `C:\Users\wangx\Projects\catch\rebuild\vp\`
+  - 验收：每页都有清单和并排截图；"必须改"的每一条有原因
+
+- [ ] **VP-05 按差异清单对齐各页**（XL，开工前按页组拆）
+  - 依赖：VP-04
+  - 范围：凡原设计里有的默认保留；只有为了新架构（单上下文、store/render/interact 分层、性能预算）确实无法保留的地方才改，每处记原因。不改数据格式和交互行为；已有测试契约仍要满足
+  - 验收：每页对齐后给出原/新并排截图；现有单元和 e2e 全过；改完重测首帧、切换数据集等，不超过第 10.5 节 Viewer 预算
+
+- [ ] **VP-06 对齐的最终核对**（S）
+  - 依赖：VP-05
+  - 产物：`docs/rebuild/visual-polish.md`：逐页并排截图，差异清单逐条的处理结果；剩余偏离及原因
 
 ---
 
