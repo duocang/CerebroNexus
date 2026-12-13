@@ -15,6 +15,8 @@ import { NICHE_DEFAULT, nicheMask } from "../src/pages/linked/trekkerpanel";
 import { LinkedSession } from "../src/pages/linked/session";
 import type { LinkedRenderer } from "../src/pages/linked/session";
 import { panelKey, samePanel } from "../src/pages/linked/space";
+import { viewText } from "../src/pages/linked/view";
+import { loadView, viewOf } from "../src/pages/linked/viewapply";
 import { pickWorkerFactory } from "./helpers/pick-harness";
 import { nodeWorkerFactory, startServer } from "./helpers/store-harness";
 import type { Server } from "./helpers/store-harness";
@@ -197,9 +199,9 @@ const open: Picker[] = [];
 afterAll(() => open.forEach((p) => p.close()));
 
 let counter = 0;
-async function opened(): Promise<{ ds: Dataset; session: LinkedSession; calls: Calls }> {
+async function opened(fingerprint = `cnx1-lp${++counter}`): Promise<{ ds: Dataset; session: LinkedSession; calls: Calls }> {
   const catalog = new Catalog(store);
-  catalog.setEntries([{ key: "tiny", label: "Tiny", fingerprint: `cnx1-lp${++counter}`, base_url: `${server.url}/tiny.cnx` }]);
+  catalog.setEntries([{ key: "tiny", label: "Tiny", fingerprint, base_url: `${server.url}/tiny.cnx` }]);
   const ds = catalog.select("tiny");
   ds.image = () => Promise.resolve({ width: 1, height: 1 } as unknown as ImageBitmap);
   const { port, calls } = fakeRenderer();
@@ -428,5 +430,84 @@ describe("the neighbourhood of a Trekker nucleus in the session (LNK-C-10)", () 
     expect(faded).toBeLessThan(60);
     session.trekker.dissolve.value = 0;
     expect(session.trekker.dissolved(sp as NonNullable<typeof sp>)).toBeNull();
+  });
+});
+
+describe("the saved view with the new panels", () => {
+  it("is read back as it was: clone layout, a panel for each gene, the cards, the Trekker settings and the enlarged gene panel", async () => {
+    const a = await opened();
+    await settle();
+    const names = await a.ds.geneNames("000");
+    const genes = [names[0] as string, names[1] as string];
+    const tcr = a.session.receptors[0]?.id as string;
+    await a.session.setPanels([
+      { kind: "projection", id: "000" },
+      { kind: "clonal", id: tcr },
+      { kind: "trekker", id: "space" },
+    ]);
+    a.session.setCloneLayout("bands");
+    await a.session.setMode("gene", true);
+    a.session.setPanelGenes(genes);
+    a.session.setPanelScale("distinct");
+    a.session.setTooltips(false);
+    a.session.trekker.dissolve.value = 30;
+    a.session.trekker.evidence.value = true;
+    a.session.trekker.radius.value = 175;
+    await settle();
+    a.session.enlarge({ kind: "trekker", id: "space", gene: genes[1] as string });
+    const text = viewText(viewOf(a.session), true);
+    expect(JSON.parse(text).options.spaces).toEqual({
+      cloneLayout: "bands",
+      tooltips: false,
+      genePanels: { genes, scale: "distinct" },
+      enlargedGene: genes[1],
+      trekker: { dissolve: 30, evidence: true, radius: 175, pick: null },
+    });
+    const b = await opened(a.session.fingerprint);
+    await loadView(b.session, text);
+    await settle();
+    expect(b.session.cloneLayout.value).toBe("bands");
+    expect(b.session.tooltips.value).toBe(false);
+    expect(b.session.genePanels.on.value).toBe(true);
+    expect(b.session.genePanels.genes.value).toEqual(genes);
+    expect(b.session.genePanels.scale.value).toBe("distinct");
+    expect([b.session.trekker.dissolve.value, b.session.trekker.evidence.value, b.session.trekker.radius.value]).toEqual([30, true, 175]);
+    expect(b.session.enlarged.value).toEqual({ kind: "trekker", id: "space", gene: genes[1] });
+    expect(b.session.state.value.panels.map((p) => `${p.space.kind}:${p.space.id}`)).toEqual(["projection:000", `clonal:${tcr}`, "trekker:space"]);
+    expect(viewText(viewOf(b.session), true)).toBe(text);
+  });
+
+  it("opens a file from before the new panels with the layout the page had then", async () => {
+    const a = await opened();
+    await settle();
+    const doc = JSON.parse(viewText(viewOf(a.session), false));
+    delete doc.options.spaces;
+    const b = await opened(a.session.fingerprint);
+    b.session.setTooltips(false);
+    await loadView(b.session, JSON.stringify(doc));
+    expect(b.session.tooltips.value).toBe(true);
+    expect(b.session.genePanels.on.value).toBe(false);
+    expect(b.session.cloneLayout.value).toBe("stack");
+  });
+
+  it("refuses what is wrong in the new part, with the name of the field", async () => {
+    const a = await opened();
+    await settle();
+    const base = JSON.parse(viewText(viewOf(a.session), false));
+    const ask = async (change: (o: Record<string, unknown>) => void): Promise<string> => {
+      const doc = JSON.parse(JSON.stringify(base));
+      change(doc.options);
+      try {
+        await loadView(a.session, JSON.stringify(doc));
+        return "";
+      } catch (e) {
+        return (e as Error).message;
+      }
+    };
+    expect(await ask((o) => (o.spaces = { cloneLayout: "rows" }))).toMatch(/\$\.options\.spaces\.cloneLayout/);
+    expect(await ask((o) => (o.spaces = { genePanels: { genes: ["NOT_A_GENE_X"], scale: "shared" } }))).toMatch(/genePanels\.genes\[0\].*not a gene/);
+    expect(await ask((o) => (o.spaces = { genePanels: { genes: Array.from({ length: 13 }, (_, i) => `G${i}`), scale: "shared" } }))).toMatch(/more than 12 genes/);
+    expect(await ask((o) => (o.spaces = { trekker: { dissolve: 99, evidence: false, radius: 250, pick: null } }))).toMatch(/spaces\.trekker\.dissolve/);
+    expect(await ask((o) => (o.spaces = { extra: 1 }))).toMatch(/spaces\.extra/);
   });
 });

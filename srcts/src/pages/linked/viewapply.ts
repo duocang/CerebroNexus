@@ -4,11 +4,12 @@
 // column and gene it names is read before anything of the page changes.
 import { selectedRows } from "@cnx/state";
 import { loadGroup, loadNumeric } from "../projection/data";
+import { relayoutClones } from "./clonepanel";
 import { colourChoices } from "./color";
 import { checkNames, documentOf, NAMES_LIMIT, parseView, ViewError } from "./view";
 import type { ViewDocument, ViewFacts } from "./view";
 import type { LinkedSession } from "./session";
-import { panelKey } from "./space";
+import { panelKey, samePanel } from "./space";
 
 /** What a view is checked against: the data set the page has open. */
 export function factsOf(me: LinkedSession): ViewFacts {
@@ -23,6 +24,8 @@ export function factsOf(me: LinkedSession): ViewFacts {
     cells: me.n,
     projections: me.projections,
     sections: me.sections.map((s) => ({ id: s.id, images: s.images.map((i) => i.id) })),
+    receptors: me.receptors.map((r) => r.id),
+    trekker: me.hasTrekker,
     columns,
     expressions: me.manifest.expression.map((e) => e.id),
     firstExpr: me.genes.firstSpace,
@@ -45,7 +48,7 @@ export function viewOf(me: LinkedSession, names: string[] | null = null): ViewDo
   const known = new Set(me.sections.map((s) => s.id));
   return documentOf(me.fingerprint, me.n, me.state.value, {
     columns: me.columns.value,
-    enlarged: e === null ? null : { ...e },
+    enlarged: e === null ? null : { kind: e.kind, id: e.id },
     clip: me.colour.clip.value,
     crossHighlight: me.crossHighlight.value,
     topFirst: me.genes.topFirst.value,
@@ -54,6 +57,13 @@ export function viewOf(me: LinkedSession, names: string[] | null = null): ViewDo
     images: Object.fromEntries(Object.entries(me.images.choice.value).filter(([k]) => known.has(k))),
     align: Object.fromEntries(Object.entries(me.images.align.value).map(([k, v]) => [k, { ...v }])),
     selectionNames: names,
+    spaces: {
+      cloneLayout: me.cloneLayout.value,
+      tooltips: me.tooltips.value,
+      genePanels: me.genePanels.on.value ? { genes: [...me.genePanels.genes.value], scale: me.genePanels.scale.value } : null,
+      enlargedGene: e?.gene ?? null,
+      trekker: { dissolve: me.trekker.dissolve.value, evidence: me.trekker.evidence.value, radius: me.trekker.radius.value, pick: me.trekker.pick.value },
+    },
   });
 }
 
@@ -72,6 +82,13 @@ async function prepare(me: LinkedSession, doc: ViewDocument): Promise<void> {
       if (me.genes.resolve(g) === null) throw new ViewError(`The view is not valid: $.state.panels[0].colorBy.${by.kind === "gene" ? "gene" : `genes[${i}]`} "${g}" is not a gene of this data set.`);
     });
     me.genes.missing.value = [];
+  }
+  const panels = doc.options.spaces.genePanels;
+  if (panels !== null) {
+    await me.genes.open();
+    panels.genes.forEach((g, i) => {
+      if (me.genes.resolve(g) === null) throw new ViewError(`The view is not valid: $.options.spaces.genePanels.genes[${i}] "${g}" is not a gene of this data set.`);
+    });
   }
   const reading: Promise<void>[] = [];
   for (const g of groups) if (!me.groupData.has(g)) reading.push(loadGroup(me.dataset, me.manifest, g, s.palette[g]).then((d) => void me.groupData.set(g, d)));
@@ -97,7 +114,20 @@ export async function applyView(me: LinkedSession, doc: ViewDocument): Promise<v
   me.genes.topFirst.value = o.topFirst;
   me.showAll.value = o.showAll;
   me.columns.value = o.columns;
-  me.enlarged.value = s.panels.length >= 2 ? o.enlarged : null;
+  const x = o.spaces;
+  me.tooltips.value = x.tooltips;
+  me.trekker.dissolve.value = x.trekker.dissolve;
+  me.trekker.evidence.value = x.trekker.evidence;
+  me.trekker.radius.value = x.trekker.radius;
+  me.trekker.pick.value = x.trekker.pick;
+  if (me.cloneLayout.value !== x.cloneLayout) {
+    me.cloneLayout.value = x.cloneLayout;
+    relayoutClones(me, x.cloneLayout);
+  }
+  me.genePanels.on.value = x.genePanels !== null && by.kind === "gene";
+  me.genePanels.scale.value = x.genePanels?.scale ?? "shared";
+  me.genePanels.set(me.genePanels.on.value && x.genePanels !== null ? x.genePanels.genes.map((g) => me.genes.resolve(g) ?? g) : [], s.panels.length);
+  me.updateNotice();
   me.stripLeft.value = 0;
   me.scrollTop = 0;
   me.hovered.value = -1;
@@ -112,6 +142,8 @@ export async function applyView(me: LinkedSession, doc: ViewDocument): Promise<v
   for (const p of s.panels) me.homed.add(panelKey(p.space));
   me.source.value = o.source;
   me.state.value = { ...s, palette: me.state.value.palette };
+  const big = o.enlarged === null ? null : { ...o.enlarged, ...(x.enlargedGene === null || !me.genePanels.on.value ? {} : { gene: x.enlargedGene }) };
+  me.enlarged.value = s.panels.length >= 2 && big !== null && me.allPanels().some((r) => samePanel(r, big)) ? big : null;
   me.load();
   me.push();
 }

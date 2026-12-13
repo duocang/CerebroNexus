@@ -7,7 +7,12 @@
 import { countSelected, restoreState, selectedRows, serializeState, StateError, ZOOM_MAX, ZOOM_MIN } from "@cnx/state";
 import type { SpaceRef, ViewState } from "@cnx/state";
 import type { ImageAlign } from "../spatial/data";
+import { isCloneLayout } from "./clone";
+import type { CloneLayout } from "./clone";
+import { isPanelScale, PANEL_LIMIT } from "./genepanels";
+import type { PanelScale } from "./genepanels";
 import { CLIPS, isClip } from "./range";
+import { NICHE_MAX, NICHE_MIN, DISSOLVE_MAX } from "./trekkerpanel";
 import type { Clip } from "./range";
 
 export const VIEW_FORMAT = "cerebronexus-view";
@@ -21,6 +26,19 @@ const MAX_NODES = 300_000;
 const MAX_PANELS = 100;
 /** A selection of more cells than this is saved as its bitmap alone; listing a hundred thousand barcodes already takes about two megabytes. */
 export const NAMES_LIMIT = 100_000;
+
+/** What the clone, Trekker and per-gene panels add to a view; a file from before has none of it, and these are what it means then. */
+export interface SpaceOptions {
+  cloneLayout: CloneLayout;
+  tooltips: boolean;
+  /** The genes that have a panel each, and how the panels are coloured; `null` when they do not. */
+  genePanels: { genes: string[]; scale: PanelScale } | null;
+  /** The gene of the enlarged panel, when each gene has panels. */
+  enlargedGene: string | null;
+  trekker: { dissolve: number; evidence: boolean; radius: number; pick: number | null };
+}
+
+export const DEFAULT_SPACES: SpaceOptions = { cloneLayout: "stack", tooltips: true, genePanels: null, enlargedGene: null, trekker: { dissolve: 0, evidence: false, radius: 250, pick: null } };
 
 export interface ViewOptions {
   /** Panels per row. */
@@ -40,6 +58,7 @@ export interface ViewOptions {
   align: Record<string, ImageAlign>;
   /** The barcodes of the selected cells, which must be the very cells of the selection's bitmap; `null` for no selection or for one that is too large to list. */
   selectionNames: string[] | null;
+  spaces: SpaceOptions;
 }
 
 export interface ViewDocument {
@@ -57,6 +76,9 @@ export interface ViewFacts {
   cells: number;
   projections: readonly { id: string; dims: number }[];
   sections: readonly { id: string; images: readonly string[] }[];
+  /** The ids of the receptors that have a clone panel, and whether there is a Trekker panel. */
+  receptors: readonly string[];
+  trekker: boolean;
   /** The columns; a category has the number of its levels, a number has none. */
   columns: ReadonlyMap<string, { kind: "categorical"; levels: number; colorable: boolean } | { kind: "numeric" }>;
   /** The feature spaces that can colour by a gene, and the one the page uses. */
@@ -85,11 +107,11 @@ function bad(where: string, what: string): never {
   throw new ViewError(`The view is not valid: ${where} ${what}.`);
 }
 
-function obj(x: unknown, where: string, allowed: readonly string[]): Json {
+function obj(x: unknown, where: string, allowed: readonly string[], optional: readonly string[] = []): Json {
   if (x === null || typeof x !== "object" || Array.isArray(x)) bad(where, "must be an object");
   const o = x as Json;
   for (const k of Object.keys(o)) if (!allowed.includes(k)) bad(`${where}.${k}`, "is not a field of a view");
-  for (const k of allowed) if (!(k in o)) bad(`${where}.${k}`, "is missing");
+  for (const k of allowed) if (!(k in o) && !optional.includes(k)) bad(`${where}.${k}`, "is missing");
   return o;
 }
 
@@ -164,8 +186,40 @@ function checkShape(state: unknown): void {
   if (o["selection"] !== null) obj(o["selection"], "$.state.selection", ["n", "data"]);
 }
 
+/** The part of a view that is about the clone, Trekker and per-gene panels; every field of it may be left out. */
+function checkSpaces(x: unknown): SpaceOptions {
+  if (x === undefined) return DEFAULT_SPACES;
+  const w = "$.options.spaces";
+  const o = obj(x, w, ["cloneLayout", "tooltips", "genePanels", "enlargedGene", "trekker"], ["cloneLayout", "tooltips", "genePanels", "enlargedGene", "trekker"]);
+  const layout = o["cloneLayout"] ?? DEFAULT_SPACES.cloneLayout;
+  if (!isCloneLayout(layout)) bad(`${w}.cloneLayout`, 'must be "stack" or "bands"');
+  let genePanels: SpaceOptions["genePanels"] = null;
+  if (o["genePanels"] !== undefined && o["genePanels"] !== null) {
+    const g = obj(o["genePanels"], `${w}.genePanels`, ["genes", "scale"]);
+    const genes = list(g["genes"], `${w}.genePanels.genes`);
+    if (genes.length > PANEL_LIMIT) bad(`${w}.genePanels.genes`, `has more than ${PANEL_LIMIT} genes`);
+    genes.forEach((n, i) => {
+      if (typeof n !== "string" || n === "" || n.length > 200) bad(`${w}.genePanels.genes[${i}]`, "must be a gene name");
+    });
+    if (!isPanelScale(g["scale"])) bad(`${w}.genePanels.scale`, 'must be "shared" or "distinct"');
+    genePanels = { genes: genes as string[], scale: g["scale"] as PanelScale };
+  }
+  const eg = o["enlargedGene"] ?? null;
+  if (eg !== null && (typeof eg !== "string" || eg === "")) bad(`${w}.enlargedGene`, "must be a gene name or null");
+  const t = o["trekker"] === undefined ? DEFAULT_SPACES.trekker : obj(o["trekker"], `${w}.trekker`, ["dissolve", "evidence", "radius", "pick"]);
+  const pick = t["pick"] ?? null;
+  if (pick !== null && (!Number.isInteger(pick) || (pick as number) < 0)) bad(`${w}.trekker.pick`, "must be a cell number or null");
+  return {
+    cloneLayout: layout,
+    tooltips: o["tooltips"] === undefined ? DEFAULT_SPACES.tooltips : truth(o["tooltips"], `${w}.tooltips`),
+    genePanels,
+    enlargedGene: eg as string | null,
+    trekker: { dissolve: within(t["dissolve"], `${w}.trekker.dissolve`, 0, DISSOLVE_MAX), evidence: truth(t["evidence"], `${w}.trekker.evidence`), radius: within(t["radius"], `${w}.trekker.radius`, NICHE_MIN, NICHE_MAX), pick: pick as number | null },
+  };
+}
+
 function checkOptions(x: unknown, facts: ViewFacts, state: ViewState): ViewOptions {
-  const o = obj(x, "$.options", ["columns", "enlarged", "clip", "crossHighlight", "topFirst", "showAll", "source", "images", "align", "selectionNames"]);
+  const o = obj(x, "$.options", ["columns", "enlarged", "clip", "crossHighlight", "topFirst", "showAll", "source", "images", "align", "selectionNames", "spaces"], ["spaces"]);
   const columns = o["columns"] === "auto" ? "auto" : within(o["columns"], "$.options.columns", 1, 12);
   if (columns !== "auto" && !Number.isInteger(columns)) bad("$.options.columns", "must be \"auto\" or a whole number");
   let enlarged: SpaceRef | null = null;
@@ -216,7 +270,7 @@ function checkOptions(x: unknown, facts: ViewFacts, state: ViewState): ViewOptio
     });
     selectionNames = names as string[];
   }
-  return { columns, enlarged, clip, crossHighlight: truth(o["crossHighlight"], "$.options.crossHighlight"), topFirst: truth(o["topFirst"], "$.options.topFirst"), showAll: truth(o["showAll"], "$.options.showAll"), source: source as string | null, images, align, selectionNames };
+  return { columns, enlarged, clip, crossHighlight: truth(o["crossHighlight"], "$.options.crossHighlight"), topFirst: truth(o["topFirst"], "$.options.topFirst"), showAll: truth(o["showAll"], "$.options.showAll"), source: source as string | null, images, align, selectionNames, spaces: checkSpaces(o["spaces"]) };
 }
 
 /** What the data set has that the state names: panels, colours, filters, hidden levels, the selection, the palette. */
@@ -230,7 +284,21 @@ function checkState(s: ViewState, facts: ViewFacts): void {
     const key = `${p.space.kind}:${p.space.id}`;
     if (seen.has(key)) bad(`${w}.space`, "repeats an earlier panel");
     seen.add(key);
-    const dims = p.space.kind === "projection" ? facts.projections.find((x) => x.id === p.space.id)?.dims : facts.sections.some((x) => x.id === p.space.id) ? 2 : undefined;
+    const id = p.space.id;
+    const dims =
+      p.space.kind === "projection"
+        ? facts.projections.find((x) => x.id === id)?.dims
+        : p.space.kind === "section"
+          ? facts.sections.some((x) => x.id === id)
+            ? 2
+            : undefined
+          : p.space.kind === "clonal"
+            ? facts.receptors.includes(id)
+              ? 2
+              : undefined
+            : p.space.kind === "trekker" && facts.trekker && id === "space"
+              ? 2
+              : undefined;
     if (dims === undefined) bad(`${w}.space.id`, `"${p.space.id}" is not a ${p.space.kind} of this data set`);
     if ((dims === 3) !== (p.camera.kind === "3d")) bad(`${w}.camera.kind`, dims === 3 ? "must be 3d for a 3-D projection" : "must be 2d for a flat panel");
     const c = p.camera;
