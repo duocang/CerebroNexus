@@ -442,3 +442,12 @@
 - 探针的改动：`panels[i].space` 是 `trekker:space`、`trekker:umap` 或 `trekker:transition`（过渡面板的 `label` 为 "UMAP → Spatial"）；`controls` 增加 `view`、`mix`、`colourBy`、`colourChoices`、`gene`、`meta`、`dissolve`、`evidence`、`picture`（没有图片时 `null`）和 `gpu: {bufferUploads, bufferBytes}`（到目前为止送进 GPU 缓冲的次数与字节）；`stats().trekker` 是 `{view, nuclei, mix, colour, gene, meta, suggested, metaChoices, fields, types, clusters, dissolved, evidence: {on, nuclei}, moran, inspector, insights: {open, tab}, uploads}`，其中 `inspector` 是当前检查器的 `{row, title, barcode, tissue, umap, positioning, evidence, meta}` 或 `null`。
 - **未覆盖**：TRK-010 的外部图片配置、TRK-016 的信息按钮、邻域与免疫信息、Linked views 里的 Trekker 面板、没有 QC 记录/Moran 表/证据图时的提示文字；见 `issues-specialist.md` 第 4 节。
 - 与统计页合并：`immune_repertoire`、`hla_tcr_motifs` 的页面是散点页加第二个选项卡（"Repertoire statistics"、"Association and QC"，装着 R 出的整页），IMR/HLA 的统计契约在那个选项卡里验证；打开这两页做统计契约时要先点该选项卡（见 `issues-specialist.md` 第 5 节）。
+
+## 专科页对齐（FP-04 至 FP-06，`issues-specialist-parity.md`）
+
+- 新的派生值 `hla_typing`：无参数，答案 `{typing, source_type, unit, alleles: [{allele, locus, class, n_carrier, n_noncarrier, n_untyped, carriers, non_carriers}]}`（JSON，自成一个文件）。携带者的判定与 Associations 选项卡相同（`vapp_hla_status()`）；只用库里存的分型，Data & QC 选项卡上传的分型不进 Motif Network。清单的 `hla.typing` 为假时浏览器不发这个请求。
+- 新的派生值 `trekker_image`：无参数，答案 `{image: false}`，或 `{image: true, url, width, height, label?, bounds?}`；`url` 是 `<前缀>/derived/<指纹>/trekker-<内容哈希>.png|jpg`。图片来自应用设置里该数据集的 `trekker_image: {file, label?, bounds?}`（`file` 相对应用目录，PNG 或 JPEG，`bounds` 为 `[xmin, xmax, ymin, ymax]`，单位同核的坐标；缺 `bounds` 时按图的长宽比放进核的范围正中）。浏览器端图片优先于数据集里自带的那张，自带的留在设置的 Picture 选择里。`Dataset.url()` 对已经是完整地址（以 `/`、`//` 或协议开头）的路径原样返回。
+- 配方新增 `content.hla`：`receptor_key`（`cdr3` 或 `v_gene+cdr3`）、`tcr_selection`、`tcr_selection_detail`、`observation_unit`（`cell` 或 `analysis_unit`）、`lineage_column`；引擎在摄取和附加免疫库时把它们交给 `add_hla()`。
+- HLA 范围（scope）的契约：范围内的图是全细胞图在"有范围内细胞的节点"上的诱导子图（汉明距离 1 的边只由 CDR3 对决定，与重建等价），版面沿用全细胞图的位置；队列筛选在浏览器里按元数据列做；Class II 一侧只有 HLA-DRB1；配对需要谱系列。探针：`controls.network` 增加 `scope`、`allele`、`pairI`、`pairII`、`cohort`、`scopeNotes`、`cohortLine`、`alleles`、`cellsInScope`；Network data 的快照增加 `scrolled`、`scope`、`scopeNotes`，滚动模式（超过 25,000 行）下 `pageLength` 为 `null`。
+- HLA 页是四个并列选项卡（Motif Network、Network data、HLA Associations、Data & QC）；后两个由 R 页签装载，隐藏的单选钮由 TS 设置。
+- Trekker 页头：标题 Trekker、副标题 `[data-subtitle=trekker]`、Info 对话框（带示意图 `svg[data-figure=trekker]`）；`controls.picture` 现在是 `{id, label, external, shown, opacity}`。

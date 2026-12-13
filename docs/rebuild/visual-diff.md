@@ -566,3 +566,17 @@
 11. 首帧与切换数据集重测（`tools/perf/viewer/measure.mjs`，对第 10.5 节预算）：未测。
 
 以上全部未测。
+
+## 专科页对齐的处理记录（FP-04 至 FP-06，`issues-specialist-parity.md`）
+
+按"保留原设计"处理、已对齐的：TK-01（页头，副标题 `[data-subtitle=trekker]`）、TK-02（Info 与示意图，"Colour by" 一段不再写"约 21k 个基因"这样的固定数字）、TK-03（"Spatial only"、"UMAP only"）、TK-05（"Meta / analysis field"）、TK-06（"Transition (UMAP → Spatial)"，位置在 Colour by 与字段之后）、TK-07（区名 "Spatial mapping"，Dissolve 0–95，新增 "Niche radius (µm)" 50–500 step 25 默认 250，邻域在检查器里列出）、TK-11（第三个选项卡的长破折号与空态原文）。TJ-01、IR-01、HL-01、HL-03 的页头与选项卡同样对齐；HL-03 现在是四个并列选项卡。
+
+必须不同（新架构的原因）：
+- TK-12 的 "Example of … locations" 示例图仍是新增；TK-15 的 "N nuclei" 读数保留。
+- TK-02 的 Info 正文由浏览器页面直接给出（旧版由 R 的模态窗给出）。
+- HL-04 / HL-05：最小基序、读数、"Show unconnected" 留在工具栏而不在抽屉的 Analysis 分节（抽屉没有粘性头，粘性属 VP-05 框架）；"Split motifs by V gene" 由写入器的 `receptor_key` 在建数据时定死，没有开关。
+- HL-10：超过 25,000 行时 Network data 用滚动表，排序用 "Sort by" 下拉、过滤用每列一个输入框，不是可点表头。
+- HL-02、IR-02：长指南没搬，只有简短 Info。
+- 图着色没有分组标题（`ui/Select` 不支持 optgroup）。
+
+仍然缺：TK-08（面板标题要看截图确认）、TK-09、TK-10、TK-12 的两个小标题、TK-16；IR-08、IR-11 与 TJ-03 的设置按钮图标、选区状态行、Share（框架）。
