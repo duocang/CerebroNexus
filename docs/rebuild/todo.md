@@ -886,7 +886,7 @@
 - [x] **ST-09 免疫组库：配对散点**（M） `fbd85e81d` — 配对散点；IMR-019 分面与两层配对未做— 依赖：ST-07。点是克隆型，不是细胞
 - [x] **ST-10 HLA：分型质控与下载**（M） `fbd85e81d` — tiny+合成数据，与旧 hla_* 逐项相等；无真实 HLA 数据— 依赖：V-04。参考：`inst/viewer/hla_tcr_motifs/data_qc.R`
 - [x] **ST-11 HLA：关联分析与等位基因矩阵**（L） `fbd85e81d` — 关联分析与等位基因矩阵；scope、队列过滤、Class I×II 配对未做— 依赖：ST-10。参考：`R/hla_association_core.R`
-- [ ] **ST-12 HLA：网络表与分析包下载**（M）— 依赖：ST-10、T-03
+- [x] **ST-12 HLA：网络表与分析包下载**（M） `761620fb1` — Network data 选项卡（浏览器内计算）+ 分析包 zip；单等位基因/配对范围、队列筛选未做；无真实 HLA 数据；— 依赖：ST-10、T-03
 - [x] **ST-13 Extra material**（M） `fbd85e81d` — Extra material；只测了 tiny— 依赖：V-04。参考：`inst/viewer/extra_material/content.R`
 - [x] **ST-14 Gene ID conversion、About**（S） `fbd85e81d` — Gene ID 整表送浏览器；About— 依赖：V-04
 - [x] **ST-15 登录**（M） `fbd85e81d` — 登录；一次性授权加固未做
