@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// B-04: the workspace as the user meets it: the four areas, the nine states,
+// B-04: the workspace as the user meets it: the four areas, the eight states,
 // the keyboard, the fields, the problems.
 import { act } from "preact/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
@@ -11,6 +11,7 @@ import { startBuilder } from "../src/builder/start";
 import type { Started } from "../src/builder/start";
 import { STATUS_LABEL } from "../src/builder/statuses";
 import { FakeBuilderPort, issue, statePayload } from "./helpers/builder-port";
+import type { DatasetRow } from "./helpers/builder-port";
 
 const flush = () => act(() => new Promise<void>((r) => setTimeout(r, 0)));
 const running: Started[] = [];
@@ -33,7 +34,7 @@ const q = <T extends Element>(sel: string): T => {
   return el;
 };
 const sets = (...status: DatasetStatus[]): BldDataset[] =>
-  status.map((s, i) => ({ id: `d${String(i + 1).padStart(2, "0")}`, name: `Set ${i + 1}`, status: s, detail: null, preview: null, preview_error: null }));
+  status.map((s, i) => ({ id: `d${String(i + 1).padStart(2, "0")}`, name: `Set ${i + 1}`, status: s, detail: null, values: "ready", columns: null, reductions: null, preview: null, preview_error: null }));
 
 describe("the four areas", () => {
   it("are the data set bar, the page, the output bar and the status bar", async () => {
@@ -55,7 +56,7 @@ describe("the four areas", () => {
   });
 });
 
-describe("the nine states", () => {
+describe("the eight states", () => {
   it("each show their label and a mark in the bar", async () => {
     const { port } = open();
     port.receive("bld_state", statePayload({ names: DATASET_STATUSES.map(String), datasets: sets(...DATASET_STATUSES) }));
@@ -71,12 +72,52 @@ describe("the nine states", () => {
 
   it("show how far a running task is next to the state", async () => {
     const { port } = open();
-    port.receive("bld_state", statePayload({ datasets: sets("ingesting") , names: ["A"] }));
+    port.receive("bld_state", statePayload({ datasets: sets("probing"), names: ["A"] }));
     port.receive("bld_jobs", { jobs: [{ id: "k", step: "ingest", dataset: "d01", state: "running", cached: false, progress: 0.42, phase: null, error: null }] });
     await flush();
     expect(q(".bld-dataset-status").textContent).toContain("42%");
     expect(q(".bld-statusbar .bld-background").textContent).toBe("Reading the content 42%");
     expect(q(".bld-tasks").textContent).toContain("Reading the content");
+  });
+});
+
+describe("while the values of the metadata are written (GB-03)", () => {
+  const head = { columns: [{ name: "cell_type", type: "character" }, { name: "n_genes", type: "integer" }], reductions: [{ name: "umap", dims: 2 }] };
+  const row = (over: Record<string, unknown>) => [{ id: "d01", name: "A", status: "configurable", detail: null, preview: null, preview_error: null, ...head, ...over }];
+  const asRow = (r: ReturnType<typeof row>) => r as unknown as DatasetRow[];
+
+  it("lists the columns and the projections from the head, and says the rest is not there yet", async () => {
+    const { port } = open();
+    port.receive("bld_state", statePayload({ names: ["A"], datasets: asRow(row({ values: "pending" })) }));
+    await flush();
+    expect(q(".bld-dataset-status").textContent).toContain("Ready to configure");
+    expect([...document.querySelectorAll("[data-column]")].map((e) => e.getAttribute("data-column"))).toEqual(["cell_type", "n_genes"]);
+    expect(q('[data-list="columns"]').textContent).toContain("character");
+    expect([...document.querySelectorAll("[data-reduction]")].map((e) => e.getAttribute("data-reduction"))).toEqual(["umap"]);
+    expect(q('[data-field="values.pending"]').textContent).toContain("being written");
+    // what does not need the values is there: the name can be changed, the work can be stopped
+    expect(q<HTMLInputElement>('input[data-field="name"]').disabled).toBe(false);
+    expect(document.querySelector(".bld-preview-pane")).toBeNull();
+  });
+
+  it("opens what needs the values when they are there", async () => {
+    const { port } = open();
+    port.receive("bld_state", statePayload({ names: ["A"], datasets: asRow(row({ values: "pending" })) }));
+    await flush();
+    expect(document.querySelector('[data-field="values.pending"]')).not.toBeNull();
+    port.receive("bld_state", statePayload({ names: ["A"], datasets: asRow(row({ values: "ready" })) }));
+    await flush();
+    expect(document.querySelector('[data-field="values.pending"]')).toBeNull();
+    // the lists of the head stay
+    expect(document.querySelectorAll("[data-column]")).toHaveLength(2);
+  });
+
+  it("shows no lists before the head is read", async () => {
+    const { port } = open();
+    port.receive("bld_state", statePayload({ names: ["A"], datasets: asRow(row({ status: "probing", values: "pending", columns: null, reductions: null })) }));
+    await flush();
+    expect(document.querySelector('[data-field="head"]')).toBeNull();
+    expect(document.querySelector('[data-field="values.pending"]')).toBeNull();
   });
 });
 

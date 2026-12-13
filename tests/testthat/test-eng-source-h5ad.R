@@ -160,3 +160,30 @@ test_that("the layers say how many values each matrix keeps", {
   e <- src$expression("main", "X")
   expect_identical(lay$stored[["X"]], length(e@x) + 0)
 })
+
+test_that("while a build keeps what it read, the cell and gene data of an h5ad file are read once", {
+  skip_if_no_h5()
+  file <- anndata_fixture("small_csr.h5ad")
+  reads <- 0L
+  real_read <- readH5adAsSCE
+  testthat::local_mocked_bindings(
+    readH5adAsSCE = function(...) {
+      reads <<- reads + 1L
+      real_read(...)
+    }
+  )
+  eng_source(file)$cell_names()
+  eng_source(file)$cell_names()
+  expect_identical(reads, 2L)
+  reads <- 0L
+  eng_read_cache_begin()
+  withr::defer(eng_read_cache_end())
+  a <- eng_source(file)$cell_names()
+  src <- eng_source(file)
+  b <- src$meta()
+  src$release()
+  c3 <- eng_source(file)$embeddings()
+  expect_identical(reads, 1L)
+  expect_identical(nrow(b), length(a))
+  expect_type(c3, "list")
+})

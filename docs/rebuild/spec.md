@@ -595,7 +595,7 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 
 `validateCerebro()` 返回 `{ok, level, path, problems}`，`problems` 是一张表，每个问题一行：`resource`（问题所在的文件路径）、`check`（类别）、`message`。类别：`manifest`（清单读不了、格式或版本不对，此时只报这一条）、`schema`（清单不符合 `manifest.schema.json`，每处不符一行，路径写在 `message` 里，如 `meta[3].res.hash: …`；此时不再检查文件）、`missing`、`size`、`extra`、`listed-twice`、`chunk-list`（`chunks.txt.gz` 与清单不符）；`full` 级再有 `hash`、`shape`（数组大小与形状不符、长度不等于细胞数）、`codes`（编码不小于 level 数、克隆号越界）、`counts`（清单里的 `counts` 不是编码的计数）、`range`（数值列的 `min`/`max` 不是数据的）、`rows`（行号不升序、重复或出界）、`index`（基因索引与块不符：记录长度、最大值、均值、块号、基因名）、`image`（图片尺寸与清单不符、不是 PNG/JPEG）、`table`（表读不出或行数与清单不符）、`graph`（HLA 网络的边出界、成员起点与成员行号对不上、多边形起点与顶点对不上）、`text`（细胞名重复、level 读不出）、`tree`（`tree` 资源的索引读不出或有坏项；索引与目录不符按 `missing`、`size`、`extra`、`hash` 报，见 `cnx-format.md` 第 3 节）。`tiled` 图片各部分彼此不符（来源不是恰好一个、`source.res` 的类型与 `format` 不配、尺寸与层不符、通道与 `rgb` 不配、索引个数不符等）按 `schema` 报，与 Schema 的问题一起，此时不再检查文件。
 
-写入器在写每个资源时登记字节数和 MD5，并分片写出，不在内存里攒出整个资源。R 没有可增量的 MD5，所以 MD5 是资源写完后对刚写出的文件算一遍（文件还在系统缓存里）；F-02 实测：写 1 亿个 f32（381 MB）用 6.2 秒，算它的 MD5 用 0.6 秒，约十分之一，可接受。这是"不得写完再读回来算"的唯一例外；资源之外没有任何第二遍读取。gzip 文件头的操作系统字节固定写 255（未知），同样的输入在 Windows 和 Linux 上写出相同的字节。
+写入器在写每个资源时登记字节数和 MD5，并分片写出，不在内存里攒出整个资源。R 没有可增量的 MD5，所以 MD5 是资源写完后对刚写出的文件算一遍（文件还在系统缓存里）；F-02 实测：写 1 亿个 f32（381 MB）用 6.2 秒，算它的 MD5 用 0.6 秒，约十分之一，可接受。这是"不得写完再读回来算"的唯一例外；资源之外没有任何第二遍读取。**表达块也是这样**（GB-02 的决定）：压缩进程写完一块 gzip 文件，立刻对这个文件算 MD5（`R/cnx_expr_parallel.R`，页缓存命中，不进 R 的内存）。读回字节数 ≈ 1.0 倍产物。MD5 是清单里每个块必须有的字段，没有别的办法在不读文件的情况下得到压缩后字节的 MD5（用 `memCompress` 自己拼 gzip 要保证逐字节相同，风险大于收益），所以不做成可关闭，改规格措辞。对 1m 时间的影响：在 64 MB 原始数据、压缩后 19.5 MB 的块上，MD5 读回用时是压缩用时的 4.7% 到 6.6%（负载下，本机，两次），而且发生在并行的压缩进程里，不在主线程上；整条 1m 构建上的占比未测。gzip 文件头的操作系统字节固定写 255（未知），同样的输入在 Windows 和 Linux 上写出相同的字节。
 
 ### 4.14 功能清单带来的补充（S-04、S-03，按"最少的状态"定）
 
@@ -956,8 +956,8 @@ cnxAssemble(path, fragments,
 |---|---|---|---|
 | `probe` | 读文件头：格式、细胞数、基因数、有哪些 assay 和 layer、元数据列名 | 源的身份 | 秒级 |
 | `ingest` | 写出细胞名、**全部**元数据列、**全部**降维坐标、空间坐标与图片、轨迹、免疫、HLA、Trekker 等源里自带的内容 | 源的身份、适配器版本 | 秒到分钟 |
-| `expression` | 写表达块、基因索引、当时已知分组列的分组统计 | 源的身份、assay、layer、分块参数 | 最贵 |
-| `groupstats` | 为之后新增的分组列算分组统计（读表达块） | `expression` 的键、该列内容的哈希 | 中 |
+| `expression` | 写表达块、基因索引、默认分组列的分组统计 | 源的身份、assay、layer、分块参数、默认分组列（名字与内容哈希，见 6.6.3） | 最贵 |
+| `groupstats` | 为配方里、不在默认分组列里的分组列算分组统计（读表达块） | `expression` 的键、该列内容的哈希 | 中 |
 | `analysis:<名>` | marker、富集、线粒体与核糖体比例、最高表达基因 | 所依赖步骤的键、分析参数 | marker 分钟级 |
 | `attach` | 用户另外提供的表、marker 文件、图片 | 文件身份、导入参数 | 秒级 |
 | `images` | 把 `tiled` 图片的原文件流式拷进缓存（固定缓冲，一遍读一遍写，读的同时算 MD5，不解码像素；`link` 和远程图像不做这一步） | 各文件的身份（字节数、修改时间、文件编号）、格式 | 几 GB 的图是分钟级，受磁盘限制；可提前在后台做；报告记字节数和耗时 |
@@ -1007,7 +1007,9 @@ cnxAssemble(path, fragments,
 
 从源读 `expression.assay` 的 `expression.layer`（配方没写就取源自己的默认：assay 取适配器的 `default_assay`；layer 在这个 assay 的可用层里按 `data`、`logcounts`、`X`、`counts` 的顺序取第一个，都没有取第一个），交给写入器的 `write_expression()`，写成 `fragment/`：细胞名、**配方当时的分组列**（`meta.groups`，以 `group = TRUE` 写入）、表达块、基因索引、这些分组列的分组统计。矩阵名取 assay 名，清单里记 `assay` 和实际读的 `layer`。
 
-- 键只含源、assay、layer 和块大小、CNX 版本（见 6.6.1）；**分组列不在键里**，所以缓存里这一步的结果带哪些分组列的统计，是它运行时配方的 `meta.groups`。之后配方里多出的分组列由 `groupstats`（E-10）补，装配（E-16）读片段清单里的 `groupstats` 知道哪些列已经有。
+- **它算哪几列的统计，由键决定，与配方的 `meta.groups` 无关**（GB-01；之前这几列取运行时的 `meta.groups`，键里没有，同一个键的结果可以带不同的统计）。这几列是 `ingest` 结果里的**默认分组列**：`eng_default_groups(eng_group_candidates(清单))`，不应用 `meta.exclude`（所以只由源决定，用户排除一列不改键），按名字的字节序排；每列带它内容的哈希（取自 `ingest` 片段的清单）。它们作为从配方之外传入的值（`eng_expression_input()`）进键、也交给步骤（`ctx$input`）；没有可作分组的列时没有这个值。`eng_plan_with_cache()` 从缓存里的 `ingest` 结果取这个值，所以 `expression` 在 `ingest` 之后才有确定的键（提前计算本来就是 `ingest` 之后才要它）。
+- **选了方案 (a) 的一个变体，没有选 (b)**：(b)（`expression` 不算任何统计，全部交给 `groupstats`）会让默认路径每个数据集多一步 `groupstats`、把表达块再读一遍（visium-prostate 15.8 秒、xenium-prime 55.4 秒，负载下），与 GB-04 冲突；(a) 的原样（把配方的 `meta.groups` 放进键）会让"新增一个分组列"重算 `expression`（1m 要 1,000 秒以上），与下面的效果表冲突。所以键里放的是**默认分组列**而不是配方的分组列：默认路径（分组列就是默认值）没有 `groupstats`，配方里多出来的列仍由 `groupstats` 补，`expression` 的键不变。
+- 配方的分组列与默认分组列的关系：配方的分组列在默认分组列里的，统计已在块里，不排 `groupstats`；不在里面的（用户加的列，或排除了默认列之后补上来的列），排 `groupstats:<列>`（`eng_build_inputs()` 比较片段清单里已有的统计）。默认分组列里配方没用的，统计留在缓存里，装配只取配方的分组列（`asm$group_ids`）。代价：直接给了不在默认分组列里的分组列的配方（例如 `exportFromSeurat(groups = )`），每个这样的列比以前多一个 `groupstats` 步骤，多读一遍表达块。
 - 内存里的矩阵和分段源走同一个写入算法，结果逐字节相同（片段里除了 `build.json` 的创建时间，没有别的差别；测试用 `cerebro.eng_stream_nnz = 1` 加很小的 `cerebro.cnx_expr_budget` 强制分段，与整块读入比较整个目录）。
 - 配方里指的 assay 在源里没有、或分组列不在源里时，步骤以 `eng_step_failed` 失败，原因里写明。
 
@@ -1110,8 +1112,8 @@ cnxAssemble(path, fragments,
 `eng_precompute(jobs, owner, recipe, current, enabled, free)` 在配方变了或一个任务结束时调用，由缓存里已有的东西决定下一步要什么，交给任务队列（`eng_jobs_want()`）；它自己什么都不算。要的东西分两个所有者：`<owner>/now`（用户在等：所有数据集的 `probe`、当前数据集的 `ingest`）和 `<owner>/ahead`（提前算，优先级靠后）。一步一步往前推：
 
 1. 没有任何结果时：要 `probe`；探测完了，要 `ingest`（当前数据集的在 `now`，其他的在 `ahead`），并用探测出的层补上配方里没写的 assay 和 layer。
-2. `ingest` 完成后，要 `expression`（`ahead`）。**磁盘空间不足时不要**：需要的空间按存储值数的 12 倍字节估计（表达块加分块读时的排序文件），没有探测结果时用文件大小的 2 倍，至少 1 GB；卷上的空闲空间读不到时当作够。
-3. `expression` 完成后，用暂存清单把配方里没写的默认值固定下来，再要这个数据集除 `assemble` 以外的全部步骤：补出的分组列的 `groupstats`、配方里已勾选的 `analysis:*`、`attach`。**分析在配方里一勾选就排队**，不用等点构建。
+2. `ingest` 完成后，要 `expression`（`ahead`；它的键里有默认分组列，从这时的 `ingest` 结果取，`eng_plan_with_cache()`）。**磁盘空间不足时不要**：需要的空间按存储值数的 12 倍字节估计（表达块加分块读时的排序文件），没有探测结果时用文件大小的 2 倍，至少 1 GB；卷上的空闲空间读不到时当作够。
+3. `expression` 完成后，用暂存清单把配方里没写的默认值固定下来，再要这个数据集除 `assemble` 以外的全部步骤：配方里不在默认分组列里的分组列的 `groupstats`（默认路径没有）、配方里已勾选的 `analysis:*`、`attach`。**分析在配方里一勾选就排队**，不用等点构建。
 4. 总开关：参数 `enabled`（缺省取选项 `cerebro.precompute`，默认 `TRUE`）为 `FALSE` 时，只做第 1 步（配置本身要用的），不提前算。
 
 配方改了（换 assay 或 layer）之后，新一轮调用要的是另一把键：旧的 `expression` 不在要的集合里，排队中的被拿掉，运行中的被取消（6.9.3），依赖它的分析随之不再被要。失败的步骤和用户手动取消的步骤（`jobs$stopped_keys`）不会被再次提前要，直到配方给了它们另一把键；用户手动要（点构建）则不受这个限制。
@@ -1120,7 +1122,7 @@ cnxAssemble(path, fragments,
 
 #### 6.6.1 步骤的登记与输入键（E-07，`R/eng_steps*.R`）
 
-每个步骤登记：名字、依赖的步骤、读配方的哪些字段（`fields`，路径相对数据集，`.` 是整个数据集；`except` 扣掉的路径）、版本号、常量参数。**输入键**是这些东西的哈希（`rlang::hash()` 的前 24 个十六进制字符，96 位）：字段的取值（键按字节序排序）、依赖步骤的键、步骤名、版本号、参数、以及从配方之外传入的一个值（`groupstats` 用列内容的哈希）。没有登记的字段改了，任何键都不变。键不含数据集的 `id`，所以两个数据集用同样的源和同样的设置时共用缓存。键的哈希值在 Windows 和 WSL 下相同（测试里钉死了一个值；这个值变了，所有缓存作废，要改的是步骤的版本号）。
+每个步骤登记：名字、依赖的步骤、读配方的哪些字段（`fields`，路径相对数据集，`.` 是整个数据集；`except` 扣掉的路径）、版本号、常量参数。**输入键**是这些东西的哈希（`rlang::hash()` 的前 24 个十六进制字符，96 位）：字段的取值（键按字节序排序）、依赖步骤的键、步骤名、版本号、参数、以及从配方之外传入的一个值（`groupstats` 用列内容的哈希；`expression` 用默认分组列的名字和各自内容的哈希，6.6.3）。没有登记的字段改了，任何键都不变。键不含数据集的 `id`，所以两个数据集用同样的源和同样的设置时共用缓存。键的哈希值在 Windows 和 WSL 下相同（测试里钉死了一个值；这个值变了，所有缓存作废，要改的是步骤的版本号）。
 
 计划 `eng_plan(recipe, steps, inputs)`：每个数据集按登记的顺序生成步骤，名字是 `<数据集>/<步骤>`（`d01/expression`），`package` 是整个配方的一步。有的步骤只在配方要求时才有（`attach` 要有附加输入，`analysis:*` 要勾选，`analysis:pathways` 还要有 marker）；`groupstats:<列>` 每个传入的列一步。`eng_run(plan, cache, targets, progress)` 在当前进程里按依赖顺序运行：键已在缓存里的步骤不运行；结果写进 `<缓存>/res/<键>.tmp-<进程号>`，写好 `step.json`（步骤、版本、键、依赖的键）后改名，所以结果要么完整要么没有；没有 `step.json` 的目录当作没做过。步骤失败时抛 `eng_step_failed`（带步骤名和键），不留半成品，之前完成的步骤保留。登记了但还没写的步骤抛 `eng_step_unimplemented`。
 
@@ -1130,7 +1132,7 @@ cnxAssemble(path, fragments,
 |---|---|---|---|
 | `probe` | — | `source` | — |
 | `ingest` | — | `source` | 适配器版本 `ENG_ADAPTER_VERSION` |
-| `expression` | — | `source`、`expression.assay`、`expression.layer` | 块大小、CNX 版本 |
+| `expression` | — | `source`、`expression.assay`、`expression.layer`；外部传入：默认分组列（名字和内容哈希） | 块大小、CNX 版本 |
 | `groupstats:<列>` | `ingest`、`expression` | —（列内容的哈希由外部传入） | — |
 | `attach` | `ingest` | `attachments`、`analyses.markers` | — |
 | `analysis:percent_mt_ribo` | `expression` | `organism`、`expression.nomenclature` | — |
@@ -1274,7 +1276,7 @@ src$spatial(); src$trajectories(); src$immune(); src$hla(); src$trekker(); src$e
 - SpatialData 适配器（E-05，`R/eng_source_spatialdata.R`）：`readSpatialDataAsSCE(path, spatial_images = "auto")` 读目录或 zip 形式的存储得到 SCE，再走 SCE 适配器，只把 `kind` 换成 `spatialdata`；没有自己的读取代码。一个 SpatialData 里每个区域（Visium 的每张切片）是一个 section，名字取区域名；没有显微图的存储（单细胞坐标）是一个叫 `spatial` 的 section，`images` 为空。需要 `arrow`（读 parquet 坐标）。存储里的图像（Image 和 Labels 元素，OME-Zarr）作为 `tiled` 图片：多个坐标系各成一组 section，同一坐标系里的几个区域并成一个 section，mask 型区域按 mask 的中心放点，带标签的表（MIBI-TOF、IMC）按标签号对到细胞（VIV-08，`features/images-viv.md` 的 F 组）。
 - 源的身份（E-06，`R/eng_source_identity.R`）：`eng_identity(path)` 只读文件系统的元数据（`fs::file_info()`），不打开文件。文件是 `{bytes, mtime, file_id}`：`bytes` 是字节数（数字，可超过 2^31）；`mtime` 是 UTC 时间，写到毫秒、截断（`2026-11-02T08:11:09.123Z`），同一个文件两次读到同样的文本，同一秒内的改写也看得出；`file_id` 是 `<设备号>:<索引>`，文件系统不报告时是 `null`。目录（Zarr、10x）另有 `files`（其下文件个数），`bytes` 是其下文件字节数之和，`mtime` 取目录自己和其下所有文件里最新的，`file_id` 是目录自己的。比较：`eng_identity_equal()` 逐字段比；`eng_source_same()` 在身份之外还比（规范化后的）路径，所以拷到别处的同一文件是另一个源；`eng_identity_changed(path, identity)` 返回变了的字段名，文件不见了是 `"missing"`。实测（E-06，开放问题 19）：同一台机器上，Windows 和 WSL 各自对同一个文件连取两次结果相同；跨系统读同一个文件时 `file_id` 的设备号不同（NTFS 卷号对 WSL 的 9P 设备号），目录的 `mtime` 可差 1 毫秒（9P 的舍入），所以身份只在记录它的那个系统里比较；配方里的路径在另一个系统里本来也不同（`D:/` 对 `/mnt/d/`）。文件编号超过 2^53 时在双精度里丢低位，不影响稳定性。20 GB 的稀疏文件取身份耗时在毫秒级（WSL 实测）。
 - Seurat 的 rds、qs2 在 `probe()` 里分不出 Seurat 还是 SingleCellExperiment（要打开对象才知道），所以配方的 `format` 由第一次打开时写入；以后换文件时核对。
-- `ingest` 和 `expression` 做完后，工作进程就可以丢掉源对象。之后不再需要源，除非用户换 assay 或 layer，那时重新打开源文件（先核对身份）。
+- `expression` 做完后，工作进程就可以丢掉源对象（整个对象读入的源：会话结束，进程随之结束）。之后不再需要源，除非用户换 assay 或 layer，那时重新打开源文件（先核对身份）。`probe`、`ingest` 之间不丢：同一个会话里的下一步沿用已读入的对象（第 6.9 节）。
 - 浏览器上传的文件先落在会话的上传目录；有 Project 时移进 Project 的 `sources/`。本地选的文件只记路径，不拷贝。
 
 ### 6.9 进程模型与任务
@@ -1284,8 +1286,9 @@ src$spatial(); src$trajectories(); src$immune(); src$hla(); src$trekker(); src$e
 | 进程 | 做什么 |
 |---|---|
 | 界面进程（Shiny） | 编辑配方、算问题列表、调度任务、manifest 级校验、发布时的改名。不碰大数据 |
-| 工作进程（每个步骤一个新进程，步骤做完进程就结束） | 执行第 6.6 节的步骤 |
+| 工作进程（一个步骤一个新进程，步骤做完进程就结束；**同一个源的前几步可合并**，见下） | 执行第 6.6 节的步骤 |
 
+- **同一个源的前几步可合并**（GB-02）：`probe`、`ingest`、`expression` 都要打开源文件。源是整个对象读入的文件（Seurat、SingleCellExperiment 的 `.rds`、`.qs2`）时，同一个数据集的这三步在**同一个工作进程**里一步接一步地做，进程里读进来的对象被后面的步骤沿用（`eng_read_cache`），所以源文件只读一遍（原来每步一个进程，合计读三遍）。合并的是进程，不是任务：每一步仍是一个任务（步骤、数据集、输入键），仍各自把结果写进缓存、键不变，所以"只改名字颜色再构建"仍全部命中缓存；进度文件和取消标记仍按步骤的键，所以进度和取消按阶段（一步一个阶段）报告；取消一步，进程留着等下一步。其余步骤、h5ad、h5mu、SpatialData 的源仍是一步一个新进程（h5ad 的元数据另见 GB-03）。这个"一个源一个进程"叫**会话**（`R/eng_jobs_session.R`）：第一步开始时起，`expression` 做完且没有别的步骤要它时结束；队列要位置（工作进程数、内存预算）时先让出空闲的会话；等下一步等了超过宽限（选项 `cerebro.session_grace`，10 秒）也结束。会话算一个工作进程，内存按它做过的最大的一步计，直到结束。
 - 工作进程数默认 2，可配置。同时进行的 `ingest` 和 `expression` 受内存预算限制（沿用现有按物理内存四分之一估算的做法）：预计放不下就排队。
 - **任务**就是"（步骤，数据集，输入键）"。调度规则：用户正在等的优先（当前数据集的 `ingest`、用户点了构建后缺的步骤），提前计算的靠后。
 - 任务结果按输入键登记。工作进程崩溃后，重新排队那些键仍被当前配方引用的任务，没有别的恢复逻辑。
@@ -1295,7 +1298,7 @@ src$spatial(); src$trajectories(); src$immune(); src$hla(); src$trekker(); src$e
 
 #### 6.9.1 任务队列的实现（E-19，`R/eng_jobs.R`）
 
-- `eng_jobs_start(cache, workers, init, tries)` 不起常驻进程：每个任务由 mirai 起一个新的 R 进程，进程先调 `init`（默认 `loadNamespace("CerebroNexus")`，测试里换成 `pkgload::load_all`）再跑那一步，做完就结束；`workers` 是同时运行的任务数上限。**为什么不用常驻进程**（E-20 实测）：R 做完一个大步骤后不把内存还给系统，常驻进程的 RSS 停在峰值上（eae 的 `ingest` 做完后，空闲进程还占 6.5 GB），下一个任务在同一个进程里再涨，预算按"正在跑的任务"数的内存就不对了（两个数据集、预算 9 GB 的实测峰值是 14.6 GB）。每步一个进程的代价是每步多一次启动和加载包（Linux 上约 0.3 秒启动加上加载包的时间，见 `docs/rebuild/measure-budget.md`）。
+- `eng_jobs_start(cache, workers, init, tries)` 不起常驻进程（**会话除外**，见上）：每个任务由 mirai 起一个新的 R 进程，进程先调 `init`（默认 `loadNamespace("CerebroNexus")`，测试里换成 `pkgload::load_all`）再跑那一步，做完就结束；`workers` 是同时运行的任务数上限。**为什么不用常驻进程**（E-20 实测）：R 做完一个大步骤后不把内存还给系统，常驻进程的 RSS 停在峰值上（eae 的 `ingest` 做完后，空闲进程还占 6.5 GB），下一个任务在同一个进程里再涨，预算按"正在跑的任务"数的内存就不对了（两个数据集、预算 9 GB 的实测峰值是 14.6 GB）。每步一个进程的代价是每步多一次启动和加载包（Linux 上约 0.3 秒启动加上加载包的时间，见 `docs/rebuild/measure-budget.md`），对整个对象读入的源还有每步重读一遍整个文件（RDS 每步约 1.1 倍源，闸门 B 实测，合计 3 遍）。所以这一种源的三步合并成会话，会话的内存按做过的最大一步计，结束时随进程一起还给系统。
 - `eng_jobs_want(jobs, owner, plan, targets, priority)`：登记要哪些步骤（含它们依赖的）。`owner` 是谁在要（一份配方、一个按钮）；同一个 owner 再次登记就整份替换它原来要的，没人要了的排队任务直接从队列拿掉，正在跑的让它跑完（取消是 E-22），结果仍存进缓存。`priority` 是 `"wanted"`（用户在等）或 `"background"`（提前算）。
 - 任务以输入键为身份：缓存里已有的键直接是"完成"；同一个键已经排队或在跑，不再起第二个，优先级取较高的。结果"按键登记"就是写进缓存，不需要另外的登记表，所以**配方在任务运行中被改掉，迟到的结果只是落在它自己的键下，不影响新配方的任何状态**：新配方要的键里没有它，状态里也不出现它。
 - 调度：依赖的键都在缓存里才能开始；先 `wanted` 后 `background`，同级按登记的先后；依赖失败的任务随之失败。同时运行的任务数不超过 `workers`。
@@ -1307,6 +1310,7 @@ src$spatial(); src$trajectories(); src$immune(); src$hla(); src$trekker(); src$e
 
 - **预算**：选项 `cerebro.memory_budget`（字节），否则物理内存的四分之一，读不到物理内存时 4 GB。物理内存 Linux 读 `/proc/meminfo`，Windows 问 PowerShell，macOS 用 `sysctl`，每个会话只读一次。
 - **工作进程数**：选项 `cerebro.workers`，否则 2，但不超过物理核数减 1（留一个核给提问的进程），至少 1。
+- **会话空闲保留**（GB-02，所有者 2026-12-13 定默认 10 秒、保持可配置）：选项 `cerebro.session_grace`（秒），默认 10。一个源的会话（第 6.9 节）在等下一步时，没有任何步骤要它、也没有别的任务要它的位置，等满这么久就结束进程；调大则同一个源的步骤间隔更长时仍沿用已读入的对象，调小或设 0 则更早释放内存。在启动队列时读一次（`eng_jobs_start()`）。测试：`tests/testthat/test-eng-jobs-session.R` 的"the grace is the option"（默认 10、选项生效）和"the sweep ends an idle session only once it has waited longer than the option says"（按选项值判断是否结束）。这个包没有单独的面向用户的选项说明页，选项都记在本节（`cerebro.memory_budget`、`cerebro.workers` 同处）。
 - **只数 `ingest` 和 `expression`**：它们是读源文件的步骤，其余步骤读的是缓存里已有的块和表。每个任务开始前，队列按下面的估计数它要用多少内存；已在运行的任务的估计加上它不超过预算才开始，否则等。**队首放不下时，后面的小任务也不越过它**（否则大任务会被小任务一直饿着）；没有别的任务在跑时，再大的任务也单独运行。
 - **估计**由探测结果（`probe`）和配方里源文件的大小得出，系数取实测的上沿，宁大勿小：估大了只是多等一会儿，估小了可能把机器的内存用光。实测与系数见 `docs/rebuild/measure-budget.md`。
   - `ingest`：1 GB + 8 × 文件字节数（Seurat、SCE、SpatialData 整个对象读入）；h5ad 为 1 GB + 1.3 × 文件字节数。
@@ -1319,6 +1323,7 @@ src$spatial(); src$trajectories(); src$immune(); src$hla(); src$trekker(); src$e
 
 - 每个运行中的任务一个进度文件 `<缓存>/progress/<键>.json`：`done`、`total`、`phase`、`time`。步骤通过上下文里的 `ctx$progress(done, total, phase)` 写，每秒最多五次（一个阶段的最后一次一定写）。`eng_jobs_status()` 给运行中的任务带上 `done`、`total`、`phase`，没报过的是 `NA`。
 - 取消是一个标记文件 `<缓存>/cancel/<键>`。步骤在检查点调用 `ctx$check()`，发现标记就以 `eng_cancelled` 退出；执行器删掉半成品（没有 `step.json` 的临时目录）、进度文件和标记，工作进程回到空闲，状态是 `cancelled`（不重试，不算失败）。两个文件都是普通文件，界面进程不需要和工作进程有任何连接。
+- 会话里的步骤各有各的进度文件和取消标记（按步骤的键）：取消正在做的一步，会话的进程不退出，下一步接着用；还没开始的步骤被取消，就是从队列里拿掉。
 - 检查点：`ingest` 的五个部分之间；`expression` 的每个源块（读入时）和每组基因（写出时），不管矩阵是整个读入内存还是分块读。`expression` 的进度是千分数，读和写合在一起：读占前一半，写占后一半，所以单调上升、最后恰为 100%。内存里整个读入的矩阵没有"块"，写出时每 256 个基因检查一次。
 - `eng_jobs_cancel(jobs, keys)`：排队中的任务直接拿出队列，运行中的写标记；取消的任务不再被任何所有者要。**一个所有者重新登记后，没人再要的运行中任务自动被取消**（配方改了，旧步骤的键没人引用了），空出的工作进程去做新的。取消的任务被再次要时重新排队。
 
@@ -1366,7 +1371,11 @@ Project 是一个目录：
 - 需要用户明确知情的事（例如"物种无法识别，线粒体比例不会计算"）是一条提醒，用户点"知道了"后把它的编号记进配方的 `acknowledged`。只有它所依据的事实变了，才会再次出现。编辑别的东西不影响它。
 - 原来 Review 页的内容变成输出栏里的只读摘要，随配方实时更新，不是一个要"进入"和"退出"的阶段。
 - 输出选项从一开始就在配方里，随时可改。
-- **添加数据集**：选文件后数据集立刻出现在栏里，状态依次为：读取文件头、读入内容（可配置之前）、可配置（表达矩阵在后台写）、就绪。多个文件并行读入，受工作进程数和内存预算限制。排队只存在于服务端。
+- **添加数据集**：选文件后数据集立刻出现在栏里，状态依次为：读取文件头、可配置（元数据的值和表达矩阵在后台写）、就绪。多个文件并行读入，受工作进程数和内存预算限制。排队只存在于服务端。
+- **"可以开始配置"的定义（GB-03，2026-12-13 起）**：数据集的 `probe` 做完，即页面知道**元数据的列名和类型、降维的名字和维数**时，状态就是"可配置"（`configurable`）；`ingest`（写元数据的值、降维坐标、空间坐标等）和 `expression` 仍在后台。原来的定义是 `ingest` 做完，对 1m 来说多等了写 130 万行元数据值的时间（闸门 B 第一次评审：负载下 119 秒对只读 obs 和 var 的 11.4 秒）。`bld_state.datasets[i]` 因此多三个字段：`values`（`pending` 到 `ingest` 做完，之后 `ready`）、`columns`（`[{name, type}]`，取自 `probe.json`）、`reductions`（`[{name, dims}]`）；三个字段在 `probe` 做完之前是 `pending` 和空。
+  - **值还在写时页面只让用户做不依赖值的事**：数据集的名字、列清单（名字与类型，只读）和降维清单、输出的位置与选项、取消、问题列表里只由配方决定的项。依赖值的——分组与颜色、预览、默认值（主分组、默认投影、物种）、从暂存内容得出的问题——在 `values` 变成 `ready` 之前不出现，页面在那里写一句"元数据的值正在写入"。`values` 变成 `ready` 时分组与颜色、预览和问题列表里依赖值的项一起出现；配方里的默认值由引擎在表达矩阵也写完、数据集 `ready` 时一次填好（`bapp_ws_adopt`，与以前相同），所以页面从来看不到"一半的"默认值。
+  - **构建**要等值写完：只要有数据集的 `values` 还是 `pending`，状态消息里 `build.enabled` 就为假，构建按钮不可点（没有 `ingesting` 这个状态，这就是它的替代）；这不是配方的问题，所以 `build.blocking` 不把它算进去，状态条也不说"有项目需要处理"，页面上"元数据的值正在写入"那一句和后台一行（正在做的步骤）说明原因。所有数据集的 `values` 都是 `ready` 且没有阻塞问题时 `enabled` 才为真；点"构建"后仍等所有数据集 `ready`（表达矩阵写完）才往下做，与以前相同。
+  - `probe` 和 `ingest` 同时登记（`ingest` 的键不依赖 `probe`）：同一个数据集的这两步（和 `expression`）在同一个工作进程里接着做（第 6.9 节的会话），h5ad、h5mu 也是——`probe` 一出结果状态就变成可配置，`ingest` 接着在同一个进程里做，不再多起一个进程、多载一遍包、多读一遍 obs 和 var。
 - **默认值**：`ingest` 完成后按规则自动填好。物种自动识别；识别不出时不阻塞，只有勾选了依赖物种的分析才要求选择。
 - **预览**：直接用 Viewer 的渲染模块画暂存数据集的真实数据（全部细胞，不抽样），和最终 Viewer 里看到的一致。改分组、改颜色时预览在浏览器里即时更新，不经工作进程。
 - **空间对齐**：在浏览器里用同一个渲染模块编辑，结果是配方里的一组变换参数。服务端只保存参数。大显微图 9.0 只做**最小形态**，与旧 Builder 对等（挂单个本机 TIFF），再加通道和 Z/T 轴的自动识别并显示：选一个本机 TIFF（png、jpg、jpeg、tif、tiff），读出尺寸、通道数和名字、Z 与 T 的个数、物理像素并显示，预览画的是真实瓦片（可切 Z/T，通道按文件里的颜色显示）。通道改名、颜色、对比度预设、配准、区域归属、自动朝向存预设、文件夹、Zarr、多文件、网址的添加界面，9.0 的 Builder 里不做，已记在 `docs/backlog.md` 的 B7，项目所有者已认可（2026-12-13，`todo.md` FP-10）；这些能力在配方 `spatial.images` 和 R 接口里全部可用（VIV-06、VIV-26），远程图像的读取（Viewer 端）照常做（`features/images-viv.md` 的 G 组）。
@@ -1376,7 +1385,7 @@ Project 是一个目录：
 
 一个 Seurat 文件、全部用默认值的最短路径：添加文件（1 次点击加一次系统对话框）→ 等读入 → 构建（1 次点击；第一次加一次选目录的对话框）→ 打开 App（1 次点击）。共 3 次点击。现状是 6 次以上。
 
-数据集栏上的状态只有这些：排队、读取文件头、读入内容、可配置（后台在算）、就绪、有阻塞问题、出错、源文件已变化、需要重新关联源文件。
+数据集栏上的状态只有这些：排队、读取文件头、可配置（后台在算：元数据的值，然后是表达矩阵）、就绪、有阻塞问题、出错、源文件已变化、需要重新关联源文件。共八种（旧的"读入内容"并入可配置，由 `values` 表示）。
 
 ### 6.12 Builder 的前端
 
@@ -1392,10 +1401,10 @@ Project 是一个目录：
   - `bld_edit`：`{"rid": n, "path": ["datasets", "d01", "name"], "value": "PBMC"}`。`path` 的规则同 `eng_recipe_edit()`（数据集用 `id` 寻址，数组整体替换），`value: null` 删除该键；没有 `value` 键是错。`rid` 是浏览器给这条消息的编号，只用来认出答复，不是新旧判断。
   - `bld_action`：`{"rid": n, "action": "<名字>", …}`。动作登记在工作区的 `actions` 里；没有的名字被拒绝。已有：`sync`（页面刚打开或重连，要一份当前状态）、`recheck_sources`（重新看源文件）、`add_sources`（`{paths: [...]}`，页面上键入的路径，受读取范围限制，见 6.13）、`pick`（`{kind}`，`kind` 为 `dataset_files` 或 `dataset_folder`，打开系统对话框；一次只开一个，选完后同 `add_sources`，但不受读取范围限制，因为路径来自对话框）、`focus`（`{dataset}`，用户正在看的数据集先读；不改变任何东西，不发状态）、`cancel`（可选 `{dataset}`，不给就是全部）、`retry`（可选 `{dataset}`，重新请求失败或被取消的步骤）。浏览器自己选的文件不走动作：走 `bld_state.upload` 给的地址（见下）。构建、取消等后续动作登记在同一处。
 - **服务器→浏览器**：
-  - `bld_state`：`{version, recipe, issues, datasets, build, upload?, reply?}`。`version` 是配方被改动的次数（没有改变的修改不算）；`recipe` 是 `recipe.json` 那份 JSON 文本；`issues` 是问题列表，每项 `{code, level, dataset, field, message, fact, acknowledged}`（`level` 为 `blocking` 或 `warning`，输出级的问题 `dataset` 为 `null`）；`datasets` 是 `[{id, name, status, detail}]`，`status` 取九种之一：`queued`、`probing`、`ingesting`、`configurable`、`ready`、`blocked`、`failed`、`changed`、`relink`；`build` 是 `{enabled, blocking, warnings, running}`，**构建按钮只看 `enabled`**，它为真当且仅当没有阻塞问题且没有构建在跑（BC-06）。`upload` 是 `{url, max_bytes}`：这一页上传文件的地址（每个会话一个，由 Shiny 发出，只有被放进来的页知道），`max_bytes` 为 `null` 表示不限（选项 `cerebro.builder.max_upload_bytes`）。页面用 XHR 分块 POST 到 `url`，查询参数 `id`（一次上传的编号）、`name`、`offset`、首块带 `size`、末块带 `done=1`；R 把完成的文件放到工作区草稿目录的 `sources/<名字>` 下，成为 `source = {kind: "upload", path: "sources/<名字>"}` 的数据集（重名自动改名），答复 `{ok, error, bytes}`，格式不认识的返回 422 和原因。`reply` 只在发给提出请求的那一页的那一条里：`{rid, ok, error}`，`ok` 为真时 `error` 也可以有话要说（几个文件里有的不是数据集）；被拒绝的修改只发给提出它的页，状态不变，其余的页不收到任何东西。
+  - `bld_state`：`{version, recipe, issues, datasets, build, upload?, reply?}`。`version` 是配方被改动的次数（没有改变的修改不算）；`recipe` 是 `recipe.json` 那份 JSON 文本；`issues` 是问题列表，每项 `{code, level, dataset, field, message, fact, acknowledged}`（`level` 为 `blocking` 或 `warning`，输出级的问题 `dataset` 为 `null`）；`datasets` 是 `[{id, name, status, detail, values, columns, reductions, ...}]`，`status` 取八种之一：`queued`、`probing`、`configurable`、`ready`、`blocked`、`failed`、`changed`、`relink`；`values` 是 `pending` 或 `ready`（`ingest` 是否已写完元数据的值，见 6.11），**R 对每个数据集、每个状态都带 `values`**（`bapp_state_message()` 是唯一出口），所以缺 `values`、或不是这两个值，只可能来自别的版本或是 bug：前端不兜底（不当作 `ready`），`parseState` 抛 `BridgeError`（`bld_state.datasets[i].values is missing or of the wrong kind`），这条状态不被采用，页面保留上一个状态，并在状态条（还没有状态时在"Waiting for R"下面）显示这条错误（`data-field="fault"`，`role="alert"`）；`columns`、`reductions` 在 `probe` 做完前为空（`null`）；`build` 是 `{enabled, blocking, warnings, running}`，**构建按钮只看 `enabled`**，它为真当且仅当没有阻塞问题、没有构建在跑（BC-06）、且没有数据集的 `values` 还是 `pending`（`blocking` 只数问题）。`upload` 是 `{url, max_bytes}`：这一页上传文件的地址（每个会话一个，由 Shiny 发出，只有被放进来的页知道），`max_bytes` 为 `null` 表示不限（选项 `cerebro.builder.max_upload_bytes`）。页面用 XHR 分块 POST 到 `url`，查询参数 `id`（一次上传的编号）、`name`、`offset`、首块带 `size`、末块带 `done=1`；R 把完成的文件放到工作区草稿目录的 `sources/<名字>` 下，成为 `source = {kind: "upload", path: "sources/<名字>"}` 的数据集（重名自动改名），答复 `{ok, error, bytes}`，格式不认识的返回 422 和原因。`reply` 只在发给提出请求的那一页的那一条里：`{rid, ok, error}`，`ok` 为真时 `error` 也可以有话要说（几个文件里有的不是数据集）；被拒绝的修改只发给提出它的页，状态不变，其余的页不收到任何东西。
   - `bld_jobs`：`{jobs: [{id, step, dataset, state, cached, progress, phase, error}]}`，`progress` 是 0 到 1 或 `null`（保留三位小数）；`state` 取 `queued`、`running`、`cancelling`（已请求停止，任务还没停）、`done`、`failed`、`cancelled`。去抖在服务器：内容与上一条相同不发；距上一条不足 0.25 秒不发（任务开始或结束时立刻发），被压住的在下一次查看时补发，所以页面总是停在最后的状态；工作区有一个定时器（不是每页一个），页面关了构建照旧。
 - 被取消的步骤由工作区记住（队列在没人要时会忘掉任务），数据集显示 `failed`，详情写"……被取消了"，`retry` 把它清掉后重新请求；取消一个数据集会同时停掉它还没开始的后续步骤（`probe` 取消后不会再开 `ingest`）。
-- 数据集状态由服务器按"问题列表加任务"算（`bapp_dataset_status()`），先后顺序：任务失败或被取消 → `failed`；源文件挪走了 → `relink`；源文件本身有阻塞问题 → `blocked`；`ingest` 未完成时按正在跑的步骤 `probing` / `ingesting`，其余 `queued`（没有任务也是 `queued`）；之后源文件有未确认的变化 → `changed`；有阻塞问题 → `blocked`；`expression` 未完成 → `configurable`；否则 `ready`。
+- 数据集状态由服务器按"问题列表加任务"算（`bapp_dataset_status()`），先后顺序：任务失败或被取消 → `failed`；源文件挪走了 → `relink`；源文件本身有阻塞问题 → `blocked`；`probe` 和 `ingest` 都未完成时按 `probe` 是否在跑 `probing`，其余 `queued`（没有任务也是 `queued`）；之后源文件有未确认的变化 → `changed`；有阻塞问题 → `blocked`；`expression` 未完成 → `configurable`；否则 `ready`。
 
 ### 6.13 信任模型
 
@@ -1436,9 +1445,9 @@ buildCerebro(recipe, cache = NULL, workers = 1L, progress = interactive())
 实现（E-17，`R/eng_build.R`）的顺序：
 1. 每个源先查状态（`eng_source_state()`）：不存在、不可读、身份变了都不开工（`eng_build_blocked`；身份变了是 `eng_source_changed`）。
 2. `probe`；配方没写的 assay 和 layer 由它的结果补上（`expression` 的键里是真正读的那一层）。
-3. `ingest`、`expression`；随后按 6.5.2 补全默认值（物种要用基因名，所以在这一步之后）。
+3. `ingest`；`expression`（键里带 `ingest` 结果显示的默认分组列）；随后按 6.5.2 补全默认值（物种要用基因名，所以在这一步之后）。
 4. `eng_issues()`：有阻塞问题就以 `eng_build_blocked` 拒绝，消息列出每一条，`err$issues` 是数据框；未确认的提醒随结果返回。
-5. 配方里的分组列，`expression` 片段没有统计的，排 `groupstats:<列>`（输入是该列内容的哈希，取自 `ingest` 片段）；然后各数据集的 `assemble`，最后发布。
+5. 配方里的分组列，`expression` 片段没有统计的（默认路径没有），排 `groupstats:<列>`（输入是该列内容的哈希，取自 `ingest` 片段）；然后各数据集的 `assemble`，最后发布。
 - 返回 `cerebro_build`：`datasets`（每个数据集的 `id`、`name`、`fingerprint`、`path`、`n_cells`、`expression`、`files`、`bytes`、`steps`——每一步的键、是新算的还是缓存里已有的、当初运行用的秒数，按"第一次遇到"算，所以第一次构建全是新算的）、`app`、`report`（6.7.3）、`issues`、`cache`。
 - `cache = NULL` 且配方没有输出目录是错（什么都留不下，`eng_bad_recipe`）。
 - **只做到数据集**：`output.kind = "datasets"` 时发布成 `<输出目录>/<名字>.cnx`（一个数据集用 `output.name`，多个用各自的名字；文件名里不能有的字符换成 `_`），临时目录里组好、清单级校验、旧的改名为 `.previous` 再换上；`kind = "app"`（默认）发布成 App 目录，见 6.7。没写输出目录时只放在缓存里。
@@ -1729,7 +1738,7 @@ websocket 上全部是 JSON。此外只有统计页自己的 Shiny 输入输出�
 | P-B2 | 表达矩阵统一走"按预算分段"的算法 | 任何输入都能分段写；两条路径产物一致 |
 | P-B3 | 源文件只读一遍，同时写块、算基因统计、算分组统计 | 读源文件是最贵的一步（`R/h5ad_stream.R:16-21`） |
 | P-B4 | 块的压缩并行 | 写出时间 |
-| P-B5 | 写的同时算字节数和 MD5 | 不读回 |
+| P-B5 | 写的同时算字节数；MD5 在资源写完后对刚写出的文件算一次（R 没有增量 MD5，见 4.13） | 不读回内存；读回的是页缓存里刚写出的文件，约 1.0 倍产物 |
 | P-B6 | 校验只核对清单 | 现状是把产物读回内存逐项比对，并完整哈希三遍 |
 | P-B7 | 步骤按输入键缓存；取舍和改名只在组装时做 | 改配置后只重跑受影响的步骤，多数编辑只重跑组装 |
 | P-B8 | 图片原样拷贝 | 44 张图重新解码 2.13 秒，对比只算 MD5 0.06 秒（`inst/builder/build.R:2164-2167`） |
@@ -1825,11 +1834,11 @@ websocket 上全部是 JSON。此外只有统计页自己的 Shiny 输入输出�
 | 项目 | 现状 | 预算 |
 |---|---|---|
 | 一个 Seurat 文件、全部默认值，从启动到打开 App 的点击数 | 6 次，其中 4 次是确认（实测，三档相同；eae 因标记基因结果要先排除，多 3 次） | 3 次，没有确认 |
-| 源文件被完整读取的遍数 | 实测（Windows 字节数）：读入阶段读 2.3 到 6.5 倍源（RDS）、2.1 到 2.4 倍（h5ad，含整文件 MD5 一遍）；构建阶段再读 3.7 到 8.8 倍（RDS）、16.1 倍（1m）；Save 再读 1.0 倍 | 1 |
+| 源文件被完整读取的遍数 | 实测（Windows 字节数）：读入阶段读 2.3 到 6.5 倍源（RDS）、2.1 到 2.4 倍（h5ad，含整文件 MD5 一遍）；构建阶段再读 3.7 到 8.8 倍（RDS）、16.1 倍（1m）；Save 再读 1.0 倍 | 1（RDS：`probe`、`ingest`、`expression` 在同一个工作进程里，约 1.1 倍源，含载入包；闸门 B 第一次评审时三个进程合计读 3 遍，GB-02 改）。Job Object 的读字节里另有对刚写出的产物算 MD5 的读回（约 1.0 倍产物），不算读源 |
 | 产物字节被写入的遍数 | 2（临时目录、App 目录） | 缓存与输出在同一个卷时 1；不同卷时 2 |
-| 产物被读回内存 | 1 到 2 遍 | 0（只读清单） |
-| 产物的完整哈希 | 3 遍 | 0 遍额外的（写的时候顺带算一遍） |
-| 大 h5ad 从选好文件到可以开始配置 | 实测：1m（3.78 GB）336 秒、eae（4.27 GB）180 秒（≥ 1 GiB 的 h5ad 现在只读元数据）；以前的记录 Allen 约 1,300 秒已不是现状，Allen 未测 | 不超过只读元数据所需时间的 1.5 倍（需实测） |
+| 产物被读回内存 | 1 到 2 遍 | 0（校验只读清单）。写表达块时对刚写出的文件算 MD5 是例外：读回约 1.0 倍产物（页缓存，不进 R 的内存，见 4.13） |
+| 产物的完整哈希 | 3 遍 | 0 遍额外的（写完每个资源后算一遍，就是上一行的读回，没有第二遍） |
+| 大 h5ad 从选好文件到可以开始配置 | 新定义（第 6.11 节）：数据集的 `probe` 做完。**下限由两部分组成**：起一个工作进程并载入包（T_start，实测 3.5 至 6.3 秒，机器有负载）加适配器读一遍文件头（`eng_source()`、`cell_names()`、`meta()`、`embeddings()`、`layers()`，T_adapter，空闲时约 1.9 秒的 E-04 估计是 1.5 秒读 obs 和 var 加其余）；`probe` 不读矩阵，也不写元数据的值（那是 `ingest`，在可配置之后）。实测（GB-03，1m 3.78 GB，机器有其他进程在跑，所以只是参考；`catch\rebuild\gb\time_meta.R` 前后各量一次，取同一状态）：两遍的可配置时间 37.4 秒和 23.5 秒，同一时刻的 T_adapter 为 19.3 至 26.4 秒和 17.9 至 20.8 秒，只读 obs 和 var 为 7.0 至 10.5 秒和 7.2 至 7.7 秒；`probe` 步本身 31.1 秒和 19.9 秒；`ingest` 紧接着在同一个进程里再做 9.5 秒，所以旧定义（`ingest` 做完）对应 47.4 秒和 33.2 秒 | 不超过 T_start + 1.5 × T_adapter（所有者 2026-12-13 接受这个形式；T_adapter 取前后两次量的较大者；两遍实测分别是预算的 82% 和 67%）。**两个量的定义和量法**：**T_start** 是起一个工作进程并载入包的时间，即队列把 `probe` 交给工作进程到该步骤的第一行代码开始执行；量法是同一个任务的"选好文件到结果落盘"减去它的 `step.json` 记的用时（闸门 B 评审第 3 节就是这样得到 5.9 秒的），或在新进程里用装好的包量 `loadNamespace("CerebroNexus")` 加进程启动。**T_adapter** 是适配器读一遍文件头的时间：新进程、装好的包，从 `eng_source(文件)` 到 `probe()`、`cell_names()`、`meta()`、`embeddings()`、`layers()` 都返回，不读矩阵、不写任何值；量法是 `Rscript tools/perf/builder/time-adapter.R <包库> <h5ad 文件> <次数>`（每次一个新进程，输出的 `adapter_s` 就是 T_adapter，同一行的 `obs_var_s` 是只读 obs 和 var 的时间，只作记录），前后各量一组，取较大者。分子（"选好文件到可以开始配置"）用 `tools/perf/builder/measure.mjs --entry new` 的 `configurable` 标记减去替身对话框回答选文件的时刻。**条件（所有者 2026-12-13）**：GB-06 在空闲机器上（量前、量后各记一次整机 CPU 占用，写进测量文档）再量一次，比值（分子减 T_start，再除以 T_adapter）仍须在 1.5 以内，即分子不超过 T_start + 1.5 × T_adapter；超过时回来改设计，不放宽预算。对只读 obs 和 var 的比值（3.0 至 5.4 倍）只作记录：`probe` 要读全部元数据列才知道每一列的类型，比只读 obs 和 var 的索引多，这一部分的减少（只从 obs 的列属性取类型）已记入 `docs/backlog.md` 的 C1，所有者决定先不做 |
 | 配置没有变化，再点一次构建 | 重跑构建，或依赖 Project 缓存 | 5 秒内（推测） |
 | 只改名字、颜色、默认投影后构建 | 复用 H5 时 7 秒（`NEWS.md:1287-1300`） | 不慢于现状，且与细胞数基本无关（需实测） |
 | 提前计算已完成时，从点构建到完成 | 无对应 | 中档数据集 10 秒内（推测） |
@@ -1837,6 +1846,8 @@ websocket 上全部是 JSON。此外只有统计页自己的 Shiny 输入输出�
 | 保存 Project | 实测（单次）：RDS 档 5.4 到 5.6 秒（要拷一份源，读写各 1.0 倍源），1m 28.8 秒（拷 3.78 GB）；以前的记录 20 到 86 秒口径不同 | 配方写盘 50 毫秒内；没有其他要等的 |
 | 打开已有 Project 到可以编辑 | 实测（单次，模式"Reload from source file"，保存后数据集是 Not cached）：小档 22 到 25 秒、1m 347 秒，等于重新读一遍源；有缓存时的用时未测 | 缓存在时 3 秒内，不读源文件（推测） |
 | 改一个分组的颜色到预览更新 | 经后台进程重新生成预览 | 一帧内，不发请求 |
+
+**行数预算**（第 13 节闸门 B 条件 5）：引擎调度部分加 Builder 服务端骨架，窄口径约 5,200 行（2026-12-13 实测 5,188 行，`tools/perf/builder/count-skeleton.R`）；新增的会话（`eng_jobs_session`）和表达块统计（`eng_expression_stats`）是必要功能，不为凑数拆分或挪动文件；以后每超出 5%（约 5,460 行）要在合并请求里说明原因。
 
 **规则**：每个合并请求如果触及第 10.1 至 10.4 节的机制，必须在描述里写明测了什么、数字是多少、在什么机器上测的。没测就写"未测"，不得写"应该更快"。
 
@@ -2003,9 +2014,9 @@ Canvas 2D 后备（FP-11）在闸门 A 之后随 FP 组做，M8 发布前必须�
 
 1. 小、中、大三档各一个数据集，全部默认值，从启动到打开 App 只需 3 次点击。
 2. 文件访问计数符合第 10.5 节：源文件读一遍，没有整文件哈希，产物不读回，同卷时产物字节只写一遍。
-3. 大档 h5ad 的"可以开始配置"时间满足预算。
+3. 大档 h5ad 的"可以开始配置"时间满足第 10.5 节的预算（T_start + 1.5 × T_adapter，定义见第 6.11 节）。
 4. 用 Builder 保存下来的 `recipe.json` 调 `buildCerebro()`，产物与 Builder 构建的逐字节相同。
-5. 引擎的调度部分（配方、步骤框架、缓存、任务、发布；不含源适配器和分析函数）加 Builder 的服务端骨架，合计不超过约 5,000 行。**口径（2026-12-13 评审后改，闸门 B 实测基线）**：数 `R/` 下不是空行也不是注释行的行（`tools/perf/builder/count-skeleton.R`）；窄口径 = 配方（`eng_recipe`）、步骤框架（`eng_steps*` 的框架部分）、缓存、任务、发布、`buildCerebro()` 入口（`eng_build`），加全部 `bapp_*`；2026-12-13 实测 4,724 行，约 5,000 是留了一点余量的上限。不含源适配器、分析函数、ingest、默认值与问题规则（`eng_defaults`、`eng_issues`、`eng_palette`）、包装与报告（`eng_package`、`eng_report`、`eng_login`、`eng_export`）、步骤体。原先的 4,000 是推测，没有口径；现状对应的 `worker.R`、`coordinator.R`、`publish.R`、`project.R`、`server/project.R`、`async.R`、`plan/` 合计远超 20,000 行。`eng_issues`（811 行）是最大的一块，记作以后可精简，不为过这一条去拆或挪文件。
+5. 引擎的调度部分（配方、步骤框架、缓存、任务、发布；不含源适配器和分析函数）加 Builder 的服务端骨架，合计约 5,200 行（2026-12-13 实测 5,188 行；以后每超出 5% 要说明原因）。**口径（2026-12-13 评审后改，闸门 B 实测基线，所有者第二次评审定为现状）**：数 `R/` 下不是空行也不是注释行的行（`tools/perf/builder/count-skeleton.R`）；窄口径 = 配方（`eng_recipe`）、步骤框架（`eng_steps*` 的框架部分）、缓存、任务、发布、`buildCerebro()` 入口（`eng_build`），加全部 `bapp_*`；2026-12-13 第一次评审实测 4,724 行，GB-01 至 GB-04 之后实测 5,188 行，所有者第二次评审把预算定为这个基线：约 5,200 行。多出来的是必要功能——会话（`eng_jobs_session`，源只读一遍，GB-02）和表达块统计（`eng_expression_stats`，GB-01/GB-04）、值状态与状态消息；不为凑数拆文件。不含源适配器、分析函数、ingest、默认值与问题规则（`eng_defaults`、`eng_issues`、`eng_palette`）、包装与报告（`eng_package`、`eng_report`、`eng_login`、`eng_export`）、步骤体。原先的 4,000 是推测，没有口径；现状对应的 `worker.R`、`coordinator.R`、`publish.R`、`project.R`、`server/project.R`、`async.R`、`plan/` 合计远超 20,000 行。`eng_issues`（811 行）是最大的一块，记作以后可精简，不为过这一条去拆或挪文件。
 
 任何一个闸门不过就停下来改设计。此时改格式、协议和配方的代价最小。
 

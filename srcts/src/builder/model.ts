@@ -52,7 +52,10 @@ export class BuilderModel {
   readonly chosen = signal<string | null>(null);
   /** Counts the refusals, so a field that shows what the user typed shows what R holds again. */
   readonly refusals = signal(0);
+  /** What R sent that does not fit the protocol (spec 6.12.1), in the order it came. */
   readonly faults = signal<readonly string[]>([]);
+  /** The last of them, for the page to show; `null` when there has been none. */
+  readonly fault = computed<string | null>(() => this.faults.value.at(-1) ?? null);
   /** Files this browser is sending to R. The transfer is the page's own (R cannot see the file until it has arrived), so this is the one list of work kept here. */
   readonly sending = signal<readonly Sending[]>([]);
   /** What the last copy of the report came to, in words; `null` before the first. */

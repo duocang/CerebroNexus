@@ -67,6 +67,8 @@ describe("the shortest path", () => {
     await click(page.locator("[data-action=add-files]"));
     await page.waitForFunction(() => window.__bldProbe.datasets.length === 1, null, { timeout: 20_000 });
     await page.waitForFunction((done) => done.includes(window.__bldProbe.datasets[0].status), DONE, { timeout: 240_000, polling: 200 });
+    // the build is offered when the values of the metadata are written too (spec 6.11), not from `configurable` on
+    await page.waitForFunction(() => window.__bldProbe.datasets[0].values === "ready", null, { timeout: 240_000, polling: 200 });
     await page.screenshot({ path: path.join(shots, "b1-read.png") });
   });
 

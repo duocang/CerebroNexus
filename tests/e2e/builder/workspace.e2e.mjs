@@ -1,14 +1,15 @@
 // B-03, B-04: the workspace in a real browser, against the real R server. The
 // page is read through `window.__bldProbe` and the elements it draws.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { openBuilder, startBrowser, startBuilder } from "./harness.mjs";
 
 const here = import.meta.dirname;
 const setupOf = (name) => readFileSync(path.join(here, name), "utf8");
-const NINE = ["queued", "probing", "ingesting", "configurable", "ready", "blocked", "failed", "changed", "relink"];
+// the second `configurable` is the data set whose values are still written (`values_pending` in states.R)
+const STATES = ["queued", "probing", "configurable", "configurable", "ready", "blocked", "failed", "changed", "relink"];
 
 let browser;
 before(async () => {
@@ -23,7 +24,7 @@ const probe = (page, read) => page.evaluate(`(${read.toString()})(window.__bldPr
 const settled = (page, version) =>
   page.waitForFunction((v) => window.__bldProbe.recipe.version >= v, version, { timeout: 15_000 });
 
-describe("the nine states of a data set", () => {
+describe("the states of a data set", () => {
   let app;
   let page;
   before(async () => {
@@ -37,9 +38,9 @@ describe("the nine states of a data set", () => {
   });
 
   test("each is shown in the bar, with its label", async () => {
-    assert.deepEqual(await probe(page, (p) => p.datasets.map((d) => d.status)), NINE);
+    assert.deepEqual(await probe(page, (p) => p.datasets.map((d) => d.status)), STATES);
     const shown = await page.$$eval(".bld-databar [role=option]", (os) => os.map((o) => o.getAttribute("data-status")));
-    assert.deepEqual(shown, NINE);
+    assert.deepEqual(shown, STATES);
     const text = await page.$$eval(".bld-dataset-status", (os) => os.map((o) => o.textContent.trim()));
     assert.equal(new Set(text).size, 9, `labels: ${text.join(" | ")}`);
     assert.ok(text[2].includes("30%"), `the ingest task is at 30%: ${text[2]}`);
@@ -158,6 +159,43 @@ describe("a Builder with its data sets read", () => {
     await settled(page, before + 3);
     const recipe = JSON.parse(await probe(page, (p) => p.recipe.json));
     assert.equal(recipe.output.kind, "datasets");
+    await page.close();
+  });
+});
+
+describe("a data set whose values of the metadata are still being written", () => {
+  let app;
+  before(async () => {
+    app = await startBuilder({ setup: setupOf("values.R") });
+  });
+  after(async () => {
+    await app?.stop();
+  });
+
+  const buildOf = (page) => probe(page, (p) => ({ enabled: p.buildState.enabled, blocking: p.buildState.blocking, running: p.buildState.running }));
+
+  test("says so, and the build waits though nothing blocks it", async () => {
+    const page = await openBuilder(browser, app);
+    await ready(page);
+    assert.deepEqual(await probe(page, (p) => p.datasets.map((d) => ({ status: d.status, values: d.values }))), [{ status: "configurable", values: "pending" }]);
+    assert.equal(await page.locator('[data-field="values.pending"]').count(), 1);
+    assert.deepEqual(await buildOf(page), { enabled: false, blocking: 0, running: false });
+    assert.equal(await page.locator(".bld-build").isDisabled(), true);
+    assert.equal(await page.locator(".bld-problems").count(), 0);
+    assert.deepEqual(page.problems, []);
+    await page.close();
+  });
+
+  test("the build is offered, without a reload, when the values are written", async () => {
+    const page = await openBuilder(browser, app);
+    await ready(page);
+    assert.equal(await page.locator(".bld-build").isDisabled(), true);
+    writeFileSync(path.join(app.tmp, "values.written"), "");
+    await page.waitForFunction(() => window.__bldProbe.datasets[0].values === "ready", null, { timeout: 15_000 });
+    assert.equal(await page.locator('[data-field="values.pending"]').count(), 0);
+    assert.deepEqual(await buildOf(page), { enabled: true, blocking: 0, running: false });
+    assert.equal(await page.locator(".bld-build").isEnabled(), true);
+    assert.deepEqual(page.problems, []);
     await page.close();
   });
 });

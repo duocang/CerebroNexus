@@ -168,6 +168,11 @@ test_that("the recipe the Builder keeps, given to buildCerebro(), makes the same
   expect_equal(state$build$phase, "done", info = state$build$error)
   built <- state$build$result$path
   expect_true(file.exists(file.path(built, "config.json")))
+  # the statistics of the default groups were counted in the pass that wrote
+  # the blocks: no step read the blocks again for them (GB-04)
+  tasks <- eng_jobs_status(ws$jobs)
+  expect_true("expression" %in% tasks$step)
+  expect_false(any(startsWith(tasks$step, "groupstats")))
 
   # what the Builder keeps: the text of `recipe.json`, exactly as it would be
   # written (it is the text `bld_state.recipe` carries)

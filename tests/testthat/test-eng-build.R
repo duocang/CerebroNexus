@@ -31,7 +31,7 @@ test_that("a recipe becomes a published data set, with a report", {
   expect_true(validateCerebro(d$path, "full")$ok)
   expect_identical(
     d$steps$step,
-    c("probe", "ingest", "expression", "groupstats:cell_type", "assemble")
+    c("probe", "ingest", "expression", "assemble")
   )
   expect_false(any(d$steps$reused))
   expect_identical(
@@ -282,4 +282,50 @@ test_that("`ran` says which steps were computed for this build, not found in the
     first$datasets[[1L]]$fingerprint,
     some$datasets[[1L]]$fingerprint
   )
+})
+
+test_that("one source built with other grouping columns gives the bytes a clean cache gives (GB-01)", {
+  bld_skip()
+  file <- bld_source()
+  # the one cache every build shares; `cell_type` is the default group of the
+  # fixture, the others are columns a user adds
+  shared <- withr::local_tempdir()
+  build <- function(groups, cache) {
+    out <- withr::local_tempdir(.local_envir = parent.frame())
+    buildCerebro(
+      bld_recipe(file, out, meta.groups = as.list(groups)),
+      cache = cache,
+      progress = FALSE
+    )$datasets[[1L]]
+  }
+  expression_key <- NULL
+  for (groups in list(
+    "cell_type",
+    "donor",
+    c("donor", "cell_type"),
+    c("cell_type", "donor"),
+    "cell_type"
+  )) {
+    d <- build(groups, shared)
+    clean <- build(groups, withr::local_tempdir())
+    expect_identical(d$fingerprint, clean$fingerprint, info = toString(groups))
+    expect_identical(
+      bld_files(d$path),
+      bld_files(clean$path),
+      info = toString(groups)
+    )
+    # the blocks and the statistics of the default group are one result,
+    # whatever the groups of the recipe are; the other columns are one step each
+    steps <- d$steps
+    key <- steps$key[steps$step == "expression"]
+    expression_key <- expression_key %||% key
+    expect_identical(key, expression_key, info = toString(groups))
+    extra <- setdiff(groups, "cell_type")
+    expect_setequal(
+      steps$step[startsWith(steps$step, "groupstats")],
+      if (length(extra)) paste0("groupstats:", extra) else character()
+    )
+  }
+  # the expression step was run once, by the first build
+  expect_true(all(build("donor", shared)$steps$reused))
 })

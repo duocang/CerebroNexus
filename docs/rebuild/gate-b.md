@@ -1,5 +1,131 @@
 # 闸门 B 评审（Builder 骨架）
 
+## 第二次评审（GB-06）：空闲机器上的重测
+
+**所有者 2026-12-13 评审通过，带下面的条件**：①条件 5 的行数预算改为实测基线，窄口径约 5,200 行（实测 5,188），会话和表达块统计是必要功能、不为凑数拆文件，以后每超 5% 要说明原因（规格 13 节、10.5）；②没量出来的几项（按步骤的读写字节与耗时、1m 上 MD5 读回的时间占比、缓存与输出不同卷、冷缓存下的"可以配置"、峰值内存对旧 Builder 的 1/5、xenium-prime 与 1m 的逐字节对照）并入 REL-02 的验收清单，条件 2 的整条路径读写倍数（小档 3.6、中档 4.7、1m 15.8 倍源）也在 REL-02 里再核对一次；③三个已知测试失败记入 `open-questions.md` 的 Q-012 并排任务（`todo.md` 的 GB-07）；④B-10 及以后开始。
+
+日期 2026-12-13 晚。被评审的代码：`rebuild/main` 在 `90c546172`（含 GB-01 至 GB-04 的全部合并、`gb-followup`、`gb-values`），从同一棵树（`rebuild-GBD`，`1292a07f0`）装进 `catch\rebuild\gb6\lib`。量测驱动同第一次（`tools/perf/builder/measure.mjs --entry new`），另加 `new.mjs` 的 `CNX_STOP_AT=values_ready`（只量到"可以配置"，`81a765699`）；每次量测顺序跑，**量测期间没有别的测试、构建、e2e 或子代理在跑**。原始数据：`catch\rebuild\gb6\`（`run.log` 顺序和时刻，`perf\gb6\*\result.json`，`cpu.tsv` 每 5 秒的整机 CPU，`install.log`，`count-skeleton.out`，`npm-all.log`，`rb-test.log`）。
+
+| 项 | 判定 | 一句话 |
+|---|---|---|
+| 1. 小、中、大三档，全部默认值，3 次点击到打开 App | **通过** | 三档都是 3 次点击、2 个系统对话框、没有确认步骤，构建成功，Open App 弹窗应答 `ok`；空闲机器上用时：小 19.6 秒、中 23.2 秒、大 1,509.7 秒（25.2 分钟），大档是旧 Builder 同一数据集 1,012.2 秒的 1.49 倍（预算不超过 2.5 倍） |
+| 2. 文件访问计数 | **基本通过，三处没有量出来** | 没有整文件哈希、产物不再多读一遍 `groupstats`、Seurat 三步在一个会话里读源一遍（整条路径读字节：小档 6.6 倍→3.6 倍源，中档 7.8 倍→4.7 倍）；产物 MD5 读回保留（规格已改说法）。没量出来：按步骤切开的读字节、1m 上 MD5 读回的时间占比、缓存与输出不同卷 |
+| 3. 大档 h5ad 的"可以开始配置" | **通过（空闲机器，3 次）** | 10.4、10.3、11.4 秒，分别是预算 `T_start + 1.5 × T_adapter` 的 86%、84%、91%；对 `T_adapter` 的比值 1.34、1.31、1.42，不加 `T_start` 也在 1.5 以内 |
+| 4. Builder 保存的 `recipe.json` 调 `buildCerebro()`，产物逐字节相同 | **通过** | 合并后的树上 `test-bapp-recipe-bytes.R` 19 个断言全过；`eng-groupstats`、`eng-build`（含 GB-01 的五种分组列配方回归）全过；visium-prostate 手工对照这次没有重跑（用的是上一次的结果，本次产物与上次逐文件同大小：133 个文件、112,355,584 字节） |
+| 5. 调度部分加 Builder 服务端骨架，合计约 5,000 行 | **略超，请所有者定** | 窄口径 5,188 行（引擎 2,505、Builder 2,683），比"约 5,000"多 188 行（+3.8%）；第一次评审时 4,724，GB-01 至 GB-04 加了 464 行（会话 `eng_jobs_session`、表达块统计 `eng_expression_stats`、值状态和状态消息等）。余量用完 |
+
+### 机器负载（空闲机器，以性能计数器为准）
+
+整机 CPU 用 `\Processor(_Total)\% Processor Time` 每 5 秒一次（`cpu.tsv`），同时记 `Win32_Processor.LoadPercentage`（跳动大、偏高，只作参考）。
+
+| 时段 | 取样数 | 计数器均值 | 最大 | `LoadPercentage` 均值 |
+|---|---:|---:|---:|---:|
+| 开测前连续取样 70 秒（14 次，21:20 起） | 14 | 10.8% | 17.0% | （未记） |
+| 开测前一刻（21:23） | 1 | 14.5% | 14.5% | 17 |
+| 三次 `T_adapter`（前） | 7 | 27.1% | 41.8% | 35.6 |
+| 1m 停在"可以配置"两次加其间 `T_adapter` | 10 | 16.8% | 19.6% | 26.0 |
+| visium-prostate 加 xenium-prime | 9 | 19.5% | 27.6% | 31.4 |
+| 1m 整条构建（25 分钟） | 248 | 24.9% | 55.5% | 34.7 |
+| 三次 `T_adapter`（后） | 5 | 15.6% | 17.4% | 30.6 |
+| 测完后 | 5 | 15.2% | 17.1% | 21.4 |
+
+这些均值**包含被测的工作本身**（被测的 R 进程、Chrome），所以比空闲底噪（开测前的 10.8%）高；底噪里是用户自己开的软件（Brave、WebView2、任务管理器、桌面应用）。1m 构建期间 CPU 不是被别的任务占满的：均值 24.9%，对第一次评审的 81% 到 100%。**与第一次比这是一次真正的空闲机器数**，但仍不是"没有任何别的进程"。开测前，整机的 WSL 虚拟机在 vmmem 里空闲，没有测试在跑。
+
+另记一件事（负载一节的遗留）：第一次评审那一阵，`rebuild-VPL\srcts` 里一个 vitest 工作进程（`linked-ui.test.tsx`，13:39 起，累计约 20,400 CPU 秒、1.3 GB）一直在跑，被别的会话按路径和起始时间杀掉；这是第一次评审时机器 CPU 常在 81% 以上的一个原因。该文件现在 14 秒内 19 个测试全过，没能复现；处理是 `srcts/scripts/limit.mjs`（所有测试命令有总超时，超时杀整棵进程树，退出码 124）和 vitest 默认 30 秒超时（`06aa3bf33`、`e24a9bebd`）。
+
+### 条件 1：三档
+
+| 项 | visium-prostate（小） | xenium-prime（中） | 1m（大） |
+|---|---|---|---|
+| 点击 / 对话框 / 确认 | 3 / 2 / 没有 | 3 / 2 / 没有 | 3 / 2 / 没有 |
+| 结果 | 成功，133 个文件 112,355,584 字节，`app_opened`（Open App 弹窗应答 `ok`） | 成功，189 个文件 161,151,664 字节 | 成功，7,363 个文件 2,583,702,283 字节 |
+| 选好文件到"可以配置" | 6.5 秒 | 5.9 秒 | 11.4 秒 |
+| 值写完（构建键可点） | 8.2 秒 | 10.2 秒 | 17.5 秒 |
+| 点构建到完成 | 11.4 秒 | 12.9 秒 | 1,492.2 秒 |
+| 选好文件到构建完成 | **19.6 秒** | **23.2 秒** | **1,509.7 秒（25.2 分钟）** |
+| 旧 Builder（`baseline-builder.md`） | 101.2 秒 | 70.1 秒 | 1,012.2 秒 |
+| 第一次评审（负载下） | 83.4 秒 | 209.6 秒 | 5,529.9 秒 |
+| 峰值内存（各进程常驻之和） | 3.75 GB | 4.96 GB | 2.82 GB |
+
+- 点击列表（`result.json` 的 `click_list`）：`["add files","Build","Open App"]`，三档相同，是页面上点出来的。
+- 1m 大档对旧 Builder 是 1,509.7 ÷ 1,012.2 = 1.49 倍，在"不超过 2.5 倍（2,530 秒）"之内；对 E-26 的 `buildCerebro()` 1,668 秒（机器 CPU 15% 到 41% 时）是 0.91 倍。点构建后的"等"（`waiting`，等表达块写完）占去 1,469 秒，从开始跑到完成（`running` 到 `done`）约 21 秒。
+- 小、中档比旧 Builder 快（19.6 对 101.2、23.2 对 70.1）；这两个旧数是旧机器状态下的，不是同一时刻对比，所以只当参考，不写"快了多少"。
+- **峰值内存与旧 Builder 的 1/5 预算没有在这次对照**（旧值未复测），未测。
+
+### 条件 2：文件访问
+
+整条路径的读写字节（Job Object 累计，含所有子进程）：
+
+| | 读 | 倍源 | 第一次评审 | 写 | 倍产物 | 第一次评审 |
+|---|---:|---:|---:|---:|---:|---:|
+| visium-prostate | 685.1 MB | 3.64 | 6.6 | 337.7 MB | 3.01 | 3.0 |
+| xenium-prime | 855.7 MB | 4.68 | 7.8 | 513.6 MB | 3.19 | 3.2 |
+| 1m | 59.77 GB | 15.80 | 16.5 | 55.09 GB | 21.32 | 21.3 |
+
+- 到"可以配置"为止读的字节：visium-prostate 231.5 MB（1.23 倍源），xenium-prime 222.8 MB（1.22 倍），1m 120.9 MB（0.032 倍）。第一次评审时 Seurat 的 `probe` 加 `ingest` 窗口是 1.10 加 1.11 倍源，现在合起来 1.23 倍：同一个会话里读源一遍加载入包。
+- 小档整条路径少读 565 MB（1.25 GB → 685 MB），约等于少读两遍源（2 × 约 205 MB）加去掉的 `groupstats` 一遍（116 MB）：数字上和 GB-02、GB-04 的改动对得上。**这是算出来的对账，不是逐步骤量出来的**：这次没有按步骤切字节（缓存在会话临时目录里，随 Builder 结束被清掉，没用 `--keep`），所以"源恰好读一遍"的直接字节证据没有，间接证据是上面的对账和 GB-02 在改动时按步骤量的数（`probe` 1.10 倍源，整条 4.33 倍，已在第一次评审后的 GB-02 记录里）。
+- 1m 的 59.77 GB 读、55.09 GB 写：与 E-26 的 `buildCerebro()`（读 59.4 GB、写 55.1 GB）一致；矩阵的切片中转是 55 GB 写的主体，不在条件 2 的预算内（与 E-26 同）。
+- 产物读回（MD5）：保留，规格 6.6/10.5 已改说法（R 没有增量 MD5）。**1m 上读回的字节占比**：每块读回一遍，上限是产物 2.58 GB，占整条路径读 59.77 GB 的 4.3%（上限）；**时间占比没有量**（64 MB 微测里读回占压缩时间 4.7% 到 6.6%）。
+- 默认路径多出的 `groupstats` 步骤：去掉了（GB-04）；这次没有分步骤的时间，字节上小档读少了约 116 MB（见上）。
+- 缓存与输出不在同一个卷（要写两遍）：**没测**（这次缓存和输出都在 C: 上）。产物文件是否仍是缓存文件的硬链接：**这次没有复核**（缓存已清）。
+
+### 条件 3："可以开始配置"（1m，空闲机器，3 次）
+
+分子是页面上行状态变 `configurable` 的时刻减去替身对话框回答（`result.json` 的 `s_file_to_configurable`）。`T_adapter` 用 `tools/perf/builder/time-adapter.R`（新进程、装好的包），每次量测前后各一次，取较大者；`T_start` 是新进程里 `loadNamespace("CerebroNexus")` 的时间。
+
+| 样本 | 可配置时间 | `T_adapter`（前 / 后，取大） | 预算 `T_start + 1.5 × T_adapter` | 占预算 | 对 `T_adapter` 比值 | 只读 obs 和 var（前 / 后） | 对它的比值 |
+|---|---:|---|---:|---:|---:|---|---:|
+| 运行 11（停在可配置） | 10.36 秒 | 7.59 / 7.72 → 7.72 | 12.03 秒 | 86% | 1.34 | 3.72 / 3.26 | 3.2 倍 |
+| 运行 12（停在可配置） | 10.31 秒 | 7.72 / 7.87 → 7.87 | 12.26 秒 | 84% | 1.31 | 3.26 / 3.27 | 3.2 倍 |
+| 运行 1（整条构建的第一段） | 11.42 秒 | 7.87 / 8.07 → 8.07 | 12.56 秒 | 91% | 1.42 | 3.27 / 2.97 | 3.8 倍 |
+
+- `T_start`：0.47、0.43、0.45 秒（新进程载入包）。它**不含**队列起 mirai 工作进程和调度的时间；第一次评审里按"选好文件到结果落盘减 `step.json` 的用时"得到 5.9 秒是负载下的数，这次因为缓存已清、没能用那个办法（未测）。所以预算里的 `T_start` 偏小（0.45 秒）：即使 `T_start` 取 0，预算 1.5 × `T_adapter` 是 11.6、11.8、12.1 秒，样本 1、2 是它的 89%、87%，样本 3 是 94%，仍在内。
+- 开机后第一次 `T_adapter`（文件不在系统缓存里）是 12.33 秒，之后稳定在 7.6 至 8.1 秒；三个样本都在文件刚被读过之后（热缓存）。冷缓存下的"可以配置"没有量。
+- 页面上元数据值写完（`values_ready`）在选好文件后 17.3、17.3、17.5 秒：构建键在这之后可点（GB-03 的条件，e2e 已断言"提示可见、构建键禁用，写完后可点"）。
+- 对"只读 obs 和 var"的比值是 3.0 至 3.8 倍：只作记录，预算按 `T_adapter` 判（规格 10.5，所有者 2026-12-13 接受）。想再降要做 backlog 的 C1（只从 obs 的列属性取类型）。
+
+### 条件 4：逐字节相同
+
+合并后的树上，`bapp-recipe-bytes`（19 个断言，比之前多 2 个：Builder 队列里没有 `groupstats` 任务）、`eng-groupstats`、`eng-build`（含 GB-01 回归：同一个源、同一个缓存，连续用五种分组列的配方构建，每次与干净缓存构建比指纹和每个文件的字节）在 Windows R 里全过（`rb-test.log`）。visium-prostate 的手工对照（Builder 的 App 目录对 `buildCerebro(recipe.json)`）这次没有重做；GB-04 之后上一次的手工对照结果仍是"逐字节相同"（`catch\rebuild\gba\explore_gba.log`）。
+
+### 条件 5：行数
+
+`Rscript tools/perf/builder/count-skeleton.R`（`1d9fa51dc` 把新增的 `eng_jobs_session`、`eng_expression_stats` 归入 dispatch）：
+
+| 口径 | 行数 | 对 4,000 | 对"约 5,000" |
+|---|---:|---:|---:|
+| 窄（dispatch 2,505 + builder 2,683） | **5,188** | +30% | +3.8% |
+| 窄，含 ingest | 5,676 | +42% | +13.5% |
+| 中 | 7,303 | +83% | +46% |
+| 宽 | 8,353 | +109% | +67% |
+
+所有 `eng_*`、`bapp_*` 合计 10,749 行（物理行 13,346）。第一次评审是 4,724 行；这一轮 GB-01 至 GB-04 加了约 464 行。`eng_issues`（规则，811 行）按规格 13 节的说明"以后可以瘦身"，没动。
+
+### 本轮的测试
+
+- 前端：`npm run all` 在合并后的树上 55 个文件 892 个测试全过，`check-style`、`check-dist` 过（21:09，`npm-all.log`）。
+- R：Windows 上 `bapp-recipe-bytes|eng-groupstats|eng-build` 全过（上面）；`gb-expression` 合并了 main 之后又跑了一轮 `eng-expression|eng-groupstats|eng-steps|eng-precompute|eng-jobs-session|bapp-recipe-bytes|bapp-state|bapp-add|eng-assemble|eng-build`，全过。**全部 R 测试（WSL）**：量测之后启动（`rfull-wsl.log`），结果见"没做、没测的"补记。
+- 规则检查：`rebuild rules: no violations`（合并 `gb-values` 前后各跑一次）。
+
+### 已知失败（与本轮改动无关）
+
+- `test-eng-recipe.R:235`：schema 里的键 `receptor_key` 命中"禁止词"检查，在这轮之前就有。
+- `test-eng-progress.R:225、253`：要求快任务 5 秒内跑完，负载下实测 7 至 9.7 秒；空闲机器上没有重跑。
+- `datasets.e2e`"system dialog"：断言最多 2 个任务同时 running，实得 1（`parallel: 1`），在 `rebuild/main` 上同样失败，已有。
+
+### 没做、没测的
+
+- 按步骤切开的读写字节和各步骤耗时（缓存随会话清掉，没用 `--keep`）。
+- 1m 上 MD5 读回的时间占比。
+- 缓存与输出不同卷。
+- 冷文件缓存下的"可以配置"。
+- 峰值内存对旧 Builder 的 1/5。
+- xenium-prime 和 1m 的逐字节对照（只有小数据集的 CI 测试和 visium-prostate 手工）。
+
+---
+
+# 第一次评审（历史，2026-12-13 白天，机器有负载）
+
 日期 2026-12-13。被评审的代码：`rebuild/main`（`5e8ffdf4d`）加本分支两处改动：一处是**测试发现的真实缺陷的修复**（`25b8e3b69`，见条件 4），一处是测试和量测工具（`c3b210fdc`，后面 `eeca82c98` 只给量测驱动加 `R_LIBS`，见"改了什么"）。判定标准是 `spec.md` 第 13 节"闸门 B"的五项，预算数字来自第 10.5 节"Builder 的流程"。
 
 ## 结论
@@ -174,3 +300,20 @@
 - `tests/testthat/test-bapp-recipe-bytes.R`：条件 4 的测试（`c3b210fdc`）。
 - `tools/perf/builder/count-skeleton.R`：条件 5 的行数脚本。
 - `tools/perf/builder/new.mjs`：驱动现在点 Open App、核对弹窗；给工作进程设 `R_LIBS`（不设则任务队列的工作进程找不到装在非默认库里的包，第一次尝试因此 20 分钟没有任何任务开始，已杀掉重来）。
+
+## 所有者对遗留问题的决定（2026-12-13，分支 `rebuild/gb-followup`）
+
+状态：1、2、4、6 做完并提交（分支 `rebuild/gb-followup`）；3、5 当时只定了设计（机器重启，不再开长测试），后来在分支 `rebuild/gb-values` 做完代码，各自的"做了什么"写在下面两条的末尾。
+
+1. **预算形式 `T_start + 1.5 × T_adapter` 接受。** 规格 10.5 已写明两个量各指什么、怎么量（`tools/perf/builder/time-adapter.R`，新增，在装有包的库上跑，只在 3 KB 级的小 h5ad 上试过能出数，1m 未测）。条件：GB-06 在空闲机器上再量一次，（分子减 T_start）除以 T_adapter 仍在 1.5 以内。我把"比值在 1.5 以内"读成这个意思；如果你指的是别的比值，改规格 10.5 那一格的末尾。提交 `3d3dd3243`。
+2. **"probe 只从 obs 的列属性取类型"先不做。** 记进 `docs/backlog.md` 的 C1（想法、价值、代价、前提），规格 10.5 指向它。提交 `3d3dd3243`。
+3. **接受去掉 `ingesting`（8 个状态）。条件：界面显示"元数据还在后台写"，写完之前不让点构建。——已做（`rebuild/gb-values`，做法见本条末尾）。** 现状（读代码得出）：页面已有 `values.pending` 提示（`datasetpage.tsx`，要 `columns` 非空且状态 `configurable` 或 `ready`）；但 R 端 `bapp_build_state()`（`R/bapp_state.R`）的 `enabled` 只看阻塞问题和是否在构建，**值没写完时构建按钮是可点的**（规格 6.11 还写着"值没写完时点构建只是等得更久"），要改。另外规格 6.12.1 的状态表还写着九种、含 `ingesting`，要同步改成八种。设计：
+   - R：`bapp_state_message()` 算出有没有数据集的 `values` 是 `pending`，传给 `bapp_build_state()`，`enabled` 在有 pending 时为假（构建按钮仍只看 `enabled`）；在 `tests/testthat/test-bapp-state.R` 加测试（值 pending 时 `enabled` 为假、阻塞数仍为 0；值 ready 后为真）。已有的 `test-bapp-sync.R`、`test-bapp-jobs.R` 里断言 `enabled` 为真的地方要核对是否在值写完之后。
+   - e2e 夹具：`tests/e2e/builder/states.R` 用 `tasks` 函数造任务，但 `bapp_ws_heads()` 在没有队列时返回空，所以夹具里数据集没有 `columns`，页面不显示 `values.pending`。给 `bapp_workspace()` 加一个只给夹具用的 `heads` 参数（和 `tasks` 一样的做法），新建夹具 `tests/e2e/builder/values.R`：一个数据集，`probe` 做完、`ingest` 一直 running，直到工作目录里出现某个文件才变 done（不靠时机）。`workspace.e2e.mjs` 断言：`datasets[0].values === "pending"`，页面有 `[data-field="values.pending"]`，`buildState.enabled === false` 且 `blocking === 0`，`.bld-build` 禁用；写出那个文件后 `values === "ready"`、提示消失、构建可用。
+   - 规格 6.11 的"构建不受影响"一条和 6.12.1 的状态表（九种改八种）、`todo.md` 的 GB-03 行同步改。
+   - `tools/perf/builder/new.mjs` 在 `configurable` 时就点 Build；构建键现在要等值写完，Playwright 的 click 会自动等到可点，但 `click_build` 的时刻会后移，GB-06 重测前要让它先等 `values === "ready"`。
+   - **做了什么（第 3 条）**：`bapp_build_state()`（`R/bapp_state.R`）加参数 `values_pending`，`bapp_state_message()` 在任一数据集 `values` 为 `pending` 时传 `TRUE`，`enabled` 为假，`blocking` 仍只数问题；`bapp_workspace()`（`R/bapp_sync.R`）加只给夹具用的 `heads` 参数，`bapp_ws_heads()` 有它时直接返回；新夹具 `tests/e2e/builder/values.R`：`probe` 做完、`ingest` 一直 running，直到运行目录里出现 `values.written` 才变 done，夹具里的定时器在文件出现时调 `bapp_ws_publish()`（没有队列的工作区没有人看任务）；`workspace.e2e.mjs` 加两条（先断言 `values === "pending"`、提示在、`enabled` 为假、`blocking` 为 0、构建键禁用；写出文件后不刷新页面，`values === "ready"`、提示消失、构建键可点）；`test-bapp-sync.R` 里原来没有任务也断言 `enabled` 为真的那条，改成给出 `ingest` 已完成的任务；`tools/perf/builder/new.mjs` 先等所有数据集 `values === "ready"`（记 `values_ready` 标记）再点构建。规格 6.11、6.12.1（八种状态、`values`）、`contracts.md`（BC-03、新增 BC-19）、`todo.md` 的 GB-03 行同步。
+5. **前端对缺少 `values` 的状态消息按 ready 处理——已改（`rebuild/gb-values`，做法见本条末尾）；下面是当时定的原则和设计。** 读 R 端：`bapp_state_message()` 对每个数据集、每个状态都写 `values`（`pending` 或 `ready`），`bapp_ws_state()` 是唯一出口，所以同一版本里**不存在**"启动阶段 `values` 还没到"的消息；缺 `values` 只可能来自旧版本或 bug。按"不做向后兼容"的原则：`parseDataset`（`srcts/src/bridge/bldbridge.ts`）去掉 `x.values === undefined ? "ready"`，改成必须有，缺了抛 `BridgeError("bld_state.datasets[i].values is missing or of the wrong kind")`；`columns`、`reductions` 在 `probe` 做完前本来就是空，保持可空。要补：页面要把这条错误显示出来（现在 `model.faults` 只在探针里能看到，界面不显示）——在状态条的提示里显示最后一条协议错误，状态还没到时在"Waiting for R"下面显示；`srcts/test/builder-bridge.test.ts` 加"缺 values 报错"，`builder.test.tsx` 加"错误显示在界面上"；`srcts/test/helpers/builder-port.ts` 的 `statePayload` 默认数据集行没有 `values`，要补上。代码注释里写清楚原因。
+   - **做了什么（第 5 条）**：`parseDataset` 里 `values` 改成必须有（`need(...)`），缺了抛 `BridgeError`（`bld_state.datasets[i].values is missing or of the wrong kind`），代码注释写明原因（R 对每个数据集、每个状态都带 `values`，缺只可能是别的版本或 bug，不兜底）；`BuilderModel.fault`（最后一条协议错误）显示在页面上：状态还没到时在"Waiting for R"下面，有状态时在状态条里，都是 `.bld-error` 的 `<p role="alert" data-field="fault">`，没有新颜色；测试：`builder-bridge.test.ts`（缺 `values` 报错、作为 fault 送出、不当状态）、`builder.test.tsx`（错误显示在界面上的三种情形），`helpers/builder-port.ts` 的 `statePayload` 给每个数据集行补默认 `values: "ready"`。规格 6.12.1、`contracts.md` BC-19。
+4. **会话空闲保留默认 10 秒，选项 `cerebro.session_grace` 保持可配置。** 已在规格 6.9.2 与 `cerebro.workers`、`cerebro.memory_budget` 并列写明（这个包没有单独的面向用户的选项说明页）；测试 `tests/testthat/test-eng-jobs-session.R` 新增两个：默认 10、设选项后生效；按选项值判断扫描时结束与否（用假会话记录，不起进程，不靠时机）。整个文件在 Windows R 里通过。提交 `966cac60b`。
+6. **取消竞态的确定性测试。** 原来的 `test-bapp-build.R` 里"a build that is cancelled"允许构建太快没取消到，不算覆盖。新增 `tests/testthat/test-bapp-build-look.R`：手工造队列（上游 `expression` 已取消，下游 `assemble` 随后 failed），断言 `bapp_build_look()` 报"the build was cancelled"；另有无取消时报原失败、只有取消、仍在进行三个对照。撤掉 `R/bapp_build.R` 里先看取消的那段后，第一个测试失败（实际 "assemble failed: a step it needs did not finish"），恢复后 6 条断言全部通过。提交 `361facffa`。

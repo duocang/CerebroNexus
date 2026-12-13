@@ -125,6 +125,48 @@ describe("the page keeps what R said and nothing else", () => {
   });
 });
 
+describe("what R sent that the page cannot read", () => {
+  const fault = () => document.querySelector<HTMLElement>('[data-field="fault"]');
+  const withoutValues = () => {
+    const payload = statePayload({ names: ["PBMC"] });
+    delete (payload.datasets as Array<Record<string, unknown>>)[0]!.values;
+    return payload;
+  };
+
+  it("is said in the page when there is no state yet, under Waiting for R", async () => {
+    const { port } = page();
+    port.connect();
+    port.receive("bld_state", withoutValues());
+    await flush();
+    expect(document.querySelector(".bld-connection")?.textContent).toBe("Waiting for R");
+    expect(fault()?.getAttribute("role")).toBe("alert");
+    expect(fault()?.textContent).toContain("bld_state.datasets[0].values is missing or of the wrong kind");
+    expect(document.getElementById("bld-app")?.dataset.ready).toBe("false");
+  });
+
+  it("stays in the status bar, with the last state, when one comes after it", async () => {
+    const { port, started } = page();
+    port.connect();
+    port.receive("bld_state", statePayload({ names: ["PBMC"] }));
+    port.receive("bld_state", withoutValues());
+    await flush();
+    expect(started.model.state.value?.datasets).toHaveLength(1);
+    expect(document.querySelector(".bld-statusbar [data-field=fault]")?.textContent).toContain("values is missing");
+    port.receive("bld_state", { oops: 1 });
+    await flush();
+    expect(fault()?.textContent).toContain("bld_state.recipe is missing");
+    expect(document.querySelectorAll('[data-field="fault"]')).toHaveLength(1);
+  });
+
+  it("is not there when R said everything", async () => {
+    const { port } = page();
+    port.connect();
+    port.receive("bld_state", statePayload({ names: ["PBMC"] }));
+    await flush();
+    expect(fault()).toBeNull();
+  });
+});
+
 describe("the build button", () => {
   const button = () => [...document.querySelectorAll("button")].find((b) => b.textContent === "Build") as HTMLButtonElement;
 
@@ -200,12 +242,12 @@ describe("the probe", () => {
   it("keeps the states a data set went through", async () => {
     const { port, target } = page();
     port.connect();
-    const states = ["queued", "queued", "probing", "ingesting", "configurable", "configurable", "ready"] as const;
+    const states = ["queued", "queued", "probing", "configurable", "configurable", "ready"] as const;
     for (const status of states) {
       port.receive("bld_state", statePayload({ names: ["PBMC"], datasets: [{ id: "d01", name: "PBMC", status, detail: null }] }));
     }
     await flush();
-    expect(probeOf(target).datasets[0]?.statusHistory).toEqual(["queued", "probing", "ingesting", "configurable", "ready"]);
+    expect(probeOf(target).datasets[0]?.statusHistory).toEqual(["queued", "probing", "configurable", "ready"]);
   });
 
   it("has the notice, the jobs and the faults", async () => {
@@ -301,10 +343,10 @@ describe("the tasks", () => {
   });
 });
 
-describe("the nine states", () => {
+describe("the eight states", () => {
   it("each have a label, a mark and a tone, and no two share a label or a mark", () => {
-    expect(new Set(DATASET_STATUSES.map((s) => STATUS_LABEL[s])).size).toBe(9);
-    expect(new Set(DATASET_STATUSES.map((s) => STATUS_MARK[s])).size).toBe(9);
+    expect(new Set(DATASET_STATUSES.map((s) => STATUS_LABEL[s])).size).toBe(8);
+    expect(new Set(DATASET_STATUSES.map((s) => STATUS_MARK[s])).size).toBe(8);
     for (const s of DATASET_STATUSES) expect(STATUS_TONE[s]).toBeTruthy();
   });
 });

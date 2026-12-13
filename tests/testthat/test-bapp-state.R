@@ -48,13 +48,20 @@ test_that("the steps a data set goes through are shown as they come", {
   clean <- problems_for()
   expect_equal(status_of(clean, task("probe", "queued")), "queued")
   expect_equal(status_of(clean, task("probe", "running")), "probing")
+  # the file's head is read: the data set can be configured, the values of the
+  # metadata are written in the background (`values`)
   expect_equal(
     status_of(clean, task("probe", "done"), task("ingest", "queued")),
-    "queued"
+    "configurable"
   )
   expect_equal(
     status_of(clean, task("probe", "done"), task("ingest", "running")),
-    "ingesting"
+    "configurable"
+  )
+  # `probe` and `ingest` are asked for together: the second waits for the first
+  expect_equal(
+    status_of(clean, task("probe", "running"), task("ingest", "queued")),
+    "probing"
   )
   expect_equal(
     status_of(
@@ -102,7 +109,7 @@ test_that("a source that cannot be read, or has moved or changed, is shown as su
   ack <- list(list(code = "BI-S06", fact = changed$fact[[1L]]))
   expect_equal(s(problems_for("changed", ack), done), "ready")
   # a changed source does not hide the step that is running
-  expect_equal(s(changed, list(task("ingest", "running"))), "ingesting")
+  expect_equal(s(changed, list(task("probe", "running"))), "probing")
 })
 
 test_that("a failed task, or a cancelled step, is an error", {
@@ -121,7 +128,7 @@ test_that("a failed task, or a cancelled step, is an error", {
   expect_equal(status_of(clean, task("ingest", "cancelled")), "failed")
 })
 
-test_that("a problem that blocks the build is shown once the data set has been read", {
+test_that("a problem that blocks the build is shown once the head is read", {
   clean <- problems_for()
   blocking <- clean[0, ]
   blocking[1, ] <- list(
@@ -135,7 +142,11 @@ test_that("a problem that blocks the build is shown once the data set has been r
   )
   done <- list(task("ingest", "done"), task("expression", "done"))
   expect_equal(do.call(status_of, c(list(blocking), done)), "blocked")
-  expect_equal(status_of(blocking, task("ingest", "running")), "ingesting")
+  expect_equal(status_of(blocking, task("probe", "running")), "probing")
+  expect_equal(
+    status_of(blocking, task("probe", "done"), task("ingest", "running")),
+    "blocked"
+  )
   s <- bapp_dataset_status("d01", blocking, do.call(task_table, done))
   expect_equal(s$detail, "the main group is not a group")
   # a problem of another data set is not this one's
@@ -144,8 +155,9 @@ test_that("a problem that blocks the build is shown once the data set has been r
   expect_equal(do.call(status_of, c(list(other), done)), "ready")
 })
 
-test_that("every status the page knows is one of nine", {
-  expect_length(BAPP_STATUSES, 9L)
+test_that("every status the page knows is one of eight", {
+  expect_length(BAPP_STATUSES, 8L)
+  expect_false("ingesting" %in% BAPP_STATUSES)
   expect_false(anyDuplicated(BAPP_STATUSES) > 0L)
 })
 
@@ -163,6 +175,15 @@ test_that("the build is offered when nothing blocks it and no build runs", {
   warned <- problems_for("changed")
   expect_true(bapp_build_state(warned)$enabled)
   expect_equal(bapp_build_state(warned)$warnings, 1L)
+})
+
+test_that("the build waits for the values of the metadata, and that is not a problem", {
+  none <- problems_for()
+  waiting <- bapp_build_state(none, values_pending = TRUE)
+  expect_false(waiting$enabled)
+  expect_equal(waiting$blocking, 0L)
+  expect_equal(waiting$warnings, 0L)
+  expect_true(bapp_build_state(none, values_pending = FALSE)$enabled)
 })
 
 test_that("problems are lists with their data set, or none for the output", {
@@ -214,6 +235,148 @@ test_that("the state message carries the recipe as the JSON of recipe.json", {
   )
   # and it is JSON a page can read back to the same recipe
   expect_equal(eng_recipe_read(message$recipe), recipe)
+})
+
+# GB-03: configurable from the file's head, the values come after
+
+test_that("the values of the metadata are pending until ingest is done, whatever the state", {
+  clean <- problems_for()
+  values <- function(...) {
+    bapp_dataset_status("d01", clean, task_table(...))$values
+  }
+  expect_false(values())
+  expect_false(values(task("probe", "running"), task("ingest", "queued")))
+  expect_false(values(task("probe", "done"), task("ingest", "running")))
+  expect_true(values(task("probe", "done"), task("ingest", "done")))
+  expect_true(values(
+    task("probe", "done"),
+    task("ingest", "done"),
+    task("expression", "running")
+  ))
+})
+
+test_that("the state message says which data sets wait for their values, and lists the head", {
+  dir <- withr::local_tempdir()
+  recipe <- bapp_test_recipe(c(PBMC = bapp_test_file(dir, "a.rds")))
+  issues <- eng_issues(recipe, list(d01 = list(source = list(state = "ok"))))
+  head <- list(
+    columns = list(
+      list(name = "cell_type", type = "character"),
+      list(name = "nCount", type = "numeric")
+    ),
+    reductions = list(list(name = "umap", dims = 2L))
+  )
+  working <- task_table(task("probe", "done"), task("ingest", "running"))
+  m <- bapp_state_message(recipe, 1L, issues, working, heads = list(d01 = head))
+  d <- m$datasets[[1L]]
+  expect_equal(d$status, "configurable")
+  expect_equal(d$values, "pending")
+  expect_equal(d$columns, head$columns)
+  expect_equal(d$reductions, head$reductions)
+  written <- task_table(task("probe", "done"), task("ingest", "done"))
+  m <- bapp_state_message(recipe, 1L, issues, written, heads = list(d01 = head))
+  expect_equal(m$datasets[[1L]]$values, "ready")
+  # before the head is read there is nothing to list
+  m <- bapp_state_message(
+    recipe,
+    1L,
+    issues,
+    task_table(task("probe", "running"))
+  )
+  expect_null(m$datasets[[1L]]$columns)
+  expect_equal(m$datasets[[1L]]$values, "pending")
+})
+
+test_that("the build button waits until the values of every data set are written", {
+  dir <- withr::local_tempdir()
+  recipe <- bapp_test_recipe(c(
+    PBMC = bapp_test_file(dir, "a.rds"),
+    Brain = bapp_test_file(dir, "b.rds")
+  ))
+  issues <- eng_issues(
+    recipe,
+    list(
+      d01 = list(source = list(state = "ok")),
+      d02 = list(source = list(state = "ok"))
+    )
+  )
+  written <- function(dataset) {
+    list(
+      task("ingest", "done", dataset = dataset),
+      task("expression", "done", dataset = dataset)
+    )
+  }
+  # d02 is configurable and its values are being written: nothing blocks, and
+  # the button is still off
+  tasks <- do.call(
+    task_table,
+    c(
+      written("d01"),
+      list(task("probe", "done", "d02"), task("ingest", "running", "d02"))
+    )
+  )
+  m <- bapp_state_message(recipe, 1L, issues, tasks)
+  expect_equal(
+    vapply(m$datasets, function(d) d$values, ""),
+    c("ready", "pending")
+  )
+  expect_equal(m$build$blocking, 0L)
+  expect_false(m$build$enabled)
+  # once d02's values are written it is on
+  tasks <- do.call(task_table, c(written("d01"), written("d02")))
+  m <- bapp_state_message(recipe, 1L, issues, tasks)
+  expect_equal(m$build$blocking, 0L)
+  expect_true(m$build$enabled)
+})
+
+test_that("a workspace given tasks and heads (a fixture) tells the page both", {
+  dir <- withr::local_tempdir()
+  recipe <- bapp_test_recipe(c(PBMC = bapp_test_file(dir, "a.rds")))
+  head <- list(
+    columns = list(list(name = "cell_type", type = "character")),
+    reductions = list(list(name = "umap", dims = 2L))
+  )
+  ws <- bapp_workspace(
+    recipe,
+    tasks = function() {
+      task_table(task("probe", "done"), task("ingest", "running"))
+    },
+    heads = list(d01 = head)
+  )
+  state <- bapp_ws_state(ws)
+  expect_equal(state$datasets[[1L]]$columns, head$columns)
+  expect_equal(state$datasets[[1L]]$values, "pending")
+  expect_false(state$build$enabled)
+  expect_equal(state$build$blocking, 0L)
+  # without heads a workspace that runs no queue lists none
+  bare <- bapp_workspace(recipe)
+  expect_null(bapp_ws_state(bare)$datasets[[1L]]$columns)
+})
+
+test_that("the head of a probe result is its columns with their types and its projections", {
+  file <- withr::local_tempfile(fileext = ".json")
+  writeLines(
+    cnx_to_json(list(
+      format = "seurat_rds",
+      n_cells = 3L,
+      meta = list(cell_type = "factor", nCount = "numeric"),
+      embeddings = list(umap = 2L, pca = 30L)
+    )),
+    file
+  )
+  head <- bapp_head_of(file)
+  expect_equal(
+    vapply(head$columns, function(c) c$name, ""),
+    c("cell_type", "nCount")
+  )
+  expect_equal(
+    vapply(head$columns, function(c) c$type, ""),
+    c("factor", "numeric")
+  )
+  expect_equal(
+    vapply(head$reductions, function(r) r$dims, 1L),
+    c(2L, 30L)
+  )
 })
 
 # FP-08: a data set that failed to be read is a blocking problem

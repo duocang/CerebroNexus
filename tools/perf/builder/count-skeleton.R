@@ -30,8 +30,10 @@ files <- list(
     "eng_cache",
     "eng_progress",
     "eng_jobs",
+    "eng_jobs_session",
     "eng_budget",
     "eng_precompute",
+    "eng_expression_stats",
     "eng_publish",
     "eng_build",
     "eng_util"

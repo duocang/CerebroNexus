@@ -9,8 +9,23 @@ import type { ShinyPort } from "./bridge";
 import { uploadFile } from "./bldupload";
 
 /** What a data set shows in the data set bar (spec 6.11). */
-export type DatasetStatus = "queued" | "probing" | "ingesting" | "configurable" | "ready" | "blocked" | "failed" | "changed" | "relink";
-export const DATASET_STATUSES: readonly DatasetStatus[] = ["queued", "probing", "ingesting", "configurable", "ready", "blocked", "failed", "changed", "relink"];
+export type DatasetStatus = "queued" | "probing" | "configurable" | "ready" | "blocked" | "failed" | "changed" | "relink";
+export const DATASET_STATUSES: readonly DatasetStatus[] = ["queued", "probing", "configurable", "ready", "blocked", "failed", "changed", "relink"];
+
+/** A metadata column as the file's head says it: its name and the class R found (`character`, `factor`, `numeric`, ...). */
+export interface BldColumn {
+  name: string;
+  type: string;
+}
+
+/** A projection as the file's head says it: its name and how many dimensions it has. */
+export interface BldReduction {
+  name: string;
+  dims: number;
+}
+
+/** Whether the values of the metadata are written (`ready`) or still being written (`pending`): what needs them (colours, the preview, the defaults) waits for `ready`. */
+export type ValuesState = "pending" | "ready";
 
 export type IssueLevel = "blocking" | "warning";
 
@@ -40,6 +55,12 @@ export interface BldDataset {
   status: DatasetStatus;
   /** Why, for the states that need the user (the first blocking problem, the error). */
   detail: string | null;
+  /** `pending` from when the file's head is read until `ingest` has written the values of the metadata. */
+  values: ValuesState;
+  /** The columns the head lists; `null` until it is read. */
+  columns: BldColumn[] | null;
+  /** The projections the head lists; `null` until it is read. */
+  reductions: BldReduction[] | null;
   /** `null` until the content is read. */
   preview: BldPreview | null;
   /** Why the content was read but the preview could not be made from it; `null` when it could, or when it is not read yet. */
@@ -173,6 +194,15 @@ function parseIssue(x: unknown, i: number): BldIssue {
   };
 }
 
+function parseHeadList<T>(x: unknown, where: string, one: (c: Record<string, unknown>, where: string) => T): T[] | null {
+  if (x === undefined || x === null) return null;
+  if (!isArray(x)) throw new BridgeError(`${where} is not a list`);
+  return x.map((c, i) => {
+    if (!isObject(c)) throw new BridgeError(`${where}[${i}] is not an object`);
+    return one(c, `${where}[${i}]`);
+  });
+}
+
 function parseDataset(x: unknown, i: number): BldDataset {
   const where = `bld_state.datasets[${i}]`;
   if (!isObject(x)) throw new BridgeError(`${where} is not an object`);
@@ -189,11 +219,20 @@ function parseDataset(x: unknown, i: number): BldDataset {
       sections: need(p, "sections", isNumber, `${where}.preview`),
     };
   }
+  // R sends `values` with every data set in every state (`bapp_state_message()`
+  // is the only way out and always writes it), so a message without it comes from
+  // another version of the app or is a bug. It is refused, not read as `ready`:
+  // that would let a page offer what needs the values before they are written.
+  const values = need(x, "values", isText, where);
+  if (values !== "pending" && values !== "ready") throw new BridgeError(`${where}.values is ${values}`);
   return {
     id: need(x, "id", isText, where),
     name: need(x, "name", isText, where),
     status: status as DatasetStatus,
     detail: orNull(x.detail, isText, `${where}.detail`),
+    values,
+    columns: parseHeadList(x.columns, `${where}.columns`, (c, w) => ({ name: need(c, "name", isText, w), type: need(c, "type", isText, w) })),
+    reductions: parseHeadList(x.reductions, `${where}.reductions`, (c, w) => ({ name: need(c, "name", isText, w), dims: need(c, "dims", isNumber, w) })),
     preview,
     preview_error: orNull(x.preview_error, isText, `${where}.preview_error`),
   };

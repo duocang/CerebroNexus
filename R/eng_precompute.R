@@ -51,7 +51,11 @@ eng_precompute <- function(
   plan <- eng_plan(recipe)
   head <- eng_precompute_results(plan, paste0(ids, "/probe"), have)
   recipe <- eng_stage_expression(recipe, head)
+  # `expression` counts the statistics of the default grouping columns, which
+  # the `ingest` result shows: its key is known once `ingest` is done
   plan <- eng_plan(recipe)
+  inputs <- eng_expression_inputs(plan, cache)
+  plan <- eng_plan(recipe, inputs = inputs)
   now <- paste0(ids, "/probe")
   ahead <- character()
   skipped <- data.frame(id = character(), reason = character())
@@ -61,7 +65,12 @@ eng_precompute <- function(
   staged <- list()
   ready <- character()
   for (id in ids) {
-    if (is.null(head[[paste0(id, "/probe")]])) {
+    probed <- !is.null(head[[paste0(id, "/probe")]])
+    # an h5ad or h5mu file is asked for `ingest` with `probe`: the process
+    # goes on to it when `probe` ends (spec 6.9). An `.rds` is not: its format
+    # (Seurat or SingleCellExperiment) is what `probe` finds, and the key of
+    # `ingest` has it
+    if (!probed && !eng_early_ingest(recipe$datasets[[match(id, ids)]]$source)) {
       next
     }
     ingest <- paste0(id, "/ingest")
@@ -69,6 +78,9 @@ eng_precompute <- function(
       now <- c(now, ingest)
     } else {
       ahead <- c(ahead, ingest)
+    }
+    if (!probed) {
+      next
     }
     done <- eng_precompute_results(
       plan,
@@ -99,14 +111,16 @@ eng_precompute <- function(
   }
   # the data sets whose expression is there: their defaults, their statistics,
   # their analyses
-  inputs <- list()
   if (length(ready)) {
     part <- recipe
     part$datasets <- recipe$datasets[match(ready, ids)]
     facts <- eng_stage_facts(part, head, staged)
     part <- eng_stage_resolve(part, facts)
     recipe$datasets[match(ready, ids)] <- part$datasets
-    inputs <- eng_build_inputs(part, staged)
+    more <- eng_build_inputs(part, staged)
+    for (id in names(more)) {
+      inputs[[id]] <- more[[id]]
+    }
     plan <- eng_plan(recipe, inputs = inputs)
     for (id in ready) {
       mine <- names(plan$nodes)[vapply(
@@ -223,4 +237,12 @@ eng_disk_free <- function(dir) {
     4L
   ]])) *
     1024
+}
+
+# Whether `ingest` of this source is asked for before `probe` has ended: the
+# steps share one worker process and the format is known from the file.
+eng_early_ingest <- function(source) {
+  eng_source_shares_process(source) &&
+    !is.null(source$format) &&
+    source$format %in% c("h5ad", "h5mu")
 }

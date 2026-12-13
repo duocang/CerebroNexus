@@ -202,7 +202,7 @@ describe("the page adds data sets by asking R", () => {
 
 describe("stopping the work", () => {
   const sets = [
-    { id: "d01", name: "a", status: "ingesting" as const, detail: null },
+    { id: "d01", name: "a", status: "configurable" as const, detail: null, values: "pending" as const, columns: [], reductions: [] },
     { id: "d02", name: "b", status: "failed" as const, detail: "Reading the file was cancelled" },
   ];
   const jobs = (state: string) => ({ jobs: [{ id: "k", step: "ingest", dataset: "d01", state, cached: false, progress: 0.3, phase: null, error: null }] });

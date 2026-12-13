@@ -254,7 +254,7 @@
 |---|---|---|
 | `recipe.version`、`recipe.json` | 配方版本；当前配方的 JSON（只读副本） | 规格 |
 | `problems[]` | `{code, level: "block"｜"warn", dataset, field, acknowledged}` | 规格 |
-| `datasets[i]` | `{id, name, status, statusHistory[]}`；`status` 取值见规格第 6.11 节末尾的九种 | 规格 |
+| `datasets[i]` | `{id, name, status, statusHistory[]}`；`status` 取值见规格第 6.11 节末尾的八种；另有 `values`（`pending`、`ready`）、`columns`、`reductions` | 规格 |
 | `jobs[]` | `{id, step, dataset, state: "queued"｜"running"｜"done"｜"failed"｜"cancelled", cached: bool, progress}` | 规格 |
 | `buildState` | `{enabled: bool, blocking: n, running: bool}` | 补 |
 | `output` | 输出栏的只读摘要和位置 | 补 |
@@ -267,8 +267,8 @@
 | 编号 | 前置 | 操作 | 可观察结果 | 依据 |
 |---|---|---|---|---|
 | BC-01 | 一个 Seurat 文件，全部默认值，Builder 刚启动 | 添加文件（1 次点击加 1 次系统对话框）；等 `datasets[0].status` = `ready`；点"构建"（第一次加 1 次选目录的对话框）；构建完点"打开 App" | 点击总数 ≤ 3，没有任何确认对话框；`problems` 里没有阻塞项；产物目录里有 `app.R`、`config.json`、`datasets/<名>.cnx/` | 规格 6.11、10.5；闸门 B-1 |
-| BC-02 | 同上，小、中、大三档各一个（`visium-prostate`、`xenium-prime`、`1m`） | 同 BC-01 | 源文件被完整读取的遍数 = 1；**没有**对源文件的整文件哈希（`io.hashCount` = 0）；产物字节不被读回内存（读回字节数 = 0，只读清单）；缓存与输出同卷时产物字节只写 1 遍 | 规格 10.5；闸门 B-2 |
-| BC-03 | 大 h5ad（`1m`） | 添加文件 | `datasets[0].statusHistory` 依次经过 排队→读取文件头→读入内容→可配置→就绪（可以跳过排队）；从选好文件到 `status` = `可配置`（后台还在写表达矩阵）的时间 ≤ 只读元数据所需时间的 1.5 倍（实测，规格 10.5）；此时配置控件可用，不必等表达矩阵写完 | 规格 6.11、10.5；闸门 B-3 |
+| BC-02 | 同上，小、中、大三档各一个（`visium-prostate`、`xenium-prime`、`1m`） | 同 BC-01 | 源文件被完整读取的遍数 = 1（Seurat/SCE 源：读源字节约 1.1 倍源，含载入包，三步在同一个工作进程里）；**没有**对源文件的整文件哈希（`io.hashCount` = 0）；产物字节不被读回内存（校验只读清单；写表达块时对刚写出的文件算 MD5 是例外，读回约 1.0 倍产物，在页缓存里，见规格 4.13）；缓存与输出同卷时产物字节只写 1 遍 | 规格 10.5；闸门 B-2 |
+| BC-03 | 大 h5ad（`1m`） | 添加文件 | `datasets[0].statusHistory` 依次经过 排队→读取文件头→可配置→就绪（可以跳过排队）；`status` = `可配置` 从 `probe` 做完起（此时 `values` = `pending`，`columns` 和 `reductions` 已有；`ingest` 做完后 `values` = `ready`），从选好文件到这一刻的时间在规格 10.5 的新预算内（实测）；此时不依赖值的控件可用（名字、列清单、输出），依赖值的（分组与颜色、预览、默认值）在 `values` = `ready` 时才出现，不必等表达矩阵写完；`values` = `pending` 期间 `buildState.enabled` 为假、`blocking` 不变（构建键禁用，状态条不报"有项目需要处理"），`values` 变 `ready` 后不用刷新页面就可点（`tests/e2e/builder/workspace.e2e.mjs` 用夹具 `values.R` 控制，不靠时机） | 规格 6.11、10.5；闸门 B-3 |
 | BC-04 | 同时添加 3 个不同大小的文件 | 一次选多个 | 三个数据集并行读入，受工作进程数和内存预算限制；排队只出现在 `jobs[]` 里（服务端），界面没有额外的排队控件；一个读入失败不影响另外两个（失败的数据集 `status` = 出错，`problems` 有对应编号，如 BI-S01 至 BI-S05） | 规格 6.9、6.11 |
 | BC-05 | 读入完成的数据集 | 看默认值 | 默认值与 S-19 的"默认值核对表"一致（每个样本数据集一份参考）；物种自动识别；识别不出时 `problems` 里是 BI-C07（提醒），**不是**阻塞，除非勾选了依赖物种的分析（那时是 BI-C06 阻塞） | 规格 6.11；BI-C06、BI-C07 |
 | BC-06 | 默认值已填好，`problems` 里有一条提醒 | 任意编辑一个字段（改名、改颜色、勾选分析）；再点"知道了"确认提醒；再编辑别的字段；再改变提醒所依据的事实 | 每次编辑后 `problems` 在下一次状态更新里重算，没有"检查"动作；"知道了"后 `recipe.json.datasets[i].acknowledged` 含该编号（及依据的事实），该提醒的 `acknowledged` 为真；编辑别的字段不让它再出现；依据的事实变了它才重新出现；`buildState.enabled` 当且仅当 `blocking` = 0 | 规格 6.5、6.11 |
@@ -284,6 +284,7 @@
 | BC-16 | 公开演示模式 | 尝试上传文件、浏览服务器路径、读示例数据以外的文件 | 上传被拒；服务器路径浏览被拒；只能读示例数据；同时使用人数超限时拒绝；限制清单逐条见 `builder-trust.md` 的 D1 至 D11 | 规格 6.13 |
 | BC-17 | 本地模式，页面没有访问令牌 | 直接访问 Builder 的网址 | 被拒绝；带令牌可以访问；启动器默认只绑 127.0.0.1，绑其他地址有警告 | 规格 6.13 |
 | BC-18 | 构建完成 | 点"打开 App"、"打开所在目录"、"复制路径"、"复制报告" | 打开的 App 能启动并显示该数据集（`dataset.fingerprint` = 产物指纹）；复制出的报告字段齐全且**不含**本机绝对路径（E-25） | 规格 6.11、6.7 |
+| BC-19 | R 发来的状态消息里某个数据集没有 `values`（别的版本或 bug；同一版本里 R 对每个数据集、每个状态都带） | 页面收到这条消息 | 这条状态不被采用（页面保留上一个状态，没有状态时仍是"Waiting for R"）；页面显示这条错误（`[data-field="fault"]`，`role="alert"`，文字含 `bld_state.datasets[i].values is missing or of the wrong kind`），探针的 `errors` 里有它；不把缺的 `values` 当作 `ready` | 规格 6.12.1；`srcts/test/builder-bridge.test.ts`、`srcts/test/builder.test.tsx` |
 
 ---
 

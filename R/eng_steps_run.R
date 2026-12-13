@@ -96,6 +96,9 @@ eng_run_step <- function(plan, node, dir, results, notify, cache) {
     recipe = plan$recipe,
     dir = tmp,
     deps = deps,
+    input = if (isTRUE(node$step$input) && !is.null(node$dataset)) {
+      plan$inputs[[node$dataset]][[node$name]]
+    },
     progress = hooks$progress,
     check = hooks$check
   )
