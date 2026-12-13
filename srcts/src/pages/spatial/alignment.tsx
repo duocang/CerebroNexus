@@ -2,12 +2,24 @@
 // each section shows, and how the user moved the one of the section they last
 // pointed at, on top of the author's placement. None of it is written back.
 import type { VNode } from "preact";
+import type { ReadonlySignal, Signal } from "@preact/signals";
 import { Section, Select, Slider } from "@cnx/ui";
-import type { SpatialSession } from "./session";
+import type { SectionData } from "./data";
+import type { SectionImages } from "./images";
 
 const NONE = "__none__";
 
-export function Alignment({ session }: { session: SpatialSession }): VNode | null {
+/** What the picture settings use of a page's session; the Linked views page has the same. */
+export interface AlignmentSession {
+  readonly chosen: ReadonlySignal<string[]>;
+  readonly sections: readonly { id: string; name: string; images: readonly { id: string; label: string }[] }[];
+  readonly images: SectionImages;
+  readonly focus: Signal<string | null>;
+  focusId(): string;
+  section(id: string): SectionData | undefined;
+}
+
+export function Alignment({ session }: { session: AlignmentSession }): VNode | null {
   const ids = session.chosen.value;
   const withImages = ids.map((id) => session.sections.find((s) => s.id === id)).filter((s) => s !== undefined && s.images.length > 0);
   if (withImages.length === 0) return null;
