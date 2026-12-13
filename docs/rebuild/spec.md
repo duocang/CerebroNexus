@@ -415,7 +415,7 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 | `point_size` | 默认点大小（数据坐标下的直径）。没有给时由写入器算：最多取 2,000 个均匀分布的点，找各自最近邻的距离，取中位数的 0.8 倍 |
 | `images` | 图片数组，见下 |
 | `boundaries`、`molecules` | 资源或 `null` |
-| `presets` | 作者预设，没有则为 `null`；键固定顺序，没给的键不写：`rotation_degrees`（数，度）、`flip_x`、`flip_y`（逻辑）、`point_size`、`point_opacity`、`rois`（B-13a 定稿，待所有者确认，`open-questions.md` Q-013）。前三项是这个 section 打开时视图的初始朝向，**点和图一起转**：先翻转再旋转，`rotation_degrees` 为正时在屏幕上逆时针，绕面板中心（单个 section 的面板中心是 section 外框的中心，ROI 的面板中心是该 ROI 的细胞外框的中心）。`point_size`（1–20）、`point_opacity`（0.1–1）的单位和范围同 `defaults.point_size`、`defaults.point_opacity`（没选"自动大小"时的像素直径，不是数据坐标）；给了就先于 `defaults` 和页面默认：该 section 打开时控件显示的值等于它，用户改了仍覆盖，"重置"回到它（SPT-019）。`rois` 是 `{<ROI 列的取值>: {rotation_degrees, point_size, point_opacity}}`（键按字节序；各项含义同上，旋转绕该 ROI 的面板中心），只在清单顶层 `spatial.roi_column` 不为 `null` 时有；某个 ROI 没写的项取 section 的，section 也没写的取 `defaults` |
+| `presets` | 作者预设，没有则为 `null`；键固定顺序，没给的键不写：`rotation_degrees`（数，度）、`flip_x`、`flip_y`（逻辑）、`point_size`、`point_opacity`、`rois`（B-13a 定稿，待所有者确认，`open-questions.md` Q-014）。前三项是这个 section 打开时视图的初始朝向，**点和图一起转**：先翻转再旋转，`rotation_degrees` 为正时在屏幕上逆时针，绕面板中心（单个 section 的面板中心是 section 外框的中心，ROI 的面板中心是该 ROI 的细胞外框的中心）。`point_size`（1–20）、`point_opacity`（0.1–1）的单位和范围同 `defaults.point_size`、`defaults.point_opacity`（没选"自动大小"时的像素直径，不是数据坐标）；给了就先于 `defaults` 和页面默认：该 section 打开时控件显示的值等于它，用户改了仍覆盖，"重置"回到它（SPT-019）。`rois` 是 `{<ROI 列的取值>: {rotation_degrees, point_size, point_opacity}}`（键按字节序；各项含义同上，旋转绕该 ROI 的面板中心），只在清单顶层 `spatial.roi_column` 不为 `null` 时有；某个 ROI 没写的项取 section 的，section 也没写的取 `defaults` |
 
 清单顶层 `spatial` 是 `{sections, sample_column, roi_column}`：后两个是声明哪一列元数据是 Sample、哪一列是 ROI（分类列，可为 `null`），由 `w$set_spatial()` 设；没有 section 时 `spatial` 为 `null`。
 
@@ -469,9 +469,9 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 - **远程图像**：清单只存 `url`，所以数据集不再自包含，也不能做单文件（`.cnx.tar`）里的离线分发；TIFF 文件夹不能是远程的。主机名必须在 App 的 `remote_image_hosts` 里（第 6.13 节）。数据集指纹只含网址文本，不含远程文件的内容。
 - **`rgb` 与 `tiled` 可以在同一个 section 里并存**；同一个 section 里图片的 `label` 仍不能重复。网格里先看到的小图（P-C9）：`rgb` 取最小层，`tiled` 取最粗层，不另存缩略图。
 
-#### 4.8.2 图片的摆放与对齐（B-13a 定稿，待所有者确认，`open-questions.md` Q-013）
+#### 4.8.2 图片的摆放与对齐（B-13a 定稿，待所有者确认，`open-questions.md` Q-014）
 
-写入 `affine` 的数分两步算。装配（`R/eng_spatial_place.R`，B-13b）和浏览器（`srcts/src/derive/placement.ts`，B-13b）用**同一个公式**，Viewer 的 `imageMatrix` 是第二步的同一份实现；R 与 TS 对同一输入相差不超过 1e-9。下面的坐标都是**已存的 section 坐标**（x 向右、y 向下，第 4.8 节），所以 y 向上的源（FOV、Xenium）已经取过反，公式里没有"y 取反"。
+写入 `affine` 的数分两步算。装配（`R/eng_spatial_place.R`，B-13b）和浏览器（`srcts/src/derive/placement.ts`，B-13b）用**同一个公式**；Viewer 已有的 `imageMatrix`（`srcts/src/pages/spatial/data.ts`，参数 `ImageAlign`）是第二步的同一份实现，**内部公式不改**，配方值经下面的"符号换算"传给它；R 与 TS 对同一输入相差不超过 1e-9。下面的坐标都是**已存的 section 坐标**（x 向右、y 向下，第 4.8 节），所以 y 向上的源（FOV、Xenium）已经取过反，公式里没有"y 取反"。
 
 **第一步：初始放置 `affine0`**，由配方的 `range` 定（没给时是 `fit`）。`w`、`h` 是**原文件**的像素宽高，`[x0, x1] × [y0, y1]` 是该 section 全部点的外框（`bounds`，未减半、未旋转），`W = x1 - x0`，`H = y1 - y0`：
 
@@ -488,27 +488,40 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 **第二步：`align`**（配方 `spatial.images[].align`，全部键可省；没给的键取下表的默认值，所以空对象、没有 `align` 都等于不动）。作用于图片的中点 `m = affine0 · (w0/2, h0/2)`：
 
 ```
-x' = R · S · (x - m) + m + (dx, dy)        x 是 affine0 作用后的 section 坐标
+x' = R · S · (x - m) + m + (dx, -dy)       x 是 affine0 作用后的 section 坐标
 S  = diag(scale_x · (flip_x ? -1 : 1), scale_y · (flip_y ? -1 : 1))     在 section 的 x、y 方向上，不是图片自己的方向
-R  = [[cos t, -sin t], [sin t, cos t]],  t = rotation · π / 180
+R  = [[cos t, -sin t], [sin t, cos t]],  t = -rotation · π / 180        section 坐标 y 向下，所以配方的"逆时针为正"要取负号
 ```
 
 | 键 | 单位和取值 | 默认 | 说明 |
 |---|---|---|---|
-| `dx`、`dy` | section 坐标单位，**任意实数，不取整**（旧 Builder 取整只是它的滑块步长） | 0 | `dx` 向右、`dy` 向下为正 |
+| `dx`、`dy` | section 坐标单位，**任意实数，不取整**（旧 Builder 取整只是它的滑块步长） | 0 | **`dx` 向右、`dy` 向上为正**（屏幕上看到的方向，与旧 Builder 同向）；section 坐标 y 向下，所以公式里的位移是 `(dx, -dy)` |
 | `scale_x`、`scale_y` | > 0 的倍数，无上限 | 1 | 绕中点；旧 Builder 只有一个 `scale`，两个相同即旧行为 |
-| `rotation` | 度，任意实数（Builder 界面限 -180 至 180） | 0 | **正值在屏幕上顺时针**（y 向下的坐标里 `R` 的方向）；绕中点 `m` |
+| `rotation` | 度，任意实数（Builder 界面限 -180 至 180） | 0 | **正值在屏幕上逆时针**（与旧 Builder 同向，也与 `transform.rotation_degrees`、`presets.rotation_degrees` 同向）；绕中点 `m` |
 | `flip_x`、`flip_y` | 逻辑 | 假 | 沿 section 的 x（左右）或 y（上下）方向翻转，绕中点 |
 | `opacity` | 0 至 1 | 1 | 不进 `affine`，写成清单图片的 `opacity`（第 4.8 节） |
 
-顺序固定：**先缩放和翻转，再旋转，最后平移**（缩放和翻转在 `S` 里同时做，二者可交换）。写进清单的 `affine` 就是整个变换，Viewer 不再有"作者对齐"和"用户对齐"两层：用户在页面里的对齐（`ImageAlign`）是同一个公式叠在清单 `affine` 上，绕**当时的**中点。六个数的展开（`ra = cos t·sx`，`rb = sin t·sx`，`rc = -sin t·sy`，`rd = cos t·sy`，`sx`、`sy` 含翻转的符号，`[a, b, c, d, e, f] = affine0`，`m = (mx, my)`）：
+顺序固定：**先缩放和翻转，再旋转，最后平移**（缩放和翻转在 `S` 里同时做，二者可交换）。写进清单的 `affine` 就是整个变换，Viewer 不再有"作者对齐"和"用户对齐"两层：用户在页面里的对齐（`ImageAlign`）是同一个公式叠在清单 `affine` 上，绕**当时的**中点。六个数的展开（`ra = cos t·sx`，`rb = sin t·sx`，`rc = -sin t·sy`，`rd = cos t·sy`，`sx`、`sy` 含翻转的符号，`[a, b, c, d, e, f] = affine0`，`m = (mx, my)`，`t = -rotation·π/180`）：
 
 ```
 a' = ra·a + rc·b          b' = rb·a + rd·b
 c' = ra·c + rc·d          d' = rb·c + rd·d
 e' = ra·(e - mx) + rc·(f - my) + mx + dx
-f' = rb·(e - mx) + rd·(f - my) + my + dy
+f' = rb·(e - mx) + rd·(f - my) + my - dy
 ```
+
+**符号换算：配方值到 Viewer 的 `imageMatrix`**（Viewer 的 `ImageAlign` 在 y 向下的坐标里，`rotation` 为正顺时针、`dy` 为正向下；它的公式原样保留，调用处换符号）：
+
+| 配方 `align` | `ImageAlign`（传给 `imageMatrix`） |
+|---|---|
+| `dx` | `dx`（不变） |
+| `dy` | `dy = -dy` |
+| `rotation` | `rotation = -rotation` |
+| `scale_x`、`scale_y` | `sx`、`sy`（不变） |
+| `flip_x`、`flip_y` | `flipX`、`flipY`（不变） |
+| `opacity` | `opacity`（不变） |
+
+换算只在一个函数里做（B-13b 的 `srcts/src/derive/placement.ts`，反向的 `ImageAlign` 到配方也在那里）；Viewer 页面里用户自己的对齐面板仍是 `ImageAlign` 的符号，不经过配方。
 
 **数值例子**（`pixels`、`fit`、`cell_box`、`units` 的 `affine0` 与对齐后）：图片 400 × 200 像素，点的外框 `[0, 1000] × [0, 600]`（`W = 1000`，`H = 600`）：
 
@@ -518,14 +531,15 @@ f' = rb·(e - mx) + rd·(f - my) + my + dy
 | `range = units`，`per_pixel = 0.5` | `[0.5, 0, 0, 0.5, 0, 0]` |
 | `range = cell_box` | `[2.5, 0, 0, 3, 0, 0]` |
 | `range = fit`：`s = min(2.5, 3) = 2.5` | `[2.5, 0, 0, 2.5, 0, 50]`；`m = (500, 300)` |
-| `fit` 加 `align = {rotation: 90, dx: 10, dy: -5}` | `[0, 2.5, -2.5, 0, 760, -205]`：图片中心像素 (200, 100) 落在 (510, 295) = `m + (dx, dy)`；像素 (0, 0) 落在 (760, -205) |
+| `fit` 加 `align = {rotation: 90, dx: 10, dy: 5}`（逆时针 90 度，右移 10，上移 5） | `[0, -2.5, 2.5, 0, 260, 795]`：图片中心像素 (200, 100) 落在 (510, 295) = `m + (dx, -dy)`；像素 (0, 0) 落在 (260, 795)：它在 `affine0` 下是 (0, 50)，相对 `m` 为 (-500, -250)，逆时针 90 度到 (-250, 500)，加 `m` 与位移 |
 | `fit` 加 `align = {flip_x: true}` | `[-2.5, 0, 0, 2.5, 1000, 50]`：左边缘到右边 |
 | `fit` 加 `align = {scale_x: 2}` | `[5, 0, 0, 2.5, -500, 50]`：宽度变为 2000，仍以 500 为中心 |
-| `fit` 加 `align = {rotation: 30}` | `[2.165064, 1.25, -1.25, 2.165064, 191.987298, -166.506351]`（六位小数） |
+| `fit` 加 `align = {rotation: 30}`（逆时针 30 度） | `[2.165064, -1.25, 1.25, 2.165064, -58.012702, 333.493649]`（六位小数）；`rotation: -30`（顺时针）是 `[2.165064, 1.25, -1.25, 2.165064, 191.987298, -166.506351]` |
+| `fit` 加 `align = {dy: 5}` | `[2.5, 0, 0, 2.5, 0, 45]`：上移 5，所以 `f` 减 5 |
 
 **由公式得出的目标值**（B-13j 的按钮，B-13b 的函数要有）：
 - **适配**（Fit）：`range = {mode: "fit"}`，`align` 里的 `dx`、`dy`、`scale_x`、`scale_y` 删掉（旋转和翻转保留）。
-- **Center image**：只改 `dx`、`dy`，使中点落在外框中心：`dx = (x0+x1)/2 - mx`，`dy = (y0+y1)/2 - my`（`m` 用 `affine0` 算，缩放、旋转、翻转不动中点；上例 `cell_box` 下 `m = (500, 300)`，`dx = dy = 0`）。
+- **Center image**：只改 `dx`、`dy`，使中点落在外框中心：`dx = (x0+x1)/2 - mx`，`dy = my - (y0+y1)/2`（`dy` 向上为正）（`m` 用 `affine0` 算，缩放、旋转、翻转不动中点；上例 `cell_box` 下 `m = (500, 300)`，`dx = dy = 0`）。
 - **Reset**：删掉整个 `align`。
 - **细胞是否在图外**（BI-P11）：点 `(x, y)` 用 `affine` 的逆映到图片像素 `(u, v)`，`0 <= u <= w0` 且 `0 <= v <= h0` 为在图内。`affine` 的行列式 `a'·d' - b'·c'` 等于 `affine0` 的行列式乘 `scale_x·scale_y`（翻转只改符号，旋转不变），缩放被 schema 限为 > 0，所以只要 `affine0` 可逆，对齐后也可逆。
 - **与 Viewer 一致**：浏览器里的草稿（B-13h）把 `align` 交给 Viewer 的 `SectionImages`，用 `affine0`（预览数据集里的 `affine`，只含 `range`）；装配把同一个 `align` 烧进清单的 `affine`。两边的 `m` 都来自 `affine0` 和第 0 层的宽高，所以结果相同。
@@ -946,7 +960,7 @@ cnxAssemble(path, fragments,
 
 | 路径（`d.` = `datasets[i]`） | 定法 |
 |---|---|
-| `d.meta.palette`、`d.meta.colors`、`d.meta.rename`、`d.meta.keep` | 调色板名；level 颜色覆盖 `{列: {level: 颜色}}`；列改名 `{旧名: 新名}`；`keep` 为强制保留的列（旧的"保留元数据列"开关实际不起作用，不再提供，只保留 `exclude`；`keep` 仅在 S-19 确认有意义时再加） |
+| `d.meta.palette`、`d.meta.colors`、`d.meta.level_order`、`d.meta.rename`、`d.meta.keep` | 调色板名；level 颜色覆盖 `{列: {level: 颜色}}`；level 的顺序 `{列: [level…]}`（B-11，见 6.6 表）；列改名 `{旧名: 新名}`；`keep` 为强制保留的列（旧的"保留元数据列"开关实际不起作用，不再提供，只保留 `exclude`；`keep` 仅在 S-19 确认有意义时再加） |
 | `d.meta.roles` | 固定键：`nUMI`、`nGene`、`sample`（各一个列名）、`cell_cycle`（列名的数组，可有多列）。其余角色不设；线粒体、核糖体比例由 `analyses.percent_mt_ribo` 生成的列承担 |
 | `d.projections.{exclude, default, linked}` | `default` 同时是"初始显示"（不另设 `initial`）；`linked` 是 Linked views 首次打开时同时显示的投影（名字的数组，非空） |
 | `d.trajectories.{exclude, default}` | 轨迹单独一组，不并入 `projections`；轨迹用 `"<方法>/<名字>"` 表示（与 `cnxAssemble()` 一致） |
@@ -955,13 +969,13 @@ cnxAssemble(path, fragments,
 | `d.analyses.{percent_mt_ribo, most_expressed, pathways}` | 布尔 |
 | `d.expression.nomenclature` | 基因按名字还是编号 |
 | `d.spatial.split_by`、`d.spatial.reductions` | `split_by` 是 `colData` 的一列，用来把细胞分到 section（SCE 源，`ingest` 的键里有它）；`reductions` 是把哪些降维当作空间坐标的名字数组（SCE 源，同样在 `ingest` 的键里；不给时只认 SpatialExperiment 的 `spatialCoords` 和名为 `spatial` 的降维） |
-| `d.spatial.sections` | 要带入的 section 的**名字**（`ingest` 写出的 section 名）子集，不是排除列表（`features/builder-input.md` BI-P01 原写"排除列表"，以装配为准，已改）。不给等于全部有效 section；输出里 section 的顺序是源里的顺序，数组里的顺序没有意义（B-13d 在算键之前排序）；整体不要空间内容用 `content.exclude` 的 `spatial`。**不提供** section 改名和排序（基线没有，Q-013 第 5 条）；以下所有按 section 记的键（`images[].section`、`transform`、`point`、`roi`）都用同一个名字寻址 |
+| `d.spatial.sections` | 要带入的 section 的**名字**（`ingest` 写出的 section 名）子集，不是排除列表（`features/builder-input.md` BI-P01 原写"排除列表"，以装配为准，已改）。不给等于全部有效 section；输出里 section 的顺序是源里的顺序，数组里的顺序没有意义（B-13d 在算键之前排序）；整体不要空间内容用 `content.exclude` 的 `spatial`。**不提供** section 改名和排序（基线没有，Q-014 第 5 条）；以下所有按 section 记的键（`images[].section`、`transform`、`point`、`roi`）都用同一个名字寻址 |
 | `d.spatial.sample_column`、`d.spatial.roi_column` | 元数据的列名（必须是保留的分类列），装配时写进清单顶层 `spatial.sample_column`、`spatial.roi_column`，Viewer 的 Sample、ROI 选择只认这两个声明。**默认**（6.5.2）：`sample_column` 取 `sample`、`sample_id`、`orig.ident`，`roi_column` 取 `sample_roi`、`roi`、`roi_id`、`region_of_interest`（都不分大小写，按这个顺序取第一个存在的、没被 `meta.exclude` 排除的分类列，与旧 Viewer 的猜法相同；一个也没有就不声明）。写了就按写的；写的列不存在、被排除或不是分类列是阻塞问题（B-13f 登记，编号由它定）。只影响 `assemble` 和 `package` |
-| `d.spatial.images` | `[{section, label, file, range, align, region}]`。`section` 是 section 名，`label` 是图片名（同一 section 内不为空、不重名，BI-P12）。**`file` 是对象（`{path, identity}`，PNG、JPEG；TIFF 类由 VIV 组）**：这是配方里加的图，装配把它放到该 section 后面（`label` 不能与源自带的图重名）。**`file` 是 `null` 或不写**：指该 section 里源自带、名叫 `label` 的图（Visium 的图等），只能改它的 `align`（以及 VIV 的键），没有"隐藏源图片"的键（旧 Builder 的"Remove image"也只对上传的图有效，Q-013 第 6 条）；这类条目写了 `range` 没有意义，是 BI-P14 的编辑时拒绝。一张图用到所有 section（BI-P05）= Builder 展开成每个 section 一条，`file` 相同、`range` 和 `align` 各自记，配方不加共享键（59 个 section 时有 59 条）。VIV-06 再加 `url`、`link`、`channels`、`registration`，`region` 已在这里（见下），VIV-06 沿用，不再另加；内部键由 VIV-06 定，写进 schema 时同步本表 |
+| `d.spatial.images` | `[{section, label, file, range, align, region}]`。`section` 是 section 名，`label` 是图片名（同一 section 内不为空、不重名，BI-P12）。**`file` 是对象（`{path, identity}`，PNG、JPEG；TIFF 类由 VIV 组）**：这是配方里加的图，装配把它放到该 section 后面（`label` 不能与源自带的图重名）。**`file` 是 `null` 或不写**：指该 section 里源自带、名叫 `label` 的图（Visium 的图等），只能改它的 `align`（以及 VIV 的键），没有"隐藏源图片"的键（旧 Builder 的"Remove image"也只对上传的图有效，Q-014 第 6 条）；这类条目写了 `range` 没有意义，是 BI-P14 的编辑时拒绝。一张图用到所有 section（BI-P05）= Builder 展开成每个 section 一条，`file` 相同、`range` 和 `align` 各自记，配方不加共享键（59 个 section 时有 59 条）。VIV-06 再加 `url`、`link`、`channels`、`registration`，`region` 已在这里（见下），VIV-06 沿用，不再另加；内部键由 VIV-06 定，写进 schema 时同步本表 |
 | `d.spatial.images[].range` | `{mode: "pixels"｜"units"｜"cell_box"｜"fit", per_pixel}`，`per_pixel` 只在 `units` 时有且必须有，> 0。不写等于 `{mode: "fit"}`（B-13a，旧 Builder 的默认：等比适配并居中；`cell_box` 两个方向各自铺满，会拉伸，是最后手段）。公式见 4.8.2。成像数据（Xenium）的图靠 `align`，不靠 `range` |
-| `d.spatial.images[].align` | `{dx, dy, scale_x, scale_y, rotation, flip_x, flip_y, opacity}`，全部可省，只写和默认不同的（"Reset"即删掉整个对象）。单位、默认值、顺序、公式、数值例子见 4.8.2：`dx`、`dy` 是 section 坐标单位的实数，**不取整**；`scale_x`、`scale_y` > 0，默认 1；`rotation` 度，正值在屏幕上顺时针，绕图片中点；`opacity` 0 至 1，默认 1（旧 Builder 默认 0.8，不保留，Q-013 第 1 条）。点的大小和不透明度**不在这里**（旧记录里两者放在一起，新配方分开记，见 `point`） |
+| `d.spatial.images[].align` | `{dx, dy, scale_x, scale_y, rotation, flip_x, flip_y, opacity}`，全部可省，只写和默认不同的（"Reset"即删掉整个对象）。单位、默认值、顺序、公式、数值例子见 4.8.2：`dx`、`dy` 是 section 坐标单位的实数，**不取整**；`scale_x`、`scale_y` > 0，默认 1；`rotation` 度，正值在屏幕上逆时针（与 `transform.rotation_degrees` 同向、与旧 Builder 同向），`dy` 正值向上，绕图片中点；`opacity` 0 至 1，默认 1（旧 Builder 默认 0.8，不保留，Q-014 第 1 条）。点的大小和不透明度**不在这里**（旧记录里两者放在一起，新配方分开记，见 `point`） |
 | `d.spatial.images[].region` | 这张图只属于该 section 的哪个 ROI：`spatial.roi_column` 的一个取值（字符串）。不写是整个 section 的图。`rgb` 图装配时由它算出清单图片的 `roi` 外框（4.8）；`tiled` 图原样写进 `region`（4.8.1）。要有 `roi_column`，否则是阻塞问题 |
-| `d.spatial.transform` | `{<section 名>: {rotation_degrees, flip_x, flip_y}}`，全部可省：这个 section 打开时视图的初始朝向，写进清单 `presets` 的同名三项（4.8）：**点和图一起转**，不改坐标，不改图和点的相对位置。旧 Builder 的"只转点、图不动"和点的 `scale` 不再有单独的键（Q-013 第 2、3 条）；要把图和点的相对位置转一个角度，用 `images[].align` |
+| `d.spatial.transform` | `{<section 名>: {rotation_degrees, flip_x, flip_y}}`，全部可省：这个 section 打开时视图的初始朝向，写进清单 `presets` 的同名三项（4.8）：**点和图一起转**，不改坐标，不改图和点的相对位置。旧 Builder 的"只转点、图不动"和点的 `scale` 不再有单独的键（Q-014 第 2、3 条）；要把图和点的相对位置转一个角度，用 `images[].align` |
 | `d.spatial.point` | `{<section 名>: {point_size, point_opacity}}`，`point_size` 1 至 20、`point_opacity` 0.1 至 1，都可省，没写就没有预设（Viewer 用 `defaults`）。写进清单 `presets` 的同名两项（4.8）。单位同 `appearance.point_size`、`appearance.point_opacity` |
 | `d.spatial.roi` | `{<section 名>: {<ROI 列的取值>: {rotation_degrees, point_size, point_opacity}}}`，全部可省，范围同上。写进清单 `presets.rois`（4.8）。旧版把 ROI 当作"一个区域矩形"的想法（旧 schema 的 `rect`）取消：基线的 ROI 是 ROI 列的**取值**，设置按 section 再按取值存。需要 `roi_column` |
 | `d.attachments.{tables, images, immune, hla}` | `tables`：`[{file, sheet, name}]`；`images`：`[{file, name}]`；`immune`、`hla`：`[{file}]`（用户另外提供的免疫组库文件、HLA 分型表）。`file` 都是 `{path, identity}`，身份与源相同 |
@@ -1143,6 +1157,7 @@ cnxAssemble(path, fragments,
 | `meta.roles.cell_cycle` | `groups$cell_cycle`：清单里只有一列，取所选里第一个是分组列的，有多列时在 `left_out` 记一条 |
 | `meta.roles.sample` | `sample_column` |
 | `meta.roles.nUMI`、`nGene` | `defaults.metrics.nUMI`、`nGene`；`percent_mt`、`percent_ribo` 两列存在时是 `mito`、`ribo` |
+| `meta.level_order` | `levels`（B-11）：`{列: [level…]}`，列名是改名前的；列表必须是该列除缺失值那一个以外的**全部** level 的一个排列，缺失值 level（`N/A`）固定排最后；`cnxAssemble(levels=)` 把每个 level 映射到它自己，重写这一列的编码和它的分组统计，所以只读这一列的编码和统计两个数组；颜色跟 level 名走，改顺序不会换色；只改 `assemble` 和 `package` 的键（分析步骤的键只看 `meta.main_group`、`meta.groups`）。列不在文件里、不是分类列、levels 超过 256 个（清单里没有名字）、列表缺 level 或有多出来的 level：阻塞 `BI-M15`（列被排除时不查）；步骤里再查一次，不符以 `eng_bad_recipe` 失败 |
 | `meta.palette`、`meta.colors` | `colors`：`dataset` 不动（保留文件自带的颜色）；其他色板给每个分组列的每个 level（`N/A` 除外）按顺序配色，再用 `meta.colors`（`{列: {level: 颜色}}`，列名是改名前的）覆盖。色板见下 |
 | `projections.exclude`、`default` | `select$projections`、`defaults.projection`（默认投影被排除时失败） |
 | `trajectories.exclude`、`content.exclude` 的 `trajectory` | `select$trajectories`；`trajectories.default` 清单里没有位置，在 `left_out` 记一条 |
@@ -1485,7 +1500,7 @@ Project 是一个目录：
   - `bld_edit`：`{"rid": n, "path": ["datasets", "d01", "name"], "value": "PBMC"}`。`path` 的规则同 `eng_recipe_edit()`（数据集用 `id` 寻址，数组整体替换），`value: null` 删除该键；没有 `value` 键是错。`rid` 是浏览器给这条消息的编号，只用来认出答复，不是新旧判断。
   - `bld_action`：`{"rid": n, "action": "<名字>", …}`。动作登记在工作区的 `actions` 里；没有的名字被拒绝。已有：`sync`（页面刚打开或重连，要一份当前状态）、`recheck_sources`（重新看源文件）、`add_sources`（`{paths: [...]}`，页面上键入的路径，受读取范围限制，见 6.13）、`pick`（`{kind}`，`kind` 为 `dataset_files` 或 `dataset_folder`，打开系统对话框；一次只开一个，选完后同 `add_sources`，但不受读取范围限制，因为路径来自对话框）、`focus`（`{dataset}`，用户正在看的数据集先读；不改变任何东西，不发状态）、`cancel`（可选 `{dataset}`，不给就是全部）、`retry`（可选 `{dataset}`，重新请求失败或被取消的步骤）。浏览器自己选的文件不走动作：走 `bld_state.upload` 给的地址（见下）。构建、取消等后续动作登记在同一处。
 - **服务器→浏览器**：
-  - `bld_state`：`{version, recipe, issues, datasets, build, upload?, reply?}`。`version` 是配方被改动的次数（没有改变的修改不算）；`recipe` 是 `recipe.json` 那份 JSON 文本；`issues` 是问题列表，每项 `{code, level, dataset, field, message, fact, acknowledged}`（`level` 为 `blocking` 或 `warning`，输出级的问题 `dataset` 为 `null`）；`datasets` 是 `[{id, name, status, detail, values, columns, reductions, ...}]`，`status` 取八种之一：`queued`、`probing`、`configurable`、`ready`、`blocked`、`failed`、`changed`、`relink`；`values` 是 `pending` 或 `ready`（`ingest` 是否已写完元数据的值，见 6.11），**R 对每个数据集、每个状态都带 `values`**（`bapp_state_message()` 是唯一出口），所以缺 `values`、或不是这两个值，只可能来自别的版本或是 bug：前端不兜底（不当作 `ready`），`parseState` 抛 `BridgeError`（`bld_state.datasets[i].values is missing or of the wrong kind`），这条状态不被采用，页面保留上一个状态，并在状态条（还没有状态时在"Waiting for R"下面）显示这条错误（`data-field="fault"`，`role="alert"`）；`columns`、`reductions` 在 `probe` 做完前为空（`null`）；`assays`（`[{name, layers, default_layer}]`，取自 `probe.json` 的 `layers`，`layers` 是能覆盖全部细胞的逻辑层、`data`、`counts`、`scale.data` 在前，`default_layer` 是配方没写时 `expression` 步骤取的层）同样在 `probe` 做完前为 `null`；`detected`（`{organism: "hg"|"mm"|null, nomenclature: "name"|"id"}`，由表达矩阵的基因名按 6.5.2 的规则算）在表达矩阵写完前为 `null`，这也是默认值（物种、主分组、默认投影）被写进配方的时刻，页面据此决定投影的选择何时开放（B-10、B-12）；`build` 是 `{enabled, blocking, warnings, running}`，**构建按钮只看 `enabled`**，它为真当且仅当没有阻塞问题、没有构建在跑（BC-06）、且没有数据集的 `values` 还是 `pending`（`blocking` 只数问题）。`upload` 是 `{url, max_bytes}`：这一页上传文件的地址（每个会话一个，由 Shiny 发出，只有被放进来的页知道），`max_bytes` 为 `null` 表示不限（选项 `cerebro.builder.max_upload_bytes`）。页面用 XHR 分块 POST 到 `url`，查询参数 `id`（一次上传的编号）、`name`、`offset`、首块带 `size`、末块带 `done=1`；R 把完成的文件放到工作区草稿目录的 `sources/<名字>` 下，成为 `source = {kind: "upload", path: "sources/<名字>"}` 的数据集（重名自动改名），答复 `{ok, error, bytes}`，格式不认识的返回 422 和原因。`reply` 只在发给提出请求的那一页的那一条里：`{rid, ok, error}`，`ok` 为真时 `error` 也可以有话要说（几个文件里有的不是数据集）；被拒绝的修改只发给提出它的页，状态不变，其余的页不收到任何东西。
+  - `bld_state`：`{version, recipe, issues, datasets, build, upload?, reply?}`。`version` 是配方被改动的次数（没有改变的修改不算）；`recipe` 是 `recipe.json` 那份 JSON 文本；`issues` 是问题列表，每项 `{code, level, dataset, field, message, fact, acknowledged}`（`level` 为 `blocking` 或 `warning`，输出级的问题 `dataset` 为 `null`）；`datasets` 是 `[{id, name, status, detail, values, columns, reductions, ...}]`，`status` 取八种之一：`queued`、`probing`、`configurable`、`ready`、`blocked`、`failed`、`changed`、`relink`；`values` 是 `pending` 或 `ready`（`ingest` 是否已写完元数据的值，见 6.11），**R 对每个数据集、每个状态都带 `values`**（`bapp_state_message()` 是唯一出口），所以缺 `values`、或不是这两个值，只可能来自别的版本或是 bug：前端不兜底（不当作 `ready`），`parseState` 抛 `BridgeError`（`bld_state.datasets[i].values is missing or of the wrong kind`），这条状态不被采用，页面保留上一个状态，并在状态条（还没有状态时在"Waiting for R"下面）显示这条错误（`data-field="fault"`，`role="alert"`）；`columns`、`reductions` 在 `probe` 做完前为空（`null`）；`meta`（B-11）是 `{url, fingerprint}` 或 `null`：`ingest` 做完后，R 把元数据页要的细节（每列的水平、计数、数据集自带的颜色、候选列、各预设的颜色、R 选的默认值、被 `ingest` 跳过的列）一次写成静态文件 `<预览根>/<id>-<ingest key 前十位>.meta.json`，`url` 指向它，页面按 `fingerprint` 读一次（`store.get`，`codec: none`），所以 1,000 列的数据集不会让每条状态都带上这些；`values` 还是 `pending` 时为 `null`，文件缺字段或类型不对时页面抛 `MetaError` 并显示出来，不兜底；`assays`（`[{name, layers, default_layer}]`，取自 `probe.json` 的 `layers`，`layers` 是能覆盖全部细胞的逻辑层、`data`、`counts`、`scale.data` 在前，`default_layer` 是配方没写时 `expression` 步骤取的层）同样在 `probe` 做完前为 `null`；`detected`（`{organism: "hg"|"mm"|null, nomenclature: "name"|"id"}`，由表达矩阵的基因名按 6.5.2 的规则算）在表达矩阵写完前为 `null`，这也是默认值（物种、主分组、默认投影）被写进配方的时刻，页面据此决定投影的选择何时开放（B-10、B-12）；`build` 是 `{enabled, blocking, warnings, running}`，**构建按钮只看 `enabled`**，它为真当且仅当没有阻塞问题、没有构建在跑（BC-06）、且没有数据集的 `values` 还是 `pending`（`blocking` 只数问题）。`upload` 是 `{url, max_bytes}`：这一页上传文件的地址（每个会话一个，由 Shiny 发出，只有被放进来的页知道），`max_bytes` 为 `null` 表示不限（选项 `cerebro.builder.max_upload_bytes`）。页面用 XHR 分块 POST 到 `url`，查询参数 `id`（一次上传的编号）、`name`、`offset`、首块带 `size`、末块带 `done=1`；R 把完成的文件放到工作区草稿目录的 `sources/<名字>` 下，成为 `source = {kind: "upload", path: "sources/<名字>"}` 的数据集（重名自动改名），答复 `{ok, error, bytes}`，格式不认识的返回 422 和原因。`reply` 只在发给提出请求的那一页的那一条里：`{rid, ok, error}`，`ok` 为真时 `error` 也可以有话要说（几个文件里有的不是数据集）；被拒绝的修改只发给提出它的页，状态不变，其余的页不收到任何东西。
   - `bld_jobs`：`{jobs: [{id, step, dataset, state, cached, progress, phase, error}]}`，`progress` 是 0 到 1 或 `null`（保留三位小数）；`state` 取 `queued`、`running`、`cancelling`（已请求停止，任务还没停）、`done`、`failed`、`cancelled`。去抖在服务器：内容与上一条相同不发；距上一条不足 0.25 秒不发（任务开始或结束时立刻发），被压住的在下一次查看时补发，所以页面总是停在最后的状态；工作区有一个定时器（不是每页一个），页面关了构建照旧。
 - **空间组加的消息字段和动作（B-13a 定形状，B-13e、B-13g 实现；加的时候 `parseState` 同时更新，缺字段抛 `BridgeError`，不兜底）**：
   - `bld_state.datasets[i].pictures`：数组，与配方 `spatial.images` 同序，每项 `{section, label, width, height, bytes, kind, error}`：`width`、`height` 是文件本身的像素数，`bytes` 是文件字节数，`kind` 是 `"rgb"`（PNG、JPEG）、`"tiled"`（TIFF 类，由 VIV-09 的描述函数给，其余字段同）或 `null`（读不出），`error` 是 `null` 或原因文案（`BI-X03` 登记的几种：被截断、扩展名与内容不符、不能解码、超出解码上限、文件不见了）；读不出时 `width`、`height`、`bytes` 为 `null`。`file` 为 `null` 的条目（源自带的图）取暂存清单里的第 0 层宽高，`bytes` 为 `null`。没有图时是空数组，每个数据集、每个状态都带这个字段。头部的事实（宽高、字节数、类型、文件尾标记）在主进程里只读文件头和尾，完整解码检查在工作进程里，结果按文件身份缓存，同一个文件不重读；会话目录里不留文件的拷贝。

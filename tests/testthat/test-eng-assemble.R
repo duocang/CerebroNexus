@@ -334,3 +334,59 @@ test_that("the table of effects in spec 6.6 holds", {
   # nothing changed
   expect_identical(diff(base), character())
 })
+
+test_that("the order of the levels of the recipe is the order of the data set", {
+  asm_skip()
+  file <- asm_source()
+  cache <- withr::local_tempdir()
+  base <- asm_build(asm_recipe(file), cache)
+  old <- unlist(base$manifest$meta[[1L]]$levels)
+  old_colors <- stats::setNames(unlist(base$manifest$meta[[1L]]$colors), old)
+  expect_gt(length(old), 2L)
+  new <- rev(old)
+  ordered <- asm_edit(
+    base$recipe,
+    meta.level_order = list(cell_type = as.list(new))
+  )
+  # only the assemble step and the package follow, not one step before them
+  expect_identical(
+    eng_plan_diff(
+      eng_plan_with_cache(base$recipe, cache),
+      eng_plan_with_cache(ordered, cache)
+    ),
+    c("d01/assemble", "package")
+  )
+  built <- asm_build(ordered, cache)
+  col <- built$manifest$meta[[1L]]
+  expect_identical(col$name, "cell_type")
+  expect_identical(unlist(col$levels), new)
+  # the colours stay with their levels; the counts follow
+  expect_identical(
+    stats::setNames(unlist(col$colors), new),
+    old_colors[new]
+  )
+  expect_identical(
+    unlist(col$counts),
+    rev(unlist(base$manifest$meta[[1L]]$counts))
+  )
+  expect_true(validateCerebro(built$path, "full")$ok)
+  # what the Viewer reads: the levels in that order, every cell with its own
+  was <- cnx_open_dataset(base$path)$meta("cell_type")
+  now <- cnx_open_dataset(built$path)$meta("cell_type")
+  expect_identical(levels(now), new)
+  expect_identical(as.character(now), as.character(was))
+  # the statistics of the groups follow the levels
+  expect_equal(
+    unname(cnx_open_dataset(built$path)$group_stats("cell_type", "mean")),
+    unname(cnx_open_dataset(base$path)$group_stats("cell_type", "mean")[,
+      match(new, old)
+    ]),
+    tolerance = 1e-5
+  )
+  # a column that is not there, or an order that misses a level, stops the step
+  bad <- asm_edit(
+    base$recipe,
+    meta.level_order = list(cell_type = as.list(new[-1L]))
+  )
+  expect_error(asm_build(bad, cache), "does not fit")
+})

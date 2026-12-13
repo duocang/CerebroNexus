@@ -1,9 +1,9 @@
 // A fake Shiny for the tests of the Builder's page: what the page sends is
 // kept, what R would send is pushed by the test.
-import type { BldDataset, BldIssue, BldPreview, ShinyPort } from "@cnx/bridge";
+import type { BldDataset, BldIssue, BldMeta, BldPreview, ShinyPort } from "@cnx/bridge";
 
 /** A data set as the tests write it: the preview is left out unless it matters. */
-export type DatasetRow = Omit<BldDataset, "preview" | "preview_error" | "values" | "columns" | "reductions" | "assays" | "detected"> & { preview?: BldPreview | null; preview_error?: string | null; values?: BldDataset["values"]; columns?: BldDataset["columns"]; reductions?: BldDataset["reductions"]; assays?: BldDataset["assays"]; detected?: BldDataset["detected"] };
+export type DatasetRow = Omit<BldDataset, "preview" | "preview_error" | "values" | "columns" | "reductions" | "assays" | "detected" | "meta"> & { preview?: BldPreview | null; meta?: BldMeta | null; preview_error?: string | null; values?: BldDataset["values"]; columns?: BldDataset["columns"]; reductions?: BldDataset["reductions"]; assays?: BldDataset["assays"]; detected?: BldDataset["detected"] };
 
 export class FakeBuilderPort implements ShinyPort {
   handlers = new Map<string, (p: unknown) => void>();

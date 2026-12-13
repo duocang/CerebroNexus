@@ -681,7 +681,11 @@ spec_placement <- function(range, w, h, box, per_pixel = NULL, align = list()) {
     m0[[1]] * w / 2 + m0[[3]] * h / 2 + m0[[5]],
     m0[[2]] * w / 2 + m0[[4]] * h / 2 + m0[[6]]
   )
-  t <- g("rotation", 0) * pi / 180
+  # The recipe turns counter-clockwise and moves up for positive values; the
+  # formula below is the one of the Viewer's `imageMatrix` (y down, clockwise,
+  # `dy` down), so the two signs are flipped here (the "sign conversion" of
+  # spec 4.8.2).
+  t <- -g("rotation", 0) * pi / 180
   sx <- g("scale_x", 1) * if (isTRUE(align$flip_x)) -1 else 1
   sy <- g("scale_y", 1) * if (isTRUE(align$flip_y)) -1 else 1
   ra <- cos(t) * sx
@@ -701,7 +705,7 @@ spec_placement <- function(range, w, h, box, per_pixel = NULL, align = list()) {
     rb *
       (m0[[5]] - mid[[1]]) +
       rd * (m0[[6]] - mid[[2]]) +
-      mid[[2]] +
+      mid[[2]] -
       g("dy", 0)
   )
 }
@@ -714,8 +718,8 @@ test_that("the numeric examples of spec 4.8.2 follow from its formula", {
   expect_equal(at("cell_box"), c(2.5, 0, 0, 3, 0, 0))
   expect_equal(at("fit"), c(2.5, 0, 0, 2.5, 0, 50))
   expect_equal(
-    at("fit", align = list(rotation = 90, dx = 10, dy = -5)),
-    c(0, 2.5, -2.5, 0, 760, -205)
+    at("fit", align = list(rotation = 90, dx = 10, dy = 5)),
+    c(0, -2.5, 2.5, 0, 260, 795)
   )
   expect_equal(
     at("fit", align = list(flip_x = TRUE)),
@@ -727,15 +731,21 @@ test_that("the numeric examples of spec 4.8.2 follow from its formula", {
   )
   expect_equal(
     round(at("fit", align = list(rotation = 30)), 6),
+    c(2.165064, -1.25, 1.25, 2.165064, -58.012702, 333.493649)
+  )
+  expect_equal(
+    round(at("fit", align = list(rotation = -30)), 6),
     c(2.165064, 1.25, -1.25, 2.165064, 191.987298, -166.506351)
   )
+  expect_equal(at("fit", align = list(dy = 5)), c(2.5, 0, 0, 2.5, 0, 45))
   # the centre pixel lands on the middle of the picture plus the shift
-  m <- at("fit", align = list(rotation = 90, dx = 10, dy = -5))
-  expect_equal(
-    c(
-      m[[1]] * 200 + m[[3]] * 100 + m[[5]],
-      m[[2]] * 200 + m[[4]] * 100 + m[[6]]
-    ),
-    c(510, 295)
-  )
+  m <- at("fit", align = list(rotation = 90, dx = 10, dy = 5))
+  px <- function(u, v) {
+    c(m[[1]] * u + m[[3]] * v + m[[5]], m[[2]] * u + m[[4]] * v + m[[6]])
+  }
+  expect_equal(px(200, 100), c(510, 295))
+  expect_equal(px(0, 0), c(260, 795))
+  # a positive rotation turns the right edge of the picture up on the screen
+  # (smaller y), a positive `dy` moves the picture up, a positive `dx` right
+  expect_equal(px(400, 100), c(510, -205))
 })

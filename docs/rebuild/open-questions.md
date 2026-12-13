@@ -104,7 +104,7 @@
 两件事 E-16 没有做，都记在 `assemble.json` 的 `left_out`，没有静默丢：
 
 1. **HLA 节点的分组汇总**：`ingest` 写 HLA 网络时没有元数据，所以节点属性里没有按分组列的汇总。要在装配时补，必须用源里的免疫数据重算网络，但 `assemble` 不读源和免疫数据。默认处理：页面照常显示网络，没有分组汇总。若 HLA 页确实要它，办法是让 `ingest` 知道配方的分组列（改了分组就重跑 `ingest`），或者把免疫数据也存进缓存供 `assemble` 重算；两者都比现在重，等 HLA 页的实际需要出来再定。
-2. **`spatial.images`、`transform`、`point`、`roi`**：X-03 起 `spatial.images` 里有 `file` 的条目由 `cnxAssemble(pictures = )` 应用（见规格 6.6.8）；`align`、没有 `file` 的条目、`transform`、`point`、`roi` 仍未应用，记在 `left_out`，与 B-13、空间页的图片对齐一起定（B-13a 的决定见 Q-013）。2026-12-13：TIFF 类条目、`channels`、`region`、`registration`、`url` 随 VIV-05、VIV-06 做。
+2. **`spatial.images`、`transform`、`point`、`roi`**：X-03 起 `spatial.images` 里有 `file` 的条目由 `cnxAssemble(pictures = )` 应用（见规格 6.6.8）；`align`、没有 `file` 的条目、`transform`、`point`、`roi` 仍未应用，记在 `left_out`，与 B-13、空间页的图片对齐一起定（B-13a 的决定见 Q-014）。2026-12-13：TIFF 类条目、`channels`、`region`、`registration`、`url` 随 VIV-05、VIV-06 做。
 
 
 ## Q-010 免疫组库、HLA、Trekker、附加材料的样本数值参考（2026-12-12，X-04；2026-12-13 FP-09 更新）
@@ -148,7 +148,18 @@ X-04 要每类内容至少一个样本数据集与数值参考一致。原来只
 2. `tests/testthat/test-eng-progress.R:225、253`：断言"换一个快任务 5 秒内跑完"，负载下实测 7.0 到 9.7 秒（测的是合成步骤的 mirai 工作进程启动）。空闲机器上没有重跑：先在空闲机器上确认，不过再放宽界限，并写明根据。
 3. `datasets.e2e`"system dialog"：断言最多 2 个任务同时 running，实得 1（`parallel: 1`）。在 `rebuild/main` 上同样失败。要判断是测试假设过时（默认工作进程数）还是缺陷。
 
-## Q-013 空间配方与清单的缺口：B-13a 的决定（2026-12-13，待所有者确认）
+## Q-013 level 的改名（B-11，2026-12-13，待所有者定）
+
+B-11 的产物里有"level 的改名和排序"。排序已做（`meta.level_order`，BI-M15）；改名没做，因为下面几件事要所有者定：
+
+1. **要不要做。** 规格 6.5 与 `cnx-format.md` 说配方不记 level；旧 Builder 没有这个功能；做了就是新功能，不是对等。引擎这头已经有：`cnxAssemble(levels=)` 能改名，也能把几个旧 level 并成一个。
+2. **改名后按 level 文本做键的表怎么办。** 标记基因表、最常表达基因表、通路表（以及导入的标记表，`BI-K13` 等检查的是原文里的 level 名）都按 level 文本为键，由 `analysis:*` 步骤在改名前算出；这些步骤的键只看 `meta.main_group`、`meta.groups`，不看 level 名。可选：（a）装配时把这些表里的 level 名也按映射改写（要在 `assemble` 里读并重写这些表，现在它不读）；（b）改名时让这些步骤重算（键要加 `meta.level_names`，代价是分析重跑，与"每种修改只触发 `assemble`"冲突）；（c）只在没开分析时允许改名。
+3. **改名的配方形状**：`meta.level_names = {列: {旧名: 新名}}`（列名是改名前的），与 `meta.colors` 并列；颜色键用旧名还是新名要定（`cnxAssemble()` 的 `colors` 按装配前的片段名算）。是否允许把两个 level 改成同一个名字（即合并）：引擎支持，但会让该列的统计重算，页面要说清楚。
+4. **缺失值 level（`N/A`）不能改名**（`cnxAssemble()` 已拒绝），页面上它本来就不可编辑。
+
+**默认处理**：不做，直到 1 和 2 有答案。
+
+## Q-014 空间配方与清单的缺口：B-13a 的决定（2026-12-13，待所有者确认）
 
 B-13（空间）拆分时查到 13 个规格缺口（`todo.md` 的 B-13a 条目）。所有者的标准指示是"问题自己决定"：对标"所有者"的几条（1 至 5、7、11），B-13a 先读旧代码的实际行为，按对等原则（旧版用户可见的行为都要有，确实要舍弃的列出来）定了结论，已写进规格（4.8、4.8.2、6.5.1、6.5.2、6.6.8、6.11、6.12.1）、`recipe.schema.json` 和 `features/builder-input.md` 2.6，全部**待确认**。下面逐项写结论、依据（旧代码的位置）、被舍弃或改变的东西、推翻要花多少。公式、字段名、默认值以规格 4.8.2 和 6.5.1 为准，这里不重抄。
 
@@ -159,7 +170,7 @@ B-13（空间）拆分时查到 13 个规格缺口（`todo.md` 的 B-13a 条目�
 - `scale` 改为 `scale_x`、`scale_y`：Viewer 页（SPT-023）有 X、Y 分开的缩放，"复制为预设"要能放进配方；旧的单个 `scale` 是两者相等的特例。
 - `dx`、`dy` 是实数，不取整：旧版取整是它的滑块步长（`round(parameters$dx)`），不是想要的行为；`units` 范围下坐标单位可以小于 1，取整会让对齐粗得没法用，也让下面第 3 条的换算不精确。
 - 图片不透明度 `opacity` 默认 **1**，清单图片加可省的 `opacity`（不写等于 1）。旧 Builder 的默认是 0.8，并且会导出到旧 Viewer 的初始不透明度（`builder_alignment_viewer_setting` 的 `image_opacity`），所以旧 Builder 导出的数据集图片默认半透明；新版统一一个默认（直接用写入器的数据集本来就是 1），不让"源自带的图"和"手加的图"各有各的默认。要改回 0.8：只改规格 4.8.2 的默认值和 B-13d 的一个常量。
-- **方向与旧版相反（说明，不是功能缺失）**：Viewer 已有的 `imageMatrix` 在 y 向下的坐标里，`rotation` 为正在屏幕上顺时针，`dy` 为正向下；旧 Builder（y 向上的源坐标）是逆时针、`dy` 为正向上。新旧的数值不能直接对换（旧项目也不迁移，规格 6.5）。同一份配方里 `transform.rotation_degrees`（相机的朝向）为正是逆时针，`align.rotation` 为正是顺时针，两个方向相反，规格里都写了。要统一成逆时针：改 `imageMatrix` 的一个符号和相关向量，Viewer 现有的 `spatial` 测试与 `e2e:spatial` 的读像素夹具要重做，B-13b 之前改最便宜。
+- **方向与旧 Builder 同向（协调者 2026-12-13 定，待所有者确认）**：配方里 `align.rotation` 正值在屏幕上逆时针、`dy` 正值向上，与旧 Builder、与 `transform.rotation_degrees`（相机的朝向）同向，所以同一份配方里两个旋转方向一致。Viewer 已有的 `imageMatrix` **一行不改**：它在 y 向下的坐标里 `rotation` 为正顺时针、`dy` 为正向下，配方值经规格 4.8.2 的"符号换算"传给它（`rotation` 取负、`dy` 取负，其余不变），换算只在 B-13b 的一个函数里。起初（B-13a 第一稿）定的是直接用 `imageMatrix` 的方向，被协调者改成现在这样；要退回去，只改 4.8.2 的换算表、数值例子和 `test-eng-recipe.R` 里的参考实现。
 
 **2. `transform[section].scale`：取消（要所有者看）**
 - 依据：旧 Builder 的界面里没有点缩放的控件（`spatial_alignment_server.R` 里只有 `enhance-coordinate_rotation`，`restore_coordinate_controls` 只设旋转，ROI 的 `scale` 写死为 1）；`scale` 只存在于内部的 `.spx_coordinate_transform_spec_normalize`。清单 `presets` 和 Viewer 也没有对应。
@@ -168,7 +179,7 @@ B-13（空间）拆分时查到 13 个规格缺口（`todo.md` 的 B-13a 条目�
 **3. `transform.rotation_degrees` 的语义（要所有者看）**
 - 旧版实际行为：转的是**点**，绕 section 点外框的中心（`pivot_method = "bounds_center"`），图不动（画布注释"the image is fixed in the plane"）；导出时烧进坐标（`.spx_apply_coordinate_transform`），旧 Viewer 的 `spatial_plot_rotation` 同样"只转细胞，图靠自己的 `rotation`"。ROI 的旋转在旧 Viewer 显示时做，绕该 ROI 点外框中心（`rotateSpatialCoordinatesByRoi`），图也不动。
 - 结论：配方 `transform[section]` 是**视图的初始朝向**：`rotation_degrees`、`flip_x`、`flip_y`，写进清单 `presets` 同名三项（4.8），**点和图一起转**，不改坐标。支点和方向与旧版一致（外框中心；ROI 用该 ROI 的细胞外框中心；正值逆时针，同旧 `counterclockwise_degrees`）。`flip_x`、`flip_y` 是清单 `presets` 已有的，配方补上（零成本，R 接口用得到）。
-- 被舍弃：**"只转点、图不动"作为单独的一个控件**。它的效果用两个量合成能得到，能力没丢：点相对图转 θ（逆时针）= `transform.rotation_degrees += θ`、`align.rotation += θ`、`align.dx, dy += R_θ(m - c) - (m - c)`（`c` 是 section 外框中心，`m` 是图片中点，`R_θ` 是 4.8.2 的 `R`）。数值例子：`c = (500, 300)`，`m = (100, 100)`，θ = 30°：`(dx, dy)` 增加 `(153.59, -173.21)`。这就是为什么 `dx`、`dy` 不能取整。进 FP-10 候选清单（第 7 条）；所有者不认可时，B-13j、B-13k 里做一个"只转点"的按钮写这三个量，**不用改格式**。
+- 被舍弃：**"只转点、图不动"作为单独的一个控件**。它的效果用两个量合成能得到，能力没丢：点相对图转 θ（逆时针）= `transform.rotation_degrees += θ`、`align.rotation -= θ`（图再顺时针转回去）、`(dx, dy) += (Δx, -Δy)`，其中 `(Δx, Δy) = R(t = θ) · (m - c) - (m - c)`（`c` 是 section 外框中心，`m` 是图片中点，坐标 y 向下，`R(t)` 是 4.8.2 的矩阵，这里 `t` 直接取 θ 的弧度，因为 `align.rotation = -θ` 时 `t = θ`；`-Δy` 是因为配方的 `dy` 向上为正）。数值例子：`c = (500, 300)`，`m = (100, 100)`，θ = 30°：`align.rotation` 减 30，`(dx, dy)` 增加 `(153.59, 173.21)`。这就是为什么 `dx`、`dy` 不能取整。进 FP-10 候选清单（第 7 条）；所有者不认可时，B-13j、B-13k 里做一个"只转点"的按钮写这三个量，**不用改格式**。
 
 **4. 点大小、点不透明度、ROI（要所有者看；改格式）**
 - 结论：清单 `presets` 加 `point_size`（1 至 20）、`point_opacity`（0.1 至 1），单位和范围同 `defaults.point_size`、`defaults.point_opacity`（不是数据坐标）；另加 `rois: {<ROI 列的取值>: {rotation_degrees, point_size, point_opacity}}`（4.8）。配方：`point: {section: {point_size, point_opacity}}`、`roi: {section: {取值: {rotation_degrees, point_size, point_opacity}}}`（6.5.1）。这些进 `presets` 的优先级：作者预设 > `defaults` > 页面默认，用户在页面里改了仍覆盖，"重置"回预设（SPT-019；B-13c 实现）。
@@ -209,7 +220,6 @@ B-13（空间）拆分时查到 13 个规格缺口（`todo.md` 的 B-13a 条目�
 | 点绕支点缩放（`transform.scale`） | 取消 | 旧 Builder 界面里没有控件，只有内部接口（第 2 条） |
 | "只转点、图不动"的单独控件 | 由 `transform` 加 `align` 合成，没有单独的键 | 公式见第 3 条；不认可时 B-13j、B-13k 做一个按钮，不改格式 |
 | 图片不透明度默认 0.8 | 默认 1 | 默认值，不是功能（第 1 条） |
-| 旋转为正逆时针、`dy` 为正向上（旧 Builder） | `align.rotation` 为正顺时针、`dy` 为正向下 | Viewer 已有的 `imageMatrix` 的方向（第 1 条） |
 | `dx`、`dy` 取整 | 实数 | 旧滑块的步长（第 1 条） |
 | 点不透明度可到 0 | 下限 0.1 | 控件范围（第 4 条） |
 | ROI 矩形（旧 schema） | 取消 | 基线的 ROI 是取值（第 4 条） |

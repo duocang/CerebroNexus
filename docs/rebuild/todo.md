@@ -1325,11 +1325,12 @@
   - 验收：只有启用了依赖物种的分析时，物种才是必填
   - 备注（2026-12-13，分支 `rebuild/b-10-12-expression-projection`，细节见 `issues-builder.md` 的 "B-10 表达来源与物种、B-12 投影"）：assay、layer（一条修改带上新 assay 的层）、基因写法、物种已做，e2e 15/15 与 R 测试覆盖验收；没有做按基因名自动设 `nomenclature`
 
-- [ ] **B-11 元数据、分组与颜色**（L）
+- [x] **B-11 元数据、分组与颜色**（L） `960440567` — 分组、主分组、调色板、指标列角色、列排除与改名、颜色、虚拟滚动（1,000 列画 11 行）；每种修改只触发 assemble（新增分组列另加 groupstats），expression 键不变（R 测试 + e2e）；level 排序做了（`meta.level_order`，BI-M15），level 改名没做（Q-013，待所有者定）；开分析时 main_group/groups 对分析键的影响、每列 level 很多时详情面板耗时未测
   - 依赖：GATE-B
   - 参考：`inst/builder/recommend.R:306`、`inst/builder/profile.R`
   - 产物：列的排除与改名、分组列的选择、主分组、level 的改名和排序、颜色、指标列的角色
   - 验收：这里的每一种修改都只触发 `assemble`（新增分组列另加 `groupstats`）；1,000 列的数据集上面板可用（虚拟滚动）
+  - 备注（B-11 实现者）：level 的排序已做（`meta.level_order`，BI-M15，只改 `assemble` 和 `package` 的键）；level 的改名**没做**，待所有者定（`open-questions.md` Q-013，理由见 `issues-builder.md` B-11）；其余产物已做；1,000 列画 11 行（vitest 与 Chrome e2e）；分析打开时 `main_group`/`groups` 对分析 key 的影响未测。
 
 - [x] **B-12 投影**（S） `18097b0cb` — 保留/排除/默认投影，只触发 assemble；投影改名与三维轴配方里没有、未做（待所有者定）
   - 依赖：GATE-B
@@ -1368,8 +1369,8 @@
     12. `sample_column`、`roi_column`：清单顶层有，配方没有给用户选的字段，`meta.roles.sample` 只管样本列；旧版靠固定列名猜。拆分时没有查 `ingest` 现在怎么定 `roi_column`；先查，再决定是否加 `d.spatial.roi_column`
     13. y 向上的数据（FOV、非 Visium 的 Seurat）上图可能与点上下镜像（`datasets.md` 第 252 行，未在页面里看过）：不在本项定，交 B-13d 用真数据核对
   - 验收：每个缺口在规格对应位置有结论（或"待所有者"一行）；schema 与规格表一致，`test-eng-recipe.R`、`npm run all` 通过；B-13b 到 B-13l 能照着写
-  - **B-13a 的结论（2026-12-13，全部待所有者确认；依据、被舍弃的功能、推翻的代价见 `open-questions.md` Q-013；公式、字段名、默认值在规格 4.8、4.8.2、6.5.1、6.5.2）**：
-    1. 公式取 `imageMatrix`：绕图片中点，先缩放翻转、再旋转、最后平移；`scale` 改 `scale_x`、`scale_y`；`dx`、`dy` 是实数、**不取整**；图片不透明度 `opacity` 默认 **1**（旧 0.8 不保留）；`rotation` 正值顺时针、`dy` 正值向下（与旧 Builder 相反，说明）
+  - **B-13a 的结论（2026-12-13，全部待所有者确认；依据、被舍弃的功能、推翻的代价见 `open-questions.md` Q-014；公式、字段名、默认值在规格 4.8、4.8.2、6.5.1、6.5.2）**：
+    1. 公式取 `imageMatrix`：绕图片中点，先缩放翻转、再旋转、最后平移；`scale` 改 `scale_x`、`scale_y`；`dx`、`dy` 是实数、**不取整**；图片不透明度 `opacity` 默认 **1**（旧 0.8 不保留）；`align.rotation` 正值逆时针、`dy` 正值向上（与旧 Builder、`transform.rotation_degrees` 同向；协调者定）：`imageMatrix` 的内部公式不改，规格 4.8.2 有"符号换算"（`rotation`、`dy` 取负传给 `ImageAlign`）
     2. `transform.scale` 取消（旧界面没有控件），FP-10 候选第 6 条
     3. `transform` = 视图初始朝向（`rotation_degrees`、`flip_x`、`flip_y`，点和图一起转，写进清单 `presets`）；旧"只转点、图不动"由 `transform` 加 `align` 合成，FP-10 候选第 7 条
     4. `presets` 加 `point_size`、`point_opacity`、`rois`；配方 `point`、`roi`（`{section: {取值: {…}}}`，去掉 `rect`）；图属于哪个 ROI 用 `images[].region`，`rgb` 图装配时换成 `roi` 外框
@@ -1383,7 +1384,7 @@
     12. 加 `d.spatial.sample_column`、`d.spatial.roi_column`（查到 `ingest` 从不调 `w$set_spatial()`，清单里这两项总是 `null`）；默认用旧 Viewer 的列名猜法
     13. y 向上的镜像问题仍交 B-13d（用 `xenium-mouse-brain` 和 4.8.2 的公式算）
   - **后续子任务要先拆的文件**（本项不加代码）：`R/eng_issues.R` 923 行（B-13f 第一步搬出 `eng_spatial_issues()`，之后新增的问题检查不得再写回这个文件）；`srcts/src/pages/spatial/session.ts` 800 行，已是上限（B-13c 先把"按 section 取外观"抽到 `looks.ts`，B-13h 的覆盖入口放新文件，两项都不得让 `session.ts` 变长）；`R/cnx_assemble.R` 706 行、`R/cnx_assemble_parts.R` 720 行（B-13d 要往里加 `spatial` 参数和 `pictures_source`，预计超过约 900 行时先拆出 `R/cnx_assemble_spatial.R`）；其余相关文件都在 500 行以内
-  - **B-13a 的完成情况（2026-12-13）**：规格 4.8（`presets`、图片 `opacity`、`roi`）、新增 4.8.2、6.5.1（`d.spatial.*` 展开成每个键一行）、6.5.2（默认值三行）、6.6.8（效果表四行、"还没做的"第一条改写）、6.11（预览与对齐的分工）、6.12.1（`pictures`、`preview.pictures`、`pick`/`pick_picture`/`set_picture`）；`recipe.schema.json`（`spatial` 提成 `$defs.spatial`，减少与别的任务改同一行的冲突）和 `recipe.gen.ts`；`test-eng-recipe.R`（全键往返、一次一键的编辑、拒绝用例、4.8.2 数值例子）；`features/builder-input.md` 2.6、3.5、G-07；`open-questions.md` Q-013；FP-10 候选第 6 至 8 条。没有功能代码。验证见本任务的汇报
+  - **B-13a 的完成情况（2026-12-13）**：规格 4.8（`presets`、图片 `opacity`、`roi`）、新增 4.8.2、6.5.1（`d.spatial.*` 展开成每个键一行）、6.5.2（默认值三行）、6.6.8（效果表四行、"还没做的"第一条改写）、6.11（预览与对齐的分工）、6.12.1（`pictures`、`preview.pictures`、`pick`/`pick_picture`/`set_picture`）；`recipe.schema.json`（`spatial` 提成 `$defs.spatial`，减少与别的任务改同一行的冲突）和 `recipe.gen.ts`；`test-eng-recipe.R`（全键往返、一次一键的编辑、拒绝用例、4.8.2 数值例子）；`features/builder-input.md` 2.6、3.5、G-07；`open-questions.md` Q-014；FP-10 候选第 6 至 8 条。没有功能代码。验证见本任务的汇报
 
 - [ ] **B-13b 放置函数：从配方参数到仿射**（M）
   - 规格：第 4.8 节（`affine`）、6.6.8（`range`）、B-13a 定的 `align` 公式；BI-P03、BI-P04
@@ -1614,10 +1615,10 @@
     4. 页面说明里的"95% 置信椭圆"：旧实现里没有（Q-003 第 4 条）
   - **已由所有者认可的例外**（经协调会话转达，2026-12-13，尚未在聊天里直接核对）：
     5. Builder 里大显微图的配置项：通道改名、颜色、对比度预设、配准输入、区域归属、自动朝向存预设、文件夹/Zarr/多文件/网址的添加界面、远程图像的界面，9.0 不做；Builder 只做最小形态（与旧 Builder 对等的单个本机 TIFF，加通道和 Z/T 轴的自动识别并显示）。对应能力在配方和 R 接口里保留，想法记在 `docs/backlog.md` 的 B7（VIV-704 至 706、Q-011 第 7 条）
-  - **空间配方里与基线不一致的决定**（B-13a 新增，2026-12-13，待所有者确认；全文见 `open-questions.md` Q-013）：
-    6. 空间配方（B-13a，Q-013）：旧 Builder 的点绕支点缩放（`transform.scale`）取消，旧界面本来就没有这个控件
-    7. 空间配方（B-13a，Q-013）：旧 Builder 的"只转点、图不动"没有单独的键，由 `transform`（点和图一起转）加 `align`（图再转回去）合成；不认可时 B-13j、B-13k 做一个按钮，格式不变
-    8. 空间配方（B-13a，Q-013）：默认值与符号约定不同——图片不透明度默认 1（旧 Builder 0.8）、`dx`/`dy` 不取整、`align.rotation` 正值顺时针且 `dy` 正值向下（旧 Builder 逆时针、向上）、点不透明度下限 0.1（旧 0）、ROI 矩形取消
+  - **空间配方里与基线不一致的决定**（B-13a 新增，2026-12-13，待所有者确认；全文见 `open-questions.md` Q-014）：
+    6. 空间配方（B-13a，Q-014）：旧 Builder 的点绕支点缩放（`transform.scale`）取消，旧界面本来就没有这个控件
+    7. 空间配方（B-13a，Q-014）：旧 Builder 的"只转点、图不动"没有单独的键，由 `transform`（点和图一起转）加 `align`（图再转回去）合成；不认可时 B-13j、B-13k 做一个按钮，格式不变
+    8. 空间配方（B-13a，Q-014）：默认值不同——图片不透明度默认 1（旧 Builder 0.8）、`dx`/`dy` 不取整、点不透明度下限 0.1（旧 0）、ROI 矩形取消
   - 产物：所有者逐条的答复写进本节和规格；不同意的转成 FP 任务
 
 - [x] **FP-11 无 WebGL2 的 Canvas 2D 后备**（L） `ced7e3a0e` — 后备 684 行、e2e:canvas2d 7/7、读像素 13/13、WebGL2 测试不变；`tiled` 图片 CPU 合成待 VIV-13 之后；点数上限 10 万/2 万与提示文字待所有者认可；Firefox/Safari/真无 WebGL2 机器未测；

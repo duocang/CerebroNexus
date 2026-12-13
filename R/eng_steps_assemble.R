@@ -145,6 +145,7 @@ eng_assemble_args <- function(eff, frags) {
   select <- list(meta = kept)
   # colours
   colors <- eng_assemble_colors(eff, first_of, groups, kept)
+  levels <- eng_assemble_levels(eff, first_of, kept)
 
   # projections
   proj <- eng_info_names(infos, "projections")
@@ -334,6 +335,7 @@ eng_assemble_args <- function(eff, frags) {
     args = list(
       select = select,
       rename = if (length(rename)) list(meta = rename),
+      levels = if (length(levels)) levels,
       colors = if (length(colors)) colors,
       dataset = dataset,
       defaults = defaults,
@@ -377,6 +379,33 @@ eng_assemble_colors <- function(eff, first_of, groups, kept) {
       out[[g]][setdiff(names(out[[g]]), names(mine))],
       mine
     )
+  }
+  out
+}
+
+# The levels, by column, for `cnxAssemble()`: the order the recipe gives each
+# column (every level takes itself), the level of missing values last. The
+# colours stay with the level names, so a new order does not recolour.
+eng_assemble_levels <- function(eff, first_of, kept) {
+  out <- list()
+  for (g in names(eff$meta$level_order)) {
+    if (!g %in% kept) {
+      next
+    }
+    entry <- first_of(g)
+    have <- eng_meta_orderable(entry)
+    wanted <- as.character(unlist(eff$meta$level_order[[g]]))
+    if (is.null(have) || !setequal(wanted, have)) {
+      eng_abort(
+        sprintf("the order of the levels of '%s' does not fit the column", g),
+        class = "eng_bad_recipe"
+      )
+    }
+    na <- if (!is.null(entry$na_level)) {
+      as.character(unlist(entry$levels))[[entry$na_level + 1L]]
+    }
+    keep <- c(wanted, na)
+    out[[g]] <- stats::setNames(as.list(keep), keep)
   }
   out
 }

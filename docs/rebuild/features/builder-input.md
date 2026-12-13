@@ -108,6 +108,7 @@
 | BI-M06 | 重命名元数据列 | 新名字（同一数据集内不重名、非空） | 不改 | 唯一、非空 | 清单里的列名；不影响资源路径（规格第 4.1 节：路径不含名字） | `d.meta.rename` |
 | BI-M08 | 选细胞周期列 | 分组候选里列名匹配 `(^|[._ -])(cell[._ -]?cycle|phase)([._ -]|$)`（不区分大小写）的列的子集 | **全选这些候选**（不存在则空） | 只能从候选里选 | 清单 `groups.cell_cycle`（Viewer 的细胞周期图用） | ＊`d.meta.cell_cycle` |
 | BI-M09 | 选调色板 | `dataset`（来自数据集自带颜色，仅在数据集带颜色时提供）、`cerebro`（Viewer 默认色板）、`distinct`（25 色种子色，之后生成拉开距离的颜色，任意多个 level）、`hue`（Seurat/ggplot2 默认色相）、`okabe_ito`（色盲友好，只有 8 色） | 数据集自带颜色 → `dataset`；否则 `cerebro` | 色板 id 必须在列表里 | 各 level 的默认颜色，清单 `meta[].colors` | ＊`d.meta.palette` |
+| BI-M15 | 改一列 level 的顺序 | 该列除缺失值外全部 level 的一个排列（页面上一次把一个 level 前移或后移一位，或回到文件的顺序） | 文件里的顺序（配方里没有这一项） | 必须正好是该列的 level，否则阻塞 BI-M15；缺失值 level 不在里面，固定排最后；不换色（颜色跟 level 名走） | 清单 `meta[].levels`、`counts`、`colors` 的顺序，这一列的编码和分组统计重写 | `d.meta.level_order` |
 | BI-M10 | 改个别 level 的颜色 | 分组 → level → `#RRGGBB` | 不改 | 值必须是合法十六进制颜色（`#RGB` 或 `#RRGGBB` 规范化成大写 `#RRGGBB`），非法值在编辑时就拒绝 | 清单 `defaults` 里"各列颜色的覆盖" | `d.meta.colors` |
 
 **BI-M01 分组候选条件**（`.builder_profile_group_reason`；每个不入选的列要说明原因，原因文本见下）：
@@ -163,11 +164,11 @@
 
 | 编号 | 能力 | 取值 | 默认值 | 校验 | 影响产物 | 配方路径 |
 |---|---|---|---|---|---|---|
-| BI-P01 | 决定用哪些 section | 源里识别出的 section 的子集 | 全部有效 section | 无效 section 不可用（原因见第 3 节 BI-P02）；用户可以选择"不要空间内容"（处置为 `filtered`） | 清单 `spatial.sections[]` | `d.spatial.sections`（**要带入的子集**，不是排除列表；按 section 名；不给等于全部）；整体不要则 `d.content.exclude` 含 `spatial`。不提供 section 改名和排序（基线没有，`open-questions.md` Q-013 第 5 条） |
+| BI-P01 | 决定用哪些 section | 源里识别出的 section 的子集 | 全部有效 section | 无效 section 不可用（原因见第 3 节 BI-P02）；用户可以选择"不要空间内容"（处置为 `filtered`） | 清单 `spatial.sections[]` | `d.spatial.sections`（**要带入的子集**，不是排除列表；按 section 名；不给等于全部）；整体不要则 `d.content.exclude` 含 `spatial`。不提供 section 改名和排序（基线没有，`open-questions.md` Q-014 第 5 条） |
 | BI-P03 | 给每个 section 配显微图片（一个 section 可有多张，各有名字） | PNG/JPEG 文件（BI-F21）；TIFF 类大显微图见 `images-viv.md` 的 H 组；图片标签在同一 section 内不重名；图可以只属于某个 ROI（`region`，取 ROI 列的一个值，BI-P08） | 源对象自带的图片（Seurat 的 Visium image、SpatialData 的图、`@misc$cerebro_source_images` 的 PNG）；没有则无图，用点图显示 | 标签唯一、非空；文件可解码（BI-X03）；坐标范围用户可选四种：**适配**（默认：等比缩放并居中，一个方向铺满点的外框，旧 Builder 的默认）、**像素**（细胞坐标就是图像像素：范围 `[0,宽]×[0,高]`）、**物理单位**（给每像素多少单位，范围 = 像素数×该值，必须 > 0）、**取细胞包围盒**（两个方向各自铺满，会拉伸，最后手段，通常不对）；公式和数值例子见规格 4.8.2 | 清单 `images[]`；写入器按规格第 4.8 节处理 | `d.spatial.images`（`[{section, label, file, range, align, region}]`；源自带图片的条目 `file` 为 `null`，只能改 `align`，不能隐藏，与旧 Builder 的"Remove image"只对上传的图有效一致） |
-| BI-P04 | 对齐图片与细胞坐标 | 位移 `dx`、`dy`（section 坐标单位的实数，不取整）、缩放 `scale_x`、`scale_y`（> 0，旧版只有一个 `scale`，两个相同即旧行为）、旋转 `rotation`（度，正值在屏幕上顺时针）、水平翻转、垂直翻转；图片不透明度 0–1（默认 1，旧默认 0.8 不保留） | 全部取默认；"适配"（Fit）= `range` 取 `fit` 并清掉位移和缩放；Center image = 位移使图片中点落在点的外框中心；Reset = 删掉整个 `align`（目标值见规格 4.8.2） | 数值有限；缩放 > 0；不透明度在 [0,1]；绕图片中点，先缩放翻转、再旋转、最后平移 | 清单 `images[].affine`、`images[].opacity` | `d.spatial.images[…].align`（`{dx, dy, scale_x, scale_y, rotation, flip_x, flip_y, opacity}`，只写和默认不同的）。点不透明度和点大小不在这里，见 BI-P07 |
+| BI-P04 | 对齐图片与细胞坐标 | 位移 `dx`、`dy`（section 坐标单位的实数，不取整）、缩放 `scale_x`、`scale_y`（> 0，旧版只有一个 `scale`，两个相同即旧行为）、旋转 `rotation`（度，正值在屏幕上逆时针，与旧版同向）、`dy` 正值向上、水平翻转、垂直翻转；图片不透明度 0–1（默认 1，旧默认 0.8 不保留） | 全部取默认；"适配"（Fit）= `range` 取 `fit` 并清掉位移和缩放；Center image = 位移使图片中点落在点的外框中心；Reset = 删掉整个 `align`（目标值见规格 4.8.2） | 数值有限；缩放 > 0；不透明度在 [0,1]；绕图片中点，先缩放翻转、再旋转、最后平移 | 清单 `images[].affine`、`images[].opacity` | `d.spatial.images[…].align`（`{dx, dy, scale_x, scale_y, rotation, flip_x, flip_y, opacity}`，只写和默认不同的）。点不透明度和点大小不在这里，见 BI-P07 |
 | BI-P05 | 一张图片套用到所有 section（同一张切片扫描图切出多个 section） | 是/否 | 否 | **只共享图片文件和它自己的尺寸；每个 section 的范围和覆盖统计各算各的**（旧实现里"应用到全部"把整条记录拷过去，范围也一起拷了，导致其余 section 的图片画到几千个单位之外，不显示又不报错） | 同上 | 同上：Builder 展开成每个 section 一条（`file` 相同，`range` 和 `align` 各自记），配方不加共享键；图片只处理一次（按文件身份缓存） |
-| BI-P06 | 每个 section 调整初始朝向 | `rotation_degrees`、`flip_x`、`flip_y`（按 section 名；点和图一起转，正值在屏幕上逆时针，绕 section 外框中心）。旧版的"只转点、图不动"和点的 `scale` 没有单独的键（旧界面没有点缩放的控件）：图和点的相对位置用 BI-P04 的旋转调，`open-questions.md` Q-013 第 2、3 条 | 不变换 | section 名必须是已知 section，名字唯一、非空；`rotation_degrees` 是有限的数 | 清单 `spatial.sections[].presets`（`rotation_degrees`、`flip_x`、`flip_y`） | `d.spatial.transform[section]` |
+| BI-P06 | 每个 section 调整初始朝向 | `rotation_degrees`、`flip_x`、`flip_y`（按 section 名；点和图一起转，正值在屏幕上逆时针，绕 section 外框中心）。旧版的"只转点、图不动"和点的 `scale` 没有单独的键（旧界面没有点缩放的控件）：图和点的相对位置用 BI-P04 的旋转调，`open-questions.md` Q-014 第 2、3 条 | 不变换 | section 名必须是已知 section，名字唯一、非空；`rotation_degrees` 是有限的数 | 清单 `spatial.sections[].presets`（`rotation_degrees`、`flip_x`、`flip_y`） | `d.spatial.transform[section]` |
 | BI-P07 | 每个 section 的点外观 | `point_opacity`（0.1–1）、`point_size`（1–20，单位同页面的点大小） | 不设（用 Viewer 的默认；旧 Builder 界面的初值是 0.85 和 4，新版没写就没有预设） | 范围内的有限数 | 清单 `spatial.sections[].presets` 的 `point_size`、`point_opacity` | `d.spatial.point[section]` |
 | BI-P08 | 圈定感兴趣区域（ROI），区域有自己的点外观、旋转和图片 | ROI 是 ROI 列（BI-P18）的**取值**；每个 section 的每个取值：`rotation_degrees`、`point_opacity`（0.1–1）、`point_size`（1–20）；图属于某个取值用 BI-P03 的 `region` | 无 | 点大小 1–20，不透明度 0.1–1，旋转有限；取值要在 ROI 列里 | 清单 `spatial.sections[].presets.rois`、`images[].roi`（由该取值的细胞外框算出） | `d.spatial.roi[section][取值]` |
 | BI-P18 | 声明哪一列是 Sample、哪一列是 ROI（Viewer 的 Sample、ROI 选择只认这两个声明） | 元数据里的分类列 | 按旧 Viewer 的猜法：Sample 取 `sample`、`sample_id`、`orig.ident`，ROI 取 `sample_roi`、`roi`、`roi_id`、`region_of_interest`（不分大小写，按顺序取第一个存在的、没被排除的）；没有就不声明 | 必须是保留的分类列 | 清单 `spatial.sample_column`、`spatial.roi_column` | `d.spatial.sample_column`、`d.spatial.roi_column` |
@@ -333,6 +334,7 @@
 | BI-M11 | 分组列里有 level 个数 > 100 的列被用户强行选中 | **删除** | — | 候选条件已限制，用户选不出来 |
 | BI-M12 | 元数据列不能写成 CNX（列表列、数据框列） | 说明（自动排除，不是问题） | `unsupported_metadata` | 说明；只有被依赖时才升级成 BI-M05 |
 | BI-M13 | 颜色值不合法 | 阻塞（编辑时拒绝，不会进配方） | `builder_normalize_color_overrides` | 编辑时拒绝 |
+| BI-M15 | 一列 level 的顺序与这一列的 level 对不上（列不在文件里、不是分类列、level 超过 256 个、缺 level 或多出 level） | 阻塞（被排除的列不查） | 无 | 新增（B-11） |
 | BI-M14 | 自带分组颜色不完整或有非法值 | 说明（该分组改用所选色板） | `builder_profile_group_colors` | 说明 |
 
 ### 3.4 投影（J）

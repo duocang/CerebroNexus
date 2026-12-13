@@ -95,6 +95,12 @@ colors?: {
 [k: string]: Color
 }
 }
+level_order?: {
+/**
+ * @minItems 1
+ */
+[k: string]: [string, ...(string)[]]
+}
 roles?: {
 nUMI?: Column
 nGene?: Column
