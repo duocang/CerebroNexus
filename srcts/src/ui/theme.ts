@@ -15,6 +15,8 @@ export interface Tokens {
   boundary: string;
   /** A molecule. */
   molecule: string;
+  /** The cell the pointer is on in another panel (LNK-033). */
+  highlight: string;
 }
 
 /** What the variables of `style.css` hold in the light theme; used where there is no page (a test). */
@@ -24,6 +26,7 @@ export const DEFAULT_TOKENS: Readonly<Tokens> = {
   pointNone: "#6b7280",
   boundary: "#1f2937",
   molecule: "#d55e00",
+  highlight: "#111827",
 };
 
 /** The colour of the "Other" bucket of a composition: the stylesheet gives it, a dot takes it as it is. */
@@ -41,6 +44,7 @@ export const TOKEN_VARIABLES: Readonly<Record<keyof Tokens, string>> = {
   pointNone: "--cnx-point-none",
   boundary: "--cnx-point-boundary",
   molecule: "--cnx-point-molecule",
+  highlight: "--cnx-point-highlight",
 };
 
 type Lookup = (variable: string) => string;
@@ -63,6 +67,7 @@ export function tokensFrom(lookup: Lookup): Tokens {
     pointNone: hex(text("pointNone"), DEFAULT_TOKENS.pointNone),
     boundary: hex(text("boundary"), DEFAULT_TOKENS.boundary),
     molecule: hex(text("molecule"), DEFAULT_TOKENS.molecule),
+    highlight: hex(text("highlight"), DEFAULT_TOKENS.highlight),
   };
 }
 

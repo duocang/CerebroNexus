@@ -9,6 +9,9 @@ import type { DatasetEntry } from "@cnx/protocol";
 import { HOME_PAGE, initialDataset, resolvePage, visiblePages } from "./pages";
 import type { PageInfo, Where } from "./pages";
 
+/** The page that takes the link of the address. */
+const LINK_PAGE = "linked_views";
+
 export interface ShellOptions {
   /** The author's choice of data set and of first page. */
   initialDataset?: string | null;
@@ -16,6 +19,8 @@ export interface ShellOptions {
   /** Whether the app lets visitors upload (the Load data page). */
   upload?: boolean;
   where?: Where;
+  /** What the address's fragment carried (`#view=...`): a page may take it once, as the start of its view. */
+  link?: string | null;
 }
 
 export interface Shell {
@@ -36,6 +41,11 @@ export interface Shell {
   selectDataset(key: string): void;
   goto(page: string): void;
   dismissNotice(): void;
+  /** The fragment of the address the app was opened with; handed out once, and gone as soon as the reader goes elsewhere. */
+  takeLink(): string | null;
+  /** A page leaves the text of its view here when it goes away, and finds it when it comes back; a switch of data set forgets them all (CT-13). */
+  keepView(fingerprint: string, page: string, text: string): void;
+  keptView(fingerprint: string, page: string): string | null;
 }
 
 export function createShell(catalog: Catalog, options: ShellOptions = {}): Shell {
@@ -52,12 +62,16 @@ export function createShell(catalog: Catalog, options: ShellOptions = {}): Shell
   // the choices are kept for each data set, so that switching away and back keeps them
   const palettes = new Map<string, Record<string, string[]>>();
   const palette = signal<Record<string, string[]>>({});
+  let link = options.link ?? null;
+  const kept = new Map<string, string>();
 
   const pages = computed<readonly PageInfo[]>(() => (manifestPages.value === null ? [] : visiblePages(manifestPages.value, options.upload === true)));
   const resolved = computed(() => (pages.value.length === 0 ? { page: wanted.value } : resolvePage(wanted.value, pages.value)));
   const page = computed(() => resolved.value.page);
 
   function open(key: string): void {
+    kept.clear();
+    if (session !== null && session !== key) link = null;
     session = key;
     const ds = catalog.select(key);
     batch(() => {
@@ -76,6 +90,8 @@ export function createShell(catalog: Catalog, options: ShellOptions = {}): Shell
           if (r.notice !== undefined && !firstOpen) notice.value = r.notice;
           firstOpen = false;
           wanted.value = r.page;
+          // a link is for the page it names: if the page is not there, the link is not kept for another one
+          if (r.page !== LINK_PAGE) link = null;
         });
       },
       (e: unknown) => {
@@ -116,7 +132,20 @@ export function createShell(catalog: Catalog, options: ShellOptions = {}): Shell
     selectDataset(key) {
       if (key !== datasetKey.value && entries.value.some((e) => e.key === key)) open(key);
     },
+    keepView(fingerprint, page, text) {
+      // a page that goes away because the data set was switched has nothing to keep: the views of the old data set are not the new one's
+      if (catalog.current()?.fingerprint === fingerprint) kept.set(`${fingerprint}|${page}`, text);
+    },
+    keptView(fingerprint, page) {
+      return kept.get(`${fingerprint}|${page}`) ?? null;
+    },
+    takeLink() {
+      const taken = link;
+      link = null;
+      return taken;
+    },
     goto(next) {
+      if (next !== LINK_PAGE) link = null;
       notice.value = null;
       wanted.value = next;
     },
