@@ -43,6 +43,10 @@ expected <- list(
   c("no-module-cycle", "srcts/src/state/model.ts"),
   c("no-staleness-field", "srcts/src/builder_x/b.ts"),
   c("no-builder-local-state", "srcts/src/builder_x/b.ts"),
+  c("remote-fetch-only-in-img-remote", "R/img_bad.R"),
+  c("no-shiny-in-engine", "R/img_bad.R"),
+  c("remote-fetch-only-in-img-remote", "R/img_remote_bad.R"),
+  c("wasm-only-in-store", "srcts/src/ui/panel.ts"),
   c("no-source-regex-in-tests", "tests/testthat/test-eng-src.R"),
   c("no-source-regex-in-tests", "srcts/test/read.test.ts")
 )
@@ -66,6 +70,25 @@ check(
   "vapp_data_service.R may send custom messages"
 )
 check(quiet("R/vapp_ok.R"), "an explicit waiver silences a line")
+check(
+  quiet("R/img_remote_ok.R"),
+  "an exit to the web after a host check, or with a waiver, is allowed in img_remote*.R"
+)
+check(
+  sum(vapply(
+    bad,
+    function(x) {
+      x$file == "R/img_bad.R" && x$rule == "remote-fetch-only-in-img-remote"
+    },
+    NA
+  )) ==
+    2L,
+  "download.file() and url() are both exits to the web outside img_remote*.R"
+)
+check(
+  quiet("srcts/src/store/get.ts", "wasm-only-in-store"),
+  "store may use WebAssembly"
+)
 check(quiet("R/eng_source_h5ad.R"), "the h5ad adapter may use rhdf5")
 check(quiet("R/cnx_ok.R"), "cnx_*.R may name dataset paths")
 check(
