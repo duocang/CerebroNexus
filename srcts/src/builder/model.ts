@@ -6,7 +6,16 @@
 // next state has it.
 import { computed, signal } from "@preact/signals";
 import type { BldJob, BldState, BuilderBridge } from "@cnx/bridge";
+import type { ProjectionSession } from "../pages/projection/session";
 import type { Edit } from "./recipe";
+
+/** A file on its way to R. */
+export interface Sending {
+  id: number;
+  name: string;
+  sent: number;
+  size: number;
+}
 
 export class BuilderModel {
   /** `null` until R has sent the first state. */
@@ -20,6 +29,10 @@ export class BuilderModel {
   /** Counts the refusals, so a field that shows what the user typed shows what R holds again. */
   readonly refusals = signal(0);
   readonly faults = signal<readonly string[]>([]);
+  /** Files this browser is sending to R. The transfer is the page's own (R cannot see the file until it has arrived), so this is the one list of work kept here. */
+  readonly sending = signal<readonly Sending[]>([]);
+  /** The projection session of the preview that is open, for the probe; the Viewer's own object. */
+  readonly previewing = signal<ProjectionSession | null>(null);
 
   /** The data set whose page is open. */
   readonly current = computed<string | null>(() => {
@@ -35,11 +48,9 @@ export class BuilderModel {
       this.state.value = state;
       const reply = state.reply;
       if (reply === null) return;
-      if (reply.ok) this.notice.value = null;
-      else {
-        this.notice.value = reply.error ?? "The change was not accepted.";
-        this.refusals.value += 1;
-      }
+      // an answer can accept a request and still say something (some of the files were not data sets)
+      this.notice.value = reply.error ?? (reply.ok ? null : "The change was not accepted.");
+      if (!reply.ok) this.refusals.value += 1;
     });
     bridge.onJobs((jobs) => {
       this.jobs.value = jobs;
@@ -62,9 +73,38 @@ export class BuilderModel {
     this.send(() => this.bridge.action(name, params));
   }
 
+  /** Open a data set's page; R is told, so that the one the user looks at is read first. */
   choose(id: string): void {
+    if (this.chosen.value === id) return;
     this.chosen.value = id;
+    if (this.connected.value) this.action("focus", { dataset: id });
   }
+
+  /** Add the files or folders at these paths (typed by the user). */
+  addPaths(paths: readonly string[]): void {
+    if (paths.length > 0) this.action("add_sources", { paths: [...paths] });
+  }
+
+  /** Send files of the user's to R; each one that arrives becomes a data set. */
+  async upload(files: readonly File[]): Promise<void> {
+    const entry = (file: File): Sending => ({ id: ++this.sendings, name: file.name, sent: 0, size: file.size });
+    for (const file of files) {
+      const mine = entry(file);
+      this.sending.value = [...this.sending.value, mine];
+      const update = (change: Partial<Sending>): void => {
+        this.sending.value = this.sending.value.map((s) => (s.id === mine.id ? { ...s, ...change } : s));
+      };
+      try {
+        await this.bridge.upload(file, (sent) => update({ sent }));
+        this.sending.value = this.sending.value.filter((s) => s.id !== mine.id);
+      } catch (e) {
+        this.sending.value = this.sending.value.filter((s) => s.id !== mine.id);
+        this.notice.value = (e as Error).message;
+      }
+    }
+  }
+
+  private sendings = 0;
 
   private send(call: () => number): void {
     try {

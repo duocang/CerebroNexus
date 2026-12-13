@@ -3,19 +3,25 @@
 // drawn from what R last said (`model.state`); a control sends a change or an
 // action and the page shows what R answers.
 import type { VNode } from "preact";
-import type { BldIssue } from "@cnx/bridge";
+import type { BldDataset, BldIssue } from "@cnx/bridge";
+import type { Store } from "@cnx/store";
+import { AddMenu } from "./addmenu";
 import { DatasetBar } from "./datasetbar";
 import { DatasetPage } from "./datasetpage";
-import { firstBlocking, fieldSelector, issuesOf } from "./issues";
-import { backgroundText } from "./jobs";
+import { firstBlocking, firstNote, fieldSelector, issuesOf } from "./issues";
+import { backgroundText, buildText } from "./jobs";
 import type { BuilderModel } from "./model";
 import { OutputBar } from "./outputbar";
+import { Preview } from "./preview";
+import type { RecipeDataset } from "./recipe";
 import { acknowledge, datasetOf, editDatasetName, editOutput } from "./recipe";
 import { StatusBar } from "./statusbar";
 
 export interface WorkspaceProps {
   model: BuilderModel;
   title: string;
+  /** What the preview reads through; without it there is no preview. */
+  store?: Store;
 }
 
 /** Bring the user to the place of a problem: open its data set, then put the focus on its field, or on the list of problems when the field has no control. */
@@ -29,7 +35,15 @@ function goTo(model: BuilderModel, issue: BldIssue, doc: Document): void {
   }, 0);
 }
 
-export function Workspace({ model, title }: WorkspaceProps): VNode {
+/** The preview of the open data set: where R says it can be read, drawn with the recipe's choices. */
+function previewOf(model: BuilderModel, store: Store | undefined, dataset: BldDataset | undefined, recipe: RecipeDataset | undefined, doc: Document | null): VNode | null {
+  if (store === undefined || dataset === undefined || recipe === undefined || dataset.preview === null || doc === null) return null;
+  const column = recipe.meta?.main_group ?? null;
+  const entry = { key: dataset.id, label: dataset.name, fingerprint: dataset.preview.fingerprint, base_url: new URL(dataset.preview.base_url, doc.baseURI).href };
+  return <Preview store={store} entry={entry} choice={{ projection: recipe.projections?.default ?? null, column, colors: column === null ? null : (recipe.meta?.colors?.[column] ?? null) }} onSession={(s) => (model.previewing.value = s)} />;
+}
+
+export function Workspace({ model, title, store }: WorkspaceProps): VNode {
   const state = model.state.value;
   if (state === null) return <p class="bld-connection">Waiting for R</p>;
   const connected = model.connected.value;
@@ -44,7 +58,22 @@ export function Workspace({ model, title }: WorkspaceProps): VNode {
   return (
     <div class="bld-shell">
       <h1 class="bld-title">{title}</h1>
-      <DatasetBar datasets={state.datasets} jobs={model.jobs.value} current={current} onChoose={(id) => model.choose(id)} />
+      <DatasetBar
+        datasets={state.datasets}
+        jobs={model.jobs.value}
+        current={current}
+        header={
+          <AddMenu
+            connected={connected}
+            canUpload={state.upload !== null}
+            sending={model.sending.value}
+            onPick={(kind) => model.action("pick", { kind })}
+            onPaths={(paths) => model.addPaths(paths)}
+            onUpload={(files) => void model.upload(files)}
+          />
+        }
+        onChoose={(id) => model.choose(id)}
+      />
       <DatasetPage
         dataset={state.datasets.find((d) => d.id === current)}
         recipe={current === null ? undefined : datasetOf(state.recipe, current)}
@@ -52,21 +81,36 @@ export function Workspace({ model, title }: WorkspaceProps): VNode {
         jobs={model.jobs.value}
         refusals={model.refusals.value}
         connected={connected}
+        preview={previewOf(model, store, state.datasets.find((d) => d.id === current), current === null ? undefined : datasetOf(state.recipe, current), doc)}
         onRename={(id, name) => model.edit(editDatasetName(id, name))}
+        onCancel={(id) => model.action("cancel", { dataset: id })}
+        onRetry={(id) => model.action("retry", { dataset: id })}
         onAcknowledge={ack}
       />
       <OutputBar
         recipe={state.recipe}
+        datasets={state.datasets}
+        build={state.build}
         issues={issuesOf(state.issues, null)}
         refusals={model.refusals.value}
         connected={connected}
         onSet={(key, value) => model.edit(editOutput(key, value))}
+        onPickFolder={() => model.action("pick", { kind: "output_folder" })}
+        onAddAccount={(username, password) => model.action("add_account", { username, password })}
+        onRemoveAccount={(username) => model.action("remove_account", { username })}
+        onReveal={() => model.action("reveal")}
       />
       <StatusBar
         build={state.build}
-        background={backgroundText(model.jobs.value)}
-        notice={model.notice.value}
+        background={buildText(state.build) ?? backgroundText(model.jobs.value)}
+        notice={model.notice.value ?? state.build.error}
         connected={connected}
+        working={model.jobs.value.some((j) => j.state === "queued" || j.state === "running")}
+        onCancel={() => model.action("cancel")}
+        onGoToNote={() => {
+          const first = firstNote(state.issues, ids);
+          if (first !== null && doc !== null) goTo(model, first, doc);
+        }}
         onGoToProblem={() => {
           const first = firstBlocking(state.issues, ids);
           if (first !== null && doc !== null) goTo(model, first, doc);

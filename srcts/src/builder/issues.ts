@@ -25,6 +25,11 @@ export function firstBlocking(issues: readonly BldIssue[], datasetIds: readonly 
   return orderIssues(issues, datasetIds).find((i) => i.level === "blocking") ?? null;
 }
 
+/** The note "N notes" points to: the first warning the user has not acknowledged. */
+export function firstNote(issues: readonly BldIssue[], datasetIds: readonly string[]): BldIssue | null {
+  return orderIssues(issues, datasetIds).find((i) => i.level === "warning" && !i.acknowledged) ?? null;
+}
+
 /** `meta.main_group` as words: "Meta, main group". */
 export function fieldLabel(field: string): string {
   if (field === "") return "";

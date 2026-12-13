@@ -6,6 +6,7 @@
 import type { Recipe } from "@cnx/protocol";
 import { BridgeError } from "./bridge";
 import type { ShinyPort } from "./bridge";
+import { uploadFile } from "./bldupload";
 
 /** What a data set shows in the data set bar (spec 6.11). */
 export type DatasetStatus = "queued" | "probing" | "ingesting" | "configurable" | "ready" | "blocked" | "failed" | "changed" | "relink";
@@ -24,12 +25,33 @@ export interface BldIssue {
   acknowledged: boolean;
 }
 
+/** Where the staged data set can be read for the preview: the address of its folder (under the page's own), and the key of the staged fragment it was made from. */
+export interface BldPreview {
+  base_url: string;
+  fingerprint: string;
+  cells: number;
+}
+
 export interface BldDataset {
   id: string;
   name: string;
   status: DatasetStatus;
   /** Why, for the states that need the user (the first blocking problem, the error). */
   detail: string | null;
+  /** `null` until the content is read. */
+  preview: BldPreview | null;
+}
+
+/** Where the build is (spec 6.11): `locating` waits for the output folder, `waiting` for the steps that are not done. */
+export type BuildPhase = "idle" | "locating" | "waiting" | "running" | "publishing" | "done" | "failed";
+export const BUILD_PHASES: readonly BuildPhase[] = ["idle", "locating", "waiting", "running", "publishing", "done", "failed"];
+
+/** What the last build made; `url` is the app once it answers. */
+export interface BldResult {
+  path: string;
+  kind: "app" | "datasets";
+  datasets: number;
+  url: string | null;
 }
 
 /** What the build button may do: `enabled` is the only thing the button looks at. */
@@ -39,6 +61,19 @@ export interface BldBuild {
   /** Warnings the user has not acknowledged. */
   warnings: number;
   running: boolean;
+  phase: BuildPhase;
+  /** Why the last build or the choice of the folder did not go through. */
+  error: string | null;
+  /** The user names of the login accounts R holds for this run (never the passwords). */
+  accounts: string[];
+  result: BldResult | null;
+}
+
+/** Where this page sends the files it uploads (spec 6.8); R hands out the address per session. */
+export interface BldUpload {
+  url: string;
+  /** The most R takes in one file; `null` for no limit. */
+  max_bytes: number | null;
 }
 
 /** R's answer to one request of this page. */
@@ -57,12 +92,15 @@ export interface BldState {
   issues: BldIssue[];
   datasets: BldDataset[];
   build: BldBuild;
+  /** `null` when this page cannot upload. */
+  upload: BldUpload | null;
   /** Present when this state answers a request of this page. */
   reply: BldReply | null;
 }
 
-export type JobState = "queued" | "running" | "done" | "failed" | "cancelled";
-const JOB_STATES: readonly JobState[] = ["queued", "running", "done", "failed", "cancelled"];
+/** `cancelling`: asked to stop and has not yet. */
+export type JobState = "queued" | "running" | "cancelling" | "done" | "failed" | "cancelled";
+const JOB_STATES: readonly JobState[] = ["queued", "running", "cancelling", "done", "failed", "cancelled"];
 
 export interface BldJob {
   id: string;
@@ -89,6 +127,8 @@ export interface BuilderBridge {
   edit(path: readonly string[], value: unknown): number;
   /** Ask R to do something (`sync`, and the actions of the tasks that follow). */
   action(name: string, params?: Record<string, unknown>): number;
+  /** Send a file of the user's to R; it becomes a data set. Rejects with R's reason. */
+  upload(file: File, onProgress?: (sent: number, size: number) => void): Promise<void>;
   connected(): boolean;
   close(): void;
 }
@@ -132,11 +172,60 @@ function parseDataset(x: unknown, i: number): BldDataset {
   if (!isObject(x)) throw new BridgeError(`${where} is not an object`);
   const status = need(x, "status", isText, where);
   if (!(DATASET_STATUSES as readonly string[]).includes(status)) throw new BridgeError(`${where}.status is ${status}`);
+  let preview: BldPreview | null = null;
+  if (x.preview !== null && x.preview !== undefined) {
+    const p = x.preview;
+    if (!isObject(p)) throw new BridgeError(`${where}.preview is not an object`);
+    preview = {
+      base_url: need(p, "base_url", isText, `${where}.preview`),
+      fingerprint: need(p, "fingerprint", isText, `${where}.preview`),
+      cells: need(p, "cells", isNumber, `${where}.preview`),
+    };
+  }
   return {
     id: need(x, "id", isText, where),
     name: need(x, "name", isText, where),
     status: status as DatasetStatus,
     detail: orNull(x.detail, isText, `${where}.detail`),
+    preview,
+  };
+}
+
+function parseUpload(x: unknown): BldUpload | null {
+  if (x === undefined || x === null) return null;
+  if (!isObject(x)) throw new BridgeError("bld_state.upload is not an object");
+  return { url: need(x, "url", isText, "bld_state.upload"), max_bytes: orNull(x.max_bytes, isNumber, "bld_state.upload.max_bytes") };
+}
+
+function parseBuild(x: Record<string, unknown>): BldBuild {
+  const where = "bld_state.build";
+  const enabled = need(x, "enabled", isBool, where);
+  const phase = need(x, "phase", isText, where);
+  if (!(BUILD_PHASES as readonly string[]).includes(phase)) throw new BridgeError(`${where}.phase is ${phase}`);
+  const accounts = need(x, "accounts", isArray, where);
+  if (!accounts.every(isText)) throw new BridgeError(`${where}.accounts is not a list of names`);
+  const raw = x.result;
+  let result: BldResult | null = null;
+  if (raw !== null && raw !== undefined) {
+    if (!isObject(raw)) throw new BridgeError(`${where}.result is not an object`);
+    const kind = need(raw, "kind", isText, `${where}.result`);
+    if (kind !== "app" && kind !== "datasets") throw new BridgeError(`${where}.result.kind is ${kind}`);
+    result = {
+      path: need(raw, "path", isText, `${where}.result`),
+      kind,
+      datasets: need(raw, "datasets", isNumber, `${where}.result`),
+      url: orNull(raw.url, isText, `${where}.result.url`),
+    };
+  }
+  return {
+    enabled,
+    blocking: need(x, "blocking", isNumber, where),
+    warnings: need(x, "warnings", isNumber, where),
+    running: need(x, "running", isBool, where),
+    phase: phase as BuildPhase,
+    error: orNull(x.error, isText, `${where}.error`),
+    accounts: accounts as string[],
+    result,
   };
 }
 
@@ -168,12 +257,8 @@ export function parseState(payload: unknown): BldState {
     json,
     issues: need(payload, "issues", isArray, "bld_state").map(parseIssue),
     datasets: need(payload, "datasets", isArray, "bld_state").map(parseDataset),
-    build: {
-      enabled: need(build, "enabled", isBool, "bld_state.build"),
-      blocking: need(build, "blocking", isNumber, "bld_state.build"),
-      warnings: need(build, "warnings", isNumber, "bld_state.build"),
-      running: need(build, "running", isBool, "bld_state.build"),
-    },
+    build: parseBuild(build),
+    upload: parseUpload(payload.upload),
     reply: parseReply(payload.reply),
   };
 }
@@ -208,6 +293,7 @@ export function createBuilderBridge(port: ShinyPort): BuilderBridge {
   let rid = 0;
   let up = port.connected?.() ?? false;
   let closed = false;
+  let uploadTo: BldUpload | null = null;
 
   const fault = (message: string) => {
     if (faultListeners.length === 0) console.error(`cnx builder bridge: ${message}`);
@@ -233,6 +319,7 @@ export function createBuilderBridge(port: ShinyPort): BuilderBridge {
     if (closed) return;
     try {
       const state = parseState(payload);
+      uploadTo = state.upload;
       for (const f of stateListeners) f(state);
     } catch (e) {
       fault((e as Error).message);
@@ -267,6 +354,14 @@ export function createBuilderBridge(port: ShinyPort): BuilderBridge {
     onFault: (cb) => void faultListeners.push(cb),
     edit: (path, value) => send("bld_edit", { path: [...path], value: value === undefined ? null : value }),
     action: (name, params = {}) => send("bld_action", { ...params, action: name }),
+    upload(file, onProgress) {
+      if (closed) return Promise.reject(new BridgeError("the bridge is closed"));
+      if (uploadTo === null) return Promise.reject(new BridgeError("R has not given this page an address to upload to"));
+      if (uploadTo.max_bytes !== null && file.size > uploadTo.max_bytes) {
+        return Promise.reject(new BridgeError(`${file.name} is larger than the ${Math.round(uploadTo.max_bytes / 2 ** 20)} MB this Builder takes; give its path instead`));
+      }
+      return uploadFile(uploadTo.url, file, { onProgress });
+    },
     connected: () => up,
     close() {
       closed = true;

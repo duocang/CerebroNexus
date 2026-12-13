@@ -205,16 +205,32 @@ eng_build_owner <- function(recipe) {
 # (`buildCerebro()` and the work done ahead (`eng_precompute()`) use the same)
 
 # The recipe with the assay and layer the source's own `probe` shows, where the
-# recipe names none. `head` holds the `probe` results by id (`"d01/probe"`).
+# recipe names none, and the format the probe found (`seurat_rds` or
+# `sce_rds`) where the recipe guessed it from the name. `head` holds the `probe` results by id (`"d01/probe"`).
 eng_stage_expression <- function(recipe, head) {
   for (i in seq_along(recipe$datasets)) {
     id <- recipe$datasets[[i]]$id
     if (is.null(head[[paste0(id, "/probe")]])) {
       next # not probed yet
     }
-    layers <- cnx_read_json(
+    probe <- cnx_read_json(
       file.path(head[[paste0(id, "/probe")]]$dir, "probe.json")
-    )$layers
+    )
+    layers <- probe$layers
+    # an .rds or .qs2 is told apart (Seurat, SingleCellExperiment) only by
+    # opening it: what the probe found is written into the recipe
+    source <- recipe$datasets[[i]]$source
+    if (
+      is.character(probe$format) &&
+        !is.null(source$format) &&
+        !identical(source$format, probe$format) &&
+        identical(
+          sub("^(seurat|sce)_", "", source$format),
+          sub("^(seurat|sce)_", "", probe$format)
+        )
+    ) {
+      recipe$datasets[[i]]$source$format <- probe$format
+    }
     if (length(layers$assays)) {
       recipe$datasets[[i]] <- eng_fill_defaults(
         recipe$datasets[[i]],

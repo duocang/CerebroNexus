@@ -9,11 +9,15 @@ export interface StatusBarProps {
   background: string | null;
   notice: string | null;
   connected: boolean;
+  /** Whether there is anything to cancel (R's tasks, as `bld_jobs` lists them). */
+  working: boolean;
   onGoToProblem(): void;
+  onGoToNote(): void;
+  onCancel(): void;
   onBuild(): void;
 }
 
-export function StatusBar({ build, background, notice, connected, onGoToProblem, onBuild }: StatusBarProps): VNode {
+export function StatusBar({ build, background, notice, connected, working, onGoToProblem, onGoToNote, onCancel, onBuild }: StatusBarProps): VNode {
   return (
     <footer class="bld-statusbar">
       <p class="bld-counts">
@@ -24,14 +28,26 @@ export function StatusBar({ build, background, notice, connected, onGoToProblem,
         ) : (
           <span>Nothing needs attention</span>
         )}
-        {build.warnings > 0 && <span class="bld-warnings"> {build.warnings === 1 ? "1 note" : `${build.warnings} notes`}</span>}
+        {build.warnings > 0 && " "}
+        {build.warnings > 0 && (
+          <button type="button" class="bld-notes" onClick={onGoToNote}>
+            {build.warnings === 1 ? "1 note" : `${build.warnings} notes`}
+          </button>
+        )}
       </p>
-      <p class="bld-background">{background ?? ""}</p>
+      <p class="bld-background" data-field="background">
+        {background ?? ""}
+      </p>
+      {working && (
+        <button type="button" data-action="cancel-all" disabled={!connected} onClick={onCancel}>
+          Cancel all
+        </button>
+      )}
       <p class="bld-notice" role="status" aria-live="polite">
         {!connected ? "Not connected to R. Waiting to reconnect." : (notice ?? "")}
       </p>
       <button type="button" class="bld-build" disabled={!build.enabled || !connected} onClick={onBuild}>
-        Build
+        {build.running ? "Building" : "Build"}
       </button>
     </footer>
   );

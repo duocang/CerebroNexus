@@ -11,6 +11,8 @@ export interface DatasetBarProps {
   datasets: readonly BldDataset[];
   jobs: readonly BldJob[];
   current: string | null;
+  /** What goes above the list (the controls that add data sets). */
+  header?: VNode;
   onChoose(id: string): void;
 }
 
@@ -33,7 +35,7 @@ export function moveTarget(key: string, ids: readonly string[], at: number): str
   }
 }
 
-export function DatasetBar({ datasets, jobs, current, onChoose }: DatasetBarProps): VNode {
+export function DatasetBar({ datasets, jobs, current, header, onChoose }: DatasetBarProps): VNode {
   const ids = datasets.map((d) => d.id);
   const onKey = (e: KeyboardEvent): void => {
     const root = e.currentTarget as HTMLElement;
@@ -48,6 +50,7 @@ export function DatasetBar({ datasets, jobs, current, onChoose }: DatasetBarProp
   };
   return (
     <div class="bld-databar">
+      {header}
       {datasets.length === 0 ? (
         <p class="bld-empty">No data sets yet.</p>
       ) : (

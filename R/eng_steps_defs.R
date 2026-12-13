@@ -16,16 +16,28 @@ ENG_ADAPTER_VERSION <- 1L
 
 eng_steps <- function() {
   list(
-    eng_step("probe", version = 2L, fields = "source", run = eng_run_probe),
+    # the format is what the source turns out to be, a function of the file's
+    # identity: a recipe that guessed it from the name (a `.rds` is Seurat or a
+    # SingleCellExperiment) gets it corrected without a new key, here and in the
+    # steps that read the source
+    eng_step(
+      "probe",
+      version = 2L,
+      fields = "source",
+      except = "source.format",
+      run = eng_run_probe
+    ),
     eng_step(
       "ingest",
       fields = c("source", "spatial.split_by", "spatial.reductions"),
+      except = "source.format",
       params = function() list(adapter = ENG_ADAPTER_VERSION),
       run = eng_run_ingest
     ),
     eng_step(
       "expression",
       fields = c("source", "expression.assay", "expression.layer"),
+      except = "source.format",
       run = eng_run_expression,
       params = function() {
         list(chunk_bytes = cnx_chunk_bytes(), cnx_version = CNX_VERSION)

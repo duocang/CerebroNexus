@@ -1,0 +1,118 @@
+# The preview of a data set (spec 6.11): the browser draws the staged data set
+# with the Viewer's own modules. For that the staged `ingest` fragment is put
+# in the shape of a data set: `cnxAssemble()` on that one fragment, which only
+# links its files (the same call `assemble` makes), into a folder that is
+# served as a static path under a prefix nobody guesses. The page reads the
+# arrays from there, once; what the user then changes (the projection, the
+# column the points are coloured by, the colours) is applied in the page to
+# what it has read, and no request is made for it.
+#
+# The data set is made again only when the fragment is another one (another
+# key of `ingest`): editing the recipe does not make it.
+
+BAPP_PREVIEW_DIR <- "preview"
+
+# A prefix for the static path, new for every Builder run.
+bapp_preview_prefix <- function() {
+  paste0(
+    "bld-preview-",
+    paste(sprintf("%02x", as.integer(openssl::rand_bytes(12L))), collapse = "")
+  )
+}
+
+bapp_preview_root <- function(ws) {
+  file.path(ws$scratch, BAPP_PREVIEW_DIR)
+}
+
+#' Make or refresh the previews of the data sets whose `ingest` is done
+#'
+#' @return `TRUE` when something changed (a preview was made or dropped).
+#' @noRd
+bapp_ws_previews <- function(ws) {
+  if (!isTRUE(ws$engine) || is.null(ws$jobs) || is.null(ws$scratch)) {
+    return(invisible(FALSE))
+  }
+  recipe <- bapp_engine_recipe(ws$recipe, ws$scratch)
+  plan <- tryCatch(eng_plan(recipe), error = function(e) NULL)
+  changed <- FALSE
+  now <- list()
+  for (d in recipe$datasets) {
+    done <- if (!is.null(plan)) bapp_ws_results(ws, plan, d$id)
+    key <- done$ingest$key
+    if (is.null(key)) {
+      next
+    }
+    kept <- ws$previews[[d$id]]
+    if (!is.null(kept) && identical(kept$key, key)) {
+      now[[d$id]] <- kept
+      next
+    }
+    now[[d$id]] <- bapp_preview_make(ws, d, done$ingest)
+    changed <- TRUE
+  }
+  if (!identical(names(now), names(ws$previews))) {
+    changed <- TRUE
+  }
+  # what is not wanted any more goes (the links, not the files they point to)
+  for (id in setdiff(names(ws$previews), names(now))) {
+    unlink(
+      file.path(bapp_preview_root(ws), ws$previews[[id]]$name),
+      recursive = TRUE
+    )
+  }
+  for (id in intersect(names(now), names(ws$previews))) {
+    if (!identical(now[[id]]$key, ws$previews[[id]]$key)) {
+      unlink(
+        file.path(bapp_preview_root(ws), ws$previews[[id]]$name),
+        recursive = TRUE
+      )
+    }
+  }
+  ws$previews <- now
+  invisible(changed)
+}
+
+# One preview: the data set of the ingest fragment alone.
+bapp_preview_make <- function(ws, dataset, ingest) {
+  name <- sprintf("%s-%s.cnx", dataset$id, substr(ingest$key, 1L, 10L))
+  dir <- bapp_preview_root(ws)
+  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  made <- tryCatch(
+    {
+      frags <- eng_assemble_infos(list(ingest = ingest$dir))
+      eff <- eng_assemble_effective(dataset, frags)
+      args <- eng_assemble_args(eff, frags)$args
+      do.call(
+        cnxAssemble,
+        c(
+          list(
+            path = file.path(dir, name),
+            fragments = unname(frags$dirs),
+            overwrite = TRUE
+          ),
+          args
+        )
+      )
+      frags$infos[[1L]]$n_cells
+    },
+    error = function(e) e
+  )
+  if (inherits(made, "error")) {
+    return(list(key = ingest$key, name = name, error = conditionMessage(made)))
+  }
+  list(key = ingest$key, name = name, cells = as.integer(made))
+}
+
+#' What `bld_state.datasets[].preview` says of a data set
+#' @noRd
+bapp_preview_entry <- function(ws, id) {
+  p <- ws$previews[[id]]
+  if (is.null(p) || !is.null(p$error)) {
+    return(NULL)
+  }
+  list(
+    base_url = paste0(ws$preview_prefix, "/", p$name),
+    fingerprint = p$key,
+    cells = p$cells
+  )
+}

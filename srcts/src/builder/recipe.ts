@@ -44,12 +44,53 @@ export function sourceText(source: RecipeSource): { kind: string; name: string; 
   }
 }
 
-/** What the output bar says about the build, as far as the recipe knows: the rest is for the output panel (B-08). */
-export function outputOf(recipe: Recipe): { name: string | null; kind: "app" | "datasets"; dir: string | null; datasets: number } {
+/** The pages the app can open on (`output.initial_page` in the recipe schema). */
+export const INITIAL_PAGES = [
+  "projection",
+  "expression",
+  "linked_views",
+  "spatial",
+  "trajectory",
+  "immune",
+  "hla",
+  "trekker",
+  "markers",
+  "most_expressed",
+  "pathways",
+  "extra",
+  "data_info",
+  "groups",
+  "gene_id_conversion",
+  "color_management",
+  "about",
+] as const;
+
+/** The output options as the output bar shows them: what the recipe says, and the default where it says nothing. */
+export interface OutputView {
+  name: string | null;
+  kind: "app" | "datasets";
+  dir: string | null;
+  datasets: number;
+  initialDataset: string | null;
+  initialPage: string | null;
+  welcome: string;
+  uploadUi: boolean;
+  login: boolean;
+  loginTimeout: number | null;
+}
+
+export function outputOf(recipe: Recipe): OutputView {
+  const o = recipe.output;
   return {
-    name: recipe.output.name ?? null,
-    kind: recipe.output.kind ?? "app",
-    dir: recipe.output.dir ?? null,
+    name: o.name ?? null,
+    kind: o.kind ?? "app",
+    dir: o.dir ?? null,
     datasets: recipe.datasets.length,
+    initialDataset: o.initial_dataset ?? null,
+    initialPage: o.initial_page ?? null,
+    welcome: o.welcome ?? "",
+    uploadUi: o.upload_ui ?? false,
+    login: o.login ?? false,
+    loginTimeout: o.login_timeout_minutes ?? null,
   };
 }
