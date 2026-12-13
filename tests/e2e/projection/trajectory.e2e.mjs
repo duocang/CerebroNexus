@@ -3,11 +3,13 @@
 //
 //   CNX_E2E_TMP=C:/Users/wangx/Projects/catch/rebuild/e2e node --test --test-timeout=240000 ../tests/e2e/projection/trajectory.e2e.mjs
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
-import { canvasBox, drag, f32, openOn, openSettings, settled, snapshot, startBrowser, startMany, TINY, useTool, variant } from "../specialist/harness.mjs";
+import { canvasBox, drag, f32, FIXTURES, openOn, openSettings, settled, snapshot, startBrowser, startMany, TINY, useTool, variant } from "../specialist/harness.mjs";
 
+// the demo data set of the complete viewer, if it is on this machine
+const COMPLETE = process.env.CNX_COMPLETE_VIEWER ?? "C:/Users/wangx/Projects/data/large-examples/cnx-content/complete-viewer.cnx";
 const SHOTS = process.env.CNX_FP13_SHOTS ?? "C:/Users/wangx/Projects/catch/rebuild/fp13";
 mkdirSync(SHOTS, { recursive: true });
 
@@ -17,6 +19,9 @@ before(async () => {
   app = await startMany((tmp) => [
     { id: "a", name: "Alpha", dir: variant(tmp, TINY, "a", () => undefined) },
     // no trajectory: the list is the plain list of the projections
+    // the fixture of the Trajectory page: six real trajectories, two of them over only some of the cells
+    { id: "f", name: "Fixture", dir: path.join(FIXTURES, "fixture-trajectory.cnx") },
+    ...(existsSync(COMPLETE) ? [{ id: "c", name: "Complete", dir: COMPLETE }] : []),
     { id: "n", name: "None", dir: variant(tmp, TINY, "n", (m) => ((m.trajectories = []), (m.pages = m.pages.filter((p) => p !== "trajectory")))) },
     // only a method the Trajectory page does not know
     { id: "u", name: "Unsupported", dir: variant(tmp, TINY, "u", (m) => ((m.trajectories = m.trajectories.filter((t) => t.method === "custom_method")), (m.pages = m.pages.filter((p) => p !== "trajectory")))) },
@@ -29,11 +34,12 @@ after(async () => {
 });
 
 const dir = (id) => app.datasets.find((d) => d.id === id).dir;
+const has = (id) => app.datasets.some((d) => d.id === id);
 const u32 = (file) => {
   const b = readFileSync(file);
   return new Uint32Array(b.buffer, b.byteOffset, b.byteLength / 4);
 };
-const traj = (t, edges = true) => ({ rows: u32(path.join(dir("a"), "traj", t, "rows.u32")), xy: f32(path.join(dir("a"), "traj", t, "xy.f32")), edges: edges ? f32(path.join(dir("a"), "traj", t, "edges.f32")) : null });
+const traj = (t, edges = true, id = "a") => ({ rows: u32(path.join(dir(id), "traj", t, "rows.u32")), xy: f32(path.join(dir(id), "traj", t, "xy.f32")), edges: edges ? f32(path.join(dir(id), "traj", t, "edges.f32")) : null });
 const open = async (id, page = "projection") => {
   const p = await openOn(browser, app, `page=${page}&dataset=${id}`, { width: 1100, height: 720 });
   await settled(p, 500);
@@ -190,6 +196,43 @@ describe("FP-13 the Trajectory page still has its own", () => {
     const t = traj("000");
     assert.equal(s.panels[0].nVisible, t.rows.length);
     assert.equal(s.panels[0].lines.segments, t.edges.length / 4);
+    clean(page);
+    await page.close();
+  });
+});
+
+describe("FP-13 on the data sets of the Trajectory page's tests", () => {
+  test("a trajectory over some of the cells (108 of 120): its cells, its edges, and a file named for it", async () => {
+    const page = await open("f");
+    const names = (await listOf(page, "Projection")).map((i) => i.text);
+    assert.equal(names.length, 1 + 1 + 1 + 6);
+    assert.deepEqual(names.slice(0, 3), ["Projections", "UMAP", "Trajectories"]);
+    assert.ok(names.includes("scvelo // velocity_umap (velocity_pseudotime)"));
+    await pick(page, "Projection", "scvelo // velocity_umap (velocity_pseudotime)");
+    const t = traj("004", true, "f");
+    const s = await snapshot(page);
+    assert.equal(s.panels[0].state, "ready");
+    assert.equal(t.rows.length, 108);
+    assert.equal(s.panels[0].nVisible, 108);
+    assert.equal(s.panels[0].nPoints, 120);
+    assert.equal(s.panels[0].lines.segments, t.edges.length / 4);
+    assert.deepEqual(await page.evaluate(() => window.__cnxProbe.drawnRows(0)), Array.from(t.rows));
+    await page.screenshot({ path: path.join(SHOTS, "projection-fixture-trajectory.png") });
+    const [download] = await Promise.all([page.waitForEvent("download"), page.locator(".cnx-tools button[aria-label=\"Download PNG\"]").click()]);
+    assert.match(download.suggestedFilename(), /^projection-scvelo_velocity_umap_velocity_pseudotime_-\d{8}-\d{6}\.png$/);
+    clean(page);
+    await page.close();
+  });
+
+  test("the trajectory of the complete viewer's demo data", async (t) => {
+    if (!has("c")) return t.skip("the data set is not on this machine");
+    const page = await open("c");
+    assert.ok((await listOf(page, "Projection")).some((i) => i.text === "monocle2 // lineage"));
+    await pick(page, "Projection", "monocle2 // lineage");
+    const s = await snapshot(page);
+    assert.equal(s.panels[0].space, "traj:monocle2/lineage");
+    assert.equal(s.panels[0].nVisible, 180);
+    assert.equal(s.panels[0].lines.segments, traj("000", true, "c").edges.length / 4);
     clean(page);
     await page.close();
   });
