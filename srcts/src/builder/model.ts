@@ -5,10 +5,15 @@
 // `state.build.enabled` and nothing else, and a change takes effect when R's
 // next state has it.
 import { computed, signal } from "@preact/signals";
-import type { BldJob, BldState, BuilderBridge } from "@cnx/bridge";
+import type { BldJob, BldMeta, BldState, BuilderBridge } from "@cnx/bridge";
 import type { ProjectionSession } from "../pages/projection/session";
 import type { SpatialSession } from "../pages/spatial/session";
+import { parseMetaView } from "./metaview";
+import type { MetaView } from "./metaview";
 import type { Edit } from "./recipe";
+
+/** What the page has of the columns of a staged data set: the file is being read, is read, or could not be. */
+export type MetaLoad = { status: "loading" } | { status: "ready"; view: MetaView } | { status: "failed"; error: string };
 
 /** A file on its way to R. */
 export interface Sending {
@@ -60,6 +65,12 @@ export class BuilderModel {
   readonly sending = signal<readonly Sending[]>([]);
   /** What the last copy of the report came to, in words; `null` before the first. */
   readonly copied = signal<string | null>(null);
+  /** The file R wrote of each data set's columns, once read, by data set (what the metadata is configured from; R's file, not a choice of the page's). */
+  readonly metas = signal<Readonly<Record<string, MetaLoad & { fingerprint: string }>>>({});
+  /** The column of each data set whose levels the metadata page shows. */
+  readonly column = signal<Readonly<Record<string, string>>>({});
+  /** The text the list of columns is narrowed to. */
+  readonly columnFilter = signal("");
   /** The projection session of the preview that is open, for the probe; the Viewer's own object. */
   readonly previewing = signal<ProjectionSession | null>(null);
   /** The spatial session of the preview, when the preview is drawn as the sections; the Viewer's own object. */
@@ -121,6 +132,32 @@ export class BuilderModel {
     if (this.chosen.value === id) return;
     this.chosen.value = id;
     if (this.connected.value) this.action("focus", { dataset: id });
+  }
+
+  /** Read the file of a data set's columns, once for each staged result; `read` fetches it. */
+  loadMeta(id: string, ref: BldMeta, read: (url: string) => Promise<unknown>): void {
+    if (this.metas.value[id]?.fingerprint === ref.fingerprint) return;
+    const put = (load: MetaLoad): void => {
+      // a result that came after the data set had moved on to another one is not kept
+      if (this.metas.value[id]?.fingerprint !== ref.fingerprint) return;
+      this.metas.value = { ...this.metas.value, [id]: { ...load, fingerprint: ref.fingerprint } };
+    };
+    this.metas.value = { ...this.metas.value, [id]: { status: "loading", fingerprint: ref.fingerprint } };
+    void read(ref.url).then(
+      (raw) => {
+        try {
+          put({ status: "ready", view: parseMetaView(raw) });
+        } catch (e) {
+          put({ status: "failed", error: (e as Error).message });
+        }
+      },
+      (e: unknown) => put({ status: "failed", error: e instanceof Error ? e.message : String(e) }),
+    );
+  }
+
+  /** Show the levels of this column of the data set. */
+  showColumn(id: string, name: string): void {
+    this.column.value = { ...this.column.value, [id]: name };
   }
 
   /** Add the files or folders at these paths (typed by the user). */

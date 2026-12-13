@@ -4,10 +4,12 @@
 // tasks that own them.
 import type { VNode } from "preact";
 import type { BldDataset, BldIssue, BldJob } from "@cnx/bridge";
+import { ExpressionPanel } from "./expressionpanel";
 import { TextField } from "./fields";
 import { IssueList } from "./issuelist";
 import { jobsOf, stepLabel } from "./jobs";
-import type { RecipeDataset } from "./recipe";
+import { ProjectionPanel } from "./projectionpanel";
+import type { Edit, RecipeDataset } from "./recipe";
 import { sourceText } from "./recipe";
 import { STATUS_LABEL, STATUS_MARK, STATUS_TONE } from "./statuses";
 
@@ -18,15 +20,19 @@ export interface DatasetPageProps {
   jobs: readonly BldJob[];
   refusals: number;
   connected: boolean;
+  /** The page of its metadata (`<MetaSection>`), where the values are written. */
+  meta?: VNode | null;
   /** The preview of the data set (`<Preview>`), where there is one. */
   preview?: VNode | null;
   onRename(id: string, name: string): void;
+  /** Any change of the recipe: the panels of the page send theirs through this one. */
+  onEdit(edit: Edit): void;
   onCancel(id: string): void;
   onRetry(id: string): void;
   onAcknowledge(issue: BldIssue): void;
 }
 
-export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected, preview, onRename, onCancel, onRetry, onAcknowledge }: DatasetPageProps): VNode {
+export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected, meta, preview, onRename, onEdit, onCancel, onRetry, onAcknowledge }: DatasetPageProps): VNode {
   if (dataset === undefined || recipe === undefined) {
     return (
       <main class="bld-page" id="bld-page" tabIndex={-1}>
@@ -67,13 +73,16 @@ export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected
         <span>{source.kind}</span> <strong>{source.name}</strong>
         {source.path !== null && <small class="bld-path"> {source.path}</small>}
       </p>
-      {dataset.columns !== null && <Head dataset={dataset} />}
+      {dataset.columns !== null && <Head dataset={dataset} columns={meta === undefined || meta === null} />}
       {waitingValues && (
         <p class="bld-values-pending" role="status" data-field="values.pending">
           The values of the metadata are being written. The colours, the preview and the defaults come when they are.
         </p>
       )}
       <IssueList id="bld-issues-page" title="To look at" issues={issues} onAcknowledge={onAcknowledge} />
+      <ExpressionPanel dataset={dataset} recipe={recipe} connected={connected} onEdit={onEdit} />
+      <ProjectionPanel dataset={dataset} recipe={recipe} connected={connected} onEdit={onEdit} />
+      {meta}
       {preview}
       {dataset.preview_error !== null && (
         <p class="bld-error" role="alert" data-field="preview.error">
@@ -97,12 +106,12 @@ export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected
   );
 }
 
-/** What the file's head says, which is known before the values are: the columns with their types and the projections. */
-function Head({ dataset }: { dataset: BldDataset }): VNode {
+/** What the file's head says, which is known before the values are: the columns with their types (the projections are on their own panel). Once the page of the metadata is there it lists the columns, so they are not listed twice. */
+function Head({ dataset, columns: withColumns }: { dataset: BldDataset; columns: boolean }): VNode | null {
+  if (!withColumns) return null;
   const columns = dataset.columns ?? [];
-  const reductions = dataset.reductions ?? [];
   return (
-    <section class="bld-head" aria-label="Columns and projections" data-field="head">
+    <section class="bld-head" aria-label="Columns" data-field="head">
       <h3>
         Columns <small data-field="head.columns">{columns.length}</small>
       </h3>
@@ -110,16 +119,6 @@ function Head({ dataset }: { dataset: BldDataset }): VNode {
         {columns.map((c) => (
           <li key={c.name} data-column={c.name}>
             <span>{c.name}</span> <small>{c.type}</small>
-          </li>
-        ))}
-      </ul>
-      <h3>
-        Projections <small data-field="head.reductions">{reductions.length}</small>
-      </h3>
-      <ul data-list="reductions">
-        {reductions.map((r) => (
-          <li key={r.name} data-reduction={r.name}>
-            <span>{r.name}</span> <small>{r.dims} dimensions</small>
           </li>
         ))}
       </ul>

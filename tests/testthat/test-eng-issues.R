@@ -345,6 +345,72 @@ test_that("groups: none possible, none chosen, left out, absent, not candidates"
   )
 })
 
+test_that("an order of levels that does not fit its column is blocked (BI-M15)", {
+  m <- is_manifest(list(
+    is_cat("seurat_clusters", as.character(0:2)),
+    is_cat("orig.ident", c("a", "b")),
+    is_num("nCount_RNA"),
+    is_num("nFeature_RNA")
+  ))
+  m$meta[[2L]]$levels <- list("a", "b", "N/A")
+  m$meta[[2L]]$counts <- list(10, 20, 5)
+  m$meta[[2L]]$na_level <- 2L
+  st <- is_staged(manifest = m)
+  codes <- function(...) is_codes(is_recipe(...), st)
+  # the whole set of levels, the missing one left out of the list
+  expect_identical(
+    codes(meta.level_order = list(orig.ident = list("b", "a"))),
+    character()
+  )
+  expect_identical(
+    codes(meta.level_order = list(seurat_clusters = list("2", "0", "1"))),
+    character()
+  )
+  # a level missing, a level that is not there, the column absent or a number
+  got <- eng_issues(
+    is_recipe(meta.level_order = list(orig.ident = list("b"))),
+    st
+  )
+  expect_identical(got$code, "BI-M15")
+  expect_identical(got$fact, "missing:a:orig.ident")
+  expect_match(got$message, "'a' is not in the order")
+  got <- eng_issues(
+    is_recipe(meta.level_order = list(orig.ident = list("a", "b", "c"))),
+    st
+  )
+  expect_identical(got$fact, "unknown:c:orig.ident")
+  # the level of missing values is not part of the order
+  expect_identical(
+    codes(meta.level_order = list(orig.ident = list("a", "b", "N/A"))),
+    "BI-M15"
+  )
+  got <- eng_issues(is_recipe(meta.level_order = list(nope = list("a"))), st)
+  expect_identical(got$fact, "absent:nope")
+  got <- eng_issues(
+    is_recipe(meta.level_order = list(nCount_RNA = list("a"))),
+    st
+  )
+  expect_identical(got$fact, "not_categorical:nCount_RNA")
+  # a column that is left out is not looked at
+  expect_identical(
+    codes(
+      meta.exclude = list("orig.ident"),
+      meta.level_order = list(orig.ident = list("zzz"))
+    ),
+    character()
+  )
+  # the names of a column of more than 256 levels are not in the manifest
+  big <- is_cat("big", character())
+  big$levels <- NULL
+  big$counts <- as.list(rep(1, 300))
+  m$meta[[5L]] <- big
+  got <- eng_issues(
+    is_recipe(meta.level_order = list(big = list("a"))),
+    is_staged(manifest = m)
+  )
+  expect_identical(got$fact, "too_many:big")
+})
+
 test_that("a rename that gives two columns one name, or none, is blocked", {
   expect_identical(
     is_codes(is_recipe(meta.rename = list(orig.ident = "seurat_clusters"))),
@@ -584,6 +650,7 @@ test_that("every code of the capability list is produced by a test above", {
     "BI-M05",
     "BI-M06",
     "BI-M07",
+    "BI-M15",
     "BI-J04",
     "BI-J05",
     "BI-J06",

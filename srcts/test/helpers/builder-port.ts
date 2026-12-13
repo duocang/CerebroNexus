@@ -1,9 +1,9 @@
 // A fake Shiny for the tests of the Builder's page: what the page sends is
 // kept, what R would send is pushed by the test.
-import type { BldDataset, BldIssue, BldPreview, ShinyPort } from "@cnx/bridge";
+import type { BldDataset, BldIssue, BldMeta, BldPreview, ShinyPort } from "@cnx/bridge";
 
 /** A data set as the tests write it: the preview is left out unless it matters. */
-export type DatasetRow = Omit<BldDataset, "preview" | "preview_error" | "values" | "columns" | "reductions"> & { preview?: BldPreview | null; preview_error?: string | null; values?: BldDataset["values"]; columns?: BldDataset["columns"]; reductions?: BldDataset["reductions"] };
+export type DatasetRow = Omit<BldDataset, "preview" | "preview_error" | "values" | "columns" | "reductions" | "assays" | "detected" | "meta"> & { preview?: BldPreview | null; meta?: BldMeta | null; preview_error?: string | null; values?: BldDataset["values"]; columns?: BldDataset["columns"]; reductions?: BldDataset["reductions"]; assays?: BldDataset["assays"]; detected?: BldDataset["detected"] };
 
 export class FakeBuilderPort implements ShinyPort {
   handlers = new Map<string, (p: unknown) => void>();
@@ -47,7 +47,8 @@ export class FakeBuilderPort implements ShinyPort {
   }
 }
 
-export function recipeJson(names: string[] = ["PBMC", "Brain"], output: Record<string, unknown> = {}): string {
+/** `extra` is what the recipe holds of a data set besides its source, by id: the assay and layer, the species, the projections. */
+export function recipeJson(names: string[] = ["PBMC", "Brain"], output: Record<string, unknown> = {}, extra: Record<string, Record<string, unknown>> = {}): string {
   return JSON.stringify({
     recipe: 1,
     name: "test",
@@ -55,19 +56,20 @@ export function recipeJson(names: string[] = ["PBMC", "Brain"], output: Record<s
       id: `d${String(i + 1).padStart(2, "0")}`,
       name,
       source: { kind: "file", path: `/data/${name}.rds`, format: "seurat_rds", identity: { bytes: 12, mtime: "2026-01-01T00:00:00Z", file_id: null } },
+      ...extra[`d${String(i + 1).padStart(2, "0")}`],
     })),
     output,
   });
 }
 
 /** A `bld_state` payload as R sends it. */
-export function statePayload(over: Partial<{ version: number; names: string[]; datasets: DatasetRow[]; issues: BldIssue[]; enabled: boolean; blocking: number; warnings: number; running: boolean; reply: unknown; output: Record<string, unknown>; upload: { url: string; max_bytes: number | null }; accounts: string[]; result: unknown }> = {}): Record<string, unknown> {
+export function statePayload(over: Partial<{ version: number; names: string[]; datasets: DatasetRow[]; issues: BldIssue[]; enabled: boolean; blocking: number; warnings: number; running: boolean; reply: unknown; output: Record<string, unknown>; recipe: Record<string, Record<string, unknown>>; upload: { url: string; max_bytes: number | null }; accounts: string[]; result: unknown }> = {}): Record<string, unknown> {
   const names = over.names ?? ["PBMC", "Brain"];
   const issues = over.issues ?? [];
   const blocking = over.blocking ?? issues.filter((i) => i.level === "blocking").length;
   const payload: Record<string, unknown> = {
     version: over.version ?? 0,
-    recipe: recipeJson(names, over.output ?? {}),
+    recipe: recipeJson(names, over.output ?? {}, over.recipe ?? {}),
     issues,
     datasets: (over.datasets ?? names.map((name, i) => ({ id: `d${String(i + 1).padStart(2, "0")}`, name, status: "ready" as const, detail: null, preview: null }))).map((row) => ({ values: "ready", ...row })),
     build: { enabled: over.enabled ?? blocking === 0, blocking, warnings: over.warnings ?? 0, running: over.running ?? false, phase: over.running ? "running" : "idle", error: null, accounts: over.accounts ?? [], result: over.result ?? null },
