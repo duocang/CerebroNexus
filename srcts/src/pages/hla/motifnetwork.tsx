@@ -5,6 +5,7 @@ import { useEffect, useState } from "preact/hooks";
 import { Drawer, Section, Select, Slider } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { ScatterStage, useScatter } from "../scatter/frame";
+import { HlaLink } from "./link";
 import type { LegendMode } from "./session";
 import { NetworkSession } from "./session";
 import { MAX_MOTIF, MIN_MOTIF, NODE_EXACT, NODE_SCALE_MAX, NODE_SCALE_MIN } from "./view";
@@ -18,11 +19,12 @@ const LEGEND_CHOICES: Array<{ value: LegendMode; label: string }> = [
   { value: "never", label: "Hide" },
 ];
 
-export function MotifNetwork(props: PageProps): VNode {
+export function MotifNetwork(props: PageProps & { link?: HlaLink }): VNode {
   const { bridge } = props;
+  const link = props.link ?? new HlaLink();
   const { canvas, frame, session, failure } = useScatter<NetworkSession>(
     props,
-    (m, renderer, picker, tokens) => new NetworkSession(props.dataset, m, renderer, picker, tokens),
+    (m, renderer, picker, tokens) => new NetworkSession(props.dataset, m, renderer, picker, tokens, link),
     (s) => s.open(),
   );
   const [settings, setSettings] = useState(false);

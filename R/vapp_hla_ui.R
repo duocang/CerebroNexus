@@ -1,7 +1,8 @@
 # HLA and TCR motifs: the static interface (spec 7.3). The controls are written
 # here once and filled by `update*` from the server; `renderUI` makes none of
-# them. The page has the tabs that R works out (HLA Associations, Data & QC); the
-# motif network and its table are views of the browser (T-03, ST-12).
+# them. The page has the tabs that R works out (HLA Associations, Data & QC) and
+# the analysis package (ST-12); the motif network and its table are views of the
+# browser (T-03, ST-12).
 
 VAPP_HLA_SUBTITLE <- paste0(
   "Exploratory HLA context and association ",
@@ -45,6 +46,15 @@ vapp_hla_ui <- function(id) {
       "output.has_typing === 'no'",
       note("no_typing", "cnx-result-message")
     ),
+    htmltools::tags$div(
+      class = "cnx-result-choose",
+      shiny::selectInput(
+        ns("chain"),
+        "Chain",
+        choices = character(),
+        selectize = FALSE
+      )
+    ),
     panel(
       "output.has_typing === 'yes'",
       panel(
@@ -73,12 +83,6 @@ vapp_hla_ui <- function(id) {
         shiny::selectInput(
           ns("allele"),
           "HLA allele",
-          choices = character(),
-          selectize = FALSE
-        ),
-        shiny::selectInput(
-          ns("chain"),
-          "Chain",
           choices = character(),
           selectize = FALSE
         ),
@@ -114,6 +118,42 @@ vapp_hla_ui <- function(id) {
           "1 = carrier, 0 = locus-typed non-carrier, blank = locus untyped."
         ),
         table("matrix")
+      )
+    ),
+    section(
+      "Analysis package",
+      htmltools::tags$p(
+        class = "cnx-result-note",
+        paste(
+          "The tables behind the network of the chain, and a manifest of how",
+          "they were made: the nodes, edges and motifs of the network of all",
+          "cells at the smallest motif size set here, and with a typing the",
+          "typing and the overlap of the locked feature. A picture cannot be",
+          "recomputed or audited; these can."
+        )
+      ),
+      htmltools::tags$div(
+        class = "cnx-result-choose",
+        shiny::numericInput(
+          ns("pkg_min"),
+          "Minimum motif size of the package",
+          value = 2L,
+          min = VAPP_HLA_MIN_NODES[[1L]],
+          max = VAPP_HLA_MIN_NODES[[2L]],
+          step = 1L
+        ),
+        shiny::checkboxInput(
+          ns("pkg_isolated"),
+          "Include unconnected CDR3s in the package",
+          value = FALSE
+        )
+      ),
+      htmltools::tags$div(
+        class = "cnx-result-downloads",
+        shiny::downloadButton(
+          ns("package"),
+          "Download analysis (tables + manifest)"
+        )
       )
     )
   )

@@ -202,6 +202,17 @@ vapp_hla_server <- function(
     })
     allele <- shiny::reactive(vapp_pick(input$allele, allele_choices()$allele))
 
+    # --- the analysis package (ST-12): the smallest motif size opens at the
+    # one the data set chose for the chain, and follows the chain
+    entry <- shiny::reactive(info()$chains[[shiny::req(chain())]])
+    shiny::observeEvent(entry(), {
+      shiny::updateNumericInput(
+        session,
+        "pkg_min",
+        value = vapp_hla_min_nodes(entry()[["default_min_nodes"]])
+      )
+    })
+
     # --- the features of the network of the chain, from the network of all cells
     associations <- shiny::reactive(identical(tab(), "associations"))
     catalog <- shiny::reactive({
@@ -470,6 +481,66 @@ vapp_hla_server <- function(
       filename = function() "hla_typing_normalized.csv",
       content = function(file) {
         utils::write.csv(typing(), file, row.names = FALSE, na = "")
+      }
+    )
+    output$package <- shiny::downloadHandler(
+      filename = function() vapp_hla_package_name(chain()),
+      content = function(file) {
+        ds <- open_ds()
+        min_nodes <- vapp_hla_min_nodes(
+          input$pkg_min,
+          entry()[["default_min_nodes"]]
+        )
+        isolated <- isTRUE(input$pkg_isolated)
+        tables <- vapp_hla_network_tables(ds, entry(), min_nodes, isolated)
+        active <- if (has_typing()) typing()
+        # the overlap of the locked feature, when one is locked and the
+        # repertoire has been read; the manifest says which
+        table <- if (has_typing()) {
+          tryCatch(overlap(), error = function(e) NULL)
+        }
+        what <- if (!has_typing()) {
+          NULL
+        } else if (is.data.frame(table) && nrow(table) > 0L) {
+          sprintf(
+            "written for %s, %s %s of chain %s",
+            allele(),
+            if (identical(feature_type(), "motif")) "motif" else "CDR3 node",
+            input$feature,
+            chain()
+          )
+        } else {
+          paste(
+            "(not written: no feature is locked, or the immune",
+            "repertoire has not been read yet)"
+          )
+        }
+        manifest <- vapp_hla_package_manifest(
+          ds,
+          info(),
+          chain(),
+          tables,
+          min_nodes,
+          isolated,
+          typing = active,
+          channel = if (is.data.frame(override()) && nrow(override())) {
+            "session upload"
+          } else if (has_typing()) {
+            "stored"
+          } else {
+            "none"
+          },
+          allele = if (has_typing()) allele() else NA_character_,
+          overlap = what,
+          version = vapp_about_version(config)
+        )
+        # a staging folder of its own for each download: sessions share this
+        # process
+        dir <- tempfile("hla-package-")
+        dir.create(dir, recursive = TRUE)
+        on.exit(unlink(dir, recursive = TRUE), add = TRUE)
+        files <- vapp_hla_package_files(dir, manifest, tables, active, table)
+        vapp_hla_zip(files, file)
       }
     )
     output$template <- shiny::downloadHandler(
