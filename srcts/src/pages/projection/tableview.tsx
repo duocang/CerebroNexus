@@ -26,7 +26,7 @@ export function TableView({ session, bridge }: { session: Pick<ProjectionSession
   if (sel === null) return null;
   const rows = t.rows().length;
   const names = t.columns.value;
-  const columns: Column[] = names.map((n) => ({ key: n, title: n === CELL_COLUMN ? "Barcode" : n, width: n === CELL_COLUMN ? CELL_WIDTH : COLUMN_WIDTH }));
+  const columns: Column[] = names.map((n) => ({ key: n, title: t.title(n), width: n === CELL_COLUMN ? CELL_WIDTH : COLUMN_WIDTH }));
   const busy = t.busy.value;
   return (
     <section class="cnx-table-panel" aria-label="Selected cells">

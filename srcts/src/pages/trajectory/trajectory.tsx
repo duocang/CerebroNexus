@@ -1,0 +1,65 @@
+// The Trajectory page (TRJ-001 to TRJ-020): the cells of one trajectory with its edges, coloured by state,
+// pseudotime or a grouping column, and under the picture the distribution along pseudotime, the states by
+// group and the expression metrics, each read only when it comes near the screen (TRJ-015).
+import type { VNode } from "preact";
+import { useEffect, useState } from "preact/hooks";
+import { Drawer, Select } from "@cnx/ui";
+import type { PageProps } from "../shell/shell";
+import { AppearanceSection, FilterSection, ScatterStage, useScatter } from "../scatter/frame";
+import { useChartStyle } from "../stats/chartstyle";
+import { DistributionBox } from "./distributionbox";
+import { MetricsBox } from "./metricsbox";
+import { TrajectorySession } from "./session";
+import { StatesBox } from "./statesbox";
+
+export const NO_TRAJECTORY = "There is no trajectory to show.";
+
+export function TrajectoryPage(props: PageProps): VNode {
+  const { shell, bridge } = props;
+  const { canvas, frame, session, failure } = useScatter<TrajectorySession>(
+    props,
+    (m, renderer, picker, tokens) => new TrajectorySession(props.dataset, m, renderer, picker, tokens),
+    (s) => s.open(),
+  );
+  const [settings, setSettings] = useState(false);
+  const style = useChartStyle();
+  const palette = shell.palette.value;
+  useEffect(() => setSettings(false), [props.dataset]);
+  const choice = session?.choices.find((c) => c.method === session.method.value);
+  const status = session?.status.value;
+  return (
+    <section class="cnx-projection cnx-trajectory" data-status={status ?? "loading"}>
+      <div class="cnx-controls">
+        {session !== null && !session.empty && (
+          <>
+            <Select label="Method" value={session.method.value} options={session.choices.map((c) => ({ value: c.method, label: c.label }))} onChange={(v) => void session.choose(v, session.name.value)} />
+            <Select label="Trajectory" value={session.name.value} options={(choice?.trajectories ?? []).map((t) => ({ value: t.name, label: t.name }))} onChange={(v) => void session.choose(session.method.value ?? "", v)} />
+            <Select label="Colour by" value={session.color.value} options={session.colorChoices()} onChange={(v) => void session.setColor(v)} />
+            <button type="button" class="cnx-settings-button" aria-haspopup="dialog" onClick={() => setSettings(true)}>
+              Settings
+            </button>
+          </>
+        )}
+      </div>
+      {session !== null && session.empty && (
+        <p class="cnx-hint" data-empty="trajectory">
+          {NO_TRAJECTORY}
+        </p>
+      )}
+      {session !== null && !session.empty && (
+        <Drawer open={settings} title="Settings" movable onClose={() => setSettings(false)}>
+          <AppearanceSection session={session} name="Trajectory" />
+          <FilterSection session={session} />
+        </Drawer>
+      )}
+      <ScatterStage session={session !== null && session.empty ? null : session} canvas={canvas} frame={frame} failure={failure} bridge={bridge} />
+      {session !== null && !session.empty && session.current.value !== null && (
+        <>
+          <DistributionBox session={session} style={style} palette={palette} />
+          <StatesBox session={session} style={style} palette={palette} />
+          <MetricsBox session={session} style={style} />
+        </>
+      )}
+    </section>
+  );
+}

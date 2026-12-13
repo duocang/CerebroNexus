@@ -17,6 +17,19 @@ export type TableFormat = "csv" | "xlsx";
 /** Columns shown the first time the table opens, besides the barcode. */
 const FIRST_COLUMNS = 3;
 
+/** A column that does not come from the metadata but from the page itself, such as a position in a trajectory. */
+export interface TableExtra {
+  /** What the column is chosen by; starts with `@x:`. */
+  key: string;
+  /** The header. */
+  label: string;
+  /** The text of the cell of a row of the data set. */
+  text(row: number): string;
+}
+
+/** The key of an extra column called `name`. */
+export const extraKey = (name: string): string => `@x:${name}`;
+
 export interface TableSource {
   dataset: Dataset;
   manifest: Manifest;
@@ -25,7 +38,13 @@ export interface TableSource {
   selection(): Selection | null;
   /** Told of every file R made. */
   exported(file: ProbeFileExport): void;
+  /** Columns the page adds to the metadata; a file with them is made here, not by R. */
+  extras?(): readonly TableExtra[];
+  /** The name of the files, without the extension. */
+  fileStem?: string | (() => string);
 }
+
+const csvField = (s: string): string => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 
 /** The rows of a selection, ascending. */
 export function rowsOf(sel: Selection): Uint32Array {
@@ -69,9 +88,19 @@ export class SelectionTable {
     this.columns.value = [CELL_COLUMN, ...named.slice(0, FIRST_COLUMNS)];
   }
 
+  /** Puts the page's own columns after the ones that are chosen (a page does this once, when its data is first there). */
+  addExtras(): void {
+    const mine = (this.src.extras?.() ?? []).map((x) => x.key).filter((k) => !this.columns.value.includes(k));
+    if (mine.length > 0) this.columns.value = [...this.columns.value, ...mine];
+  }
+
   /** Every column the table can show, in the order the choice lists them. */
   choices(): Array<{ value: string; label: string }> {
-    return [{ value: CELL_COLUMN, label: "Barcode" }, ...this.src.manifest.meta.map((m) => ({ value: m.name, label: m.name }))];
+    return [
+      { value: CELL_COLUMN, label: "Barcode" },
+      ...this.src.manifest.meta.map((m) => ({ value: m.name, label: m.name })),
+      ...(this.src.extras?.() ?? []).map((x) => ({ value: x.key, label: x.label })),
+    ];
   }
 
   /** The rows of the table: the selected cells that are drawn. */
@@ -89,7 +118,19 @@ export class SelectionTable {
     const at = this.rows()[row];
     if (at === undefined) return "";
     if (name === CELL_COLUMN) return this.names?.[at] ?? "";
+    const own = this.extra(name);
+    if (own !== undefined) return own.text(at);
     return this.texts.get(name)?.(at) ?? "";
+  }
+
+  private extra(key: string): TableExtra | undefined {
+    return key.startsWith("@x:") ? this.src.extras?.().find((x) => x.key === key) : undefined;
+  }
+
+  /** The header of a column as the page and the files write it. */
+  title(key: string): string {
+    if (key === CELL_COLUMN) return "Barcode";
+    return this.extra(key)?.label ?? key;
   }
 
   /** Reads what the chosen columns need; the table draws again when it is here. */
@@ -101,7 +142,7 @@ export class SelectionTable {
       const jobs: Array<Promise<unknown>> = [];
       if (wanted.includes(CELL_COLUMN) && this.names === null) jobs.push(this.src.dataset.cellNames().then((n) => (this.names = n)));
       for (const name of wanted) {
-        if (name !== CELL_COLUMN && !this.texts.has(name)) jobs.push(this.src.reader.text(name).then((t) => this.texts.set(name, t)));
+        if (name !== CELL_COLUMN && this.extra(name) === undefined && !this.texts.has(name)) jobs.push(this.src.reader.text(name).then((t) => this.texts.set(name, t)));
       }
       await Promise.all(jobs);
       if (ticket === this.latest) {
@@ -144,6 +185,19 @@ export class SelectionTable {
     }
     this.busy.value = format;
     this.error.value = null;
+    if (this.columns.value.some((c) => this.extra(c) !== undefined)) {
+      // R does not know these columns: the file is a CSV made here
+      try {
+        if (format !== "csv") throw new Error("Excel files cannot hold the columns of this page; download the CSV");
+        await this.load();
+        this.saveLocal();
+      } catch (e) {
+        this.error.value = e instanceof Error ? e.message : String(e);
+      } finally {
+        this.busy.value = null;
+      }
+      return;
+    }
     try {
       const res = await bridge.derive({
         fingerprint: this.src.dataset.fingerprint,
@@ -162,12 +216,25 @@ export class SelectionTable {
     }
   }
 
+  /** Writes the whole table as a CSV and hands it to the browser; the empty cell is empty, a name with a comma is quoted. */
+  private saveLocal(): void {
+    const cols = this.columns.value;
+    const n = this.rows().length;
+    const lines: string[] = [cols.map((c) => csvField(c === CELL_COLUMN ? "barcode" : this.title(c))).join(",")];
+    for (let r = 0; r < n; r++) lines.push(cols.map((_, c) => csvField(this.cell(r, c))).join(","));
+    const stem = this.src.fileStem;
+    const name = `${(typeof stem === "function" ? stem() : stem) ?? "selected_cells"}.csv`;
+    const url = URL.createObjectURL(new Blob([`${lines.join("\n")}\n`], { type: "text/csv" }));
+    this.src.exported({ kind: "csv", file: name, url, nRows: n, columns: cols.map((c) => this.title(c)) });
+    this.saver(url, name);
+  }
+
   /** The text of the cells of some rows of the table. */
   cells(rows: readonly number[]): string[][] {
     return rows.map((r) => this.columns.value.map((_, c) => this.cell(r, c)));
   }
 
   report(): ProbeTable {
-    return { open: this.open.value, nRows: this.rows().length, columns: [...this.columns.value], loading: this.reading.value > 0, error: this.error.value };
+    return { open: this.open.value, nRows: this.rows().length, columns: this.columns.value.map((c) => (this.extra(c) === undefined ? c : this.title(c))), loading: this.reading.value > 0, error: this.error.value };
   }
 }

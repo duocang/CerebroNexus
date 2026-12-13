@@ -1,0 +1,703 @@
+{
+  "format": "cnx",
+  "version": 1,
+  "dataset": {
+    "name": "small_trajectory",
+    "organism": "hg",
+    "description": null,
+    "date_of_analysis": null,
+    "observation_unit": "cell",
+    "source": "small_trajectory.h5ad"
+  },
+  "n_cells": 120,
+  "cells": {
+    "names": {
+      "path": "cells/names.txt.gz",
+      "dtype": "text",
+      "bytes": 233,
+      "hash": "md5:fb6f7e69236672b2b085bd9975a7d404",
+      "codec": "gzip"
+    }
+  },
+  "meta": [
+    {
+      "id": "000",
+      "name": "cell_type",
+      "kind": "categorical",
+      "dtype": "u8",
+      "levels": ["T cell", "B cell", "Monocyte"],
+      "counts": [40, 40, 40],
+      "colors": ["#ffc312", "#c4e538", "#12cbc4"],
+      "na_level": null,
+      "res": {
+        "path": "meta/000.u8",
+        "dtype": "u8",
+        "shape": [120],
+        "bytes": 120,
+        "hash": "md5:f89c3a17f379bdf7c89efc273bdf5a8c",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "001",
+      "name": "donor",
+      "kind": "categorical",
+      "dtype": "u8",
+      "levels": ["d0", "d1", "d2"],
+      "counts": [40, 40, 40],
+      "colors": null,
+      "na_level": null,
+      "res": {
+        "path": "meta/001.u8",
+        "dtype": "u8",
+        "shape": [120],
+        "bytes": 120,
+        "hash": "md5:17511cecc514e993077f63497967692a",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "002",
+      "name": "batch_note",
+      "kind": "categorical",
+      "dtype": "u8",
+      "levels": ["ok", "N/A"],
+      "counts": [90, 30],
+      "colors": null,
+      "na_level": 1,
+      "res": {
+        "path": "meta/002.u8",
+        "dtype": "u8",
+        "shape": [120],
+        "bytes": 120,
+        "hash": "md5:9045d1fc4be348f1e072061ffa2a8738",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "003",
+      "name": "is_flagged",
+      "kind": "categorical",
+      "dtype": "u8",
+      "levels": ["FALSE", "TRUE"],
+      "counts": [96, 24],
+      "colors": null,
+      "na_level": null,
+      "res": {
+        "path": "meta/003.u8",
+        "dtype": "u8",
+        "shape": [120],
+        "bytes": 120,
+        "hash": "md5:a6781278de970b0e0e8c2ede5ae5c029",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "004",
+      "name": "n_flag",
+      "kind": "numeric",
+      "dtype": "i32",
+      "min": 0,
+      "max": 4,
+      "res": {
+        "path": "meta/004.i32",
+        "dtype": "i32",
+        "shape": [120],
+        "bytes": 480,
+        "hash": "md5:ecdb2fe4d0115bb7169c78dc49dbd9cc",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "005",
+      "name": "total_counts",
+      "kind": "numeric",
+      "dtype": "i32",
+      "min": 41,
+      "max": 83,
+      "res": {
+        "path": "meta/005.i32",
+        "dtype": "i32",
+        "shape": [120],
+        "bytes": 480,
+        "hash": "md5:d08b110d87ab9ca145c890d0ede1b429",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "006",
+      "name": "n_genes_by_counts",
+      "kind": "numeric",
+      "dtype": "i32",
+      "min": 19,
+      "max": 41,
+      "res": {
+        "path": "meta/006.i32",
+        "dtype": "i32",
+        "shape": [120],
+        "bytes": 480,
+        "hash": "md5:c9de0397ed73abb2cccda44f77d4a465",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "007",
+      "name": "dpt_pseudotime",
+      "kind": "numeric",
+      "dtype": "f32",
+      "min": 0,
+      "max": 1,
+      "res": {
+        "path": "meta/007.f32",
+        "dtype": "f32",
+        "shape": [120],
+        "bytes": 480,
+        "hash": "md5:fc5b841a191c6203e75ef8034e96c609",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "008",
+      "name": "latent_time",
+      "kind": "numeric",
+      "dtype": "f32",
+      "min": 0,
+      "max": 1,
+      "res": {
+        "path": "meta/008.f32",
+        "dtype": "f32",
+        "shape": [120],
+        "bytes": 480,
+        "hash": "md5:d7cb6f025dffd744b3a63507719f893e",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "009",
+      "name": "velocity_pseudotime",
+      "kind": "numeric",
+      "dtype": "f32",
+      "min": 0,
+      "max": 1,
+      "res": {
+        "path": "meta/009.f32",
+        "dtype": "f32",
+        "shape": [120],
+        "bytes": 480,
+        "hash": "md5:303314110a933bfe304fb8a31c1c41d6",
+        "codec": "none"
+      }
+    }
+  ],
+  "groups": {
+    "columns": ["cell_type"],
+    "main_group": "cell_type",
+    "cell_cycle": null
+  },
+  "sample_column": null,
+  "projections": [
+    {
+      "id": "000",
+      "name": "UMAP",
+      "dims": 2,
+      "axes": ["UMAP_1", "UMAP_2"],
+      "bounds": [
+        [-4.99825764, 5],
+        [-4.99956417, 4.99956417]
+      ],
+      "res": {
+        "path": "proj/000.f32",
+        "dtype": "f32",
+        "shape": [120, 2],
+        "bytes": 960,
+        "hash": "md5:1de72d0fd2683855298a5e5a746eb23a",
+        "codec": "none"
+      }
+    }
+  ],
+  "expression": [
+    {
+      "id": "000",
+      "name": "main",
+      "assay": "main",
+      "layer": "X",
+      "n_genes": 60,
+      "value_dtype": "f32",
+      "codec": "gzip",
+      "n_chunks": 1,
+      "genes": {
+        "path": "expr/000/genes.txt.gz",
+        "dtype": "text",
+        "bytes": 152,
+        "hash": "md5:19ed1d1e32e3f297351af0525031ea73",
+        "codec": "gzip"
+      },
+      "index": {
+        "path": "expr/000/index.bin",
+        "dtype": "packed",
+        "parts": [
+          {
+            "name": "chunk",
+            "dtype": "u32",
+            "n": 60
+          },
+          {
+            "name": "offset",
+            "dtype": "u32",
+            "n": 60
+          },
+          {
+            "name": "nnz",
+            "dtype": "u32",
+            "n": 60
+          },
+          {
+            "name": "max",
+            "dtype": "f32",
+            "n": 60
+          },
+          {
+            "name": "mean",
+            "dtype": "f32",
+            "n": 60
+          }
+        ],
+        "bytes": 1200,
+        "hash": "md5:499112d68f15adfa89ae168d8743a953",
+        "codec": "none"
+      },
+      "chunks": {
+        "path": "expr/000/chunks.txt.gz",
+        "dtype": "text",
+        "bytes": 58,
+        "hash": "md5:2315bede6f0f7b6e5bd3823c72e44041",
+        "codec": "gzip"
+      },
+      "chunk_path": "expr/000/c/{d}/{n}.bin.gz",
+      "groupstats": [
+        {
+          "id": "000",
+          "mean": {
+            "path": "groupstats/000/000.mean.f32",
+            "dtype": "f32",
+            "shape": [60, 3],
+            "bytes": 720,
+            "hash": "md5:972da29ad12279a70861e58bab11d7d1",
+            "codec": "none"
+          },
+          "pct": {
+            "path": "groupstats/000/000.pct.f32",
+            "dtype": "f32",
+            "shape": [60, 3],
+            "bytes": 720,
+            "hash": "md5:f20c1e43b7bead4e85fd9a6c0888c79c",
+            "codec": "none"
+          }
+        }
+      ]
+    }
+  ],
+  "gene_lists": null,
+  "spatial": null,
+  "trajectories": [
+    {
+      "id": "000",
+      "method": "paga",
+      "name": "cell_type (dpt_pseudotime)",
+      "n": 120,
+      "rows": {
+        "path": "traj/000/rows.u32",
+        "dtype": "u32",
+        "shape": [120],
+        "bytes": 480,
+        "hash": "md5:677ac915ab29ca3ed9b73b3da0103d88",
+        "codec": "none"
+      },
+      "xy": {
+        "path": "traj/000/xy.f32",
+        "dtype": "f32",
+        "shape": [120, 2],
+        "bytes": 960,
+        "hash": "md5:1de72d0fd2683855298a5e5a746eb23a",
+        "codec": "none"
+      },
+      "bounds": [
+        [-4.99825764, 5],
+        [-4.99956417, 4.99956417]
+      ],
+      "pseudotime": {
+        "min": 0,
+        "max": 1,
+        "res": {
+          "path": "traj/000/pseudotime.f32",
+          "dtype": "f32",
+          "shape": [120],
+          "bytes": 480,
+          "hash": "md5:fc5b841a191c6203e75ef8034e96c609",
+          "codec": "none"
+        }
+      },
+      "state": {
+        "dtype": "u8",
+        "levels": ["T cell", "B cell", "Monocyte"],
+        "counts": [40, 40, 40],
+        "na_level": null,
+        "res": {
+          "path": "traj/000/state.u8",
+          "dtype": "u8",
+          "shape": [120],
+          "bytes": 120,
+          "hash": "md5:f89c3a17f379bdf7c89efc273bdf5a8c",
+          "codec": "none"
+        }
+      },
+      "edges": {
+        "n": 3,
+        "res": {
+          "path": "traj/000/edges.f32",
+          "dtype": "f32",
+          "shape": [3, 4],
+          "bytes": 48,
+          "hash": "md5:cd5e882b225d8dd62c86f535d843cbc4",
+          "codec": "none"
+        }
+      }
+    },
+    {
+      "id": "001",
+      "method": "paga",
+      "name": "cell_type (velocity_pseudotime)",
+      "n": 108,
+      "rows": {
+        "path": "traj/001/rows.u32",
+        "dtype": "u32",
+        "shape": [108],
+        "bytes": 432,
+        "hash": "md5:3b0f97e18943d8c88905b13720da4ef2",
+        "codec": "none"
+      },
+      "xy": {
+        "path": "traj/001/xy.f32",
+        "dtype": "f32",
+        "shape": [108, 2],
+        "bytes": 864,
+        "hash": "md5:19ae5c495f69f9e3e3399704bab00935",
+        "codec": "none"
+      },
+      "bounds": [
+        [-4.99825764, 5],
+        [-4.99956417, 4.99956417]
+      ],
+      "pseudotime": {
+        "min": 0,
+        "max": 1,
+        "res": {
+          "path": "traj/001/pseudotime.f32",
+          "dtype": "f32",
+          "shape": [108],
+          "bytes": 432,
+          "hash": "md5:1f05eb4342abe7c9b7af389bd8eb9c73",
+          "codec": "none"
+        }
+      },
+      "state": {
+        "dtype": "u8",
+        "levels": ["T cell", "B cell", "Monocyte"],
+        "counts": [36, 36, 36],
+        "na_level": null,
+        "res": {
+          "path": "traj/001/state.u8",
+          "dtype": "u8",
+          "shape": [108],
+          "bytes": 108,
+          "hash": "md5:45cc679ee396566092285d1b749d1ac4",
+          "codec": "none"
+        }
+      },
+      "edges": {
+        "n": 3,
+        "res": {
+          "path": "traj/001/edges.f32",
+          "dtype": "f32",
+          "shape": [3, 4],
+          "bytes": 48,
+          "hash": "md5:cd5e882b225d8dd62c86f535d843cbc4",
+          "codec": "none"
+        }
+      }
+    },
+    {
+      "id": "002",
+      "method": "paga",
+      "name": "cell_type (latent_time)",
+      "n": 120,
+      "rows": {
+        "path": "traj/002/rows.u32",
+        "dtype": "u32",
+        "shape": [120],
+        "bytes": 480,
+        "hash": "md5:677ac915ab29ca3ed9b73b3da0103d88",
+        "codec": "none"
+      },
+      "xy": {
+        "path": "traj/002/xy.f32",
+        "dtype": "f32",
+        "shape": [120, 2],
+        "bytes": 960,
+        "hash": "md5:1de72d0fd2683855298a5e5a746eb23a",
+        "codec": "none"
+      },
+      "bounds": [
+        [-4.99825764, 5],
+        [-4.99956417, 4.99956417]
+      ],
+      "pseudotime": {
+        "min": 0,
+        "max": 1,
+        "res": {
+          "path": "traj/002/pseudotime.f32",
+          "dtype": "f32",
+          "shape": [120],
+          "bytes": 480,
+          "hash": "md5:d7cb6f025dffd744b3a63507719f893e",
+          "codec": "none"
+        }
+      },
+      "state": {
+        "dtype": "u8",
+        "levels": ["T cell", "B cell", "Monocyte"],
+        "counts": [40, 40, 40],
+        "na_level": null,
+        "res": {
+          "path": "traj/002/state.u8",
+          "dtype": "u8",
+          "shape": [120],
+          "bytes": 120,
+          "hash": "md5:f89c3a17f379bdf7c89efc273bdf5a8c",
+          "codec": "none"
+        }
+      },
+      "edges": {
+        "n": 3,
+        "res": {
+          "path": "traj/002/edges.f32",
+          "dtype": "f32",
+          "shape": [3, 4],
+          "bytes": 48,
+          "hash": "md5:cd5e882b225d8dd62c86f535d843cbc4",
+          "codec": "none"
+        }
+      }
+    },
+    {
+      "id": "003",
+      "method": "scvelo",
+      "name": "velocity_umap (dpt_pseudotime)",
+      "n": 120,
+      "rows": {
+        "path": "traj/003/rows.u32",
+        "dtype": "u32",
+        "shape": [120],
+        "bytes": 480,
+        "hash": "md5:677ac915ab29ca3ed9b73b3da0103d88",
+        "codec": "none"
+      },
+      "xy": {
+        "path": "traj/003/xy.f32",
+        "dtype": "f32",
+        "shape": [120, 2],
+        "bytes": 960,
+        "hash": "md5:1de72d0fd2683855298a5e5a746eb23a",
+        "codec": "none"
+      },
+      "bounds": [
+        [-4.99825764, 5],
+        [-4.99956417, 4.99956417]
+      ],
+      "pseudotime": {
+        "min": 0,
+        "max": 1,
+        "res": {
+          "path": "traj/003/pseudotime.f32",
+          "dtype": "f32",
+          "shape": [120],
+          "bytes": 480,
+          "hash": "md5:fc5b841a191c6203e75ef8034e96c609",
+          "codec": "none"
+        }
+      },
+      "state": {
+        "dtype": "u8",
+        "levels": ["T cell", "B cell", "Monocyte"],
+        "counts": [40, 40, 40],
+        "na_level": null,
+        "res": {
+          "path": "traj/003/state.u8",
+          "dtype": "u8",
+          "shape": [120],
+          "bytes": 120,
+          "hash": "md5:f89c3a17f379bdf7c89efc273bdf5a8c",
+          "codec": "none"
+        }
+      },
+      "edges": {
+        "n": 48,
+        "res": {
+          "path": "traj/003/edges.f32",
+          "dtype": "f32",
+          "shape": [48, 4],
+          "bytes": 768,
+          "hash": "md5:e7227ac15804b595b242e4370e858b3e",
+          "codec": "none"
+        }
+      }
+    },
+    {
+      "id": "004",
+      "method": "scvelo",
+      "name": "velocity_umap (velocity_pseudotime)",
+      "n": 108,
+      "rows": {
+        "path": "traj/004/rows.u32",
+        "dtype": "u32",
+        "shape": [108],
+        "bytes": 432,
+        "hash": "md5:3b0f97e18943d8c88905b13720da4ef2",
+        "codec": "none"
+      },
+      "xy": {
+        "path": "traj/004/xy.f32",
+        "dtype": "f32",
+        "shape": [108, 2],
+        "bytes": 864,
+        "hash": "md5:19ae5c495f69f9e3e3399704bab00935",
+        "codec": "none"
+      },
+      "bounds": [
+        [-4.99825764, 5],
+        [-4.99956417, 4.99956417]
+      ],
+      "pseudotime": {
+        "min": 0,
+        "max": 1,
+        "res": {
+          "path": "traj/004/pseudotime.f32",
+          "dtype": "f32",
+          "shape": [108],
+          "bytes": 432,
+          "hash": "md5:1f05eb4342abe7c9b7af389bd8eb9c73",
+          "codec": "none"
+        }
+      },
+      "state": {
+        "dtype": "u8",
+        "levels": ["T cell", "B cell", "Monocyte"],
+        "counts": [36, 36, 36],
+        "na_level": null,
+        "res": {
+          "path": "traj/004/state.u8",
+          "dtype": "u8",
+          "shape": [108],
+          "bytes": 108,
+          "hash": "md5:45cc679ee396566092285d1b749d1ac4",
+          "codec": "none"
+        }
+      },
+      "edges": {
+        "n": 48,
+        "res": {
+          "path": "traj/004/edges.f32",
+          "dtype": "f32",
+          "shape": [48, 4],
+          "bytes": 768,
+          "hash": "md5:e7227ac15804b595b242e4370e858b3e",
+          "codec": "none"
+        }
+      }
+    },
+    {
+      "id": "005",
+      "method": "scvelo",
+      "name": "velocity_umap (latent_time)",
+      "n": 120,
+      "rows": {
+        "path": "traj/005/rows.u32",
+        "dtype": "u32",
+        "shape": [120],
+        "bytes": 480,
+        "hash": "md5:677ac915ab29ca3ed9b73b3da0103d88",
+        "codec": "none"
+      },
+      "xy": {
+        "path": "traj/005/xy.f32",
+        "dtype": "f32",
+        "shape": [120, 2],
+        "bytes": 960,
+        "hash": "md5:1de72d0fd2683855298a5e5a746eb23a",
+        "codec": "none"
+      },
+      "bounds": [
+        [-4.99825764, 5],
+        [-4.99956417, 4.99956417]
+      ],
+      "pseudotime": {
+        "min": 0,
+        "max": 1,
+        "res": {
+          "path": "traj/005/pseudotime.f32",
+          "dtype": "f32",
+          "shape": [120],
+          "bytes": 480,
+          "hash": "md5:d7cb6f025dffd744b3a63507719f893e",
+          "codec": "none"
+        }
+      },
+      "state": {
+        "dtype": "u8",
+        "levels": ["T cell", "B cell", "Monocyte"],
+        "counts": [40, 40, 40],
+        "na_level": null,
+        "res": {
+          "path": "traj/005/state.u8",
+          "dtype": "u8",
+          "shape": [120],
+          "bytes": 120,
+          "hash": "md5:f89c3a17f379bdf7c89efc273bdf5a8c",
+          "codec": "none"
+        }
+      },
+      "edges": {
+        "n": 48,
+        "res": {
+          "path": "traj/005/edges.f32",
+          "dtype": "f32",
+          "shape": [48, 4],
+          "bytes": 768,
+          "hash": "md5:e7227ac15804b595b242e4370e858b3e",
+          "codec": "none"
+        }
+      }
+    }
+  ],
+  "immune": null,
+  "hla": null,
+  "trekker": null,
+  "tables": [],
+  "defaults": {
+    "projection": "UMAP",
+    "color_by": "cell_type",
+    "point_size": null,
+    "point_opacity": null,
+    "variable_to_compare": null,
+    "metrics": {
+      "nUMI": "total_counts",
+      "nGene": "n_genes_by_counts",
+      "mito": null,
+      "ribo": null,
+      "ery": null
+    },
+    "display": null,
+    "immune_tabs": null
+  },
+  "pages": ["projection", "expression", "linked_views", "trajectory"]
+}

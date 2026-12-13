@@ -196,7 +196,7 @@
 | 编号 | 前置 | 操作 | 可观察结果 |
 |---|---|---|---|
 | TRJ-C-01 | 三个数据集：有受支持方法的轨迹的 T、只有不受支持方法轨迹的、没有轨迹的 | 看页面列表 | （TRJ-001、TRJ-003）只有第一个有 Trajectory 页；第二个没有页面（或显示"没有可显示的轨迹"，二选一，以功能清单为准） |
-| TRJ-C-02 | 数据集 T，Trajectory 页 | 选一个方法和一条轨迹 | （TRJ-002、TRJ-004）默认第一个受支持方法和第一条轨迹；`nPoints` = 该轨迹的 `rows` 长度（只含有 pseudotime 的细胞）；`coords` 与轨迹坐标一致；边条数（`overlays.edges`）= 边集的长度 |
+| TRJ-C-02 | 数据集 T，Trajectory 页 | 选一个方法和一条轨迹 | （TRJ-002、TRJ-004）默认第一个受支持方法和第一条轨迹；`nPoints` = 该轨迹的 `rows` 长度（只含有 pseudotime 的细胞）；`coords` 与轨迹坐标一致；边条数（`lines.segments`，见 T 组覆盖）= 边集的长度 |
 | TRJ-C-03 | 同上 | 着色依次选 State、Pseudotime、一个分组变量 | （TRJ-005）State 与分组变量是分类图例（可隐藏），Pseudotime 是连续色带 `{min, max}`；默认是全局默认着色分组，没有则 `state` |
 | TRJ-C-04 | 同上 | 框选 N 个点；打开选中细胞表 | （TRJ-016、TRJ-009）`selection.rows` 是**全数据集**行号（`rows.u32` 映射后）；`table.nRows` = N；`table.names` 与主投影里同名细胞一致；表里有 `DR_1`、`DR_2`、`pseudotime`、`state` 列 |
 | TRJ-C-05 | 首次打开 Trajectory 页，尚未向下滚动 | 记录 `requests`；再滚动到下方三个区块 | （TRJ-015）首次打开只发投影需要的请求；滚动后才出现"分布""状态与分组""表达指标"所需的请求；不可见时不请求 |
@@ -393,3 +393,11 @@
 - `truncated` 为真时，设置里写一行 "A sample of the molecules is drawn (s_a: 400 of 5,000)."：写的是文件里的点数和原来的点数（`total_count`）；没有别的提示。
 - 多个 section 同时在视口里时，基因框列出它们字典的并集；一个基因只在有它的 section 里画。
 - 两个叠加层画在细胞点之上，同一面板、同一相机，不另开面板；三维相机的面板不画（Spatial 页只有二维）。
+
+**T 组覆盖**（专科散点页，`tests/e2e/specialist/`，`npm run e2e:specialist`；数值核对在 `srcts/test/trajectory*.test.ts`）：
+
+- Trajectory：TRJ-C-01 至 TRJ-C-08 全部覆盖（`trajectory.e2e.mjs`，tiny 样例加几个改过清单的变体）。TRJ-C-01 的"二选一"取两种都做：清单 `pages` 里没有 `trajectory` 的数据集没有这一页；`pages` 里有但没有受支持轨迹的，页面显示 "There is no trajectory to show."（`data-empty="trajectory"`）。夹具 `fixture-trajectory` 的六条轨迹对 S-09 的数值参考由单元测试核对（点数、边数、每个状态的 pseudotime、状态与分组、指标小提琴），e2e 只核对点数和边数。
+- 探针的改动：`ProbePanel.lines: {segments}`（轨迹边、以后网络的边的条数），**代替**契约 TRJ-C-02 里写的 `overlays.edges`（`overlays` 的类型是 Spatial 页的 `{boundaries, molecules}`，不把别的页的叠加层塞进去）；`stats()` 在 Trajectory 页返回 `{distribution, states, metrics}` 三个对象，每个有 `opened`（这个区块是否已经靠近过屏幕）；`controls` 的键：`method`、`name`、`colorBy`（`state`/`pseudotime`/列名）、`methods`、`names`、`variableChoices`、`groupLabels`、`pointBorder`、`keepSquare`、`pointSize`、`opacity`、`pct`。`panels[i].space` 是 `traj:<方法>/<名字>`。
+- TRJ-C-05 的"首次打开只发投影需要的请求"：页面首次画出时，请求只有清单、`traj/<id>/` 的文件和默认着色列；视口矮于 700 px 时三个区块都不在屏幕附近，`stats().*.opened` 为 `false`。区块按 `distribution`、`states`、`metrics` 的顺序滚进视口后各自读自己的列。
+- TRJ-C-07 里的 `variable_to_compare` 读法见 `issues-specialist.md` 第 1 节第 2 条。
+- **未覆盖**：TRJ-007 的组标签、点边框、保持方形、Split by（Projection 页还没有，见 issues-specialist.md）；TRJ-010 分享按钮；TRJ-C-04 的"表里的颜色高亮开关"。

@@ -63,6 +63,7 @@
   --cnx-sidebar-narrow: 240px;
   --cnx-control-min: 140px;
   --cnx-canvas-min: 240px;
+  --cnx-canvas-tall: 560px;
   --cnx-dot-size: 10px;
   --cnx-swatch-size: 20px;
   --cnx-range-input: 96px;
@@ -314,6 +315,11 @@ input[type="range"] { accent-color: var(--cnx-color-accent); }
 .cnx-explore-link small { grid-column: 1; color: var(--cnx-color-muted); }
 .cnx-explore-link span { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
 .cnx-source p { margin: var(--cnx-space-1) 0 0; overflow-wrap: anywhere; }
+
+/* pages with boxes under the picture: Trajectory, Immune repertoire, HLA motifs, Trekker */
+.cnx-trajectory, .cnx-specialist { overflow-y: auto; }
+.cnx-trajectory .cnx-canvas-frame, .cnx-specialist .cnx-canvas-frame { flex: none; height: var(--cnx-canvas-tall); }
+.cnx-trajectory .cnx-controls, .cnx-specialist .cnx-controls { flex: none; }
 
 /* statistics pages: Groups and the tables of the stats pages */
 .cnx-groups { display: flex; flex-direction: column; gap: var(--cnx-space-3); }
