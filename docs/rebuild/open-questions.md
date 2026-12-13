@@ -37,7 +37,7 @@
 
 按规格第 12.6 节"需要的功能不在功能清单里：不做，记在这里"。以下四项在旧 Viewer 里代码存在或页面说明里提到，但用户用不到，所以不在清单，暂不做；要做请项目所有者定。
 
-1. **细胞边界与分子点**：浏览器里有绘制代码，R 里有整理函数，导出也写数据，但 Spatial 的 R 端从不调用。规格第 4.8 节和 SP-05 把它们当作要实现的能力。现定：F-13 照写（格式和读写库保留），SP-05 的页面部分**不做**，直到所有者确认。
+1. **细胞边界与分子点**：浏览器里有绘制代码，R 里有整理函数，导出也写数据，但 Spatial 的 R 端从不调用。规格第 4.8 节和 SP-05 把它们当作要实现的能力。现定：F-13 照写（格式和读写库保留），SP-05 的页面部分**不做**，直到所有者确认。（2026-12-13：细胞边界（轮廓）的页面入口随 VIV 组一并做，见 `features/images-viv.md` 的 VIV-401 至 406 和 Q-011 第 2 条；分子点的入口仍待确认。）
 2. **Projection 页按连续数值列着色**：旧界面选不到连续列（页面说明却写了按转录本数、线粒体比例着色）；只有 Linked views 有。现定：Projection 页只按分组变量着色，与旧一致。
 3. **Gene expression 的"基因集"模式（msigdbr）**：代码有分支，控件整体隐藏。现定：只做"粘贴一串基因取均值"（G-05）。
 4. **页面说明里的"95% 置信椭圆"**：旧实现里没有。不做。
@@ -64,12 +64,12 @@
 
 ## Q-006 当前分支之外尚未并入的 Viewer 与 Builder 功能（2026-12-11，S-15 (2)）
 
-基线 `cc06cf5e8` 是 `perf/spatial-dataset-switch`，比 `mihem/master`（8.5.18）多 70 个提交。除此之外，下列分支上有基线没有的功能。**功能清单（S-03、S-04、S-05、S-19）一律以基线为准，下列都不在清单里**；要不要纳入由项目所有者定。
+基线 `cc06cf5e8` 是 `perf/spatial-dataset-switch`，比 `mihem/master`（8.5.18）多 70 个提交。除此之外，下列分支上有基线没有的功能。**功能清单（S-03、S-04、S-05、S-19）一律以基线为准，下列都不在清单里**；要不要纳入由项目所有者定。**2026-12-13 起 `8.7.0`、`8.8.0` 两行已纳入 9.0（决定 15 改判），清单见 `features/images-viv.md`，任务见 `todo.md` 的 VIV 组；其余各行仍不在清单里。**
 
 | 分支 | 提交数 | 内容 | 与规格的关系 |
 |---|---:|---|---|
-| `8.7.0` | 3 | 金字塔 OME-TIFF 作为分块的空间背景（Viewer）；Builder 能按本机路径挂 OME-TIFF | **与规格决定 15（不做瓦片和多通道图像）冲突**；决定 15 的理由"现状没有这些功能"对基线成立 |
-| `8.8.0`（含 8.7.0） | 24 | Viv 相关：Z/T 轴、概览、拆分、轮廓；剪切配准；一个参考属于一个 section 的某个区域（CosMx fov）；远程图像在后台进程里读取 | 同上；其中"区域参考"和"剪切配准"是空间对齐的能力 |
+| `8.7.0` | 3 | 金字塔 OME-TIFF 作为分块的空间背景（Viewer）；Builder 能按本机路径挂 OME-TIFF | **已纳入 9.0**（2026-12-13，决定 15 改为"做"）：`features/images-viv.md`；VIV 组 |
+| `8.8.0`（含 8.7.0） | 24 | Viv 相关：Z/T 轴、概览、拆分、轮廓；剪切配准；一个参考属于一个 section 的某个区域（CosMx fov）；远程图像在后台进程里读取 | **已纳入 9.0**（同上）；其中"区域参考"和"剪切配准"在 `images-viv.md` 的 D 组 |
 | `feat/builder-region-subset`（`backup/region-subset-merge-1211`） | 5–6 | Builder：只保留空间 section 里画出的一个区域 | Builder 新能力；规格第 3.2 节"不给 Builder 增加新的数据处理能力" |
 | `origin/feat/viewer-ui-refresh` | 15 | Viewer 界面刷新：Cmd+K 页面与基因面板、手机布局、淡入淡出等 | 页面形态，不是能力（第 3.3 节）；只有 Cmd+K 是新能力 |
 | `feat/spatial-object-readers`、`tmp/visium-857-rebased`、`origin/feat/visium-image-frame` | 13–18 | Visium/Seurat/SPE 读取器按官方方法读、按缩放系数放置 Visium 图、Seurat fov 的朝向 | 源适配器相关；E-02 至 E-05 的参考，但不是新能力 |
@@ -80,13 +80,15 @@
 | `feat/large-demo-inputs`、`origin/tmp/应急`、`archive/*`、`backup/*` | — | 演示数据脚本、历史性能工作、备份 | 与功能清单无关 |
 
 建议：
-1. 只有 `8.7.0`/`8.8.0` 与规格冲突。若所有者要把"瓦片和多通道图像"放进 9.0.0，需要改决定 15 并新开 M 里程碑；**默认不纳入**。
+1. 只有 `8.7.0`/`8.8.0` 与规格冲突。**已解决**：2026-12-13 项目所有者要求纳入，决定 15 改为"做瓦片金字塔和多通道图像"，新开里程碑 M4b（VIV 组）。
 2. `fix/spatial-legend-unique-cells` 的行为直接放进 S-16（见 SPT 契约）。
 3. 区域子集（`builder-region-subset`）若要纳入，需要在 S-19 的清单里补能力并扩 `spatial` 配方；**默认不纳入**。
 
 ## Q-007 `attachments.images` 与 `spatial.images` 重复，附件里的免疫组库和 HLA 文件格式规格没写（2026-12-12，E-13）
 
 规格 6.5 的配方有两处图片：`spatial.images`（`{section, file, label, range, align}`，给 section 当背景）和 `attachments.images`（`{file, name}`）。S-19 里图片只有一种用途（BI-F21，空间对齐的显微图片）。E-13 的做法：`attach` 只检查 `attachments.images` 的图片并把宽高记进 `analysis.json`，不写进数据集；背景图只由 `spatial.images` 指定。**建议**：取消 `attachments.images`（它没有对应的功能，也没有页面会显示它），Schema 同步删除；不取消就要说明它的用途。
+
+2026-12-13：TIFF、OME-TIFF 等大显微图只走 `spatial.images`（规格 4.8.1），`attachments.images` 仍只收 PNG、JPEG 的普通图片，上面的建议不变。
 
 `attachments.immune`、`attachments.hla` 的 `[{file}]` 规格没有写文件格式，S-19 也没有（旧 Builder 没有"另外提供免疫组库文件"的输入，BI-I01 只列了来源名 `attachment`）。E-13 的做法写在规格 6.6.7：免疫组库是 `.rds` 的命名列表（每个样本一张表），HLA 分型是 `.rds`、`.csv`、`.tsv`。Cell Ranger 的 `filtered_contig_annotations.csv` 要先用 `addImmuneRepertoire()` 转成这个列表；要不要让 Builder 直接收 contig 文件，是 B 组的事。
 
@@ -100,7 +102,7 @@
 两件事 E-16 没有做，都记在 `assemble.json` 的 `left_out`，没有静默丢：
 
 1. **HLA 节点的分组汇总**：`ingest` 写 HLA 网络时没有元数据，所以节点属性里没有按分组列的汇总。要在装配时补，必须用源里的免疫数据重算网络，但 `assemble` 不读源和免疫数据。默认处理：页面照常显示网络，没有分组汇总。若 HLA 页确实要它，办法是让 `ingest` 知道配方的分组列（改了分组就重跑 `ingest`），或者把免疫数据也存进缓存供 `assemble` 重算；两者都比现在重，等 HLA 页的实际需要出来再定。
-2. **`spatial.images`、`transform`、`point`、`roi`**：X-03 起 `spatial.images` 里有 `file` 的条目由 `cnxAssemble(pictures = )` 应用（见规格 6.6.8）；`align`、没有 `file` 的条目、`transform`、`point`、`roi` 仍未应用，记在 `left_out`，与 B-13、空间页的图片对齐一起定。
+2. **`spatial.images`、`transform`、`point`、`roi`**：X-03 起 `spatial.images` 里有 `file` 的条目由 `cnxAssemble(pictures = )` 应用（见规格 6.6.8）；`align`、没有 `file` 的条目、`transform`、`point`、`roi` 仍未应用，记在 `left_out`，与 B-13、空间页的图片对齐一起定。2026-12-13：TIFF 类条目、`channels`、`region`、`registration`、`url` 随 VIV-05、VIV-06 做。
 
 
 ## Q-010 免疫组库、HLA、Trekker、附加材料没有可重现的样本数值参考（2026-12-12，X-04）
@@ -112,3 +114,15 @@ X-04 要每类内容至少一个样本数据集与数值参考一致。只有轨
 - 现在的覆盖：这几类由夹具上的单元测试检查（`test-eng-ingest.R`、`test-eng-attach.R`、`test-cnx-immune.R`、`test-cnx-tables.R`、`test-eng-source-spatialdata.R`），查的是写进数据集的内容与夹具里的一致，不是旧实现的数值。
 - 默认处理：X-04 按"轨迹有数值参考，其余有夹具测试"记完成。要补的话需要用户给能重建旧 `.crb` 免疫表的输入（tcell 的正确 TCR 文件），或者认可 `ren` 的 tsv 经转换后作为 `.rds` 输入。
 
+## Q-011 大显微图和多通道纳入 9.0 后，需要项目所有者定的几件事（2026-12-13，VIV 范围）
+
+背景：决定 15 改判为"做"（规格第 14 节），范围见 `features/images-viv.md`（133 条，全部标"做"，没有一项因做不到而放弃）。下面几件是读旧分支 8.7.0、8.8.0 时碰到的、需要所有者拍板的取舍；每条都写了我暂时按什么处理。
+
+1. **没有 WebGL2 时（VIV-906）**：旧版有 CPU 逐像素合成作后备；9.0 决定 8 只有 WebGL2 一个后端。暂定：建不出 WebGL2 时散点页整页不可用并显示说明（规格 8.7），图不单独保留 CPU 后备。要改就得在决定 8 上另开口子。
+2. **轮廓也放在 Spatial 页（VIV-406）**：旧版只在 Linked views 里画；9.0 两页共用渲染模块，所以两页都有。这让 Q-003 第 1 条里"细胞边界页面入口"转为"做"，分子点仍待确认。
+3. **CosMx Lung13 图文件夹名（VIV-1104）**：旧说明写 `CellComposite`，本机压缩包里是 `CellOverlay`（`CellOverlay_F0xx.jpg`），不知是两个版本的包还是笔误。验收数据（VIV-20）会核对，以实际包为准。
+4. **图文件拷进数据集（决定 27）**：数据集不可变、自带资源（规格 4.1），所以原图拷进来（旧版也拷进 App 目录）；xenium5k 的 5.8 GB 构建时多一遍拷贝和 MD5，耗时列入预算。是否允许"只记路径、不拷"（会破坏自包含）由所有者定，暂定不允许。
+5. **远程图像的主机名单（决定 28）**：暂定名单是 App 级选项，默认空，写进 `config.json`，`launchCerebro(remote_image_hosts = )` 可覆盖；旧版是 `createShinyApp()`/`launchCerebro()` 的参数。数据集清单里只记网址，所以远程图像的数据集不能离线分发。
+6. **瓦片走 R 的路由，不切成静态文件（决定 27）**：这是为了不转格式、不丢像素；代价是 R 主线程要处理瓦片请求。改判条件写在决定 27 里（另一会话的统计页响应慢于空闲时 +10% 就改成构建时切瓦片）。
+7. **Builder 比旧 Builder 多做的**：旧 Builder 只能挂单个本机 TIFF；多文件 OME-TIFF 被明确拒绝，Zarr、远程、通道预设、配准只有 R 接口。9.0 只有一个引擎，Builder 里这些都能配（VIV-701 至 708），是扩展不是丢失；若所有者不想让 Builder 界面变这么大，可以只做最小形态（选文件、通道预设），其余留在配方和 R 接口里。
+8. **自动朝向的落点（VIV-3xx）**：旧版在浏览器里首次显示时猜；9.0 同样在浏览器里算，但 Builder 可以把结果存成作者预设，数据集有预设就不再猜。
