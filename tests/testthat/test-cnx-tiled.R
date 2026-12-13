@@ -632,6 +632,17 @@ td_real_dataset <- function(
       compression = "deflate"
     )
     res <- cnx_describe_file(path, "spatial/000/img/001/src/a.ome.tif", "tiff")
+  } else if (format == "ome-zarr") {
+    unlink(list.files(src, full.names = TRUE))
+    store <- viv_fixture("ome-zarr", "blobs_image_v05.ome.zarr")
+    file.copy(
+      list.files(store, full.names = TRUE, all.files = TRUE, no.. = TRUE),
+      src,
+      recursive = TRUE
+    )
+    res <- cnx_describe_tree(path, "spatial/000/img/001/src")
+    file <- src
+    index <- FALSE
   } else {
     unlink(list.files(src, full.names = TRUE))
     planes <- tiff_test_planes(64L, 48L, 2L)
@@ -647,7 +658,7 @@ td_real_dataset <- function(
     res <- cnx_describe_tree(path, "spatial/000/img/001/src")
     file <- src
   }
-  image <- img_tiff_open(file)
+  image <- img_open(file)
   withr::defer(image$close(), envir = envir)
   entry <- NULL
   if (index) {
@@ -688,12 +699,17 @@ td_real_dataset <- function(
         strip_h = lv$strip_h
       )
     })
-    img$physical_size <- list(
-      x = image$physical_size$x,
-      y = image$physical_size$y,
-      z = image$physical_size$z,
-      unit = image$physical_size$unit
+    img["physical_size"] <- list(
+      if (!is.null(image$physical_size)) {
+        list(
+          x = image$physical_size$x,
+          y = image$physical_size$y,
+          z = image$physical_size$z,
+          unit = image$physical_size$unit
+        )
+      }
     )
+    img$samples <- image$samples
     img["index"] <- list(entry)
     img
   })
@@ -804,4 +820,33 @@ test_that("a file of a TIFF folder that differs from the others is an image prob
   v <- validateCerebro(path, level = "full")
   expect_true(has_problem(v, "spatial/000/img/001/src", "image"))
   expect_match(messages(v, "image"), "`c2.ome.tif` has 32 x 24 pixels")
+})
+
+test_that("an OME-Zarr store passes the full level, and a store that is not one is an image problem", {
+  path <- td_real_dataset(format = "ome-zarr")
+  v <- validateCerebro(path, level = "full")
+  expect_true(v$ok, info = paste(v$problems$message, collapse = "; "))
+  m <- td_manifest(path)
+  expect_identical(td_image(m)$dtype, "f32")
+  expect_identical(td_image(m)$levels[[1]]$compression, 1L)
+  td_with_image(path, function(img) {
+    img$width <- 13
+    img$levels[[1]]$width <- 13
+    img
+  })
+  v <- validateCerebro(path, level = "full")
+  expect_match(
+    messages(v, "image"),
+    "width is 13 in the manifest, 12 in the file"
+  )
+  other <- td_real_dataset(format = "ome-zarr")
+  unlink(file.path(other, "spatial/000/img/001/src/zarr.json"))
+  td_with_image(other, function(img) {
+    img$source$res <- cnx_describe_tree(other, "spatial/000/img/001/src")
+    img
+  })
+  expect_match(
+    messages(validateCerebro(other, level = "full"), "image"),
+    "no multiscales"
+  )
 })
