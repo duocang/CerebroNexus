@@ -103,12 +103,21 @@
 2. **`spatial.images`、`transform`、`point`、`roi`**：X-03 起 `spatial.images` 里有 `file` 的条目由 `cnxAssemble(pictures = )` 应用（见规格 6.6.8）；`align`、没有 `file` 的条目、`transform`、`point`、`roi` 仍未应用，记在 `left_out`，与 B-13、空间页的图片对齐一起定。
 
 
-## Q-010 免疫组库、HLA、Trekker、附加材料没有可重现的样本数值参考（2026-12-12，X-04）
+## Q-010 免疫组库、HLA、Trekker、附加材料的样本数值参考（2026-12-12，X-04；2026-12-13 FP-09 更新）
 
-X-04 要每类内容至少一个样本数据集与数值参考一致。只有轨迹做到了（`fixture-trajectory`，`tests/testthat/test-eng-content-e2e.R`）。其余几类：
+X-04 要每类内容至少一个样本数据集与数值参考一致。原来只有轨迹做到了（`fixture-trajectory`）；其余几类只有夹具单元测试。
 
-- **免疫组库**：参考来自 `tcell` 和 `ren` 的旧 `.crb`。`tcell` 的 `builder/tcr.rds` 是 Zheng 实验室的克隆表（31 列，没有 scRepertoire 的 `CTgene` 等列），它的 `Cell_Name`（`LUNG.NTH13-1010`）与 h5ad 的细胞名（`BC.Elham2018.10X.s1_AAAC...`）一个都对不上（168,901 行里 0 个），所以旧 `.crb` 里的免疫表不是由这两个文件重建出来的；h5ad 本身也不带免疫组库。`ren` 的 h5ad 是 61 GB，免疫来自 TCR/BCR 的 tsv，引擎不读 tsv（`attachments.immune` 只收 `.rds`）。
-- **HLA、Trekker、附加表和图片**：样本数据集没有这几类内容，也就没有参考。
-- 现在的覆盖：这几类由夹具上的单元测试检查（`test-eng-ingest.R`、`test-eng-attach.R`、`test-cnx-immune.R`、`test-cnx-tables.R`、`test-eng-source-spatialdata.R`），查的是写进数据集的内容与夹具里的一致，不是旧实现的数值。
-- 默认处理：X-04 按"轨迹有数值参考，其余有夹具测试"记完成。要补的话需要用户给能重建旧 `.crb` 免疫表的输入（tcell 的正确 TCR 文件），或者认可 `ren` 的 tsv 经转换后作为 `.rds` 输入。
+**现状（FP-09）**：免疫组库、HLA、Trekker、附加表和图片、带多张图片的空间 section 各有至少一套数据，经 `buildCerebro()` 导出到 `large-examples\cnx-content\<名>.cnx`，通过 `validateCerebro(path, "full")`，并与从旧实现读出的数字（`tests/reference/content/<名>.json`）一致：`complete-viewer`、`pbmc-tcr-bcr`、`hla-dextramer`、`trekker-demo`、`trekker-4-tissues`、`visium-breast-crop`、`xenium-mouse-brain`。输入在 `content-inputs\`，生成脚本在 `tools/reference/content_*.R`、`capture_content.R`，说明在 `docs/rebuild/datasets.md`“专科内容的验收数据”。检查在 `tests/testthat/test-content-data.R`。
 
+**仍然没有的**：
+
+- `tcell` 的免疫表：`builder/tcr.rds` 的 `Cell_Name`（`LUNG.NTH13-1010`）与 h5ad 的细胞名一个都对不上（168,901 行里 0 个），免疫表只在旧 `.crb` 旁的 `cerebro_tcell_zheng.immune.qs2`（187 个样本、168,900 行）。已把它转成 `content-inputs\tcell-immune\immune.rds`（`attachments.immune` 的格式），但带免疫的 `tcell` 要重跑 h5ad 构建（约 26 分钟），没做，`cnx\tcell.cnx` 仍没有免疫页。
+- `ren` 的 TCR/BCR 来自 tsv，引擎只收 `.rds`（61 GB 的 h5ad 也没有走过）。
+- HLA 声明没有进配方：旧演示 `.crb` 声明了 `receptor_key = "v_gene+cdr3"`、`tcr_selection = "antigen-selected"`、`lineage_column = "cell_type"`，引擎读不到，`hla-dextramer.cnx` 写的是 `receptor_key = "cdr3"`，没有抗原选择声明和谱系列（FP-05）。
+- 元数据里的免疫列（BI-I01 `metadata`）`ingest` 不读，必须另给 `immune.rds`；厂商 Seurat（Trekker 风格 SlideSeq）没有到 Trekker 页的读取路径（只认 `@misc$trekker`）。
+- `spatial.images` 的 `align` 没有应用，y 向上的数据上的图可能和点镜像（未在页面里看过，需 Chrome，未测）。
+- 页面级检查（免疫、HLA、Trekker、附加材料页）没有跑。
+
+`hla-dextramer` 和 `trekker-demo` 的输入是用官方构造函数从旧 `.crb` 的值重建的 Seurat 对象，不是原始数据直接读出（原始 10x 数据约 1.6 GB，没有下载）。
+
+**默认处理**：X-04 的“每类内容有数值参考”以这七套为准；上面“仍然没有的”几项要补，先处理 HLA 声明（FP-05）和 `align`（FP-01），带免疫的 `tcell` 等大数据重建一并做。
