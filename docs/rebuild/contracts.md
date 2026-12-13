@@ -258,6 +258,7 @@
 | `jobs[]` | `{id, step, dataset, state: "queued"｜"running"｜"done"｜"failed"｜"cancelled", cached: bool, progress}` | 规格 |
 | `buildState` | `{enabled: bool, blocking: n, running: bool}` | 补 |
 | `output` | 输出栏的只读摘要和位置 | 补 |
+| `preview` | 当前数据集预览的只读摘要：`{dataset, kind: "projection"｜"spatial", sections[]（spatial 时，各面板的切片名）, status, cells, drawn, projection, colorBy, legend[], requests, errors[]}`；没有预览时 `null`（FP-08） | 补 |
 | `clicks`（测试侧） | 测试驱动方记录的点击次数和系统对话框次数 | 外部 |
 | `io`（测试侧） | 各进程对源文件、缓存、输出的读写字节数、整文件哈希次数 | 外部（S-20 的计数器） |
 
