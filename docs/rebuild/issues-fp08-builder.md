@@ -64,7 +64,7 @@
 
 ## 没做的事
 
-- **端到端（e2e）**：按机器约束没有运行，也**没有改** `tests/e2e/builder/`。需要补的 e2e 在下面清单里。
+- **e2e 的覆盖**：`preview.e2e.mjs` 增加 "the preview of the sections"（用 `small_spatialdata.zip`，swiftshader 下的真 Chrome）；`build.e2e.mjs` 增加复制报告（读真剪贴板）和连接设置两条。读失败的数据集、预览出错、后台发布时页面不冻结、percent_mt_ribo 没有 e2e（见清单）。
 - **`eng_issues()` 的 A10（计数层）一直不触发**：暂存代码没设置 `st$counts`。现在步骤自己补读了，A10 的 "没有计数层" 也应在暂存时给出，但那要改 `eng_issues` 的输入，留给负责人决定。
 - **`output` 删到最后一个键的缺陷**（见第 2 条）。
 - **8 条里没有碰 B-10 至 B-23**，也没有与 `rebuild/b05-builder-datasets` 分支合并；那条分支会在 `bapp_build.R`、`outputbar.tsx`、`preview.tsx`、`bapp_state.R`、`bapp_sync.R` 上有文本冲突，合并时需要手工处理。
@@ -74,6 +74,13 @@
 - TS（vitest）：`test/builder-parity.test.tsx` 新增 14 条（连接设置、复制报告的三种结果、读失败的数据集、预览错误、空间视图的出现和切换、`sections` 的解析）；`builder-bridge`、`builder-preview`、`builder-view` 的夹具补了新字段。
 - R：`test-bapp-state.R`（BI-S11、`preview_error`、`bapp_ws_note_ran`）、`test-bapp-sync.R`（host/port/上传上限、`report` 动作）、`test-bapp-build.R`（报告里没有复用的步骤、发布在独立进程里）、`test-eng-build.R`（`ran`）、`test-eng-analysis.R`（归一化层上的占比与 `addPercentMtRibo()` 一致，暂存层不变；没有计数的来源会失败）。
 - 空间预览的**组件本身**没有 vitest 覆盖（happy-dom 里没有 WebGL）；只测了视图切换。
+
+## 已经运行过的（2026-12-13，机器上同时有其他 e2e，计时类断言偶发超时，单独重跑通过）
+
+- `preview.e2e.mjs`：5 条通过；新增的 Sections 视图 3 条通过（点出画布有像素，探针 `kind` 切换）。
+- `build.e2e.mjs`：10 条通过（含复制报告、连接设置）。第一次因 "Add files" 后 20 s 内数据集没进栏失败，是负载造成，单独重跑通过。
+- R 测试（WSL；除 `test-bapp-build.R` 外都是并入 `rebuild/main` 之前跑的）：`test-bapp-state.R`、`test-bapp-sync.R`、`test-bapp-build.R`、`test-bapp-preview.R`、`test-bapp-jobs.R`、`test-bapp-app.R`、`test-eng-analysis.R`、`test-eng-build.R` 通过。`test-bapp-add.R` 的 "several files are read at the same time" 在负载下超时（状态还在 ingesting），未在干净机器上重跑，不确定与本次改动无关，见清单第 11 条。
+- vitest：全部通过；`build.test.ts`、`rules.test.ts`、`overlays.test.ts`、`spatial.test.ts` 在机器忙时超过 5 s 默认超时，用 `--testTimeout=90000` 重跑通过。
 
 ## 待运行验证的清单（需要真机或浏览器）
 
@@ -86,10 +93,13 @@
 7. 连接设置：App 构建完成后 "Open App" 用配置的 host 和 port；端口被占用时仍成功（BOU-007）；填 `localhost` 后配方里是 `127.0.0.1`。
 8. 读失败的数据集：把一个源文件改坏或删掉，状态条不再说 "Nothing needs attention"，问题列表里有 BI-S11，Build 按钮禁用。
 9. 预览出错：让装配失败（例如输出盘满或权限），数据集页显示原因。
-10. e2e 需要更新：`tests/e2e/builder/` 里读 `__bldProbe.preview`、状态条和 "Copy path" 的脚本（探针多了 `kind`、`sections`；新增 `Copy report`、`Connection settings`、Sections 视图的覆盖）。
+10. 还缺的 e2e：读失败的数据集（状态条文字、BI-S11）、预览装配失败时的原因、percent_mt_ribo 勾选后的构建。
+11. `test-bapp-add.R` 在空闲机器上重跑一次。
+12. 1 至 9 里已有 e2e 覆盖的（Sections 视图画出像素、复制报告、host/port 编辑）只覆盖了小数据；大数据切片（allen、xenium）和数十个数据集的发布仍要按 1 和 3 跑。
 
 ## 构建检查
 
+- 已把 `rebuild/main`（a1d1aebbf）合进本分支（只有 `inst/web/dist` 冲突，重新构建解决）。perf 分支的 `rebuild/perf-build-baseline` 当时还没进 main，没有合；它改 ingest 和报告的 `left_out`，与本分支的 `ran`（只改 `reused` 标记）、BI-S11（只读队列状态）没有重叠的代码，合入后需要重跑 `test-bapp-build.R`。
 - `npm run build`、`npm run all`：除 `test/build.test.ts` 的 "gives the same bytes twice" 和 `test/rules.test.ts` 的 "a module may import what spec 8.2 lists" 两条在机器忙时超过默认的 5 秒（并行跑的 WSL 测试占着机器）外，其余通过；这两条单独用 `--testTimeout=60000` 跑通过。lint、check-style、check-dist 通过。`inst/web/dist` 已随源码重新生成。
 - 规则检查（`tools/check_rebuild_rules.R ../rebuild-FPB`）的结果见最终报告。
 

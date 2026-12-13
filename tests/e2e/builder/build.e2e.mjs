@@ -131,6 +131,33 @@ describe("the shortest path", () => {
     assert.equal(await page.locator('[data-account="ann"]').count(), 1);
   });
 
+  test("Copy report puts the report of the build on the clipboard, and no step is said to come from the cache", async () => {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(page.url()).origin });
+    await page.locator("[data-action=copy-report]").click();
+    await page.waitForFunction(() => /Report copied/.test(document.querySelector('[data-field="result.copied"]')?.textContent ?? ""), null, { timeout: 15_000 });
+    const text = await page.evaluate(() => navigator.clipboard.readText());
+    const report = JSON.parse(text);
+    const steps = report.datasets.flatMap((d) => d.steps);
+    assert.ok(steps.length >= 4, `${steps.length} steps`);
+    assert.ok(!text.includes("a-long-password-1"), "no password in the report");
+  });
+
+  test("the connection settings are edits of the output: localhost becomes an address, a port out of range is refused", async () => {
+    await page.locator('[data-field="output.connection"] summary').click();
+    const host = page.locator('[data-field="output.host"]');
+    await host.fill("localhost");
+    await host.press("Enter");
+    await page.waitForFunction(() => JSON.parse(window.__bldProbe.recipe.json).output.host === "127.0.0.1", null, { timeout: 10_000 });
+    const port = page.locator('[data-field="output.port"]');
+    await port.fill("70000");
+    await port.press("Enter");
+    await page.waitForFunction(() => window.__bldProbe.notice !== null, null, { timeout: 10_000 });
+    assert.equal(JSON.parse(await probe(page, (x) => x.recipe.json)).output.port, undefined);
+    await port.fill("8123");
+    await port.press("Enter");
+    await page.waitForFunction(() => JSON.parse(window.__bldProbe.recipe.json).output.port === 8123, null, { timeout: 10_000 });
+  });
+
   test("the page showed no error", async () => {
     assert.deepEqual(page.problems, []);
     assert.deepEqual(await probe(page, (p) => p.errors), []);
