@@ -3,7 +3,7 @@
 import { act } from "preact/test-utils";
 import { render } from "preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Card, ColorPicker, Drawer, drawerSide, Legend, MultiSelect, nextEnabled, NumberRange, Section, Select, Slider, typeAhead, VirtualTable, visibleRange } from "@cnx/ui";
+import { Box, Card, ColorPicker, Dialog, Drawer, drawerSide, Icon, IconSprite, Legend, MultiSelect, nextEnabled, NumberRange, PageHeader, Section, Select, SettingsButton, Slider, Switch, typeAhead, VirtualTable, visibleRange } from "@cnx/ui";
 import type { Option } from "@cnx/ui";
 
 let host: HTMLElement | null = null;
@@ -330,22 +330,103 @@ describe("Drawer, moved and covered", () => {
 });
 
 describe("Section", () => {
-  it("has its text hidden until the info button is pressed, and says what it controls", () => {
+  it("shows its text in a dialog when the info button is pressed, and the dialog closes", () => {
     const root = mount(
-      <Section title="Data" info="How many cells are drawn.">
+      <Section title="Data" info={"How many cells are drawn.\n\nA second paragraph."}>
         <p id="inside">x</p>
       </Section>,
     );
     const button = q(root, ".cnx-info-button");
-    const info = q(root, ".cnx-info");
+    expect(button.textContent).toBe("info");
     expect(button.getAttribute("aria-label")).toBe("About Data");
-    expect(button.getAttribute("aria-expanded")).toBe("false");
-    expect(info.hidden).toBe(true);
+    expect(root.querySelector("dialog")).toBeNull();
     click(button);
-    expect(info.hidden).toBe(false);
-    expect(info.textContent).toBe("How many cells are drawn.");
-    expect(button.getAttribute("aria-controls")).toBe(info.id);
+    const dialog = q(root, "dialog.cnx-dialog");
+    expect(q(dialog, "h2").textContent).toBe("Data");
+    expect([...dialog.querySelectorAll("p")].map((p) => p.textContent)).toEqual(["How many cells are drawn.", "A second paragraph."]);
+    click(q(dialog, ".cnx-dialog-close"));
+    expect(root.querySelector("dialog")).toBeNull();
     expect(q(root, "#inside")).not.toBeNull();
+  });
+});
+
+describe("Dialog", () => {
+  it("closes on Escape without the key reaching what is under it", () => {
+    const onClose = vi.fn();
+    const outer = vi.fn();
+    const root = mount(
+      <div onKeyDown={outer}>
+        <Dialog open title="Hello" onClose={onClose}>
+          <p>body</p>
+        </Dialog>
+      </div>,
+    );
+    key(q(root, "dialog"), "Escape");
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(outer).not.toHaveBeenCalled();
+    again(<Dialog open={false} title="Hello" onClose={onClose} />);
+    expect(document.querySelector("dialog")).toBeNull();
+  });
+});
+
+describe("Switch", () => {
+  it("reports the new state and shows its help in a bubble on a click of the i", () => {
+    const onChange = vi.fn();
+    const root = mount(<Switch label="Cell tooltips" checked={false} onChange={onChange} help="Shows a cell's details on hover." />);
+    const input = q<HTMLInputElement>(root, "input[role=switch]");
+    expect(q(root, "label").textContent).toBe("Cell tooltips");
+    click(input);
+    expect(onChange).toHaveBeenCalledWith(true);
+    const info = q(root, ".cnx-switch-info");
+    expect(info.getAttribute("aria-expanded")).toBe("false");
+    click(info);
+    expect(info.getAttribute("aria-expanded")).toBe("true");
+    expect(q(root, ".cnx-switch-tip").textContent).toBe("Shows a cell's details on hover.");
+    expect(input.getAttribute("aria-describedby")).toBe(q(root, ".cnx-switch-tip").id);
+  });
+});
+
+describe("Box, PageHeader, SettingsButton, Icon", () => {
+  it("folds a box, and gives it an info button that opens a dialog", () => {
+    const root = mount(
+      <Box title="Composition" info="About the box.">
+        <p id="in">x</p>
+      </Box>,
+    );
+    const tool = q(root, ".cnx-box-tool");
+    expect(tool.getAttribute("aria-expanded")).toBe("true");
+    click(tool);
+    expect(tool.getAttribute("aria-expanded")).toBe("false");
+    expect(q(root, "#in").parentElement?.hidden).toBe(true);
+    click(q(root, ".cnx-info-button"));
+    expect(q(root, "dialog h2").textContent).toBe("Composition");
+  });
+
+  it("writes the heading of a page with its subtitle and an Info button", () => {
+    const root = mount(<PageHeader title="Groups" subtitle="Compare groups." info={{ title: "Groups", body: "Text." }} />);
+    expect(q(root, "h1").textContent).toBe("Groups");
+    expect(q(root, ".cnx-page-meta").textContent).toBe("Compare groups.");
+    click(q(root, ".cnx-page-info"));
+    expect(q(root, "dialog p").textContent).toBe("Text.");
+  });
+
+  it("has a Settings button that tells whether its drawer is open, and icons that draw only when they are known", () => {
+    const onClick = vi.fn();
+    const root = mount(<SettingsButton open={false} onClick={onClick} controls="drawer" />);
+    const button = q(root, "button");
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(button.textContent).toBe("Settings");
+    click(button);
+    expect(onClick).toHaveBeenCalled();
+    const icons = mount(
+      <div>
+        <Icon name="tag" />
+        <Icon name="no-such-icon" />
+        <IconSprite />
+      </div>,
+    );
+    expect(icons.querySelectorAll("svg.cnx-icon")).toHaveLength(1);
+    expect(q(icons, "symbol#cnx-icon-tag path").getAttribute("d")).toBe(q(icons, "svg.cnx-icon path").getAttribute("d"));
   });
 });
 
