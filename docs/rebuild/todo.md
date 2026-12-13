@@ -875,12 +875,12 @@
 
 规格第 7.3 节。每个任务的产物都是 `R/vapp_<页>_{ui,server,compute}.R` 加 `tests/testthat/test-v2-compute-<页>.R`、`test-v2-module-<页>.R`。验收都包含：输出与 S-09 的参考一致；规则检查通过；`_compute.R` 不依赖 Shiny。
 
-- [ ] **ST-01 Data info**（S）— 依赖：V-04。参考：`inst/viewer/core/dataset_overview.R`
-- [ ] **ST-02 Groups：组成与交叉统计**（M）— 依赖：V-04、C-06。参考：`inst/viewer/groups/composition.R`
-- [ ] **ST-03 Groups：指标小提琴图**（M）— 依赖：ST-02
-- [ ] **ST-04 Most expressed genes**（S）— 依赖：V-04。数据来自 `tables/` 和 `groupstats/`
-- [ ] **ST-05 Marker genes**（M）— 依赖：V-04。参考：`inst/viewer/marker_genes/server.R`
-- [ ] **ST-06 Enriched pathways**（M）— 依赖：V-04
+- [x] **ST-01 Data info**（S）— 依赖：V-04。参考：`inst/viewer/core/dataset_overview.R` `284710ced` — 6d50461fd
+- [x] **ST-02 Groups：组成与交叉统计**（M）— 依赖：V-04、C-06。参考：`inst/viewer/groups/composition.R` `284710ced` — 448713854
+- [x] **ST-03 Groups：指标小提琴图**（M）— 依赖：ST-02 `284710ced` — 448713854
+- [x] **ST-04 Most expressed genes**（S）— 依赖：V-04。数据来自 `tables/` 和 `groupstats/` `284710ced` — 5c525e9cf
+- [x] **ST-05 Marker genes**（M）— 依赖：V-04。参考：`inst/viewer/marker_genes/server.R` `284710ced` — 5c525e9cf；ms、eae 标记基因表 11 张对 S-09 参考
+- [x] **ST-06 Enriched pathways**（M）— 依赖：V-04 `284710ced` — 5c525e9cf；无真实富集表，只测 tiny
 - [ ] **ST-07 免疫组库：丰度、稳态、同种型**（L）— 依赖：V-04、C-06。参考：`inst/viewer/immune_repertoire/visualizations.R:1206,1946,2337`
 - [ ] **ST-08 免疫组库：多样性、克隆共享、大小分布、比较**（L）— 依赖：ST-07。这几项用 plotly
 - [ ] **ST-09 免疫组库：配对散点**（M）— 依赖：ST-07。点是克隆型，不是细胞
