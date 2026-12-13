@@ -1319,22 +1319,24 @@
   - 内容：①`tests/testthat/test-eng-recipe.R:235`：schema 里的键 `receptor_key` 命中"禁止词"检查（在 GB 之前就有）：改键名或把检查的例外写清楚，二选一，写明理由；②`test-eng-progress.R:225、253`：要求换一个快任务 5 秒内跑完，负载下 7 到 9.7 秒：在空闲机器上确认，不过就把界限放宽并写明根据；③`datasets.e2e` 的"system dialog"：断言最多 2 个任务同时 running，实得 1（`parallel: 1`）：判断是测试假设过时（工作进程数默认）还是缺陷，改测试或改代码
   - 验收：三项各有结论和提交；`npm run all` 和对应 R 测试过
 
-- [ ] **B-10 表达来源与物种**（M）
+- [x] **B-10 表达来源与物种**（M） `18097b0cb` — assay/layer 选项来自 probe，物种下拉（勾选 percent_mt_ribo 或 pathways 才必填，BI-C06/C07/A10），`expression` 键不随物种变；e2e 70 个里 68 过（2 个是 GB-07 的已知项）；窄屏、矩阵不提前算时的行为未测
   - 依赖：GATE-B
   - 产物：assay 和 layer 的选择（改动会取消并重排 `expression`）；物种的自动识别和手动选择
   - 验收：只有启用了依赖物种的分析时，物种才是必填
+  - 备注（2026-12-13，分支 `rebuild/b-10-12-expression-projection`，细节见 `issues-builder.md` 的 "B-10 表达来源与物种、B-12 投影"）：assay、layer（一条修改带上新 assay 的层）、基因写法、物种已做，e2e 15/15 与 R 测试覆盖验收；没有做按基因名自动设 `nomenclature`
 
 - [ ] **B-11 元数据、分组与颜色**（L）
   - 依赖：GATE-B
   - 参考：`inst/builder/recommend.R:306`、`inst/builder/profile.R`
   - 产物：列的排除与改名、分组列的选择、主分组、level 的改名和排序、颜色、指标列的角色
   - 验收：这里的每一种修改都只触发 `assemble`（新增分组列另加 `groupstats`）；1,000 列的数据集上面板可用（虚拟滚动）
-  - 备注（B-11 实现者）：level 的改名和排序**没做**，待所有者决定（理由见 `issues-builder.md` B-11）；其余产物已做；1,000 列画 11 行（vitest 与 Chrome e2e）；分析打开时 `main_group`/`groups` 对分析 key 的影响未测。
+  - 备注（B-11 实现者）：level 的排序已做（`meta.level_order`，BI-M15，只改 `assemble` 和 `package` 的键）；level 的改名**没做**，待所有者定（`open-questions.md` Q-013，理由见 `issues-builder.md` B-11）；其余产物已做；1,000 列画 11 行（vitest 与 Chrome e2e）；分析打开时 `main_group`/`groups` 对分析 key 的影响未测。
 
-- [ ] **B-12 投影**（S）
+- [x] **B-12 投影**（S） `18097b0cb` — 保留/排除/默认投影，只触发 assemble；投影改名与三维轴配方里没有、未做（待所有者定）
   - 依赖：GATE-B
   - 产物：投影的排除、改名、默认投影、三维投影的轴
   - 验收：只触发 `assemble`
+  - 备注（2026-12-13，同上分支）：保留与否、默认投影已做，只有 `assemble` 与 `package` 的键变（`test-bapp-expression.R`），e2e 里任务列表不变；**没做**：投影改名、三维投影的轴（配方和旧 Builder 都没有这两项）、`projections.linked`（清单没有位置），原因和待所有者决定的事见 `issues-builder.md`
 
 - **B-13 空间**（XL，2026-12-13 拆成 B-13a 至 B-13l 共 12 项；本条自己没有勾选框，12 项全部勾选才算完成）
   - 规格：第 4.8、6.5.1、6.6.8、6.11 节；功能清单 `features/builder-input.md` 2.6 的 BI-P01 至 BI-P08、3.5 的 BI-P02、P11 至 P15、P17、BI-X03 的图片部分；`features/images-viv.md` 的 H 组（VIV-701 至 703、707、708 的 PNG/JPEG 部分）；Viewer 一侧的 `features/spatial.md` SPT-019、SPT-021 至 SPT-024

@@ -12,7 +12,7 @@ import type { BldDataset } from "@cnx/bridge";
 import type { Store } from "@cnx/store";
 import { ColorField } from "@cnx/ui";
 import { CheckField, ChoiceField, TextField } from "./fields";
-import { choiceOf, editCellCycle, editColor, editExclude, editGroup, editMainGroup, editPalette, editRename, editRole, finalName, levelColors, PALETTES, usedAs } from "./metaview";
+import { choiceOf, editCellCycle, editColor, editExclude, editGroup, editLevelMove, editLevelOrder, editMainGroup, editPalette, editRename, editRole, finalName, levelColors, orderedLevels, PALETTES, usedAs } from "./metaview";
 import type { MetaChoice, MetaColumn, MetaView, Palette } from "./metaview";
 import type { BuilderModel } from "./model";
 import type { Edit, RecipeDataset } from "./recipe";
@@ -76,26 +76,55 @@ function Levels({ id, column, view, choice, connected, send }: { id: string; col
   const colors = levelColors(view, choice, column);
   const mine = choice.colors[column.name] ?? {};
   const swatches = view.palettes.cerebro;
+  const order = orderedLevels(choice, column);
+  // the level of missing values is last, whatever the order
+  const shown = levels.na === null ? order : [...order, levels.names[levels.na] as string];
+  const asked = choice.levelOrder[column.name] !== undefined;
   return (
-    <ul class="bld-levels" data-list="levels" aria-label={`Levels of ${column.name}`}>
-      {levels.names.map((level, i) => (
-        <li key={level} data-level={level} data-count={levels.counts[i]}>
-          {i === levels.na ? (
-            <span class="bld-level-na">
-              <span class="cnx-color-chip bld-level-chip" style={{ background: colors[i] }} aria-hidden="true" /> {level}
-            </span>
-          ) : (
-            <ColorField label={level} value={colors[i] as string} swatches={swatches} onChange={(c) => connected && send(editColor(id, column.name, level, c))} />
-          )}
-          <small>{(levels.counts[i] as number).toLocaleString("en-US")} cells</small>
-          {mine[level] !== undefined && i !== levels.na && (
-            <button type="button" data-action="color-reset" aria-label={`Use the palette's colour for ${level}`} disabled={!connected} onClick={() => send(editColor(id, column.name, level, null))}>
-              Reset
+    <div class="bld-levels-box">
+      {order.length > 1 && (
+        <p class="bld-levels-order">
+          <small>{asked ? "The levels are in the order you gave." : "The levels are in the order of the file."}</small>
+          {asked && (
+            <button type="button" data-action="order-reset" disabled={!connected} onClick={() => send(editLevelOrder(id, column, levels.names.filter((_, i) => i !== levels.na)))}>
+              Reset order
             </button>
           )}
-        </li>
-      ))}
-    </ul>
+        </p>
+      )}
+      <ul class="bld-levels" data-list="levels" aria-label={`Levels of ${column.name}`}>
+        {shown.map((level, k) => {
+          const i = levels.names.indexOf(level);
+          return (
+            <li key={level} data-level={level} data-count={levels.counts[i]}>
+              {i === levels.na ? (
+                <span class="bld-level-na">
+                  <span class="cnx-color-chip bld-level-chip" style={{ background: colors[i] }} aria-hidden="true" /> {level}
+                </span>
+              ) : (
+                <ColorField label={level} value={colors[i] as string} swatches={swatches} onChange={(c) => connected && send(editColor(id, column.name, level, c))} />
+              )}
+              <small>{(levels.counts[i] as number).toLocaleString("en-US")} cells</small>
+              {i !== levels.na && order.length > 1 && (
+                <span class="bld-level-move">
+                  <button type="button" data-action="level-earlier" aria-label={`Move ${level} earlier`} disabled={!connected || k === 0} onClick={() => send(editLevelMove(id, choice, column, level, -1))}>
+                    Earlier
+                  </button>
+                  <button type="button" data-action="level-later" aria-label={`Move ${level} later`} disabled={!connected || k === order.length - 1} onClick={() => send(editLevelMove(id, choice, column, level, 1))}>
+                    Later
+                  </button>
+                </span>
+              )}
+              {mine[level] !== undefined && i !== levels.na && (
+                <button type="button" data-action="color-reset" aria-label={`Use the palette's colour for ${level}`} disabled={!connected} onClick={() => send(editColor(id, column.name, level, null))}>
+                  Reset
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

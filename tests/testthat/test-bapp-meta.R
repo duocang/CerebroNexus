@@ -145,6 +145,7 @@ test_that("every change to the metadata only has assemble make another key", {
     list(c("meta", "colors", "seurat_clusters", "0"), "#112233"),
     list(c("meta", "palette"), "okabe_ito"),
     list(c("meta", "palette"), "hue"),
+    list(c("meta", "level_order", "seurat_clusters"), list("1", "0")),
     list(c("meta", "main_group"), "sample"),
     list(c("meta", "groups"), list("sample")),
     list(c("meta", "roles", "nGene"), "nCount_RNA"),
@@ -164,9 +165,12 @@ test_that("every change to the metadata only has assemble make another key", {
       got$before[["d01/expression"]]
     )
   }
-  # a colour taken back
+  # a colour taken back, and the order of the levels
   got <- apply_edit(c("meta", "colors", "seurat_clusters", "0"), NULL)
   expect_equal(got$changed, sort(only_assemble))
+  got <- apply_edit(c("meta", "level_order", "seurat_clusters"), NULL)
+  expect_equal(got$changed, sort(only_assemble))
+  expect_equal(got$after[["d01/expression"]], got$before[["d01/expression"]])
   # a grouping column that the expression step did not count adds its
   # statistics, and the expression keeps its key
   got <- apply_edit(

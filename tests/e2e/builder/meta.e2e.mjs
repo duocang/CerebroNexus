@@ -157,6 +157,18 @@ describe("the metadata of a data set", () => {
   test("what was chosen is what the built data set has, and the build only ran what the choices needed", async () => {
     const meta = (await recipeOf(page)).meta;
     const renamed = Object.entries(meta.rename)[0];
+    // the second level of the first group goes before the first: one change, and nothing for the queue
+    const first = meta.groups[0];
+    await page.locator(`[data-column="${first}"] .bld-column-name`).click();
+    const levelsOf = () => page.$$eval('[data-list="levels"] li', (r) => r.filter((e) => !e.querySelector(".bld-level-na")).map((e) => e.dataset.level));
+    const was = await levelsOf();
+    assert.ok(was.length > 1, `levels of ${first}: ${was.join(", ")}`);
+    const moved = [was[1], was[0], ...was.slice(2)];
+    const v = await version(page);
+    await page.locator('[data-list="levels"] li').nth(1).locator('[data-action="level-earlier"]').click();
+    await edited(page, v);
+    assert.deepEqual((await recipeOf(page)).meta.level_order[first], moved);
+    assert.deepEqual(await levelsOf(), moved);
     const keys = await jobKeys(page);
     await page.locator(".bld-build").click();
     await page.waitForFunction(() => ["done", "failed"].includes(window.__bldProbe.buildState.phase), null, { timeout: 240_000, polling: 100 });
@@ -185,7 +197,9 @@ describe("the metadata of a data set", () => {
     assert.ok(!names.includes(renamed[0]), "the old name is not");
     assert.deepEqual(manifest.groups.columns, meta.groups.map((g) => meta.rename?.[g] ?? g));
     const group = manifest.meta.find((m) => m.name === (meta.rename?.[meta.groups[0]] ?? meta.groups[0]));
-    assert.equal(group.colors[0], "#e69f00", "the palette chosen is the data set's");
+    // the levels are in the order that was given, the missing one (if any) last; each keeps the colour the palette gave it
+    assert.deepEqual(group.levels.slice(0, moved.length), moved);
+    assert.equal(group.colors[group.levels.indexOf(was[0])], "#e69f00", "the palette chosen is the data set's, and the level keeps its colour");
   });
 
   test("the page showed no error", async () => {

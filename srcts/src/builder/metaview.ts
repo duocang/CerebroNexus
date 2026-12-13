@@ -153,6 +153,8 @@ export interface MetaChoice {
   rename: Record<string, string>;
   roles: { nUMI: string | null; nGene: string | null; sample: string | null; cell_cycle: string[] };
   colors: Record<string, Record<string, string>>;
+  /** The order the user gave to the levels of a column, by column. */
+  levelOrder: Record<string, string[]>;
 }
 
 export function choiceOf(recipe: RecipeDataset | undefined, view: MetaView): MetaChoice {
@@ -172,6 +174,7 @@ export function choiceOf(recipe: RecipeDataset | undefined, view: MetaView): Met
       cell_cycle: m.roles?.cell_cycle ?? view.defaults.roles.cell_cycle,
     },
     colors: m.colors ?? {},
+    levelOrder: m.level_order ?? {},
   };
 }
 
@@ -188,6 +191,38 @@ export function usedAs(choice: MetaChoice, name: string): string | null {
   if (r.sample === name) return "the sample column";
   if (r.cell_cycle.includes(name)) return "a cell cycle column";
   return null;
+}
+
+// -- the order of the levels -----------------------------------------------------
+
+/** The levels of a column in the order the data set will have them: the user's, with any level it does not name after them in the file's order. The level of missing values is not in it; it stays last. */
+export function orderedLevels(choice: MetaChoice, column: MetaColumn): string[] {
+  const levels = column.levels;
+  if (levels === null) return [];
+  const own = levels.names.filter((_, i) => i !== levels.na);
+  const mine = choice.levelOrder[column.name];
+  if (mine === undefined) return own;
+  const named = mine.filter((n) => own.includes(n));
+  return [...named, ...own.filter((n) => !named.includes(n))];
+}
+
+/** A new order for the levels of a column; the order the file has takes the user's away. */
+export function editLevelOrder(id: string, column: MetaColumn, order: readonly string[]): Edit {
+  const own = (column.levels?.names ?? []).filter((_, i) => i !== column.levels?.na);
+  const same = order.length === own.length && order.every((n, i) => n === own[i]);
+  return { path: metaPath(id, "level_order", column.name), value: same ? null : [...order] };
+}
+
+/** One level one place earlier or later. `null` at the ends. */
+export function editLevelMove(id: string, choice: MetaChoice, column: MetaColumn, level: string, by: -1 | 1): Edit | null {
+  const order = orderedLevels(choice, column);
+  const from = order.indexOf(level);
+  const to = from + by;
+  if (from < 0 || to < 0 || to >= order.length) return null;
+  const next = [...order];
+  next.splice(from, 1);
+  next.splice(to, 0, level);
+  return editLevelOrder(id, column, next);
 }
 
 // -- colours ----------------------------------------------------------------------

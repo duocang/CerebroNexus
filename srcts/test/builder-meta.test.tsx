@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { Store } from "@cnx/store";
 import { startBuilder } from "../src/builder/start";
 import type { Started } from "../src/builder/start";
-import { choiceOf, editColor, editExclude, editGroup, editRename, levelColors, MetaError, parseMetaView, previewColors, usedAs } from "../src/builder/metaview";
+import { choiceOf, editColor, editExclude, editGroup, editLevelMove, editLevelOrder, editRename, levelColors, MetaError, orderedLevels, parseMetaView, previewColors, usedAs } from "../src/builder/metaview";
 import type { MetaColumn, MetaView } from "../src/builder/metaview";
 import { COLUMN_LIST_HEIGHT, COLUMN_ROW } from "../src/builder/metapanel";
 import { FakeBuilderPort, statePayload } from "./helpers/builder-port";
@@ -154,6 +154,34 @@ describe("the edits", () => {
   });
 });
 
+describe("the order of the levels", () => {
+  const view = small();
+  const cluster = view.columns[0] as MetaColumn;
+  const batch = view.columns[4] as MetaColumn;
+  const base = choiceOf(undefined, view);
+
+  it("is the file's until the user gives one, and the level of missing values is never in it", () => {
+    expect(orderedLevels(base, cluster)).toEqual(["0", "1", "2"]);
+    expect(orderedLevels(base, batch)).toEqual(["a"]);
+    expect(orderedLevels({ ...base, levelOrder: { cluster: ["2", "0", "1"] } }, cluster)).toEqual(["2", "0", "1"]);
+    // a level the order does not name comes after the ones it does; one that is not there is not shown
+    expect(orderedLevels({ ...base, levelOrder: { cluster: ["2", "zz"] } }, cluster)).toEqual(["2", "0", "1"]);
+  });
+
+  it("is one change of the recipe for a level moved, and none is kept where it is the file's order again", () => {
+    expect(editLevelMove("d01", base, cluster, "2", -1)).toEqual({ path: ["datasets", "d01", "meta", "level_order", "cluster"], value: ["0", "2", "1"] });
+    expect(editLevelMove("d01", base, cluster, "0", 1)?.value).toEqual(["1", "0", "2"]);
+    // not past the ends
+    expect(editLevelMove("d01", base, cluster, "0", -1)).toBeNull();
+    expect(editLevelMove("d01", base, cluster, "2", 1)).toBeNull();
+    expect(editLevelMove("d01", base, cluster, "nope", 1)).toBeNull();
+    // back to the file's order takes the entry away
+    const moved = { ...base, levelOrder: { cluster: ["0", "2", "1"] } };
+    expect(editLevelMove("d01", moved, cluster, "1", -1)?.value).toBeNull();
+    expect(editLevelOrder("d01", cluster, ["0", "1", "2"]).value).toBeNull();
+  });
+});
+
 describe("the page of the metadata", () => {
   it("is not there while the values are being written: only the columns and their types are, and not to be changed", async () => {
     await open(small(), undefined, { values: "pending" });
@@ -241,6 +269,27 @@ describe("the page of the metadata", () => {
     const batch = qa('[data-list="levels"] li');
     expect(batch[1]!.querySelector(".cnx-color-button")).toBeNull();
     expect(batch[1]!.textContent).toContain("b");
+  });
+
+  it("moves a level earlier or later with one change each, and takes the order back", async () => {
+    const { port } = await open(small(), { level_order: { cluster: ["2", "0", "1"] } });
+    const rows = () => qa('[data-list="levels"] li');
+    // the page shows the order of the recipe, and the ends cannot go further
+    expect(rows().map((r) => r.dataset.level)).toEqual(["2", "0", "1"]);
+    expect(rows()[0]!.querySelector<HTMLButtonElement>('[data-action="level-earlier"]')!.disabled).toBe(true);
+    expect(rows()[2]!.querySelector<HTMLButtonElement>('[data-action="level-later"]')!.disabled).toBe(true);
+    // colours stay with their levels: the first of the palette is still the level "0"'s
+    expect(rows()[1]!.textContent).toContain("#FFC312");
+    await click(rows()[1]!.querySelector('[data-action="level-earlier"]')!);
+    expect(edits(port).at(-1)).toEqual({ path: ["datasets", "d01", "meta", "level_order", "cluster"], value: ["0", "2", "1"] });
+    await click(rows()[0]!.querySelector('[data-action="level-later"]')!);
+    expect(edits(port).at(-1)?.value).toEqual(["0", "2", "1"]);
+    await click(q('[data-action="order-reset"]'));
+    expect(edits(port).at(-1)).toEqual({ path: ["datasets", "d01", "meta", "level_order", "cluster"], value: null });
+    // no buttons for the level of missing values, and the page of a column with one level to put has none
+    await click(q('[data-column="batch"] .bld-column-name'));
+    expect(qa('[data-list="levels"] [data-action="level-earlier"]')).toHaveLength(0);
+    expect(document.querySelector('[data-action="order-reset"]')).toBeNull();
   });
 
   it("offers the cell cycle columns R found, and the palette `dataset` when the data set has colours", async () => {

@@ -244,6 +244,8 @@ bapp_state_message <- function(
       values = if (s$values) "ready" else "pending",
       columns = heads[[d$id]]$columns,
       reductions = heads[[d$id]]$reductions,
+      assays = heads[[d$id]]$assays,
+      detected = heads[[d$id]]$detected,
       preview = previews[[d$id]],
       preview_error = preview_errors[[d$id]],
       meta = metas[[d$id]]

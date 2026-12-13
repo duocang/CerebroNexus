@@ -68,6 +68,20 @@ eng_guess_organism <- function(features) {
   "other"
 }
 
+# `id` when most of the feature names are Ensembl gene identifiers (the same
+# test as the species', more than half), else `name`: how the genes of the
+# matrix are written, which decides which table of mitochondrial and
+# ribosomal genes fits (`expression.nomenclature`). The page shows it as a
+# hint; the recipe holds what the user chose.
+eng_guess_nomenclature <- function(features) {
+  features <- features[!is.na(features) & nzchar(features)]
+  if (length(features) && mean(grepl("^ENS[A-Z]*G[0-9]{6,}", features)) > 0.5) {
+    "id"
+  } else {
+    "name"
+  }
+}
+
 # -- expression ----------------------------------------------------------------
 
 # The assay and layer the `expression` step reads when the recipe names none:
@@ -143,6 +157,21 @@ eng_meta_levels_used <- function(column) {
 }
 
 eng_meta_n_used <- function(column) sum(eng_meta_used(column))
+
+# The levels of a categorical column that an author can put in order: all of
+# them but the level of missing values, which stays last (`recipe
+# meta.level_order`). `NULL` when the names are not in the manifest (more than
+# 256 levels).
+eng_meta_orderable <- function(column) {
+  if (is.null(column$levels)) {
+    return(NULL)
+  }
+  lv <- as.character(unlist(column$levels))
+  if (!is.null(column$na_level)) {
+    lv <- lv[-(column$na_level + 1L)]
+  }
+  lv
+}
 
 # The grouping columns a data set can have: `candidates` (in the manifest's
 # order) and, for each other column, why not (`blocked`). A column cannot be a
