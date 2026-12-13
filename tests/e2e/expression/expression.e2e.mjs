@@ -75,9 +75,11 @@ describe("EXP-C-05 where the panels cannot be split", () => {
     const page = await openExpression(browser, app);
     await addGenes(page, Array.from({ length: 10 }, (_, i) => `G${String(i + 1).padStart(3, "0")}`).join(","));
     await check(page, "A panel for each gene", true);
+    // the mean of ten genes is made by R: the notice comes with it, which can take a while on a busy machine
+    await page.waitForFunction(() => window.__cnxProbe.controls().notice !== null, undefined, { timeout: 60_000 });
     const s = await state(page);
     assert.equal(s.panels.length, 1);
-    assert.match(s.controls.notice, /2 to 9 genes/);
+    assert.match(s.controls.notice, /Separate panels supports 2–9 genes/);
     clean(page);
     await page.close();
   });

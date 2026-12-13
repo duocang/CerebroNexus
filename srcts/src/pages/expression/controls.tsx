@@ -31,7 +31,7 @@ export function ExpressionToolbar({ session: s }: { session: ExpressionSession }
         <Select label="Display mode" value={mode} options={MODES} onChange={(v) => isMode(v) && void s.setDisplayMode(v)} />
         {mode !== "rgb" && (
           <div class="cnx-gene-box">
-            <GeneSelector compact names={names} chosen={genes} missing={s.missing.value} onText={(t) => void s.addText(t)} onToggle={(g) => void (genes.includes(g) ? s.removeGene(g) : s.setGenes([...genes, g]))} onClear={() => void s.setGenes([])} onHover={(g) => s.hoverGene(g)} />
+            <GeneSelector compact label="Gene(s)" names={names} chosen={genes} missing={s.missing.value} onText={(t) => void s.addText(t)} onToggle={(g) => void (genes.includes(g) ? s.removeGene(g) : s.setGenes([...genes, g]))} onClear={() => void s.setGenes([])} onHover={(g) => s.hoverGene(g)} />
             {s.preview.value !== null && <PreviewCard preview={s.preview.value} />}
           </div>
         )}

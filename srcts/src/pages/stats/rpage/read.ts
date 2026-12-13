@@ -95,7 +95,7 @@ export function tableOf(root: ParentNode, id: string): TableState | null {
     pageLength: length === null ? null : Number(length.value),
     filters: holder.querySelector(".dataTables_scrollHead thead tr:nth-child(2) input, thead tr:nth-child(2) input") !== null,
     columnMenu: Array.from(holder.querySelectorAll("button")).some((b) => /column visibility/i.test(text(b))),
-    downloadMenu: Array.from(holder.querySelectorAll("button")).some((b) => /^download$/i.test(text(b))),
+    downloadMenu: Array.from(holder.querySelectorAll("button")).some((b) => /^download/i.test(text(b))),
   };
 }
 

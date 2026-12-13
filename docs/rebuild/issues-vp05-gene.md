@@ -1,6 +1,6 @@
 # VP-05 Gene expression、结果表页、Extra material、登录（vp05-gene）
 
-分支 `rebuild/vp05-gene-stats`。本文件写取舍、没做的、待截图清单、FP-07 完成情况和待跑清单。凡没在浏览器里跑过的都写"未测"。机器在这段时间不许开 Chrome、跑 e2e、起 Shiny 做测量，所以所有 e2e 都只写没跑，下面有清单。
+分支 `rebuild/vp05-gene-stats`。本文件写取舍、没做的、待截图清单、FP-07 完成情况和待跑清单。凡没在浏览器里跑过的都写"未测"。机器约束放开后在 Windows Chrome 里跑过自己的 e2e（一次一个文件，机器上还有别的代理在跑），结果见"e2e 结果"。没做性能测量。
 
 ## 做了什么
 
@@ -10,7 +10,7 @@
 - `inst/web/login/login.js`（旧 `auth.js` 的移植）：提交后按钮显示 "Signing in…"，`aria-busy`，不让二次提交，状态行 `#cnx-login-status`；登录后 "Opening workspace…" 过渡 `#cnx-login-handoff`。`login.css` 补了对应样式（变量都在文件头）。
 - 一次性授权（SHL-106）：`R/vapp_login_grant.R`。链接里的 `?token=` 在服务端换成一次性票据（64 位十六进制，绑定该 token，120 秒，兑换一次，任何一次兑换尝试后都作废，过期的在下一次签发时清掉）。会话只有兑换到票据才启动；换用户、用户被删、超时、登出都会 `session$reload()`。`vapp_login_server()` 返回 `list(user, ready)`，`vapp_server()` 在 `ready` 之后才开始数据服务。
 - 测试：`tests/testthat/test-v2-login-grant.R`（票据、token 解析、页面里票据的位置、文案、testServer 下的各种会话：无票据、别人的 token、只能兑换一次、用户变化/被删/超时/登出、未登录时不登出），`test-v2-module-login.R` 加了文案断言。WSL 里通过。
-- 浏览器级锁定：`tests/e2e/login/login.e2e.mjs`（`prepare.R` 备好配置）：表单文案/颜色/46px，登录前数据 404，错误提示，忙碌状态，5 次错误后锁定并给 "Too many sign-in attempts. Try again in N s."（正确密码也不行），等 31 秒后能登录且数据只在 `/cnx-<32hex>/` 下，把抓到的 `?token=` 链接在第二个浏览器上下文里重放打不开数据。`npm run e2e:login`。**未跑。**
+- 浏览器级锁定：`tests/e2e/login/login.e2e.mjs`（`prepare.R` 备好配置）：表单文案/颜色/46px，登录前数据 404，错误提示，忙碌状态，5 次错误后锁定并给 "Too many sign-in attempts. Try again in N s."（正确密码也不行），等 31 秒后能登录且数据只在 `/cnx-<32hex>/` 下，把抓到的 `?token=` 链接在第二个浏览器上下文里重放打不开数据。`npm run e2e:login`，7/7 通过。
 - `tests/e2e/projection/harness.mjs`：`serve()` 多了 `beforeStart(tmp, config)` 钩子。
 
 ### 三张结果表页和 Extra material（R 出的页）
@@ -22,7 +22,7 @@
 - Most expressed genes：选择器位置、metric 标签 "Stored expression score (pct)"、说明与公式（"Mean Expression = Σ(counts) / (Total cells in group)"）。表自己声明 `metric`（新架构），所以已知的三种 metric 有各自的说明，未知的用旧版那句。
 - Extra material：标题、四个带冒号的标签、三个开关、Info 与空状态文案、plotly 工具条与旧版一致。
 - TS 侧：`stats/rpage/fold.ts`（box 折叠，点击由 `RPage` 的宿主接管）、`downloads.ts`（探针读下载链接；隐藏的链接算"表所在的部分显示时就有"）、`read.ts` 多读 `downloadMenu`。
-- 测试：`test-v2-result-frame.R`（新）、各 `test-v2-compute-*`、`test-v2-module-extra.R` 随新文案改，WSL 里通过；vitest `stats-rpage-fold`、`stats-rpage`。e2e `tests/e2e/stats/rpages.e2e.mjs` 已按新结构改（下载走 "Download" 菜单，Info 走对话框，metric 标签），**未跑**。
+- 测试：`test-v2-result-frame.R`（新）、各 `test-v2-compute-*`、`test-v2-module-extra.R` 随新文案改，WSL 里通过；vitest `stats-rpage-fold`、`stats-rpage`。e2e `tests/e2e/stats/rpages.e2e.mjs` 已按新结构改（下载走 "Download" 菜单，Info 走对话框，metric 标签），已跑通。
 
 ### Gene expression 页（GE-01 到 GE-15）
 
@@ -40,7 +40,7 @@
 
 - EXP-025：Plot of selected cells。有选区时出现，下拉 "Variable to compare:" 列所有元数据列；分类列给选中细胞在各 level 的计数条形图（颜色同 level 的颜色，受过滤和 Show % 影响），数值列给选中对其余的小提琴（轴标题为列名）。算法在 `expression/variable.ts`，调度在 `summarysession.ts` 的 `variable` 一份（选区或过滤变了才重做，基因变了不重做）。探针 `charts()` 多一个 id `by_variable`，`controls().variableColumn`。
 - RGB 模式下"选中对其余"的小提琴用通道色：`violinOne` 在序列带通道色时两个 level 都用通道色（与旧版 `plotExpressionSummary(fill = item$color)` 相同），本分支补了单元测试锁住（`expression-summary.test.ts`）。注意：两个小提琴同色，靠横轴的 "selected"/"not selected" 区分，和旧版一样。
-- 测试：`expression-summary.test.ts`（新）、`expression-cells.test.ts`（by_variable、显示模式、回退句、Show % 与点大小/不透明度）。e2e `tests/e2e/expression/page.e2e.mjs`（新，已加进 `npm run e2e:expression`）和 `helpers.mjs` 的改动（`check()` 把旧的复选框说法映射到下拉和抽屉开关、`displayMode()`、`showGeneList()`）。**未跑。**
+- 测试：`expression-summary.test.ts`（新）、`expression-cells.test.ts`（by_variable、显示模式、回退句、Show % 与点大小/不透明度）。e2e `tests/e2e/expression/page.e2e.mjs`（新，已加进 `npm run e2e:expression`）和 `helpers.mjs` 的改动（`check()` 把旧的复选框说法映射到下拉和抽屉开关、`displayMode()`、`showGeneList()`）。已跑通。
 
 ## 取舍
 
@@ -70,11 +70,22 @@
 3. Gene expression：空页，单基因，Separate panels（含 Distinct colours），RGB（Composite 与 Separate），缺失基因提示，回退提示，Gene(s) 弹出层，Settings 抽屉三区，选区后的下方各盒（含 Plot of selected cells 的分类与数值两种），Info 弹窗，深色主题。
 4. 窄屏（工具栏换行）。
 
-## 待跑清单
+## e2e 结果（Windows Chrome，2026-12-13）
 
-- `npm run e2e:login`（约 1 分钟，含 31 秒等待）。
-- `npm run e2e:expression`（`expression.e2e.mjs`、`cells.e2e.mjs`、新的 `page.e2e.mjs`）。
-- `node --test ../tests/e2e/stats/rpages.e2e.mjs ../tests/e2e/stats/misc.e2e.mjs`（R 页）。
+- `login.e2e.mjs`：7/7。测试里的坑：Shiny 的文本框值在最后一次按键 250 ms 后才发，填完立刻点按钮会把空值当错误密码，既让忙碌态测试失败也多记一次失败、让锁定测试提前锁；`submit()` 与忙碌态测试现在填完等 600 ms。
+- `page.e2e.mjs` 3/3；`expression.e2e.mjs` + `cells.e2e.mjs` 22 项，各通过，"too many genes" 一项在负载下偶发（有 `waitForFunction`，单独重跑通过）。
+- `rpages.e2e.mjs`：全通过。
+- `misc.e2e.mjs`：Gene ID conversion（GID-001）失败，`pageLength null !== 50`。不是我的改动：vp05-frame 在 `R/vapp_geneid_server.R` 里用了 `dom = "Bfrtip"`，页面没有长度菜单了。归 vp05-frame。
+- e2e 找出并已修的真实错误：
+  1. `.cnx-rpage [data-display-if]{display:contents}` 盖掉了 Shiny 对条件面板的隐藏，所有条件面板都显示；改成只作用于 `.shiny-conditional--shown`。
+  2. 隐藏的下载链接因 `.cnx-result-downloads{display:flex}` 压过 `hidden` 而可见；加了 `[hidden]` 规则。
+  3. 隐藏容器里的 Shiny 下载输出一直是 `disabled`（没有 href）；`csv`/`xlsx` 现在 `outputOptions(suspendWhenHidden = FALSE)`（`vapp_result_server.R`、`vapp_extra_server.R`）。
+  4. DT 的 "Download" 按钮文字带下拉箭头，匹配改成 `/^download/i`。
+- 另：DT 的长度菜单（Show N entries）在 R 页里用 `.cnx-rpage .dataTables_length` 的内联规则对齐旧版；基因输入标签改为 "Gene(s)"；PaneBar 的工具标签与 main 一致（Lasso select、Box select 等）。
+- `npm run all`：695 通过，1 项 `rules.test.ts` 在负载下超时，单独重跑 11/11 通过；类型、lint、风格、dist 检查通过。规则检查：rebuild rules: no violations。
+
+## 仍要跑的
+
 - `npm run e2e:expression:reference`（旧版数值对照；`check()` 与基因弹出层的改动影响它）。
 - Gene expression 在真实 GPU 上的 Show % of cells、Keep plots square 的画面（未测）。
 

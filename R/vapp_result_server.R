@@ -232,6 +232,10 @@ vapp_result_server <- function(id, dataset, palette, source) {
       filename = function() paste0(stem(), ".xlsx"),
       content = write("xlsx")
     )
+    # the links are out of sight (the table's "Download" button presses them), and a download
+    # of a hidden output stays disabled unless it is kept running
+    shiny::outputOptions(output, "csv", suspendWhenHidden = FALSE)
+    shiny::outputOptions(output, "xlsx", suspendWhenHidden = FALSE)
     invisible(NULL)
   })
 }

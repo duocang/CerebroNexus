@@ -713,7 +713,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--cnx-color-acce
 @media (prefers-reduced-motion: reduce) { .cnx-switch input[type="checkbox"], .cnx-switch input[type="checkbox"]::before, .cnx-switch-tip, .cnx-switch-info, .cnx-caret { transition: none; } }
 
 /* the result pages R writes (Marker genes, Most expressed genes, Enriched pathways, Extra material): the old pages' layout of a heading, a toolbar of selectors and a box */
-.cnx-rpage [data-display-if] { display: contents; }
+.cnx-rpage [data-display-if].shiny-conditional--shown { display: contents; }
 .cnx-rpage .cnx-page-heading { margin-bottom: 0; }
 .cnx-rpage-toolbar { display: block; flex: none; }
 .cnx-rpage-toolbar > .cnx-result-message:has(.shiny-text-output:empty) { display: none; }
@@ -849,3 +849,6 @@ div.dt-button-collection .dt-button:hover { background: var(--cnx-color-accent-s
 .cnx-about-icon-link, .cnx-about-icon-scale-balanced { color: var(--cnx-color-ok); }
 .cnx-about-icon-quote-left { color: var(--cnx-about-purple); }
 .cnx-about-icon-github, .cnx-about-icon-book, .cnx-about-icon-circle-play { color: var(--cnx-color-text); }
+.cnx-result-downloads[hidden] { display: none; }
+.cnx-rpage .dataTables_length label { display: inline-flex; align-items: center; gap: var(--cnx-space-2); }
+.cnx-rpage .dataTables_length select { width: auto; }

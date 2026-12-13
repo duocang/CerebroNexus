@@ -120,6 +120,10 @@ vapp_extra_server <- function(id, dataset, selection, palette) {
       filename = function() paste0(stem(), ".xlsx"),
       content = write("xlsx")
     )
+    # the links are out of sight (the table's "Download" button presses them), and a download
+    # of a hidden output stays disabled unless it is kept running
+    shiny::outputOptions(output, "csv", suspendWhenHidden = FALSE)
+    shiny::outputOptions(output, "xlsx", suspendWhenHidden = FALSE)
 
     # --- the figure: a ggplot made interactive, or as it is; an object that
     # is no ggplot draws nothing and says nothing (EXM-010)

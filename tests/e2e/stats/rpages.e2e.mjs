@@ -29,7 +29,7 @@ const check = async (page, id, on) => {
 // entries press the server's download links. id is "<page>-csv" or "<page>-xlsx".
 const download = async (page, id) => {
   const [name, kind] = id.split(/-(?=[^-]+$)/);
-  await page.locator(`[id="${name}-table"] button`, { hasText: /^Download$/ }).click();
+  await page.locator(`[id="${name}-table"] button`, { hasText: /^Download/ }).click();
   const entry = page.locator("div.dt-button-collection button", { hasText: kind === "csv" ? /^CSV$/ : /^Excel$/ });
   const [file] = await Promise.all([page.waitForEvent("download"), entry.click()]);
   return { name: file.suggestedFilename(), text: readFileSync(await file.path(), "utf8") };
@@ -93,8 +93,11 @@ describe("the committed sample", () => {
     assert.equal(s.table.rows[0][2], "2");
     await check(page, "marker_genes-highlight", false);
     await ready(page, (x) => x.highlight === false && x.table !== null);
-    const plain = await page.locator(".dataTables_scrollBody table.dataTable tbody tr").first().locator("td").nth(2).evaluate((e) => getComputedStyle(e).backgroundColor);
-    assert.notEqual(plain, colored);
+    // the table is drawn again after the switch: wait until the cell has lost its colour
+    await page.waitForFunction((was) => {
+      const td = document.querySelector(".dataTables_scrollBody table.dataTable tbody tr td:nth-child(3)");
+      return td !== null && getComputedStyle(td).backgroundColor !== was;
+    }, colored, { timeout: 30_000 });
     await page.close();
   });
 
@@ -132,7 +135,7 @@ describe("the committed sample", () => {
     await ready(page, (x) => x.table !== null);
     // the Info button opens a dialog with the old text
     await page.locator("[id=cnx-stat-marker_genes] button[data-cnx-info]").first().click();
-    assert.match(await page.locator("[role=dialog]").innerText(), /Shown here are the marker genes/);
+    await page.waitForFunction(() => /Shown here are the marker genes/.test(document.querySelector("dialog.cnx-dialog")?.textContent ?? ""), undefined, { timeout: 15_000 });
     await page.close();
   });
 
@@ -187,7 +190,7 @@ describe("the committed sample", () => {
     await ready(page, (x) => x.table?.columns[0] === "cell_type");
     await page.locator(".cnx-select", { has: page.locator(".cnx-label", { hasText: "Dataset" }) }).locator("button").click();
     await page.locator("[role=option]", { hasText: "Beta" }).first().click();
-    const s = await ready(page, (x) => x.second?.value === "cluster" && x.table !== null);
+    const s = await ready(page, (x) => x.second?.value === "cluster" && x.table?.columns[0] === "cluster");
     assert.equal(s.table.columns[0], "cluster");
     assert.deepEqual(page.problems, []);
     await page.close();
@@ -212,7 +215,9 @@ for (const name of names) {
           s = await ready(page, (x) => x.first?.value === method);
           for (const group of s.second.choices.map((c) => c.value)) {
             await pick(page, "marker_genes-second", group);
-            const t = await ready(page, (x) => x.first?.value === method && x.second?.value === group && x.table?.columns[0] === group);
+            // the table is drawn again after a choice: wait for the rows of this one, not the previous
+            const want = ref[`${method}::${group}`].nrow;
+            const t = await ready(page, (x) => x.first?.value === method && x.second?.value === group && x.table?.columns[0] === group && x.table?.total === want);
             assert.equal(t.table.total, ref[`${method}::${group}`].nrow, `${method} ${group}`);
             assert.deepEqual(t.table.columns.slice(0, 2), [group, "gene"], `${method} ${group}`);
             compared++;

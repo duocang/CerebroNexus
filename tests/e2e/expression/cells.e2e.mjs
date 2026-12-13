@@ -302,7 +302,7 @@ describe("EXP-C-14 the charts under the picture", () => {
     await addGenes(page, "G001,G002,G003");
     // all the cells selected: the table then holds every cell's value of every gene
     await check(page, "A panel for each gene", true);
-    await select(page, [0, 0], [1, 1]);
+    await select(page, [0.01, 0.01], [0.99, 0.99]);
     const sel = await probeOf(page, "selection");
     assert.equal(sel.n, A.n, "the box over the whole picture takes every cell");
     await page.locator(".cnx-selection-bar button", { hasText: "Table" }).click();
@@ -453,6 +453,8 @@ describe("EXP-C-15 the card of a gene of the list", () => {
     await row.locator(".cnx-check", { hasText: new RegExp(`^\\s*${A.columns.cell_type.levels[0]}\\s*$`) }).locator("input").check();
     await settled(page);
     await page.keyboard.press("Escape");
+    // the drawer gives the focus back to what had it before: wait for that, then put it in the gene field
+    await page.waitForTimeout(300);
     await showGeneList(page);
     await page.locator(".cnx-gene-list .cnx-gene", { hasText: "G009" }).first().hover();
     await page.waitForFunction(() => window.__cnxProbe.controls().preview !== null, undefined, { timeout: 5000 });

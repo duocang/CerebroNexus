@@ -20,7 +20,7 @@ after(async () => {
 
 const optionsOf = async (page, label) => {
   await page.locator(".cnx-select", { has: page.locator(".cnx-label", { hasText: label }) }).locator("button").click();
-  const texts = await page.locator("[role=option]").allInnerTexts();
+  const texts = await page.locator("[role=listbox]:not(.cnx-gene-list) [role=option]").allInnerTexts();
   await page.keyboard.press("Escape");
   return texts.map((t) => t.trim());
 };
@@ -28,8 +28,8 @@ const optionsOf = async (page, label) => {
 describe("GE-01 to GE-05, GE-07, GE-08: the top of the page", () => {
   test("the heading, the line under it, the Info dialog and the words of the controls", async () => {
     const page = await openExpression(browser, app);
-    assert.equal(await page.locator(".cnx-page-heading h1").innerText(), "Gene expression");
-    assert.match(await page.locator(".cnx-page-heading .cnx-page-meta").innerText(), /^Explore gene expression across cells in projection or trajectory space\./);
+    assert.equal(await page.locator(".cnx-expression .cnx-page-heading h1").innerText(), "Gene expression");
+    assert.match(await page.locator(".cnx-expression .cnx-page-heading .cnx-page-meta").innerText(), /^Explore gene expression across cells in projection or trajectory space\./);
     await page.locator(".cnx-page-info").click();
     assert.match(await page.locator("dialog.cnx-dialog").innerText(), /Dimensional reduction/);
     assert.match(await page.locator("dialog.cnx-dialog").innerText(), /RGB layout/);
@@ -56,13 +56,13 @@ describe("GE-01 to GE-05, GE-07, GE-08: the top of the page", () => {
 describe("GE-10: the Settings drawer", () => {
   test("Appearance, Data and Group filters, and the sliders change what is drawn", async () => {
     const page = await openExpression(browser, app);
+    await addGenes(page, "G001");
     await openSettings(page);
     const drawer = page.locator(".cnx-drawer[aria-label=Settings]");
-    const titles = await drawer.locator("h4").allInnerTexts();
+    const titles = await drawer.locator("h4").allTextContents();
     assert.deepEqual(titles.map((t) => t.trim()), ["Appearance", "Data", "Group filters"]);
     for (const label of ["Point size", "Point opacity", "Show % of cells"]) assert.equal(await drawer.locator(".cnx-slider", { hasText: label }).count(), 1, label);
     for (const label of ["Keep plots square", "Highest expression on top"]) assert.equal(await drawer.locator(".cnx-switch", { hasText: label }).count(), 1, label);
-    await addGenes(page, "G001");
     await drawer.locator(".cnx-slider", { hasText: "Show % of cells" }).locator("input").fill("50");
     await settled(page, 600);
     const s = await state(page);
@@ -85,7 +85,7 @@ describe("GE-13, GE-14, EXP-025: the boxes under the picture", () => {
     await page.locator(".cnx-selection-bar button", { hasText: "Table" }).click();
     await page.locator(".cnx-summary").scrollIntoViewIfNeeded();
     await page.waitForFunction(() => window.__cnxProbe.charts().some((c) => c.id === "by_variable"), undefined, { timeout: 30_000 });
-    const titles = (await page.locator(".cnx-box h3").allInnerTexts()).map((t) => t.trim());
+    const titles = (await page.locator(".cnx-expression .cnx-box h3").allTextContents()).map((t) => t.trim());
     assert.deepEqual(titles, ["Details of selected cells", "Plot of selected cells", "Expression levels in selected cells", "Expression levels by group", "Expression levels by gene"]);
     // the variable: a category gives the number of selected cells in each level
     const sel = (await state(page)).controls;

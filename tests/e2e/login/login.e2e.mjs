@@ -60,9 +60,13 @@ async function openForm(context = browser) {
   return page;
 }
 
+// Shiny sends a text field's value 250 ms after the last key; a click sooner than that goes without it
+const settle = (page) => page.waitForTimeout(600);
+
 async function submit(page, user, password) {
   await page.locator("#auth-user_id").fill(user);
   await page.locator("#auth-user_pwd").fill(password);
+  await settle(page);
   await page.locator("#auth-go_auth").click();
 }
 
@@ -113,6 +117,7 @@ describe("the sign-in form (LG-01 to LG-10, SHL-109)", () => {
     const page = await openForm();
     await page.locator("#auth-user_id").fill(USER);
     await page.locator("#auth-user_pwd").fill(PASSWORD);
+    await settle(page);
     // pressed twice in one turn of the event loop: what the page does in between is what is read
     const state = await page.locator("#auth-go_auth").evaluate((e) => {
       e.click();
@@ -126,6 +131,10 @@ describe("the sign-in form (LG-01 to LG-10, SHL-109)", () => {
     assert.equal(state.afterFirst.label, "Signing in…");
     assert.equal(state.afterFirst.status, "Signing in…");
     assert.equal(state.disabledAfterSecond, true);
+    // let the sign-in finish: closing the page first would leave the answer unread and the failure of the test before not cleared
+    await page.waitForSelector("#cnx-app .cnx-shell", { timeout: 60_000 }).catch(async (e) => {
+      throw new Error(`${e.message} | message: ${await message(page).innerText().catch(() => "none")} | url: ${page.url()}`);
+    });
     await page.close();
   });
 });
