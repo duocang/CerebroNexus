@@ -20,6 +20,33 @@ vapp_derive_error <- function(message, class = NULL) {
 
 # ---- the key -----------------------------------------------------------------
 
+# The id of the feature space a request names (by id or by name); the only one
+# of a data set when none is named. The same space by id or by name is one
+# request.
+vapp_expression_space <- function(space, dataset) {
+  spaces <- dataset$manifest$expression
+  ids <- vapply(spaces, function(e) e$id, "")
+  names_ <- vapply(spaces, function(e) e$name, "")
+  if (is.null(space) && length(ids) == 1L) {
+    space <- ids[[1]]
+  }
+  at <- if (is.character(space) && length(space) == 1L) {
+    match(space, c(ids, names_))
+  } else {
+    NA_integer_
+  }
+  if (is.na(at)) {
+    vapp_derive_error(
+      sprintf(
+        "the feature space must be one of %s",
+        paste(names_, collapse = ", ")
+      ),
+      "vapp_derive_bad_params"
+    )
+  }
+  ids[[(at - 1L) %% length(ids) + 1L]]
+}
+
 # The parameters of a request in the form that makes equal requests equal:
 # known names only, genes sorted and without repeats, the space named.
 vapp_derive_canonical <- function(kind, params, dataset) {
@@ -37,29 +64,7 @@ vapp_derive_canonical <- function(kind, params, dataset) {
         "vapp_derive_bad_params"
       )
     }
-    spaces <- dataset$manifest$expression
-    ids <- vapply(spaces, function(e) e$id, "")
-    names_ <- vapply(spaces, function(e) e$name, "")
-    space <- params$space
-    if (is.null(space) && length(ids) == 1L) {
-      space <- ids[[1]]
-    }
-    at <- if (is.character(space) && length(space) == 1L) {
-      match(space, c(ids, names_))
-    } else {
-      NA_integer_
-    }
-    if (is.na(at)) {
-      vapp_derive_error(
-        sprintf(
-          "the feature space must be one of %s",
-          paste(names_, collapse = ", ")
-        ),
-        "vapp_derive_bad_params"
-      )
-    }
-    # the same space by id or by name is one request
-    space <- ids[[(at - 1L) %% length(ids) + 1L]]
+    space <- vapp_expression_space(params$space, dataset)
     return(list(genes = sort(unique(genes)), space = space))
   }
   if (identical(kind, "selection_table")) {
