@@ -219,3 +219,39 @@ test_that("the Seurat adapter agrees with the numeric reference of an image-base
     ref_expect_projection(emb[[p]], ref$projections[[p]])
   }
 })
+
+test_that("a build reads the file of a source once, and drops it when it no longer needs it", {
+  skip_if_no_seurat()
+  file <- withr::local_tempfile(fileext = ".rds")
+  object <- pbmc()
+  saveRDS(object, file)
+  small <- object[, 1:10]
+  real_read <- base::readRDS
+  reads <- 0L
+  testthat::local_mocked_bindings(
+    readRDS = function(...) {
+      reads <<- reads + 1L
+      real_read(...)
+    },
+    .package = "base"
+  )
+  # outside a build every opening reads the file
+  eng_source(file)$cell_names()
+  eng_source(file)$cell_names()
+  expect_identical(reads, 2L)
+  reads <- 0L
+  eng_read_cache_begin()
+  withr::defer(eng_read_cache_end())
+  a <- eng_source(file)$cell_names()
+  b <- eng_source(file)$meta()
+  c3 <- eng_source(file)$layers()
+  expect_identical(reads, 1L)
+  expect_identical(nrow(b), length(a))
+  # a changed file is read again
+  saveRDS(small, file)
+  expect_length(eng_source(file)$cell_names(), 10L)
+  expect_identical(reads, 2L)
+  eng_read_cache_end()
+  expect_null(eng_read_cache$object)
+  expect_false(eng_read_cache$on)
+})

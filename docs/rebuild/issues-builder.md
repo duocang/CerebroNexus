@@ -105,3 +105,9 @@
 - **没有空间预览**：Viewer 的空间页在 srcts 里还没有（SP 任务），所以预览只有投影。等 SP 和 B-13 到了接上。
 - **组装失败时没有预览，也没有提示**：`bapp_preview_make()` 把错误记在 `ws$previews[[id]]$error`，状态里 `preview` 为 `null`。页面上现在不显示原因。要显示的话给 `datasets[]` 加一个字段，这个任务没做。
 - **点数很多时**：预览画的是全部细胞（BC 要求）。画 100 万点的时间没有在 Builder 页里量过；Viewer 的数字（`measure-interact.md`）是同一个渲染器的数字，但那是 Viewer 页里的，不能直接拿来当预览的。
+
+## E-26 追加：ingest 跳过的文本列
+
+- **引擎已做**：`ingest` 对"与细胞名完全重复"和"每细胞一个互不相同的大字符串"这两类文本列（规则照旧导出的 `.exportShouldSkipExtraMetaColumn`，见规格 6.6.2）不写不排序，列名和原因记在 `ingest.json` 的 `left_out` 和构建报告 `datasets[].left_out` 里（`buildCerebro()` 的返回值里就有）。
+- **Builder 端没做**：现在 Builder 没有显示构建报告的页面（`bapp_*` 里没有读 `report` 或 `left_out` 的地方），所以用户在页面上看不到"这几列被跳过"。要显示的话：`bld_state` 的 `datasets[]` 加一个 `left_out`（来自该数据集 `ingest` 步骤的 `ingest.json`，`eng_jobs`/`bapp_state` 里读缓存目录即可，不需要新计算），页面在数据集的详情里列出来。这个任务没动前端。
+- **探测里仍列出被跳过的列**：`probe.json` 的列名和类型在 `ingest` 之前就有，包含这些列；`ingest` 之后暂存数据集里没有它们。页面如果用 probe 的列表做分组列选择，选了被跳过的列会得到 BI-M05（"该列不在文件里"）。

@@ -267,6 +267,47 @@ cnx_schema_empty <- function(schema, path) {
   out
 }
 
+# TRUE when `schema` asks of its items no more than a type (string, integer or
+# number) and a `minimum` or `maximum`, and every item of the list `x` meets
+# it: a column's counts can be a million numbers, which must not cost a schema
+# walk each. Any other case, a bad item included, goes the long way, which also
+# words the problem.
+cnx_schema_plain_items <- function(x, schema, root) {
+  items <- schema[["items"]]
+  if (is.list(items) && !is.null(items[["$ref"]]) && length(items) == 1L) {
+    items <- root[["$defs"]][[sub("^#/\\$defs/", "", items[["$ref"]])]]
+  }
+  type <- if (is.list(items)) items[["type"]]
+  if (
+    !length(x) ||
+      !is.character(type) ||
+      length(type) != 1L ||
+      !all(names(items) %in% c("type", "minimum", "maximum")) ||
+      !type %in% c("string", "integer", "number")
+  ) {
+    return(FALSE)
+  }
+  if (any(vapply(x, is.list, NA)) || any(lengths(x) != 1L)) {
+    return(FALSE)
+  }
+  v <- unlist(x, use.names = FALSE)
+  if (anyNA(v)) {
+    return(FALSE)
+  }
+  # `unlist` turns a mix into one type, so the type is read item by item
+  if (type == "string") {
+    return(all(vapply(x, is.character, NA)) && is.null(items[["minimum"]]))
+  }
+  if (!all(vapply(x, is.numeric, NA)) || !all(is.finite(v))) {
+    return(FALSE)
+  }
+  if (type == "integer" && !all(v == floor(v))) {
+    return(FALSE)
+  }
+  (is.null(items[["minimum"]]) || all(v >= items[["minimum"]])) &&
+    (is.null(items[["maximum"]]) || all(v <= items[["maximum"]]))
+}
+
 cnx_schema_array <- function(x, schema, root, path) {
   out <- character()
   at <- if (nzchar(path)) path else "(manifest)"
@@ -288,7 +329,7 @@ cnx_schema_array <- function(x, schema, root, path) {
       sprintf("%s: has %d items, at most %d", at, n, schema[["maxItems"]])
     )
   }
-  if (!is.null(schema[["items"]])) {
+  if (!is.null(schema[["items"]]) && !cnx_schema_plain_items(x, schema, root)) {
     for (i in seq_len(n)) {
       out <- c(
         out,

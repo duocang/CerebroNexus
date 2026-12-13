@@ -88,6 +88,9 @@ buildCerebro <- function(
   notify <- if (isTRUE(progress)) eng_build_notify else NULL
   ids <- vapply(recipe$datasets, function(d) d$id, "")
 
+  # the file of a source is read once for the steps that open it
+  eng_read_cache_begin()
+  on.exit(eng_read_cache_end(), add = TRUE)
   eng_build_check_sources(recipe)
 
   # 1. the heads of the sources
@@ -107,6 +110,8 @@ buildCerebro <- function(
     targets = c(paste0(ids, "/ingest"), paste0(ids, "/expression")),
     progress = notify
   )
+  # nothing after this step opens a source
+  eng_read_cache_end()
   facts <- eng_stage_facts(recipe, head, staged)
   recipe <- eng_stage_resolve(recipe, facts)
 
@@ -367,6 +372,10 @@ eng_build_report <- function(dataset, plan, done, facts) {
   info <- cnx_read_json(file.path(dir, "assemble.json"))
   manifest <- cnx_read_json(file.path(dir, "dataset.cnx", "manifest.json"))
   size <- eng_report_size(file.path(dir, "dataset.cnx"))
+  # what the `ingest` step left out of the source, and why
+  left_out <- cnx_read_json(
+    file.path(done[[paste0(id, "/ingest")]]$dir, "ingest.json")
+  )$left_out
   list(
     id = id,
     name = dataset$name,
@@ -378,6 +387,7 @@ eng_build_report <- function(dataset, plan, done, facts) {
     }),
     files = size$files,
     bytes = size$bytes,
+    left_out = as.character(unlist(left_out)),
     steps = steps
   )
 }
