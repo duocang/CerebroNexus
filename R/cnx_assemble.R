@@ -561,7 +561,7 @@ cnx_asm_run <- function(asm, select, rename, levels, colors) {
     )
   }
 
-  tabs <- cnx_asm_items(asm, "tables", "tables", select)
+  tabs <- cnx_asm_latest_tables(cnx_asm_items(asm, "tables", "tables", select))
   st$parts$tables <- lapply(seq_along(tabs), function(i) {
     it <- tabs[[i]]
     id <- cnx_id(i - 1L)
@@ -609,6 +609,32 @@ cnx_asm_run <- function(asm, select, rename, levels, colors) {
     }
   }
   invisible(NULL)
+}
+
+# A table that a later fragment makes again (the same kind and key) is the
+# later one's: what the user asked to be computed replaces what the source
+# brought. Two tables of one fragment with the same key stay an error.
+cnx_asm_latest_tables <- function(tabs) {
+  if (length(tabs) < 2L) {
+    return(tabs)
+  }
+  keys <- vapply(
+    tabs,
+    function(it) {
+      paste(it$entry$kind, jsonlite::toJSON(it$entry$key, auto_unbox = TRUE))
+    },
+    ""
+  )
+  at <- vapply(tabs, function(it) as.integer(it$frag$index), 1L)
+  replaced <- vapply(
+    seq_along(tabs),
+    function(i) {
+      later <- seq_along(tabs) > i
+      any(later & keys == keys[[i]] & at > at[[i]])
+    },
+    NA
+  )
+  tabs[!replaced]
 }
 
 cnx_asm_merge_note <- function(old, new) {
