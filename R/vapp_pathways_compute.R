@@ -1,26 +1,37 @@
 # Enriched pathways (spec 7.3, features/enriched-pathways.md): the page's
 # source. The enrichments are stored in the data set.
 
+# The Info text, as the old page had it. One slip of the original is mended:
+# the comma inside the GSVA link's opening tag, which made the link fail.
 vapp_pathways_info <- function() {
   paste0(
-    "Pathway enrichment for each group, by one or more methods. Other methods ",
-    "may have been added to the data set.<br><br>",
+    "At the moment, CerebroNexus supports two different ways to perform ",
+    "pathway enrichment analysis (Enrichr, GSVA). However, in principle ",
+    "results from any method or tool can be added to the Cerebro object.<br>",
+    "<br>",
     "<b>Enrichr</b><br>",
-    "The marker genes of a group were looked up in the Enrichr gene-list ",
-    "libraries (gene ontology, KEGG, WikiPathways, BioCarta and others). Terms ",
-    "are sorted by the combined score. The genes that overlap a term are not ",
-    "shown at first, for readability; the column can be added with the column ",
-    "visibility button. The columns with the older p-values are hidden the same ",
-    "way. How the combined score is calculated is on the ",
-    "<a target='_blank' rel='noopener' href='https://maayanlab.cloud/Enrichr/'>",
-    "Enrichr website</a>.<br><br>",
+    "Using all marker genes identified for a respective group of cells, gene ",
+    "list enrichment analysis is performed using the Enrichr API, including ",
+    "gene ontology terms, KEGG and Wiki Pathways, BioCarta and many others. ",
+    "Terms are sorted based on the combined score. By default, the genes that ",
+    "overlap between the marker gene list and a term are not shown (for ",
+    "better visibility) but the column can be added using the 'Column ",
+    "visibility' button. For the details on the combined score is calculated, ",
+    "please refer to the <a target='_blank' href='https://maayanlab.cloud/Enrichr/'>",
+    "Enrichr website</a> and publication.<br>",
+    "<br>",
     "<b>GSVA</b><br>",
-    "Gene set variation analysis. The p-value and the adjusted p-value are ",
-    "calculated as in Diaz-Mejia et al. (F1000Research, 2019). Columns with long ",
-    "text, such as the gene lists, are hidden at first and can be shown with the ",
-    "column visibility button. More about GSVA is on the ",
-    "<a target='_blank' rel='noopener' href='https://bioconductor.org/packages/release/bioc/html/GSVA.html'>",
-    "Bioconductor page</a>.",
+    "GSVA (Gene Set Variation Analysis) is a method to perform gene set ",
+    "enrichment analysis. Diaz-Mejia and colleagues found GSVA to perform ",
+    "well compared to other tools ('Evaluation of methods to assign cell type ",
+    "labels to cell clusters from single-cell RNA-sequencing data' ",
+    "F1000Research, 2019). Statistics (p-value and adj. p-value) are ",
+    "calculated as done by Diaz-Mejia et al. Columns with the gene lists for ",
+    "each term and the enrichment score are hidden by default but can be made ",
+    "visible through the 'Column visibility' button. More details about GSVA ",
+    "can be found on the <a target='_blank' ",
+    "href='https://bioconductor.org/packages/release/bioc/html/GSVA.html'>",
+    "GSVA Bioconductor page</a>.",
     vapp_result_options_info()
   )
 }
@@ -47,6 +58,7 @@ vapp_pathways_source <- function() {
     title = "Enriched pathways",
     info = vapp_pathways_info(),
     messages = list(
+      no_methods = "No pathway-enrichment methods available.",
       not_included = "Pathway-enrichment results are not included in this data set.",
       no_groups = "No enrichment results. Choose another method.",
       no_results = paste(
@@ -68,6 +80,7 @@ vapp_pathways_source <- function() {
         "Choose another method or grouping."
       )
     ),
-    hide = vapp_pathways_hidden
+    hide = vapp_pathways_hidden,
+    progress = "Processing enriched pathways table..."
   )
 }

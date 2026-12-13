@@ -239,5 +239,6 @@ test_that("a table with no rows is an empty table, not an error (TBL-011)", {
   w <- vapp_result_datatable(x)
   expect_s3_class(w, "datatables")
   expect_equal(nrow(w$x$data), 0L)
-  expect_equal(w$x$options$dom, "t")
+  # the old empty table: the header and no filters, no message
+  expect_equal(w$x$options$dom, "Brtip")
 })

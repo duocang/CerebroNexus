@@ -25,8 +25,13 @@ const pick = async (page, id, value) => {
 const check = async (page, id, on) => {
   await page.locator(`[id="${id}"]`).setChecked(on);
 };
+// The table's "Download" button opens the menu with CSV and Excel; the
+// entries press the server's download links. id is "<page>-csv" or "<page>-xlsx".
 const download = async (page, id) => {
-  const [file] = await Promise.all([page.waitForEvent("download"), page.locator(`[id="${id}"]`).click()]);
+  const [name, kind] = id.split(/-(?=[^-]+$)/);
+  await page.locator(`[id="${name}-table"] button`, { hasText: /^Download$/ }).click();
+  const entry = page.locator("div.dt-button-collection button", { hasText: kind === "csv" ? /^CSV$/ : /^Excel$/ });
+  const [file] = await Promise.all([page.waitForEvent("download"), entry.click()]);
   return { name: file.suggestedFilename(), text: readFileSync(await file.path(), "utf8") };
 };
 const lines = (text) => text.trim().split("\n");
@@ -125,8 +130,9 @@ describe("the committed sample", () => {
   test("MRK-009: the Info box has a text", async () => {
     const page = await openStats(browser, app, "marker_genes");
     await ready(page, (x) => x.table !== null);
-    await page.locator("[id=cnx-stat-marker_genes] summary").click();
-    assert.match(await page.locator("[id=cnx-stat-marker_genes] .cnx-result-info").innerText(), /Marker genes found for each group/);
+    // the Info button opens a dialog with the old text
+    await page.locator("[id=cnx-stat-marker_genes] button[data-cnx-info]").first().click();
+    assert.match(await page.locator("[role=dialog]").innerText(), /Shown here are the marker genes/);
     await page.close();
   });
 
@@ -149,16 +155,17 @@ describe("the committed sample", () => {
     const page = await openStats(browser, app, "most_expressed_genes");
     const s = await ready(page, (x) => x.table !== null);
     assert.deepEqual(s.first.choices.map((c) => c.value), ["cluster", "sample", "cell_type", "phase"]);
-    assert.deepEqual(s.second.choices.map((c) => c.label), ["Stored expression score", "Mean expression"]);
+    assert.deepEqual(s.second.choices.map((c) => c.label), ["Stored expression score (pct)", "Mean expression"]);
     assert.equal(s.second.value, "stored");
     assert.deepEqual(s.table.columns, ["cluster", "gene", "Stored score"]);
     // a stored score is shown as stored
     assert.deepEqual(s.table.rows.map((r) => r[2]), ["5", "4.636"]);
-    assert.match(s.note, /mean expression of each gene/);
+    assert.match(s.note, /Shown as stored|Values are shown without/);
     await pick(page, "most_expressed_genes-second", "mean");
     const m = await ready(page, (x) => x.second?.value === "mean" && x.table?.columns[2] === "Mean expression");
     assert.equal(m.table.total, 120);
-    assert.match(m.note, /Mean expression = sum/);
+    assert.match(m.note, /Average expression level per gene/);
+    assert.match(await page.locator("[id=cnx-stat-most_expressed_genes]").innerText(), /Mean Expression = \u03a3\(counts\) \/ \(Total cells in group\)/);
     const first = m.table.rows[0];
     const second = m.table.rows[1];
     // the highest first; the numbers are formatted with 3 significant digits
