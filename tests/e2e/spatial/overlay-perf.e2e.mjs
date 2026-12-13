@@ -18,11 +18,12 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { gunzipSync } from "node:zlib";
 import { after, before, describe, test } from "node:test";
 import { createRequire } from "node:module";
-import { closeSettings, openSettings, settled, startAppOn } from "../projection/harness.mjs";
+import { closeSettings, openSettings, ROOT, settled, startAppOn } from "../projection/harness.mjs";
 
-const require = createRequire(import.meta.url);
+const require = createRequire(path.join(ROOT, "srcts", "package.json"));
 const folder = process.env.CNX_E2E_CNX;
 if (folder === undefined) throw new Error("set CNX_E2E_CNX to the folder with the .cnx data sets");
 const names = (process.env.CNX_E2E_NAMES ?? "allen,cosmx,xenium-prime").split(",").filter((n) => existsSync(path.join(folder, `${n}.cnx`)));
@@ -47,22 +48,14 @@ const state = (page) =>
     return { panels: p.panels(), controls: p.controls(), errors: p.errors() };
   });
 
-/** Waits for `ready(state)` and returns the time it took from `t0` (a `performance.now()` of the page). */
-async function until(page, t0, ready, limit = 120_000) {
+/** Waits for `ready(state)` and for a draw after `t0` (a `performance.now()` of the page) and returns the time it took. */
+const drawsNow = async (page) => (await state(page)).panels[0].drawCount;
+async function until(page, t0, draws0, ready, limit = 120_000) {
   for (;;) {
     const s = await state(page);
-    if (ready(s)) {
-      // the draw that follows the count
-      const draws = s.panels[0].drawCount;
-      for (let k = 0; k < 200; k++) {
-        const now = (await state(page)).panels[0].drawCount;
-        if (now > draws) break;
-        await sleep(10);
-      }
-      return Math.round((await page.evaluate(() => performance.now())) - t0);
-    }
+    if (ready(s) && s.panels[0].drawCount > draws0) return Math.round((await page.evaluate(() => performance.now())) - t0);
     if ((await page.evaluate(() => performance.now())) - t0 > limit) throw new Error("the page did not get there");
-    await sleep(20);
+    await sleep(5);
   }
 }
 
@@ -143,9 +136,10 @@ for (const name of names) {
         row.fps_plain = await fps(page);
         if (target.boundaries !== null) {
           await openSettings(page);
+          const d1 = await drawsNow(page);
           const t1 = await page.evaluate(() => performance.now());
           await page.locator("label", { hasText: "Cell boundaries" }).locator("input").check();
-          row.boundaries_ms = await until(page, t1, (s) => s.panels[0].overlays?.boundaries.polygons > 0);
+          row.boundaries_ms = await until(page, t1, d1, (s) => s.panels[0].overlays?.boundaries.polygons > 0);
           const s = await state(page);
           row.boundaries = { polygons: s.panels[0].overlays.boundaries.polygons, vertices: s.panels[0].overlays.boundaries.vertices };
           await closeSettings(page);
@@ -155,22 +149,24 @@ for (const name of names) {
           await closeSettings(page);
         }
         if (target.molecules !== null) {
-          const genes = readFileSync(path.join(dir, target.molecules.genes.path), "utf8").split(/\r?\n/).filter((g) => g !== "");
+          const genes = gunzipSync(readFileSync(path.join(dir, target.molecules.genes.path))).toString("utf8").split(/\r?\n/).filter((g) => g !== "");
           await openSettings(page);
           await page.locator("label", { hasText: /^\s*Molecules\s*$/ }).locator("input").check();
           const input = page.locator("#cnx-molecule-input");
           await input.waitFor();
+          const d2 = await drawsNow(page);
           const t2 = await page.evaluate(() => performance.now());
           await input.fill(genes[0]);
           await input.press("Enter");
-          row.molecules_ms = await until(page, t2, (s) => s.panels[0].overlays?.molecules.points > 0);
+          row.molecules_ms = await until(page, t2, d2, (s) => s.panels[0].overlays?.molecules.points > 0);
           const m = (await state(page)).panels[0].overlays.molecules;
           row.molecules = { genes: m.genes, points: m.points, truncated: m.truncated };
+          const d3 = await drawsNow(page);
           const t3 = await page.evaluate(() => performance.now());
           const before = m.points;
           await input.fill(genes[Math.min(1, genes.length - 1)]);
           await input.press("Enter");
-          row.gene_again_ms = await until(page, t3, (s) => s.panels[0].overlays?.molecules.points !== before || genes.length < 2);
+          row.gene_again_ms = await until(page, t3, d3, (s) => s.panels[0].overlays?.molecules.points !== before || genes.length < 2);
           await closeSettings(page);
           row.fps_molecules = await fps(page);
         }
