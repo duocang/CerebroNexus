@@ -117,14 +117,7 @@ img_tiff_channels <- function(places, rgb, dtype) {
     defaults <- c("#ff0000", "#00ff00", "#0000ff")
     names <- c("Red", "Green", "Blue")
   }
-  # A name is not an identifier: a name that is there twice gets its place.
-  repeated <- duplicated(names) | duplicated(names, fromLast = TRUE)
-  names[repeated] <- paste0(
-    names[repeated],
-    " (",
-    seq_len(n_channels)[repeated],
-    ")"
-  )
+  names <- img_unique_names(names)
   lapply(seq_len(n_channels), function(i) {
     list(name = names[[i]], color = places[[i]]$color %||% defaults[[i]])
   })
@@ -275,7 +268,11 @@ img_tiff_info <- function(path) {
 #' fast even for very large files.
 #'
 #' @param path Path to an `.ome.tif`, `.ome.tiff`, `.tif`, `.tiff` or Akoya
-#'   `.qptiff` file.
+#'   `.qptiff` file; a multi-file OME-TIFF is read from its master file (the
+#'   one whose OME-XML names the other files, which must sit next to it) or its
+#'   `*.companion.ome` file; a folder of single-channel TIFF files is one image
+#'   whose channels are the files in name order; a folder in the OME-Zarr
+#'   (OME-NGFF) layout is read as well.
 #'
 #' @return A list with `width` and `height` (full resolution, pixels), `dtype`,
 #'   `rgb` (`TRUE` for an 8-bit RGB image), `channels` (a data frame of `name`
@@ -293,7 +290,7 @@ img_tiff_info <- function(path) {
 #'
 #' @export
 readOmeTiffInfo <- function(path) {
-  info <- img_tiff_info(path)
+  info <- img_info(path)
   list(
     width = info$width,
     height = info$height,

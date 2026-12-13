@@ -205,12 +205,15 @@ cnx_tile_index_problems <- function(index, img) {
 }
 
 # The picture a `tiled` image's files describe, or NULL for a source that has
-# no file to read (a url or a link) or a format this check does not read yet.
+# no file to read (a url or a link).
 # `error` is the message of a file that cannot be read.
 cnx_tiled_file_image <- function(dir, img) {
   src <- img[["source"]]
   res <- src[["res"]]
-  if (is.null(res) || !(src[["format"]] %in% CNX_TILED_TIFF_FORMATS)) {
+  if (
+    is.null(res) ||
+      !(src[["format"]] %in% c(CNX_TILED_TIFF_FORMATS, "ome-zarr"))
+  ) {
     return(NULL)
   }
   f <- file.path(dir, res[["path"]])
@@ -218,7 +221,11 @@ cnx_tiled_file_image <- function(dir, img) {
     return(NULL)
   }
   tryCatch(
-    img_tiff_open(f),
+    if (identical(src[["format"]], "ome-zarr")) {
+      img_zarr_open(f)
+    } else {
+      img_tiff_open(f)
+    },
     error = function(e) list(error = conditionMessage(e))
   )
 }

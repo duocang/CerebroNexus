@@ -8,7 +8,11 @@ readOmeTiffInfo(path)
 }
 \arguments{
 \item{path}{Path to an `.ome.tif`, `.ome.tiff`, `.tif`, `.tiff` or Akoya
-`.qptiff` file.}
+`.qptiff` file; a multi-file OME-TIFF is read from its master file (the
+one whose OME-XML names the other files, which must sit next to it) or its
+`*.companion.ome` file; a folder of single-channel TIFF files is one image
+whose channels are the files in name order; a folder in the OME-Zarr
+(OME-NGFF) layout is read as well.}
 }
 \value{
 A list with `width` and `height` (full resolution, pixels), `dtype`,
