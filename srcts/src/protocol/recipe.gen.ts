@@ -29,12 +29,9 @@ mode: "units"
 per_pixel: number
 } | {
 mode: "cell_box"
+} | {
+mode: "fit"
 })
-/**
- * @minItems 4
- * @maxItems 4
- */
-export type Rect = [number, number, number, number]
 export type ContentKind = ("marker_genes" | "most_expressed_genes" | "mean_expression" | "enriched_pathways" | "trajectory" | "gene_lists" | "extra_material" | "immune_repertoire" | "hla" | "hla_tcr_motifs" | "spatial" | "trekker")
 // cnx-rules: allow no-legacy-branch - a value of the recipe schema, not a branch of the code
 export type ImmuneSource = ("unified_misc" | "metadata" | "legacy_bcr" | "legacy_tcr" | "attachment")
@@ -117,33 +114,7 @@ trajectories?: {
 exclude?: TrajectoryKey[]
 default?: TrajectoryKey
 }
-spatial?: {
-split_by?: Column
-/**
- * @minItems 1
- */
-reductions?: [string, ...(string)[]]
-sections?: string[]
-images?: {
-section: string
-label: string
-file?: (null | File)
-range?: ImageRange
-align?: ImageAlign
-}[]
-transform?: SectionNumbers
-point?: {
-[k: string]: PointLook
-}
-roi?: {
-[k: string]: {
-rect: Rect
-rotation_degrees?: number
-point_opacity?: number
-point_size?: number
-}[]
-}
-}
+spatial?: Spatial
 content?: {
 exclude?: ContentKind[]
 sources?: {
@@ -251,6 +222,36 @@ mtime: string
 file_id: (string | null)
 files?: number
 }
+export interface Spatial {
+split_by?: Column
+/**
+ * @minItems 1
+ */
+reductions?: [string, ...(string)[]]
+sections?: string[]
+sample_column?: Column
+roi_column?: Column
+images?: SpatialImage[]
+transform?: {
+[k: string]: SectionView
+}
+point?: {
+[k: string]: PointLook
+}
+roi?: {
+[k: string]: {
+[k: string]: RoiLook
+}
+}
+}
+export interface SpatialImage {
+section: string
+label: string
+file?: (null | File)
+range?: ImageRange
+align?: ImageAlign
+region?: string
+}
 export interface File {
 path: string
 identity: Identity
@@ -258,21 +259,24 @@ identity: Identity
 export interface ImageAlign {
 dx?: number
 dy?: number
-scale?: number
+scale_x?: number
+scale_y?: number
 rotation?: number
 flip_x?: boolean
 flip_y?: boolean
-image_opacity?: number
-point_opacity?: number
-point_size?: number
+opacity?: number
 }
-export interface SectionNumbers {
-[k: string]: {
+export interface SectionView {
 rotation_degrees?: number
-scale?: number
-}
+flip_x?: boolean
+flip_y?: boolean
 }
 export interface PointLook {
-point_opacity?: number
 point_size?: number
+point_opacity?: number
+}
+export interface RoiLook {
+rotation_degrees?: number
+point_size?: number
+point_opacity?: number
 }

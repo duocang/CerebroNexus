@@ -412,7 +412,7 @@ test_that("spatial: labels, and sections that are not there", {
   got <- eng_issues(
     is_recipe(
       spatial.sections = list("s1", "nope"),
-      spatial.transform = list(s2 = list(scale = 2))
+      spatial.transform = list(s2 = list(rotation_degrees = 2))
     ),
     st
   )
