@@ -1,6 +1,6 @@
-# 统计页（ST-01 至 ST-06）：设计取舍、缺口和没做的东西
+# 统计页（ST-01 至 ST-16）：设计取舍、缺口和没做的东西
 
-本文记录 M7 里 Data info、Groups、Most expressed genes、Marker genes、Enriched pathways 五页（六项任务）实现时的取舍。规格第 7.3 节、第 8.2 节是依据；与规格不一致处已在同一提交里改了规格或契约。
+本文记录 M7 里 Data info、Groups、Most expressed genes、Marker genes、Enriched pathways 五页（六项任务，第 1 至 5 节）和 Immune repertoire、HLA、Extra material、Gene ID conversion、About、登录、后台计算（ST-07 至 ST-11、ST-13 至 ST-16，第 6 至 12 节）实现时的取舍。**ST-12 没做**（依赖 T-03，由别人做）。规格第 7.3 节、第 8.2 节是依据；与规格不一致处已在同一提交里改了规格或契约。
 
 ## 1. 哪些页在浏览器里算，哪些在 R 里
 
@@ -48,3 +48,72 @@ todo 对 ST 组的产物约定是 `R/vapp_<页>_{ui,server,compute}.R` 加两个
 - **未测：** 暗色主题下的三页外观；cosmx、xenium、1m、allen、tcell、visium 系、dlpfc、mouse_brain 上三页的浏览器测试（这些样例没有存储的结果表，页上是一句说明，只在 tiny 和 ms、eae 上用浏览器测过）；浏览器测试用的是 Windows 上的真实 Chrome（任务要求真实浏览器），没有在 WSL 里的 Chrome 上重复。
 - **ST-02 与 ST-03 在同一个提交**：`groups.tsx` 引用小提琴盒（`metricsbox.tsx`），拆开会有一个提交编译不过。
 - **没改旧文件**，只有两处现有文件的小改动：`srcts/src/pages/projection/columnreader.ts`（`manifest` 构造参数改成公开只读，Groups 要读清单里的 `groups.columns`）和 `R/vapp_app.R`（`vapp_ui` 里加三页的块，`vapp_server` 里调 `vapp_stat_pages_session`）。
+
+## 6. Immune repertoire（ST-07、ST-08、ST-09）
+
+- **整页由 R 出，图用 R 的 plotly。** 规格第 7.3 节本来就把 plotly 留给免疫组库和附加材料。理由：链过滤（`both`/`TRA`/`TRB`）、克隆定义（gene/nt/aa/strict）、Isotype 都要读 `immune/` 表里的字符串，只有 R 读得了 qs2；放到浏览器里要先把整张堆叠表搬过去。页的形状与 ST-04 至 ST-06 相同（隐藏的静态块、`rPage`、`cnx_view`）。
+- **文件。** `vapp_immune_compute.R`（克隆、丰度、稳态、多样性的纯计算）、`vapp_immune_stats.R`（多样性自举、共享、比较、散点、克隆大小）、`vapp_immune_data.R`（读 `immune/` 表并堆叠）、`vapp_immune_plot.R`、`vapp_immune_compare_plot.R`、`vapp_immune_{ui,server}.R`。计算不碰 Shiny。
+- **参考。** 13 个真实样例的 CNX 里**没有一个**带免疫组库（只有 tiny）。所以参考用旧对象 `cerebro_tcell_zheng.immune.qs2`（187 个样本、168,900 行）：丰度、稳态、同型、多样性（对参考的差在 3.5e-13 之内）、共享、比较按 S-09 的 `tests/reference/stats/tcell/immune_repertoire.json` 的字段对表；旧文件不在时测试跳过。
+- **没做：** Clonal UMAP 页签（归 Projection 的 T-02）；IMR-006 的拖动排序；IMR-019 的分面和两层的配对散点。
+- **图的建造放进后台。** 187 个样本的 Abundance 图有 188 条轨迹，`plotly_build` 要 3.3 s（Diversity 189 条 2.6 s），所以多于 30 条轨迹的图在 worker 里建好再交给 `renderPlotly`（第 12 节）。
+- **顺手改的：** `scale=TRUE` 的密度线不再带 `marker`，plotly 对"mode 里没有 markers 却给了 marker"每次建图都警告。
+
+## 7. HLA & TCR motifs（ST-10、ST-11；ST-12 不做）
+
+- **只做两个页签：HLA Associations 和 Data & QC。** Motif Network 和 Network data 属于 T-03 与 ST-12，由别人做；它们要进同一个 `rPage` 块时需要整合（未做）。
+- **没有真实的 HLA 数据，也没有 HLA 参考。** 11 个真实样例都没有 `hla/`，只有 tiny 样例（`tcr_selection` 为 "synthetic"），所以验收是：tiny 样例加合成数据，计算结果与旧的 `hla_*` 函数逐项相等（旧函数只当测试里的对照，新代码不调用；`R/hla_typing.R` 是保留的包代码，写入器也用，可以调用）。
+- **特征**取 CNX 里存的 All-cells 网络里显示的节点（`cluster` 非 NA）：motif 组件（最大的在前，标签 "<id> (N CDR3)"）或 CDR3 节点。重叠按堆叠的免疫行解析出的片段算。
+- **只做描述，不做推断。** 没有 p 值，从不说 "restriction"；副标题固定为 "Exploratory HLA context and association — not inferred restriction."，三条选择说明（`VAPP_HLA_SELECTION`）照 `manifest.hla.tcr_selection` 给出。
+- **没做：** 范围（scope）、队列过滤和 Class I × II 配对（规格 4.9 里是只在 R 里的功能）；
+- **锁定特征列表**最多 300 个，超出时用搜索框缩小（`VAPP_HLA_FEATURE_LIMIT`）。
+- **上传**只在 `config$upload_ui` 为真时出现，只活在当前会话，数据集的指纹变了就清掉。
+- **表**：实时的两张（summary、breadth）用服务端 DT 加 `replaceData`；`DT::replaceData` 只对服务端表有效，客户端表会报 JS 错误（做过，改了）。
+- **页面规则的教训：** Shiny 不渲染藏在 `conditionalPanel` 里的输出，它们一直带 `.recalculating`。所以（1）不能按输出自己是否为空来用 CSS 隐藏它（死锁，已去掉）；（2）用 `output.has_x === 'yes'` 这样的标志输出（`suspendWhenHidden = FALSE`）；（3）探针的忙碌判断只数**可见**的 `.recalculating`（`rpage/generic.ts`）。
+
+## 8. Extra material（ST-13）
+
+- **参考为空。** S-09 对所有数据集都没有 `extra_material` 的参考，所以只测 tiny 样例（`test-v2-compute-extra.R`、`test-v2-module-extra.R`、`misc.e2e.mjs`）。
+- **EXM-007 公式中和**：以 `=`、`+`、`-`、`@` 开头的文本（前面可有空白）前面加一个 `'`，单元格和列名都做。**只对 Extra material 的表**（显示和下载）；其他页的下载不做，因为那会改数据。
+- **工作簿的页**在清单里叫 "<工作簿> · <页>"，按 " · " 分出文件和页；只有一个文件时不显示 File 选择，只有一种材料时不显示 Material type 选择。
+- **过滤行**在单元格数达到 2e6 时关掉。
+- **没做：** 优先用 WebGL 的偏好；旧页的 "(from CRB)" 后缀不要了。
+- **读缓存**保留最近 8 个材料（`VAPP_EXTRA_KEEP`），错误用 `vapp_bad_extra` 类。
+- 改了现有的 `vapp_result_datatable`：加 `filter = TRUE` 参数（`FALSE` 时 `filter = "none"`），默认行为不变。
+
+## 9. Gene ID conversion 与 About（ST-14）
+
+- **Gene ID：** 表来自 `inst/extdata/{mm10,hg38}_gene_ID_name.tsv.xz`，用 `system.file(..., package = "CerebroNexus")` 找。**整张表送到浏览器**（`server = FALSE`，小鼠 53,379 行、人 58,288 行），这样 Copy/Excel/CSV/Print 导出全部行（选了行则只导出所选行，用 Select 扩展）。`dom` 是 `"Bfrtlip"`（要有 `l`，否则 `pageLength` 在探针里读不到）。DT 对这么大的客户端表会警告，在 `preRenderHook` 里关掉（出图时才查，包在 `datatable()` 外面没用；`DT.warn.size` 要给 `FALSE`，给 `Inf` 仍当真）。
+- **计算时间**（Windows，其他任务同时在跑）：读表并整理小鼠 0.61 s、人 0.29 s；在 `tasks.e2e.mjs` 里一个会话来回切物种，每次到表重画约 1 s（见第 11 节）。这一步在主进程，没有放进后台（未单独为它测不加载的主进程阻塞）。
+- **About：** 版本取 `config$package_version`，没有就 "unknown"；外链 `target="_blank" rel="noopener noreferrer"`；标志是内嵌的 `inst/web/login/logo.svg`，带 `aria-label`。
+- **服务器函数的形参：** 页的 `server` 可以多一个 `config` 形参，`vapp_stat_pages_session(input, registry, config)` 会传 App 的配置（HLA 和 About 用）。
+
+## 10. 登录（ST-15）
+
+- 文件：`vapp_login_limit.R`（失败次数与锁定）、`vapp_login_brand.R`、`vapp_login.R`，静态资源 `inst/web/login/`。登录相关的名字避开规则禁用的词（epoch、generation、nonce、token）。
+- **没做：** "一次性授权"的加固；浏览器级别的锁定测试、登录页截图是**未测**。
+- 单元测试：`test-v2-compute-login.R`（41 条）、`test-v2-module-login.R`（23 条）。
+
+## 11. 后台计算（ST-16）
+
+- **做法。** `vapp_task_run(函数名字符串, 参数)` 返回 promise。有 worker 时（`options(cerebro.viewer_task_workers = n)`，默认 `min(2, 物理核 - 1)`，0 表示在本进程算）把任务交给 mirai 的 `cnx-viewer-tasks` 配置（带 dispatcher），worker 先跑 `cerebro.viewer_task_init`（默认 `loadNamespace("CerebroNexus")`；源码树里的测试和 e2e 设成 `pkgload::load_all`）。会话里用 `ExtendedTask` 取结果。App 结束时 `vapp_task_stop`。
+- **哪些放进后台：** 只放实测超过 1 s 的。Windows、其他任务同时在跑、tcell 免疫组库（187 个样本、168,900 行；`catch/rebuild/st2/perf/immune187.cnx`）：堆叠 187 张表冷读 3.38 s 到 6.2 s（机器忙闲不同）；Abundance 图建图 3.3 s、Diversity 2.6 s、Compare 0.75 s。其余都在 1 s 以下：丰度 0.22 至 0.44、稳态 0.11、同型 0.00 至 0.04、多样性 0.11（100 次自举 0.5 至 0.9）、共享 0.01、比较 0.06 至 0.11、散点 0.06 至 0.08、克隆大小 0.70 至 0.97；HLA 等位基因汇总 0.14 至 0.23、重叠 0.09 至 0.11、矩阵 0.08 至 0.14。HLA 片段解析 TRB 原来 3.96 s，向量化后 0.94 s，不再放进后台（但它要的堆叠行来自后台的读）。
+- **放进后台的两件事：** (1) 读并堆叠一个数据集的免疫组库行（`vapp_immune_job_rows`，`vapp_immune_loader` 用 `ExtendedTask`，结果存在进程级的 `vapp_immune_store`，留 2 个数据集，第二个会话直接用）；(2) 多于 30 条轨迹的 plotly 图在 worker 里 `plotly_build`（`vapp_immune_figure`，建好的图与直接建的 JSON 相同，测试里比过）。
+- **验收（两个真实浏览器会话，`tests/e2e/stats/tasks.e2e.mjs`，同一个 App 进程服务 A 和 B）：** A 打开 Immune repertoire（行还没读过，要算）；B 在 Gene ID conversion 页来回切物种（每次要回 R 一次，重画 5 万多行的表）并计时。主进程里用 `later` 心跳记下"超过 0.5 s 没有应答任何会话"的段。数字是**其他任务同时在跑**时一次运行的：
+
+  | | 不用 worker（0） | 2 个 worker |
+  |---|---|---|
+  | B 空闲时每次切换（中位 / 最大，n=8） | 1149 / 1925 ms | 1416 / 2774 ms |
+  | A 算的时候 B 每次切换（次数） | 7 | 28 |
+  | A 算的时候 B 每次切换（中位 / 最大） | 1810 / **8244** ms | 1177 / **3188** ms |
+  | 主进程最长连续忙 | **7.29 s**（另有 5.86 s） | **2.86 s** |
+  | A 打开到出图 | 22.9 s | 40.9 s |
+
+  结论：有 worker 时 B 的最长等待从 8.2 s 降到 3.2 s，主进程最长一段从 7.3 s 降到 2.9 s，B 在同一段时间里完成的切换从 7 次增到 28 次。**代价：** A 自己等得更久（22.9 s 到 40.9 s）：worker 要先启动并 `load_all` 源码树（实测 `vapp_task_start_workers` 在第一次调用时阻塞主进程约 0.85 s，worker 里装载包的时间没有单独量），数据要回传；用已安装的包做 `init` 会不会快一些**未测**。
+- **剩下的主进程负担**（B 的 3.2 s 里）：worker 把 168,900 行回传后在主进程反序列化（约 0.9 s，单独量过：序列化 0.19 s、反序列化 0.89 s、54 MB），建好的图再转 JSON（0.4 至 1.2 s），以及 B 自己那次重画表的 0.6 至 1 s。
+- **没做：** 两个会话同时第一次打开同一个数据集时会各堆叠一次（没有合并成一个任务）；其他页的 1 s 以下的计算留在主进程。
+- 测试：`test-v2-module-task.R`（有 worker 的真实 mirai 进程、不阻塞、读一次并缓存、已缓存时不再读、失败时的句子、图在 worker 里建）；其余测试用 `helper-vapp-task.R` 把 worker 数设成 0（在本进程算）。
+
+## 12. ST-07 起没测的和没做的
+
+- **未测：** 暗色主题下 ST-07 至 ST-14 各页的外观；登录页的浏览器测试与截图；真实样例里的 HLA（没有）、免疫组库（只有旧对象 tcell）、Extra material（没有）；已安装的包做 worker 的 `init` 时的 A 打开时间；WSL 里的 Chrome（e2e 用 Windows 上的真实 Chrome）；单元测试在 Windows 的 R 4.6.1 上跑过，WSL 上的 `rtest.sh` 另跑。
+- **改了的现有文件：** `R/vapp_result_table.R`（`filter` 参数）、`R/vapp_stat_pages.R`、`R/vapp_app.R`、`R/vapp_immune_data.R`、`tests/e2e/projection/harness.mjs`（`startApp(extra)` 合并配置，如 `upload_ui`）、`tests/e2e/projection/serve.R`（worker 的 `init`、`CNX_TASK_WORKERS`、`CNX_HEARTBEAT`）。

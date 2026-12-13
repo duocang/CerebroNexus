@@ -1,0 +1,218 @@
+# HLA and TCR motifs: the static interface (spec 7.3). The controls are written
+# here once and filled by `update*` from the server; `renderUI` makes none of
+# them. The page has the tabs that R works out (HLA Associations, Data & QC); the
+# motif network and its table are views of the browser (T-03, ST-12).
+
+VAPP_HLA_SUBTITLE <- paste0(
+  "Exploratory HLA context and association ",
+  "\u2014 not inferred restriction."
+)
+
+VAPP_HLA_INFO <- paste0(
+  "<p>The HLA typing of the samples next to the receptors of the data set. ",
+  "<b>HLA Associations</b> locks one motif (a family of CDR3s one letter ",
+  "apart) or one CDR3 and says how many carriers and non-carriers of an ",
+  "allele have it in their repertoire. <b>Data &amp; QC</b> shows where the ",
+  "typing comes from, which samples it covers and what is wrong with it.</p>",
+  "<p>An allele that goes with a motif is a candidate co-occurrence, not a ",
+  "confirmed restriction. Nothing here is a test and no p-value is given.</p>"
+)
+
+VAPP_HLA_TABS <- list(
+  list(id = "associations", label = "HLA Associations"),
+  list(id = "data_qc", label = "Data & QC")
+)
+
+vapp_hla_ui <- function(id) {
+  ns <- shiny::NS(id)
+  panel <- function(condition, ...) {
+    shiny::conditionalPanel(condition, ..., ns = ns)
+  }
+  section <- function(title, ...) {
+    htmltools::tags$div(
+      class = "cnx-hla-section",
+      htmltools::tags$h3(title),
+      ...
+    )
+  }
+  note <- function(output, class = "cnx-result-note") {
+    htmltools::tags$p(class = class, shiny::textOutput(ns(output)))
+  }
+  table <- function(name) DT::DTOutput(ns(paste0(name, "-table")))
+  associations <- panel(
+    "input.tab === 'associations'",
+    panel(
+      "output.has_typing === 'no'",
+      note("no_typing", "cnx-result-message")
+    ),
+    panel(
+      "output.has_typing === 'yes'",
+      panel(
+        "output.has_selection === 'yes'",
+        htmltools::tags$p(
+          class = "cnx-hla-warning",
+          htmltools::tags$b(shiny::textOutput(
+            ns("selection_headline"),
+            inline = TRUE
+          )),
+          " ",
+          shiny::textOutput(ns("selection_body"), inline = TRUE)
+        )
+      ),
+      htmltools::tags$p(
+        class = "cnx-hla-notice",
+        htmltools::tags$b("Descriptive overlap only. "),
+        paste(
+          "The locked motif or CDR3 comes from the network of all cells.",
+          "Counts are by donor when every sample has one donor, else by",
+          "sample. No p-value or restriction claim is produced."
+        )
+      ),
+      htmltools::tags$div(
+        class = "cnx-result-choose",
+        shiny::selectInput(
+          ns("allele"),
+          "HLA allele",
+          choices = character(),
+          selectize = FALSE
+        ),
+        shiny::selectInput(
+          ns("chain"),
+          "Chain",
+          choices = character(),
+          selectize = FALSE
+        ),
+        shiny::radioButtons(
+          ns("feature_type"),
+          "Feature type",
+          choices = c("Motif component" = "motif", "CDR3 node" = "node"),
+          selected = "motif",
+          inline = TRUE
+        ),
+        shiny::textInput(ns("search"), "Search the features", value = ""),
+        shiny::selectInput(
+          ns("feature"),
+          "Locked feature",
+          choices = character(),
+          selectize = FALSE
+        )
+      ),
+      note("feature_note"),
+      section(
+        "Observed overlap summary",
+        table("summary")
+      ),
+      section(
+        shiny::textOutput(ns("breadth_title"), inline = TRUE),
+        note("breadth_note"),
+        table("breadth")
+      ),
+      section(
+        "Analysis-unit \u00d7 HLA allele matrix",
+        htmltools::tags$p(
+          class = "cnx-result-note",
+          "1 = carrier, 0 = locus-typed non-carrier, blank = locus untyped."
+        ),
+        table("matrix")
+      )
+    )
+  )
+  data_qc <- panel(
+    "input.tab === 'data_qc'",
+    panel(
+      "output.uploads === 'yes'",
+      section(
+        "Provide HLA typing",
+        htmltools::tags$p(
+          class = "cnx-result-note",
+          paste(
+            "Upload a CSV/TSV: a long table (sample, locus, allele) or a wide",
+            "table (a 'sample' column plus HLA-*_1 / HLA-*_2 columns). An upload",
+            "is kept for this session only and never changes the data set."
+          )
+        ),
+        shiny::selectInput(
+          ns("source_type"),
+          "Data provenance",
+          choices = VAPP_HLA_SOURCES,
+          selected = "unknown",
+          selectize = FALSE
+        ),
+        shiny::fileInput(
+          ns("upload"),
+          NULL,
+          accept = c(".csv", ".tsv", "text/csv", "text/tab-separated-values")
+        ),
+        shiny::actionButton(ns("clear"), "Clear session override"),
+        shiny::downloadButton(ns("template"), "Download CSV template"),
+        note("upload_message")
+      )
+    ),
+    section(
+      "Coverage",
+      note("source"),
+      note("sample_count"),
+      table("coverage"),
+      panel(
+        "output.has_untyped === 'yes'",
+        note("untyped_note", "cnx-hla-warning")
+      ),
+      panel(
+        "output.has_unmatched === 'yes'",
+        note("unmatched_note", "cnx-hla-warning")
+      )
+    ),
+    section(
+      "Normalized active typing preview",
+      table("preview"),
+      htmltools::tags$div(
+        class = "cnx-result-downloads",
+        shiny::downloadButton(ns("normalized"), "Download normalized CSV")
+      )
+    ),
+    section(
+      "Sample \u2192 analysis-unit mapping",
+      table("mapping")
+    ),
+    section(
+      "Quality control",
+      note("qc_message"),
+      table("qc")
+    )
+  )
+  htmltools::tags$div(
+    class = "cnx-result cnx-hla",
+    htmltools::tags$div(
+      class = "cnx-result-head",
+      htmltools::tags$h2("HLA & TCR motifs"),
+      htmltools::tags$details(
+        class = "cnx-result-info",
+        htmltools::tags$summary("Info"),
+        htmltools::HTML(VAPP_HLA_INFO)
+      )
+    ),
+    htmltools::tags$p(class = "cnx-hla-subtitle", VAPP_HLA_SUBTITLE),
+    htmltools::tags$p(
+      class = "cnx-result-message",
+      shiny::textOutput(ns("message"))
+    ),
+    panel(
+      "output.has_hla === 'yes'",
+      htmltools::tags$div(
+        class = "cnx-immune-tabs",
+        shiny::radioButtons(
+          ns("tab"),
+          NULL,
+          choices = stats::setNames(
+            vapply(VAPP_HLA_TABS, function(t) t$id, ""),
+            vapply(VAPP_HLA_TABS, function(t) t$label, "")
+          ),
+          selected = "associations",
+          inline = TRUE
+        )
+      ),
+      associations,
+      data_qc
+    )
+  )
+}
