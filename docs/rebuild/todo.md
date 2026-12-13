@@ -1310,6 +1310,7 @@
 - [ ] **GB-06 重测与重评**（M）
   - 依赖：GB-01 至 GB-04
   - 内容：机器空闲时重跑 1m（约 30 到 45 分钟）；重测条件 3 在空闲机器上的比值；补条件 2 的 h5ad 整条路径读写字节、缓存与输出不同卷；更新 `gate-b.md`，五项逐项给证据
+  - 记入 `gate-b.md` 的"机器负载"一节：第一次评审的所有计时期间，`rebuild-VPL` 里有一个 `vitest run test/linked-ui.test.tsx` 的 worker 死循环占一个核 4 个多小时（累计约 20,400 秒 CPU，已按路径和启动时间结束；该测试在已提交的各版本上单独跑都 14 秒通过，循环出在那一刻未提交的中间状态，没有保留）；所以那次的计时偏慢，只作参考。已加测试总时限（`srcts/scripts/limit.mjs`）防止再出现
   - 验收：`gate-b.md` 更新；请所有者重新评审 GATE-B
 
 - [ ] **B-10 表达来源与物种**（M）
@@ -1494,7 +1495,7 @@
     5. Builder 里大显微图的配置项：通道改名、颜色、对比度预设、配准输入、区域归属、自动朝向存预设、文件夹/Zarr/多文件/网址的添加界面、远程图像的界面，9.0 不做；Builder 只做最小形态（与旧 Builder 对等的单个本机 TIFF，加通道和 Z/T 轴的自动识别并显示）。对应能力在配方和 R 接口里保留，想法记在 `docs/backlog.md` 的 B7（VIV-704 至 706、Q-011 第 7 条）
   - 产物：所有者逐条的答复写进本节和规格；不同意的转成 FP 任务
 
-- [ ] **FP-11 无 WebGL2 的 Canvas 2D 后备**（L）
+- [x] **FP-11 无 WebGL2 的 Canvas 2D 后备**（L） `ced7e3a0e` — 后备 684 行、e2e:canvas2d 7/7、读像素 13/13、WebGL2 测试不变；`tiled` 图片 CPU 合成待 VIV-13 之后；点数上限 10 万/2 万与提示文字待所有者认可；Firefox/Safari/真无 WebGL2 机器未测；
   - 规格：第 8.4、8.7 节；决定 8（2026-12-13 改判）；Q-011 第 1 条
   - 依赖：W-07、W-08、P-01、P-04、GATE-A；`tiled` 图片的 CPU 合成部分依赖 VIV-13 的 `Renderer` 图像接口（可在 VIV-13 之后再做）
   - 参考：旧 `inst/viewer/www/cell_views.js` 的 Canvas 2D 路径（基线 `cc06cf5e8`：点多时按颜色分批 `arc`、`paintOrder`、三维投影 `drawAxes3D`，只读）和 `cell_points_gpu.js` 的面板数上限 `PANEL_CAP`；8.8.0 的图像 CPU 合成；`srcts/src/render/renderer.ts` 的 `Renderer` 接口；`docs/rebuild/verify-no-gpu.md`
