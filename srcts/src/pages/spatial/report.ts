@@ -5,7 +5,7 @@ import { computeMask } from "@cnx/derive";
 import { countSelected, panelToData, selectedRows } from "@cnx/state";
 import type { Camera2D } from "@cnx/state";
 import type { Size } from "../projection/session";
-import { rampColor } from "@cnx/render";
+import { gpuReport, rampColor } from "@cnx/render";
 import { OTHER_COLOR } from "@cnx/ui";
 import { baseOf, panelId, pointOf } from "./data";
 import { viewOfPanel } from "./views";
@@ -41,7 +41,7 @@ export function spatialReport(me: SpatialSession): PageReport {
     }),
     statusLine: () => (me.status.value === "ready" ? { shown: me.shown.value, total: me.n } : null),
     errors: () => (me.error.value === null ? [] : [me.error.value]),
-    gpu: () => ({ webgl2: true, software: me.renderer.device?.software ?? false }),
+    gpu: () => gpuReport(me.renderer),
     drawnRows: (panel) => {
       const sec = sectionOf(panel);
       return sec === undefined ? [] : rowsDrawn(sec);

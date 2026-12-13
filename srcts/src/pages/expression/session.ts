@@ -10,6 +10,7 @@ import type { Bridge, PageReport } from "@cnx/bridge";
 import type { Dataset } from "@cnx/dataset";
 import { randomRank } from "@cnx/derive";
 import type { GeneIndex, Manifest } from "@cnx/protocol";
+import { gpuReport } from "@cnx/render";
 import type { PanelSpec, Renderer } from "@cnx/render";
 import { defaultCamera3dFor, fitCamera, fitScale, orbit, pan3, panBy, selectedRows, sphereOf, zoomAt, zoomAt3 } from "@cnx/state";
 import type { Camera, Filter } from "@cnx/state";
@@ -663,7 +664,7 @@ export class ExpressionSession {
       filters: () => t.filtersReport(),
       statusLine: () => (this.status.value === "ready" ? { shown: t.shown.value, total: this.n } : null),
       errors: () => [this.error.value, this.summary.error.value].filter((e): e is string => e !== null),
-      gpu: () => ({ webgl2: true, software: this.renderer.device?.software ?? false }),
+      gpu: () => gpuReport(this.renderer),
       coords: (_panel, rows) => {
         const sp = this.space;
         if (sp === null) return [];

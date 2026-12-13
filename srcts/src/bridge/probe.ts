@@ -216,6 +216,16 @@ export interface ProbeChart {
   empty: string | null;
 }
 
+/** What the probe says about the drawing: whether the page has WebGL2, and else the Canvas 2D renderer draws (CT-21). */
+export interface ProbeGpu {
+  webgl2: boolean;
+  software: boolean;
+  /** The drawing code in use; absent on a page that draws nothing. */
+  backend?: "webgl2" | "canvas2d";
+  /** Panels that left points out at their last frame (Canvas 2D only). */
+  capped?: number;
+}
+
 /** What the open page tells the probe about itself. */
 export interface PageReport {
   page: string;
@@ -225,7 +235,7 @@ export interface PageReport {
   filters(): ProbeFilters;
   statusLine(): { shown: number; total: number } | null;
   errors(): string[];
-  gpu(): { webgl2: boolean; software: boolean };
+  gpu(): ProbeGpu;
   coords(panel: number, rows: readonly number[]): number[][];
   /** The rows a panel draws, ascending. */
   drawnRows(panel: number): number[];
@@ -260,7 +270,7 @@ export interface ProbeSource {
   /** What the page says about the cells it shows. */
   statusLine?(): { shown: number; total: number } | null;
   errors?(): readonly string[];
-  gpu?(): { webgl2: boolean; software: boolean };
+  gpu?(): ProbeGpu;
   /** The uploaded coordinates of these rows in a panel (`x, y` or `x, y, z` each). */
   coords?(panel: number, rows: readonly number[]): number[][];
   drawnRows?(panel: number): number[];
@@ -288,7 +298,7 @@ export interface Probe {
   filters(): ProbeFilters;
   statusLine(): { shown: number; total: number } | null;
   errors(): string[];
-  gpu(): { webgl2: boolean; software: boolean };
+  gpu(): ProbeGpu;
   coords(panel: number, rows: readonly number[]): number[][];
   drawnRows(panel: number): number[];
   summary(): ProbeSummary;
