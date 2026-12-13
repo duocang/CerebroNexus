@@ -5,7 +5,6 @@ import type { PageReport, ProbeColorBy, ProbePanel } from "@cnx/bridge";
 import { rampColor } from "@cnx/render";
 import type { Coloring } from "@cnx/render";
 import { countSelected, panelToData, selectedRows, sphereOf } from "@cnx/state";
-import type { SpaceRef } from "@cnx/state";
 import { RAMP } from "../spatial/genes";
 import { coveredBy } from "./summary";
 import { panelKey, spaceKey } from "./space";
@@ -30,7 +29,15 @@ function spaceAt(me: LinkedSession, panel: number): LinkedSpace | undefined {
 }
 
 /** What colours a panel and, for a continuous colouring, between which values and how much of the ends is cut off. */
-function colourFacts(me: LinkedSession, sp: LinkedSpace | undefined): Pick<ProbePanel, "colorBy" | "color"> & { ready: boolean } {
+function colourFacts(me: LinkedSession, sp: LinkedSpace | undefined, panelGene?: string): Pick<ProbePanel, "colorBy" | "color"> & { ready: boolean } {
+  if (panelGene !== undefined && me.genePanels.on.value) {
+    const colorBy: ProbeColorBy = { kind: "gene", genes: [panelGene] };
+    if (sp === undefined) return { colorBy, ready: false };
+    const have = me.genes.values(sp.data, panelGene);
+    const max = Math.max(0, ...me.genePanels.genes.value.map((g) => me.genes.max(sp.data, g)));
+    const ramp = me.genePanels.scale.value === "shared" ? RAMP : `distinct:${Math.max(0, me.genePanels.genes.value.indexOf(panelGene)) % 4}`;
+    return { colorBy, ...(have === undefined ? {} : { color: { ramp, range: [0, max] as [number, number], clip: 0 } }), ready: have !== undefined };
+  }
   const by = me.state.value.panels[0]?.colorBy;
   if (by === undefined || by.kind === "none") return { colorBy: { kind: "none" }, ready: true };
   const clip = me.colour.clip.value;
@@ -64,16 +71,16 @@ function probePanels(me: LinkedSession): ProbePanel[] {
   const ready = me.status.value === "ready";
   return refs.map((ref, index) => {
     const sp = me.loaded.get(spaceKey(me.fingerprint, ref));
-    const cam = s.panels[index]?.camera;
+    const cam = s.panels[me.index(ref)]?.camera;
     const box = boxes[index];
     let camera: ProbePanel["camera"] = { x0: 0, x1: 0, y0: 0, y1: 0 };
     if (sp !== undefined && cam !== undefined && box !== undefined) {
       const size = { width: box.rect.width, height: box.rect.height };
       if (cam.kind === "2d") {
-        const a = panelToData(cam, sp.data.bounds, size, !sp.identity, 0, size.height);
-        const c = panelToData(cam, sp.data.bounds, size, !sp.identity, size.width, 0);
-        const d = panelToData(cam, sp.data.bounds, size, !sp.identity, 0, 0);
-        const e = panelToData(cam, sp.data.bounds, size, !sp.identity, size.width, size.height);
+        const a = panelToData(cam, sp.data.bounds, size, sp.yDown, 0, size.height);
+        const c = panelToData(cam, sp.data.bounds, size, sp.yDown, size.width, 0);
+        const d = panelToData(cam, sp.data.bounds, size, sp.yDown, 0, 0);
+        const e = panelToData(cam, sp.data.bounds, size, sp.yDown, size.width, size.height);
         const xs = [a[0], c[0], d[0], e[0]];
         const ys = [a[1], c[1], d[1], e[1]];
         camera = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
@@ -93,17 +100,18 @@ function probePanels(me: LinkedSession): ProbePanel[] {
         }
       }
     }
-    const facts = colourFacts(me, sp);
+    const facts = colourFacts(me, sp, ref.gene);
     const loaded = sp !== undefined && ready && facts.ready;
     const state: ProbePanel["state"] = me.status.value === "error" ? "error" : !loaded ? "loading" : nVisible === 0 ? "empty" : "ready";
-    const img = sp === undefined || sp.identity ? null : me.images.current(sp.data);
+    const img = sp === undefined || ref.kind !== "section" ? null : me.images.current(sp.data);
     const al = sp === undefined || img === null ? null : me.images.alignOf(sp.data, img);
     const levels = sp === undefined || img === null ? [] : me.images.levels(sp.data, img);
     return {
       index,
       id: panelKey(ref),
-      space: `${ref.kind === "projection" ? "projection" : "section"}:${ref.id}`,
+      space: `${ref.kind}:${ref.id}`,
       ...(ref.kind === "section" ? { section: ref.id } : {}),
+      ...(ref.gene === undefined ? {} : { label: ref.gene }),
       loaded,
       state,
       ...(state === "empty" ? { reason: "No cells match these filters" } : state === "error" ? { reason: me.error.value ?? "" } : {}),
@@ -134,6 +142,7 @@ export function linkedReport(me: LinkedSession): PageReport {
     legend: () => {
       const bar = me.bar.value;
       const by = s().panels[0]?.colorBy;
+      if (me.genePanels.on.value) return [];
       if (bar !== null) return [{ panel: 0, items: [], bar: { label: bar.label, ramp: RAMP, min: bar.min, max: bar.max, clipped: bar.clipped } }];
       if (by !== undefined && by.kind === "rgb") return [];
       return me.legend.value.length === 0 ? [] : [{ panel: 0, items: me.legend.value.map((i) => ({ label: i.label, color: i.color, count: i.count, hidden: i.hidden })) }];
@@ -180,7 +189,12 @@ export function linkedReport(me: LinkedSession): PageReport {
     controls: () => ({
       panels: s().panels.map((p) => `${p.space.kind}:${p.space.id}`),
       columns: me.columns.value,
-      enlarged: me.enlarged.value === null ? null : `${me.enlarged.value.kind}:${me.enlarged.value.id}`,
+      enlarged: me.enlarged.value === null ? null : `${me.enlarged.value.kind}:${me.enlarged.value.id}${me.enlarged.value.gene === undefined ? "" : `|${me.enlarged.value.gene}`}`,
+      tooltips: me.tooltips.value,
+      cloneLayout: me.cloneLayout.value,
+      genePanels: { on: me.genePanels.on.value, genes: [...me.genePanels.genes.value], scale: me.genePanels.scale.value, notice: me.genePanels.notice.value },
+      trekker: me.trekker.report(),
+      readout: me.readout.value === null ? null : { withClone: me.readout.value.withClone, rows: me.readout.value.rows.map((r) => ({ rank: r.rank, selected: r.selected, size: r.size })) },
       focused: me.focused.value,
       crossHighlight: me.crossHighlight.value,
       colorBy: me.colorColumn(),
@@ -211,7 +225,7 @@ export function linkedReport(me: LinkedSession): PageReport {
       return {
         total: me.selected.value,
         composition: me.composition.value.map((r) => ({ level: r.label, count: r.count })),
-        coverage: refs.map((ref: SpaceRef) => {
+        coverage: refs.map((ref) => {
           const sp = me.loaded.get(spaceKey(me.fingerprint, ref));
           return sp === undefined || sel === null ? 0 : coveredBy(sel.words, sp.identity ? null : sp.data.rows, null);
         }),

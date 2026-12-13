@@ -22,14 +22,14 @@ export function focusCameras(me: LinkedSession): Map<number, Camera2D> | null {
     for (let k = 0; k < sp.data.n; k++) {
       const r = sp.data.rows[k] as number;
       if (!(((sel.words[r >>> 5] as number) >>> (r & 31)) & 1)) continue;
-      const [px, py] = dataToPanel(fitted, sp.data.bounds, size, !sp.identity, sp.data.xy[k * 2] as number, sp.data.xy[k * 2 + 1] as number);
+      const [px, py] = dataToPanel(fitted, sp.data.bounds, size, sp.yDown, sp.data.xy[k * 2] as number, sp.data.xy[k * 2 + 1] as number);
       if (px < x0) x0 = px;
       if (px > x1) x1 = px;
       if (py < y0) y0 = py;
       if (py > y1) y1 = py;
     }
     if (x0 === Infinity) return;
-    const [cx, cy] = panelToData(fitted, sp.data.bounds, size, !sp.identity, (x0 + x1) / 2, (y0 + y1) / 2);
+    const [cx, cy] = panelToData(fitted, sp.data.bounds, size, sp.yDown, (x0 + x1) / 2, (y0 + y1) / 2);
     const fit = Math.min(size.width / Math.max(x1 - x0, 1e-9), size.height / Math.max(y1 - y0, 1e-9)) * 0.9;
     out.set(i, { ...cam, cx, cy, zoom: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, fit)) });
   });

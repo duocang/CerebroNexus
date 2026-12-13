@@ -5,13 +5,15 @@ import { computeMask, countShown, legendCounts, levelColors } from "@cnx/derive"
 import type { Coloring, PanelSpec } from "@cnx/render";
 import { FLAG_HIDDEN, FLAG_SELECTED } from "@cnx/render";
 import { countSelected, fitScale } from "@cnx/state";
-import type { Selection, SpaceRef, ViewState } from "@cnx/state";
+import type { Selection, ViewState } from "@cnx/state";
 import type { GroupData } from "../projection/data";
 import { loadGroup } from "../projection/data";
 import { gatherCodes, gatherFlags } from "../spatial/data";
+import { RAMP } from "../spatial/genes";
 import type { LinkedSession } from "./session";
-import { panelKey, sameSpace } from "./space";
-import type { LinkedSpace } from "./space";
+import { panelKey, samePanel } from "./space";
+import type { LinkedSpace, PanelRef } from "./space";
+import { EVIDENCE_COLOR } from "./trekkerpanel";
 import { compositionOf, effectiveSelection } from "./summary";
 
 const MIN_POINT = 2;
@@ -38,9 +40,25 @@ function codesOf(me: LinkedSession, sp: LinkedSpace, g: GroupData): Uint8Array |
   return c;
 }
 
-/** How the points of a space are coloured now. */
-export function coloringOf(me: LinkedSession, sp: LinkedSpace, s: ViewState = me.state.value): Coloring {
+/** A gene of "Separate panels" on the points of a space: from 0 to the largest value of the genes, on a ramp of its own or the shared one (LNK-012). */
+function geneOfPanel(me: LinkedSession, sp: LinkedSpace, gene: string, plain: string): Coloring {
+  const v = me.genes.values(sp.data, gene);
+  if (v === null || v === undefined) return { kind: "none", color: plain };
+  const max = Math.max(0, ...me.genePanels.genes.value.map((g) => me.genes.max(sp.data, g)));
+  return { kind: "num", values: v, ramp: me.genePanels.rampOf(gene, RAMP), min: 0, max };
+}
+
+/** How the points of a space are coloured now; `gene` is the gene of the panel when each gene has one. The Trekker nuclei that fade are see-through. */
+export function coloringOf(me: LinkedSession, sp: LinkedSpace, s: ViewState = me.state.value, gene?: string): Coloring {
+  const c = colouringOf(me, sp, s, gene);
+  if (sp.ref.kind !== "trekker") return c;
+  const mask = me.trekker.fadeMask(sp, s.selection !== null);
+  return mask === null ? c : me.trekker.fade(c, mask);
+}
+
+function colouringOf(me: LinkedSession, sp: LinkedSpace, s: ViewState, gene: string | undefined): Coloring {
   const plain = me.tokens.pointNone;
+  if (gene !== undefined && me.genePanels.on.value) return geneOfPanel(me, sp, gene, plain);
   const by = s.panels[0]?.colorBy;
   if (by === undefined || by.kind === "none") return { kind: "none", color: plain };
   if (by.kind === "meta") {
@@ -65,7 +83,7 @@ export function derive(me: LinkedSession): void {
   for (const sp of seen) {
     for (let i = 0; i < sp.data.n; i++) present[sp.data.rows[i] as number] = 1;
     me.renderer.setFlags(sp.key, gatherFlags(mask, words, sp.data.rows, FLAG_HIDDEN, FLAG_SELECTED));
-    me.renderer.setOrder(sp.key, me.genes.order(sp.data));
+    me.renderer.setOrder(sp.key, me.genePanels.on.value ? null : me.genes.order(sp.data));
   }
   const inView = new Uint8Array(n);
   for (let i = 0; i < n; i++) inView[i] = shown[i] === 1 && present[i] === 1 ? 1 : 0;
@@ -82,7 +100,46 @@ export function derive(me: LinkedSession): void {
   if (effective !== me.effective.peek()) me.effective.value = effective;
   me.selected.value = effective === null ? 0 : countSelected(effective);
   summarise(me, effective);
+  me.readClonotypes(effective);
+  nicheOf(me, s.selection !== null);
   describeColour(me, s, inView, seen[0]);
+}
+
+/** The neighbourhood of the nucleus that was clicked: how many nuclei lie within the radius, and what they are (LNK-061). */
+function nicheOf(me: LinkedSession, selectionMade: boolean): void {
+  const t = me.trekker;
+  const sp = [...me.loaded.values()].find((x) => x.ref.kind === "trekker");
+  const row = t.pick.value;
+  const mask = sp === undefined ? null : t.neighbourhood(sp, selectionMade);
+  const at = sp === undefined || row === null ? -1 : t.pointOf(sp, row);
+  if (sp === undefined || row === null || mask === null || at < 0) {
+    if (t.niche.peek() !== null) t.niche.value = null;
+    return;
+  }
+  const name = me.compositionColumn ?? me.categoryColumn();
+  const g = name === null ? undefined : me.groupData.get(name);
+  if (name !== null && g === undefined) {
+    void loadGroup(me.dataset, me.manifest, name, me.state.value.palette[name]).then(
+      (loaded) => {
+        if (me.disposed || me.dataset.closed) return;
+        me.groupData.set(name, loaded);
+        me.push();
+      },
+      () => undefined,
+    );
+  }
+  const counts = new Map<number, number>();
+  let neighbours = 0;
+  for (let i = 0; i < sp.data.n; i++) {
+    if (mask[i] !== 1 || i === at) continue;
+    neighbours++;
+    if (g !== undefined) {
+      const level = g.column.codes[sp.data.rows[i] as number] as number;
+      counts.set(level, (counts.get(level) ?? 0) + 1);
+    }
+  }
+  const levels = [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([level, count]) => ({ label: g?.levels[level] ?? String(level), color: g?.colors[level] ?? "", count }));
+  t.niche.value = { row, radius: t.radius.value, neighbours, column: g === undefined ? null : name, levels };
 }
 
 function summarise(me: LinkedSession, effective: Selection | null): void {
@@ -121,7 +178,7 @@ function describeColour(me: LinkedSession, s: ViewState, inView: Uint8Array, fir
   if (by !== undefined && by.kind === "meta" && me.isNumeric(by.column)) {
     const r = me.colour.numberRange(by.column);
     if (r !== undefined) bar = { label: by.column, min: r.lo, max: r.hi, clipped: r.clipped };
-  } else if (by !== undefined && by.kind === "gene" && first !== undefined) {
+  } else if (by !== undefined && by.kind === "gene" && first !== undefined && !me.genePanels.on.value) {
     const r = me.colour.geneRange(first.data.exprId, by.gene);
     if (r !== undefined) bar = { label: by.gene, min: r.lo, max: r.hi, clipped: r.clipped };
   }
@@ -143,11 +200,11 @@ function highlightLayer(me: LinkedSession, sp: LinkedSpace, id: string): PanelSp
 }
 
 /** The cell the pointer is on in a panel is marked in the others: its row if this panel has a point for it. */
-export function highlightIn(me: LinkedSession, ref: SpaceRef): number[] {
+export function highlightIn(me: LinkedSession, ref: PanelRef): number[] {
   const sp = me.spaceOf(ref);
   const row = me.hovered.value;
   // the panel the pointer is in marks nothing of its own: the pointer is on the cell
-  if (sp === undefined || row < 0 || !me.crossHighlight.value || (me.panelUnderPointer !== null && sameSpace(me.panelUnderPointer, ref))) return [];
+  if (sp === undefined || row < 0 || !me.crossHighlight.value || (me.panelUnderPointer !== null && samePanel(me.panelUnderPointer, ref))) return [];
   return me.pointIndex(sp, row) < 0 ? [] : [row];
 }
 
@@ -172,22 +229,26 @@ export function draw(me: LinkedSession): void {
       space: sp.key,
       rect,
       camera: cam,
-      coloring: coloringOf(me, sp, s),
+      coloring: coloringOf(me, sp, s, ref.gene),
       size: sp.identity ? Math.max(1, size) : Math.max(MIN_POINT, sp.data.pointSize * scale * s.appearance.pointSize),
       opacity: s.appearance.opacity,
       share: s.appearance.pct / 100,
       dimUnselected: s.selection !== null,
     };
-    if (!sp.identity && cam.kind === "2d" && !b.thumb) {
+    if (sp.ref.kind === "section" && cam.kind === "2d" && !b.thumb) {
       const first = sp.data.images[0];
       const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
       const across = first === undefined ? 0 : first.levels[0].width * Math.hypot(first.affine[0], first.affine[1]) * scale * dpr;
       const layer = me.images.layer(sp.data, across);
       if (layer !== undefined) spec.image = layer;
     }
-    if (cam.kind === "2d" && !b.thumb && (from === null || !sameSpace(from, ref))) {
+    if (cam.kind === "2d" && !b.thumb && (from === null || !samePanel(from, ref))) {
       const over = highlightLayer(me, sp, id);
       if (over !== undefined) spec.overlay = over;
+    }
+    // the nuclei with positioning evidence are marked, unless the cell the pointer is on in another panel is (one layer of points a panel)
+    if (spec.overlay === undefined && sp.ref.kind === "trekker" && cam.kind === "2d" && !b.thumb && me.trekker.evidence.value && me.trekker.hasEvidence()) {
+      spec.overlay = { points: { xy: me.trekker.evidenceXy(sp), color: EVIDENCE_COLOR, size: Math.max(3, spec.size * 0.5), opacity: 0.9 } };
     }
     me.renderer.setPanel(id, spec);
     me.renderer.invalidate(id);
