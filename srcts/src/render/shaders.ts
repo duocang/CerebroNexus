@@ -97,13 +97,21 @@ const FRAGMENT = `#version 300 es
 precision highp float;
 in vec4 vColor;
 uniform float uOpacity;
+// the colour of a ring round each point (alpha 0: none) and its width as a share of the radius
+uniform vec4 uRim;
+uniform float uRimFrac;
 out vec4 outColor;
 
 void main() {
   float r = length(gl_PointCoord - vec2(0.5)) * 2.0;
   if (r > 1.0) discard;
   float a = vColor.a * uOpacity * (1.0 - smoothstep(0.85, 1.0, r));
-  outColor = vec4(vColor.rgb * a, a);
+  vec3 rgb = vColor.rgb;
+  if (uRim.a > 0.0) {
+    float t = smoothstep(1.0 - uRimFrac - 0.1, 1.0 - uRimFrac, r);
+    rgb = mix(rgb, uRim.rgb, t * uRim.a);
+  }
+  outColor = vec4(rgb * a, a);
 }
 `;
 
@@ -176,3 +184,48 @@ void main() {
 
 export const overlayVertex = (): string => OVERLAY_VERTEX;
 export const overlayFragment = (): string => OVERLAY_FRAGMENT;
+
+// Lines wider than a GL line can be: one instance for each segment, four vertices a strip, drawn as a quad. The ends of
+// the segment are looked up by their numbers in a texture of the line's vertices (two floats to a texel, uTexW to a
+// row), and the quad is widened in device pixels, so the width is the same on any screen.
+const THICK_VERTEX = `#version 300 es
+precision highp float;
+precision highp int;
+in uvec2 aSeg;
+uniform highp sampler2D uXY;
+uniform int uTexW;
+uniform mat3 uView;
+uniform vec2 uViewport;
+uniform float uWidth;
+vec2 vertexAt(uint i) {
+  int k = int(i);
+  return texelFetch(uXY, ivec2(k % uTexW, k / uTexW), 0).rg;
+}
+void main() {
+  vec2 a = (uView * vec3(vertexAt(aSeg.x), 1.0)).xy;
+  vec2 b = (uView * vec3(vertexAt(aSeg.y), 1.0)).xy;
+  // in device pixels, y up
+  vec2 d = (b - a) * uViewport * 0.5;
+  float len = length(d);
+  vec2 dir = len > 0.0 ? d / len : vec2(1.0, 0.0);
+  vec2 nrm = vec2(-dir.y, dir.x);
+  bool far = gl_VertexID >= 2;
+  float side = (gl_VertexID & 1) == 0 ? -1.0 : 1.0;
+  // the ends are squared off past the vertices by half the width, so that the corners of an outline have no gap
+  float cap = uWidth > 2.5 ? 0.5 * uWidth : 0.0;
+  vec2 off = nrm * side * 0.5 * uWidth + dir * (far ? cap : -cap);
+  gl_Position = vec4((far ? b : a) + off * 2.0 / uViewport, 0.0, 1.0);
+}
+`;
+
+const THICK_FRAGMENT = `#version 300 es
+precision highp float;
+uniform vec4 uColor;
+out vec4 outColor;
+void main() {
+  outColor = vec4(uColor.rgb * uColor.a, uColor.a);
+}
+`;
+
+export const thickVertex = (): string => THICK_VERTEX;
+export const thickFragment = (): string => THICK_FRAGMENT;

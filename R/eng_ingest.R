@@ -4,6 +4,11 @@
 # goes in. What to keep, rename and recolour is decided when the recipe is
 # assembled. The expression matrix is the `expression` step's.
 #
+# The one exception is a text column that cannot be used for anything but
+# being read: a copy of the cell names, or a different long string for nearly
+# every cell (the outline of each cell as a string of coordinates). It is
+# left out and said so (`eng_ingest_skip_reason()`).
+#
 # The fragment is built with the same writer calls as any data set, so the
 # writer's rules (levels, codes, missing values, types) are the only ones.
 
@@ -64,7 +69,7 @@ eng_ingest_once <- function(
     hooks$progress(n - 1L, 5L, phase)
     expr
   }
-  stage(1L, "metadata", eng_ingest_meta(w, src, note))
+  stage(1L, "metadata", eng_ingest_meta(w, src, cells, note))
   sections <- stage(
     2L,
     "spatial",
@@ -99,9 +104,50 @@ eng_ingest_part <- function(part, skip, expr) {
   )
 }
 
-# Every metadata column, in the source's order. The source's default colours
-# of a grouping column go with it.
-eng_ingest_meta <- function(w, src, note) {
+# Why a text column is not worth writing, or `NULL` when it is. Two kinds are
+# not: one that repeats the cell names (a factor of them has one level per
+# cell), and a text column of at least `max_bytes` in memory whose distinct
+# values are more than `max_unique` and more than a tenth of the cells: a
+# different long string for each cell cannot group anything, and writing it
+# costs a sort of its values, the file and the time to read it back. Fewer
+# than `min_cells` cells never leave a column out. `uniq` is the distinct
+# values of a character column when they are known already.
+eng_ingest_skip_reason <- function(
+  values,
+  cells,
+  min_cells = 1000L,
+  max_bytes = 16 * 1024^2,
+  max_unique = 2000L,
+  uniq = NULL
+) {
+  n_cells <- length(cells)
+  if (n_cells < min_cells || !(is.character(values) || is.factor(values))) {
+    return(NULL)
+  }
+  if (
+    length(values) == n_cells &&
+      (!is.factor(values) || nlevels(values) == n_cells) &&
+      identical(as.character(values), unname(as.character(cells)))
+  ) {
+    return("duplicate cell_barcode")
+  }
+  if (as.numeric(utils::object.size(values)) >= max_bytes) {
+    n_uniq <- if (is.factor(values)) {
+      nlevels(values)
+    } else {
+      length(uniq %||% unique(values))
+    }
+    if (n_uniq > max(as.integer(max_unique), as.integer(n_cells * 0.1))) {
+      return("oversized high-cardinality string column")
+    }
+  }
+  NULL
+}
+
+# Every metadata column, in the source's order, except the text columns
+# `eng_ingest_skip_reason()` names. The source's default colours of a grouping
+# column go with it.
+eng_ingest_meta <- function(w, src, cells, note) {
   meta <- src$meta()
   colors <- src$group_colors()
   for (name in names(meta)) {
@@ -117,6 +163,11 @@ eng_ingest_meta <- function(w, src, note) {
         name,
         class(values)[[1L]]
       ))
+      next
+    }
+    reason <- eng_ingest_skip_reason(values, cells)
+    if (!is.null(reason)) {
+      note(sprintf("metadata column %s left out: %s", name, reason))
       next
     }
     if (is.null(colors[[name]])) {

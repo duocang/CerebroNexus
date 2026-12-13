@@ -253,13 +253,48 @@ eng_nonempty <- function(x) {
   if (is.null(x) || (is.list(x) && !length(x))) NULL else x
 }
 
+# One object read from a file is kept while a build runs in this process, so
+# that the steps that each open the source (the checks before them, `ingest`,
+# `expression`) read the file once and not once each. It is the last file
+# read, found again by its path, size and modification time, and it is dropped
+# when the build no longer needs it (`eng_read_cache_end()`).
+eng_read_cache <- new.env(parent = emptyenv())
+eng_read_cache$on <- FALSE
+
+eng_read_cache_begin <- function() {
+  eng_read_cache$on <- TRUE
+  invisible(NULL)
+}
+
+eng_read_cache_end <- function() {
+  eng_read_cache$on <- FALSE
+  eng_read_cache$key <- NULL
+  eng_read_cache$object <- NULL
+  invisible(NULL)
+}
+
 eng_read_object <- function(path, container) {
-  switch(
+  info <- file.info(path)
+  key <- paste(
+    normalizePath(path, winslash = "/"),
+    container,
+    info$size,
+    format(info$mtime, "%Y-%m-%d %H:%M:%OS6")
+  )
+  if (eng_read_cache$on && identical(eng_read_cache$key, key)) {
+    return(eng_read_cache$object)
+  }
+  object <- switch(
     container,
     rds = readRDS(path),
     qs2 = qs2::qs_read(path),
     eng_abort("not an R object file", class = "eng_bad_source")
   )
+  if (eng_read_cache$on) {
+    eng_read_cache$key <- key
+    eng_read_cache$object <- object
+  }
+  object
 }
 
 # Whether a recipe format can be what a container holds.
