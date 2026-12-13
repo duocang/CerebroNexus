@@ -476,7 +476,8 @@ test_that("a tree is a directory with an index, and the index must agree with it
     res$hash,
     paste0("md5:", unname(tools::md5sum(file.path(path, index))))
   )
-  expect_true(validateCerebro(path, "full")$ok)
+  # (the files are not real pictures, so only the manifest level is asked)
+  expect_true(validateCerebro(path)$ok)
 
   # a file of the tree is gone
   p <- td_dataset("tiff-folder")
@@ -613,23 +614,47 @@ test_that("describing a tree measures its files, sorted, and refuses what cannot
 # A copy of the test data set whose first section has a real tiled picture: the
 # TIFF file written by write_test_tiff(), described and indexed the way the
 # writer does it.
-td_real_dataset <- function(index = TRUE, envir = parent.frame()) {
-  path <- td_dataset("ome-tiff", envir = envir)
-  file <- file.path(path, "spatial/000/img/001/src/a.ome.tif")
-  write_test_tiff(
-    file,
-    tiff_test_planes(64L, 48L, 2L),
-    levels = 2L,
-    names = c("DAPI", "CD3"),
-    colors = c("65535", "16711935"),
-    compression = "deflate"
-  )
+td_real_dataset <- function(
+  index = TRUE,
+  format = "ome-tiff",
+  envir = parent.frame()
+) {
+  path <- td_dataset(format, envir = envir)
+  src <- file.path(path, "spatial/000/img/001/src")
+  if (format == "ome-tiff") {
+    file <- file.path(src, "a.ome.tif")
+    write_test_tiff(
+      file,
+      tiff_test_planes(64L, 48L, 2L),
+      levels = 2L,
+      names = c("DAPI", "CD3"),
+      colors = c("65535", "16711935"),
+      compression = "deflate"
+    )
+    res <- cnx_describe_file(path, "spatial/000/img/001/src/a.ome.tif", "tiff")
+  } else {
+    unlink(list.files(src, full.names = TRUE))
+    planes <- tiff_test_planes(64L, 48L, 2L)
+    for (i in 1:2) {
+      write_test_tiff(
+        file.path(src, sprintf("c%d.ome.tif", i)),
+        planes[i],
+        levels = 2L,
+        names = c("DAPI", "CD3")[[i]],
+        compression = "deflate"
+      )
+    }
+    res <- cnx_describe_tree(path, "spatial/000/img/001/src")
+    file <- src
+  }
   image <- img_tiff_open(file)
   withr::defer(image$close(), envir = envir)
-  res <- cnx_describe_file(path, "spatial/000/img/001/src/a.ome.tif", "tiff")
   entry <- NULL
   if (index) {
-    parts <- img_tiff_index_parts(image)
+    members <- if (format != "ome-tiff") {
+      cnx_read_tree_index(path, res)$path
+    }
+    parts <- img_tiff_index_parts(image, file_order = members)
     entry <- cnx_write_packed(
       path,
       "spatial/000/img/001/tiles.bin",
@@ -743,4 +768,40 @@ test_that("a TIFF picture that is not a TIFF is an image problem at the full lev
   v <- validateCerebro(path, level = "full")
   expect_true(has_problem(v, "spatial/000/img/001/src/a.ome.tif", "image"))
   expect_match(messages(v, "image"), "not a TIFF")
+})
+
+test_that("a folder of TIFF files passes the full level with an index that numbers its files", {
+  for (format in c("tiff-folder", "ome-tiff-multifile")) {
+    path <- td_real_dataset(format = format)
+    v <- validateCerebro(path, level = "full")
+    expect_true(
+      v$ok,
+      info = paste(format, paste(v$problems$message, collapse = "; "))
+    )
+    dirs <- matrix(
+      cnx_read_packed(
+        file.path(path, "spatial/000/img/001/tiles.bin"),
+        td_image(td_manifest(path))$index$parts
+      )$dirs,
+      nrow = 5L
+    )
+    expect_identical(as.numeric(unique(dirs[1L, ])), c(0, 1))
+  }
+})
+
+test_that("a file of a TIFF folder that differs from the others is an image problem", {
+  path <- td_real_dataset(index = FALSE, format = "tiff-folder")
+  src <- file.path(path, "spatial/000/img/001/src")
+  write_test_tiff(
+    file.path(src, "c2.ome.tif"),
+    tiff_test_planes(32L, 24L, 1L),
+    names = "B"
+  )
+  td_with_image(path, function(img) {
+    img$source$res <- cnx_describe_tree(path, "spatial/000/img/001/src")
+    img
+  })
+  v <- validateCerebro(path, level = "full")
+  expect_true(has_problem(v, "spatial/000/img/001/src", "image"))
+  expect_match(messages(v, "image"), "`c2.ome.tif` has 32 x 24 pixels")
 })

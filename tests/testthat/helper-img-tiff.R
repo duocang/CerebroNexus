@@ -606,3 +606,68 @@ tiff_test_set_compression <- function(path, value) {
 }
 
 viv_fixture <- function(...) test_path("fixtures", "viv", ...)
+
+## The master file of a multi-file OME-TIFF: two channels, the second in
+## `second_file` (UUID-linked, as bfconvert and the OME writers do it).
+tiff_test_master_xml <- function(second_file = "part.ome.tif") {
+  paste0(
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06" ',
+    'UUID="urn:uuid:aaaa">',
+    '<Image ID="Image:0" Name="set"><Pixels ID="Pixels:0" ',
+    'DimensionOrder="XYCZT" Type="uint16" SizeX="40" SizeY="30" SizeC="2" ',
+    'SizeZ="1" SizeT="1" PhysicalSizeX="0.5" PhysicalSizeY="0.5">',
+    '<Channel ID="Channel:0:0" Name="DAPI" SamplesPerPixel="1"/>',
+    '<Channel ID="Channel:0:1" Name="CD3" SamplesPerPixel="1"/>',
+    '<TiffData IFD="0" FirstC="0" FirstZ="0" FirstT="0" PlaneCount="1">',
+    '<UUID FileName="master.ome.tif">urn:uuid:aaaa</UUID></TiffData>',
+    '<TiffData IFD="0" FirstC="1" FirstZ="0" FirstT="0" PlaneCount="1">',
+    '<UUID FileName="',
+    second_file,
+    '">urn:uuid:bbbb</UUID></TiffData>',
+    "</Pixels></Image></OME>"
+  )
+}
+
+## The description of a "binary only" part whose master is `master_file`.
+tiff_test_binary_only_xml <- function(master_file = "master.ome.tif") {
+  paste0(
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06" ',
+    'UUID="urn:uuid:bbbb"><BinaryOnly MetadataFile="',
+    master_file,
+    '" UUID="urn:uuid:aaaa"/></OME>'
+  )
+}
+
+# The stored bytes of one tile found through the index of an opened picture.
+tile_bytes <- function(
+  image,
+  channel,
+  level = 1L,
+  tx = 0,
+  ty = 0,
+  z = 0,
+  t = 0
+) {
+  parts <- img_tiff_index_parts(image)
+  n_levels <- length(image$levels)
+  n_channels <- length(image$channel_file)
+  d <- (level - 1L) +
+    n_levels * ((channel - 1L) + n_channels * (z + image$size_z * t))
+  img_tiff_read_tile(image$files, parts, d, image$levels[[level]], tx, ty)
+}
+
+tile_values <- function(image, channel, level, tx, ty, z = 0, t = 0) {
+  tiff_test_decode_tile(
+    tile_bytes(image, channel, level, tx, ty, z, t),
+    image,
+    image$levels[[level]]$compression
+  )
+}
+
+open_tiff <- function(path) {
+  image <- img_tiff_open(path)
+  withr::defer(image$close(), envir = parent.frame())
+  image
+}

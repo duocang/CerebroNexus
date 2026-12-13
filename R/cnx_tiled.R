@@ -210,7 +210,7 @@ cnx_tile_index_problems <- function(index, img) {
 cnx_tiled_file_image <- function(dir, img) {
   src <- img[["source"]]
   res <- src[["res"]]
-  if (is.null(res) || !(src[["format"]] %in% c("ome-tiff", "tiff", "qptiff"))) {
+  if (is.null(res) || !(src[["format"]] %in% CNX_TILED_TIFF_FORMATS)) {
     return(NULL)
   }
   f <- file.path(dir, res[["path"]])
@@ -284,8 +284,14 @@ cnx_full_tiled <- function(dir, img, acc, read) {
   if (is.null(stored)) {
     return(invisible(NULL))
   }
+  # The files of a tree are numbered as the tree index lists them.
+  members <- NULL
+  if (identical(img[["source"]][["res"]][["dtype"]], "tree")) {
+    listed <- cnx_read_tree_index(dir, img[["source"]][["res"]])
+    members <- if (is.data.frame(listed)) listed[["path"]]
+  }
   made <- tryCatch(
-    img_tiff_index_parts(file),
+    img_tiff_index_parts(file, file_order = members),
     error = function(e) NULL
   )
   if (is.null(made)) {

@@ -1,38 +1,6 @@
 # The TIFF readers (R/img_tiff_*.R): structure only, tiles as the stored bytes
 # found through the tile position index. Fixtures from helper-img-tiff.R.
 
-# The stored bytes of one tile found through the index of an opened picture.
-tile_bytes <- function(
-  image,
-  channel,
-  level = 1L,
-  tx = 0,
-  ty = 0,
-  z = 0,
-  t = 0
-) {
-  parts <- img_tiff_index_parts(image)
-  n_levels <- length(image$levels)
-  n_channels <- length(image$channel_file)
-  d <- (level - 1L) +
-    n_levels * ((channel - 1L) + n_channels * (z + image$size_z * t))
-  img_tiff_read_tile(image$files, parts, d, image$levels[[level]], tx, ty)
-}
-
-tile_values <- function(image, channel, level, tx, ty, z = 0, t = 0) {
-  tiff_test_decode_tile(
-    tile_bytes(image, channel, level, tx, ty, z, t),
-    image,
-    image$levels[[level]]$compression
-  )
-}
-
-open_tiff <- function(path) {
-  image <- img_tiff_open(path)
-  withr::defer(image$close(), envir = parent.frame())
-  image
-}
-
 test_that("a SubIFD pyramid is described without reading pixels", {
   path <- withr::local_tempfile(fileext = ".ome.tiff")
   planes <- tiff_test_planes(40L, 30L, 3L)
