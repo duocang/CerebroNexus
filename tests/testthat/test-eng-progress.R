@@ -147,6 +147,11 @@ prog_steps <- function() {
       ctx$check()
       Sys.sleep(0.05)
     }
+    # only a step that ran to its end leaves this
+    file.create(file.path(
+      log,
+      sprintf("%.6f_%s_end_%s", as.numeric(Sys.time()), ctx$name, Sys.getpid())
+    ))
   }
   environment(long) <- baseenv()
   quick <- function(ctx) {
@@ -191,6 +196,11 @@ prog_recipe <- function(...) {
   recipe
 }
 
+# What the long step wrote at its end: nothing, when it was stopped before.
+prog_ended <- function(log) {
+  list.files(log, pattern = "_long_end_")
+}
+
 prog_wait_for <- function(jobs, test, timeout = 60) {
   until <- Sys.time() + timeout
   repeat {
@@ -218,11 +228,12 @@ test_that("a running step shows how far it is, and cancelling it frees the worke
   expect_gt(status$done, first)
   # cancel it; a quick step behind it then runs at once
   eng_jobs_cancel(jobs, status$key)
-  begin <- Sys.time()
   eng_jobs_want(jobs, "y", plan, "d01/quick")
   status <- eng_jobs_wait(jobs, "y", timeout = 60)
   expect_identical(status$state, "done")
-  expect_lt(as.numeric(difftime(Sys.time(), begin, units = "secs")), 5)
+  # one worker: the quick step could only start because the long one stopped,
+  # which would otherwise have run for 10 s more; it left no end mark
+  expect_identical(prog_ended(log), character())
   eng_jobs_poll(jobs)
   expect_identical(
     list.files(file.path(cache, "res")),
@@ -246,11 +257,11 @@ test_that("a step that nobody wants any more is stopped, and the new one runs", 
     old$nodes[["d01/long"]]$key,
     new$nodes[["d01/long"]]$key
   ))
-  begin <- Sys.time()
   eng_jobs_want(jobs, "recipe", new, "d01/quick")
   status <- eng_jobs_wait(jobs, "recipe", timeout = 60)
   expect_identical(status$state, "done")
-  expect_lt(as.numeric(difftime(Sys.time(), begin, units = "secs")), 5)
+  # one worker: the old step was stopped, not waited for
+  expect_identical(prog_ended(log), character())
   expect_false(eng_result_exists(cache, old$nodes[["d01/long"]]$key))
   expect_identical(nrow(eng_jobs_poll(jobs)), 1L)
 })
