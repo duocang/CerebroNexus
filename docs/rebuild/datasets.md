@@ -53,7 +53,7 @@ h5ad 只读 HDF5 元数据（不读矩阵），每个不到 1 秒；Seurat/SPE �
 |---|---|---|
 | 免疫组库（TCR/BCR）、轨迹 | `tcell`（TCR + CD8 拟时序）；`ren`（TCR + BCR，数据极大，只做体积压力） | 源对象可用 |
 | Trekker | `inst/builder/fixtures/trekker_spatial/trekker_4_tissues.qs2`（4 个 tissue，带 H&E） | 源对象可用（小夹具）；上线前要复制进 `tests/` |
-| HLA 与 motif 网络 | 10x 5′ VDJ + Dextramer 公开数据（`data-raw/bundled/hla_tcr_dextramer.R` 下载约 1.6 GB 到 `data-raw/vdj_10x_dextramer/`，再构建） | **本机没有源对象，未取得**。X-04 前要下载并生成；在此之前 HLA 页的数值参考（S-09）无法抓取 |
+| HLA 与 motif 网络 | 10x 5′ VDJ + Dextramer 公开数据（`data-raw/bundled/hla_tcr_dextramer.R` 下载约 1.6 GB 到 `data-raw/vdj_10x_dextramer/`，再构建） | 已有（FP-09）：`hla-dextramer`（旧演示 `.crb` 的值重建，2,000 细胞）；原始 10x 数据（约 1.6 GB）仍没有下载 |
 | 外部 marker、附加表和图片 | `inst/builder/fixtures/complete_viewer/` | 源对象可用（小夹具） |
 
 ## 导出的 CNX 数据集（X-08）
@@ -96,10 +96,10 @@ Rscript tools/reexport_all.R <工作副本> <large-examples 目录> <输出目�
 |---|---|---|
 | Seurat / SCE / SpatialExperiment / h5ad / SpatialData 五种输入 | 是 | Seurat：prostate、xenium-prime、cosmx；SPE：breast；h5ad：dlpfc、ms、eae、allen、tcell、1m、ren；SpatialData：mouse_brain；SCE：pbmc_SCE |
 | 单 section 与多 section 空间 | 是 | xenium-prime；eae、allen |
-| 免疫组库 | 是 | tcell、ren |
+| 免疫组库 | 是 | tcell、ren（旧 `.crb` 的参考）；`pbmc-tcr-bcr`、`hla-dextramer`、`complete-viewer`（从源重建，对上旧实现的数字） |
 | 轨迹 | 部分 | tcell 的源有 CD8 拟时序文件，但现有的 `.crb` 不含轨迹；数值参考（S-08/S-09）的轨迹由 `tests/testthat/fixtures/anndata/small_trajectory.h5ad`（120 个细胞，两条轨迹）经旧转换器生成的 `.crb` 覆盖（数据集名 `fixture-trajectory`）。大数据上的轨迹参考要等 E 组从 tcell 源重新构建后才有 |
-| Trekker | 是（夹具） | 小夹具 |
-| HLA | **否（未取得源对象）** | 见上 |
+| Trekker | 是 | `trekker-demo`、`trekker-4-tissues`、`complete-viewer`（见“专科内容的验收数据”） |
+| HLA | 是（`hla-dextramer`、`complete-viewer`） | 见“专科内容的验收数据”；10x 公开数据的原始文件仍没有下载，`hla-dextramer` 用旧 `.crb` 的值重建 |
 | 显微图外置 / 内嵌 | 是 | eae、ms（外置）；xenium-prime（单图）；Visium 四套（H&E） |
 
 ## 已知差异（沿用 `large-examples\README.md`）
@@ -160,9 +160,102 @@ bash $CNX_REF_SRC/tools/reference/run_batch.sh stats   visium-prostate:visium-pr
 
 ### 没有覆盖的和要注意的
 
-- **HLA / motif 网络**：没有源对象（要下载约 1.6 GB），没有 HLA 页的参考。X-04 前取得后再补。
+- **HLA / motif 网络**：S-09 的统计页参考里没有 HLA 页；FP-09 补了 `tests/reference/content/hla-dextramer.json`（分型、携带者、motif 网络）。
 - **轨迹**：现有的样本 `.crb` 都不含轨迹，所以轨迹参考只有 `fixture-trajectory`（`small_trajectory.h5ad`，120 个细胞，`paga` 和 `scvelo` 两个方法各 3 条）。大数据的轨迹参考要等 E 组从 tcell 源（`cd8_pseudotime.txt.gz`）重新构建出轨迹后才能抓。
 - **来源是现成的 `.crb`，不是源对象**：参考值描述的是旧实现导出的结果。新实现从源对象重新导出，两边的差异里包含旧导出已经丢掉的东西（`xenium-prime`、`cosmx` 的细胞数差见上面“已知差异”）。
 - **数据集的页不存在就写 `available: false`**（例如没有免疫组库、没有轨迹）；页面出错时脚本以非零状态退出，不会把 `{"error": ...}` 当参考留下。
 - **scRepertoire 版本**：参考用 2.10.0 生成；`baseline.md` 里写的是 2.9.3，两个版本的 `clonalDiversity` 抽样结果可能不同，换版本后要重新生成并比较。
 - `fixture-trajectory` 的 `.crb` 要在 WSL 本地文件系统生成（旧转换器要对暂存目录 chmod，`/mnt/c` 上不行）：`Rscript tools/reference/make_trajectory_fixture.R <检出> <WSL 本地目录>`，再把 `.crb` 拷到 `catch\reference\fixtures\trajectory\`。
+
+## 专科内容的验收数据
+
+FP-09（2026-12-13）。免疫组库、HLA、Trekker、附加材料（表和图）、带显微图片的空间页，原来只有夹具单元测试，理由是"没有真实数据"。这个理由不再成立：旧仓库里有手工做的数据，下面先说清它们是什么、怎么做的，再说这次做出来的七套验收数据。
+
+### 旧仓库里有什么（冻结基线 `cc06cf5e8`）
+
+| 内容 | 位置 | 怎么做的 | 能还原成官方对象吗 |
+|---|---|---|---|
+| PBMC 1,000 细胞，3 个免疫样本（307/301/320 行 = 928 行）、附加表 `cluster_cell_counts`、轨迹 `monocle2/B_cell_maturation`、marker 方法 `cerebro_seurat` | `inst/extdata/examples/example.crb` | 旧导出 | 表达、投影、元数据、免疫表能；轨迹和 marker 表只在 `.crb` 里 |
+| PBMC TCR/BCR Seurat（1,000 细胞，免疫列 `CTgene/CTnt/CTaa/CTstrict` 在元数据里） | `inst/builder/fixtures/pbmc_tcr_bcr/pbmc_tcr_bcr.rds` | Builder 夹具；与 `example.crb` 是同一批细胞、同样的 928 行（逐行核对过） | 本身就是官方 Seurat |
+| HLA + 抗原选择的 TCR（2,000 细胞、100 基因，4 个样本 492/510/473/525 行，14 行 HLA-A/B 分型，`genotyped`，声明了 `receptor_key=v_gene+cdr3`、`tcr_selection=antigen-selected`、`lineage_column=cell_type`） | `inst/extdata/examples/demo_hla_tcr_dextramer.crb`；做法在 `data-raw/bundled/hla_tcr_dextramer.R`（要下载约 1.6 GB 的 10x 5′ VDJ + Dextramer 公开数据，本机没有） | 从 10x 公开数据抽样 | 只在 `.crb` 里；重建官方对象要靠 `.crb` 的值（见下） |
+| HLA 的另外两条数据线 | `data-raw/bundled/hla_tcr_bulk.R`（Zenodo 1248193，349 MB，不随包发布）、`hla_tcr_synthetic.R`（完全合成，30 个供体、5,010 细胞，不随包发布） | 脚本 | 两者都没有生成过的文件；合成的那条随时可以生成（未做） |
+| Trekker 1,000 个核（3 个字段、50 张证据图、3 个质控示例、质控 23 个数值、moran 12 个值） | `inst/extdata/examples/demo_trekker.crb`；`data-raw/bundled/trekker.R` | 合成 | 只在 `.crb` 里；旧 `@misc$trekker` 形式 |
+| 四个组织的 Trekker 风格 Seurat（SlideSeq 图像，5,020 细胞）+ 4 张 H&E | `inst/builder/fixtures/trekker_spatial/trekker_4_tissues.qs2`、`tissue_01..04_he.jpg`；`data-raw/fixtures/builder_spatial.R` | 合成 | 本身就是官方 Seurat（qs2） |
+| 附加表和图、外部 marker、免疫、HLA、Trekker、6 个 FOV 的合成大全 Seurat（180 细胞） | `inst/builder/fixtures/complete_viewer/`（`complete_viewer_data.rds`、3 个 marker 文件、2 个附加文件、7 张 section 图）；`data-raw/fixtures/builder_core.R` | 合成；内容放在 `@misc`（`immune_repertoire`、`hla_typing`、`trekker`、`extra_material`、……） | 本身就是官方 Seurat |
+| 真实 10x Visium 乳腺裁剪（405 spots）+ H&E | `inst/builder/fixtures/spatial_alignment/`；`data-raw/fixtures/builder_visium.R` | 从 10x 公开数据裁剪 | 本身就是官方 Seurat |
+| 真实 10x Xenium 小鼠脑子集（2,000 细胞）+ DAPI 图 | `inst/builder/fixtures/xenium_mouse_brain/`；`data-raw/fixtures/builder_real.R` | 从 10x 公开数据抽样 | 本身就是官方 Seurat |
+| 其余演示 `.crb` | `demo_spatial.crb`（Xenium 500）、`demo_spatial_visium.crb`（+ `demo_spatial_visium_he.png`）、`demo_spatial_slideseq.crb`、`demo_spatial_merfish.crb`（内嵌 9392×5721 DAPI 镶嵌图）、`demo_spatial_xenium.crb`（+ `spatial/xenium/dapi.png`）；`data-raw/bundled/spatial*.R` | 抽样 | 空间图片这一类已被上面的 Visium、Xenium 数据覆盖；这几个未单独做（未做） |
+| 单元测试夹具 | `tests/testthat/fixtures/anndata/*.h5ad`（`small_airr`、`small_trajectory`、`small_spatial`、`small_visium` ……）、`hla-graph-guard-*.rds`、`hla-parser-*.rds`；测试辅助 `helper-immune-repertoire.R`（`make_ir_seurat`）、`helper-builder-content-*-fixtures.R`、`helper-synthetic-spatial.R`、`test-hla-*` 里的 `make_overlap_typing` 等 | 小而合成，只检查"写进去的和夹具一致" | 不作验收数据 |
+| 大数据里的专科内容 | `large-examples\tcell\viewer\h5\cerebro_tcell_zheng.immune.qs2`（187 个样本、168,900 行）；`ren` 的 TCR/BCR tsv（GSE158055）；`cosmx\source\*_SMI_Flat_data.tar.gz`（8 个 1.1–1.8 GB，里面大概有 CellComposite 图片，**未测**）；`xenium-prime\builder\morphology.png` | 来源见各自目录的说明 | `tcell` 的免疫表只在旧 `.crb` 的旁路文件里（Builder 源 `tcr.rds` 的细胞名一个也对不上 h5ad，见 Q-010）；其余见下 |
+
+没有找到的：**任何带 `@misc$hla_typing` 的真实队列数据**（只有 `demo_hla_tcr_dextramer.crb` 里的 14 行）；**真实 Trekker 数据**（只有合成的）；**`ren` 之外的 TCR/BCR tsv**。搜过的地方：`tests/`、`tools/`、`data-raw/`、`inst/extdata/`、`inst/app.R`、`inst/builder/fixtures/`、测试辅助、`large-examples` 的 `source/` 和 `builder/` 和 `viewer/`、旧 `.crb` 的内容。
+
+### 七套验收数据
+
+每一套都是"官方对象 + 在 Builder 里另外给的文件"，经 `buildCerebro()` 导出，`validateCerebro(path, "full")` 通过，并且和从**旧实现**读出的数字（`tests/reference/content/<名>.json`）对得上。
+
+- 输入：`C:\Users\wangx\Projects\data\large-examples\content-inputs\<名>\`（WSL：`/mnt/c/Users/wangx/Projects/data/large-examples/content-inputs/`），共 7 个目录、0.2–1.9 MB 每个，不进仓库。生成：`tools/reference/content_inputs.R <基线检出> <输入目录> [名 ...]`（只加载旧包，基线只读）。
+- CNX：`C:\Users\wangx\Projects\data\large-examples\cnx-content\<名>.cnx`（和 `cnx\` 里那 11 个分开，没有覆盖它们）。导出和核对：`tools/reference/content_export.R <检出> <输入目录> <输出目录> [名 ...]`；配方里每个数据集的改动在 `tools/reference/content_specs.R`。
+- 数值参考：`tests/reference/content/<名>.json`，由 `tools/reference/capture_content.R <基线检出> <输入目录> <旧 crb 目录> <输出> [名 ...]` 从旧实现读出；检查在 `tests/testthat/helper-content.R`，测试在 `tests/testthat/test-content-data.R`（CNX 不在本机时跳过；`CNX_CONTENT_DATA` 指向 CNX 目录，`CNX_CONTENT_INPUTS` 指向输入目录）。
+
+| 名 | 内容类型 | 输入怎么来的 | 旧实现里数字从哪来 | 核对 |
+|---|---|---|---|---|
+| `complete-viewer` | 附加表（2 张 xlsx 的 3 个表、1 张 csv、`@misc` 里的表和图）、外部 marker（csv/tsv/xlsx）、免疫（TCR 122、BCR 58，6 个样本）、HLA（TRA、TRB 网络）、Trekker（90 点）、轨迹、6 个 FOV section 里的 7 张图（a_1 两张、a_2 两张、b_1 三张） | 基线夹具原样复制：`complete_viewer_data.rds` + 3 个 marker 文件 + 2 个附加文件 + 7 张图 | 旧 `exportFromSeurat()` 导出同一个对象；附加文件用 readxl/read.csv 读 | full=ok，748 条核对，通过 |
+| `pbmc-tcr-bcr` | 免疫（TCR 350、BCR 578，3 个样本）、附加表 `cluster_cell_counts` | `pbmc_tcr_bcr.rds` 原样；`immune.rds`（每个样本一张表）由它元数据里的 `CT*` 列拆出；`cluster_cell_counts.csv` 由 `example.crb` 的表导出 | 核心部分是旧 `exportFromSeurat()`；免疫和附加表是 `example.crb`（同一批 1,000 细胞，928 行逐行一致） | full=ok，279 条核对，通过 |
+| `hla-dextramer` | 免疫（4 个样本，TCR 2,000）、HLA 分型（14 行，HLA-A/B）、HLA 的 TRA/TRB motif 网络 | 用官方构造函数从 `demo_hla_tcr_dextramer.crb` 重建 Seurat（`CreateSeuratObject` + `CreateDimReducObject`）；`immune.rds`、`hla_typing.rds` 来自 `.crb` 的免疫表和分型表 | 旧 `.crb` 本身；网络用旧函数 `hla_choose_initial_samples`、`hla_build_motif_graph_raw` 现算（TRA/TRB，cdr3 与 v_gene+cdr3 各一份） | full=ok，322 条核对，通过 |
+| `trekker-demo` | Trekker（1,000 个核、3 个字段、50 张证据图、3 个质控示例、质控和 moran） | 同上重建 Seurat，`@misc$trekker` 放旧 `.crb` 的 Trekker 槽 | 旧 `.crb` 本身 | full=ok，368 条核对，通过 |
+| `trekker-4-tissues` | 带多张图片的空间 section（`slice1` 上 4 张 H&E）、SlideSeq 图像坐标 | 夹具原样复制：`trekker_4_tissues.qs2` + 4 张 jpg | 旧 `exportFromSeurat()`（该对象只有 `counts` 层） | full=ok，244 条核对，通过 |
+| `visium-breast-crop` | Visium 空间 + H&E 图 | 夹具原样复制（真实 10x 裁剪） | 旧 `exportFromSeurat()` | full=ok，189 条核对，通过 |
+| `xenium-mouse-brain` | Xenium 空间 + DAPI 图 | 夹具原样复制（真实 10x 子集） | 旧 `exportFromSeurat()` | full=ok，235 条核对，通过 |
+
+各套核对的具体内容：免疫是每个样本每列（`barcode`、`CTgene`、`CTnt`、`CTaa`、`CTstrict`）的校验和（行先按这五列排序，行是集合，不看顺序）、每种受体的行数和四种克隆定义下的唯一克隆数；HLA 是分型表的校验和、每个等位基因的携带者、携带者汇总、网络节点/边/连通分量/motif 数；Trekker 是点数、坐标、投影、聚类、类型、字段、置信列、质控、moran、证据图的细胞和质控示例的类；附加表是每个表每列的校验和，附加表图片按名字取，marker 表是每个层级的校验和，图片是宽高。
+
+重新生成（WSL，一次一个进程）：
+
+```bash
+# 1. 输入（只读基线检出）
+Rscript tools/reference/content_inputs.R <基线检出> <输入目录> [名 ...]
+# 2. 数值参考（旧实现；旧 crb 目录放旧导出器写的 .crb，WSL 本地盘）
+Rscript tools/reference/capture_content.R <基线检出> <输入目录> <旧 crb 目录> tests/reference/content [名 ...]
+# 3. 导出 + full 校验 + 核对（新实现）
+Rscript tools/reference/content_export.R <检出> <输入目录> <输出目录> [名 ...]
+```
+
+用时（2026-12-13，WSL，nix，R 4.6.2，同时机器上有别的计时在跑，只是记录不是测量；含导出、`full` 校验和核对）：`complete-viewer` 24–131 s，`pbmc-tcr-bcr` 27–54 s，`hla-dextramer` 21–38 s，`trekker-demo` 3 s，`trekker-4-tissues` 10 s，`visium-breast-crop` 2 s，`xenium-mouse-brain` 3 s。`complete-viewer` 的 24 s 和 131 s 是两次运行，差别没有查。
+
+### 另一个输入：`tcell` 的免疫表
+
+`tools/reference/content_inputs.R <基线检出> <输入目录> tcell-immune` 把旧 `.crb` 旁的 `cerebro_tcell_zheng.immune.qs2`（187 个样本、168,900 行）转成 `content-inputs\tcell-immune\immune.rds`，格式与下面的 `attachments.immune` 相同。这是目前 `tcell` 免疫表唯一的来源。用它重建带免疫的 `tcell` 要重跑 `tcell` 的 h5ad 构建（约 26 分钟，本机现在不能跑）；**这一步没做**，所以现有的 `cnx\tcell.cnx` 仍然没有免疫页。
+
+### 在 Builder 里"另外给文件"的格式
+
+引擎读 Seurat 的 `@misc`（`immune_repertoire`、`hla_typing`、`trekker`、`extra_material`、……）和配方里的 `attachments`。要给文件的内容格式如下（规格 6.6.7，Q-007）：
+
+| 配方位置 | 文件 | 格式 |
+|---|---|---|
+| `attachments.immune` | `.rds` | 命名列表，名字是样本，每个元素一张表，列 `barcode`、`CTgene`、`CTnt`、`CTaa`、`CTstrict`（scRepertoire 的 `combineTCR`/`combineBCR` 之后的列；一个细胞一行）。`tools/reference/content_inputs.R` 的 `make_pbmc_tcr_bcr` 是怎么从元数据列拆出它的示例 |
+| `attachments.hla` | `.rds`/`.csv`/`.tsv`/`.txt` | 长表：`sample`、`donor_id`、`locus`、`copy`、`allele`、`resolution`，另有 `source_type`（`genotyped` 等）；`make_hla_dextramer` 写的 `hla_typing.rds` 是示例（14 行） |
+| `attachments.tables` | `.csv`/`.tsv`/`.txt`/`.xls`/`.xlsx` | 一个文件一张表（xlsx 每个工作表一张） |
+| `analyses.markers`（`mode = "import"`） | 同上 | `sources = [{file, sheet, mapping = "single", level}]` |
+| `spatial.images` | `.png`/`.jpg` | `[{section, label, file, range{mode: pixels\|units\|cell_box}, align{flip_y, ...}}]` |
+| Trekker | 没有文件形式 | 只能放在 Seurat 的 `@misc$trekker`（旧槽结构：`barcodes`、`x`、`y`、`ux`、`uy`、`clusters`、`celltype`、`fields`、`conf`、`moran`、`evidence`、`qc`、`qc_examples`、`meta`），`make_trekker_demo` 是示例 |
+
+### 已知限制和这次发现的差距
+
+做这些数据时发现、没有在本分支里改的（都不是数据问题，是新引擎和旧实现的差别）：
+
+1. **HLA 声明没有进配方。** 旧 `demo_hla_tcr_dextramer.crb` 声明了 `receptor_key = "v_gene+cdr3"`、`tcr_selection = "antigen-selected"`、`lineage_column = "cell_type"`；引擎读不到这些（`R/eng_*.R` 和配方 schema 里没有 `receptor_key`、`tcr_selection`、`observation_unit`、`lineage_column`），所以 `hla-dextramer.cnx` 写的是 `receptor_key = "cdr3"`，没有抗原选择声明和谱系列。核对里网络数字取的是与 CNX 声明一致的那一份（`cdr3`）。FP-05 要处理。
+2. **元数据里的免疫列不读。** BI-I01 的 `metadata` 来源（Seurat 元数据里的 `CTgene/CTnt/CTaa/CTstrict`）`ingest` 不读（只读 `@misc$immune_repertoire` 和 `attachments.immune`），所以 `pbmc_tcr_bcr.rds` 必须另给 `immune.rds`。
+3. **没有"厂商 Seurat → Trekker"的读取。** `trekker_4_tissues.qs2` 是 Trekker 风格的 SlideSeq Seurat，只得到空间页，没有 Trekker 页；Trekker 页只从 `@misc$trekker` 来。
+4. **`spatial.images` 的 `align` 还没有应用**（`assemble.json` 的 `left_out`："the picture is placed without it"）。图片只按 `range` 放。`y` 向上的数据（FOV、非 Visium 的 Seurat）存储时 y 取了负，所以这类数据上的图可能和点上下镜像；从代码推断，**没有在页面里看过**（需要 Chrome，未测）。Visium 数据（`visium-breast-crop`）存储的 y 本来向下、和图同向，按代码推断没有这个问题；`xenium-mouse-brain` 的图是否镜像，同样未测。要和 B-13、SP、FP-01 一起处理。
+5. **附加表里的文本列读 csv 会变成数字。** 旧附加表里 `cluster` 是文本（"0"…"8"），新引擎读 `cluster_cell_counts.csv` 得到数字，值一样；核对按文本比。是否要在读 csv 时保留前导零和标签类的列，没有定。
+6. **现有 `cnx\` 里 11 个数据集没有免疫、轨迹、HLA、Trekker 内容。** `tcell` 的免疫表要先重建（见上）；`tcell` 的轨迹（`cd8_pseudotime.txt.gz`）和 `ren` 的 TCR/BCR（tsv，引擎只收 `.rds`）也没有走过。
+7. **`hla-dextramer` 和 `trekker-demo` 的输入是重建的 Seurat。** 官方原始数据（10x 公开数据，约 1.6 GB）没有下载，这两套只能用旧 `.crb` 里的值，用官方构造函数（`CreateSeuratObject`、`CreateDimReducObject`）重建对象，再经引擎读入。它们是"官方对象"，但不是原始数据直接读出。
+8. **CosMx 的 CellComposite 图片可能在 `cosmx\source\*_SMI_Flat_data.tar.gz` 里，没有解压看过（未测）**；`cosmx` 的 builder 对象不带图片。
+
+### 没有做的（要大数据、Windows 或 Chrome）
+
+- 带免疫的 `tcell` 重建（约 26 分钟，大数据）；`ren`、`allen`、`1m`、`eae`、`cosmx` 的任何构建。
+- 页面级检查（免疫页、HLA 页、Trekker 页、附加材料页、空间图片叠加是否镜像）：需要 Chrome，没有跑。
+- 带图片的大空间数据（CosMx 图片、`eae`/`ms` 的显微图）的 CNX 重建。
+- `hla_tcr_synthetic.R` 的 30 供体合成数据和 `hla_tcr_bulk.R` 的 Zenodo 数据：没有生成，也就没有大样本量的 HLA 参考。
