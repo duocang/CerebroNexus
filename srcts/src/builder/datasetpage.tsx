@@ -20,13 +20,15 @@ export interface DatasetPageProps {
   connected: boolean;
   /** The preview of the data set (`<Preview>`), where there is one. */
   preview?: VNode | null;
+  /** The groups of settings of the data set (what the source brought and what is attached to it). */
+  panels?: VNode | null;
   onRename(id: string, name: string): void;
   onCancel(id: string): void;
   onRetry(id: string): void;
   onAcknowledge(issue: BldIssue): void;
 }
 
-export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected, preview, onRename, onCancel, onRetry, onAcknowledge }: DatasetPageProps): VNode {
+export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected, preview, panels, onRename, onCancel, onRetry, onAcknowledge }: DatasetPageProps): VNode {
   if (dataset === undefined || recipe === undefined) {
     return (
       <main class="bld-page" id="bld-page" tabIndex={-1}>
@@ -75,6 +77,7 @@ export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected
       )}
       <IssueList id="bld-issues-page" title="To look at" issues={issues} onAcknowledge={onAcknowledge} />
       {preview}
+      {panels}
       {dataset.preview_error !== null && (
         <p class="bld-error" role="alert" data-field="preview.error">
           The preview could not be made: {dataset.preview_error}

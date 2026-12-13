@@ -3,6 +3,8 @@ export type { Bridge, BridgeOptions, DeriveKind, DeriveRequest, Derived, ShinyPo
 export { decodeSelection, encodeSelection, ROWS_SHARE, selectionHash } from "./selection";
 export type { EncodedSelection } from "./selection";
 export { BUILD_PHASES, createBuilderBridge, DATASET_STATUSES, parseJobs, parseState } from "./bldbridge";
+export { parseAttached, parseContent, parseFiles } from "./bldcontent";
+export type { BldAttached, BldContent, BldFile, BldTrajectory } from "./bldcontent";
 export type { BldBuild, BldColumn, BldDataset, BldReduction, BldResult, BldIssue, BldJob, BldPreview, BldReply, BldState, BldUpload, BuilderBridge, BuildPhase, DatasetStatus, IssueLevel, JobState, ValuesState } from "./bldbridge";
 export { installBuilderProbe } from "./bldprobe";
 export type { BuilderProbe, BuilderProbeSource, ProbeBuildState, ProbeDataset, ProbeOutput, ProbePreview, ProbeProblem } from "./bldprobe";
