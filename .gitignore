@@ -8,6 +8,7 @@ result
 vignettes/*.crb
 /docs/*
 !/docs/rebuild/
+!/docs/backlog.md
 .Rproj.user
 *.Rproj
 tests/smoke/
