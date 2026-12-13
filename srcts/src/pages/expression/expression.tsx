@@ -29,7 +29,7 @@ interface Drag {
   y: number;
 }
 
-const TOOL_LABEL: Record<Tool, string> = { lasso: "Lasso", box: "Box", pan: "Pan", rotate: "Rotate" };
+const TOOL_LABEL: Record<Tool, string> = { lasso: "Lasso select", box: "Box select", pan: "Pan · or shift-drag", rotate: "Rotate · 3-D embedding" };
 
 const gradient = `linear-gradient(to right, ${RAMPS[RAMP].join(", ")})`;
 const shown = (v: number): string => String(Number(v.toPrecision(4)));
@@ -181,12 +181,12 @@ export function ExpressionPage({ shell, dataset, bridge, report }: PageProps): V
 
   const paneTools: PaneTool[] = [
     ...(threeD
-      ? [{ icon: "cube", label: "Rotate", pressed: s?.tools.tool.value !== "pan", onClick: () => void (s !== null && (s.tools.tool.value = "rotate")) }]
+      ? [{ icon: "cube", label: TOOL_LABEL.rotate, pressed: s?.tools.tool.value !== "pan", onClick: () => void (s !== null && (s.tools.tool.value = "rotate")) }]
       : tools.filter((t) => t !== "pan").map((t) => ({ icon: t === "lasso" ? "draw-polygon" : "vector-square", label: TOOL_LABEL[t], pressed: s?.tools.tool.value === t, onClick: () => void (s !== null && (s.tools.tool.value = t)) }))),
-    { icon: "up-down-left-right", label: "Pan", pressed: s?.tools.tool.value === "pan", onClick: () => void (s !== null && (s.tools.tool.value = "pan")) },
+    { icon: "up-down-left-right", label: TOOL_LABEL.pan, pressed: s?.tools.tool.value === "pan", onClick: () => void (s !== null && (s.tools.tool.value = "pan")) },
     { icon: "search-plus", label: "Zoom in", onClick: () => s?.zoom(1.5) },
     { icon: "search-minus", label: "Zoom out", onClick: () => s?.zoom(1 / 1.5) },
-    { icon: "expand", label: "Reset view", onClick: () => s?.resetView() },
+    { icon: "rotate-left", label: "Reset view", onClick: () => s?.resetView() },
   ];
 
   return (

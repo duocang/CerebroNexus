@@ -16,9 +16,8 @@ vapp_geneid_datatable <- function(table) {
       scrollX = TRUE,
       deferRender = TRUE,
       autoWidth = FALSE,
-      dom = "Bfrtlip",
+      dom = "Bfrtip",
       buttons = c("copy", "excel", "csv", "print"),
-      lengthMenu = c(15, 30, 50, 100),
       pageLength = 50,
       select = list(style = "multi")
     )

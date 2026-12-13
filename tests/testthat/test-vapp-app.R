@@ -169,7 +169,8 @@ test_that("the shell page holds the mount point, the boot data and the script", 
   # the cover that stands until the script has drawn the shell, and the logo for the sidebar
   expect_match(rendered$html, 'id="cnx-startup"', fixed = TRUE)
   expect_match(rendered$html, "Opening workspace", fixed = TRUE)
-  expect_match(rendered$head, '"logo":"<svg', fixed = TRUE)
+  # the page's JSON writes "<" as \\u003c, so that no text in it can close the script
+  expect_match(rendered$head, '"logo":"\\u003csvg', fixed = TRUE)
   expect_false(grepl("#1c1c1e", vapp_shell_logo(), fixed = TRUE))
   expect_match(rendered$head, '"initial_page":"projection"', fixed = TRUE)
   boot <- vapp_json_for_html(list(name = "</script><b>"))

@@ -196,9 +196,9 @@ export async function canvasBox(page) {
   });
 }
 
+const TOOL_NAMES = { Lasso: "Lasso select", Box: "Box select", Pan: "Pan", Rotate: "Rotate" };
 export async function useTool(page, name) {
-  // the tools are icon buttons named by their aria-label (the pane bar), or buttons with the word
-  await page.locator(`.cnx-tools button[aria-label="${name}"], .cnx-tools button:has-text("${name}")`).first().click();
+  await page.locator(`.cnx-tools button[aria-label^="${TOOL_NAMES[name] ?? name}"]`).first().click();
 }
 
 /** Drags the current tool from one point of the canvas to another, as fractions of its size. */
