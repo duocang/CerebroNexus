@@ -454,11 +454,12 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 | `dtype` | 样本类型：`u8`、`u16`、`u32`、`i8`、`i16`、`i32`、`f32`（Zarr 的 f64 由 R 转成 f32） |
 | `rgb` | 真时每个像素是 8 位 3 或 4 个交错样本（普通彩色图，如 H&E），只有一个"通道"，没有通道控件 |
 | `size_z`、`size_t` | Z 平面数和时间点数，没有时为 1 |
-| `physical_size` | `{x, y, unit}`：每个像素的物理大小（微米），没有时为 `null` |
+| `physical_size` | `{x, y, z, unit}`：每个像素的物理大小（微米）和 Z 平面的间距（`z`，没有时 `null`），整项没有时为 `null` |
 | `channels` | 数组，每项 `{name, color, visible, min, max, colormap}`，是**作者预设**（用户在 Viewer 里改的是视图状态，第 8.3 节）。`min`、`max` 是写入器对最粗层按非零像素的 0.05% 至 99.95% 分位定的初值；`colormap` 为 `null`（用 `color`）或 `viridis`、`magma`、`inferno`、`plasma`、`hot`、`jet`、`bone`、`copper`、`greys` 之一 |
-| `levels` | 数组：每层的 `width`、`height`、`tile_w`、`tile_h`。最粗层的瓦片数超过 400 的文件拒绝（错误码 `image_too_coarse`，提示怎么转一次金字塔）；不做第 0 层减半 |
+| `levels` | 数组：每层的 `width`、`height`、`tile_w`、`tile_h`，加上浏览器解码要用的 `compression`（TIFF 压缩编号，Zarr 为 1）、`predictor`（1 或 2）、`photometric`、`strips`、`strip_h`（条带并成虚拟瓦片的行数和个数，真瓦片时 `strips` 为 1，`strip_h` 等于 `tile_h`；VIV-01 补充）。最粗层的瓦片数超过 400 的文件拒绝（错误码 `image_too_coarse`，提示怎么转一次金字塔）；不做第 0 层减半 |
 | `region` | 图属于 section 的哪个区域：清单顶层 `spatial.roi_column` 的一个取值，或 `null`（整个 section）。CosMx 每个视野（fov）一张图就用它 |
-| `index` | 可选：瓦片位置索引（资源，布局由 VIV-01 定）。本机文件在写入器读完 IFD 链后写下偏移和字节数，服务端之后不再解析 TIFF 头；远程文件没有，运行时读取并缓存 300 秒 |
+| `index` | 可选：瓦片位置索引（`packed` 资源，布局见 `cnx-format.md` 第 8.1 节：`offsets`、`counts`、`dirs`、`tables`）。本机文件在写入器读完 IFD 链后写下偏移和字节数，服务端之后不再解析 TIFF 头；远程文件和 OME-Zarr 没有，运行时读取并缓存 300 秒 |
+| `samples`、`byte_order` | 每像素的样本数（1，`rgb` 时 3 或 4）；未压缩样本的字节序（Zarr 一律 `little`）。浏览器解码要用，所以写在清单里（VIV-01 补充） |
 | `affine` | 同上表，6 个数里 `b`、`c` 不为零即含剪切。Xenium 的 `*_imagealignment.csv`（方向相反，写入时求逆）、MERSCOPE 的 `micron_to_mosaic_pixel_transform.csv`、SpatialData 的坐标变换、配方里的配准矩阵，都在写入时换成这 6 个数，Viewer 只认 6 个数 |
 
 - **原文件拷入（默认，自包含）**：显微图的原文件（多文件时全部）原样拷进数据集。拷贝是**流式**的：固定大小的缓冲，一遍读、一遍写，读的同时算 MD5（P-B5），不把整个文件读进内存；不用硬链接，因为源文件属于用户、可能被原地改写。引擎里这一步是缓存步骤 `images`（第 6.6 节），键是各文件的身份；直接用写入器时在 `add_section` 里立刻做。构建报告（`build.json`）记每张图的字节数和这一步多出的时间。多文件的所有文件必须同尺寸同类型，否则构建报错。
@@ -592,7 +593,7 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 | `manifest` | 清单可解析、版本正确、每个资源存在且字节数相符、没有多余文件 | Viewer 打开数据集时；Builder 发布前 |
 | `full` | 另外核对每个资源的 MD5，并做语义检查：编码小于 level 数、行号升序且小于细胞数、基因索引与块一致、图片尺寸与声明一致（`tiled` 图片核对原文件头里的宽、高、通道数和样本类型） | 写入器的测试；`validateCerebro(level = "full")`；Builder 可选 |
 
-`validateCerebro()` 返回 `{ok, level, path, problems}`，`problems` 是一张表，每个问题一行：`resource`（问题所在的文件路径）、`check`（类别）、`message`。类别：`manifest`（清单读不了、格式或版本不对，此时只报这一条）、`schema`（清单不符合 `manifest.schema.json`，每处不符一行，路径写在 `message` 里，如 `meta[3].res.hash: …`；此时不再检查文件）、`missing`、`size`、`extra`、`listed-twice`、`chunk-list`（`chunks.txt.gz` 与清单不符）；`full` 级再有 `hash`、`shape`（数组大小与形状不符、长度不等于细胞数）、`codes`（编码不小于 level 数、克隆号越界）、`counts`（清单里的 `counts` 不是编码的计数）、`range`（数值列的 `min`/`max` 不是数据的）、`rows`（行号不升序、重复或出界）、`index`（基因索引与块不符：记录长度、最大值、均值、块号、基因名）、`image`（图片尺寸与清单不符、不是 PNG/JPEG）、`table`（表读不出或行数与清单不符）、`graph`（HLA 网络的边出界、成员起点与成员行号对不上、多边形起点与顶点对不上）、`text`（细胞名重复、level 读不出）。
+`validateCerebro()` 返回 `{ok, level, path, problems}`，`problems` 是一张表，每个问题一行：`resource`（问题所在的文件路径）、`check`（类别）、`message`。类别：`manifest`（清单读不了、格式或版本不对，此时只报这一条）、`schema`（清单不符合 `manifest.schema.json`，每处不符一行，路径写在 `message` 里，如 `meta[3].res.hash: …`；此时不再检查文件）、`missing`、`size`、`extra`、`listed-twice`、`chunk-list`（`chunks.txt.gz` 与清单不符）；`full` 级再有 `hash`、`shape`（数组大小与形状不符、长度不等于细胞数）、`codes`（编码不小于 level 数、克隆号越界）、`counts`（清单里的 `counts` 不是编码的计数）、`range`（数值列的 `min`/`max` 不是数据的）、`rows`（行号不升序、重复或出界）、`index`（基因索引与块不符：记录长度、最大值、均值、块号、基因名）、`image`（图片尺寸与清单不符、不是 PNG/JPEG）、`table`（表读不出或行数与清单不符）、`graph`（HLA 网络的边出界、成员起点与成员行号对不上、多边形起点与顶点对不上）、`text`（细胞名重复、level 读不出）、`tree`（`tree` 资源的索引读不出或有坏项；索引与目录不符按 `missing`、`size`、`extra`、`hash` 报，见 `cnx-format.md` 第 3 节）。`tiled` 图片各部分彼此不符（来源不是恰好一个、`source.res` 的类型与 `format` 不配、尺寸与层不符、通道与 `rgb` 不配、索引个数不符等）按 `schema` 报，与 Schema 的问题一起，此时不再检查文件。
 
 写入器在写每个资源时登记字节数和 MD5，并分片写出，不在内存里攒出整个资源。R 没有可增量的 MD5，所以 MD5 是资源写完后对刚写出的文件算一遍（文件还在系统缓存里）；F-02 实测：写 1 亿个 f32（381 MB）用 6.2 秒，算它的 MD5 用 0.6 秒，约十分之一，可接受。这是"不得写完再读回来算"的唯一例外；资源之外没有任何第二遍读取。gzip 文件头的操作系统字节固定写 255（未知），同样的输入在 Windows 和 Linux 上写出相同的字节。
 

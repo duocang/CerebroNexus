@@ -23,7 +23,17 @@ CNX_DTYPES <- list(
 # Resource types that are not plain arrays (spec 4.3). They have no shape.
 # `packed` is several arrays one after the other in one file; its `parts` say
 # which (see cnx_check_parts()).
-CNX_FILE_TYPES <- c("text", "json", "png", "jpeg", "svg", "qs2", "packed")
+CNX_FILE_TYPES <- c(
+  "text",
+  "json",
+  "png",
+  "jpeg",
+  "svg",
+  "qs2",
+  "tiff",
+  "tree",
+  "packed"
+)
 
 CNX_CODECS <- c("none", "gzip")
 

@@ -34,7 +34,7 @@ import type { FilterColumn, GroupData } from "../projection/data";
 import { SelectionTable } from "../projection/table";
 import type { CompositionRow, PickerPort, RendererPort, Size, Tool } from "../projection/session";
 import { receptorsOf } from "../clonal/data";
-import { pointOf, sectionsOf } from "../spatial/data";
+import { isRgbImage, pointOf, sectionsOf } from "../spatial/data";
 import { SectionGenes } from "../spatial/genes";
 import type { Mode } from "../spatial/genes";
 import { SectionImages } from "../spatial/images";
@@ -181,7 +181,7 @@ export class LinkedSession {
     public tokens: Tokens = DEFAULT_TOKENS,
   ) {
     this.projections = manifest.projections.map((p) => ({ id: p.id, name: p.name, dims: p.dims }));
-    this.sections = sectionsOf(manifest).map((s) => ({ id: s.id, name: s.name, n: s.n, images: s.images.map((i) => ({ id: i.id, label: i.label })) }));
+    this.sections = sectionsOf(manifest).map((s) => ({ id: s.id, name: s.name, n: s.n, images: s.images.filter(isRgbImage).map((i) => ({ id: i.id, label: i.label })) }));
     this.receptors = receptorsOf(manifest).map((r) => ({ id: r.id, name: cloneName(r.receptor) }));
     this.hasTrekker = manifest.trekker !== null && manifest.trekker !== undefined;
     this.trekker = new LinkedTrekker(dataset, manifest);

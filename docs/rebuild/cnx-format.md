@@ -60,12 +60,24 @@
 ```
 
 - `bytes` 是磁盘上的字节数（压缩后），`shape` 是解压后的逻辑形状（一维或二维）。
-- 非数组资源的 `dtype` 是 `text`、`json`、`png`、`jpeg`、`svg` 或 `qs2`，没有 `shape`。
+- 非数组资源的 `dtype` 是 `text`、`json`、`png`、`jpeg`、`svg`、`qs2` 或 `tiff`，没有 `shape`。`tiff` 是显微图的原文件（OME-TIFF、QPTIFF 或普通 TIFF），原样拷贝，`codec` 一定是 `none`。
 - `packed`：几个数组首尾相接放在一个文件里，没有 `shape`，有 `parts: [{name, dtype, n}, …]`，按文件里的顺序。每一部分的起始字节必须是它元素大小的整数倍，所以宽的类型排在前面。
 
 ```json def=packed
 {"path": "expr/000/index.bin", "dtype": "packed", "parts": [{"name": "chunk", "dtype": "u32", "n": 30}, {"name": "offset", "dtype": "u32", "n": 30}, {"name": "nnz", "dtype": "u32", "n": 30}, {"name": "max", "dtype": "f32", "n": 30}, {"name": "mean", "dtype": "f32", "n": 30}], "bytes": 600, "hash": "md5:339e7588c14feb5b35555d511b760c85", "codec": "none"}
 ```
+
+`tree` 是一个目录，里面是很多文件（OME-Zarr 存储、单通道 TIFF 的文件夹、多文件 OME-TIFF），只用在 `tiled` 图片的 `source.res`（第 8 节）。`path` 是目录，`bytes` 是所有文件字节数之和，`hash` 是**索引文件**的 MD5。索引文件是同一位置的 `<目录>.index.json.gz`（目录 `spatial/000/img/001/src` 的索引是 `spatial/000/img/001/src.index.json.gz`），内容是 `[{path, bytes, hash}, …]`，`path` 相对该目录，按路径的字节序排序，不重复，不得有绝对路径、盘符、反斜杠、`..` 或空段。目录里的文件保持原名（`Channel_0.tif`、`.zarray`、`0.0.0.0.0`），所以不受第 1 节"小写字母"规则的约束，但整个目录不得有索引没列出的文件，索引列出的每个文件都要在。索引文件属于这一项资源，不算多余文件。
+
+```json def=tree
+{"path": "spatial/000/img/001/src", "dtype": "tree", "bytes": 400, "hash": "md5:5d3d0a1d6b7a9c0f2f4e8f11a0d2c3b4", "codec": "none"}
+```
+
+```json def=tiff
+{"path": "spatial/000/img/001/src/a.ome.tif", "dtype": "tiff", "bytes": 300, "hash": "md5:0c6a8e0f6f4f5d3b9a2c1e7d8b4a5f60", "codec": "none"}
+```
+
+`manifest` 级校验核对：索引读得出且格式对；索引里每个文件都在、字节数相符；目录里没有索引之外的文件；各文件字节数之和等于 `bytes`。`full` 级再核对索引的 MD5 和每个文件的 MD5。问题的类别：文件缺（`missing`）、字节数不符（`size`）、多出的文件（`extra`）、MD5 不符（`hash`）、索引读不出或有坏项（`tree`）。
 
 ## 4. 清单的顶层
 
@@ -330,7 +342,7 @@
 
 图片：
 
-```json def=image
+```json def=rgb_image
 {
   "id": "000",
   "label": "he",
@@ -376,6 +388,72 @@
 ```
 
 `affine` 是 `[a, b, c, d, e, f]`，`x' = a·x + c·y + e`，`y' = b·x + d·y + f`，把第 0 层图片的像素映到 section 坐标。第 0 层是原图（PNG 或 JPEG 的字节原样拷贝；长边超过 8,192 时反复减半）；其后每层长宽减半，直到长边不超过 512。`roi` 是 `[xmin, xmax, ymin, ymax]`（section 坐标）或 `null`。
+
+### 8.1 大显微图（`kind: "tiled"`）
+
+金字塔 OME-TIFF、多通道、多文件、QPTIFF、OME-Zarr 的图不解码、不缩小：像素留在原文件里，Viewer 按瓦片取。`images` 里 `rgb` 和 `tiled` 可以并存，`label` 不重复。
+
+```json def=tiled_image
+{
+  "id": "001",
+  "label": "multiplex",
+  "kind": "tiled",
+  "affine": [1, 0, 0, 1, 0, 0],
+  "source": {
+    "format": "ome-tiff",
+    "res": {
+      "path": "spatial/000/img/001/src/a.ome.tif",
+      "dtype": "tiff",
+      "bytes": 300,
+      "hash": "md5:0c6a8e0f6f4f5d3b9a2c1e7d8b4a5f60",
+      "codec": "none"
+    },
+    "url": null,
+    "link": null
+  },
+  "width": 64,
+  "height": 48,
+  "dtype": "u16",
+  "samples": 1,
+  "rgb": false,
+  "byte_order": "little",
+  "size_z": 1,
+  "size_t": 1,
+  "physical_size": {"x": 0.5, "y": 0.5, "z": null, "unit": "µm"},
+  "channels": [
+    {"name": "DAPI", "color": "#0000ff", "visible": true, "min": 0, "max": 4000, "colormap": null},
+    {"name": "CD3", "color": "#00ff00", "visible": true, "min": 0, "max": 4000, "colormap": null}
+  ],
+  "levels": [
+    {"width": 64, "height": 48, "tile_w": 16, "tile_h": 16, "compression": 1, "predictor": 1, "photometric": 1, "strips": 1, "strip_h": 16},
+    {"width": 32, "height": 24, "tile_w": 16, "tile_h": 16, "compression": 1, "predictor": 1, "photometric": 1, "strips": 1, "strip_h": 16}
+  ],
+  "region": null,
+  "index": null,
+  "roi": null
+}
+```
+
+- `source`：`format` 是 `ome-tiff`、`tiff`、`qptiff`（`res` 是一个 `tiff` 资源），或 `ome-tiff-multifile`、`tiff-folder`、`ome-zarr`（`res` 是一个 `tree` 资源）。`res`、`url`、`link` **有且只有一个**不是 `null`：`res` 是拷进数据集的原文件；`url` 是远程图像（没有 `userinfo`，TIFF 文件夹不能是远程的）；`link` 是 `{path, bytes}`，只记路径，不拷贝（第 4.8.1 节）。
+- `width`、`height`、`dtype`、`samples`：第 0 层的大小和样本类型。`dtype` 是 `u8`、`u16`、`u32`、`i8`、`i16`、`i32`、`f32`（Zarr 的 `f64` 由 R 转成 `f32`）。`rgb` 为真时每个像素是 8 位 3 或 4 个交错样本（`samples` 是 3 或 4），只有一个通道；否则 `samples` 是 1，一个通道一个平面。`byte_order` 是未压缩样本的字节序（Zarr 一律 `little`，因为 R 已经解开）。
+- `size_z`、`size_t`：Z 平面数和时间点数。`physical_size` 是每个像素的物理大小 `{x, y, z, unit}`，`z` 是 Z 平面的间距（没有时 `null`），整项没有时 `null`。
+- `channels`：作者预设，每个通道一项；`min`、`max` 是显示窗口，`colormap` 是 `null` 或 `viridis`、`magma`、`inferno`、`plasma`、`hot`、`jet`、`bone`、`copper`、`greys`。通道名不重复，`min` 小于 `max`。
+- `levels`：从大到小，第 0 层是原图的像素，不减半。每层 `width`、`height`、`tile_w`、`tile_h`，加上浏览器解码要用的 `compression`（TIFF 压缩编号：1 无、5 LZW、7 JPEG、8 Deflate、32773 PackBits、32946 旧 Deflate、34712 JPEG 2000；Zarr 一律 1）、`predictor`（1 或 2）、`photometric`（TIFF 的 PhotometricInterpretation）、`strips` 和 `strip_h`。条带存储的平面（一个条带只有几行）按每约 256 行并成一个**虚拟瓦片**：`strip_h` 是一个条带的行数，`strips` 是一个虚拟瓦片并了几个条带，`tile_h` 等于二者之积；真正的瓦片时 `strips` 是 1，`strip_h` 等于 `tile_h`。
+- `region`：图属于哪个区域（`spatial.roi_column` 的一个取值），`null` 表示整个 section。`roi` 同 `rgb` 图片。
+- `index`：`null`，或下面的瓦片位置索引。OME-Zarr 和远程图像没有索引（Zarr 的块路径由坐标算出，远程文件运行时读取）。
+
+**瓦片位置索引** `spatial/<sid>/img/<iid>/tiles.bin`，`packed`，四部分按这个顺序：
+
+| 部分 | 类型 | 内容 |
+|---|---|---|
+| `offsets` | `f64` | 每个瓦片（或条带）在其文件里的字节偏移，所有目录首尾相接。用 `f64` 是因为文件可超过 4 GB，`f64` 精确到 2^53 |
+| `counts` | `u32` | 同一个瓦片的字节数，0 表示文件里没存 |
+| `dirs` | `u32` | 每个**目录**（IFD：某个 z、t、通道在某一层的一页）五个数：`file`、`first`、`n`、`tables_at`、`tables_len` |
+| `tables` | `u8` | 各目录的 JPEG 表（TIFF 标签 347）首尾相接 |
+
+目录的次序：`d = level + n_levels × (channel + n_channels × (z + size_z × t))`，都从 0 数，`rgb` 的图 `n_channels` 是 1。一个目录的五个数：`file` 是它所在的文件在 `tree` 索引里的位置（单个 TIFF 为 0）；`first` 和 `n` 是它在 `offsets`、`counts` 里的起点和个数；`tables_at` 和 `tables_len` 是它的 JPEG 表在 `tables` 里的起点和长度（没有则都为 0）。这一层第 `ty` 行第 `tx` 列的瓦片是项 `first + ty × across + tx`（`across` 是每行的瓦片数）；条带并成虚拟瓦片的层，第 `ty` 个虚拟瓦片是项 `first + ty × strips` 起的至多 `strips` 项，`tx` 只能是 0。清单里 `dirs` 的个数一定是 `5 × n_levels × n_channels × size_z × size_t`，`offsets` 和 `counts` 的个数相同；`manifest` 级校验核对这些。
+
+校验：除了 Schema，`manifest` 级核对各部分要彼此一致（`source` 只有一个来源、`source.res` 的类型与 `format` 相配、第 0 层与整图同尺寸、各层依次变小、`rgb` 与 `samples`、`dtype`、通道数相配、通道名不重复且 `min` 小于 `max`、`region` 需要 `roi_column`、OME-Zarr 的 `byte_order` 与 `compression`、索引的个数），问题的类别是 `schema`；文件本身（`tiff`、`tree`）按第 3 节核对。
 
 ## 9. 轨迹
 
