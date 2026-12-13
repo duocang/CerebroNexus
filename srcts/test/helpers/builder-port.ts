@@ -47,27 +47,32 @@ export class FakeBuilderPort implements ShinyPort {
   }
 }
 
-export function recipeJson(names: string[] = ["PBMC", "Brain"], output: Record<string, unknown> = {}): string {
+/** `fields` adds keys to a data set of the recipe, by its id (`{ d01: { analyses: { markers: { mode: "compute" } } } }`). */
+export function recipeJson(names: string[] = ["PBMC", "Brain"], output: Record<string, unknown> = {}, fields: Record<string, Record<string, unknown>> = {}): string {
   return JSON.stringify({
     recipe: 1,
     name: "test",
-    datasets: names.map((name, i) => ({
-      id: `d${String(i + 1).padStart(2, "0")}`,
-      name,
-      source: { kind: "file", path: `/data/${name}.rds`, format: "seurat_rds", identity: { bytes: 12, mtime: "2026-01-01T00:00:00Z", file_id: null } },
-    })),
+    datasets: names.map((name, i) => {
+      const id = `d${String(i + 1).padStart(2, "0")}`;
+      return {
+        id,
+        name,
+        source: { kind: "file", path: `/data/${name}.rds`, format: "seurat_rds", identity: { bytes: 12, mtime: "2026-01-01T00:00:00Z", file_id: null } },
+        ...(fields[id] ?? {}),
+      };
+    }),
     output,
   });
 }
 
 /** A `bld_state` payload as R sends it. */
-export function statePayload(over: Partial<{ version: number; names: string[]; datasets: DatasetRow[]; issues: BldIssue[]; enabled: boolean; blocking: number; warnings: number; running: boolean; reply: unknown; output: Record<string, unknown>; upload: { url: string; max_bytes: number | null }; accounts: string[]; result: unknown }> = {}): Record<string, unknown> {
+export function statePayload(over: Partial<{ version: number; names: string[]; datasets: DatasetRow[]; issues: BldIssue[]; enabled: boolean; blocking: number; warnings: number; running: boolean; reply: unknown; output: Record<string, unknown>; fields: Record<string, Record<string, unknown>>; upload: { url: string; max_bytes: number | null }; accounts: string[]; result: unknown }> = {}): Record<string, unknown> {
   const names = over.names ?? ["PBMC", "Brain"];
   const issues = over.issues ?? [];
   const blocking = over.blocking ?? issues.filter((i) => i.level === "blocking").length;
   const payload: Record<string, unknown> = {
     version: over.version ?? 0,
-    recipe: recipeJson(names, over.output ?? {}),
+    recipe: recipeJson(names, over.output ?? {}, over.fields ?? {}),
     issues,
     datasets: (over.datasets ?? names.map((name, i) => ({ id: `d${String(i + 1).padStart(2, "0")}`, name, status: "ready" as const, detail: null, preview: null }))).map((row) => ({ values: "ready", ...row })),
     build: { enabled: over.enabled ?? blocking === 0, blocking, warnings: over.warnings ?? 0, running: over.running ?? false, phase: over.running ? "running" : "idle", error: null, accounts: over.accounts ?? [], result: over.result ?? null },

@@ -122,6 +122,8 @@ export function Workspace({ model, title, store }: WorkspaceProps): VNode {
         onCancel={(id) => model.action("cancel", { dataset: id })}
         onRetry={(id) => model.action("retry", { dataset: id })}
         onAcknowledge={ack}
+        onEdit={(edit) => model.edit(edit)}
+        onRetryStep={(id, step) => model.action("retry", { dataset: id, step })}
       />
       <OutputBar
         recipe={state.recipe}
