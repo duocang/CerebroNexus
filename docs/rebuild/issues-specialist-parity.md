@@ -1,6 +1,6 @@
 # 专科页对齐（FP-04 至 FP-06）：取舍、没做的和还要在运行时验证的
 
-分支 `rebuild/specialist-parity`。范围：Trajectory、Immune repertoire、HLA & TCR motifs、Trekker、Clonal UMAP。每一项有单元测试（vitest、testthat）；e2e 文件按新界面改过，但本文写成时没有在真机上跑过，见第 6 节。
+分支 `rebuild/specialist-parity`。范围：Trajectory、Immune repertoire、HLA & TCR motifs、Trekker、Clonal UMAP。每一项有单元测试（vitest、testthat）；e2e 文件按合并后的共用页框改过，并在 Windows 上逐个跑过（结果见第 6 节）；真 GPU 下的外观与大数据耗时仍是"未测"。
 
 ## 1. 做了什么
 
@@ -63,9 +63,16 @@
 - TS：`hla-scope.test.ts`（范围、队列、配对、携带者着色、诱导子图、派生值只请求一次、节点汇总等于写入器、无分组等级时的替代列）、`hla-table-view.test.tsx`（滚动模式、范围内行、配对一侧列）、`hla.test.ts`（四个选项卡）、`trekker.test.ts`（外部图片的解析与摆放、先于自带图片、邻域逐点核对、克隆索引、新文案）、`trekker-page.test.tsx`（页头与 Info 示意图）、`dataset.test.ts`（完整地址原样返回）、`clonal.test.ts`。
 - R：`test-vapp-derive-hla.R`、`test-vapp-derive-trekker.R`（设置检查、复制、地址按内容、无设置）、`test-eng-ingest.R`、`test-eng-attach.R`（HLA 声明）、`test-v2-compute-immune-pair.R`、`test-v2-module-hla.R`。
 
-## 6. 还要在真机上验证的清单（本文写成时未做）
+## 6. 运行时验证
 
-- [ ] 按新界面改过的 e2e 文件逐个跑：`tests/e2e/specialist/{trajectory,clonal,immune,hla,trekker}.e2e.mjs`、`tests/e2e/stats/hla.e2e.mjs`（含 `helpers.mjs` 的 `R_TAB.hla_tcr_motifs`）。
+### 6.1 已跑（Windows，R 4.6.1，Playwright，一次只跑一个文件）
+
+- `tests/e2e/specialist/`：`trekker` 14/14、`trajectory` 11/11、`clonal` 9/9、`hla` 18/18。
+- `tests/e2e/stats/`：`immune` 8/8（九个选项卡由页面的选项卡行切换；样本数据的 `defaults.immune_tabs` 只列三个，所以用 `variant` 换成全部九个）、`hla` 6/6。
+- 合并共用页框后 e2e 需要跟着改的地方：散点页的工具按钮要有 `aria-label`（`frame.tsx` 的 `TOOL_NAME`，共用的 `useTool` 按它找按钮）；共用图例是压在画布上沿的一行，会吃掉落在它上面的按下与松开，所以拖框的起止点要避开上沿 60 px；图例改成单选；Switch 的标签不再包住输入框；Immune 与 HLA 的 R 选项卡行由 TS 的选项卡行驱动，R 自己的 `-tab` 单选是隐藏的，探针的 `controls.tab` 不再有。
+- 合并后发现并修了一个真问题：HLA 的 Associations 表在第一次读取 immune 行完成后仍是空的（`summary`、`breadth` 表 0 行，分析包的 `allele_overlap.csv` 为空）。原因是 `segments` 用了 `bindCache`，缓存的值表达式不跟踪依赖，键里只有 `fingerprint()` 与 `chain()`，工作进程读完行之后没有任何东西让它重算。键里加了 `loader$ready()`（加载器新导出的"已读好的数据集指纹"）。在此之前这些表是否空，取决于行是否已被同进程里更早的会话读进缓存；我没有在 `rebuild/main` 上专门复现这条路径，所以不下"main 也有这个问题"的结论。这条没有单元测试（要一个异步工作进程，testServer 里不稳），由 e2e 的 HLA-026 至 028 和 HLA-019 守着。
+
+### 6.2 还没做的清单
 - [ ] HLA：用 `hla-dextramer`（FP-09）在真实 Shiny 里选一个等位基因，核对范围内节点数、携带者着色图例、配对（Class I × II）、队列筛选；`hla_typing` 请求只发一次。
 - [ ] HLA Network data：用超过 25,000 行的数据看滚动模式的流畅度与排序、过滤。
 - [ ] Trekker 外部图片：在 `config.json` 写 `trekker_image`，看图片位置与方向（有 bounds 与无 bounds 各一次）、与数据集自带图片的切换、浏览器里图片的地址与内容类型。
@@ -73,7 +80,7 @@
 - [ ] Trekker 页头 Info 对话框与示意图的样子，对照旧页面并排截图。
 - [ ] Trajectory、Immune、HLA 页头的并排截图（`visual-diff.md` 的 TJ、IR、HL 项）。
 - [ ] 两个会话同时第一次打开同一数据集（IMR 的"只读一次"）：服务端日志里只有一次读取。
-- [ ] 与 `vp05-frame` 的共用部件合并后，换掉本地的 PageHeader、Dialog、InfoButton、Box、Gear、Switch，核对页面没有变样。
+- [ ] 已换成共用的 PageHeader、Dialog、InfoButton、Switch；本地的 `Box`（带 `bar` 槽）与 `Gear` 按 `vp05-frame` 的答复保留，共用 `Box` 这一轮不加 `bar`/`actions`。并排看一遍页面有没有变样（未做）。
 - [ ] 在 Windows 的真 GPU 上看一遍 Trekker 的图片叠加。
 
 ## 7. 要问负责人的
