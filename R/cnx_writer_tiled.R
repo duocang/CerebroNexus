@@ -394,7 +394,14 @@ cnx_tiled_windows <- function(src, parts, paths, open_path) {
 }
 
 # The windows that R could not read are named in build.json.
-cnx_tiled_note_defaults <- function(st, sid, iid, windows, src) {
+cnx_tiled_note_defaults <- function(
+  st,
+  sid,
+  iid,
+  windows,
+  src,
+  reason = "R does not decode the compression of the coarsest level"
+) {
   none <- which(vapply(windows, is.null, NA))
   if (length(none) && !isTRUE(src$rgb)) {
     st$notes[["channel_windows"]] <- c(
@@ -404,7 +411,7 @@ cnx_tiled_note_defaults <- function(st, sid, iid, windows, src) {
         picture = iid,
         channels = as.integer(none),
         window = "range of the sample type",
-        reason = "R does not decode the compression of the coarsest level"
+        reason = reason
       ))
     )
   }
@@ -460,14 +467,7 @@ cnx_tiled_image <- function(st, sid, spec, root) {
   iid <- cnx_next_id(st, paste0("image:", sid))
   roi <- cnx_image_roi(spec$roi, label)
   if (!is.null(spec$url)) {
-    cnx_tiled_url_check(spec$url, label)
-    cnx_abort(
-      sprintf(
-        "picture %s: a web address needs the remote reader (VIV-11), which is not loaded",
-        deparse(label)
-      ),
-      class = "cnx_remote_unavailable"
-    )
+    return(cnx_tiled_remote(st, sid, iid, spec, label, roi))
   }
   file <- spec$file
   if (
@@ -590,6 +590,88 @@ cnx_tiled_image <- function(st, sid, spec, root) {
   }
   windows <- cnx_tiled_windows(src, parts, paths, open_path)
   cnx_tiled_note_defaults(st, sid, iid, windows, src)
+  cnx_tiled_entry(
+    st,
+    sid,
+    iid,
+    spec,
+    label,
+    roi,
+    src,
+    source,
+    affine,
+    windows,
+    index,
+    link = link,
+    files = length(files),
+    bytes = bytes,
+    copy_seconds = copy_seconds
+  )
+}
+
+# A picture on the web (spec 4.8.1, decision 28): nothing is copied, the
+# manifest keeps the address; the file's directories are read through byte
+# ranges from a host the writer was allowed (`options(cerebro.remote_image_hosts)`,
+# the recipe's `output.remote_image_hosts`). There is no tile index (the Viewer
+# reads the directories again) and no channel window is measured: the pixels
+# are not fetched, so the windows are the range of the sample type.
+cnx_tiled_remote <- function(st, sid, iid, spec, label, roi) {
+  cnx_tiled_url_check(spec$url, label)
+  hosts <- tryCatch(
+    img_check_hosts(getOption("cerebro.remote_image_hosts")),
+    img_bad_hosts = function(e) {
+      cnx_tiled_bad(label, conditionMessage(e))
+    }
+  )
+  src <- cnx_tiled_reading(img_tiff_open_remote(spec$url, hosts))
+  on.exit(src$close(), add = TRUE)
+  affine <- cnx_tiled_affine(spec$affine, src, label)
+  windows <- vector("list", length(src$channels))
+  cnx_tiled_note_defaults(
+    st,
+    sid,
+    iid,
+    windows,
+    src,
+    reason = "the picture is on the web and its pixels are not read when the data set is made"
+  )
+  cnx_tiled_entry(
+    st,
+    sid,
+    iid,
+    spec,
+    label,
+    roi,
+    src,
+    list(format = src$format, res = NULL, url = spec$url, link = NULL),
+    affine,
+    windows,
+    index = NULL,
+    link = FALSE,
+    files = 0L,
+    bytes = 0,
+    copy_seconds = c(copy = 0, hash = 0)
+  )
+}
+
+# The manifest entry of a `tiled` picture and its line in the build report.
+cnx_tiled_entry <- function(
+  st,
+  sid,
+  iid,
+  spec,
+  label,
+  roi,
+  src,
+  source,
+  affine,
+  windows,
+  index,
+  link,
+  files,
+  bytes,
+  copy_seconds
+) {
   channels <- cnx_tiled_channels(src, windows, spec$channels, label)
 
   st$notes[["images"]] <- c(
@@ -600,7 +682,7 @@ cnx_tiled_image <- function(st, sid, spec, root) {
       label = label,
       format = src$format,
       link = link,
-      files = length(files),
+      files = files,
       bytes = bytes,
       copy_seconds = round(unname(copy_seconds[["copy"]]), 3),
       hash_seconds = round(unname(copy_seconds[["hash"]]), 3)

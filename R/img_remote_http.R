@@ -138,6 +138,7 @@ img_remote_exchange <- function(
     local({
       k <- i
       handle <- curl::new_handle(
+        url = url,
         followlocation = FALSE,
         connecttimeout = 15,
         timeout = 120,
