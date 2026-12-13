@@ -194,7 +194,7 @@
 
 统计：保留 10（`result_dir`、`max_request_size`、`port`、`host`、`welcome_message`、`variable_to_compare`、`auth`、`dataset_labels`、`initial_dataset`、`initial_page`），改名 2（`cerebro_data`→`datasets`、`show_upload_ui`→`output.upload_ui`），删除 20。共 32。
 
-2026-12-13（决定 28）：新增一个参数 `remote_image_hosts`（配方 `output.remote_image_hosts`；`launchCerebro()` 也接受），允许远程图像的主机名，默认空；它不在上面 32 个旧参数里，见 `images-viv.md` 的 G 组（VIV-601 至 607）。
+2026-12-13（决定 28）：新增一个参数 `remote_image_hosts`（配方 `output.remote_image_hosts`；`launchCerebro()` 也接受），允许远程图像的主机名，默认空；另有 `linked_image_dirs`（配方 `output.linked_image_dirs`；`launchCerebro()` 也接受），允许读取"只记路径"的图像的目录名单，默认空。两者都不在上面 32 个旧参数里，见 `images-viv.md` 的 G、I 组（VIV-601 至 607、VIV-803、VIV-804）。
 
 ## 15. `Cerebro.options` 的键（旧实现的运行时配置，写在 `cerebro_config.rds`）
 
