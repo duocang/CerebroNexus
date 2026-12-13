@@ -20,16 +20,21 @@
 #'   recipe file.
 #' @param scratch The folder of the run.
 #' @param tasks `function()` that gives the tasks of the queue as
-#'   `eng_jobs_status()` does; none until the queue is connected (B-05).
+#'   `eng_jobs_status()` does. Without it a workspace that has a `scratch`
+#'   folder runs the engine's queue (`bapp_queue.R`); one that is given tasks
+#'   shows them and runs nothing (tests, and the pages' fixtures).
 #' @param read_before The ids of data sets that were read once, so a source
 #'   that is gone has been moved.
+#' @param queue Options of the queue: `workers`, `init`, `tries`, `budget`,
+#'   `estimate` (see `eng_jobs_start()`).
 #' @noRd
 bapp_workspace <- function(
   recipe = NULL,
   scratch = NULL,
   tasks = NULL,
   read_before = character(),
-  name = "CerebroNexus"
+  name = "CerebroNexus",
+  queue = list()
 ) {
   recipe <- if (is.null(recipe)) {
     eng_recipe_empty(name)
@@ -47,13 +52,51 @@ bapp_workspace <- function(
   ws$tasks <- tasks %||% bapp_tasks_empty
   ws$read_before <- read_before
   ws$source_state <- list()
-  ws$running <- FALSE
   ws$listeners <- new.env(parent = emptyenv())
   ws$listener_count <- 0L
+  # the queue and what it has told us
+  ws$engine <- FALSE
+  ws$jobs <- NULL
+  ws$current <- NULL
+  ws$facts <- list()
+  ws$ended <- list()
+  ws$plan_nodes <- bapp_plan_nodes(NULL)
+  ws$plan <- NULL
+  ws$previews <- list()
+  ws$preview_prefix <- bapp_preview_prefix()
+  ws$signature <- NULL
+  ws$closed <- FALSE
+  ws$ticking <- FALSE
+  # what the page is told of the tasks, and when
+  ws$clock <- function() as.numeric(Sys.time())
+  ws$jobs_interval <- BAPP_JOBS_INTERVAL
+  ws$jobs_sent <- NULL
+  ws$jobs_sent_at <- -Inf
+  # adding data sets
+  ws$picks <- list()
+  ws$pickers <- list(
+    dataset_files = bapp_picked_datasets,
+    dataset_folder = bapp_picked_datasets
+  )
+  ws$uploads <- list()
+  ws$max_upload_bytes <- getOption("cerebro.builder.max_upload_bytes", Inf)
   ws$actions <- list(
     sync = bapp_action_sync,
-    recheck_sources = bapp_action_recheck_sources
+    recheck_sources = bapp_action_recheck_sources,
+    add_sources = bapp_action_add_sources,
+    pick = bapp_action_pick,
+    focus = bapp_action_focus,
+    cancel = bapp_action_cancel,
+    retry = bapp_action_retry,
+    build = bapp_action_build,
+    add_account = bapp_action_add_account,
+    remove_account = bapp_action_remove_account,
+    reveal = bapp_action_reveal
   )
+  bapp_build_init(ws)
+  if (is.null(tasks) && !is.null(scratch)) {
+    bapp_ws_attach_queue(ws, queue)
+  }
   bapp_ws_sources(ws)
   ws
 }
@@ -72,13 +115,14 @@ bapp_sources_of <- function(recipe) {
 # content: that is the queue's). A source is looked at when its data set is new
 # or its source was edited, and again on `recheck_sources`.
 bapp_ws_sources <- function(ws, before = list(), all = FALSE) {
-  now <- bapp_sources_of(ws$recipe)
+  now <- bapp_sources_of(bapp_engine_recipe(ws$recipe, ws$scratch %||% ""))
+  mine <- bapp_sources_of(ws$recipe)
   for (id in names(now)) {
     fresh <- all ||
       is.null(ws$source_state[[id]]) ||
-      !identical(before[[id]], now[[id]])
+      !identical(before[[id]], mine[[id]])
     if (fresh) {
-      ws$source_state[[id]] <- eng_source_state(
+      ws$source_state[[id]] <- bapp_source_state(
         now[[id]],
         read_before = id %in% ws$read_before
       )
@@ -89,11 +133,6 @@ bapp_ws_sources <- function(ws, before = list(), all = FALSE) {
     names(now)
   )]
   invisible(ws)
-}
-
-# What is known of each data set: for now its source, from the file system.
-bapp_ws_staged <- function(ws) {
-  lapply(ws$source_state, function(state) list(source = state))
 }
 
 bapp_ws_issues <- function(ws) {
@@ -107,8 +146,13 @@ bapp_ws_state <- function(ws) {
     ws$recipe,
     ws$version,
     bapp_ws_issues(ws),
-    ws$tasks(),
-    ws$running
+    bapp_ws_tasks_by_dataset(ws, ws$tasks()),
+    running = bapp_build_running(ws),
+    build = bapp_build_extra(ws),
+    previews = lapply(
+      stats::setNames(nm = vapply(ws$recipe$datasets, function(d) d$id, "")),
+      function(id) bapp_preview_entry(ws, id)
+    )
   )
 }
 
@@ -126,6 +170,26 @@ bapp_ws_unlisten <- function(ws, id) {
   if (exists(id, envir = ws$listeners, inherits = FALSE)) {
     rm(list = id, envir = ws$listeners)
   }
+  ws$uploads[[id]] <- NULL
+  invisible(NULL)
+}
+
+# The address this page uploads files to (spec 6.8): one per session, handed
+# out by Shiny, so it is only known to a page that was let in.
+bapp_ws_register_upload <- function(ws, id, session) {
+  if (!is.function(session$registerDataObj)) {
+    return(invisible(NULL))
+  }
+  url <- tryCatch(
+    session$registerDataObj("bld_upload", NULL, bapp_upload_handler(ws)),
+    error = function(e) NULL
+  )
+  if (!is.null(url)) {
+    ws$uploads[[id]] <- list(
+      url = url,
+      max_bytes = if (is.finite(ws$max_upload_bytes)) ws$max_upload_bytes
+    )
+  }
   invisible(NULL)
 }
 
@@ -137,6 +201,9 @@ bapp_ws_unlisten <- function(ws, id) {
 #'   changed nothing).
 #' @noRd
 bapp_ws_publish <- function(ws, to = NULL, reply = NULL, scope = "all") {
+  if (identical(scope, "none")) {
+    return(invisible(NULL))
+  }
   state <- bapp_ws_state(ws)
   ids <- if (identical(scope, "origin")) {
     intersect(to, ls(ws$listeners))
@@ -145,6 +212,7 @@ bapp_ws_publish <- function(ws, to = NULL, reply = NULL, scope = "all") {
   }
   for (id in ids) {
     payload <- state
+    payload$upload <- ws$uploads[[id]]
     if (identical(id, to) && !is.null(reply)) {
       payload$reply <- reply
     }
@@ -232,13 +300,36 @@ bapp_ws_edit <- function(ws, text) {
   if (inherits(edited, "error")) {
     return(bapp_reply(rid, FALSE, conditionMessage(edited)))
   }
+  bapp_ws_replace(ws, edited)
+  bapp_reply(rid, TRUE)
+}
+
+# The recipe is now `edited`. Nothing happens when it is the same recipe.
+bapp_ws_replace <- function(ws, edited) {
   if (!identical(edited, ws$recipe)) {
     before <- bapp_sources_of(ws$recipe)
     ws$recipe <- edited
     ws$version <- ws$version + 1L
     bapp_ws_sources(ws, before)
+    # the queue is told what the new recipe needs; what it can now fill in is
+    # written into the recipe
+    bapp_ws_refresh(ws)
   }
-  bapp_reply(rid, TRUE)
+  invisible(ws)
+}
+
+# A change the server itself makes (the folder the user chose): the same path
+# as an edit of the page, so the rules of the recipe apply to it too.
+bapp_ws_set <- function(ws, path, value) {
+  edited <- tryCatch(
+    eng_recipe_edit(ws$recipe, path, value),
+    error = function(e) e
+  )
+  if (inherits(edited, "error")) {
+    return(bapp_reply(NULL, FALSE, conditionMessage(edited)))
+  }
+  bapp_ws_replace(ws, edited)
+  bapp_reply(NULL, TRUE)
 }
 
 # Handle `bld_edit` of one page: a change goes to every page, a refusal only
@@ -325,6 +416,7 @@ bapp_sync_session <- function(ws, input, session) {
   me <- bapp_ws_listen(ws, function(type, message) {
     session$sendCustomMessage(type, message)
   })
+  bapp_ws_register_upload(ws, me, session)
   session$onSessionEnded(function() bapp_ws_unlisten(ws, me))
   shiny::observeEvent(
     input$bld_edit,

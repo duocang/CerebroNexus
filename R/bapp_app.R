@@ -320,8 +320,24 @@ bapp_app_object <- function(
     server = bapp_server(access_key, ws),
     onStart = function() {
       shiny::addResourcePath("cnx-web", web)
+      # the staged data sets the preview draws, under a prefix of this run's own
+      if (!is.null(ws$scratch)) {
+        dir.create(
+          bapp_preview_root(ws),
+          recursive = TRUE,
+          showWarnings = FALSE
+        )
+        shiny::addResourcePath(ws$preview_prefix, bapp_preview_root(ws))
+      }
+      # one timer for the workspace: the queue is looked at while the Builder
+      # runs, whether a page is open or not
+      bapp_ws_start_ticker(ws)
       shiny::onStop(function() {
         shiny::removeResourcePath("cnx-web")
+        if (!is.null(ws$scratch)) {
+          shiny::removeResourcePath(ws$preview_prefix)
+        }
+        bapp_ws_close(ws)
         bapp_scratch_remove(scratch)
       })
     },

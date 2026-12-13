@@ -191,7 +191,7 @@ describe("the probe", () => {
       { code: "BI-S06", level: "warn", dataset: "d02", field: "source", acknowledged: true },
     ]);
     expect(p.datasets.map((d) => [d.id, d.status])).toEqual([["d01", "blocked"], ["d02", "changed"]]);
-    expect(p.buildState).toEqual({ enabled: false, blocking: 1, running: false });
+    expect(p.buildState).toEqual({ enabled: false, blocking: 1, running: false, phase: "idle", phases: ["idle"], accounts: [] });
     expect(p.output).toEqual({ name: null, kind: "app", dir: null, datasets: 2 });
     expect(p.selected).toBe("d01");
     expect(p.connected).toBe(true);
@@ -244,7 +244,7 @@ describe("the recipe, in edits", () => {
     const model = new BuilderModel(createBuilderBridge(port));
     port.receive("bld_state", statePayload({ output: { name: "out", dir: "D:/out", kind: "datasets" } }));
     const recipe = model.state.value?.recipe;
-    expect(recipe && outputOf(recipe)).toEqual({ name: "out", kind: "datasets", dir: "D:/out", datasets: 2 });
+    expect(recipe && outputOf(recipe)).toMatchObject({ name: "out", kind: "datasets", dir: "D:/out", datasets: 2 });
   });
 });
 

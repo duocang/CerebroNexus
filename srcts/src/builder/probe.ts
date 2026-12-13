@@ -1,11 +1,11 @@
 // What `window.__bldProbe` reads from the page (spec 11, contracts 3.1).
 import { installBuilderProbe } from "@cnx/bridge";
-import type { BuilderProbe, ProbeDataset, ProbeProblem } from "@cnx/bridge";
+import type { BuilderProbe, ProbeDataset, ProbePreview, ProbeProblem, RequestLog } from "@cnx/bridge";
 import type { BuilderModel } from "./model";
 import { outputOf } from "./recipe";
 import type { StatusLog } from "./statuslog";
 
-export function installProbe(model: BuilderModel, log: StatusLog, target: object): BuilderProbe {
+export function installProbe(model: BuilderModel, log: StatusLog, target: object, requests?: RequestLog): BuilderProbe {
   return installBuilderProbe(
     {
       recipe: () => {
@@ -25,11 +25,33 @@ export function installProbe(model: BuilderModel, log: StatusLog, target: object
       jobs: () => [...model.jobs.value],
       buildState: () => {
         const b = model.state.value?.build;
-        return b === undefined ? null : { enabled: b.enabled, blocking: b.blocking, running: b.running };
+        return b === undefined
+          ? null
+          : { enabled: b.enabled, blocking: b.blocking, running: b.running, phase: b.phase, phases: log.phases(), accounts: [...b.accounts] };
       },
       output: () => {
         const s = model.state.value;
-        return s === null ? null : outputOf(s.recipe);
+        if (s === null) return null;
+        const o = outputOf(s.recipe);
+        return { name: o.name, kind: o.kind, dir: o.dir, datasets: o.datasets };
+      },
+      preview: (): ProbePreview | null => {
+        const s = model.previewing.value;
+        const id = model.current.value;
+        if (s === null || id === null) return null;
+        const panel = s.state.value.panels[0];
+        const by = panel?.colorBy;
+        return {
+          dataset: id,
+          status: s.status.value,
+          cells: s.n,
+          drawn: s.shown.value,
+          projection: s.projections.find((p) => p.id === panel?.space.id)?.name ?? null,
+          colorBy: by !== undefined && by.kind === "meta" ? by.column : null,
+          legend: s.legend.value.map((i) => ({ label: i.label, color: i.color, count: i.count })),
+          requests: requests?.all().length ?? 0,
+          errors: s.error.value === null ? [] : [s.error.value],
+        };
       },
       selected: () => model.current.value,
       notice: () => model.notice.value,
