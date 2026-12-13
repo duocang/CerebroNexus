@@ -815,3 +815,18 @@ div.dt-button-collection .dt-button:hover { background: var(--cnx-color-accent-s
 .cnx-share-section h3 { margin: 0 0 var(--cnx-space-1); font-size: var(--cnx-font-size-title); }
 .cnx-share-section p { margin: 0 0 var(--cnx-space-3); }
 .cnx-share-actions { display: flex; flex-wrap: wrap; gap: var(--cnx-space-3); }
+
+/* the Gene expression page: the toolbar of the old page, the gene field with its pop-up, the three channels, the sentences about genes */
+.cnx-expression-toolbar { align-items: flex-end; }
+.cnx-expression-toolbar > .cnx-gene-box { flex: 1 1 calc(var(--cnx-control-min) * 2); min-width: var(--cnx-control-min); max-width: none; }
+.cnx-geneselector.cnx-compact { position: relative; max-width: none; }
+.cnx-geneselector.cnx-compact .cnx-gene-popup { position: absolute; top: 100%; left: 0; right: 0; z-index: var(--cnx-layer-float); box-sizing: border-box; padding: var(--cnx-space-1); background: var(--cnx-color-surface); border: var(--cnx-line-width) solid var(--cnx-color-border-soft); border-radius: var(--cnx-radius-md); box-shadow: var(--cnx-shadow-2); }
+.cnx-gene-popup[hidden] { display: none; }
+.cnx-gene-validation { display: flex; align-items: center; gap: var(--cnx-space-1); margin: var(--cnx-space-1) 0 0; color: var(--cnx-color-warning); font-size: var(--cnx-font-size-small); }
+.cnx-gene-validation strong { color: var(--cnx-color-text); }
+.cnx-expression-toolbar .cnx-rgb { display: flex; flex-direction: column; gap: var(--cnx-space-1); flex: 1 1 calc(var(--cnx-control-min) * 2); }
+.cnx-rgb-fields { display: flex; gap: var(--cnx-space-3); }
+.cnx-rgb-fields .cnx-channel { display: flex; flex-direction: row; align-items: center; gap: var(--cnx-space-1); flex: 1; min-width: 0; }
+.cnx-rgb-fields .cnx-channel input { flex: 1; min-width: 0; }
+.cnx-channel-dot { flex: none; width: var(--cnx-dot-size); height: var(--cnx-dot-size); border-radius: var(--cnx-radius-round); }
+.cnx-expression .cnx-bar { align-items: center; }

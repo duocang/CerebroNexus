@@ -72,3 +72,34 @@ export const IN_SELECTED_INFO =
   "This plot compares selected and non-selected cells. Mean expression mode averages the selected genes for each cell; Separate panels and RGB modes retain one panel per gene or populated channel.";
 export const RGB_NOTE =
   "RGB starts with the first three available genes; your full gene list is kept. Each channel uses its own maximum, so brightness is not comparable across genes.";
+
+export const DETAILS_TITLE = "Details of selected cells";
+export function DetailsInfo(): VNode {
+  return (
+    <>
+      <p>
+        Table containing meta data (some columns may be hidden, check the 'Column visibility' button) for cells selected in the plot using the box or lasso selection tool. If you want the table to contain all cells in the data set, you must select all cells in the plot. The table can be saved to disk in CSV or Excel format for further analysis.
+      </p>
+      <h4>Options</h4>
+      <p>
+        <b>Automatically format numbers</b>
+        <br />
+        When active, columns in the table that contain different types of numeric values will be formatted based on what they <u>seem</u> to be. The algorithm will look for integers (no decimal values), percentages, p-values, log-fold changes and apply different formatting schemes to each of them. Importantly, this process does that always work perfectly. If it fails and hinders working with the table, automatic formatting can be deactivated.
+        <br />
+        <em>This feature does not work on columns that contain 'NA' values.</em>
+        <br />
+        <b>Highlight values with colours</b>
+        <br />
+        Similar to the automatic formatting option, when active, CerebroNexus will look for known columns in the table (those that contain grouping variables), try to interpret column content, and use colours and other stylistic elements to facilitate quick interpretation of the values. If you prefer the table without colours and/or the identification does not work properly, you can simply deactivate this feature.
+        <br />
+        <em>This feature does not work on columns that contain 'NA' values.</em>
+        <br />
+        <br />
+        <em>Columns can be re-ordered by dragging their respective header.</em>
+      </p>
+    </>
+  );
+}
+
+export const PLOT_TITLE = "Plot of selected cells";
+export const PLOT_INFO = "For categorical colours, bars show the groups in the selected cells. For continuous colours, violin/box plots compare selected and unselected cells.";

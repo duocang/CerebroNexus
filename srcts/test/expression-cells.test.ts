@@ -359,6 +359,40 @@ describe("the summary charts", () => {
     await until(() => session.summary.byVariable.value === null);
   });
 
+  it("has the display mode of the old page: mean, separate panels and RGB, and keeps the choice of panels through RGB", async () => {
+    const { session } = await opened();
+    await session.addText("G001,G002,G003");
+    expect(session.displayMode.value).toBe("combined");
+    await session.setDisplayMode("separate");
+    expect(session.displayMode.value).toBe("separate");
+    expect(session.drawn.value).toHaveLength(3);
+    await session.setDisplayMode("rgb");
+    expect(session.displayMode.value).toBe("rgb");
+    await session.setDisplayMode("combined");
+    expect(session.displayMode.value).toBe("combined");
+    expect(session.drawn.value).toHaveLength(1);
+  });
+
+  it("says the old sentence when separate panels cannot be made", async () => {
+    const { session } = await opened();
+    await session.addText(Array.from({ length: 10 }, (_, i) => `G${String(i + 1).padStart(3, "0")}`).join(","));
+    await session.setDisplayMode("separate");
+    expect(session.notice.value).toBe("Showing mean expression: Separate panels supports 2–9 genes in a 2D projection.");
+  });
+
+  it("draws the share of the cells the Settings ask for, and the same cells are counted as shown", async () => {
+    const { session, calls } = await opened();
+    await session.addText("G001");
+    await session.setAppearance({ pct: 50 });
+    expect(session.tools.shown.value).toBeLessThan(session.n);
+    expect(session.tools.shown.value).toBeGreaterThan(0);
+    expect(calls.panels.get("expr0")?.share).toBe(0.5);
+    await session.setAppearance({ pointSize: 6, opacity: 0.4 });
+    expect(calls.panels.get("expr0")).toMatchObject({ size: 6, opacity: 0.4 });
+    await session.setAppearance({ pct: 100 });
+    expect(session.tools.shown.value).toBe(session.n);
+  });
+
   it("gives a panel to each gene or channel, and makes nothing while the charts are out of view", async () => {
     const { session } = await opened();
     await session.addText("G001,G002,G003");

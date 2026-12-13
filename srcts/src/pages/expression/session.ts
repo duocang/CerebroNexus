@@ -11,7 +11,7 @@ import type { Dataset } from "@cnx/dataset";
 import { randomRank } from "@cnx/derive";
 import type { GeneIndex, Manifest } from "@cnx/protocol";
 import type { PanelSpec, Renderer } from "@cnx/render";
-import { defaultCamera3dFor, fitCamera, orbit, pan3, panBy, sphereOf, zoomAt, zoomAt3 } from "@cnx/state";
+import { defaultCamera3dFor, fitCamera, fitScale, orbit, pan3, panBy, selectedRows, sphereOf, zoomAt, zoomAt3 } from "@cnx/state";
 import type { Camera, Filter } from "@cnx/state";
 import type { Tokens } from "@cnx/ui";
 import { DEFAULT_TOKENS } from "@cnx/ui";
@@ -578,6 +578,30 @@ export class ExpressionSession {
     const s = this.panelSize();
     if (cam.kind === "2d") this.move(zoomAt(cam, sp.bounds, s, false, s.width / 2, s.height / 2, factor));
     else if (sp.z !== null) this.move(zoomAt3(cam, sphereOf(sp.xy, sp.z), s, s.width / 2, s.height / 2, factor));
+  }
+
+  /** Zooms the picture to the cells that are selected (2D only). */
+  focusSelection(): void {
+    const sel = this.tools.effective.value;
+    const cam = this.camera.value;
+    const sp = this.space;
+    if (sel === null || cam === null || cam.kind !== "2d" || sp === null) return;
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    for (const r of selectedRows(sel)) {
+      const x = sp.xy[r * 2] as number;
+      const y = sp.xy[r * 2 + 1] as number;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+    if (x0 === Infinity) return;
+    const room = this.panelSize();
+    const zoom = (Math.min(room.width / Math.max(x1 - x0, 1e-9), room.height / Math.max(y1 - y0, 1e-9)) * 0.9) / fitScale(sp.bounds, room);
+    this.move({ ...cam, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, zoom: Math.min(Math.max(zoom, 0.1), 1e5) });
   }
 
   resetView(): void {

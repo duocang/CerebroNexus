@@ -7,7 +7,8 @@ import type { VNode } from "preact";
 import { Chart, drawChart } from "@cnx/charts";
 import type { ChartSpec } from "@cnx/charts";
 import { chartHost } from "@cnx/render";
-import { readChartStyle, Section, Select, THEME_EVENT } from "@cnx/ui";
+import { Box, readChartStyle, Select, THEME_EVENT } from "@cnx/ui";
+import { BY_GENE_INFO, BY_GROUP_INFO, IN_SELECTED_INFO, PLOT_INFO, PLOT_TITLE } from "./info";
 import type { Made } from "./summary";
 import type { ExpressionSummary } from "./summarysession";
 import { previewBars } from "./preview";
@@ -53,23 +54,31 @@ export function SummaryView({ summary }: { summary: ExpressionSummary }): VNode 
   const bars = summary.bars.value;
   const byGroup = summary.byGroup.value;
   const inSelection = summary.inSelection.value;
+  const byVariable = summary.byVariable.value;
+  // the boxes in the order of the old page: the selection first, then by group, then by gene
   return (
     <div class="cnx-summary" ref={root} aria-busy={summary.busy.value > 0}>
-      {bars !== null && (
-        <Section title="Expression levels by gene" info="Mean log-normalised expression across the cells that are drawn, for up to 50 of the chosen genes. It is shown when at least two genes are chosen.">
-          <Plot made={bars} style={style} name="expression-by-gene" empty="No gene" />
-        </Section>
-      )}
-      {byGroup !== null && (
-        <Section title="Expression levels by group" info="Log-normalised expression of each level of a group. The mean mode averages the chosen genes for each cell; separate panels and RGB keep a panel for each gene or channel.">
-          <Select label="Group" value={summary.column.value} options={summary.columns.map((c) => ({ value: c, label: c }))} onChange={(c) => summary.setColumn(c)} />
-          <Plot made={byGroup} style={style} name="expression-by-group" empty="No cell" />
-        </Section>
+      {byVariable !== null && (
+        <Box title={PLOT_TITLE} info={PLOT_INFO}>
+          <Select label="Variable to compare:" value={summary.variableColumn.value} options={summary.variables.map((c) => ({ value: c, label: c }))} onChange={(c) => summary.setVariable(c)} />
+          <Plot made={byVariable} style={style} name="expression-selected-cells" empty="No cell" />
+        </Box>
       )}
       {inSelection !== null && (
-        <Section title="Expression levels in selected cells" info="Compares the selected cells with the others that are drawn. The mean mode averages the chosen genes for each cell; separate panels and RGB keep a panel for each gene or channel.">
+        <Box title="Expression levels in selected cells" info={IN_SELECTED_INFO}>
           <Plot made={inSelection} style={style} name="expression-in-selection" empty="No cell" />
-        </Section>
+        </Box>
+      )}
+      {byGroup !== null && (
+        <Box title="Expression levels by group" info={BY_GROUP_INFO}>
+          <Select label="Select a group to show expression by:" value={summary.column.value} options={summary.columns.map((c) => ({ value: c, label: c }))} onChange={(c) => summary.setColumn(c)} />
+          <Plot made={byGroup} style={style} name="expression-by-group" empty="No cell" />
+        </Box>
+      )}
+      {bars !== null && (
+        <Box title="Expression levels by gene" info={BY_GENE_INFO}>
+          <Plot made={bars} style={style} name="expression-by-gene" empty="No gene" />
+        </Box>
       )}
       {summary.error.value !== null && (
         <p class="cnx-error" role="alert">

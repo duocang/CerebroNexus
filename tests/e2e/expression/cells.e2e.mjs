@@ -11,7 +11,7 @@ import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { after, before, describe, test } from "node:test";
 import { canvasBox, choose, drag, openSettings, reference, settled, startApp, startBrowser, useTool } from "../projection/harness.mjs";
-import { addGenes, chartOf, chunkRequests, clearGenes, check, deriveRequests, openExpression, pixelOf, quantile7, rowsInBox, showCharts, state, tableRows, viridis } from "./helpers.mjs";
+import { addGenes, chartOf, chunkRequests, clearGenes, check, deriveRequests, openExpression, pixelOf, quantile7, rowsInBox, showCharts, showGeneList, state, tableRows, viridis } from "./helpers.mjs";
 
 const SHOTS = process.env.CNX_E2E_SHOTS;
 let app;
@@ -354,7 +354,7 @@ describe("EXP-C-14 the charts under the picture", () => {
     assert.deepEqual(inSel.panels[0].stats.n, [sel.visibleN, A.n - sel.visibleN]);
     // a different group
     await page.locator(".cnx-summary").scrollIntoViewIfNeeded();
-    await choose(page, "Group", "sample");
+    await choose(page, "show expression by", "sample");
     await page.waitForFunction(() => window.__cnxProbe.controls().groupColumn === "sample");
     await settled(page, 500);
     const byGroup = await chartOf(page, "by_group");
@@ -403,6 +403,7 @@ describe("EXP-C-15 the card of a gene of the list", () => {
     const before = await state(page);
     const draws = before.panels.map((p) => p.drawCount);
     const hover = async (gene) => {
+      await showGeneList(page);
       await page.locator(".cnx-gene-list .cnx-gene", { hasText: gene }).first().hover();
       await page.waitForFunction(() => window.__cnxProbe.controls().preview !== null, undefined, { timeout: 5000 });
     };
@@ -440,6 +441,7 @@ describe("EXP-C-15 the card of a gene of the list", () => {
   test("a gene that is chosen has no card, and the card follows the filters", async () => {
     const page = await openExpression(browser, app);
     await addGenes(page, "G001");
+    await showGeneList(page);
     await page.locator(".cnx-gene-list .cnx-gene", { hasText: "G001" }).first().hover();
     await page.waitForTimeout(600);
     assert.equal((await state(page)).controls.preview, null);
@@ -451,6 +453,7 @@ describe("EXP-C-15 the card of a gene of the list", () => {
     await row.locator(".cnx-check", { hasText: new RegExp(`^\\s*${A.columns.cell_type.levels[0]}\\s*$`) }).locator("input").check();
     await settled(page);
     await page.keyboard.press("Escape");
+    await showGeneList(page);
     await page.locator(".cnx-gene-list .cnx-gene", { hasText: "G009" }).first().hover();
     await page.waitForFunction(() => window.__cnxProbe.controls().preview !== null, undefined, { timeout: 5000 });
     assert.equal((await state(page)).controls.preview.n, A.columns.cell_type.counts[0], "only the cells that are drawn");

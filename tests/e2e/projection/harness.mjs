@@ -197,7 +197,8 @@ export async function canvasBox(page) {
 }
 
 export async function useTool(page, name) {
-  await page.locator(".cnx-tools button", { hasText: name }).first().click();
+  // the tools are icon buttons named by their aria-label (the pane bar), or buttons with the word
+  await page.locator(`.cnx-tools button[aria-label="${name}"], .cnx-tools button:has-text("${name}")`).first().click();
 }
 
 /** Drags the current tool from one point of the canvas to another, as fractions of its size. */
