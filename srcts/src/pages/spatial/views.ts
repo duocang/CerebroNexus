@@ -30,8 +30,8 @@ export type Scope = Pick<ViewDef, "section" | "sample" | "roi" | "split">;
 
 export const viewKey = (v: Scope): string => v.section + (v.sample === null ? "" : `~s${v.sample}`) + (v.roi === null ? "" : `~r${v.roi}`) + (v.split === null ? "" : `~x${v.split.level}`);
 
-/** The key a picture choice is kept under: the views that differ only by a split share their picture. */
-export const pictureKeyOf = (v: Scope): string => viewKey({ ...v, split: null });
+/** The key a picture choice is kept under: the section, so the list of pictures of a section governs all its views (a sample, a ROI, a split). */
+export const pictureKeyOf = (v: Scope): string => v.section;
 
 export const panelKey = (view: string, channel: 0 | 1 | 2 | null): string => (channel === null ? view : `${view}#c${channel}`);
 

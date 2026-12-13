@@ -60,12 +60,18 @@ describe("SPT-C-01 one section", () => {
     await chooseSections(page, [["s_b", false]]);
     s = await state(page);
     assert.equal(s.panels.length, 1);
-    assert.equal(s.panels[0].nPoints, 150);
-    assert.equal(s.panels[0].space, "section:000");
+    // SPT-007: the first sample is shown (this section has cells of several), so the panel has those cells of the 150
+    const codes = u8(path.join(app.a.dir, app.a.manifest.meta.find((c) => c.name === "sample").res.path));
+    const first = codes.reduce((a, c) => Math.min(a, c), 255);
     const sec = section("000");
-    const rows = [0, 17, 149].map((i) => sec.rows[i]);
-    const got = await page.evaluate((r) => window.__cnxProbe.coords(0, r), rows);
-    [0, 17, 149].forEach((i, k) => {
+    const mineAt = Array.from(sec.rows.keys()).filter((i) => codes[sec.rows[i]] === first);
+    assert.ok(mineAt.length > 0 && mineAt.length < 150);
+    assert.equal(s.panels[0].nPoints, mineAt.length);
+    assert.equal(s.panels[0].section, "000");
+    assert.equal(s.panels[0].space, "section:000~s" + first);
+    const pick = [0, 17, mineAt.length - 1].map((k) => mineAt[k] ?? mineAt[0]);
+    const got = await page.evaluate((r) => window.__cnxProbe.coords(0, r), pick.map((i) => sec.rows[i]));
+    pick.forEach((i, k) => {
       assert.ok(Math.abs(got[k][0] - sec.xy[i * 2]) < 1e-3 && Math.abs(got[k][1] - sec.xy[i * 2 + 1]) < 1e-3, `point ${i}`);
     });
     assert.equal(s.panels[0].image.id, "000");
@@ -74,7 +80,7 @@ describe("SPT-C-01 one section", () => {
     await chooseSections(page, [["s_a", false]]);
     s = await state(page);
     assert.equal(s.panels.length, 1);
-    assert.equal(s.panels[0].space, "section:001");
+    assert.match(s.panels[0].space, /^section:001(~s\d+)?$/, "the sample of the section that was chosen is shown");
     const m = app.a.manifest.spatial.sections[1];
     const cam = s.panels[0].camera;
     assert.ok(cam.x0 <= m.bounds[0][0] && cam.x1 >= m.bounds[0][1] && cam.y0 <= m.bounds[1][0] && cam.y1 >= m.bounds[1][1], JSON.stringify(cam));
@@ -148,7 +154,7 @@ describe("SP-03 and SPT-C-03 a grid reads what is in view and re-arranging asks 
     const tops = await page.$$eval(".cnx-panel-label", (els) => els.map((e) => e.getBoundingClientRect().top));
     assert.equal(tops.length, 1, "one column puts the second panel below the fold");
     await page.locator("label", { hasText: "Sync zoom" }).locator("input").check();
-    await page.locator(".cnx-tools button", { hasText: "Zoom in" }).click();
+    await page.locator('.cnx-tools button[aria-label="Zoom in"]').first().click();
     s = await state(page);
     const spans = s.panels.map((p) => p.camera.x1 - p.camera.x0);
     assert.ok(spans.every((x) => x > 0));

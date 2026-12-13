@@ -150,7 +150,7 @@ export function PanelBar({ session, onPng }: { session: SpatialSession; onPng: (
         if (key === undefined || !b.visible || session.section(key) === undefined) return null;
         const sec = session.section(key);
         return (
-          <div key={key} class="cnx-panel-tools" style={{ left: `${b.rect.x + b.rect.width}px`, top: `${b.rect.y - session.scrollTop}px` }} role="toolbar" aria-label={`Tools of ${session.defOf(key)?.label ?? sec?.name ?? key}`}>
+          <div key={key} class="cnx-panel-tools" style={{ left: `${b.rect.x + b.rect.width}px`, top: `${b.rect.y + b.rect.height - session.scrollTop}px` }} role="toolbar" aria-label={`Tools of ${session.defOf(key)?.label ?? sec?.name ?? key}`}>
             <button type="button" title="Back to the whole panel" onClick={() => session.resetView(key)}>
               Reset
             </button>

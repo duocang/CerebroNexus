@@ -383,3 +383,21 @@ describe("the outlines and names of the groups on a section (SPT-016, SPT-017)",
     expect(calls.panels["sec:000"]?.rim?.width).toBeCloseTo(0.7, 6);
   });
 });
+
+describe("memo", () => {
+  it("makes a value again only when its dependencies are not the same values", async () => {
+    const { Memo } = await import("../src/pages/spatial/memo");
+    const memo = new Memo();
+    let made = 0;
+    const a = {};
+    const make = () => ++made;
+    expect(memo.get("x", [a, 1], make)).toBe(1);
+    expect(memo.get("x", [a, 1], make)).toBe(1);
+    expect(memo.get("x", [{}, 1], make)).toBe(2);
+    expect(memo.get("x", [a], make)).toBe(3);
+    expect(memo.get("y", [a], make)).toBe(4);
+    memo.drop("x");
+    expect(memo.get("x", [a], make)).toBe(5);
+    expect(memo.get("y", [a], make)).toBe(4);
+  });
+});
