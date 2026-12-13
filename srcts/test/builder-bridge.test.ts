@@ -20,7 +20,7 @@ describe("bld_state", () => {
     expect(s.json).toContain('"recipe":1');
     expect(s.issues[0]).toMatchObject({ code: "BI-S02", level: "blocking", dataset: "d01" });
     expect(s.issues[1]?.dataset).toBeNull();
-    expect(s.datasets[0]).toEqual({ id: "d01", name: "PBMC", status: "blocked", detail: "the file does not exist", preview: null, preview_error: null });
+    expect(s.datasets[0]).toEqual({ id: "d01", name: "PBMC", status: "blocked", detail: "the file does not exist", values: "ready", columns: null, reductions: null, preview: null, preview_error: null });
     expect(s.build).toEqual({ enabled: false, blocking: 1, warnings: 0, running: false, phase: "idle", error: null, accounts: [], result: null });
     expect(s.reply).toBeNull();
   });
@@ -30,13 +30,22 @@ describe("bld_state", () => {
     expect(parseState(statePayload({ reply: { rid: null, ok: true, error: null } })).reply).toEqual({ rid: null, ok: true, error: null, text: null });
   });
 
-  it("knows the nine states, and refuses a tenth", () => {
-    expect(DATASET_STATUSES).toHaveLength(9);
+  it("knows the eight states, and refuses a ninth", () => {
+    expect(DATASET_STATUSES).toHaveLength(8);
     for (const status of DATASET_STATUSES) {
       const s = parseState(statePayload({ datasets: [{ id: "d01", name: "a", status, detail: null }], names: ["a"] }));
       expect(s.datasets[0]?.status).toBe(status);
     }
     expect(() => parseState(statePayload({ datasets: [{ id: "d01", name: "a", status: "sleeping" as never, detail: null }], names: ["a"] }))).toThrow(BridgeError);
+  });
+
+  it("carries what the head says, and whether the values are written", () => {
+    const columns = [{ name: "cell_type", type: "character" }];
+    const reductions = [{ name: "umap", dims: 2 }];
+    const s = parseState(statePayload({ names: ["a"], datasets: [{ id: "d01", name: "a", status: "configurable", detail: null, values: "pending", columns, reductions }] }));
+    expect(s.datasets[0]).toMatchObject({ values: "pending", columns, reductions });
+    expect(() => parseState(statePayload({ names: ["a"], datasets: [{ id: "d01", name: "a", status: "configurable", detail: null, values: "soon" as never }] }))).toThrow(BridgeError);
+    expect(() => parseState(statePayload({ names: ["a"], datasets: [{ id: "d01", name: "a", status: "configurable", detail: null, columns: [{ name: "x" }] as never }] }))).toThrow(BridgeError);
   });
 
   it("refuses what does not fit the protocol", () => {
@@ -189,7 +198,7 @@ describe("the probe", () => {
       src: {
         recipe: () => ({ version: ++calls.n, json: "{}" }),
         problems: () => [],
-        datasets: () => [{ id: "d01", name: "a", status: "ready" as const, statusHistory: ["queued" as const, "ready" as const] }],
+        datasets: () => [{ id: "d01", name: "a", status: "ready" as const, values: "ready" as const, columns: null, reductions: null, statusHistory: ["queued" as const, "ready" as const] }],
         jobs: () => [],
         buildState: () => ({ enabled: true, blocking: 0, running: false, phase: "idle", phases: ["idle"], accounts: [] }),
         output: () => null,

@@ -21,7 +21,7 @@ export function installProbe(model: BuilderModel, log: StatusLog, target: object
           acknowledged: i.acknowledged,
         })),
       datasets: (): ProbeDataset[] =>
-        (model.state.value?.datasets ?? []).map((d) => ({ id: d.id, name: d.name, status: d.status, statusHistory: log.of(d.id) })),
+        (model.state.value?.datasets ?? []).map((d) => ({ id: d.id, name: d.name, status: d.status, values: d.values, columns: d.columns === null ? null : d.columns.map((c) => c.name), reductions: d.reductions === null ? null : d.reductions.map((r) => r.name), statusHistory: log.of(d.id) })),
       jobs: () => [...model.jobs.value],
       buildState: () => {
         const b = model.state.value?.build;
