@@ -1351,6 +1351,8 @@
   - 依赖：GATE-B、E-11、E-12
   - 产物：分析的启用和参数；每个分析的状态（排队、运行、完成、出错）和错误信息
   - 验收：勾选后立刻开始；出错不阻塞其他分析和构建（除非用户要求必须成功）；改参数会取消并重排
+  - 实现备注（rebuild/b-15-17-analyses-appearance，未勾选）：数据集页面上的分析面板（`analysespanel.tsx`、`R/bapp_analyses.R`），每个分析显示排队、运行、完成、出错或已停止，出错显示错误全文并可单独重试；勾选即编辑配方，引擎的预计算立刻要这一步；改物种等参数换了键，旧键不再被要，运行中的旧任务被取消；出错的分析是警告 BI-A13，数据集状态不变，构建不等它，产物里没有它，构建报告的 `left_out` 记一笔；配方新增 `analyses.must_succeed`，勾了则出错是阻塞 BI-A11；物种不是 hg 或 mm 时线粒体/核糖体比例不排队（BI-C06 或 BI-A10 说明原因）。
+  - 已知缺口：来源自带的 marker 表目前引擎不支持用来算 pathways（只认计算或导入的）；无界面的 `buildCerebro()` 仍是分析出错整个构建中止，“出错不阻塞”只在 Builder 的构建里；顺带修了 `cnxAssemble()` 在来源已带 marker 表又计算 marker 时报“两张表同键”（后一个片段的表取代前一个）。
 
 - [ ] **B-16 附加材料**（M）
   - 依赖：GATE-B、E-13
@@ -1361,6 +1363,8 @@
   - 依赖：GATE-B、B-09
   - 产物：点大小、透明度、默认着色列、欢迎语等写进配方的 `appearance` 和清单的 `defaults`
   - 验收：只触发 `assemble`；预设在最终 Viewer 里生效
+  - 实现备注（同上，未勾选）：外观面板（`appearancepanel.tsx`、`appearance.ts`）：点大小、透明度、着色列（即 `meta.main_group`，与 B-11 的主分组控件是同一个字段）、轨迹比较变量、免疫页、36 个 `display` 默认值，每项都有“默认”（不写键）；欢迎语早已是输出栏的 `output.welcome`（B-08）。控件的取值范围由测试与配方 schema 对照。清单 `defaults` 的映射在 E-16 已有，本任务加了 display、免疫页的测试；Viewer 侧有测试证明投影页读 `point_size`、`point_opacity`、`display`。
+  - 已知缺口：Viewer 目前不读这些 `display` 键：`font_family`、全部 `gene_*`、`spatial_group_labels`、`spatial_draw_border`、`spatial_keep_square`、`spatial_region_outlines`、`spatial_picture_outline`（空间页读的是不带前缀的 `group_labels` 等），选了也不生效，待 Viewer 侧决定读或从 schema 删；与 S-19 的默认值是否一致未逐项核对。
 
 - [ ] **B-18 Project：保存、自动保存、打开、锁**（L）
   - 规格：第 6.10 节
