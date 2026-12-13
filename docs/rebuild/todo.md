@@ -1321,6 +1321,7 @@
   - 规格：`open-questions.md` Q-012
   - 内容：①`tests/testthat/test-eng-recipe.R:235`：schema 里的键 `receptor_key` 命中"禁止词"检查（在 GB 之前就有）：改键名或把检查的例外写清楚，二选一，写明理由；②`test-eng-progress.R:225、253`：要求换一个快任务 5 秒内跑完，负载下 7 到 9.7 秒：在空闲机器上确认，不过就把界限放宽并写明根据；③`datasets.e2e` 的"system dialog"：断言最多 2 个任务同时 running，实得 1（`parallel: 1`）：判断是测试假设过时（工作进程数默认）还是缺陷，改测试或改代码
   - 验收：三项各有结论和提交；`npm run all` 和对应 R 测试过
+  - 备注（2026-12-14，`rebuild/gb07`）：①选"加例外"：`key$` 是防访问密钥/API 密钥，`receptor_key` 是 TCR 受体用 CDR3 还是 V 基因加 CDR3 来区分（`cdr3`/`v_gene+cdr3`），与 `add_hla()` 参数、清单 `hla` 同名，只改配方里的名字会让一个概念两个名字；测试只豁免这一个键。②不再计时：长步骤跑到末尾才留下结束标记，只有一个工作进程时，快步骤能跑说明长步骤被停了，断言没有结束标记；原来的 5 秒量的是新工作进程 `pkgload::load_all` 的启动。③测试假设过时，队列没问题：对话框选的 `pbmc_seurat.rds` 已被前一个测试读过，同文件的第二个数据集共享那个任务，只剩 h5ad 一个要读；改成选两个没读过的文件（`pbmc_SCE.rds`、`small_csr.h5ad`），e2e 应用固定 `cerebro.workers = 2`，实测同时运行 2 个。
 
 - [x] **B-10 表达来源与物种**（M） `18097b0cb` — assay/layer 选项来自 probe，物种下拉（勾选 percent_mt_ribo 或 pathways 才必填，BI-C06/C07/A10），`expression` 键不随物种变；e2e 70 个里 68 过（2 个是 GB-07 的已知项）；窄屏、矩阵不提前算时的行为未测
   - 依赖：GATE-B
