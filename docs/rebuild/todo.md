@@ -843,29 +843,29 @@
 
 ## M6 专科散点（T 组）
 
-- [ ] **T-01 Trajectory**（L）
+- [x] **T-01 Trajectory**（L） `67f8a728b` — Trajectory；
   - 依赖：GATE-A、C-06
   - 参考：`inst/viewer/trajectory/`
   - 产物：轨迹投影（点和边）；沿 pseudotime 的分布图；状态与分组的表和图
   - 验收：与数值参考和 S-09 一致
 
-- [ ] **T-02 免疫克隆投影**（M）
+- [x] **T-02 免疫克隆投影**（M） `67f8a728b` — 免疫克隆投影；Clonal UMAP 与 R 整页合成选项卡；
   - 依赖：GATE-A、F-15
   - 参考：`inst/viewer/immune_repertoire/visualizations.R:877-1138`
   - 验收：按克隆大小着色的结果与数值参考一致
 
-- [ ] **T-03 motif 网络**（M）
+- [x] **T-03 motif 网络**（M） `67f8a728b` — motif 网络；与 R 整页合成选项卡；
   - 依赖：GATE-A、F-16
   - 参考：`inst/viewer/hla_tcr_motifs/visualizations.R:564-609`
   - 验收：点数、边数与数值参考一致
 
-- [ ] **T-04 Trekker**（L）
+- [x] **T-04 Trekker**（L） `67f8a728b` — Trekker：两套坐标行号一一对应，选区 734=734，8 类计数与参考相等；组织学图片合成；动画不重传坐标；耗时未测；
   - 依赖：SP-01、F-17
   - 参考：`inst/viewer/trekker/`
   - 产物：空间图、UMAP 并排、两者之间的过渡动画、向量场
   - 验收：两套坐标下的点一一对应；动画不重传坐标
 
-- [ ] **T-05 契约测试**（M）
+- [x] **T-05 契约测试**（M） `67f8a728b` — e2e:specialist 43/43；耗时未测；
   - 依赖：T-01 至 T-04
   - 产物：`tests/e2e/specialist/`
 
