@@ -204,19 +204,54 @@ cnx_tile_index_problems <- function(index, img) {
   out
 }
 
+# The pictures that are not in the data set but linked to by their path
+# (`source.link`, spec 4.8.1): the file must still be there and as large as it
+# was, or the data set would show something other than what it was made from.
+cnx_check_links <- function(manifest, acc) {
+  for (section in manifest[["spatial"]][["sections"]]) {
+    for (img in section[["images"]]) {
+      link <- img[["source"]][["link"]]
+      if (!identical(img[["kind"]], "tiled") || is.null(link)) {
+        next
+      }
+      path <- link[["path"]]
+      if (!file.exists(path)) {
+        acc$add(
+          path,
+          "link",
+          sprintf("the linked picture %s is not there any more", path)
+        )
+      } else if (file.size(path) != link[["bytes"]]) {
+        acc$add(
+          path,
+          "link",
+          sprintf(
+            "the linked picture %s has %s bytes, the data set was made with %s; the file was changed",
+            path,
+            format(file.size(path), scientific = FALSE),
+            format(link[["bytes"]], scientific = FALSE)
+          )
+        )
+      }
+    }
+  }
+  invisible(NULL)
+}
+
 # The picture a `tiled` image's files describe, or NULL for a source that has
 # no file to read (a url or a link).
 # `error` is the message of a file that cannot be read.
 cnx_tiled_file_image <- function(dir, img) {
   src <- img[["source"]]
   res <- src[["res"]]
+  link <- src[["link"]]
   if (
-    is.null(res) ||
+    (is.null(res) && is.null(link)) ||
       !(src[["format"]] %in% c(CNX_TILED_TIFF_FORMATS, "ome-zarr"))
   ) {
     return(NULL)
   }
-  f <- file.path(dir, res[["path"]])
+  f <- if (is.null(res)) link[["path"]] else file.path(dir, res[["path"]])
   if (!file.exists(f)) {
     return(NULL)
   }
@@ -274,7 +309,8 @@ cnx_full_tiled <- function(dir, img, acc, read) {
   if (is.null(file)) {
     return(invisible(NULL))
   }
-  path <- img[["source"]][["res"]][["path"]]
+  path <- img[["source"]][["res"]][["path"]] %||%
+    img[["source"]][["link"]][["path"]]
   if (!is.null(file$error)) {
     acc$add(path, "image", sprintf("%s cannot be read: %s", path, file$error))
     return(invisible(NULL))

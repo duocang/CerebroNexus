@@ -102,6 +102,7 @@ Suggests:
   stringdist,
   SummarizedExperiment,
   testthat (>= 3.0.0),
+  tiff,
   withr,
   writexl,
   xml2,
