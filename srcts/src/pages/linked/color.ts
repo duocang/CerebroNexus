@@ -18,6 +18,7 @@ import type { Clip, ColourRange } from "./range";
 
 export const GENE_CHOICE = "__gene__";
 export const RGB_CHOICE = "__rgb__";
+export const PANELS_CHOICE = "__panels__";
 
 export interface ColourChoice {
   value: string;
