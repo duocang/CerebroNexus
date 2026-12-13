@@ -17,6 +17,7 @@
 - 范围由 R 校验（schema：端口 1 至 65535 的整数，`max_upload_mb` 至少 1）；页面不重复校验，R 的拒绝原文显示在提示里（页面测试里有）。
 - **`localhost` 规范成 `127.0.0.1`**（BOU-006）：在 `bapp_edit_value()` 里做，因为 httpuv 只绑地址；同时去掉两端空白。大小写不敏感。
 - **清空输入框删除该键**（默认值生效）：页面把空文本发成 `null`。
+- **键盘最短路径多一站**：`Connection settings` 折叠块关闭时是 Tab 序里的一站，从数据集栏到 "构建" 由 10 站变 11 站；`workspace.e2e.mjs` 的上限从 10 改为 11（10 本来是 B-08 自己定的，不是规格数）。折叠块打开后多 2 站（Host、Port）。
 - **已知的旧缺陷，没改**：`eng_edit_in()` 删到 `output` 里最后一个键时整个 `output` 会被去掉，随后配方校验报 "is missing `output`"，这次编辑被拒。实际中 `output.name` 和 `output.dir` 是构建前必须有的，所以很少碰到；R 测试里先放一个 `name` 绕开。要改的话在 `eng_recipe.R`（不在 FP-08 的范围）。
 
 ### 3 预览装配失败时页面说原因
@@ -80,6 +81,7 @@
 - `preview.e2e.mjs`：5 条通过；新增的 Sections 视图 3 条通过（点出画布有像素，探针 `kind` 切换）。
 - `build.e2e.mjs`：10 条通过（含复制报告、连接设置）。第一次因 "Add files" 后 20 s 内数据集没进栏失败，是负载造成，单独重跑通过。
 - R 测试（WSL；除 `test-bapp-build.R` 外都是并入 `rebuild/main` 之前跑的）：`test-bapp-state.R`、`test-bapp-sync.R`、`test-bapp-build.R`、`test-bapp-preview.R`、`test-bapp-jobs.R`、`test-bapp-app.R`、`test-eng-analysis.R`、`test-eng-build.R` 通过。`test-bapp-add.R` 的 "several files are read at the same time" 在负载下超时（状态还在 ingesting），未在干净机器上重跑，不确定与本次改动无关，见清单第 11 条。
+- `access.e2e.mjs`（全过）、`workspace.e2e.mjs`（14 条通过；因本次改动改了三处断言：BI-S11 让九态里 `blocking` 由 2 变 3，Tab 序上限由 10 变 11）。`datasets.e2e.mjs`：6 条通过，"a typed path is a data set in the bar at once"（要求 3 s 内进栏）及其后依赖它的几条没过——在 `rebuild/main` 的原样检出上单独跑同一条，也是 8.7 s 才进栏（本分支 7.7 s），所以是机器负载，不是本次改动造成；在空闲机器上要重跑整个文件。
 - vitest：全部通过；`build.test.ts`、`rules.test.ts`、`overlays.test.ts`、`spatial.test.ts` 在机器忙时超过 5 s 默认超时，用 `--testTimeout=90000` 重跑通过。
 
 ## 待运行验证的清单（需要真机或浏览器）
@@ -94,7 +96,7 @@
 8. 读失败的数据集：把一个源文件改坏或删掉，状态条不再说 "Nothing needs attention"，问题列表里有 BI-S11，Build 按钮禁用。
 9. 预览出错：让装配失败（例如输出盘满或权限），数据集页显示原因。
 10. 还缺的 e2e：读失败的数据集（状态条文字、BI-S11）、预览装配失败时的原因、percent_mt_ribo 勾选后的构建。
-11. `test-bapp-add.R` 在空闲机器上重跑一次。
+11. `test-bapp-add.R` 和 `datasets.e2e.mjs`（整个文件）在空闲机器上重跑一次。
 12. 1 至 9 里已有 e2e 覆盖的（Sections 视图画出像素、复制报告、host/port 编辑）只覆盖了小数据；大数据切片（allen、xenium）和数十个数据集的发布仍要按 1 和 3 跑。
 
 ## 构建检查
