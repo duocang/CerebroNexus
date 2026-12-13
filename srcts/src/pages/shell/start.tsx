@@ -9,6 +9,7 @@ import { Catalog } from "@cnx/dataset";
 import type { DatasetEntry } from "@cnx/protocol";
 import type { Store } from "@cnx/store";
 import { linkPayload, parseLocation, locationSearch } from "./pages";
+import { installInfoHook } from "./infohook";
 import { ShellView } from "./shell";
 import type { PageComponent } from "./shell";
 import { createShell } from "./state";
@@ -107,6 +108,7 @@ export function startViewer({ doc, boot, store, port, components = {}, log = new
     const next = locationSearch(page, key, shell.entries.value.length >= 2);
     if (doc.location.search !== next) doc.defaultView?.history.replaceState(null, "", next);
   });
+  const stopInfo = installInfoHook(doc);
   const view = (
     <ShellView
       shell={shell}
@@ -128,6 +130,7 @@ export function startViewer({ doc, boot, store, port, components = {}, log = new
     bridge,
     stop() {
       stopAddress();
+      stopInfo();
       render(null, root);
       bridge.close();
     },
