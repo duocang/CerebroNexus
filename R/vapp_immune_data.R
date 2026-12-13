@@ -24,6 +24,8 @@ vapp_immune_rows <- function(ds) {
 # the stacked rows of the last data sets the process read
 vapp_immune_store <- new.env(parent = emptyenv())
 vapp_immune_store$rows <- list()
+# the readings going on, by fingerprint (`vapp_immune_read_once`)
+vapp_immune_store$reading <- list()
 
 vapp_immune_read <- function(ds) {
   entries <- Filter(

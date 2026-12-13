@@ -15,7 +15,9 @@ import { CLONE_BINS, COLORS, expansionOf, LEVELS, OTHER_CODE, OTHER_COLOR } from
 import { cellsOf, cloneSizes, DEFINITIONS, NO_CLONE } from "../src/pages/clonal/data";
 import { ClonalSession, READOUT_ROWS } from "../src/pages/clonal/session";
 import type { ScatterRenderer } from "../src/pages/scatter/session";
-import { TABS } from "../src/pages/clonal/immunepage";
+import { TABS, visibleTabs } from "../src/pages/clonal/immunepage";
+import { TAB_HELP } from "../src/pages/clonal/immunehelp";
+import { moveItem } from "../src/pages/clonal/ordering";
 import { pickWorkerFactory } from "./helpers/pick-harness";
 import { nodeWorkerFactory, startServer } from "./helpers/store-harness";
 import type { Server } from "./helpers/store-harness";
@@ -28,7 +30,7 @@ describe("the expansion levels (IMR-008)", () => {
     const want = JSON.parse(readFileSync(BINS_FILE, "utf8")) as { bins: Array<{ level: string; upper: number | null; color: string }>; other: string };
     expect(CLONE_BINS.map((b) => ({ level: b.level, upper: Number.isFinite(b.upper) ? b.upper : null, color: b.color }))).toEqual(want.bins);
     expect(OTHER_COLOR).toBe(want.other);
-    expect(LEVELS).toEqual(["Single", "Small", "Medium", "Large", "Hyperexpanded", "Other cells"]);
+    expect(LEVELS).toEqual(["Single (0 < X <= 1)", "Small (1 < X <= 5)", "Medium (5 < X <= 20)", "Large (20 < X <= 100)", "Hyperexpanded (100 < X)", "Other cells"]);
     expect(COLORS[OTHER_CODE]).toBe("#D9D9D9");
   });
 
@@ -210,11 +212,11 @@ describe("the session of the Clonal UMAP on the sample", () => {
     await session.setSplit("sample");
     const before = session.report().panels().map((p) => p.nVisible);
     const items = session.report().legend()[0]?.items ?? [];
-    const k = items.findIndex((i) => i.label === "Medium");
+    const k = items.findIndex((i) => i.label === "Medium (5 < X <= 20)");
     expect(k).toBeGreaterThanOrEqual(0);
     const gone = items[k]?.count as number;
     // the legend has no line for the levels without a cell: line k is not level k
-    expect(LEVELS.indexOf("Medium")).not.toBe(k);
+    expect(LEVELS.indexOf("Medium (5 < X <= 20)")).not.toBe(k);
     session.toggleLevel(k);
     const after = session.report().panels().map((p) => p.nVisible);
     expect(after[0]).toBe(before[0]);
@@ -261,7 +263,7 @@ describe("the session of the Clonal UMAP on the sample", () => {
     await session.hoverAt(x, y);
     const card = session.card.report();
     expect(card.stage).toBe("hover");
-    expect(card.values).toEqual({ Expansion: expect.stringMatching(/^(Single|Small|Medium|Large|Hyperexpanded)$/) });
+    expect(card.values).toEqual({ Expansion: expect.stringMatching(/^(Single|Small|Medium|Large|Hyperexpanded) \(/) });
     // the record that opens from the pinned card has the clone size after the position
     await session.clickAt(x, y);
     await session.card.openDetails();
@@ -299,8 +301,31 @@ describe("the session of the Clonal UMAP on the sample", () => {
   });
 });
 
-describe("the tabs of the Immune repertoire page (IMR-001)", () => {
-  it("has the Clonal UMAP first, under the name the data set's immune_tabs uses, then the tab that holds what R serves", () => {
-    expect(TABS.map((t) => t.id)).toEqual(["Clonal UMAP", "Repertoire statistics"]);
+describe("the tabs of the Immune repertoire page (IMR-001 to IMR-005, visual-diff IR-03, IR-05)", () => {
+  const ALL = ["Clonal UMAP", "Abundance", "Diversity", "Homeostasis", "Isotype", "Paired Scatter", "Clone Sharing", "Compare", "SizeDist"];
+  it("has the nine tabs of the old Viewer side by side, the Clonal UMAP first under the name the data set's immune_tabs uses", () => {
+    expect(TABS.map((t) => t.id)).toEqual(ALL);
+    expect(TAB_HELP.map((h) => h.id)).toEqual(ALL);
+    // the old Viewer calls the first "Clonal projection"; the others say what their id says
+    expect(TAB_HELP.map((h) => h.label)).toEqual(["Clonal projection", ...ALL.slice(1)]);
+    // every tab but the first is a page R serves, by the value of its radio
+    expect(TABS.slice(1).map((t) => t.r)).toEqual(["abundance", "diversity", "homeostasis", "isotype", "scatter", "sharing", "compare", "sizes"]);
+    expect(TAB_HELP.every((h) => h.short !== "" && h.summary !== "" && h.detail !== "")).toBe(true);
+  });
+  it("shows all of them when the author chose none, the chosen ones otherwise, and not Compare or SizeDist for one sample", () => {
+    expect(visibleTabs(null, 5)).toEqual(ALL);
+    expect(visibleTabs(undefined, 5)).toEqual(ALL);
+    expect(visibleTabs(["Abundance", "Clonal UMAP"], 5)).toEqual(["Clonal UMAP", "Abundance"]);
+    expect(visibleTabs(null, 1)).toEqual(ALL.filter((t) => t !== "Compare" && t !== "SizeDist"));
+    expect(visibleTabs(["Compare"], 1)).toEqual([]);
+  });
+});
+
+describe("putting the groups in order (IMR-006)", () => {
+  it("moves an item to a place of the list it is taken out of", () => {
+    expect(moveItem(["a", "b", "c", "d"], 0, 2)).toEqual(["b", "c", "a", "d"]);
+    expect(moveItem(["a", "b", "c", "d"], 3, 0)).toEqual(["d", "a", "b", "c"]);
+    expect(moveItem(["a", "b"], 5, 0)).toEqual(["a", "b"]);
+    expect(moveItem(["a", "b", "c"], 0, 99)).toEqual(["b", "c", "a"]);
   });
 });

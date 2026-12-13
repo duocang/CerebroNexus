@@ -11,7 +11,7 @@ const SHOTS = process.env.CNX_T_SHOTS ?? "C:/Users/wangx/Projects/catch/rebuild/
 mkdirSync(SHOTS, { recursive: true });
 
 const COLORS = ["#c7dcf0", "#8bb8de", "#5e9bc7", "#2f6fd6", "#1d4ea0"];
-const LEVELS = ["Single", "Small", "Medium", "Large", "Hyperexpanded"];
+const LEVELS = ["Single (0 < X <= 1)", "Small (1 < X <= 5)", "Medium (5 < X <= 20)", "Large (20 < X <= 100)", "Hyperexpanded (100 < X)"];
 const OTHER = "#D9D9D9";
 
 let app;
@@ -224,7 +224,7 @@ describe("CLN-C-05 the card of a cell", () => {
     await page.waitForFunction(() => window.__cnxProbe.card().stage === "hover" && window.__cnxProbe.card().title !== null);
     const card = await page.evaluate(() => window.__cnxProbe.card());
     assert.deepEqual(Object.keys(card.values), ["Expansion"]);
-    assert.equal(card.values.Expansion, "Hyperexpanded");
+    assert.equal(card.values.Expansion, "Hyperexpanded (100 < X)");
     await page.mouse.click(...at);
     await page.waitForFunction(() => window.__cnxProbe.card().stage === "pinned");
     await page.locator(".cnx-cellcard button", { hasText: "Details" }).click();

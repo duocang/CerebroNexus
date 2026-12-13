@@ -16,7 +16,7 @@ export const reference = (name, page) => JSON.parse(readFileSync(path.join(ROOT,
 
 /** A page on a started app, opened on `page` of data set `dataset`; its console errors are written down in `problems`. */
 /** The tab of a page whose first tab is a scatter page: the one that holds what R serves. */
-export const R_TAB = { immune_repertoire: "Repertoire statistics", hla_tcr_motifs: "Association and QC" };
+export const R_TAB = { immune_repertoire: "Abundance", hla_tcr_motifs: "Association and QC" };
 
 export async function openStats(browser, app, page, dataset = "a", viewport = { width: 1200, height: 900 }) {
   const p = await browser.newPage({ viewport });

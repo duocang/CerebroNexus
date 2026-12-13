@@ -24,7 +24,9 @@ after(async () => {
 });
 
 const pick = (page, id, value) => page.locator(`[id="${P}-${id}"]`).selectOption(value);
-const tab = (page, id) => page.locator(`input[name="${P}-tab"][value="${id}"]`).check({ force: true });
+// the tabs are the page's own row (the radio of R's page is hidden and set by it)
+const TAB_NAME = { abundance: "Abundance", diversity: "Diversity", homeostasis: "Homeostasis", isotype: "Isotype", scatter: "Paired Scatter", sharing: "Clone Sharing", compare: "Compare", sizes: "SizeDist" };
+const tab = (page, id) => page.locator(`[data-tab="${TAB_NAME[id]}"]`).click();
 /** Waits for a figure with traces; `check` tells which one. */
 const figure = (page, check = () => true) =>
   ready(page, (s) => {

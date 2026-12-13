@@ -99,6 +99,15 @@ vapp_immune_server <- function(id, dataset, selection, palette) {
       )
     })
     group <- shiny::reactive(vapp_pick(input$group, group_choices()))
+    # the order of the groups: the one the reader dragged them into (IMR-006),
+    # else the one the "Order groups" list says
+    custom_order <- shiny::reactive(vapp_immune_custom_order(
+      input$order_custom
+    ))
+    order_by <- shiny::reactive({
+      custom <- custom_order()
+      if (length(custom)) custom else input$order
+    })
     x_axis <- shiny::reactive(
       vapp_pick(input$x_axis, c("", column_choices()))
     )
@@ -122,8 +131,19 @@ vapp_immune_server <- function(id, dataset, selection, palette) {
     unit_values <- shiny::reactive(group_values() %||% x()$sample)
     units <- shiny::reactive({
       v <- unit_values()
+      vapp_immune_order_units(v[!is.na(v)], order_by())
+    })
+    # the list the groups are dragged in: in the order of the list above it,
+    # drawn again when that order or the groups change, not on every drag
+    base_units <- shiny::reactive({
+      v <- unit_values()
       vapp_immune_order_units(v[!is.na(v)], input$order)
     })
+    output$order_list <- shiny::renderUI({
+      input$order_reset
+      vapp_immune_order_list(ns("order_custom"), base_units())
+    })
+
     shiny::observeEvent(units(), {
       u <- units()
       keep <- intersect(input$compare_units, u)
@@ -151,6 +171,47 @@ vapp_immune_server <- function(id, dataset, selection, palette) {
     })
     has <- shiny::reactive(vapp_immune_clone_samples(x(), definition()))
 
+    # --- the paired scatter by a property of the samples (IMR-018, IMR-019):
+    # read only while its tab is open
+    scatter_open <- shiny::reactive(identical(input$tab, "scatter"))
+    sample_meta <- shiny::reactive({
+      shiny::req(scatter_open())
+      vapp_immune_sample_meta(open_ds(), x(), column_choices())
+    })
+    pair_choices <- shiny::reactive(vapp_immune_pair_choices(sample_meta()))
+    shiny::observeEvent(pair_choices(), {
+      choices <- pair_choices()
+      shiny::updateSelectInput(
+        session,
+        "pair_by",
+        choices = c("Manual group comparison" = "", choices$compare),
+        selected = if (isTRUE(input$pair_by %in% choices$compare)) {
+          input$pair_by
+        } else {
+          ""
+        }
+      )
+    })
+    pair_by <- shiny::reactive(
+      vapp_pick(input$pair_by, c("", pair_choices()$compare))
+    )
+    shiny::observeEvent(list(pair_by(), pair_choices()), {
+      choices <- pair_choices()
+      shiny::updateSelectInput(
+        session,
+        "facet_by",
+        choices = c("(none)" = "", choices$facet),
+        selected = vapp_immune_default_facet(
+          sample_meta(),
+          pair_by(),
+          choices$facet
+        )
+      )
+    })
+    facet_by <- shiny::reactive(
+      vapp_pick(input$facet_by, c("", pair_choices()$facet))
+    )
+
     # --- the page: the numbers of the tab that is open, and what is said
     tab <- shiny::reactive(vapp_pick(
       input$tab,
@@ -164,7 +225,7 @@ vapp_immune_server <- function(id, dataset, selection, palette) {
         definition(),
         chain(),
         group(),
-        input$order,
+        order_by(),
         input$scale,
         input$metric,
         x_axis(),
@@ -172,6 +233,8 @@ vapp_immune_server <- function(id, dataset, selection, palette) {
         input$thresholds,
         input$scatter_x,
         input$scatter_y,
+        if (scatter_open()) pair_by(),
+        if (scatter_open()) facet_by(),
         input$graph,
         input$dot_size,
         unit_column(),
@@ -193,7 +256,7 @@ vapp_immune_server <- function(id, dataset, selection, palette) {
           group = group(),
           group_values = group_values(),
           unit_values = unit_values(),
-          order = input$order,
+          order = order_by(),
           scale = isTRUE(input$scale),
           metric = vapp_pick(input$metric, names(vapp_immune_metrics)),
           x_axis = x_axis(),
@@ -201,6 +264,9 @@ vapp_immune_server <- function(id, dataset, selection, palette) {
           thresholds = input$thresholds,
           scatter_x = input$scatter_x,
           scatter_y = input$scatter_y,
+          pair_by = if (scatter_open()) pair_by() else "",
+          facet_by = if (scatter_open()) facet_by() else "",
+          sample_meta = if (scatter_open()) sample_meta(),
           graph = input$graph %||% "proportion",
           dot_size = input$dot_size %||% "total",
           unit = unit_column(),
@@ -236,8 +302,21 @@ vapp_immune_server <- function(id, dataset, selection, palette) {
     )
     shiny::outputOptions(output, "message", suspendWhenHidden = FALSE)
     shiny::outputOptions(output, "has_repertoire", suspendWhenHidden = FALSE)
+    # a faceted scatter is as tall as its rows of panels (420 px each)
+    figure_height <- shiny::reactive({
+      if (scatter_open() && nzchar(pair_by()) && nzchar(facet_by())) {
+        meta <- sample_meta()
+        n <- length(unique(meta[[facet_by()]][!is.na(meta[[facet_by()]])]))
+        vapp_immune_facet_height(n)
+      } else {
+        520L
+      }
+    })
     output$figure_host <- shiny::renderUI(
-      plotly::plotlyOutput(ns("figure"), height = "520px")
+      plotly::plotlyOutput(
+        ns("figure"),
+        height = paste0(figure_height(), "px")
+      )
     )
     output$figure <- plotly::renderPlotly(vapp_immune_figure(view()$figure))
     invisible(NULL)
@@ -405,6 +484,21 @@ vapp_immune_view_compare <- function(clone, x, p) {
 }
 
 vapp_immune_view_scatter <- function(clone, x, p) {
+  if (nzchar(p$pair_by %||% "")) {
+    panels <- vapp_immune_pair_panels(
+      clone,
+      x,
+      p$sample_meta,
+      p$pair_by,
+      p$facet_by %||% "",
+      p$has,
+      p$dot_size
+    )
+    return(list(
+      data = panels,
+      figure = vapp_immune_scatter_facets(panels, p$graph)
+    ))
+  }
   u <- unique(p$unit_values[!is.na(p$unit_values)])
   a <- p$scatter_x
   b <- p$scatter_y
