@@ -3,16 +3,19 @@
 import type { PageReport, ProbeOverlays, ProbePanel } from "@cnx/bridge";
 import { computeMask } from "@cnx/derive";
 import { countSelected, panelToData, selectedRows } from "@cnx/state";
+import type { Camera2D } from "@cnx/state";
+import type { Size } from "../projection/session";
 import { rampColor } from "@cnx/render";
 import { OTHER_COLOR } from "@cnx/ui";
-import { panelId, pointOf } from "./data";
+import { baseOf, panelId, pointOf } from "./data";
+import { viewOfPanel } from "./views";
 import { RAMP } from "./genes";
 import type { SectionData } from "./data";
 import type { SpatialSession } from "./session";
 
-
 export function spatialReport(me: SpatialSession): PageReport {
   const s = () => me.state.value;
+  const sc = me.scope;
   const rowsDrawn = (sec: SectionData): number[] => {
     const mask = computeMask(me.n, me.activeHidden(s()), s().filters, s().appearance, me.columnsMap(), me.rank);
     const out: number[] = [];
@@ -21,7 +24,7 @@ export function spatialReport(me: SpatialSession): PageReport {
   };
   const sectionOf = (panel: number): SectionData | undefined => {
     const id = me.panelSections()[panel];
-    return id === undefined ? undefined : me.loaded.get(id);
+    return id === undefined ? undefined : me.section(id);
   };
   return {
     page: "spatial",
@@ -77,11 +80,26 @@ export function spatialReport(me: SpatialSession): PageReport {
       opacity: s().appearance.opacity,
       pct: s().appearance.pct,
       images: Object.fromEntries(
-        me.chosen.value.map((id) => {
-          const sec = me.loaded.get(id);
-          return [id, sec === undefined ? null : (me.images.current(sec)?.id ?? null)];
-        }),
+        me.defs
+          .filter((d) => d.channel === null || d.channel === 0)
+          .map((d) => {
+            const sec = me.loaded.get(d.view.key);
+            return [d.view.key, sec === undefined ? null : (me.images.current(sec)?.id ?? null)];
+          }),
       ),
+      sample: sc.sample.value === null || me.chosen.value.length !== 1 ? null : sc.levelName(sc.sampleColumn, sc.sample.value),
+      samples: sc.samples.value.map((l) => l.name),
+      roi: typeof sc.roi.value === "number" ? sc.levelName(sc.roiColumn, sc.roi.value) : sc.roi.value,
+      rois: sc.rois.value.map((l) => l.name),
+      split: sc.splitColumn.value,
+      layout: me.genes.layout.value,
+      embedding: me.embedding.value,
+      labels: me.decor.labels.value,
+      regions: me.decor.regions.value,
+      border: me.decor.border.value,
+      darkOutline: me.decor.darkOutline.value,
+      square: me.decor.square.value,
+      autoSize: me.decor.autoSize.value,
       notice: me.notice.value,
     }),
     summary: () => ({ total: me.selected.value, composition: me.composition.value.map((r) => ({ level: r.label, count: r.count })) }),
@@ -119,14 +137,21 @@ function geneColor(me: SpatialSession, sec: SectionData | undefined): Pick<Probe
   return { colorBy: mode === "groups" && by?.kind === "meta" ? { kind: "category", column: by.column } : { kind: "none" } };
 }
 
-/** What the panel of a section has laid over its points. */
-function overlaysOf(me: SpatialSession, id: string): ProbeOverlays {
-  const sec = me.loaded.get(id);
+/** What the panel of a view has laid over its points. */
+function overlaysOf(me: SpatialSession, key: string, camera: Camera2D | undefined, size: Size): ProbeOverlays {
+  const view = viewOfPanel(key);
+  const sec = me.loaded.get(view);
   const o = me.overlays;
-  const drawn = o.drawn.get(id);
+  const drawn = o.drawn.get(view);
+  const by = me.state.value.panels[0]?.colorBy;
+  const group = by !== undefined && by.kind === "meta" ? me.groupData.get(by.column) : undefined;
+  const single = me.chosen.value.length === 1;
+  const hidden = group === undefined ? [] : (me.state.value.hidden[group.name] ?? []);
   return {
     boundaries: { available: sec?.boundaries != null, on: o.boundaries.value, polygons: o.boundaries.value ? (drawn?.polygons ?? 0) : 0, vertices: o.boundaries.value ? (drawn?.vertices ?? 0) : 0 },
     molecules: { available: sec?.molecules != null, on: o.molecules.value, genes: o.molecules.value ? [...(drawn?.genes ?? [])] : [], points: o.molecules.value ? (drawn?.points ?? 0) : 0, truncated: sec?.molecules?.truncated === true },
+    hulls: single && me.decor.regions.value ? me.decor.hullCount(view) : 0,
+    labels: single && sec !== undefined && camera !== undefined ? me.decor.labelsFor(sec, group, camera, size, hidden).map((l) => l.text) : [],
   };
 }
 
@@ -137,7 +162,7 @@ function probePanels(me: SpatialSession): ProbePanel[] {
   const ready = me.status.value === "ready";
   const shown = ready ? computeMask(me.n, me.activeHidden(s), s.filters, s.appearance, me.columnsMap(), me.rank) : null;
   return me.panelSections().map((id, index) => {
-    const sec = me.loaded.get(id);
+    const sec = me.section(id);
     const panel = s.panels[me.index(id)];
     const b = boxes[index];
     const cam = panel?.camera;
@@ -167,18 +192,18 @@ function probePanels(me: SpatialSession): ProbePanel[] {
     return {
       index,
       id: panelId(id),
-      space: `section:${id}`,
-      section: id,
+      space: `section:${viewOfPanel(id)}`,
+      section: sec === undefined ? viewOfPanel(id) : baseOf(sec),
       loaded: loaded && ready,
       state,
       ...(state === "empty" ? { reason: "No cells match these filters" } : {}),
-      nPoints: sec?.n ?? me.sections.find((x) => x.id === id)?.n ?? 0,
+      nPoints: sec?.n ?? me.sections.find((x) => x.id === viewOfPanel(id))?.n ?? 0,
       nVisible,
       nSelected,
       drawCount: me.renderer.stats?.panelDraws ?? 0,
       ...geneColor(me, sec),
       camera,
-      overlays: overlaysOf(me, id),
+      overlays: overlaysOf(me, id, cam !== undefined && cam.kind === "2d" ? cam : undefined, b === undefined ? { width: 0, height: 0 } : { width: b.rect.width, height: b.rect.height }),
       ...(img !== null && al !== null && al.shown
         ? { image: { id: img.id, level: levels[0] ?? -1, transform: { opacity: al.opacity, dx: al.dx, dy: al.dy, sx: al.sx, sy: al.sy, rot: al.rotation, flipX: al.flipX, flipY: al.flipY } } }
         : {}),

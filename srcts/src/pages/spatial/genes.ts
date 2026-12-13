@@ -13,6 +13,8 @@ import type { SectionData } from "./data";
 
 export type Mode = "groups" | "gene" | "rgb";
 export type Channels = [string | null, string | null, string | null];
+/** The RGB colouring in one panel (`merged`), or one panel for each channel that has a gene (`split`, SPT-014). */
+export type RgbLayout = "merged" | "split";
 
 /** The ramp every continuous colouring uses, as on the Gene expression page. */
 export const RAMP = "viridis";
@@ -67,6 +69,7 @@ export class SectionGenes {
   /** The gene of the "Gene expression" mode, in the spelling of the first space. */
   readonly gene = signal<string | null>(null);
   readonly channels = signal<Channels>([null, null, null]);
+  readonly layout = signal<RgbLayout>("merged");
   /** The points with the highest values are drawn last, on top (EXP-017). */
   readonly topFirst = signal(true);
   /** Names that were typed and are not in the data set. */
@@ -249,8 +252,14 @@ export class SectionGenes {
     return z;
   }
 
-  /** How the points of a section are coloured in the gene modes; `null` in the group mode. */
-  coloring(sec: SectionData, plain: string): Coloring | null {
+  /** The channels that have their own panel: those with a gene when the layout is split, else none (one panel holds them all). */
+  apart(): Array<0 | 1 | 2> {
+    if (this.mode.value !== "rgb" || this.layout.value !== "split") return [];
+    return ([0, 1, 2] as const).filter((i) => this.channels.value[i] !== null);
+  }
+
+  /** How the points of a section are coloured in the gene modes; `null` in the group mode. `channel` is the one channel a split panel shows. */
+  coloring(sec: SectionData, plain: string, channel: 0 | 1 | 2 | null = null): Coloring | null {
     if (this.mode.value === "gene") {
       const g = this.gene.value;
       const v = g === null ? null : this.values(sec, g);
@@ -259,9 +268,9 @@ export class SectionGenes {
     if (this.mode.value === "rgb") {
       const chs = this.channels.value;
       if (chs.every((g) => g === null)) return { kind: "none", color: plain };
-      const value = (g: string | null): Float32Array => (g === null ? this.zero(sec.n) : (this.values(sec, g) ?? this.zero(sec.n)));
-      const max = (g: string | null): number => (g === null || this.values(sec, g) == null ? 0 : this.max(sec, g));
-      return { kind: "rgb", values: [value(chs[0]), value(chs[1]), value(chs[2])], max: [max(chs[0]), max(chs[1]), max(chs[2])] };
+      const value = (g: string | null, i: number): Float32Array => (g === null || (channel !== null && channel !== i) ? this.zero(sec.n) : (this.values(sec, g) ?? this.zero(sec.n)));
+      const max = (g: string | null, i: number): number => (g === null || (channel !== null && channel !== i) ? (channel === null ? 0 : 1) : this.values(sec, g) == null ? 0 : this.max(sec, g));
+      return { kind: "rgb", values: [value(chs[0], 0), value(chs[1], 1), value(chs[2], 2)], max: [max(chs[0], 0), max(chs[1], 1), max(chs[2], 2)] };
     }
     return null;
   }

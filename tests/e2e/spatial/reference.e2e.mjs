@@ -95,7 +95,7 @@ for (const name of names) {
           assert.equal(s.panels.length, 1);
           assert.equal(s.panels[0].section, r.section);
           if (k === 0) {
-            await choose(page, "Show", "Gene expression");
+            await choose(page, "Display mode", "Gene expression");
             await page.locator("#cnx-gene-input").fill(gene);
             await page.locator("#cnx-gene-input").press("Enter");
           }
@@ -146,7 +146,7 @@ for (const name of names) {
         }
         // three genes: the channels, each on its own maximum
         const three = present.slice(0, 3);
-        await choose(page, "Show", "RGB co-expression");
+        await choose(page, "Display mode", "RGB co-expression");
         for (const [i, g] of three.entries()) {
           const input = page.locator(`input[aria-label="${["Red", "Green", "Blue"][i]} channel gene"]`);
           await input.fill(g);
@@ -166,7 +166,7 @@ for (const name of names) {
           for (let ch = 0; ch < 3; ch++) assert.ok(Math.abs(c[ch] - want3[ch]) <= 1, `RGB at row ${row}: ${got[j]} against [${want3}]`);
         });
         // back to the groups: the points have their group colours and the corner is empty
-        await choose(page, "Show", "Groups");
+        await choose(page, "Display mode", "Groups");
         await settled(page, 500);
         s = await state(page);
         assert.equal(s.panels[0].colorBy.kind, "category");

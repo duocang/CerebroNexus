@@ -116,6 +116,72 @@ test_that("the service answers with the value of the section, once", {
   expect_equal(service$pending(), 2L)
 })
 
+test_that("a restriction to the levels of a column keeps those cells, and is a request of its own", {
+  r <- moran_registry()
+  dir <- withr::local_tempdir()
+  service <- vapp_derive_service(r$registry, dir, auto = FALSE)
+  ds <- r$registry$open(r$registry$ids[[1]])
+  s <- ds$section("s_a")
+  sample <- as.character(ds$meta("sample", rows = s$rows))
+  level <- sample[[1L]]
+  expect_lt(sum(sample == level), length(sample))
+  got <- NULL
+  ask <- function(params) {
+    service$submit("A", moran_request(r, params), function(res, error) {
+      got <<- list(res = res, error = error)
+    })
+  }
+  only <- list(list(column = "sample", level = level))
+  ask(list(section = "s_a", gene = "G001", only = only))
+  expect_equal(service$pending(), 1L)
+  service$pump()
+  expect_null(got$error)
+  expect_equal(got$res$of, sum(sample == level))
+  keep <- sample == level
+  v <- ds$expression(
+    "G001",
+    rows = s$rows,
+    form = "dense",
+    expr = s$expr_id
+  )[1L, ]
+  expect_equal(
+    got$res$value,
+    moran_by_matrices(s$xy[keep, 1], s$xy[keep, 2], v[keep])
+  )
+  # the same restriction as a data frame (what a JSON array of objects may become) is the same request
+  ask(list(
+    section = "s_a",
+    gene = "G001",
+    only = data.frame(column = "sample", level = level)
+  ))
+  expect_equal(service$pending(), 0L)
+  # no restriction is the request without the field
+  ask(list(section = "s_a", gene = "G001", only = list()))
+  expect_equal(service$pending(), 1L)
+  expect_equal(
+    vapp_moran_canonical(
+      list(section = "s_a", gene = "G001", only = list()),
+      ds
+    ),
+    vapp_moran_canonical(list(section = "s_a", gene = "G001"), ds)
+  )
+  # a column that is not categorical, and a level the column lacks, are told
+  bad <- function(only) {
+    tryCatch(
+      vapp_moran_canonical(
+        list(section = "s_a", gene = "G001", only = only),
+        ds
+      ),
+      error = function(e) conditionMessage(e)
+    )
+  }
+  expect_match(bad(list(list(column = "nope", level = "a"))), "only")
+  expect_match(
+    bad(list(list(column = "sample", level = "no such level"))),
+    "level"
+  )
+})
+
 test_that("a request about no section or no gene is answered with a message", {
   r <- moran_registry()
   service <- vapp_derive_service(
