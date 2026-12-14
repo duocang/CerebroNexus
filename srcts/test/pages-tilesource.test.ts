@@ -478,7 +478,8 @@ describe("what is asked for", () => {
 });
 
 describe("the address", () => {
-  const samples = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "..", "..", "tests", "protocol-samples", "tile", "samples.json"), "utf8")).cases as { name: string; query: string }[];
+  const list = path.resolve(import.meta.dirname, "..", "..", "tests", "protocol-samples", "tile", "samples.json");
+  const samples = JSON.parse(readFileSync(list, "utf8")).cases as { name: string; query: string }[];
 
   it("is the same, letter for letter, as the query of every sample of the protocol", () => {
     const { ds } = rig();
