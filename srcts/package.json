@@ -26,6 +26,7 @@
     "e2e:spatial": "node scripts/limit.mjs 1800 node --test --test-timeout=240000 ../tests/e2e/spatial/spatial.e2e.mjs ../tests/e2e/spatial/presets.e2e.mjs",
     "e2e:spatial:reference": "node scripts/limit.mjs 7200 node --test --test-timeout=1200000 ../tests/e2e/spatial/reference.e2e.mjs",
     "e2e:reference": "node scripts/limit.mjs 5400 node --test --test-timeout=900000 ../tests/e2e/projection/reference.e2e.mjs",
+    "e2e:stats": "node scripts/limit.mjs 5400 node --test --test-concurrency=1 --test-timeout=900000 ../tests/e2e/stats/datainfo.e2e.mjs ../tests/e2e/stats/groups.e2e.mjs ../tests/e2e/stats/rpages.e2e.mjs ../tests/e2e/stats/immune.e2e.mjs ../tests/e2e/stats/hla.e2e.mjs ../tests/e2e/stats/misc.e2e.mjs ../tests/e2e/stats/tasks.e2e.mjs",
     "e2e:fp13": "node scripts/limit.mjs 1800 node --test --test-timeout=240000 ../tests/e2e/projection/trajectory.e2e.mjs ../tests/e2e/expression/share.e2e.mjs",
     "e2e:canvas2d": "node scripts/limit.mjs 1800 node --test --test-timeout=300000 ../tests/e2e/canvas2d/canvas2d.e2e.mjs",
     "gen-types": "node scripts/gen-types.mjs",
