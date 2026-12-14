@@ -124,6 +124,21 @@
 .bld-preview-legend { position: absolute; top: var(--cnx-space-1); right: var(--cnx-space-1); max-height: 90%; overflow: auto; background: var(--cnx-color-surface); }
 .bld-preview-views { display: flex; gap: var(--cnx-space-2); margin-bottom: var(--cnx-space-2); }
 .bld-preview-views button[aria-pressed="true"] { border-color: var(--cnx-color-accent); }
+.bld-analyses, .bld-appearance { border: var(--cnx-line-width) solid var(--cnx-color-border-soft); border-radius: var(--cnx-radius); padding: var(--cnx-space-3); }
+.bld-analyses h3, .bld-appearance summary { font-size: var(--cnx-font-size-small); color: var(--cnx-color-muted); }
+.bld-analyses ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--cnx-space-3); }
+.bld-analyses li { display: flex; flex-direction: column; gap: var(--cnx-space-0); }
+.bld-analysis-about { color: var(--cnx-color-muted); }
+.bld-analysis-state[data-field] { font-weight: var(--cnx-font-weight-strong); }
+.bld-analyses li[data-state="done"] .bld-mark, .bld-analyses li[data-state="imported"] .bld-mark { color: var(--cnx-color-ok); }
+.bld-analyses li[data-state="running"] .bld-mark, .bld-analyses li[data-state="stopping"] .bld-mark { color: var(--cnx-color-accent); }
+.bld-analyses li[data-state="failed"] .bld-mark { color: var(--cnx-color-danger); }
+.bld-analyses li[data-state="stopped"] .bld-mark { color: var(--cnx-color-warning); }
+.bld-analysis-failure { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--cnx-space-1) var(--cnx-space-3); }
+.bld-analysis-failure .bld-error { overflow-wrap: anywhere; }
+.bld-appearance > * + * { margin-top: var(--cnx-space-3); }
+.bld-display-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--cnx-control-min), 1fr)); gap: var(--cnx-space-3); border: var(--cnx-line-width) solid var(--cnx-color-border-soft); border-radius: var(--cnx-radius); padding: var(--cnx-space-3); }
+.bld-display-group > legend, .bld-display-group > small { grid-column: 1 / -1; }
 
 /* the metadata page: the choices, the columns (a virtual list: only the rows in view are there), the levels of one column */
 .bld-meta { border: var(--cnx-line-width) solid var(--cnx-color-border-soft); border-radius: var(--cnx-radius); padding: var(--cnx-space-3); display: flex; flex-direction: column; gap: var(--cnx-space-3); }

@@ -548,9 +548,8 @@ cnx_finalize <- function(st) {
   # the writer and the schema must agree on every manifest it makes
   schema_problems <- cnx_schema_check(json)
   if (!length(schema_problems)) {
-    schema_problems <- cnx_tiled_problems(
-      jsonlite::fromJSON(json, simplifyVector = FALSE)
-    )
+    again <- jsonlite::fromJSON(json, simplifyVector = FALSE)
+    schema_problems <- c(cnx_tiled_problems(again), cnx_preset_problems(again))
   }
   if (length(schema_problems)) {
     cnx_abort(

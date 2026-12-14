@@ -302,7 +302,7 @@ cnx_w_add_trekker <- function(st) {
       preset <- if (is.null(preset)) {
         NULL
       } else {
-        cnx_section_presets(preset, "trekker image")
+        cnx_section_presets(preset, "trekker image", CNX_ORIENTATION_KEYS)
       }
       if (!is.null(preset) && is.null(image)) {
         cnx_trekker_bad("`preset` is for the picture, and there is none")

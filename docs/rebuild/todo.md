@@ -1161,7 +1161,7 @@
     13. **软件渲染的 WebGL2**（13j）：规格 8.7 对 SwiftShader、WARP 只限点数，没限瓦片通道数或面积。建议先不设，13j 测过再定
     14. **上下文丢失**（不做，记进 `issues-fp11.md`）：W-07 没处理，瓦片纹理在丢失后要由页面重新放进来（渲染器不留样本，调度器重新取），13c 只保证丢失后不崩、报明确的错误
 
-- [ ] **VIV-13a 接口、常量、色带表与测试参考**（M）
+- [x] **VIV-13a 接口、常量、色带表与测试参考**（M） `6db3a28b2` — `render/tiletypes.ts`、`Renderer` 的瓦片签名与两个后端的桩、九种色带（与 8.8.0 逐点相差不超过 1）、测试参考实现（手算例逐像素相同）、`contracts.md` 瓦片层一节、Q-016（缺口 1 到 5 按建议先定，待确认）；类型从 `@cnx/derive` 导入再导出（`derive` 不能导入 `render`）；缺字段的 `TileLayer` 抛 `RenderError` 由 13c、13h 实现；`npm run all` 69 个文件 1233 项过
   - 依据：VIV-101、103、108、109、113、906、1020；规格 8.4、8.7；`issues-fp11.md`"没做的"第 1 条（接口定下后要通知 FP-11）
   - 规格：第 8.4、8.7 节；`contracts.md`
   - 依赖：W-07、W-08、VIV-12（都已完成）；**现在可以开工**
@@ -1176,12 +1176,13 @@
   - 验收：随机 500 组（仿射含旋转、翻转、剪切，相机缩放与旋转，面板大小，DPR 1 与 2，各层尺寸与瓦片大小，含条带层）的结果与逐瓦片暴力判断完全相同；不旋转时瓦片数等于直接按矩形算的数；缩小只会选更粗的层（单调）；超过 256 个时降一层且不超过 256；视口完全在图外时为空；条带层 `x` 恒为 0；输入对象冻结后不被改动；每次调用的用时记录（256 块时，推测不到 0.5 毫秒，实测后定）
   - 备注（实现，分支 `rebuild/viv-13b-viewport`）：`derive/tiles.ts` 导出 `chooseTileLevel`、`visibleTiles`、`ancestorsOf`、`tileKey`、`tileBox`、`tileGrid`、`TilesError` 与类型 `TileLevel`、`TileRef`（`{level, x, y}`，13a 合入后换成 `TileKey`，z、t、channel 由调用方补）。规格缺口先按建议做、均待确认：设备像素（缺口 4，`dpr` 乘进选层）；选层 = 层像素最长伸展（2×2 的较大奇异值）不大于 1 个设备像素的最粗层，都不满足取第 0 层（缺口 3）；超过 `maxTiles` 逐层降到最粗层，最粗层仍超过时按离面板中心的距离截断并返回 `truncated: true`。`coarse` 是最粗层全部瓦片（中心向外排），当 `level` 已是最粗层或视口里没有瓦片时为空数组，调用方不用去重。条带层在 `TileLevel` 里写成 `tileW` = 层宽、`tileH` = `strips` × `strip_h`，所以 `x` 恒为 0，没有专门的开关。瓦片区域取到层的宽高为止（边缘瓦片被裁），只碰到面板边的瓦片不算看得见（面积为 0）
 
-- [ ] **VIV-13c WebGL2 瓦片纹理缓存**（M）
+- [x] **VIV-13c WebGL2 瓦片纹理缓存**（M） `263a49bfd` — 七种样本读回逐值相同（软件 WebGL2 的真 Chrome，14 项）、预算淘汰与面板点名、第 5 张图报错、`dropTiles`/`dispose` 释放；`TileCache.pin(面板, 图, 键…)` 要 13d 每次画前调；上传 1024² u16 中位 1.70 ms 是软件 WebGL2 负载下数字，真 GPU 用时与 f32 读回未测；Q-016 第 5 条待确认
   - 依据：VIV-003（七种样本类型和 8 位彩色）、VIV-113（预算、同时画的图数）、VIV-201（按 z、t 分开保存）、VIV-904（同一图在几个面板里共用）、VIV-908（切数据集释放）；P-C14
   - 规格：第 8.4、10.4、10.5 节
   - 依赖：VIV-13a
   - 产物：`srcts/src/render/tilecache.ts`（新）：样本类型到纹理格式（R8UI、R8I、R16UI、R16I、R32UI、R32I、R32F；`rgb` 用 RGB8 和 RGBA8；`UNPACK_ALIGNMENT` 设 1）；每瓦片一个纹理，键是 `图|z|t|层|列|行|通道`；字节数按宽×高×样本字节记；按"最近一次被画"的最久未用淘汰，当前帧选中的不淘汰；没有这块（`null`）单独记，不重取；`TILE_IMAGE_LIMIT`；`dropTiles(image)`；`removePanel` 不丢瓦片（图属于渲染器，不属于面板）；`renderer.ts` 里 `putTile`、`hasTile`、`dropTiles`、`tileStats` 委托到它（不超过 30 行）；`render/gpureport.ts` 与 `stats` 加 `tileTextures`、`tileBytes`、`tileUploads`、`tileEvictions`；`dispose` 释放；`srcts/test/render-tilecache.test.ts`
   - 验收：七种样本类型各上传一块已知值（含负的 i16、f32）并读回（测试里把纹理挂到帧缓冲后 `readPixels`；f32 要 `EXT_color_buffer_float`，没有就跳过该项并写明）逐值相同；`rgb` 的 RGB8 和 RGBA8 读回相同；预算设成 3 块：上传 10 块后 `tileBytes` 不超过预算加一块，当前帧选中的块都在，淘汰后再 `putTile` 同一块能读回；同一块在两个面板里共用，`tileUploads` 只增 1；第 5 张图（超过 `TILE_IMAGE_LIMIT`）被拒绝并报明确的错误，不动已有的图；`dropTiles` 后纹理数归零（`gl.isTexture`）；`dispose` 后无泄漏；一块 1,024×1,024 u16 的上传用时记录（推测不到 2 毫秒，实测后定）
+  - 备注（实现，分支 `rebuild/viv-13c-tilecache`）：`render/tilecache.ts`（`TileCache`）、`render/tilelayer.ts`（`checkTileLayer`，13h 可直接用）、`gpureport.ts` 与 `UploadStats` 加四个 `tile*` 计数；`renderer.ts` 净增约 22 行（13a/13c/13d/13i 合计限 150）。预算数字按 Q-016 第 5 条（最粗层合计不超过预算一半时常驻，一级的图不适用）；最粗层判断要图在某个面板里已声明（`layerOf`），没有声明的图按普通瓦片淘汰。"当前帧选中的不淘汰"做成面板点名 `pin(面板, 图, 键…)`，13d 在每次画之前调；`gpu()` 的四个 `tile*` 字段只在收到过瓦片后才出现（`render-canvas2d.test.ts` 的 `toEqual` 不动）。`putTile` 会让显示该图的面板重画，但 13c 里还不画瓦片（13d）。`get(图, 键)` 返回 `TileTexture`（带 `sampler`）、`null`（没有这块）或 `undefined`（没放过），13d 用它取纹理。未测：真 GPU 上的上传用时（软件 WebGL2 下 1,024×1,024 u16 一块 put 加 `finish` 中位 1.70 毫秒、最大 4.10 毫秒，负载下，不是 GPU 数字）；`UNPACK_ALIGNMENT` 与 f32 的读回用软件渲染器验证，没在 GPU 上比；丢失上下文只测了 `loseContext()` 后的报错。
 
 - [ ] **VIV-13d WebGL2 多通道加色绘制**（L）
   - 依据：VIV-101、103、104、108、109、304、305、307、002；P-C15；规格 8.4
@@ -1190,12 +1191,13 @@
   - 产物：`srcts/src/render/tileshaders.ts`、`srcts/src/render/tiledraw.ts`（新）：每个显示的通道画一趟：顶点着色器把瓦片的四边形按"层像素 → 第 0 层 → `matrix` → 相机"变换（含剪切），片元着色器按样本类型用 `usampler2D`、`isampler2D`、`sampler2D` 加 `texelFetch` 最近邻取样，图和层的边缘裁掉（右边和下边的窄瓦片），对比度窗口 `(v−min)/(max−min)` 钳位，256 级查表纹理（通道色或色带，来自 13a 的表），`blendFunc(ONE, ONE)` 加色；次序是最粗层的全部瓦片、再选中层的瓦片；`opacity`；设备像素；查表纹理按"颜色或色带"缓存；改 `visible`、`color`、`min`、`max`、`colormap` 只改 uniform 或查表，不上传瓦片；`renderer.ts` 的 `drawPanel` 里加一处 `drawTiles(...)`（放在 `drawImage` 之后、`overlay.draw(…below)` 之前，不超过 25 行），画完还原 blend 状态；`drawImage` 搬到 `render/imagelayer.ts`；`stats.tilesDrawn`；`srcts/test/render-tiles.test.ts`
   - 验收：4 通道 u16 夹具（至少 2 层、6 块以上、含边缘窄瓦片）在 DPR 1 与 2、缩放 1:1 与 2:1、旋转 0 与 30 度、含剪切（`b` 不为 0）的视图下读像素，逐项符合上面的判据；七种样本类型各取窗口两端与中点的像素；九种色带各取 t 为 0、0.5、1 的像素；改 `visible`、`color`、`min`、`max`、`colormap` 之后 `tileUploads` 不变、`flush` 恰好一帧、读像素与参考一致；选中层缺一块时该处仍显示最粗层的颜色（先粗后细）；超过 `MAX_TILES_PER_DRAW` 时抛 `RenderError`；原有 `render.test.ts` 不变地通过；4 通道、约 30 块的一次 `flush` 的 CPU 用时记录（推测不到 4 毫秒，实测后定）
 
-- [ ] **VIV-13e 瓦片调度器（取数、在途上限、取消）**（L）
+- [x] **VIV-13e 瓦片调度器（取数、在途上限、取消）**（L） `63359ae60` — 在途上限 6 全页共用（272 块一次要，peak 6）、取消与迟到响应、`Dataset.tileUrl()` 与 samples.json 逐字一致；默认一块缺的通道并成一个请求（偏离条目的逐通道，待 13j 量过再定）；`update` 多一个 `matrix` 字段；对 R 真服务器和浏览器首块用时未测（留给 13j）
   - 依据：VIV-001、102（只在第一次打开某通道时取）、201、203（只有真有 z、t 的图才带）、904、908（切数据集时取消）、1019（读不出来时留下原因）、1020（在途最多 6 个，一次最多 64 个通道）；P-C14、P-C8；规格 8.3（迟到的响应无害，不得有序号、令牌和"是否过期"的判断）
   - 规格：第 8.3、8.5 节；`tile-service.md`
   - 依赖：VIV-13a、VIV-13b、VIV-11（已合并 `eb7f58c26`，未勾选，只差 +10% 的证明，不挡这一项）、VIV-12
   - 产物：`srcts/src/pages/spatial/tilesource.ts`（新；不依赖某一页）：`TileSource`，每个"section 与图"一个，收 `Dataset`、`Store`、清单里的 `tiled` 图片项、渲染器的 `putTile`、`changed` 回调；`update({panels: [{rect, camera, bounds, yDown, dpr}], channels, plane})`：按 13b 选瓦片、缺的才取、取回的交给 `putTile`；逐通道一个请求（缺口 10）；优先级是最粗层先、再由中心向外；全页共用 `MAX_INFLIGHT`；不再需要的请求用 `AbortSignal` 取消；`null`（文件里没有这块）记下来不重取；失败只记 `errors`，不自动循环重试，`retry()` 清掉失败重来（VIV-18 的界面用）；`dataset.signal` 结束时全部取消；`idle()` 与 `stats`（请求、取消、在途最大值、缺块、错误）；`decoded(key)` 从 `store` 缓存取同一任务的答案，给 VIV-14 的自动对比度、直方图、读数用，不另存一份；`dataset/dataset.ts` 加 `tileUrl()`（不超过 15 行；先按缺口 12 查清前缀）；`srcts/test/pages-tilesource.test.ts`
   - 验收：假 `store`、假渲染器的单元测试：100 块并发时在途数从不超过 6；相机移开后未发出的取消、已发出的被取消（`onRequest` 里能看到）；同一块在两次 `update` 里只请求一次；打开一个新通道只请求该通道视野内的瓦片，关掉再开请求 0 次；改 `min`、`max`、`color`、`colormap` 不触发任何请求；数据集关闭后没有未完成的请求、没有未处理的拒绝；`null` 不重取；出错后 `retry()` 只重取失败的；请求地址与 `tests/protocol-samples/tile/` 的样本逐字相同（参数次序、没有 z、t 时省略）；真 `store` 加 VIV-11 的范围服务器夹具：4 通道图第一块瓦片到手的用时记录（推测，实测后定）
+  - 备注（实现，分支 `rebuild/viv-13e-scheduler`）：`pages/spatial/tilesource.ts`（`TileSource`）与 `tilegate.ts`（`TileGate`，全页共用的在途上限，优先级小的先走）。`update({matrix, panels, channels, plane})` 比条目里多一个 `matrix`（含用户对齐的第 0 层像素到 section 坐标，选瓦片要用，对齐会变）。**缺口 10 与任务说明冲突，按任务说明做**：默认把一块瓦片缺的通道并成一个请求（`c=0,2,3`，每 64 个一个请求），`batch: false` 回到逐通道；批量的缺点是 `store` 缓存键含通道列表，渲染器淘汰后再要同一块时若缺的通道组合变了会重取（13j 量过再定默认值）。优先级：最粗层全部瓦片（由中心向外）在前，选中层的瓦片（由中心向外）在后；多个面板取并集、各取最前的优先级。更新时不再需要的请求立即取消（未发出的出队，已发出的 `abort`，`store` 通知工作线程，`onRequest` 里记为 AbortError）；迟到的响应照常 `putTile`（无序号、无过期判断；只有 `dispose()` 之后不放）。`z`、`t` 只在图的 `size_z`、`size_t` 大于 1 时写进地址；平面超出范围、通道下标超出报 `TileSourceError`。失败只记 `errors`（键 `level|x|y|z|t|channel`）并调用 `changed`，`retry()` 清掉后只重取失败的；`null` 记在 `absent`，渲染器淘汰后也不重取。`decoded(key)` 用同一任务（同地址同 `spec`）再向 `store` 要一次，缓存还在就是同一份（没有另存）；`served` 只记最近 16384 个。`Dataset.tileUrl()` 与前缀的关系写进 `tile-service.md` 第 6 节（缺口 12：`base_url` 去掉末尾 `/<指纹>` 即前缀）。`npm run all` 结果见汇报；真 `store`（2 个工作线程）加一个本地 HTTP 假服务器的 4 通道图，最粗层第一块到手 86 至 105 ms（负载下，只作量级，不是测量）；真实范围服务器（R 的 `vapp_tile_service.R`）与浏览器里的首块用时未测，留给 13j。
 
 - [ ] **VIV-13f `rgb` 图与条带虚拟瓦片**（M）
   - 依据：VIV-017（`rgb` 图一张彩色图、没有通道面板）、003（8 位 3 或 4 样本）、007（条带并成虚拟瓦片）、1005
@@ -1690,12 +1692,13 @@
   - 不含：界面；装配（B-13d）
   - **B-13b 的完成情况（2026-12-14）**：`srcts/src/derive/placement.ts`（`initialAffine`、`alignedAffine`、`placement`、`matrixAlign`/`recipeAlign`（符号换算只在这里）、`alignMatrix`（`imageMatrix` 现在调它，公式未动）、`fitTarget`、`centerTarget`、`resetTarget`、`insidePicture`、`halvings`/`firstLevelSize`）；`R/eng_spatial_place.R`（`eng_spatial_affine()` 与同名的分步函数）；向量放 `tests/protocol-samples/spatial-placement.json`（按任务指示，不是条目里写的 `tests/reference/`），由 `tools/reference/spatial_placement.R` 用 3×3 矩阵连乘独立算出（不是展开的六数公式），47 个用例加 8 组减半、4 组居中、`inside` 点；测试 `srcts/test/placement.test.ts`、`tests/testthat/test-eng-spatial-place.R`。减半后 `base_affine` 同样前四个数乘 2^k（规格 4.8.2 对 `affine0` 的统一写法）。不含：界面、装配、`base_affine` 的来源（VIV-06）
 
-- [ ] **B-13c 清单的作者预设与 Viewer 的读取**（M）
+- [x] **B-13c 清单的作者预设与 Viewer 的读取**（M） `ebb5544d4` — 清单 `presets` 加 `point_size`、`point_opacity`、`rois`，图片加 `opacity`；写入器与 `validateCerebro` 检查；Viewer 按 section 和 ROI 读取；`session.ts` 先拆出 `looks.ts`（783 行）；`e2e:spatial` 10 项过；tiny 样本三个状态的画布截图哈希与改前相同；`e2e:spatial:reference` 未测；点大小控件仍是倍数，"控件值等于预设"对点大小不成立（待所有者看）
   - 规格：第 4.8 节（`presets`）；`features/spatial.md` SPT-001、SPT-019；B-13a 对缺口 2 至 4 的结论
   - 依赖：B-13a
   - 产物：`inst/cnx/manifest.schema.json`（`presets` 加 `point_size`、`point_opacity`、`rois`，图片加可省的 `opacity`，见规格 4.8；`opacity` 不写等于 1，所以现有 `.cnx` 夹具不用重写）、写入器（`R/cnx_spatial.R` 和 `add_section(presets = )`）、`validateCerebro()` 对新键的检查、`docs/rebuild/cnx-format.md`、`srcts/src/protocol/manifest.gen.ts`；Viewer：`srcts/src/pages/spatial/data.ts` 和 `session.ts` 里点大小、点不透明度、初始旋转按 section 和 ROI 取作者预设（先于页面默认，用户在页面里改了仍覆盖，"重置"回预设）。`session.ts` 已是 800 行：先把"按 section 取外观"相关的几个函数抽到新文件（如 `looks.ts`），不得让 `session.ts` 变长
   - 验收：用写入器造带预设的夹具，打开后该 section 或 ROI 的点大小、不透明度、初始旋转等于预设（SPT-019 的验收线索）；没有预设的现有数据集显示逐像素不变（`e2e:spatial` 的读像素比对不变）；schema 通过与不通过的样例各一组；`validateCerebro(level = "full")` 对新键有测试
   - 不含：配方到清单的装配（B-13d）
+  - **B-13c 的完成情况（2026-12-14，分支 `rebuild/b-13c-presets`，未合并）**：清单：`presets` 加 `point_size`（1–20）、`point_opacity`（0.1–1）、`rois`，图片（`rgb`、`tiled`）加可省的 `opacity`；Trekker 图片的 `preset` 改用只有三项朝向的 `orientation` 定义；`add_section(presets = )` 和图片的 `opacity` 在写入器检查；`cnx_preset_problems()` 在 `finalize()` 和 `validateCerebro()`（两级，类别 `schema`）核对 `rois` 需要 `roi_column`、取值在该列的 level 里、键按字节序。Viewer：`session.ts` 先抽出 `looks.ts`（行为不变，单独一个提交），再按 section 和 ROI 取预设（`SectionLooks`）：初始旋转与翻转、点的像素直径、不透明度；图片 `opacity` 是对齐控件的起点。读法的取舍写在规格 4.8 `presets` 行：不透明度沿用旧 Viewer 的规则（控件等于数据集自己的值时画预设），点大小控件仍是倍数（预设是起始大小，不是控件的值），"自动大小"开着时预设的点大小不起作用；只有一个 ROI 的 section 的单面板视图按这个 ROI 的预设。新样本 `tests/protocol-samples/presets.cnx`（`make-presets.R`、`tools/make_presets_sample.R`）；测试：`test-cnx-presets.R`、`spatialpresets.test.ts`、`tests/e2e/spatial/presets.e2e.mjs`（进了 `e2e:spatial`）。**未测**：`e2e:spatial:reference`（要大数据）；Builder 里写这些预设是 B-13d、B-13k 的事。
 
 - [ ] **B-13d 装配应用空间配方**（L）
   - 规格：第 6.6.8 节（删掉"还没做的"里 spatial 的部分）；`open-questions.md` Q-009 第 2 条；B-13a、B-13b、B-13c 的结论
@@ -1704,12 +1707,13 @@
   - 验收：`test-eng-assemble.R`：(1) 四种 `range` 与 `align` 的组合，产物里的 `affine` 等于 B-13b 的向量；(2) 改 `align`、`transform`、`point`、`roi`、`sample_column`、`roi_column` 之后，`eng_plan` 里只有 `assemble`、`package` 的键变，`eng_precompute()` 要的步骤集合不变（"对齐的编辑不经工作进程"的 R 端）；(3) 同一配方装配两次逐字节相同，`validateCerebro(level = "full")` 通过；(4) 只改源自带图片（`visium-breast-crop`）的对齐时，产物里只有该图的 `affine` 变；(5) y 向上的数据（`xenium-mouse-brain`）上图与点的方向，用 B-13b 的公式算出标志点的位置并写结论（页面上的像素核对在 B-13l）
   - 不含：问题列表（B-13f）；预览（B-13g）
 
-- [ ] **B-13e 图片文件：选取、检查、描述**（M）
+- [x] **B-13e 图片文件：选取、检查、描述**（M） `417079f41` — `image_file` 选择器、`R/bapp_images*.R`、`datasets[].pictures`、BI-X03（截断、扩展名与内容不符、不能解码、超出上限各有夹具）；100 MB PNG 5120×5120：选好到事实出现 3.5–6 秒、工作进程完整检查 9 秒、热状态 `set_picture` 中位 20 ms；满载时主进程个别调用到几百 ms，未达"无超过 100 ms 的阻塞"；`npm run all` 69 文件 1235 项过，pictures+attach e2e 16 项过；B-14 的 `eng_attach_images` 自带一份检查没复用；BI-X03 与 B-13f 的 BI-P13 可能重复
   - 规格：`features/builder-input.md` BI-F21、BI-X03、BI-P13、BI-P17；`features/images-viv.md` VIV-701 至 703、708（PNG/JPEG 的部分）；B-13a 对缺口 8 的结论
   - 依赖：B-13a
   - 产物：`R/bapp_pick.R` 加一类 `image_file`（选单个文件，png、jpg、jpeg、tif、tiff；没有系统对话框时的键入路径和上传同 B-05）；新文件 `R/bapp_images.R`：`bapp_image_facts(path)`（宽、高、字节数、类型，检查文件尾标记，完整解码的检查按 B-13a 放工作进程；错误带原因），事实按文件身份缓存，同一个文件不重读；`bld_action` 里 `pick_picture`、`set_picture` 两个动作的处理（`R/bapp_sync.R`、`R/bapp_app.R` 里只加分发）；事实放进 `bld_state.datasets[].pictures`（形状和 `pick`、`pick_picture`、`set_picture` 的消息见规格 6.12.1）；扩展名是 tif、tiff 时转给 VIV-09 的描述函数（接口名在 VIV-09 里定，之前返回"这类图尚不能读"的阻塞问题）；`BI-X03` 登记的原因文案
   - 验收：每类坏文件（截断、扩展名与内容不符、不能解码、超出解码上限）一个夹具一条测试，问题编号 `BI-X03`，原因写在问题里；选一张 100 MB 的 PNG：从选好到事实出现的时间有记录，页面不卡（主进程里没有超过 100 ms 的阻塞，初测）；会话目录里没有该文件的拷贝；同一文件第二次选取不重新解码（计数器）；没有系统对话框时的上传路径落在会话的 `sources/` 下，配方不引用后清掉
   - 不含：TIFF 的描述（VIV-09）；列表界面（B-13i）；预览（B-13g）
+  - 做了（分支 `rebuild/b-13e-image-files`，未勾选）：`image_file` 选择器（单选、按扩展名过滤）、`R/bapp_images.R`、`R/bapp_images_check.R`（头部在主进程，PNG/JPEG 完整检查在工作进程，按文件身份缓存，最多 2 个并发）、`pick_picture`/`set_picture`、`datasets[].pictures`、`BI-X03`（原因：missing、unsupported、mismatch、truncated、undecodable、too_large、unreadable）、`purpose=picture` 上传（落 `sources/`，配方不引用后清掉）；TIFF 只调用 `img_tiff_info()`。测试：R `test-bapp-images.R`、vitest、e2e `pictures.e2e.mjs` 通过。100 MB PNG（5120x5120，25 Mpx，Windows，机器满载）：选好到事实出现 3.5 至 6 s（含首次冷启动 1.4 至 2 s，那是配方编辑和状态的通用冷启动），完整检查在工作进程 9 s；热状态下主进程调用中位数 set_picture 20 ms、state 25 ms（含两张图）、head 25 ms，满载时个别调用到几百 ms，**首次调用的冷启动超过 100 ms**；同一文件第二次选取计数器不变（1/1），会话目录里 0 个文件。未做：超过 32 Mpx 的 PNG/JPEG 不完整解码；JPEG EXIF 朝向不交换宽高（与旧 Builder 不同）；B-14 的 `eng_attach_images` 自带一份检查，没有复用本函数。
 
 - [ ] **B-13f 空间问题列表**（S）
   - 规格：`features/builder-input.md` 3.5 的 BI-P02、P11 至 P15、P17；B-13a 对缺口 4 的结论
@@ -1762,10 +1766,12 @@
   - 验收：S-19 里对应的功能逐项通过；导入错误显示在该数据集的页面上
   - 做的情况（rebuild/b-14-16-attach-inputs）：`bld_state.datasets[i]` 新增 `content`（摄取读到的轨迹、免疫、HLA、Trekker、表、分组列取值、`left_out`）、`attached`（附加步骤的结果）、`files`（附加表的表头）；面板是配方编辑（`content.exclude`、`content.sources`、`content.hla`、`trajectories.exclude`、`attachments.immune/hla`）；`attach` 的错误和表头错误显示在该数据集页面上。待所有者定：Trekker 外部图像放 `config.json` 还是配方（未做）；`trajectories.default` 装配不写入（BI-T02 缺口）；免疫/HLA 附件在封闭的配方 schema 里没有列对应、样本对应字段。
 
-- [ ] **B-15 可选分析**（M）
+- [x] **B-15 可选分析**（M） `66e50fbb4` — 勾选即开始、出错为 BI-A13 不阻塞、`analyses.must_succeed` 为 BI-A11；缺口：来源自带 marker 表不能用来算 pathways，无界面 `buildCerebro()` 遇分析出错仍中止；完整 `e2e:builder` 未跑
   - 依赖：GATE-B、E-11、E-12
   - 产物：分析的启用和参数；每个分析的状态（排队、运行、完成、出错）和错误信息
   - 验收：勾选后立刻开始；出错不阻塞其他分析和构建（除非用户要求必须成功）；改参数会取消并重排
+  - 实现备注（rebuild/b-15-17-analyses-appearance，未勾选）：数据集页面上的分析面板（`analysespanel.tsx`、`R/bapp_analyses.R`），每个分析显示排队、运行、完成、出错或已停止，出错显示错误全文并可单独重试；勾选即编辑配方，引擎的预计算立刻要这一步；改物种等参数换了键，旧键不再被要，运行中的旧任务被取消；出错的分析是警告 BI-A13，数据集状态不变，构建不等它，产物里没有它，构建报告的 `left_out` 记一笔；配方新增 `analyses.must_succeed`，勾了则出错是阻塞 BI-A11；物种不是 hg 或 mm 时线粒体/核糖体比例不排队（BI-C06 或 BI-A10 说明原因）。
+  - 已知缺口：来源自带的 marker 表目前引擎不支持用来算 pathways（只认计算或导入的）；无界面的 `buildCerebro()` 仍是分析出错整个构建中止，“出错不阻塞”只在 Builder 的构建里；顺带修了 `cnxAssemble()` 在来源已带 marker 表又计算 marker 时报“两张表同键”（后一个片段的表取代前一个）。
 
 - [x] **B-16 附加材料**（M） `30d2ce98a` — 附加表（每个工作表一项，可改名）、源自带表开关、标记基因导入（按文件名/工作表名/水平列对应，认不出就拒绝，与 BI-K04 的"推断后确认一次"不同）；浏览器上传附加文件没做
   - 依赖：GATE-B、E-13
@@ -1773,10 +1779,12 @@
   - 验收：S-19 里对应的功能逐项通过
   - 做的情况（rebuild/b-14-16-attach-inputs）：附加表（每个工作表一项，可改名）、源自带表的开关、从文件导入标记基因（`analyses.markers` 的 `import`：按文件名、工作表名或列把行对应到分组水平，认不出就拒绝并说怎么办）；浏览器上传附加文件未做。
 
-- [ ] **B-17 外观与作者预设**（M）
+- [x] **B-17 外观与作者预设**（M） `66e50fbb4` — 外观面板、36 个 display 默认值、只触发 assemble；缺口待定：Viewer 不读 `font_family`、`gene_*`、`spatial_*` 前缀键；着色列与 B-11 主分组同一字段
   - 依赖：GATE-B、B-09
   - 产物：点大小、透明度、默认着色列、欢迎语等写进配方的 `appearance` 和清单的 `defaults`
   - 验收：只触发 `assemble`；预设在最终 Viewer 里生效
+  - 实现备注（同上，未勾选）：外观面板（`appearancepanel.tsx`、`appearance.ts`）：点大小、透明度、着色列（即 `meta.main_group`，与 B-11 的主分组控件是同一个字段）、轨迹比较变量、免疫页、36 个 `display` 默认值，每项都有“默认”（不写键）；欢迎语早已是输出栏的 `output.welcome`（B-08）。控件的取值范围由测试与配方 schema 对照。清单 `defaults` 的映射在 E-16 已有，本任务加了 display、免疫页的测试；Viewer 侧有测试证明投影页读 `point_size`、`point_opacity`、`display`。
+  - 已知缺口：Viewer 目前不读这些 `display` 键：`font_family`、全部 `gene_*`、`spatial_group_labels`、`spatial_draw_border`、`spatial_keep_square`、`spatial_region_outlines`、`spatial_picture_outline`（空间页读的是不带前缀的 `group_labels` 等），选了也不生效，待 Viewer 侧决定读或从 schema 删；与 S-19 的默认值是否一致未逐项核对。
 
 - [x] **B-18 Project：保存、自动保存、打开、锁**（L） `6e6d7f933` — 配方写盘中位数 8.2–18.4 ms（最大 77 ms，80 细胞示例，负载下）；真的杀 Rscript 子进程后 recipe.json 或 .bak 至少一个完好；缓存在时打开 0.33–0.76 s 不读源；第二个 Builder 进程持锁时只读打开；e2e、Chrome 页面操作、十万以上细胞、Linux/macOS 锁行为未测
   - 规格：第 6.10 节

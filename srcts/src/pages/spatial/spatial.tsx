@@ -287,7 +287,7 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
         <Drawer open={settings} title="Settings" movable onClose={() => setSettings(false)}>
           <Section title="Appearance" info="Point size: Controls how large the observations should be. Point opacity: Controls the transparency of the observations. These are the Spatial page's own settings, and apply across the whole tab.">
             <Slider label="Point size" min={0.25} max={4} step={0.25} value={state.appearance.pointSize} onChange={(v) => session.setAppearance({ pointSize: v })} />
-            <Slider label="Point opacity" min={0.1} max={1} step={0.05} value={state.appearance.opacity} onChange={(v) => session.setAppearance({ opacity: v })} />
+            <Slider label="Point opacity" min={0.1} max={1} step={0.05} value={session.looks.shown()} onChange={(v) => session.setAppearance({ opacity: v })} />
           </Section>
           <Section title="Data" info="Show % of cells: Randomly subsamples cells or spots after the active Sample, FOV / section, ROI, and group filters. The same cells are drawn every time, and the counts of the legend follow what is drawn.">
             <Slider label="Show % of cells" min={10} max={100} step={5} value={state.appearance.pct} onChange={(v) => session.setAppearance({ pct: v })} />

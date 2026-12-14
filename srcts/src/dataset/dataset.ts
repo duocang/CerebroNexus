@@ -50,6 +50,20 @@ export class Dataset {
     return `${this.entry.base_url}/${res.path}`;
   }
 
+  /**
+   * The address of one tile of a large picture (docs/rebuild/tile-service.md): the route sits beside the data set's
+   * folder, `<prefix>/tile/<fingerprint>/<section>/<picture>`. `z` and `t` are left out when not given.
+   */
+  tileUrl(section: string, image: string, q: { level: number; x: number; y: number; channels: readonly number[]; z?: number; t?: number }): string {
+    const tail = `/${this.entry.fingerprint}`;
+    if (!this.entry.base_url.endsWith(tail)) throw new ProtocolError(`${this.entry.base_url} does not end with the fingerprint ${this.entry.fingerprint}: the tile route cannot be found`);
+    if (q.channels.length === 0) throw new ProtocolError("a tile request names at least one channel");
+    const query = [`l=${q.level}`, `x=${q.x}`, `y=${q.y}`, `c=${q.channels.join(",")}`];
+    if (q.z !== undefined) query.push(`z=${q.z}`);
+    if (q.t !== undefined) query.push(`t=${q.t}`);
+    return `${this.entry.base_url.slice(0, -tail.length)}/tile/${this.entry.fingerprint}/${encodeURIComponent(section)}/${encodeURIComponent(image)}?${query.join("&")}`;
+  }
+
   /** Cancels everything on its way. Answers already in the store stay there. */
   close(): void {
     this.controller.abort();
