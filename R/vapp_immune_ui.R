@@ -105,7 +105,7 @@ vapp_immune_ui <- function(id) {
           selectize = FALSE
         )
       ),
-      shiny::uiOutput(ns("order_list")),
+      vapp_immune_order_list(ns),
       htmltools::tags$div(
         class = "cnx-immune-tabs",
         shiny::radioButtons(

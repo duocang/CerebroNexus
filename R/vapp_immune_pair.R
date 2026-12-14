@@ -191,35 +191,23 @@ vapp_immune_scatter_facets <- function(panels, graph = "proportion") {
 # which the page's script lets the reader drag (or move with Alt and the arrow
 # keys); the order is kept as a JSON array in a hidden text, which R reads. The
 # button puts the groups back in the order above it. Many groups scroll.
-vapp_immune_order_list <- function(input_id, units) {
-  if (length(units) < 2L) {
-    return(NULL)
-  }
+vapp_immune_order_list <- function(ns) {
   htmltools::tags$details(
     class = "cnx-order",
+    hidden = NA,
     htmltools::tags$summary("Order the groups by dragging"),
     htmltools::tags$ul(
       class = "cnx-order-list",
-      `data-input` = input_id,
-      lapply(units, function(u) {
-        htmltools::tags$li(
-          draggable = "true",
-          tabindex = "0",
-          `data-value` = u,
-          u
-        )
-      })
+      `data-input` = ns("order_custom")
     ),
     htmltools::tags$div(
       class = "cnx-order-actions",
-      shiny::actionButton(
-        sub("order_custom$", "order_reset", input_id),
-        "Back to the order above"
-      )
+      shiny::actionButton(ns("order_reset"), "Back to the order above")
     ),
     htmltools::tags$div(
       hidden = NA,
-      shiny::textInput(input_id, NULL, "")
+      shiny::selectInput(ns("order_list"), NULL, character(), selectize = FALSE),
+      shiny::textInput(ns("order_custom"), NULL, "")
     )
   )
 }

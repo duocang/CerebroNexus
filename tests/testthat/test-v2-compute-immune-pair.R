@@ -171,16 +171,13 @@ test_that("the groups are in the order the reader gave, the others after them (I
   expect_equal(vapp_immune_custom_order(NULL), character())
 })
 
-test_that("the list the groups are dragged in has one item for each, and needs two", {
-  html <- as.character(vapp_immune_order_list("m-order_custom", c("s1", "s2")))
+test_that("the ordering controls are static and wait for the group choices", {
+  html <- as.character(vapp_immune_order_list(shiny::NS("m")))
   expect_match(html, 'data-input="m-order_custom"', fixed = TRUE)
-  expect_match(html, 'data-value="s1"', fixed = TRUE)
+  expect_match(html, 'id="m-order_list"', fixed = TRUE)
   expect_match(html, 'id="m-order_reset"', fixed = TRUE)
   expect_match(html, 'id="m-order_custom"', fixed = TRUE)
-  expect_null(vapp_immune_order_list("m-order_custom", "s1"))
-  # a group name with markup is text
-  evil <- as.character(vapp_immune_order_list("m-o", c("<b>x</b>", "y")))
-  expect_false(grepl("<b>x</b>", evil, fixed = TRUE))
+  expect_match(html, '<details class="cnx-order" hidden', fixed = TRUE)
 })
 
 test_that("two sessions that open a data set at the same time read its rows once (ST-16)", {
