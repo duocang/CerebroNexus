@@ -288,9 +288,12 @@ eng_attach_hla <- function(
     groups <- groups %||% ds$manifest[["groups"]][["columns"]]
     groups <- if (length(groups)) as.character(unlist(groups)) else character()
     args <- eng_hla_declared(declared, function() {
-      ds$meta_table(unique(c(declared$lineage_column, groups)))
+      columns <- unique(c(declared$lineage_column, groups))
+      if (length(columns)) ds$meta_table(columns)
     })
-    args$groups <- groups
+    if (!is.null(args$metadata)) {
+      args$groups <- groups
+    }
     do.call(w$add_hla, c(list(repertoire, typing = typing), args))
   } else {
     w$add_table("hla_typing", NULL, typing)
