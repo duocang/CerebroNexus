@@ -26,7 +26,7 @@
 |---|---|---|
 | F-09 | 已一致 | 17 个图标和颜色并排核对一致（`projection/empty-1440x900.side.png`、`groups/full-1440x900.side.png`）。 |
 | F-10 | 已一致 | 项间距 28.5 px 一致，选中是琥珀胶囊，悬停底同。 |
-| F-12 | 已改 | GPU acceleration 开关做了（开/关见 `projection/gpu-off-1440x900.side.png`）。文案按实情："Draws plots with WebGL2. Off draws them on a 2D canvas, which is slower and leaves out points on a big plot."（旧文案 "WebGPU or WebGL … the CPU" 与实现不符）。"Show all panels" 开关只做了外壳一半，见下"需要别的子任务接"。 |
+| F-12 | 已改 | GPU acceleration 开关做了（开/关见 `projection/gpu-off-1440x900.side.png`）。文案按实情："Uses WebGL2 to draw plots. Turn off to use a 2D canvas. Large plots may then show only a sample of the points."（旧文案 "WebGPU or WebGL … the CPU" 与实现不符）。"Show all panels" 开关只做了外壳一半，见下"需要别的子任务接"。 |
 | F-17 | 已一致 | 位置右下 24 px、宽 340、圆角 10、内边距 14/16、文案逐字（`projection/notice-1440x900.new.png`，旧版没有按地址指定数据集的办法，只拍了新版，旧值取自 `custom.css:1938-1950` 对数）。 |
 | F-18 | 已改（部分） | 断点 767、汉堡钮左上、侧栏宽 `min(84vw,320px)`、滑入、滚动隐藏之前已一致；本任务改了 × 钮（描边方钮）和遮罩色（`projection/nav-390x844.side.png`）。窄屏页内布局（页头换行位置、工具条折行）是 Projection 页的，归 VP-05e。 |
 | F-24 | 已一致 | 字体栈、14 px/1.5、标题 650 并排无可见差异（各并排图）。 |
@@ -58,7 +58,8 @@
 - 抽屉在触屏上的拖动、图表悬停钮在触屏上常显（`@media (pointer: coarse)`）未测。
 - 图表的颜色块在深色主题下的对比度只看了 Projection 页的深色图（`projection/dark-1440x900.new.png`），图表页的深色未拍。
 
-## 需要所有者决定
+## 2026-12-14 公共部件复核
 
-- 旧文案 "Draws plots with WebGPU or WebGL. Off uses the CPU." 改成了与实现相符的写法（上表 F-12），同意与否。
-- FP-10 对等例外候选：无新增。
+- F-12 文案采用 WebGL2 和 2D canvas 的实际含义。关掉加速时大图可能只画部分点，用户能据此判断要不要关。未测的速度不写进帮助。Linked 对恢复保存布局的处理见上。
+- C-12 用 30 个类别和 30 个分组的独立部件复现，折叠后整个分组行被 66 像素上限裁掉。现在只限制类别列表，分组行保留前 24 项和 +6 more。tools/verify/vp-shots/legend.mjs 核对 1440、390 像素宽度下的折叠和展开，检查分组行能命中。两种宽度可反复折叠。页面接入职责保持原分工。
+- 截图在 C:/Users/wangx/Projects/catch/rebuild/resume1214/bshots。side-legend-* 对比 4e5c85049 与修复后的相同部件夹具，旧 Viewer 没有同一夹具。groups-focus-390x844.png 是 Groups 页键盘聚焦 SVG 时的窄屏截图，图标和分组图例均可见。对应浏览器用例 1/1。触屏与真无 GPU 设备未测。

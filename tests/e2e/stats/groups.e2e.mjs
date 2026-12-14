@@ -4,7 +4,7 @@
 //
 //   CNX_E2E_TMP=<temp> node --test ../tests/e2e/stats/groups.e2e.mjs
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { startApp, startAppOn, startBrowser } from "../projection/harness.mjs";
@@ -67,6 +67,12 @@ describe("the committed sample", () => {
     await page.mouse.move(2, 2);
     await bar.locator("button").first().focus();
     await page.waitForFunction(() => getComputedStyle(document.querySelector(".cnx-chart-toolbar")).opacity === "1");
+    if (process.env.CNX_E2E_SHOTS) {
+      mkdirSync(process.env.CNX_E2E_SHOTS, { recursive: true });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await bar.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(process.env.CNX_E2E_SHOTS, "groups-focus-390x844.png") });
+    }
     await page.close();
   });
 

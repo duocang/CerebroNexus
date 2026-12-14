@@ -93,7 +93,7 @@ export function Preferences({ shell }: { shell: Shell }): VNode {
   return (
     <section class="cnx-preferences" aria-label="Preferences">
       <div class="cnx-preferences-heading">Preferences</div>
-      <Switch label="GPU acceleration" checked={gpu.value} onChange={(v) => (gpu.value = v)} help="Draws plots with WebGL2. Off draws them on a 2D canvas, which is slower and leaves out points on a big plot." />
+      <Switch label="GPU acceleration" checked={gpu.value} onChange={(v) => (gpu.value = v)} help="Uses WebGL2 to draw plots. Turn off to use a 2D canvas. Large plots may then show only a sample of the points." />
       {noGpu && (
         <Switch
           label="Show all panels"
