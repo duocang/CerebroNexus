@@ -1896,7 +1896,7 @@
   - 内容：克隆面板；Trekker 面板；按基因分面板（含"分面板基因数 × 空间数 > 12"的上限处理，LNK-C-09）；悬停提示开关（LNK-C-06 的"提示关着时仍高亮"）；LNK-C-01、LNK-C-10
   - 验收：LNK 契约逐条通过，含上面几条；并排截图
 
-- [x] **FP-04 免疫组库补齐**（L） `4e321edb2` — 旧 Viewer 对表：`pbmc-tcr-bcr`、`hla-dextramer` 上各标签页数字一致；对表抓出并修了 5 处 bug（统计页只算 TCR 故去掉 Receptor 控件、Diversity 点与箱线、Clone Sharing All chains 空图、Compare 无共享克隆崩溃、Isotype 只画有数据的）；免疫 e2e 8/8、content-immune 12/12、clonal 9/9；未测：`complete-viewer`（无旧 .crb）、`cell_type` 以外的分组列；待定：Receptor 控件移除、Homeostasis 零高条、旧长引导与 Example
+- [x] **FP-04 免疫组库补齐**（L） `4e321edb2`、`4f96283f9`（IMR-006 排序控件静态化，WSL 三个 R 文件 144 条断言、浏览器 9/9 含键盘排序与重置、npm run all 112 文件 1767 过 1 跳过、硬规则无违规） — 旧 Viewer 对表：`pbmc-tcr-bcr`、`hla-dextramer` 上各标签页数字一致；对表抓出并修了 5 处 bug（统计页只算 TCR 故去掉 Receptor 控件、Diversity 点与箱线、Clone Sharing All chains 空图、Compare 无共享克隆崩溃、Isotype 只画有数据的）；免疫 e2e 8/8、content-immune 12/12、clonal 9/9；未测：`complete-viewer`（无旧 .crb）、`cell_type` 以外的分组列；待定：Receptor 控件移除、Homeostasis 零高条、旧长引导与 Example
   - 依赖：ST-09、FP-09
   - 内容：IMR-006 拖动排序；IMR-019 分面和两层配对散点；Clonal UMAP 页签；两个会话同时第一次打开同一数据集时只读一次
   - 验收：IMR 契约逐条通过；用 FP-09 的免疫组库数据验数值（与旧实现对表）
