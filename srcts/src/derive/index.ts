@@ -8,3 +8,5 @@ export { memoize } from "./memo";
 export type { Memoized } from "./memo";
 export { randomRank } from "./random";
 export { DEFAULT_PALETTE, extendPalette, levelColors, PALETTE_MAX } from "./colors";
+export { alignedAffine, alignMatrix, centerTarget, firstLevelSize, fitTarget, halvings, initialAffine, insidePicture, matrixAlign, MAX_FIRST_LEVEL, placement, PlacementError, pictureMiddle, recipeAlign, resetTarget } from "./placement";
+export type { Affine, MatrixAlign, PlaceInput, Placement, PlacementRange, PointBox, RecipeAlign } from "./placement";

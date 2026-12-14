@@ -17,6 +17,10 @@
 #'   refused path.
 #' @noRd
 bapp_ws_add_paths <- function(ws, paths, typed = FALSE, upload = NULL) {
+  held <- bapp_project_guard(ws)
+  if (!is.null(held)) {
+    return(list(added = character(), refused = held))
+  }
   recipe <- ws$recipe
   before <- bapp_sources_of(recipe)
   roots <- bapp_read_roots(recipe)
@@ -274,7 +278,7 @@ bapp_upload_handler <- function(ws) {
 
 # The file is whole: it moves to `sources/` and becomes a data set.
 bapp_upload_finish <- function(ws, file, name) {
-  sources <- file.path(ws$scratch, "sources")
+  sources <- file.path(bapp_ws_home(ws), "sources")
   dir.create(sources, recursive = TRUE, showWarnings = FALSE)
   name <- bapp_unique_name(sources, name)
   target <- file.path(sources, name)

@@ -127,6 +127,31 @@ export interface BldUpload {
   max_bytes: number | null;
 }
 
+/** A folder that was opened as a Project before, and whether a Project is still in it. */
+export interface BldRecentProject {
+  path: string;
+  name: string;
+  exists: boolean;
+}
+
+/** The Project of the workspace (spec 6.10); the recipe on disk is R's business, the page only says where it is and what is wrong. */
+export interface BldProject {
+  /** The Project's folder; `null` while the data sets are not saved in one. */
+  path: string | null;
+  name: string | null;
+  /** Another running Builder has the Project open: nothing in it can be changed here. */
+  readonly: boolean;
+  /** Why it is read-only, or that it was opened from its backup. */
+  note: string | null;
+  /** Why the last save, or the last copy of the source files, did not work. */
+  error: string | null;
+  /** How many source files are being copied into the Project; `null` when none are. */
+  collecting: number | null;
+  /** The size of the cache, once it was asked for. */
+  cache_bytes: number | null;
+  recent: BldRecentProject[];
+}
+
 /** R's answer to one request of this page. */
 export interface BldReply {
   rid: number | null;
@@ -147,6 +172,8 @@ export interface BldState {
   build: BldBuild;
   /** `null` when this page cannot upload. */
   upload: BldUpload | null;
+  /** The Project, and the list of the ones opened before; `null` for a state that says nothing of Projects. */
+  project: BldProject | null;
   /** Present when this state answers a request of this page. */
   reply: BldReply | null;
 }
@@ -290,6 +317,27 @@ function parseUpload(x: unknown): BldUpload | null {
   return { url: need(x, "url", isText, "bld_state.upload"), max_bytes: orNull(x.max_bytes, isNumber, "bld_state.upload.max_bytes") };
 }
 
+function parseProject(x: unknown): BldProject | null {
+  if (x === undefined || x === null) return null;
+  if (!isObject(x)) throw new BridgeError("bld_state.project is not an object");
+  const where = "bld_state.project";
+  const recent = need(x, "recent", isArray, where).map((r, i) => {
+    const w = `${where}.recent[${i}]`;
+    if (!isObject(r)) throw new BridgeError(`${w} is not an object`);
+    return { path: need(r, "path", isText, w), name: need(r, "name", isText, w), exists: need(r, "exists", isBool, w) };
+  });
+  return {
+    path: orNull(x.path, isText, `${where}.path`),
+    name: orNull(x.name, isText, `${where}.name`),
+    readonly: need(x, "readonly", isBool, where),
+    note: orNull(x.note, isText, `${where}.note`),
+    error: orNull(x.error, isText, `${where}.error`),
+    collecting: orNull(x.collecting, isNumber, `${where}.collecting`),
+    cache_bytes: orNull(x.cache_bytes, isNumber, `${where}.cache_bytes`),
+    recent,
+  };
+}
+
 function parseBuild(x: Record<string, unknown>): BldBuild {
   const where = "bld_state.build";
   const enabled = need(x, "enabled", isBool, where);
@@ -353,6 +401,7 @@ export function parseState(payload: unknown): BldState {
     datasets: need(payload, "datasets", isArray, "bld_state").map(parseDataset),
     build: parseBuild(build),
     upload: parseUpload(payload.upload),
+    project: parseProject(payload.project),
     reply: parseReply(payload.reply),
   };
 }

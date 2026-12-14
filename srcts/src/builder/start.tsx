@@ -46,9 +46,16 @@ export function startBuilder({ doc, boot, port, probeTarget, store, log: request
     root.dataset.ready = String(model.state.value !== null && model.connected.value);
   });
   render(<Workspace model={model} title={boot.name} {...(store === undefined ? {} : { store })} />, root);
+  // a source file may have been rewritten while the user was elsewhere: R looks again when the page is back, and says nothing when nothing changed
+  const view = doc.defaultView;
+  const lookAgain = (): void => {
+    if (model.state.value !== null && model.connected.value) model.action("recheck_sources");
+  };
+  view?.addEventListener("focus", lookAgain);
   return {
     model,
     stop() {
+      view?.removeEventListener("focus", lookAgain);
       stopLog();
       stopReady();
       render(null, root);

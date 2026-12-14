@@ -26,6 +26,8 @@ export interface DatasetPageProps {
   meta?: VNode | null;
   /** The preview of the data set (`<Preview>`), where there is one. */
   preview?: VNode | null;
+  /** What can be done about the source file (`<SourceActions>`), where anything can. */
+  sourceActions?: VNode | null;
   onRename(id: string, name: string): void;
   /** Any change of the recipe: the panels of the page send theirs through this one. */
   onEdit(edit: Edit): void;
@@ -36,7 +38,7 @@ export interface DatasetPageProps {
   onRetryStep(id: string, step: string): void;
 }
 
-export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected, meta, preview, onRename, onEdit, onCancel, onRetry, onAcknowledge, onRetryStep }: DatasetPageProps): VNode {
+export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected, meta, preview, sourceActions, onRename, onEdit, onCancel, onRetry, onAcknowledge, onRetryStep }: DatasetPageProps): VNode {
   if (dataset === undefined || recipe === undefined) {
     return (
       <main class="bld-page" id="bld-page" tabIndex={-1}>
@@ -78,6 +80,7 @@ export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected
         <span>{source.kind}</span> <strong>{source.name}</strong>
         {source.path !== null && <small class="bld-path"> {source.path}</small>}
       </p>
+      {sourceActions}
       {dataset.columns !== null && <Head dataset={dataset} columns={meta === undefined || meta === null} />}
       {waitingValues && (
         <p class="bld-values-pending" role="status" data-field="values.pending">

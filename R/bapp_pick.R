@@ -12,8 +12,17 @@ BAPP_PICK_CANCELLED <- "__CNX_PICK_CANCELLED__"
 BAPP_PICK_PROMPTS <- c(
   dataset_files = "Choose data set files",
   dataset_folder = "Choose a SpatialData folder (.zarr)",
-  output_folder = "Choose where to save the build"
+  output_folder = "Choose where to save the build",
+  project_save = "Choose a folder for the Project",
+  project_open = "Choose the folder of the Project",
+  relink_file = "Choose the data set file",
+  relink_folder = "Choose the SpatialData folder (.zarr)"
 )
+
+# The dialogs that choose files; the others choose a folder.
+bapp_pick_files <- function(kind) {
+  kind %in% c("dataset_files", "relink_file")
+}
 
 bapp_is_wsl <- function() {
   identical(Sys.info()[["sysname"]], "Linux") &&
@@ -104,7 +113,7 @@ bapp_pick_powershell <- function(kind) {
     c("rds", "qs2", "h5ad", "h5mu", "zip"),
     collapse = ";"
   )
-  dialog <- if (identical(kind, "dataset_files")) {
+  dialog <- if (bapp_pick_files(kind)) {
     c(
       "$d = New-Object System.Windows.Forms.OpenFileDialog",
       paste0("$d.Title = ", prompt),
@@ -116,7 +125,10 @@ bapp_pick_powershell <- function(kind) {
           extensions
         ))
       ),
-      "$d.Multiselect = $true",
+      paste0(
+        "$d.Multiselect = ",
+        if (identical(kind, "relink_file")) "$false" else "$true"
+      ),
       "$d.AutoUpgradeEnabled = $true",
       "if ($d.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {",
       "  $d.FileNames | ForEach-Object { [Console]::WriteLine($_) }",
@@ -137,7 +149,7 @@ bapp_pick_powershell <- function(kind) {
       "$ErrorActionPreference = 'Stop'",
       "Add-Type -AssemblyName System.Windows.Forms",
       "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)",
-      if (!identical(kind, "dataset_files")) {
+      if (!bapp_pick_files(kind)) {
         c(
           "$src = @'",
           BAPP_FOLDER_DIALOG,
@@ -178,7 +190,7 @@ bapp_pick_spec <- function(
   wsl = bapp_is_wsl()
 ) {
   prompt <- BAPP_PICK_PROMPTS[[kind]]
-  files <- identical(kind, "dataset_files")
+  files <- bapp_pick_files(kind)
   if (
     identical(system, "Windows") || (identical(system, "Linux") && isTRUE(wsl))
   ) {

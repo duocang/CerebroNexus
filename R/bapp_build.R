@@ -276,7 +276,7 @@ bapp_build_wait <- function(ws) {
   # that the analyses must succeed: then it is a blocking problem and the
   # build did not start); the report says so
   left <- bapp_analyses_left_out(ws)
-  recipe <- bapp_engine_recipe(ws$recipe, ws$scratch)
+  recipe <- bapp_engine_recipe(ws$recipe, bapp_ws_home(ws))
   if (length(left) && !is.null(plan)) {
     recipe <- bapp_analyses_strip(recipe, left)
     plan <- eng_plan(recipe, inputs = plan$inputs)
@@ -388,7 +388,7 @@ bapp_build_may_leave_out <- function(ws, failed) {
     return(all(is_analysis))
   }
   recipe <- bapp_analyses_strip(
-    bapp_engine_recipe(ws$recipe, ws$scratch),
+    bapp_engine_recipe(ws$recipe, bapp_ws_home(ws)),
     left
   )
   plan <- eng_plan(recipe, inputs = ws$plan$inputs)
