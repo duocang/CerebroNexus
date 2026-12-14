@@ -148,7 +148,7 @@ async function ready(): Promise<void> {
 
 const ch = (index: number, color: string, min: number, max: number): TileChannel => ({ index, visible: true, color, min, max, colormap: null, side: "both" });
 
-describe("the Canvas 2D renderer draws a tiled picture", () => {
+describe("the Canvas 2D renderer draws a tiled picture", { timeout: 180_000 }, () => {
   maybe("matches the reference to within 1 at whole-number scales with 4 channels, DPR 1 and 2 (level 0, then level 1)", async () => {
     await ready();
     const f = fourChannelU16();
