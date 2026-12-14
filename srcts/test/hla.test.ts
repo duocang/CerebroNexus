@@ -12,7 +12,7 @@ import { selectedRows } from "@cnx/state";
 import { createStore } from "@cnx/store";
 import type { Store } from "@cnx/store";
 import { DEFAULT_TOKENS } from "@cnx/ui";
-import { MHC, MOTIF, ORIGIN } from "../src/pages/hla/colouring";
+import { distinctColors, MHC, MOTIF, ORIGIN } from "../src/pages/hla/colouring";
 import { defaultChain, parseTable, whyNoNetwork } from "../src/pages/hla/data";
 import type { Chain, Network } from "../src/pages/hla/data";
 import { AUTO_LEGEND_MOTIFS, NetworkSession, NO_MOTIFS, tooMany } from "../src/pages/hla/session";
@@ -218,6 +218,21 @@ describe("the session on the sample (6 TRB nodes, 3 edges, 3 components)", () =>
     expect(s.colour.value).toBe(ORIGIN);
   });
 
+  it("names the motifs of the legend by their numbers, from 1, in the old palette", async () => {
+    const s = await opened("tiny");
+    const items = s.report().legend()[0]?.items ?? [];
+    expect(items.map((i) => i.label)).toEqual(["Motif 1", "Motif 2"]);
+    expect(items.map((i) => i.color.toLowerCase())).toEqual(["#636efa", "#ef553b"]);
+    // the unconnected nodes that are drawn have numbers too, so the motifs are numbered after them
+    s.setUnconnected(true);
+    expect(s.report().legend()[0]?.items.some((i) => i.label === "Motif 1")).toBe(true);
+  });
+
+  it("has the old palette: ten fixed colours, then the HCL Dynamic scale (the values are R's hcl.colors(n, 'Dynamic'))", () => {
+    expect(distinctColors(3)).toEqual(["#636EFA", "#EF553B", "#00CC96"]);
+    expect(distinctColors(11)).toEqual(["#DB9D85", "#C5A86A", "#A5B266", "#7BBA7C", "#4DBE9D", "#3ABCBE", "#66B5D7", "#9CA9E2", "#C69BDC", "#DE94C7", "#E495A8"]);
+  });
+
   it("leaves the legend out for many motifs only in Auto, and says why", async () => {
     const s = await opened("tiny");
     expect(s.legendOff()).toBeNull();
@@ -231,7 +246,7 @@ describe("the session on the sample (6 TRB nodes, 3 edges, 3 components)", () =>
     expect(AUTO_LEGEND_MOTIFS).toBe(12);
   });
 
-  it("has the CDR3 for the title of the card, the observations, the motif with its consensus and the most mismatches, V and J", async () => {
+  it("has the CDR3 for the title of the card and the rows of the old tooltip, in its order and its words", async () => {
     const s = await opened("tiny");
     const set = s.panels.value[0]?.set;
     const rows = set?.rows as Uint32Array;
@@ -239,9 +254,15 @@ describe("the session on the sample (6 TRB nodes, 3 edges, 3 components)", () =>
     await s.card.hover(rows[k] as number, 10, 10);
     const card = s.card.report();
     expect(card.title).toBe("CASSLGQAYEQYF");
-    expect(card.values["Cells"]).toMatch(/^\d+ \(\d+\.\d%\)$/);
-    expect(card.values["Motif"]).toMatch(/^M13_\d \(3 CDR3\), CASSLGQ[A-Za-z]YEQY[A-Za-z]$/);
-    expect(card.values["Max mismatches"]).toBe("2");
+    expect(Object.keys(card.values).slice(0, 7)).toEqual(["Motif", "Consensus", "Max mismatch", "Variable residue", "Clone size", "Fraction (%)", "Neighbours"]);
+    expect(card.values["Motif"]).toMatch(/^\d+$/);
+    expect(card.values["Consensus"]).toMatch(/^CASSLGQ[A-Za-z x]YEQY[A-Za-z x]$/);
+    expect(card.values["Max mismatch"]).toBe("2");
+    expect(card.values["Variable residue"]).toMatch(/^[A-Z]{1,2}$/);
+    expect(card.values["Clone size"]).toMatch(/^\d+$/);
+    expect(card.values["Fraction (%)"]).toMatch(/^\d+\.\d$/);
+    expect(card.values["Neighbours"]).toMatch(/^\d+$/);
+    expect(card.values["Chain"]).toBe("TRB");
     expect(card.values["V gene"]).toBe("TRBV3");
     await s.card.pin(rows[k] as number, 10, 10);
     expect(s.card.hasRecord).toBe(false);

@@ -4,9 +4,8 @@
 // have one value has that value; a node with several is Mixed (Shared for the samples). Which cells count is the
 // scope's, so the same functions colour the network of all cells and the network of a scope.
 import type { Manifest } from "@cnx/protocol";
-import { levelColors } from "@cnx/derive";
 import type { Colouring } from "./colouring";
-import { MAX_LEVELS, MHC, MHC_LEVELS, ORIGIN, SHARED_COLOR } from "./colouring";
+import { distinctColors, MAX_LEVELS, MHC, MHC_LEVELS, ORIGIN, SHARED_COLOR } from "./colouring";
 import type { Network } from "./data";
 import { PAIR_BOTH } from "./scope";
 import type { AlleleInfo, Cat, CellInput } from "./scope";
@@ -170,7 +169,7 @@ export function scopeColouring(choice: string, input: ScopeColour): Colouring | 
     const levels = [...cells.sample.levels].sort();
     const at = new Map(levels.map((l, k) => [l, k]));
     const remapped = Int32Array.from(found, (v) => (v < 0 ? v : (at.get(cells.sample?.levels[v] as string) as number)));
-    return fromSingles(ORIGIN, "Sample of origin", remapped, [...levels, "Shared"], [...levelColors(levels.length, null), SHARED_COLOR], levels.length);
+    return fromSingles(ORIGIN, "Sample of origin", remapped, [...levels, "Shared"], [...distinctColors(levels.length), SHARED_COLOR], levels.length);
   }
   if (choice.startsWith(COLUMN)) {
     const name = choice.slice(COLUMN.length);
@@ -181,12 +180,7 @@ export function scopeColouring(choice: string, input: ScopeColour): Colouring | 
     for (const v of found) if (v >= 0) used.add(v);
     const kept = [...used].sort((a, b) => a - b);
     const at = new Map(kept.map((v, k) => [v, k]));
-    const meta = input.manifest.meta.find((c) => c.name === name);
-    const given = meta !== undefined && meta.kind === "categorical" ? meta.colors : null;
-    const palette = levelColors(
-      kept.length,
-      kept.map((v) => (given === null || given === undefined ? null : (given[v] ?? null))),
-    );
+    const palette = distinctColors(kept.length);
     const remapped = Int32Array.from(found, (v) => (v < 0 ? v : (at.get(v) as number)));
     return fromSingles(choice, name, remapped, kept.map((v) => cat.levels[v] as string), palette, 0);
   }

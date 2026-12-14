@@ -290,11 +290,14 @@ describe("HLA-C-06 the card of a node", () => {
       }
     }
     assert.ok(found !== null, "the node of CASSLGQAYEQYF was hovered");
-    assert.deepEqual(Object.keys(found.values), ["Cells", "Motif", "Max mismatches", "V gene", "J gene"]);
-    assert.match(found.values.Cells, /^\d+ \(\d+\.\d%\)$/);
-    assert.equal(found.values["Max mismatches"], table[node].motif_max_mismatch);
+    // the rows of the old tooltip, in its order
+    assert.deepEqual(Object.keys(found.values).slice(0, 7), ["Motif", "Consensus", "Max mismatch", "Variable residue", "Clone size", "Fraction (%)", "Neighbours"]);
+    assert.deepEqual(Object.keys(found.values).slice(-3), ["Chain", "V gene", "J gene"]);
+    assert.match(found.values["Fraction (%)"], /^\d+\.\d$/);
+    assert.equal(found.values["Max mismatch"], table[node].motif_max_mismatch);
     assert.equal(found.values["V gene"], table[node].v_gene);
-    assert.equal(found.values.Motif, `${table[node].motif_group} (${table[node].motif_size} CDR3), ${table[node].motif_consensus}`);
+    assert.equal(found.values.Consensus, table[node].motif_consensus);
+    assert.equal(found.values.Chain, "TRB");
     assert.ok(chain.n_cells >= 1);
     await page.screenshot({ path: path.join(SHOTS, "hla-c06-card.png") });
     await page.close();

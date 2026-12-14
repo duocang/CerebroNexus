@@ -24,6 +24,7 @@ import { defaultChain, whyNoNetwork } from "./data";
 import type { Chain, Network, OkChain } from "./data";
 import { HlaLink } from "./link";
 import type { Scoped } from "./link";
+import { clusterNumbers } from "./nettable";
 import { allelesOf, cohortLine, distinctCdr3, PAIR_BOTH, specKey } from "./scope";
 import type { CellInput, Note, ScopeSpec } from "./scope";
 import { clampScale, componentSizes, MAX_DRAWN, MAX_MOTIF, MIN_MOTIF, nodeDiameter, viewOf } from "./view";
@@ -65,6 +66,9 @@ export class NetworkSession extends ScatterSession {
   readonly cohortRecommended = signal(false);
   private compSize: Uint32Array = new Uint32Array(0);
   private view: View | null = null;
+  /** The number of the motif of every drawn node (from 1, in the order of the first node of each), and its neighbours among the drawn nodes. */
+  private clusters: Int32Array | null = null;
+  private degree: Uint32Array | null = null;
   private skip = new Uint8Array(0);
   private colouring: Colouring | null = null;
   private set: PointSet | null = null;
@@ -270,6 +274,10 @@ export class NetworkSession extends ScatterSession {
     if (net === null || chain === undefined || chain.status !== "ok") return;
     const view = viewOf(net, this.compSize, this.minSize.value, this.unconnected.value);
     this.view = view;
+    this.clusters = clusterNumbers(net.comp, view.shown);
+    const degree = new Uint32Array(net.n);
+    for (const end of view.segments) degree[end] = (degree[end] as number) + 1;
+    this.degree = degree;
     const skip = new Uint8Array(net.n);
     const over = view.nodes > MAX_DRAWN;
     for (let i = 0; i < net.n; i++) skip[i] = view.shown[i] === 1 && !over && this.loose[i] === 0 ? 0 : 1;
@@ -306,7 +314,7 @@ export class NetworkSession extends ScatterSession {
     if (net === null) return null;
     const alone = this.scoped === null || this.scoped.cells === null;
     const tableBacked = choice === MOTIF || (choice === MHC && net.table.has("mhc_context")) || (choice === ORIGIN && net.table.has("sample_origin")) || (net.table.has(choice) && net.table.has(`${choice}_dist`));
-    if (choice === MOTIF || (alone && tableBacked)) return colouringOf(choice, this.manifest, net, this.compSize);
+    if (choice === MOTIF || (alone && tableBacked)) return colouringOf(choice, this.manifest, net, this.compSize, this.view?.shown);
     const cells = this.cellIn;
     if (cells === null) return null;
     const key = choice.startsWith("@") ? choice : `${COLUMN}${choice}`;
@@ -325,17 +333,17 @@ export class NetworkSession extends ScatterSession {
     const alone = this.scoped === null || this.scoped.cells === null;
     const read = this.cellIn !== null && (name === null || this.cellIn.columns.has(name));
     if (read || choice === MOTIF || (alone && this.makeColouring(choice) !== null)) {
-      this.colouring = this.makeColouring(choice) ?? colouringOf(MOTIF, this.manifest, net, this.compSize);
+      this.colouring = this.makeColouring(choice) ?? colouringOf(MOTIF, this.manifest, net, this.compSize, this.view?.shown);
       if (draw) this.push();
       return;
     }
-    this.colouring = colouringOf(MOTIF, this.manifest, net, this.compSize);
+    this.colouring = colouringOf(MOTIF, this.manifest, net, this.compSize, this.view?.shown);
     if (draw) this.push();
     void this.link.cellInput(this.dataset, this.manifest, name === null ? [] : [name]).then(
       (input) => {
         if (this.disposed || this.colour.value !== choice) return;
         this.cellIn = input;
-        this.colouring = this.makeColouring(choice) ?? colouringOf(MOTIF, this.manifest, net, this.compSize);
+        this.colouring = this.makeColouring(choice) ?? colouringOf(MOTIF, this.manifest, net, this.compSize, this.view?.shown);
         this.push();
       },
       () => undefined,
@@ -522,6 +530,36 @@ export class NetworkSession extends ScatterSession {
     return this.manifest.hla?.observation_unit === "analysis_unit" ? "analysis units" : "cells";
   }
 
+  /** The letters of a CDR3 at the variable (x) positions of its motif's consensus, as the old node label has them. */
+  private variableResidues(i: number): string {
+    const cdr3 = this.nodeText(i, "cdr3");
+    const cons = this.nodeText(i, "motif_consensus");
+    if (cdr3 === "" || cons === "" || cdr3.length !== cons.length) return "";
+    let out = "";
+    for (let k = 0; k < cons.length; k++) if (cons[k] === "x") out += cdr3[k];
+    return out;
+  }
+
+  /** The carrier, non-carrier and untyped samples among the samples a node comes from, for the allele of the colouring. */
+  private carrierCounts(i: number, allele: string): string {
+    const typing = this.link.typing.value;
+    const info = typing?.alleles.find((a) => a.allele === allele);
+    if (info === undefined) return "";
+    const carriers = new Set(info.carriers);
+    const others = new Set(info.non_carriers);
+    let yes = 0;
+    let no = 0;
+    let unknown = 0;
+    for (const s of this.nodeText(i, "samples_all").split(",")) {
+      if (s === "") continue;
+      if (carriers.has(s)) yes++;
+      else if (others.has(s)) no++;
+      else unknown++;
+    }
+    return `${yes} carrier / ${no} non-carrier / ${unknown} untyped ${this.unitNoun() === "cells" ? "sample(s)" : "donor(s)"}`;
+  }
+
+  /** The rows of the old tooltip, in its order and with its words (HLA-016). */
   protected override async cardSummary(row: number): Promise<Array<[string, string]>> {
     const net = this.net;
     const i = this.nodeOf(row);
@@ -529,19 +567,35 @@ export class NetworkSession extends ScatterSession {
     const chain = this.current();
     const total = this.scoped?.cells?.inScope ?? (chain !== undefined && chain.status === "ok" ? chain.n_cells : 0);
     const count = net.count[i] as number;
-    const noun = this.unitNoun();
-    const out: Array<[string, string]> = [[noun === "cells" ? "Cells" : "Analysis units", total > 0 ? `${count} (${((count / total) * 100).toFixed(1)}%)` : String(count)]];
-    const group = this.nodeText(i, "motif_group");
-    const motifSize = this.nodeText(i, "motif_size");
-    out.push(["Motif", motifSize === "1" ? "unconnected" : `${group} (${motifSize} CDR3), ${this.nodeText(i, "motif_consensus")}`]);
-    if (motifSize !== "1") out.push(["Max mismatches", this.nodeText(i, "motif_max_mismatch")]);
-    out.push(["V gene", this.nodeText(i, "v_gene")], ["J gene", this.nodeText(i, "j_gene")]);
-    const col = this.colouring === null ? null : this.colouring.key.startsWith("@col:") ? this.colouring.key.slice(5) : this.colouring.key === "@mhc" ? "mhc_context" : null;
+    const out: Array<[string, string]> = [["Motif", String(this.clusters?.[i] ?? 0)]];
+    const consensus = this.nodeText(i, "motif_consensus");
+    if (consensus !== "") out.push(["Consensus", consensus]);
+    const mismatch = this.nodeText(i, "motif_max_mismatch");
+    if (mismatch !== "") out.push(["Max mismatch", mismatch]);
+    const variable = this.variableResidues(i);
+    if (variable !== "") out.push(["Variable residue", variable]);
+    out.push([this.unitNoun() === "cells" ? "Clone size" : "Analysis units", String(count)]);
+    if (total > 0) out.push(["Fraction (%)", ((100 * count) / total).toFixed(1)]);
+    out.push(["Neighbours", String(this.degree?.[i] ?? 0)]);
+    const spec = this.link.scope.peek();
+    const key = this.colouring === null ? "" : this.colouring.key;
+    if (key === CARRIER && spec.allele !== null && this.colouring !== null) {
+      out.push([spec.allele, this.colouring.levels[this.colouring.codes[i] as number] ?? ""]);
+      out.push(["Carrier counts", this.carrierCounts(i, spec.allele)]);
+    }
+    const lineage = this.manifest.hla?.lineage_column ?? null;
     const counted = this.scoped !== null && this.scoped.cells !== null;
-    const cat = col === null ? undefined : this.cellIn?.columns.get(col);
-    if (col !== null && cat !== undefined && (counted || !net.table.has(`${col}_dist`))) out.push([col, distribution(net, this.scoped?.cells?.side ?? null, i, cat.codes, cat.levels)]);
-    else if (col !== null) out.push([col, this.nodeText(i, `${col}_dist`)]);
-    if (this.colouring !== null && this.colouring.key === PAIR) out.push(["Compartment", this.sideText(i)]);
+    const column = (name: string): void => {
+      const cat = this.cellIn?.columns.get(name);
+      if (cat !== undefined && (counted || !net.table.has(`${name}_dist`))) out.push([name, distribution(net, this.scoped?.cells?.side ?? null, i, cat.codes, cat.levels)]);
+      else if (net.table.has(`${name}_dist`)) out.push([name, this.nodeText(i, `${name}_dist`)]);
+    };
+    if (lineage !== null) column(lineage);
+    const col = key.startsWith("@col:") ? key.slice(5) : key === "@mhc" ? "mhc_context" : null;
+    if (col !== null && col !== lineage) column(col);
+    if (key === PAIR) out.push(["Compartment", this.sideText(i)]);
+    if (chain !== undefined) out.push(["Chain", chain.chain]);
+    out.push(["V gene", this.nodeText(i, "v_gene")], ["J gene", this.nodeText(i, "j_gene")]);
     return out;
   }
 

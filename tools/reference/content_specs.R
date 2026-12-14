@@ -119,6 +119,31 @@ content_specs <- function(inputs) {
           "content.hla" = list(
             receptor_key = "v_gene+cdr3",
             tcr_selection = "antigen-selected",
+            tcr_selection_detail = paste0(
+              "Cells were sorted for binding to a pooled dCODE dextramer panel, ",
+              "so this repertoire is antigen-SELECTED -- which is exactly why ",
+              "its motif network is legible where an unselected repertoire's is ",
+              "not. It is therefore not an unbiased sample of the donors' ",
+              "repertoires: which receptors are present was decided by the ",
+              "panel. The donor HLA genotypes are the published ones (table S1 ",
+              "of the source paper), measured independently of these cells, so ",
+              "they are not circular with the selection -- but that is a ",
+              "narrower claim than it sounds. Independent genotypes remove ",
+              "circularity; they do not remove ASCERTAINMENT: the repertoire ",
+              "being compared was itself captured by the panel, the panel's ",
+              "reagents are restricted by particular alleles, and there are ",
+              "four donors, so donor and panel remain confounded with genotype. ",
+              "Read a carrier contrast here as suggestive, not as a test. ",
+              "IMPORTANT: the per-cell dextramer_* columns are 10x's RAW BINDER ",
+              "CALLS for a reagent, not validated peptide specificity. ",
+              "Dextramer staining is strongly cross-reactive here -- for most ",
+              "cells the bound reagent's HLA restriction is not even among the ",
+              "alleles that donor carries (see the restriction_in_genotype ",
+              "column, and colour the projection by it). Treat them as a ",
+              "reagent label, not as biology, and do not read the HLA ",
+              "associations as being driven by them."
+            ),
+            observation_unit = "cell",
             lineage_column = "cell_type"
           )
         )
