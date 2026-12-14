@@ -473,11 +473,11 @@
 - **点的上限**（后备独有，规格 8.7）：每个面板最多画 100,000 个点；相机在 200 毫秒内动过时最多 20,000 个；超过时在要画的点（扣掉隐藏、显示比例之外、没有颜色的）里取固定随机序号最小的那些，顺序不变，面板右下角写 "Showing N of M cells (no WebGL2)"。相机停下 200 毫秒后重画一次，补回 100,000 个（`drawCount` 因此多一次）。线、多边形、底图不限。
 - **W-07/W-08 在后备上的对应**：分类色、隐藏的 level、数值色带（缺失值为灰 `#b3b3b3`）、三基因按各自最大值归一、隐藏标志、绘制顺序（后画的在上）、不选中的点按 0.2 淡化、显示比例（按固定随机序号，与 WebGL2 取同一批点）、y 向下的 section、`mix` 的两处位置插值、每点自己的大小、三维相机（点落在 `project3` 算的位置，近的略大）、底图（仿射含旋转、不透明度）、折线、多边形、叠加的点、点的外环（边框、`rim`）、`snapshot`（返回按 alpha 预乘的字节，设备像素）、面板挪动或删除后原处清空、显示 `dpr`：都有读像素的测试（`srcts/test/render-canvas2d.test.ts`，在 `--disable-3d-apis` 的 Chrome 里），并与 WebGL2 画同样的场景对比：整块面板有 5% 以内的像素相差超过 64（点的边缘不是同一批像素；本机实测 0 到 2.7%，13 个场景），孤立的点在 2D（平移、缩放、旋转、翻转）和 3D 相机下的墨迹中心相差不到 0.3 像素、墨迹量相差不到 10%。
 - **页面级**（`tests/e2e/canvas2d/canvas2d.e2e.mjs`，`npm run e2e:canvas2d`，Chrome 参数 `--disable-3d-apis`，另开带 WebGL2 的 Chrome 做对照）：Projection、Gene expression（无基因、一个基因、三基因 RGB）、Spatial（单 section 加 `rgb` 底图、加细胞轮廓）、Linked views 的画布与 WebGL2 页相比，相差超过 64 的像素不到 0.05 至 0.12；`gpu` 为上面的形状；状态、点数、可见点数、`color` 与 WebGL2 页相同；后备页上悬停出卡片并可钉住选中、套索选出框里的细胞并与 `nSelected` 一致、PNG 与画布同大且逐像素等于画布叠在页面背景上（图例框处除外）。
-- **没有的**：`tiled` 图片的 CPU 合成（等 VIV-13）；点数上限在页面级没有 e2e（tiny 样例只有几百个细胞），只有读像素测试用 `maxPoints` 选项覆盖；其余未测项见 `issues-fp11.md`。
+- **没有的**：点数上限在页面级没有 e2e（tiny 样例只有几百个细胞），只有读像素测试用 `maxPoints` 选项覆盖；其余未测项见 `issues-fp11.md`。
 
 ## 瓦片层（VIV-13，`srcts/src/render/tiletypes.ts`）
 
-大显微图（清单里 `kind: "tiled"` 的图片）交给渲染器的方式。`render` 只收"解码后的样本"：页面把清单和视图状态翻译成 `TileLayer`（`PanelSpec.tiles`），把 `store` 解出的瓦片用 `putTile` 放进来；选哪些瓦片、何时取、取消，是 `derive`（VIV-13b）和 `pages/spatial`（VIV-13e）的事，渲染器不取数、不留 CPU 样本。两个后端（WebGL2：VIV-13c、13d；Canvas 2D：VIV-13h）实现同一份约定；WebGL2 的纹理缓存见本节末的"WebGL2 的瓦片缓存"（VIV-13c），Canvas 2D 里仍是桩（`putTile` 抛 `RenderError`，13h 实现）。
+大显微图（清单里 `kind: "tiled"` 的图片）交给渲染器的方式。`render` 只收"解码后的样本"：页面把清单和视图状态翻译成 `TileLayer`（`PanelSpec.tiles`），把 `store` 解出的瓦片用 `putTile` 放进来；选哪些瓦片、何时取、取消，是 `derive`（VIV-13b）和 `pages/spatial`（VIV-13e）的事，渲染器不取数、不留 CPU 样本。两个后端（WebGL2：VIV-13c、13d；Canvas 2D：VIV-13h）实现同一份约定；WebGL2 的纹理缓存见本节末的"WebGL2 的瓦片缓存"（VIV-13c），Canvas 2D 的做法见本节末的"Canvas 2D 的瓦片合成"（VIV-13h）。
 
 **接口**（`Renderer`，`render/index.ts` 导出）：
 
@@ -518,3 +518,13 @@
 - **上下文丢失**：`putTile` 在上下文丢失后抛 `RenderError`（"the WebGL2 context is lost…"），`dispose` 不抛；丢失后页面要换渲染器并重新放瓦片。
 
 **没有处理的**：上下文丢失（记在 `issues-fp11.md`）：瓦片丢失后由页面重新放进来，渲染器只保证不崩并报明确的错误（VIV-13c，见上）。
+
+**Canvas 2D 的瓦片合成**（VIV-13h，`srcts/src/render/canvas2dtiles.ts`、`canvas2dtilecompose.ts`、`canvas2dtilestore.ts`；`canvas2d.ts` 只委托）：
+
+- **接口同上**：`putTile`、`hasTile`、`dropTiles`、`tileStats` 与 WebGL2 路径同义，检查同样的字段（`checkTileLayer` 共用），错误信息同形。不同的只有一点：样本要在 CPU 里读，所以渲染器按引用留着收到的 `DecodedTile`（不复制），字节数按 `data.byteLength` 记，`TILE_BUDGET_BYTES` 内最久未画的先出；面板点名的瓦片、刚放进来的瓦片不出，最粗层在合计不超过预算一半时常驻（规则同纹理缓存）。
+- **画法**：面板的每个设备像素取中心，经面板变换和 `matrix` 的逆回到第 0 层的位置，每个显示的通道各取最近邻样本（先在 `visibleTiles` 选的那一层找，没有再找最粗层；`putTile(…, null)` 的位置不再往粗层找），过窗口、查 256 级表，相加并各通道钳在 255；图范围内有任一通道的瓦片就不透明，没有就透明；`opacity` 作用于合成结果再按 alpha 盖在面板背景和 `image` 上；次序：背景、`image`、瓦片、`overlay` 下层、点、`overlay` 上层。只画二维相机（三维相机的面板不画瓦片，与 `image` 相同）。逐像素而不是逐瓦片 `drawImage`：瓦片边缘在非整数位置上抗锯齿会留缝，逐像素的结果与 `tile-reference.ts` 同一个公式。
+- **有 `split` 时**：竖线在屏幕上的 x 取第 0 层的点 `(split.x, height / 2)` 经 `matrix` 和面板变换后的 x，`left` 的通道只画在线左边（像素中心小于它），`right` 的只画右边；这是缺口 7 的建议做法，细节由 VIV-13g 定，13g 改了要同步。
+- **通道上限**：显示的通道多于 `CANVAS2D_MAX_CHANNELS`（8）时只画前 8 个，面板左下角写 "Showing 8 of N channels (no WebGL2)"（也在 PNG 里），`stats.channelsCapped[面板]` 为 `{drawn, of}`；`rgb` 图只有 1 个通道。
+- **合成的缓存与相机移动**：每个面板记着上一次的合成（设备像素大小的画布）、合成时的视图和内容（层的字段去掉 `opacity`，加该图瓦片的变动次数）。同内容同视图的帧直接画它（只改 `opacity` 在此列），`stats.tileComposes` 不增；相机在 `CANVAS2D_SETTLE_MS` 内动过时，把它按新旧视图的差移位缩放地画出来（不合成），面板停下后重画一次并重合成；面板大小变了、没有旧的合成时仍当场合成。
+- **探针**：`Renderer.stats`（后备）多 `channelsCapped` 和 `tileComposes`；`gpu()` 的形状不变。
+- **读像素的判据与测试**：`srcts/test/render-canvas2d-tiles.test.ts`（node，合成函数与 `tile-reference.ts` 逐像素比，8 项，另 6 项是样本存储）和 `render-canvas2d-tiles-browser.test.ts`（Chrome 加 `--disable-3d-apis`，渲染器的 `snapshot` 与参考比，DPR 1 和 2，9 项）。与 WebGL2 路径同夹具的对照（差大于 2 的像素不超过 1%）等 VIV-13d 合入后补。
