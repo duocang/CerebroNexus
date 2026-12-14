@@ -139,9 +139,13 @@ eng_pid_alive <- function(pid) {
 eng_link_tree <- function(from, to) {
   files <- list.files(from, recursive = TRUE, all.files = TRUE)
   dir.create(to, recursive = TRUE)
+  for (parent in unique(dirname(files))) {
+    if (parent != ".") {
+      dir.create(file.path(to, parent), recursive = TRUE, showWarnings = FALSE)
+    }
+  }
   for (f in files) {
     dest <- file.path(to, f)
-    dir.create(dirname(dest), recursive = TRUE, showWarnings = FALSE)
     linked <- isTRUE(suppressWarnings(tryCatch(
       file.link(file.path(from, f), dest),
       error = function(e) FALSE
@@ -158,8 +162,12 @@ eng_link_tree <- function(from, to) {
 
 # `validate` of `eng_publish()` for a data set: the manifest and the files it
 # lists are there.
-eng_validate_cnx <- function(dir, level = "manifest") {
-  check <- validateCerebro(dir, level = level)
+eng_validate_cnx <- function(dir, level = "manifest", fresh = NULL, inventory = NULL) {
+  check <- if (is.null(fresh) && is.null(inventory)) {
+    validateCerebro(dir, level = level)
+  } else {
+    cnx_validate_dir(dir, level, fresh, inventory)
+  }
   if (isTRUE(check$ok)) NULL else "the data set does not pass validateCerebro()"
 }
 
