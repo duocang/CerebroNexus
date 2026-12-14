@@ -786,7 +786,7 @@
   - 完成备注（分支 `rebuild/vp-05b-shell`，2026-12-14）：各行结果与截图见 `docs/rebuild/vp05-shell.md`；Show all panels 的"同一个状态"只做了外壳一半（`shell.prefs.showAllPanels`），页内四处信号要由 VP-05e、i、j、l 换成它，说明写在该文件"需要别的子任务接的"
   - 涉及文件：`srcts/src/pages/shell/*`、`srcts/src/pages/style.css`（"外壳与展示部件"分节）、`srcts/src/ui/{legend,drawer,section,card,pageheader,icon,icons,share,panebar}`、新增 `ui/colourbar.tsx`、`ui/panehead.tsx`、`srcts/src/charts/chartview.tsx`、`srcts/src/render/` 的 `createRenderer` 入口一处；`srcts/test/{shell-frame,shell,ui,charts,idle,select-groups}*`；`tests/e2e/canvas2d/`、`tests/e2e/projection/idle.e2e.mjs`
 
-- [ ] **VP-05c 表单控件补齐**（L）
+- [x] **VP-05c 表单控件补齐**（L） `feab21493`，四套 e2e 121/121，截图、旧基线缺项与复测见 vp05-forms.md。
   - 依据：A 节 C-20、C-24、C-25、C-26（C-27 的 `Switch` 已做）；SP-03、SP-08、SP-09；LV-03、LV-04、LV-07；GE-03、GE-06、GE-09、GE-16；TJ-02；TK-05；FP-05 第 9 项；`style-map.md` §7 A.2
   - 依赖：VP-05a；与 VP-05b 并行（不同文件）
   - 已合入：`Select`（单选）、`MultiSelect`（常开复选列表）、`GeneSelector`（在 `expression/geneselector.tsx`，Expression 页改成工具栏字段加弹出层，其他四页仍是常驻大块）、Expression 页内的 RGB 组合字段（无下拉检索）
