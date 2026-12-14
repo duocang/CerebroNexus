@@ -863,7 +863,7 @@
   - 验收：并排截图（三个选择框、Separate panels、克隆面板、Trekker 面板、基因分面板 12 个、Enlarge/Restore、Settings 各区、Active cohort 条、Share 与 Copy link）；`npm run e2e:linked` 18/18 加新增的 Split by、Plot 区各一条；`e2e:linked:reference` 排进 VP-05o
   - 涉及文件：`srcts/src/pages/linked/*`（含已有的 `linked.css`）；`tests/e2e/linked/*`；`srcts/test/{linked,linked-parity,linked-ui}*`
 
-- [ ] **VP-05k Trajectory**（M）
+- [x] **VP-05k Trajectory**（M） `db9e3e7b7`，浏览器 11+2 项、单测 27 项；tcell 匹配子集 159858 点，见 vp05-trajectory.md
   - 依据：第三部分 TJ-01 至 TJ-12；`issues-specialist-parity.md`（页头与 Box 已做）；A 节 C-28
   - 依赖：VP-05a、VP-05b、VP-05c、VP-05d、VP-05e（C-28）
   - 已合入：页头、Info、箱子外壳、旧文案（`9f1aff1cf`）；轨迹进 Projection 与 Expression 下拉（FP-13）
