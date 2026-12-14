@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { gunzipSync } from "node:zlib";
+import { chipBox } from "../spatial/chips.mjs";
 import { canvasBox, choose, closeSettings, openSettings, reference, settled, startApp, startBrowser, useTool } from "../projection/harness.mjs";
 
 let app;
@@ -56,11 +57,11 @@ const state = (page) =>
     return { panels: p.panels(), controls: p.controls(), selection: p.selection(), requests: p.requests(), errors: p.errors(), legend: p.legend(), summary: p.summary(), filters: p.filters(), exported: p.lastExport(), page: p.page() };
   });
 const clean = (page) => assert.deepEqual(page.problems, []);
-const panelBox = (page, key) => page.locator(".cnx-multiselect label", { hasText: key }).locator("input").first();
+const panelBox = (page, key) => chipBox(page, key);
 
 async function choosePanels(page, names) {
   for (const [name, on] of names) {
-    const box = panelBox(page, name);
+    const box = await panelBox(page, name);
     if ((await box.isChecked()) !== on) await box.click();
   }
   await settled(page, 700);
@@ -160,7 +161,7 @@ describe("LNK-C-02 several panels, projections and sections", () => {
     const n = A().n;
     for (const p of s.panels) assert.equal(p.nPoints, p.space.startsWith("projection") ? n : 150, p.space);
     assert.ok(s.panels.every((p) => p.state === "ready"));
-    assert.equal(await page.locator(".cnx-multiselect label", { hasText: "pca (3-D)" }).count(), 1);
+    assert.equal(await (await chipBox(page, "pca (3-D)")).count(), 1);
     // the 3-D panel has its rotation in the camera, the flat ones do not
     assert.ok(s.panels.find((p) => p.space === "projection:001").camera.rot !== undefined);
     assert.equal(s.panels.find((p) => p.space === "projection:000").camera.rot, undefined);
@@ -327,7 +328,7 @@ describe("LNK-C-05 the colour range", () => {
     const page = await open();
     await choose(page, "Colour by", "Gene expression");
     await page.locator("#cnx-gene-input").fill("G001");
-    await page.locator(".cnx-gene-entry button", { hasText: "Add" }).click();
+    await page.locator("#cnx-gene-input").press("Enter");
     await settled(page, 800);
     const s = await state(page);
     assert.equal(s.controls.gene, "G001");

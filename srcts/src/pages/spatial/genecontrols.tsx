@@ -4,7 +4,7 @@
 import { useState } from "preact/hooks";
 import type { VNode } from "preact";
 import { RAMPS } from "@cnx/render";
-import { Dialog, Icon, Select } from "@cnx/ui";
+import { Dialog, Icon, RgbFields, Select } from "@cnx/ui";
 import { GeneSelector } from "../expression/geneselector";
 import { RAMP } from "./genes";
 import type { Mode } from "./genes";
@@ -35,6 +35,8 @@ export function GenePanel({ session }: { session: Pick<SpatialSession, "genes"> 
     return (
       <>
         <GeneSelector
+          single
+          label="Gene"
           names={names}
           chosen={chosen}
           missing={g.missing.value}
@@ -49,20 +51,14 @@ export function GenePanel({ session }: { session: Pick<SpatialSession, "genes"> 
     );
   }
   return (
-    <div class="cnx-rgb">
-      {(["Red", "Green", "Blue"] as const).map((name, i) => (
-        <label key={name} class="cnx-channel">
-          {name}
-          <input type="text" aria-label={`${name} channel gene`} value={g.channels.value[i] ?? ""} spellcheck={false} onChange={(e) => g.pickChannel(i as 0 | 1 | 2, (e.currentTarget as HTMLInputElement).value)} />
-        </label>
-      ))}
+    <>
+      <RgbFields names={names} channels={g.channels.value.map((c) => c ?? "")} onChange={(i, t) => g.pickChannel(i, t)} note="R + G is yellow, R + B magenta, G + B cyan. Each channel is scaled on its own, so brightness cannot be compared between genes." />
       {g.missing.value.length > 0 && (
         <p class="cnx-hint" role="status">
           Not in the data set: {g.missing.value.join(", ")}
         </p>
       )}
-      <p class="cnx-hint">R + G is yellow, R + B magenta, G + B cyan. Each channel is scaled on its own, so brightness cannot be compared between genes.</p>
-    </div>
+    </>
   );
 }
 

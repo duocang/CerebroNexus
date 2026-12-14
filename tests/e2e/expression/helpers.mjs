@@ -14,15 +14,20 @@ export async function openExpression(browser, app, dataset = "a") {
   return page;
 }
 
-/** Types the text into the gene input and presses Add; waits until the page is quiet. */
+/** Types the text into the gene input and presses Enter (a field of chips takes the names typed); waits until the page is quiet. */
 export async function addGenes(page, text, quiet = 600) {
   await page.locator("#cnx-gene-input").fill(text);
-  await page.locator(".cnx-gene-entry button", { hasText: "Add" }).click();
+  await page.locator("#cnx-gene-input").press("Enter");
+  // like selectize, the field keeps its list open after a name is taken; leave it so that the pop-up does not cover the plot
+  await page.locator("#cnx-gene-input").press("Escape");
   await settled(page, quiet);
 }
 
+/** Takes every gene away: "None" in the label's row (shown from two genes), or the cross of the one chip. */
 export async function clearGenes(page, quiet = 600) {
-  await page.locator(".cnx-gene-entry button", { hasText: "Clear" }).click();
+  const none = page.locator(".cnx-geneselector .cnx-field-tools button", { hasText: "None" });
+  if ((await none.count()) > 0) await none.click();
+  else await page.locator(".cnx-geneselector .cnx-field-chips .cnx-tag button").click();
   await settled(page, quiet);
 }
 

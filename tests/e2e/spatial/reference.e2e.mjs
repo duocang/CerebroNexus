@@ -11,6 +11,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { channels, deriveRequests, sameColour, viridis } from "../expression/helpers.mjs";
+import { chipBox } from "./chips.mjs";
 import { choose, ROOT, settled, startAppOn, startBrowser } from "../projection/harness.mjs";
 
 const folder = process.env.CNX_E2E_CNX;
@@ -39,13 +40,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function onlySection(page, manifest, id) {
   const sections = manifest.spatial.sections;
   if (sections.length < 2) return;
-  const box = (name) => page.locator(".cnx-multiselect label, .cnx-multiselect .cnx-option", { hasText: new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`) }).locator("input").first();
+  const box = (name) => chipBox(page, new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`));
   const want = sections.find((s) => s.id === id);
-  if (!(await box(want.name).isChecked())) await box(want.name).click();
+  if (!(await (await box(want.name)).isChecked())) await (await box(want.name)).click();
   for (const other of (await state(page)).controls.sections) {
     if (other === id) continue;
     const o = sections.find((s) => s.id === other);
-    if (await box(o.name).isChecked()) await box(o.name).click();
+    if (await (await box(o.name)).isChecked()) await (await box(o.name)).click();
   }
   await settled(page, 600);
 }
@@ -137,7 +138,7 @@ for (const name of names) {
         // two sections: no Moran's I
         if (sections.length > 1) {
           const other = sections.find((x) => x.id !== moran[0].section);
-          const box = page.locator(".cnx-multiselect label, .cnx-multiselect .cnx-option", { hasText: other.name }).locator("input").first();
+          const box = await chipBox(page, other.name);
           if (!(await box.isChecked())) await box.click();
           await settled(page, 600);
           s = await state(page);
