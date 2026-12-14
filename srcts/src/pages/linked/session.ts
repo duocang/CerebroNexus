@@ -67,22 +67,8 @@ export const READOUT_ROWS = ROWS;
 
 export type LinkedRenderer = RendererPort & ImagePort & TilePort & Pick<Renderer, "removePanel"> & Partial<Pick<Renderer, "stats" | "device">>;
 
-export interface SectionInfo {
-  id: string;
-  name: string;
-  n: number;
-  images: { id: string; label: string }[];
-}
-
-/** What the last data change worked out, and the drawing reads. */
-export interface Drawn {
-  /** One byte per cell: not hidden and not filtered. */
-  mask: Uint8Array;
-  /** The same, and within the share of cells shown. */
-  shown: Uint8Array;
-  /** Shown, and in some panel that is drawn. */
-  inView: Uint8Array;
-}
+import type { Drawn, SectionInfo } from "./paneldata";
+export type { Drawn, SectionInfo } from "./paneldata";
 
 export class LinkedSession {
   readonly state = signal<ViewState>(initialState("", "linked_views"));
