@@ -10,7 +10,7 @@ vapp_geneid_datatable <- function(table) {
     rownames = FALSE,
     filter = "none",
     selection = "none",
-    class = "stripe compact nowrap",
+    class = "stripe nowrap",
     extensions = c("Buttons", "Select"),
     options = list(
       scrollX = TRUE,
