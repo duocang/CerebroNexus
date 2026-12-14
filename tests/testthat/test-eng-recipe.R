@@ -756,3 +756,17 @@ test_that("the numeric examples of spec 4.8.2 follow from its formula", {
   # (smaller y), a positive `dy` moves the picture up, a positive `dx` right
   expect_equal(px(400, 100), c(510, -205))
 })
+
+test_that("a picture placement edit addresses one existing image by zero-based index", {
+  r <- eng_recipe_canon(recipe_full())
+  path <- c("datasets", r$datasets[[1]]$id, "spatial", "images", "0", "align")
+  next_r <- eng_recipe_edit(r, path, list(dx = 17))
+  expect_identical(next_r$datasets[[1]]$spatial$images[[1]]$align, list(dx = 17))
+  expect_identical(next_r$datasets[[1]]$spatial$images[-1], r$datasets[[1]]$spatial$images[-1])
+  reset <- eng_recipe_edit(next_r, path, NULL)
+  expect_false("align" %in% names(reset$datasets[[1]]$spatial$images[[1]]))
+  for (bad in c("-1", "3", "0.5", "00", "x")) {
+    path[[5]] <- bad
+    expect_error(eng_recipe_edit(r, path, list(dx = 2)), class = "eng_bad_edit")
+  }
+})

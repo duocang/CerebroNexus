@@ -13,6 +13,8 @@ import type { Renderer } from "@cnx/render";
 import type { Store } from "@cnx/store";
 import { Legend, readTokens, THEME_EVENT } from "@cnx/ui";
 import { SpatialSession } from "../pages/spatial/session";
+import { Align, type DragImage } from "./spatial/align";
+import type { BuilderModel } from "./model";
 import { applySpatialDraft } from "./spatialdraft";
 import type { RecipeDataset } from "./recipe";
 import { applyColumn } from "./preview";
@@ -22,6 +24,8 @@ export interface SpatialPreviewProps {
   store: Store;
   entry: DatasetEntry;
   choice: PreviewChoice;
+  model?: BuilderModel;
+  saved?: RecipeDataset["spatial"];
   spatial?: RecipeDataset["spatial"];
   /** The probe is told of the session (`null` when it goes away). */
   onSession(session: SpatialSession | null): void;
@@ -30,13 +34,14 @@ export interface SpatialPreviewProps {
 /** The value of the section picker that stands for every section. */
 const ALL = "*";
 
-export function SpatialPreview({ store, entry, choice, onSession, spatial }: SpatialPreviewProps): VNode {
+export function SpatialPreview({ store, entry, choice, onSession, spatial, model, saved }: SpatialPreviewProps): VNode {
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const [session, setSession] = useState<SpatialSession | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const latest = useRef(choice);
   latest.current = choice;
+  const imageDrag = useRef<DragImage | null>(null);
   const drag = useRef<{ id: string; x: number; y: number } | null>(null);
 
   useEffect(() => {
@@ -130,7 +135,8 @@ export function SpatialPreview({ store, entry, choice, onSession, spatial }: Spa
   const move = (e: PointerEvent): void => {
     const d = drag.current;
     if (d === null || session === null) return;
-    session.panPixels(d.id, e.clientX - d.x, e.clientY - d.y);
+    if (imageDrag.current?.section === d.id) imageDrag.current.move(e.clientX - d.x, e.clientY - d.y);
+    else session.panPixels(d.id, e.clientX - d.x, e.clientY - d.y);
     drag.current = { id: d.id, x: e.clientX, y: e.clientY };
   };
   const by = session?.state.value.panels[0]?.colorBy;
@@ -186,8 +192,14 @@ export function SpatialPreview({ store, entry, choice, onSession, spatial }: Spa
             drag.current = { id: hit.id, x: e.clientX, y: e.clientY };
           }}
           onPointerMove={move}
-          onPointerUp={() => (drag.current = null)}
-          onPointerCancel={() => (drag.current = null)}
+          onPointerUp={() => {
+            if (drag.current) imageDrag.current?.finish(false);
+            drag.current = null;
+          }}
+          onPointerCancel={() => {
+            if (drag.current) imageDrag.current?.finish(true);
+            drag.current = null;
+          }}
         />
         {session !== null && session.legend.value.length > 0 && column !== null && (
           <div class="bld-preview-legend">
@@ -208,6 +220,7 @@ export function SpatialPreview({ store, entry, choice, onSession, spatial }: Spa
       <button type="button" data-action="preview-reset" disabled={session === null} onClick={() => session?.resetView(session.focusId())}>
         Reset view
       </button>
+      {session && model && <Align session={session} model={model} id={entry.key} fingerprint={entry.fingerprint} spatial={saved} drag={imageDrag} />}
     </section>
   );
 }

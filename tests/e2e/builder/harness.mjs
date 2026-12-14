@@ -56,6 +56,7 @@ export async function startBuilder({ setup = null, key = randomBytes(32).toStrin
   return {
     url: `http://127.0.0.1:${port}/`,
     port,
+    pid: proc.pid,
     key,
     /** The address with the key, as the console prints it. */
     address: `http://127.0.0.1:${port}/?access_key=${key}`,

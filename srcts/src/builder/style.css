@@ -188,3 +188,8 @@
 
 .bld-pictures .bld-panel, .bld-pictures .bld-field { min-width: 0; overflow-wrap: anywhere; }
 .bld-pictures summary { cursor: pointer; }
+
+.bld-align summary { cursor: pointer; }
+.bld-align .bld-field-label { display: flex; flex-direction: column; }
+.bld-align .bld-field { min-width: 0; }
+.bld-align button[aria-pressed="true"] { border-color: var(--cnx-color-accent); }
