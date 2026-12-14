@@ -58,7 +58,8 @@
 - TS：`cd srcts && npm run all` 通过（类型、lint、vitest 1,310 通过 1 跳过、check-style、check-dist）。没有加 `--testTimeout`。
 - e2e（Windows Chrome，逐文件跑）：`trekker.e2e.mjs` 14 通过；`content-trekker.e2e.mjs` 17 通过；`linked.e2e.mjs` 13 通过；`parity.e2e.mjs` 5 通过。日志在 `catch\rebuild\fps\trekker\e2e-*.log`。
 - R 测试：未跑，这个分支没有改 R。
-- `Rscript tools/check_rebuild_rules.R ../rebuild-FPSTRK`：见本文末尾的记录。
+- `Rscript tools/check_rebuild_rules.R ../rebuild-FPSTRK`：输出 "rebuild rules: no violations"。
+- 合并 fp-04-06-specialist 之后重新跑了 `check-dist`（通过）；合并带来的只有 `package.json` 一行脚本。
 - 真 GPU 下的外观与耗时：未测。
 
 ## 4. 与旧版有意不同的地方
