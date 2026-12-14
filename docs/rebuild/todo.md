@@ -1760,7 +1760,7 @@
   - 产物：新目录 `srcts/src/builder/spatial/`：`pictures.tsx`：每个 section 的图片列表（源自带的和配方里加的）；添加（选文件，菜单按扩展名分发，TIFF 项由 VIV-10 接入）；替换（保留名字、范围、对齐）；改名（同 section 内不重名、不为空）；删除（只对配方里加的，需确认；源自带图片的处理按 B-13a 缺口 6）；范围方式（像素、物理单位加每像素多少、取细胞包围盒、适配；不写等于适配）；图属于哪个 ROI（`region`，下拉取 ROI 列的取值，旧 Builder 有；TIFF 类图的区域归属界面是 FP-10 第 5 条的例外，不在这里）；"套用到所有 section"（只共享文件，各 section 的范围各算各的）；图的描述（宽、高、字节数、类型）；`srcts/src/builder/datasetpage.tsx` 里只加一处挂载（这个文件别的 B 任务也要加，只追加一行）；所有改动都是 `bld_edit`（路径在 `spatial.images`）
   - 验收：添加一张 PNG 到出现在预览里的时间有记录；替换后 `align` 保持；重名、空名在页面上被拒并说明；"套用到所有 section"在 3 个 section 的夹具上各 section 的范围不同（旧缺陷的回归，BI-P05）；键盘可达、窄屏可用；vitest 加 e2e
 
-- [ ] **B-13j 对齐编辑**（L）
+- [x] **B-13j 对齐编辑**（L） `ca4d6d36a`，浏览器 3/3，拖动 200 步 0 请求、松手 1 次编辑，50 次编辑没有新增进程。回执中位数 376 / 610 ms，高于预期。见 contracts.md。
   - 规格：`features/builder-input.md` BI-P04、BI-P14；`features/spatial.md` SPT-023；"对齐的编辑不经工作进程"
   - 依赖：B-13b、B-13h、B-13i
   - 产物：`srcts/src/builder/spatial/align.tsx`：控件（不透明度、旋转、缩放、X 位置、Y 位置、四个方向的微调、Center image、Flip X、Flip Y、Reset image、适配），滑块与数字框同值；在画布上直接拖图（指针事件，接 B-13h 留的钩子）；草稿只在浏览器里，更新预览不发消息；松手、数字框失焦或回车、滑块停 300 ms 后发**一条** `bld_edit`（路径 `spatial.images[i].align`，整个对象；非默认值才写，Reset 即删键）；R 拒绝时回到 R 的值并显示原因
