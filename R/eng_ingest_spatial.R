@@ -4,7 +4,7 @@
 # reason is a short code the problem list words, the detail a short text. A
 # section is looked at as it will be written: only the points that are cells of
 # the data set count.
-eng_ingest_section_flaw <- function(s, cells) {
+eng_ingest_section_flaw <- function(s, rows, keep) {
   xy <- s$xy
   if (!length(s$cells)) {
     return(list(reason = "empty_section", detail = "it has no points"))
@@ -20,8 +20,6 @@ eng_ingest_section_flaw <- function(s, cells) {
       detail = "it has no two coordinates for each point"
     ))
   }
-  rows <- match(as.character(s$cells), cells)
-  keep <- which(!is.na(rows))
   if (!length(keep)) {
     return(list(
       reason = "no_canonical_barcode_overlap",
@@ -61,7 +59,9 @@ eng_ingest_spatial <- function(
   sections <- src$spatial(spatial$split_by, spatial$reductions)
   written <- list()
   for (s in sections) {
-    flaw <- eng_ingest_section_flaw(s, cells)
+    rows <- match(as.character(s$cells), cells)
+    keep <- which(!is.na(rows))
+    flaw <- eng_ingest_section_flaw(s, rows, keep)
     if (!is.null(flaw)) {
       flag(s$name, flaw$reason, flaw$detail)
       note(sprintf(
@@ -72,8 +72,6 @@ eng_ingest_spatial <- function(
       ))
       next
     }
-    rows <- match(as.character(s$cells), cells)
-    keep <- which(!is.na(rows))
     if (length(keep) < length(rows)) {
       note(sprintf(
         "section %s: %d of %d points are not cells of the data set; left out",

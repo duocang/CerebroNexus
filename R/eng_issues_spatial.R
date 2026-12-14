@@ -302,7 +302,8 @@ eng_spatial_picture_issues <- function(add, sp, sections, st) {
         size[["height"]],
         box,
         img$align,
-        halvings = eng_spatial_halvings(size[["width"]], size[["height"]])
+        halvings = eng_spatial_halvings(size[["width"]], size[["height"]]),
+        source_y_axis = section$source_y_axis
       ),
       eng_bad_recipe = function(e) conditionMessage(e)
     )
@@ -367,8 +368,7 @@ eng_spatial_source_picture <- function(add, img, section, st) {
 }
 
 # BI-P11: how many points of the section are outside the picture as placed.
-# The fact holds that number and the number of points, so it changes when the
-# alignment moves the picture over a different part of the section.
+# Include the mapping even if two different placements miss the same count.
 eng_spatial_outside <- function(add, img, section, placed, xy) {
   if (is.null(xy) || !nrow(xy)) {
     return(invisible(NULL))

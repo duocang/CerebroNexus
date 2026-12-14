@@ -514,7 +514,8 @@ test_that("the ingest step of a data set keeps the points and the sections it co
   ))
   got <- eng_issues(r, list(d01 = c(staged, list(source = list(state = "ok")))))
   hit <- got[got$code == "BI-P11", , drop = FALSE]
-  want <- sum(xy[, 1L] < 0 | xy[, 1L] > 3 | xy[, 2L] < 0 | xy[, 2L] > 3)
+  source_y <- if (sections[[1L]]$source_y_axis == "up") -xy[, 2L] else xy[, 2L]
+  want <- sum(xy[, 1L] < 0 | xy[, 1L] > 3 | source_y < 0 | source_y > 3)
   expect_identical(nrow(hit), 1L)
   expect_identical(
     sub("@.*", "", hit$fact),
@@ -547,4 +548,17 @@ test_that("a regional picture checks only the cells of that ROI", {
   expect_equal(nrow(sx_issues(r, sx_staged(roi = right))), 0L)
   flat <- function(section, column, value) 1:3
   expect_identical(sx_issues(r, sx_staged(roi = flat))$code, "BI-P15")
+})
+
+test_that("a y-up section tests coverage in the same frame as assembly", {
+  m <- sx_manifest()
+  m$spatial$sections[[1]]$source_y_axis <- "up"
+  m$spatial$sections[[1]]$bounds[[2]] <- c(-60, 0)
+  points <- function(section) {
+    xy <- sx_points(section)
+    xy[, 2] <- -xy[, 2]
+    xy
+  }
+  r <- sx_recipe(spatial.images = list(sx_image(range = list(mode = "pixels"))))
+  expect_equal(nrow(sx_issues(r, sx_staged(manifest = m, points = points))), 0L)
 })
