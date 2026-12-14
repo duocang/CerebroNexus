@@ -1050,6 +1050,7 @@ test_that("{shinytest2} recording: about", {
 })
 
 test_that("createShinyApp bundles a working app", {
+  skip("retired with the old Viewer/Builder in REL-03")
   example <- system.file(
     "extdata/examples/example.crb",
     package = "CerebroNexus"
