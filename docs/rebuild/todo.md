@@ -887,7 +887,7 @@
   - 验收：并排截图（`hla-dextramer` 的四个选项卡、范围三种、Associations 有结果、Data & QC）；`npm run e2e:specialist` 的 hla 18/18、`e2e:stats` 的 hla 6/6；R：`test-v2-module-hla.R`、`test-vapp-derive-hla.R`
   - 涉及文件：`srcts/src/pages/hla/*`、`R/vapp_hla_*.R`；`tests/e2e/stats/hla.e2e.mjs`、`tests/e2e/specialist/hla.e2e.mjs`
 
-- [ ] **VP-05n Trekker**（M）
+- [x] **VP-05n Trekker**（M） `bd6ccfe9c`，浏览器 14/14、单测 46/46、补拍 3/3，见 vp05-trekker.md
   - 依据：F 节 TK-01 至 TK-17；`issues-specialist-parity.md`；FP-06 分界见上表；LV-21
   - 依赖：VP-05a、VP-05b、VP-05c、VP-05d、VP-05e（C-28）
   - 已合入：TK-01 至 TK-03、TK-05、TK-06、TK-07、TK-11 已对齐（页头、Info 与示意图、"Spatial only"/"UMAP only"、Spatial mapping 区、邻域）（`9f1aff1cf`）
