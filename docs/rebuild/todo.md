@@ -1168,12 +1168,13 @@
   - 产物：`srcts/src/render/tiletypes.ts`（新）：`TileLayer`（`id`、`matrix`＝第 0 层像素到 section 坐标的 6 个数，含剪切、已含用户对齐，与 `ImageLayer.matrix` 同义；`opacity`；`width`、`height`、`dtype`、`rgb`；`levels[{width, height, tileW, tileH}]`；`channels[{index, visible, color, min, max, colormap, side}]`；`plane {z, t}`；`split?`）、`TileKey {level, x, y, z, t, channel}`、常量 `TILE_BUDGET_BYTES`（256 MB）、`MAX_TILES_PER_DRAW`（256）、`MAX_INFLIGHT`（6）、`TILE_IMAGE_LIMIT`（4）、`CANVAS2D_MAX_CHANNELS`（8）；`srcts/src/render/colormaps.ts`（新）：九种色带的 256 级表；`srcts/src/render/renderer.ts` 与 `render/index.ts`：`PanelSpec.tiles?: TileLayer`、`Renderer.putTile(image, key, tile: DecodedTile | null)`、`hasTile`、`dropTiles(image)`、`tileStats()`，只加签名（不超过 40 行），`canvas2d.ts` 里加桩（调用时抛带说明的 `RenderError`，13h 换成实现）；`srcts/test/helpers/tile-fixture.ts`（合成金字塔：4 通道 u16 三层含边缘窄瓦片；u8 和 u16 的 `rgb`；i16、f32 各一；一行一条带的条带层）与 `tile-reference.ts`（CPU 逐像素参考）；`docs/rebuild/contracts.md` 新增"瓦片层（VIV-13）"一节（含上面的读像素判据和边缘瓦片规则：图的右边和下边的瓦片是整块存的，超出层宽高的部分不画）；`issues-fp11.md` 加一行"接口已定，CPU 合成见 VIV-13h"
   - 验收：类型检查通过，`render.test.ts`、`render-canvas2d.test.ts` 不改动地通过；九种色带在 t 取 0、0.25、0.5、0.75、1 时与 8.8.0 的 `colormapColor`（`git show 8.8.0:inst/viewer/www/ome_tiff.js`，参考值在 Node 里用旧函数算出，存 `srcts/test/fixtures/`）逐个相差不超过 1；参考合成的手算例（2×2 瓦片、两个通道、已知窗口与颜色，写在测试里）逐像素相同；参考合成自测含窗口两端外的钳位、色带、加色的钳位、剪切仿射的四个角；两个后端对缺字段的 `TileLayer`（没有 `levels`、`channels` 为空、`min` 不小于 `max`）给明确的 `RenderError`；FP-11 的作者在 `issues-fp11.md` 里看到通知
 
-- [ ] **VIV-13b 金字塔视口选择（纯函数）**（M）
+- [x] **VIV-13b 金字塔视口选择（纯函数）**（M） `74e4c8a35` — `derive/tiles.ts`；与暴力逐瓦片判断完全一致（随机 500 组含旋转、翻转、剪切、DPR 1 和 2、条带层），手动破坏生产代码测试变红；选层用设备像素（待确认）；中位 0.115 ms（178 块，负载下）；13a 合并后 `TileRef`/`TileLevel` 换成 13a 的类型；条带层 `tile_w` 是否等于层宽未在 R 端核实
   - 依据：VIV-001（按缩放取与屏幕像素匹配的层，只读视野内的瓦片）、VIV-007（条带层）、VIV-301、305、307（仿射含剪切）、VIV-1020（一次要画的瓦片超过 256 个改用更粗的层）；P-C14（最粗层先画）
   - 规格：第 8.4 节；`tile-service.md` 第 1 节（`x`、`y`、条带层 `x` 只能是 0）
   - 依赖：W-08、VIV-12（已完成）；**现在可以开工**，输入输出先用本文件自己的小类型，13a 合入后改用 `TileKey`
   - 产物：`srcts/src/derive/tiles.ts`（新）：`chooseTileLevel`、`visibleTiles({matrix, levels, camera, bounds, rect, yDown, dpr, maxTiles})` → `{level, tiles（由视口中心向外排）, coarse（最粗层的全部瓦片，先画）}`；含旋转、翻转、剪切时做精确相交（瓦片四角映到面板，凸多边形相交），不用外接矩形；`ancestorsOf`、`tileKey`；`srcts/src/derive/index.ts` 加导出；`srcts/test/derive-tiles.test.ts`
   - 验收：随机 500 组（仿射含旋转、翻转、剪切，相机缩放与旋转，面板大小，DPR 1 与 2，各层尺寸与瓦片大小，含条带层）的结果与逐瓦片暴力判断完全相同；不旋转时瓦片数等于直接按矩形算的数；缩小只会选更粗的层（单调）；超过 256 个时降一层且不超过 256；视口完全在图外时为空；条带层 `x` 恒为 0；输入对象冻结后不被改动；每次调用的用时记录（256 块时，推测不到 0.5 毫秒，实测后定）
+  - 备注（实现，分支 `rebuild/viv-13b-viewport`）：`derive/tiles.ts` 导出 `chooseTileLevel`、`visibleTiles`、`ancestorsOf`、`tileKey`、`tileBox`、`tileGrid`、`TilesError` 与类型 `TileLevel`、`TileRef`（`{level, x, y}`，13a 合入后换成 `TileKey`，z、t、channel 由调用方补）。规格缺口先按建议做、均待确认：设备像素（缺口 4，`dpr` 乘进选层）；选层 = 层像素最长伸展（2×2 的较大奇异值）不大于 1 个设备像素的最粗层，都不满足取第 0 层（缺口 3）；超过 `maxTiles` 逐层降到最粗层，最粗层仍超过时按离面板中心的距离截断并返回 `truncated: true`。`coarse` 是最粗层全部瓦片（中心向外排），当 `level` 已是最粗层或视口里没有瓦片时为空数组，调用方不用去重。条带层在 `TileLevel` 里写成 `tileW` = 层宽、`tileH` = `strips` × `strip_h`，所以 `x` 恒为 0，没有专门的开关。瓦片区域取到层的宽高为止（边缘瓦片被裁），只碰到面板边的瓦片不算看得见（面积为 0）
 
 - [ ] **VIV-13c WebGL2 瓦片纹理缓存**（M）
   - 依据：VIV-003（七种样本类型和 8 位彩色）、VIV-113（预算、同时画的图数）、VIV-201（按 z、t 分开保存）、VIV-904（同一图在几个面板里共用）、VIV-908（切数据集释放）；P-C14
@@ -1754,11 +1755,12 @@
   - 产物：`tests/e2e/builder/spatial.e2e.mjs`：加文件、加图、对齐、构建、打开 Viewer 的全流程，各问题编号的触发；**同一组参数在 Builder 预览与最终 Viewer 里逐像素一致**（用 B-13h 的 `pixelcompare.mjs`，用例：`visium-breast-crop` 带源图、`xenium-mouse-brain`（y 向上）、3 个 section 的合成多图、带 ROI 的夹具；旋转、翻转、缩放、平移各自和组合，大于 8,192 像素的图一例）；**对齐的编辑不经工作进程**的端到端断言；`contracts.md` 加空间的 BC 条目；`docs/rebuild/measure-builder-spatial.md`（添加图到预览出现的时间、一次对齐编辑的往返时间、59 个 section 的列表耗时）；`docs/rebuild/issues-builder-spatial.md`（S-19 空间部分每一项标"通过"和证据（测试名、数字、截图），没做的和原因，需要所有者决定的）；旧 Builder 对齐页与新页的并排截图
   - 验收：S-19 空间部分每一项（BI-P01 至 P08、P11 至 P15、P17、BI-X03 的图片部分）通过；两条原验收各有通过的测试；`npm run all`、规则检查、相关 R 测试全过；没有"以后再说"
 
-- [ ] **B-14 轨迹、免疫、HLA、Trekker 的导入**（L）
+- [x] **B-14 轨迹、免疫、HLA、Trekker 的导入**（L） `30d2ce98a` — 四个面板（轨迹整体开关加逐条、免疫库、HLA、Trekker），每个选择是一次配方编辑；错误显示在该数据集页面（坏表 `broken.csv: line 2` e2e 过）；`attach.e2e` 7 项过；真实数据上的轨迹/免疫/HLA/Trekker 编辑只在 vitest 夹具测过；`trajectories.default` 装配时排在最前；待所有者定的 7 条见 Q-015
   - 依赖：GATE-B、E-13
   - 参考：`inst/builder/content_immune.R`、`extractMonocleTrajectory()`、`addImmuneRepertoire()`
   - 产物：各类附加输入的选择、列的对应、样本的对应
   - 验收：S-19 里对应的功能逐项通过；导入错误显示在该数据集的页面上
+  - 做的情况（rebuild/b-14-16-attach-inputs）：`bld_state.datasets[i]` 新增 `content`（摄取读到的轨迹、免疫、HLA、Trekker、表、分组列取值、`left_out`）、`attached`（附加步骤的结果）、`files`（附加表的表头）；面板是配方编辑（`content.exclude`、`content.sources`、`content.hla`、`trajectories.exclude`、`attachments.immune/hla`）；`attach` 的错误和表头错误显示在该数据集页面上。待所有者定：Trekker 外部图像放 `config.json` 还是配方（未做）；`trajectories.default` 装配不写入（BI-T02 缺口）；免疫/HLA 附件在封闭的配方 schema 里没有列对应、样本对应字段。
 
 - [ ] **B-15 可选分析**（M）
   - 依赖：GATE-B、E-11、E-12
@@ -1767,10 +1769,11 @@
   - 实现备注（rebuild/b-15-17-analyses-appearance，未勾选）：数据集页面上的分析面板（`analysespanel.tsx`、`R/bapp_analyses.R`），每个分析显示排队、运行、完成、出错或已停止，出错显示错误全文并可单独重试；勾选即编辑配方，引擎的预计算立刻要这一步；改物种等参数换了键，旧键不再被要，运行中的旧任务被取消；出错的分析是警告 BI-A13，数据集状态不变，构建不等它，产物里没有它，构建报告的 `left_out` 记一笔；配方新增 `analyses.must_succeed`，勾了则出错是阻塞 BI-A11；物种不是 hg 或 mm 时线粒体/核糖体比例不排队（BI-C06 或 BI-A10 说明原因）。
   - 已知缺口：来源自带的 marker 表目前引擎不支持用来算 pathways（只认计算或导入的）；无界面的 `buildCerebro()` 仍是分析出错整个构建中止，“出错不阻塞”只在 Builder 的构建里；顺带修了 `cnxAssemble()` 在来源已带 marker 表又计算 marker 时报“两张表同键”（后一个片段的表取代前一个）。
 
-- [ ] **B-16 附加材料**（M）
+- [x] **B-16 附加材料**（M） `30d2ce98a` — 附加表（每个工作表一项，可改名）、源自带表开关、标记基因导入（按文件名/工作表名/水平列对应，认不出就拒绝，与 BI-K04 的"推断后确认一次"不同）；浏览器上传附加文件没做
   - 依赖：GATE-B、E-13
   - 参考：`inst/builder/content_tables.R`、`inst/builder/extras.R`
   - 验收：S-19 里对应的功能逐项通过
+  - 做的情况（rebuild/b-14-16-attach-inputs）：附加表（每个工作表一项，可改名）、源自带表的开关、从文件导入标记基因（`analyses.markers` 的 `import`：按文件名、工作表名或列把行对应到分组水平，认不出就拒绝并说怎么办）；浏览器上传附加文件未做。
 
 - [ ] **B-17 外观与作者预设**（M）
   - 依赖：GATE-B、B-09

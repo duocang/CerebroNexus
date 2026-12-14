@@ -130,6 +130,42 @@ test_that("without room on the volume nothing is started ahead", {
   expect_true("expression" %in% eng_jobs_status(jobs)$step)
 })
 
+test_that("what the user attached is read when ingest is done, before the matrix", {
+  pre_skip()
+  file <- pre_source()
+  csv <- withr::local_tempfile(fileext = ".csv")
+  writeLines(c("id,score", "a,1", "b,2"), csv)
+  cache <- withr::local_tempdir()
+  jobs <- pre_start(cache)
+  recipe <- pre_recipe(
+    file,
+    attachments.tables = list(list(
+      file = list(path = csv, identity = eng_identity(csv))
+    ))
+  )
+  # no room for the matrix: the attached table is read all the same
+  out <- pre_settle(jobs, recipe, free = 1000)
+  expect_identical(out$skipped$id, "d01/expression")
+  status <- eng_jobs_status(jobs)
+  expect_setequal(status$step, c("probe", "ingest", "attach"))
+  expect_true(all(status$state == "done"))
+  # a file that cannot be read says so from the same step
+  bad <- withr::local_tempfile(fileext = ".csv")
+  writeLines(c("id,score", "a,1,2"), bad)
+  recipe <- pre_recipe(
+    file,
+    attachments.tables = list(list(
+      file = list(path = bad, identity = eng_identity(bad))
+    ))
+  )
+  eng_precompute(jobs, "o", recipe, free = 1000)
+  eng_jobs_wait(jobs, timeout = 120)
+  failed <- eng_jobs_status(jobs)
+  failed <- failed[failed$state == "failed", ]
+  expect_identical(failed$step, "attach")
+  expect_match(failed$error, "line 2", fixed = TRUE)
+})
+
 test_that("a changed layer is asked for instead of the old one", {
   pre_skip()
   file <- pre_source()

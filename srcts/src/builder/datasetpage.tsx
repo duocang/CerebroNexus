@@ -26,6 +26,8 @@ export interface DatasetPageProps {
   meta?: VNode | null;
   /** The preview of the data set (`<Preview>`), where there is one. */
   preview?: VNode | null;
+  /** The groups of settings of the data set (what the source brought and what is attached to it). */
+  panels?: VNode | null;
   /** What can be done about the source file (`<SourceActions>`), where anything can. */
   sourceActions?: VNode | null;
   onRename(id: string, name: string): void;
@@ -38,7 +40,7 @@ export interface DatasetPageProps {
   onRetryStep(id: string, step: string): void;
 }
 
-export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected, meta, preview, sourceActions, onRename, onEdit, onCancel, onRetry, onAcknowledge, onRetryStep }: DatasetPageProps): VNode {
+export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected, meta, preview, sourceActions, panels, onRename, onEdit, onCancel, onRetry, onAcknowledge, onRetryStep }: DatasetPageProps): VNode {
   if (dataset === undefined || recipe === undefined) {
     return (
       <main class="bld-page" id="bld-page" tabIndex={-1}>
@@ -94,6 +96,7 @@ export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected
       {preview}
       {dataset.values === "ready" && <AnalysesPanel recipe={recipe} issues={issues} jobs={jobsOf(jobs, dataset.id)} connected={connected} onEdit={onEdit} onRetry={(step) => onRetryStep(dataset.id, step)} />}
       {dataset.columns !== null && <AppearancePanel recipe={recipe} columns={dataset.columns} refusals={refusals} connected={connected} onEdit={onEdit} />}
+      {panels}
       {dataset.preview_error !== null && (
         <p class="bld-error" role="alert" data-field="preview.error">
           The preview could not be made: {dataset.preview_error}

@@ -24,7 +24,8 @@
 #'   fragment only.
 #' @param select A named list of what to keep, by name: `meta`, `projections`,
 #'   `expression`, `sections`, `trajectories` (`"<method>/<name>"`) and
-#'   `tables` (by `kind`) are character vectors; `immune`, `hla`, `trekker` and
+#'   `tables` (by `kind`) are character vectors (the trajectories are written
+#'   in the order given, the first being the one the Viewer opens on); `immune`, `hla`, `trekker` and
 #'   `gene_lists` are `TRUE` or `FALSE`. What is not mentioned is kept.
 #' @param rename A named list with the same names as `select` (not the
 #'   logical ones), each a named character vector of new names by old name.
@@ -388,6 +389,10 @@ cnx_asm_items <- function(asm, kind, key, select) {
       )
     }
     items <- items[have %in% want]
+    if (kind == "trajectories") {
+      # the order asked for: the Viewer opens on the first
+      items <- items[order(match(vapply(items, function(i) i$label, ""), want))]
+    }
   }
   items
 }
