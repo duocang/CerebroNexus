@@ -16,7 +16,7 @@ import { offerAllPanels } from "../shell/panelpref";
 import type { PageProps } from "../shell/shell";
 import { ExpressionToolbar } from "./controls";
 import { downloadExpressionPng } from "./exportpng";
-import { PAGE_SUBTITLE, PAGE_TITLE, PageInfo } from "./info";
+import { DETAILS_TITLE, PAGE_SUBTITLE, PAGE_TITLE, PageInfo } from "./info";
 import { ExpressionSettings } from "./settings";
 import { ExpressionSession, RAMP } from "./session";
 import { SummaryView } from "./summaryview";
@@ -264,7 +264,7 @@ export function ExpressionPage({ shell, dataset, bridge, report }: PageProps): V
         )}
       </div>
       {s !== null && s.table.open.value && selection !== null && (
-        <SelectedCellsTable session={s} bridge={bridge} />
+        <SelectedCellsTable title={DETAILS_TITLE} session={s} bridge={bridge} />
       )}
       {s !== null && <SummaryView summary={s.summary} />}
     </section>
