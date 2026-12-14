@@ -58,6 +58,21 @@ describe("the immune repertoire page", () => {
     await page.close();
   });
 
+  test("IMR-006: keyboard ordering and reset update the same controls", async () => {
+    const page = await openStats(browser, app, P);
+    await figure(page, (f) => names(f).join() === "s1,s2,s3");
+    await page.locator("details.cnx-order summary").click();
+    const groups = page.locator("ul.cnx-order-list > li");
+    assert.deepEqual(await groups.allTextContents(), ["s1", "s2", "s3"]);
+    await groups.first().press("Alt+ArrowDown");
+    await figure(page, (f) => names(f).join() === "s2,s1,s3");
+    await page.locator("#immune_repertoire-order_reset").click();
+    await figure(page, (f) => names(f).join() === "s1,s2,s3");
+    assert.deepEqual(await groups.allTextContents(), ["s1", "s2", "s3"]);
+    assert.deepEqual(page.problems, []);
+    await page.close();
+  });
+
   test("IMR-005: the clone definition and the chain change the figure", async () => {
     const page = await openStats(browser, app, P);
     await figure(page, (f, x) => x.controls.chain?.choices?.length === 5);

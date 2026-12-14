@@ -13,6 +13,13 @@ test_that("a data set with a repertoire says so, one without says why there is n
   shiny::testServer(vapp_immune_server, args = immune_args(ds), {
     session$flushReact()
     expect_equal(output$has_repertoire, "yes")
+    # On a cold cache the controls are available before the rows (ST-16).
+    deadline <- Sys.time() + 120
+    while (loader$reading() && Sys.time() < deadline) {
+      later::run_now(0.05)
+      session$flushReact()
+    }
+    expect_false(loader$reading())
     expect_equal(output$message, "")
   })
   none <- vapp_stats_fake()

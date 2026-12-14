@@ -125,9 +125,9 @@ vapp_immune_server <- function(id, dataset, selection, palette) {
       v <- unit_values()
       vapp_immune_order_units(v[!is.na(v)], input$order)
     })
-    output$order_list <- shiny::renderUI({
-      input$order_reset
-      vapp_immune_order_list(ns("order_custom"), base_units())
+    shiny::observeEvent(list(base_units(), input$order_reset), {
+      shiny::updateTextInput(session, "order_custom", value = "")
+      shiny::updateSelectInput(session, "order_list", choices = unname(base_units()))
     })
 
     shiny::observeEvent(units(), {
