@@ -5,7 +5,7 @@
 import { computed, signal } from "@preact/signals";
 import type { ReadonlySignal } from "@preact/signals";
 import type { Dataset } from "@cnx/dataset";
-import { computeMask, countShown, levelColors, randomRank, selectionLevelCounts } from "@cnx/derive";
+import { computeMask, countShown, levelColors, randomRank } from "@cnx/derive";
 import type { Column, Columns, NumericColumn } from "@cnx/derive";
 import type { Manifest } from "@cnx/protocol";
 import type { PageReport, ProbeColorBy, ProbeExport, ProbePanel, ProbeSummary } from "@cnx/bridge";
@@ -45,6 +45,7 @@ import { SelectionTable } from "../projection/table";
 import type { TableExtra } from "../projection/table";
 import { gatherFlags } from "../spatial/data";
 import { framing, PickerPlaces } from "./moves";
+import { compositionOf, effectiveSelection } from "./summary";
 import { scatterReport } from "./report";
 import { pointIndex } from "./types";
 import type { Decoration, Panel, Paint, PointSet } from "./types";
@@ -696,20 +697,13 @@ export abstract class ScatterSession {
   }
 
   private summarise(selection: Selection | null, inView: Uint8Array): void {
-    if (selection === null) {
+    const effective = effectiveSelection(selection, inView, this.effective.peek());
+    this.effective.value = effective;
+    if (effective === null) {
       this.selected.value = 0;
       this.composition.value = [];
-      this.effective.value = null;
       return;
     }
-    const words = new Uint32Array(selection.words.length);
-    for (let i = 0; i < selection.n; i++) {
-      if (((selection.words[i >>> 5] as number) >>> (i & 31)) & 1 && inView[i] === 1) words[i >>> 5] = ((words[i >>> 5] as number) | (1 << (i & 31))) >>> 0;
-    }
-    const before = this.effective.peek();
-    const same = before !== null && before.n === selection.n && before.words.every((w, i) => w === words[i]);
-    const effective: Selection = same ? before : { n: selection.n, words };
-    if (!same) this.effective.value = effective;
     const count = countSelected(effective);
     this.selected.value = count;
     const name = this.compositionColumn ?? this.colorColumn();
@@ -726,14 +720,7 @@ export abstract class ScatterSession {
       }
       return;
     }
-    const per = selectionLevelCounts(g.column, effective);
-    const rows = Array.from(per, (c, i) => ({ label: g.levels[i] as string, color: g.colors[i] as string, count: c, percent: 0 }))
-      .filter((r) => r.count > 0)
-      .sort((a, b) => b.count - a.count);
-    const top = rows.slice(0, 5);
-    const rest = rows.slice(5).reduce((a, r) => a + r.count, 0);
-    if (rest > 0) top.push({ label: "Other", color: OTHER_COLOR, count: rest, percent: 0 });
-    this.composition.value = top.map((r) => ({ ...r, percent: count === 0 ? 0 : (r.count / count) * 100 }));
+    this.composition.value = compositionOf(g, effective, count);
   }
 
   // ---- what the probe may ask ----
