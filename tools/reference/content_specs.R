@@ -106,7 +106,13 @@ content_specs <- function(inputs) {
       edits = function(n) {
         list(
           "attachments.immune" = list(list(file = fr(n, "immune.rds"))),
-          "attachments.hla" = list(list(file = fr(n, "hla_typing.rds")))
+          "attachments.hla" = list(list(file = fr(n, "hla_typing.rds"))),
+          # what the old demo declared (technical_info of demo_hla_tcr_dextramer)
+          "content.hla" = list(
+            receptor_key = "v_gene+cdr3",
+            tcr_selection = "antigen-selected",
+            lineage_column = "cell_type"
+          )
         )
       }
     ),
