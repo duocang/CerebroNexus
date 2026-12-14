@@ -61,7 +61,8 @@ cnx_problem_set <- function() {
 cnx_file_problems <- function(
   dir,
   manifest,
-  extra_ok = c("manifest.json", "build.json", "fragment.json")
+  extra_ok = c("manifest.json", "build.json", "fragment.json"),
+  inventory = NULL
 ) {
   acc <- cnx_problem_set()
   res <- cnx_collect_resources(manifest)
@@ -88,24 +89,30 @@ cnx_file_problems <- function(
       sprintf("resource listed twice: %s", paste(twice, collapse = ", "))
     )
   }
-  for (r in res) {
-    f <- file.path(dir, r$path)
-    if (!file.exists(f)) {
+  on_disk <- list.files(dir, recursive = TRUE, all.files = TRUE)
+  sizes <- file.size(file.path(dir, on_disk))
+  if (!is.null(inventory)) {
+    inventory$files <- length(on_disk)
+    inventory$bytes <- sum(sizes)
+  }
+  actual <- sizes[match(listed, on_disk)]
+  for (i in seq_along(res)) {
+    r <- res[[i]]
+    if (is.na(actual[i])) {
       acc$add(r$path, "missing", sprintf("missing: %s", r$path))
-    } else if (file.size(f) != r$bytes) {
+    } else if (actual[i] != r$bytes) {
       acc$add(
         r$path,
         "size",
         sprintf(
           "size differs: %s is %s bytes, manifest says %s",
           r$path,
-          format(file.size(f)),
+          format(actual[i]),
           format(r$bytes)
         )
       )
     }
   }
-  on_disk <- list.files(dir, recursive = TRUE, all.files = TRUE)
   extra <- setdiff(on_disk, c(listed, extra_ok))
   if (length(extra)) {
     acc$add(
@@ -795,7 +802,12 @@ cnx_full_expression <- function(dir, manifest, e, acc, n) {
 #'   is about), `check` and `message`.
 #' @export
 validateCerebro <- function(path, level = c("manifest", "full")) {
-  level <- match.arg(level)
+  cnx_validate_dir(path, match.arg(level))
+}
+
+# A fresh assembly has already checked the schema. Reuse that result only
+# for its unchanged manifest. Always inspect the actual destination files.
+cnx_validate_dir <- function(path, level, fresh = NULL, inventory = NULL) {
   dir <- cnx_resolve_dataset(path)
   acc <- cnx_problem_set()
   mfile <- file.path(dir, "manifest.json")
@@ -839,7 +851,14 @@ validateCerebro <- function(path, level = c("manifest", "full")) {
       manifest <- NULL
     }
   }
-  if (!is.null(manifest)) {
+  if (!is.null(manifest) && !is.null(fresh)) {
+    key <- paste0(CNX_FINGERPRINT_PREFIX, unname(tools::md5sum(mfile)))
+    if (!identical(key, fresh)) {
+      acc$add("manifest.json", "manifest", "manifest changed after assembly")
+      manifest <- NULL
+    }
+  }
+  if (!is.null(manifest) && is.null(fresh)) {
     schema_problems <- cnx_schema_check(manifest)
     if (!length(schema_problems)) {
       schema_problems <- c(
@@ -855,7 +874,7 @@ validateCerebro <- function(path, level = c("manifest", "full")) {
     }
   }
   if (!is.null(manifest)) {
-    files <- cnx_file_problems(dir, manifest)
+    files <- cnx_file_problems(dir, manifest, inventory = inventory)
     for (i in seq_len(nrow(files))) {
       acc$add(files$resource[i], files$check[i], files$message[i])
     }
