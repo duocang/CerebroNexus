@@ -106,6 +106,7 @@ describe("TRK-C-02 both places side by side", () => {
   test("the views show one panel each, and the panels the data set's own positions", async () => {
     const page = await open();
     await view(page, "Spatial");
+    await page.screenshot({ path: path.join(SHOTS, "spatial-only.png") });
     let s = await snapshot(page);
     assert.deepEqual(s.panels.map((p) => p.space), ["trekker:space"]);
     for (let k = 0; k < ref.rows.length; k++) {
@@ -140,6 +141,7 @@ describe("TRK-C-03 the transition", () => {
   test("moves the nuclei from the UMAP to the tissue by one number, and nothing is read or sent for it", async () => {
     const page = await open();
     await view(page, "Transition");
+    assert.equal(await page.locator(".cnx-panel-label", { hasText: "UMAP → Spatial" }).count(), 1);
     let s = await snapshot(page);
     assert.deepEqual(s.panels.map((p) => p.space), ["trekker:transition"]);
     assert.equal(s.panels[0].label, "UMAP → Spatial");
@@ -282,7 +284,7 @@ describe("TRK-C-05 the cell inspector", () => {
     assert.equal(await page.locator(".cnx-insights-head").getAttribute("aria-expanded"), "true");
     assert.match(await page.locator("[data-inspector]").innerText(), new RegExp(ref.barcodes_first[k]));
     assert.ok(!paths(s).some((p) => /derive/.test(p)), "no request to R");
-    await page.screenshot({ path: path.join(SHOTS, "trk-c05-inspector.png") });
+    await page.locator(".cnx-insights").screenshot({ path: path.join(SHOTS, "trk-c05-inspector.png") });
     assert.deepEqual(page.problems, []);
     await page.close();
   });
@@ -333,9 +335,11 @@ describe("TRK-C-06 the QC and Moran tabs", () => {
     const prov = await page.locator("[data-table=provenance] dt").allInnerTexts();
     assert.deepEqual(prov, ref.provenance.map((p) => p.label));
     assert.equal(await page.locator("[data-table=examples] img").count(), ref.examples.length);
-    await page.screenshot({ path: path.join(SHOTS, "trk-c06-qc.png") });
+    await page.locator(".cnx-insights").screenshot({ path: path.join(SHOTS, "trk-c06-qc.png") });
     // Moran's I
     await page.locator("[data-tab=moran]").click();
+    await page.locator("[data-table=moran]").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(SHOTS, "moran.png") });
     const genes = await page.locator("[data-table=moran] tbody tr td:nth-child(2)").allInnerTexts();
     assert.deepEqual(genes, ref.moran.map((m) => m.gene));
     const ranks = await page.locator("[data-table=moran] tbody tr td:first-child").allInnerTexts();
@@ -360,6 +364,8 @@ describe("TRK-C-07 dissolving and marking", () => {
     const rows = Array.from({ length: ref.n }, (_, i) => i);
     const before = await page.evaluate((r) => window.__cnxProbe.colorOf(0, r), rows);
     await openSettings(page);
+    await slider(page, "Dissolve").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(SHOTS, "mapping.png") });
     await slider(page, "Dissolve").fill("20");
     await page.waitForFunction(() => window.__cnxProbe.controls().dissolve === 20);
     const after = await page.evaluate((r) => window.__cnxProbe.colorOf(0, r), rows);
@@ -377,6 +383,7 @@ describe("TRK-C-07 dissolving and marking", () => {
     assert.equal(s.requests.length, requests);
     await closeSettings(page);
     assert.ok(await page.locator("[data-note=evidence]").count() > 0);
+    await page.screenshot({ path: path.join(SHOTS, "evidence.png") });
     await settled(page, 300);
     await page.screenshot({ path: path.join(SHOTS, "trk-c07-dissolve.png") });
     assert.deepEqual(page.problems, []);
