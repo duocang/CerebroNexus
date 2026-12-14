@@ -108,6 +108,7 @@ bapp_workspace <- function(
   bapp_build_init(ws)
   bapp_attach_init(ws)
   bapp_project_init(ws)
+  bapp_pictures_init(ws)
   if (is.null(tasks) && !is.null(scratch)) {
     bapp_ws_attach_queue(ws, queue)
   }
@@ -158,10 +159,13 @@ bapp_ws_issues <- function(
   ws,
   tasks = bapp_ws_tasks_by_dataset(ws, ws$tasks())
 ) {
-  bapp_issues_with_failed(
-    eng_issues(ws$recipe, bapp_staged_with_files(ws, bapp_ws_staged(ws))),
-    ws$recipe,
-    tasks
+  bapp_picture_issues(
+    ws,
+    bapp_issues_with_failed(
+      eng_issues(ws$recipe, bapp_staged_with_files(ws, bapp_ws_staged(ws))),
+      ws$recipe,
+      tasks
+    )
   )
 }
 
@@ -188,6 +192,7 @@ bapp_ws_state <- function(ws) {
       function(id) bapp_preview_error(ws, id)
     ),
     heads = bapp_ws_heads(ws),
+    pictures = lapply(bapp_ws_pictures(ws), bapp_pictures_message),
     contents = bapp_ws_contents(ws),
     attached = bapp_ws_attached(ws),
     files = bapp_ws_files(ws),

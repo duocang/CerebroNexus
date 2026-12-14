@@ -20,7 +20,7 @@ describe("bld_state", () => {
     expect(s.json).toContain('"recipe":1');
     expect(s.issues[0]).toMatchObject({ code: "BI-S02", level: "blocking", dataset: "d01" });
     expect(s.issues[1]?.dataset).toBeNull();
-    expect(s.datasets[0]).toEqual({ id: "d01", name: "PBMC", status: "blocked", detail: "the file does not exist", values: "ready", columns: null, reductions: null, assays: null, detected: null, preview: null, preview_error: null, meta: null, content: null, attached: null, files: [] });
+    expect(s.datasets[0]).toEqual({ id: "d01", name: "PBMC", status: "blocked", detail: "the file does not exist", values: "ready", columns: null, reductions: null, assays: null, detected: null, pictures: [], preview: null, preview_error: null, meta: null, content: null, attached: null, files: [] });
     expect(s.build).toEqual({ enabled: false, blocking: 1, warnings: 0, running: false, phase: "idle", error: null, accounts: [], result: null });
     expect(s.reply).toBeNull();
   });
@@ -63,6 +63,34 @@ describe("bld_state", () => {
     port.receive("bld_state", payload);
     expect(states).toBe(0);
     expect(seen).toEqual(["bld_state.datasets[1].values is missing or of the wrong kind"]);
+  });
+
+  it("carries the pictures of a data set, with every field of each, and refuses what is missing", () => {
+    const rgb = { section: "A", label: "HE", width: 4000, height: 3000, bytes: 123456, kind: "rgb", error: null };
+    const tiled = { section: "A", label: "IF", width: 90000, height: 50000, bytes: 9e9, kind: "tiled", error: null };
+    const bad = { section: "A", label: "old", width: null, height: null, bytes: null, kind: null, error: "old.png is cut short" };
+    const s = parseState(statePayload({ names: ["a"], datasets: [{ id: "d01", name: "a", status: "ready", detail: null, pictures: [rgb, tiled, bad] as never }] }));
+    expect(s.datasets[0]?.pictures).toEqual([rgb, tiled, bad]);
+    expect(parseState(statePayload({ names: ["a"] })).datasets[0]?.pictures).toEqual([]);
+    // R writes `pictures` for every data set in every state, and every field of each picture
+    const payload = statePayload({ names: ["a", "b"] });
+    delete (payload.datasets as Array<Record<string, unknown>>)[1]!.pictures;
+    expect(() => parseState(payload)).toThrow("bld_state.datasets[1].pictures is missing or not a list");
+    const without = (key: string) => {
+      const p = { ...rgb } as Record<string, unknown>;
+      delete p[key];
+      return statePayload({ names: ["a"], datasets: [{ id: "d01", name: "a", status: "ready", detail: null, pictures: [p] as never }] });
+    };
+    for (const key of ["section", "label", "width", "height", "bytes", "kind", "error"]) expect(() => parseState(without(key)), key).toThrow(BridgeError);
+    expect(() => parseState(statePayload({ names: ["a"], datasets: [{ id: "d01", name: "a", status: "ready", detail: null, pictures: [{ ...rgb, kind: "svg" }] as never }] }))).toThrow(/kind is svg/);
+    expect(() => parseState(statePayload({ names: ["a"], datasets: [{ id: "d01", name: "a", status: "ready", detail: null, pictures: [{ ...rgb, width: "wide" }] as never }] }))).toThrow(BridgeError);
+    // a state that does not fit is a fault, the page keeps the last one
+    const port = new FakeBuilderPort();
+    const bridge = createBuilderBridge(port);
+    const seen: string[] = [];
+    bridge.onFault((m) => seen.push(m));
+    port.receive("bld_state", payload);
+    expect(seen).toEqual(["bld_state.datasets[1].pictures is missing or not a list"]);
   });
 
   it("refuses what does not fit the protocol", () => {
@@ -215,7 +243,7 @@ describe("the probe", () => {
       src: {
         recipe: () => ({ version: ++calls.n, json: "{}" }),
         problems: () => [],
-        datasets: () => [{ id: "d01", name: "a", status: "ready" as const, values: "ready" as const, columns: null, reductions: null, statusHistory: ["queued" as const, "ready" as const] }],
+        datasets: () => [{ id: "d01", name: "a", status: "ready" as const, values: "ready" as const, columns: null, reductions: null, pictures: [], statusHistory: ["queued" as const, "ready" as const] }],
         jobs: () => [],
         buildState: () => ({ enabled: true, blocking: 0, running: false, phase: "idle", phases: ["idle"], accounts: [] }),
         output: () => null,
