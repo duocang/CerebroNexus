@@ -54,6 +54,7 @@
 #' )
 #' }
 #'
+#' @md
 #' @export
 exportFromSeurat <- function(
   object,

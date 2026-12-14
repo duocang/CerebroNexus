@@ -44,6 +44,7 @@
 #'
 #' @seealso [readH5adAsSCE()], [exportFromSCE()], [exportToH5ad()]
 #'
+#' @md
 #' @export
 convertH5adToCerebro <- function(
   h5ad_file,

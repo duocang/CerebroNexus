@@ -283,6 +283,7 @@ describe("changing the channels' settings", () => {
     const before = still(base);
     const logged = service.log.length;
     let frames = base.frames;
+    let textures = base.textureUploads;
     const table = [];
     for (const [name, e] of edits) {
       await c.edit(e);
@@ -295,7 +296,9 @@ describe("changing the channels' settings", () => {
       const d = await c.diff(view);
       const exact = c.layer.opacity === 1;
       assert.ok(exact ? d.max <= 1 : d.max <= 2, `${name}: the panel differs from the reference by ${d.max}`);
-      table.push(`${name}: textureUploads ${now.textureUploads - base.textureUploads}`);
+      // Only the colour lookup table can change in this fixed, tile-only view.
+      table.push(`${name}: tileUploads ${now.tileUploads - base.tileUploads}, textureUploads (LUT) ${now.textureUploads - textures}`);
+      textures = now.textureUploads;
     }
     console.log(`settings (${c.info.backend}): ${table.join("; ")}`);
     await c.close();

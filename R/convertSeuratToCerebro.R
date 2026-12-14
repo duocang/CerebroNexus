@@ -335,6 +335,7 @@
 #'
 #' @seealso [exportFromSeurat()], [convertSCEToCerebro()]
 #'
+#' @md
 #' @export
 convertSeuratToCerebro <- function(
   seurat_file,

@@ -461,6 +461,7 @@
 #'
 #' @seealso [convertH5adToCerebro()], [readH5adAsSCE()]
 #'
+#' @md
 #' @export
 exportToH5ad <- function(input, file, overwrite = FALSE, verbose = FALSE) {
   .h5adRequire()
