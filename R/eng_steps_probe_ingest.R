@@ -78,7 +78,10 @@ eng_run_ingest <- function(ctx) {
   )
   writeBin(
     charToRaw(enc2utf8(paste0(
-      cnx_to_json(list(left_out = I(out$notes))),
+      cnx_to_json(list(
+        left_out = I(out$notes),
+        invalid_sections = I(unname(out$invalid_sections))
+      )),
       "\n"
     ))),
     file.path(ctx$dir, "ingest.json")

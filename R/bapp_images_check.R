@@ -247,6 +247,7 @@ bapp_image_jpeg_frame <- function(con, size) {
 #'   detail)`.
 #' @noRd
 bapp_image_head <- function(path, limit = bapp_image_pixel_limit()) {
+  if (!file.exists(path)) path <- trimws(path)
   named <- bapp_image_format(path)
   if (is.na(named)) {
     return(list(

@@ -383,6 +383,19 @@ bapp_ws_pictures <- function(ws) {
   out
 }
 
+#' What the problem list is told of the pictures: `staged[[id]]$pictures`
+#' (`BI-P11` needs the size of each picture to place it)
+#' @noRd
+bapp_staged_with_pictures <- function(ws, staged) {
+  pictures <- bapp_ws_pictures(ws)
+  for (id in names(pictures)) {
+    if (length(pictures[[id]])) {
+      staged[[id]] <- c(staged[[id]], list(pictures = pictures[[id]]))
+    }
+  }
+  staged
+}
+
 #' The pictures as the page sees them: the facts without the reason
 #' @noRd
 bapp_pictures_message <- function(pictures) {
