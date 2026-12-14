@@ -88,6 +88,7 @@ function PictureParts({ host, panel, shown }: { host: PictureHost; panel: string
       {split !== null && view?.split !== undefined && (
         <SplitHandle
           line={split}
+          locked={splitFromPointer(place, split.x) === null}
           onDrag={(px) => {
             const share = splitFromPointer(place, px);
             if (share !== null) host.commit(setSplitX(host.state.value, picture.key, share));
