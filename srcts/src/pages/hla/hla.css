@@ -1,0 +1,8 @@
+/* Keep export controls above asynchronous results when entered from the network. */
+.cnx-hla-page[data-package-first] .cnx-hla div:has(> .cnx-hla-section #hla_tcr_motifs-pkg_min) {
+  display: flex;
+  flex-direction: column;
+}
+.cnx-hla-page[data-package-first] .cnx-hla-section:has(#hla_tcr_motifs-pkg_min) {
+  order: -1;
+}

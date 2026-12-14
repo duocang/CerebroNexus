@@ -879,7 +879,7 @@
   - 验收：并排截图（九个 tab 各一张、Clonal UMAP 含 Settings 与选区、Compare 多选）；`npm run e2e:specialist` 的 clonal 9/9、`e2e:stats` 的 immune 8/8；R：`test-v2-module-immune.R`、`test-v2-compute-immune-pair.R`
   - 涉及文件：`srcts/src/pages/clonal/*`、`R/vapp_immune_*.R`；`tests/e2e/stats/immune.e2e.mjs`、`tests/e2e/specialist/clonal.e2e.mjs`
 
-- [ ] **VP-05m HLA & TCR Motifs**（M）
+- [x] **VP-05m HLA & TCR Motifs**（M） `63f3178e3`，18+6+2 项浏览器、83 项单测及 R，配对使用合成样本，见 vp05-hla.md
   - 依据：第三部分 HL-01 至 HL-16；`issues-specialist-parity.md` 的取舍 1 至 11；FP-05 分界见上表
   - 依赖：VP-05a、VP-05b、VP-05c、VP-05d、VP-05e（C-28）
   - 已合入：页头、四个并列选项卡、范围、队列、配对、携带者着色、滚动表（`9f1aff1cf`）
