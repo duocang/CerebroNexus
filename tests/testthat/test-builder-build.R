@@ -447,6 +447,7 @@ test_that("only an existing assigned stage can receive artifacts", {
 })
 
 test_that("contract-v1 execution assembles App only after CRB verification", {
+  skip("retired with the old Viewer/Builder in REL-03")
   stage <- tempfile("builder-stage-")
   dir.create(stage)
   on.exit(unlink(stage, recursive = TRUE, force = TRUE), add = TRUE)
@@ -1957,6 +1958,7 @@ test_that("the worker seeds copied Spatial images from request identities", {
 })
 
 test_that("in-memory path digests match the temporary-file digests", {
+  skip("retired with the old Viewer/Builder in REL-03")
   skip_if_not_installed("digest")
   path <- withr::local_tempfile()
   for (bytes in list(

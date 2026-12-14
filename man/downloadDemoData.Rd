@@ -2,38 +2,33 @@
 % Please edit documentation in R/demoData.R
 \name{downloadDemoData}
 \alias{downloadDemoData}
-\title{Download the larger demo data sets}
+\title{Download the demo data sets}
 \usage{
 downloadDemoData(datasets = names(.demo_datasets))
 }
 \arguments{
 \item{datasets}{Names of the demo data sets to download; defaults to all of
-them: "Mouse brain (Visium)", "Mouse hippocampus (Slide-seq v2)",
-"Mouse ileum (MERFISH)", "Mouse brain (Xenium)" and "HLA & TCR".}
+them: "HLA & TCR", "Mouse brain (Xenium)", "Breast cancer (Visium)",
+"Trekker (four tissues)", "PBMC TCR & BCR" and "All pages (made up)".}
 }
 \value{
-A named character vector with the paths of the downloaded \code{.crb} files,
-invisibly. It can be passed to \code{launchCerebro(crb_file_to_load = ...)}.
+A named character vector with the folders of the unpacked data sets, the
+names being those of \code{datasets}, invisibly. It can be passed as
+\code{datasets} to \code{\link{createShinyApp}} or to the Viewer.
 }
 \description{
-The spatial (Visium, Slide-seq, MERFISH, Xenium) and HLA & TCR demo data
-sets are not included in the package to keep it small.
-\code{downloadDemoData()} downloads their \code{.crb} files from the
+The demo data sets are not included in the package to keep it small.
+\code{downloadDemoData()} downloads their \code{.cnx.tar} files from the
 CerebroNexus GitHub repository (the release of the installed version) into
-the user cache, \code{tools::R_user_dir("CerebroNexus", "cache")}, and
-checks the size and MD5 sum of each file. Files that are already there with
-the right MD5 sum are not downloaded again, also after an update.
-
-The demo app shipped with the package,
-\code{shiny::runApp(system.file(package = "CerebroNexus"))}, lists the
-downloaded data sets next to the bundled one. The tissue images of the
-Visium and Xenium demos are only part of the demo app in the source
-repository.
+the user cache, \code{tools::R_user_dir("CerebroNexus", "cache")}, checks the
+size and MD5 sum of each file, and unpacks it. Files that are already there
+with the right MD5 sum are not downloaded again, also after an update, and a
+data set that is already unpacked is not unpacked again.
 }
 \examples{
 if (interactive()) {
-  files <- downloadDemoData("Mouse brain (Visium)")
-  launchCerebro(mode = "closed", crb_file_to_load = files)
+  demo <- downloadDemoData(c("HLA & TCR", "Mouse brain (Xenium)"))
+  createShinyApp(demo, result_dir = file.path(tempdir(), "demo-app"))
 }
 
 }

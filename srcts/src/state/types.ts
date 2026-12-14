@@ -71,6 +71,32 @@ export interface Appearance {
   imageOpacity: number;
 }
 
+/** The nine colour scales a channel of a tiled picture can be drawn along (`render`'s `ColormapName` is the same list). */
+export const CHANNEL_COLORMAPS = ["viridis", "magma", "inferno", "plasma", "hot", "jet", "bone", "copper", "greys"] as const;
+export type ChannelColormap = (typeof CHANNEL_COLORMAPS)[number];
+
+/**
+ * What the user changed of one channel of a tiled picture. A field that is not there is the author's preset
+ * (the manifest's `channels`), so a view that changed nothing holds nothing.
+ */
+export interface ChannelView {
+  visible?: boolean;
+  /** `#rrggbb`. */
+  color?: string;
+  /** The contrast window `[low, high]`, low below high: a sample at or below low is black, at or above high full. */
+  window?: readonly [number, number];
+  /** A colour scale, or `null` for the channel's own colour (the preset may name one). */
+  colormap?: ChannelColormap | null;
+  /** What the window sliders span: the data's own range, or every value the sample type holds. */
+  range?: "data" | "full";
+}
+
+/** What the user chose for one tiled picture. Z, T, the overview, the split and the outlines join it (VIV-15, VIV-16). */
+export interface ImageView {
+  /** By the channel's number in the picture, as text. */
+  channels: Record<string, ChannelView>;
+}
+
 export interface ViewState {
   v: typeof STATE_VERSION;
   /** Fingerprint of the data set. */
@@ -84,6 +110,8 @@ export interface ViewState {
   appearance: Appearance;
   /** Column name to the colours the user chose, by level. */
   palette: Record<string, string[]>;
+  /** `section/picture` to what the user chose for that tiled picture; a picture that is not here is as its author set it. */
+  imageViews: Record<string, ImageView>;
 }
 
 export class StateError extends Error {

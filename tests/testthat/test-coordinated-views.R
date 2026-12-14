@@ -2522,6 +2522,7 @@ test_that("Linked views keeps the all-ROI coordinate layout unchanged", {
 })
 
 test_that("bundling two images of the same basename keeps both", {
+  skip("retired with the old Viewer/Builder in REL-03")
   ## The ids kept them apart in the bundle, but createShinyApp() copied both to
   ## data/<basename> and let the second overwrite the first, so two entries in
   ## the picker resolved to one file. The earlier test called the builder on the

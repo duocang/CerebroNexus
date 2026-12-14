@@ -4,11 +4,12 @@
 // What a finished build made, and the way into it, are at the bottom.
 import type { VNode } from "preact";
 import { useState } from "preact/hooks";
-import type { BldBuild, BldDataset, BldIssue } from "@cnx/bridge";
+import type { BldBuild, BldDataset, BldDownload, BldIssue } from "@cnx/bridge";
 import { CheckField, ChoiceField, NumberField, TextField } from "./fields";
 import { IssueList } from "./issuelist";
 import type { OutputView, Recipe } from "./recipe";
 import { INITIAL_PAGES, outputOf } from "./recipe";
+import { ResultCard } from "./resultcard";
 
 export interface OutputBarProps {
   recipe: Recipe;
@@ -22,9 +23,16 @@ export interface OutputBarProps {
   onAddAccount(username: string, password: string): void;
   onRemoveAccount(username: string): void;
   onReveal(): void;
+  onCopyPath(path: string): void;
   onCopyReport(): void;
-  /** What the last copy of the report came to, in words. */
+  onViewReport(): void;
+  /** What the last copy of the report or of the path came to, in words. */
   copied: string | null;
+  /** The text of the report, while it is shown. */
+  report: string | null;
+  /** A public demonstration: the result is downloaded, and no folder of the server is chosen or shown. */
+  demo: boolean;
+  download: BldDownload | null;
 }
 
 /** What the app listens on when the recipe says nothing (the app's own default). */
@@ -99,42 +107,7 @@ function Accounts({ build, connected, onAdd, onRemove }: { build: BldBuild; conn
   );
 }
 
-function Result({ build, copied, onReveal, onCopyReport }: { build: BldBuild; copied: string | null; onReveal(): void; onCopyReport(): void }): VNode | null {
-  const r = build.result;
-  if (build.phase !== "done" || r === null) return null;
-  return (
-    <section class="bld-result" aria-label="Result">
-      <h3>Built</h3>
-      <p class="bld-path" data-field="result.path">
-        {r.path}
-      </p>
-      <p class="bld-result-actions">
-        {r.kind === "app" &&
-          (r.url === null ? (
-            <span data-state="starting">Starting the app</span>
-          ) : (
-            <a data-action="open-app" href={r.url} target="_blank" rel="noopener">
-              Open App
-            </a>
-          ))}
-        <button type="button" data-action="reveal" onClick={onReveal}>
-          Show folder
-        </button>
-        <button type="button" data-action="copy-path" onClick={() => void navigator.clipboard?.writeText(r.path)}>
-          Copy path
-        </button>
-        <button type="button" data-action="copy-report" onClick={onCopyReport}>
-          Copy report
-        </button>
-      </p>
-      <p class="bld-hint" role="status" data-field="result.copied">
-        {copied ?? ""}
-      </p>
-    </section>
-  );
-}
-
-export function OutputBar({ recipe, datasets, build, issues, refusals, connected, copied, onSet, onPickFolder, onAddAccount, onRemoveAccount, onReveal, onCopyReport }: OutputBarProps): VNode {
+export function OutputBar({ recipe, datasets, build, issues, refusals, connected, copied, report, demo, download, onSet, onPickFolder, onAddAccount, onRemoveAccount, onReveal, onCopyPath, onCopyReport, onViewReport }: OutputBarProps): VNode {
   const out = outputOf(recipe);
   const app = out.kind === "app";
   const choices = [{ value: "", label: "The first one" }, ...datasets.map((d) => ({ value: d.id, label: d.name }))];
@@ -145,13 +118,15 @@ export function OutputBar({ recipe, datasets, build, issues, refusals, connected
       <h2>Output</h2>
       <TextField field="output.name" label="Name" value={out.name ?? ""} refusals={refusals} disabled={!connected} onCommit={(v) => onSet("name", v === "" ? null : v)} />
       <ChoiceField field="output.kind" label="Kind" value={out.kind} options={KINDS} disabled={!connected} onCommit={(v) => onSet("kind", v)} />
-      <p class="bld-output-dir" data-field="output.dir">
-        <span class="bld-field-label">Folder</span>
-        <span>{out.dir ?? "Chosen when you build"}</span>
-        <button type="button" data-action="pick-folder" disabled={!connected} onClick={onPickFolder}>
-          Choose folder
-        </button>
-      </p>
+      {!demo && (
+        <p class="bld-output-dir" data-field="output.dir">
+          <span class="bld-field-label">Folder</span>
+          <span>{out.dir ?? "Chosen when you build"}</span>
+          <button type="button" data-action="pick-folder" disabled={!connected} onClick={onPickFolder}>
+            Choose folder
+          </button>
+        </p>
+      )}
       {app && (
         <>
           <ChoiceField field="output.initial_dataset" label="Opens on data set" value={out.initialDataset ?? ""} options={choices} disabled={!connected} onCommit={(v) => onSet("initial_dataset", orNone(v))} />
@@ -168,11 +143,13 @@ export function OutputBar({ recipe, datasets, build, issues, refusals, connected
               <Accounts build={build} connected={connected} onAdd={onAddAccount} onRemove={onRemoveAccount} />
             </>
           )}
-          <details class="bld-connection-settings" data-field="output.connection">
-            <summary>Connection settings</summary>
-            <TextField field="output.host" label="Host" value={out.host ?? ""} placeholder={DEFAULT_HOST} refusals={refusals} disabled={!connected} onCommit={(v) => onSet("host", v.trim() === "" ? null : v.trim())} />
-            <NumberField field="output.port" label="Port" value={out.port} min={1} max={65535} placeholder="Any free port" refusals={refusals} disabled={!connected} onCommit={(v) => onSet("port", v)} />
-          </details>
+          {!demo && (
+            <details class="bld-connection-settings" data-field="output.connection">
+              <summary>Connection settings</summary>
+              <TextField field="output.host" label="Host" value={out.host ?? ""} placeholder={DEFAULT_HOST} refusals={refusals} disabled={!connected} onCommit={(v) => onSet("host", v.trim() === "" ? null : v.trim())} />
+              <NumberField field="output.port" label="Port" value={out.port} min={1} max={65535} placeholder="Any free port" refusals={refusals} disabled={!connected} onCommit={(v) => onSet("port", v)} />
+            </details>
+          )}
         </>
       )}
       <div class="bld-output-summary" data-field="datasets" aria-label="Summary">
@@ -180,7 +157,7 @@ export function OutputBar({ recipe, datasets, build, issues, refusals, connected
           <p key={line}>{line}</p>
         ))}
       </div>
-      <Result build={build} copied={copied} onReveal={onReveal} onCopyReport={onCopyReport} />
+      <ResultCard build={build} demo={demo} download={download} copied={copied} report={report} onReveal={onReveal} onCopyPath={onCopyPath} onCopyReport={onCopyReport} onViewReport={onViewReport} />
       <IssueList id="bld-issues-output" title="To look at" issues={issues} />
     </aside>
   );

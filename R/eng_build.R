@@ -40,6 +40,11 @@
 #'   report says they were run, not that the cache had them from an earlier
 #'   build. With the default, a step found in the cache is reported as taken
 #'   from it.
+#' @param validation How far the data sets are checked before they are
+#'   published: `"manifest"` (the default; the manifest is whole and every file
+#'   it lists is there with its size) or `"full"` (also every file's MD5 sum and
+#'   what the numbers must obey, see `validateCerebro()`). A public
+#'   demonstration builds with `"full"`.
 #' @return A `cerebro_build`: a list with `datasets` (for each data set `id`,
 #'   `name`, `fingerprint`, `path`, `n_cells`, `expression`, `files`, `bytes`,
 #'   and `steps`, a data frame of the steps with their key, whether the cache
@@ -55,8 +60,10 @@ buildCerebro <- function(
   workers = 1L,
   progress = interactive(),
   accounts = NULL,
-  ran = character()
+  ran = character(),
+  validation = c("manifest", "full")
 ) {
+  validation <- match.arg(validation)
   if (is.character(recipe) && length(recipe) == 1L) {
     recipe <- eng_recipe_read(recipe)
   } else {
@@ -197,12 +204,13 @@ buildCerebro <- function(
       out,
       recipe,
       done[["package"]]$dir,
-      accounts
+      accounts,
+      validation
     )
     out <- published$datasets
     place <- published$path
   } else if (!is.null(output$dir)) {
-    out <- eng_build_publish(out, output)
+    out <- eng_build_publish(out, output, validation)
   }
   report <- eng_report(out, recipe, issues, place)
   if (keep_cache) {
@@ -443,7 +451,8 @@ eng_build_publish_app <- function(
   reports,
   recipe,
   package_dir,
-  accounts = NULL
+  accounts = NULL,
+  validation = "manifest"
 ) {
   output <- recipe$output
   name <- eng_safe_name(output$name %||% recipe$name)
@@ -454,7 +463,7 @@ eng_build_publish_app <- function(
   eng_publish(
     file.path(package_dir, "app"),
     target,
-    validate = eng_validate_app,
+    validate = function(dir) eng_validate_app(dir, validation),
     link = if (!is.null(accounts)) {
       eng_login_link(accounts, target)
     } else {
@@ -470,7 +479,7 @@ eng_build_publish_app <- function(
   list(datasets = reports, path = normalizePath(target, winslash = "/"))
 }
 
-eng_build_publish <- function(reports, output) {
+eng_build_publish <- function(reports, output, validation = "manifest") {
   targets <- eng_build_targets(unname(reports), output)
   for (target in targets) {
     eng_output_precheck(
@@ -481,7 +490,11 @@ eng_build_publish <- function(reports, output) {
   }
   dir.create(output$dir, recursive = TRUE, showWarnings = FALSE)
   for (i in seq_along(reports)) {
-    eng_publish(reports[[i]]$path, targets[[i]], validate = eng_validate_cnx)
+    eng_publish(
+      reports[[i]]$path,
+      targets[[i]],
+      validate = function(dir) eng_validate_cnx(dir, validation)
+    )
     reports[[i]]$path <- normalizePath(targets[[i]], winslash = "/")
   }
   reports

@@ -11,8 +11,11 @@ import type { UploadStats } from "./gl";
 import { paletteBytes, parseColor, RAMPS, rampBytes, RenderError } from "./palette";
 import type { RampName } from "./palette";
 import { OverlayDrawer } from "./overlay";
+import { ImageDrawer } from "./imagelayer";
 import { TileCache } from "./tilecache";
-import { fragmentSource, imageFragment, imageVertex, vertexSource } from "./shaders";
+import { TileDrawer } from "./tiledraw";
+import { tilesWaiting } from "./tilewaiting";
+import { fragmentSource, vertexSource } from "./shaders";
 import type { Mode } from "./shaders";
 import type { DecodedTile, TileKey, TileLayer, TileStats } from "./tiletypes";
 import { viewMatrix, viewMatrix3 } from "./view";
@@ -187,7 +190,7 @@ export interface Renderer {
   /**
    * Gives the renderer the samples of one channel's tile of the picture `image` (a `TileLayer.id`), or `null` when the
    * file has no tile there (the tile then counts as held and draws nothing). A tile that is already held is replaced.
-   * The renderer keeps no CPU copy. Throws `RenderError` for a key outside the picture's levels, a sample type that is
+   * The WebGL2 renderer keeps no CPU copy (the Canvas 2D one keeps the samples by reference: it composes from them). Throws `RenderError` for a key outside the picture's levels, a sample type that is
    * not the picture's, or a fifth picture (`TILE_IMAGE_LIMIT`).
    */
   putTile(image: string, key: TileKey, tile: DecodedTile | null): void;
@@ -195,6 +198,7 @@ export interface Renderer {
   hasTile(image: string, key: TileKey): boolean;
   /** Frees every tile of the picture `image`. */
   dropTiles(image: string): void;
+  /** The tile cache's counts, and `waiting`: tiles the panels' views need that `putTile` has not been given (0: a picture saved now is complete). */
   tileStats(): TileStats;
   setPanel(id: string, spec: PanelSpec): void;
   removePanel(id: string): void;
@@ -241,8 +245,8 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
   const panels = new Map<string, PanelSpec>();
   const gpu = new Map<string, PanelGpu>();
   const ramps = new Map<string, WebGLTexture>();
-  const images = new Map<string, { texture: WebGLTexture; width: number; height: number }>();
-  let imageProgram: { program: WebGLProgram; loc: Record<string, WebGLUniformLocation | null> } | null = null;
+  const pictures = new ImageDrawer(gl, stats, ATTRIBUTES.length);
+  const tileDrawer = new TileDrawer(gl, tiles, stats, ATTRIBUTES.length);
   const dirty = new Set<string>();
   let dpr = 1;
   let handle: number | null = null;
@@ -291,34 +295,6 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     return c.kind;
   }
 
-  function drawImage(spec: PanelSpec, space: Space): void {
-    const layer = spec.image;
-    const camera = spec.camera;
-    if (layer === undefined || camera.kind !== "2d") return;
-    const img = images.get(layer.id);
-    if (img === undefined) return;
-    const g = gl as WebGL2RenderingContext;
-    if (imageProgram === null) {
-      const program = compileProgram(g, imageVertex(), imageFragment());
-      const loc: Record<string, WebGLUniformLocation | null> = {};
-      for (const u of ["uView", "uModel", "uPixels", "uImage", "uAlpha"]) loc[u] = g.getUniformLocation(program, u);
-      imageProgram = { program, loc };
-    }
-    const { program, loc } = imageProgram;
-    g.useProgram(program);
-    // the points of an earlier panel left their attributes enabled; this draw has none
-    for (let k = 0; k < ATTRIBUTES.length; k++) g.disableVertexAttribArray(k);
-    g.uniformMatrix3fv(loc.uView ?? null, false, viewMatrix(camera, space.bounds, spec.rect, space.yDown).matrix);
-    const [a, b, c, d, e, f] = layer.matrix;
-    g.uniformMatrix3fv(loc.uModel ?? null, false, new Float32Array([a, b, 0, c, d, 0, e, f, 1]));
-    g.uniform2f(loc.uPixels ?? null, img.width, img.height);
-    g.uniform1f(loc.uAlpha ?? null, layer.opacity);
-    g.activeTexture(g.TEXTURE0);
-    g.bindTexture(g.TEXTURE_2D, img.texture);
-    g.uniform1i(loc.uImage ?? null, 0);
-    g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
-  }
-
   /** Gives the GPU copies back of the arrays `gone` used that no panel draws any more. */
   function releaseOverlay(gone: OverlayLayer | undefined): void {
     const held = new Set<ArrayBufferView>();
@@ -341,7 +317,8 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     g.clearColor((bg[0] * bg[3]) / 65025, (bg[1] * bg[3]) / 65025, (bg[2] * bg[3]) / 65025, bg[3] / 255);
     g.clear(g.COLOR_BUFFER_BIT);
 
-    drawImage(spec, space);
+    pictures.draw(spec, space.bounds, space.yDown);
+    tileDrawer.draw(id, spec, space.bounds, space.yDown, dpr, { x, y, width: w, height: h });
     const c = spec.coloring;
     const camera = spec.camera;
     if ((camera.kind === "3d") !== (space.sphere !== null)) {
@@ -549,28 +526,15 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       invalidateSpace(spaceId);
     },
     addImage(id, source, width, height) {
-      const g = gl as WebGL2RenderingContext;
-      const old = images.get(id);
-      if (old !== undefined) g.deleteTexture(old.texture);
-      const texture = makeTexture(g, true);
-      g.bindTexture(g.TEXTURE_2D, texture);
-      g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 1);
-      g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, 0);
-      g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, source);
-      g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
-      stats.textureUploads += 1;
-      images.set(id, { texture, width, height });
+      pictures.add(id, source, width, height);
       for (const [pid, p] of panels) if (p.image?.id === id) dirty.add(pid);
       if (dirty.size > 0) schedule();
     },
     removeImage(id) {
-      const old = images.get(id);
-      if (old === undefined) return;
-      (gl as WebGL2RenderingContext).deleteTexture(old.texture);
-      images.delete(id);
+      pictures.remove(id);
     },
     hasImage(id) {
-      return images.has(id);
+      return pictures.has(id);
     },
     putTile(image, key, tile) {
       tiles.put(image, key, tile);
@@ -581,7 +545,7 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       tiles.drop(image);
       invalidateTiles(image);
     },
-    tileStats: () => tiles.summary(),
+    tileStats: () => ({ ...tiles.summary(), waiting: tilesWaiting(panels.values(), (id) => spaces.get(id), dpr, (image, key) => tiles.has(image, key)) }),
     setPanel(id, spec) {
       if (spec.tiles !== undefined) tiles.declare(spec.tiles);
       const old = panels.get(id);
@@ -625,11 +589,9 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       buffers.dispose();
       for (const info of programs.values()) (gl as WebGL2RenderingContext).deleteProgram(info.program);
       for (const t of ramps.values()) (gl as WebGL2RenderingContext).deleteTexture(t);
-      for (const i of images.values()) (gl as WebGL2RenderingContext).deleteTexture(i.texture);
-      images.clear();
+      pictures.dispose();
+      tileDrawer.dispose();
       tiles.dispose();
-      if (imageProgram !== null) (gl as WebGL2RenderingContext).deleteProgram(imageProgram.program);
-      imageProgram = null;
       overlay.dispose();
       for (const slot of gpu.values()) if (slot.palette) (gl as WebGL2RenderingContext).deleteTexture(slot.palette);
       programs.clear();

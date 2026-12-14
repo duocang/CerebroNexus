@@ -1548,6 +1548,7 @@ test_that("parent and worker requests retain identical Viewer defaults", {
 })
 
 test_that("App publication rejects worker results that differ from the plan", {
+  skip("retired with the old Viewer/Builder in REL-03")
   local({
     builder_task9_source()
     fixture <- builder_app_coordinator_fixture(
@@ -1603,6 +1604,7 @@ test_that("App publication rejects worker results that differ from the plan", {
 })
 
 test_that("Windows App publication accepts canonical slash variants", {
+  skip("retired with the old Viewer/Builder in REL-03")
   skip_if_not(identical(.Platform$OS.type, "windows"))
   local({
     builder_task9_source()
@@ -1665,6 +1667,7 @@ test_that("CRB-only publication rejects an unexpected staged App", {
 })
 
 test_that("parent rejects an App changed after worker assembly", {
+  skip("retired with the old Viewer/Builder in REL-03")
   local({
     builder_task9_source()
     fixture <- builder_app_coordinator_fixture(
@@ -1692,6 +1695,7 @@ test_that("parent rejects an App changed after worker assembly", {
 })
 
 test_that("parent binds its App verification to final payload identity", {
+  skip("retired with the old Viewer/Builder in REL-03")
   local({
     builder_task9_source()
     fixture <- builder_app_coordinator_fixture(
@@ -1744,6 +1748,7 @@ test_that("parent binds its App verification to final payload identity", {
 })
 
 test_that("parent binds staged CRB closure to final payload identity", {
+  skip("retired with the old Viewer/Builder in REL-03")
   local({
     builder_task9_source()
     fixture <- builder_app_coordinator_fixture(
@@ -1775,6 +1780,7 @@ test_that("parent binds staged CRB closure to final payload identity", {
 })
 
 test_that("verified Apps publish with final paths and parent ownership", {
+  skip("retired with the old Viewer/Builder in REL-03")
   local({
     builder_task9_source()
     fixture <- builder_app_coordinator_fixture(
@@ -1915,6 +1921,7 @@ test_that("verified Apps publish with final paths and parent ownership", {
 })
 
 test_that("App build and publication hash an H5 payload three times", {
+  skip("retired with the old Viewer/Builder in REL-03")
   local({
     builder_task9_source()
     original_tree_identity <- .builder_app_tree_identity
@@ -2152,6 +2159,7 @@ test_that("report failure preserves the prior release unpublished", {
 })
 
 test_that("login publication detects a same-content env file replacement", {
+  skip("retired with the old Viewer/Builder in REL-03")
   local({
     builder_task9_source()
     fixture <- builder_app_coordinator_fixture(

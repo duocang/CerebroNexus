@@ -43,10 +43,17 @@ bapp_build_extra <- function(ws) {
     accounts = as.list(vapply(ws$accounts, function(a) a$username, "")),
     result = if (!is.null(result)) {
       list(
-        path = result$path,
+        # a demonstration shows no folder of the server: the name of the result
+        path = if (is.null(ws$demo)) result$path else basename(result$path),
         kind = result$kind,
         datasets = result$datasets,
-        url = ws$app$url
+        url = ws$app$url,
+        # why the app did not come up, when it did not
+        app_error = ws$app$error,
+        # what the report says of the build (spec 6.7.3): the warnings and the
+        # files of the app that are not inside a data set
+        notes = ws$build$details$warnings %||% list(),
+        files = ws$build$details$members %||% list()
       )
     }
   )
@@ -87,7 +94,8 @@ bapp_action_build <- function(ws, message, origin) {
     return(refuse("the app asks for a login: add at least one account"))
   }
   ws$build <- list(phase = "idle", error = NULL, result = NULL)
-  if (is.null(ws$recipe$output$dir)) {
+  # a demonstration builds into the visitor's own folder and does not ask
+  if (is.null(ws$demo) && is.null(ws$recipe$output$dir)) {
     if (length(ws$picks)) {
       return(refuse("a dialog is open already"))
     }
@@ -136,6 +144,9 @@ bapp_picked_output <- function(ws, paths, error = NULL, pick = list()) {
 
 bapp_build_begin <- function(ws) {
   bapp_app_stop(ws)
+  if (!is.null(ws$demo)) {
+    bapp_demo_clear(ws)
+  }
   ws$build <- list(phase = "waiting", error = NULL, result = NULL)
   ws$build_job <- NULL
   bapp_ws_build_tick(ws)
@@ -191,14 +202,15 @@ bapp_action_reveal <- function(ws, message, origin) {
   if (is.null(path)) {
     return(list(ok = FALSE, error = "nothing has been built", scope = "origin"))
   }
-  open <- getOption("cerebro.builder.reveal", utils::browseURL)
-  tryCatch(
-    open(path),
-    error = function(e) {
-      message("builder: ", conditionMessage(e))
-    }
+  # the answer says when it did not work; nothing changed either way
+  shown <- tryCatch(
+    {
+      getOption("cerebro.builder.reveal", bapp_reveal)(path)
+      NULL
+    },
+    error = function(e) conditionMessage(e)
   )
-  list(ok = TRUE, scope = "none")
+  list(ok = is.null(shown), error = shown, scope = "origin")
 }
 
 #' `report`: the text of the report of the last build
@@ -243,6 +255,22 @@ bapp_build_fail <- function(ws, why) {
   invisible(NULL)
 }
 
+# The recipe the build runs: the engine's, and in a demonstration the folder of
+# the visitor as its output (the recipe the page sees names none).
+bapp_build_recipe <- function(ws) {
+  recipe <- bapp_engine_recipe(ws$recipe, bapp_ws_home(ws))
+  if (!is.null(ws$demo)) {
+    recipe$output$dir <- bapp_demo_out(ws)
+  }
+  recipe
+}
+
+# How far the result is checked before it is published: a public demonstration
+# checks every file, not only that the files are there (spec 6.13).
+bapp_build_validation <- function(ws) {
+  if (is.null(ws$demo)) "manifest" else "full"
+}
+
 # The steps before `assemble` are the work ahead's; when the plan has the
 # whole build in it (every data set has the inputs of its `assemble`), the
 # steps that are left are asked for.
@@ -276,7 +304,7 @@ bapp_build_wait <- function(ws) {
   # that the analyses must succeed: then it is a blocking problem and the
   # build did not start); the report says so
   left <- bapp_analyses_left_out(ws)
-  recipe <- bapp_engine_recipe(ws$recipe, bapp_ws_home(ws))
+  recipe <- bapp_build_recipe(ws)
   if (length(left) && !is.null(plan)) {
     recipe <- bapp_analyses_strip(recipe, left)
     plan <- eng_plan(recipe, inputs = plan$inputs)
@@ -398,7 +426,14 @@ bapp_build_may_leave_out <- function(ws, failed) {
 
 # What the process that publishes runs: `buildCerebro()` on the cache the queue
 # filled. The answer is small (the report as text, not the build object).
-bapp_publish_run <- function(recipe, cache, accounts, ran, left_out = list()) {
+bapp_publish_run <- function(
+  recipe,
+  cache,
+  accounts,
+  ran,
+  left_out = list(),
+  validation = "manifest"
+) {
   tryCatch(
     {
       built <- buildCerebro(
@@ -406,7 +441,8 @@ bapp_publish_run <- function(recipe, cache, accounts, ran, left_out = list()) {
         cache = cache,
         accounts = accounts,
         progress = FALSE,
-        ran = ran
+        ran = ran,
+        validation = validation
       )
       report <- built$report
       # what the build left out of a data set is told in its entry
@@ -441,7 +477,7 @@ bapp_build_publish <- function(ws) {
   ws$build_job$publish <- mirai::mirai(
     {
       init()
-      run(recipe, cache, accounts, ran, left_out)
+      run(recipe, cache, accounts, ran, left_out, validation)
     },
     init = jobs$init,
     run = bapp_publish_run,
@@ -450,6 +486,7 @@ bapp_build_publish <- function(ws) {
     accounts = accounts,
     ran = names(ws$ran) %||% character(),
     left_out = job$left_out,
+    validation = bapp_build_validation(ws),
     .compute = paste0(jobs$profile, "-publish")
   )
   invisible(NULL)
@@ -487,7 +524,8 @@ bapp_build_published <- function(ws) {
       kind = output$kind %||% "app",
       datasets = answer$datasets
     ),
-    report = answer$report
+    report = answer$report,
+    details = bapp_report_details(answer$report)
   )
   # the next build starts again from what the queue runs after this one: the
   # steps this build reported stay done in the queue's table, and are not
@@ -496,20 +534,23 @@ bapp_build_published <- function(ws) {
     ws$spent[[key]] <- TRUE
   }
   ws$ran <- list()
-  if (!is.null(answer$app)) {
-    bapp_app_start(ws, answer$app)
+  # a demonstration starts nothing on the server: the visitor downloads
+  if (!is.null(answer$app) && is.null(ws$demo)) {
+    bapp_app_start(ws, answer$app, output$host, output$port)
   }
   invisible(NULL)
 }
 
 # -- the app that was built ----------------------------------------------------------------
 
-# A way to start the app: `cerebro.builder.launcher` is `function(dir, port)`
-# returning the process; the default starts R on the app's folder.
-bapp_app_launch <- function(dir, port, log) {
+# A way to start the app: `cerebro.builder.launcher` is `function(dir, port, log)`
+# returning the process; the default starts R on the app's folder, on the host
+# the recipe gives (the app's own setting: `config.json`).
+bapp_app_launch <- function(dir, port, log, host = "127.0.0.1") {
   code <- sprintf(
-    "shiny::runApp(%s, host = '127.0.0.1', port = %dL, launch.browser = FALSE)",
+    "shiny::runApp(%s, host = %s, port = %dL, launch.browser = FALSE)",
     deparse(dir),
+    deparse(host),
     port
   )
   processx::process$new(
@@ -526,19 +567,32 @@ bapp_app_launch <- function(dir, port, log) {
 # The app starts when the build is done, so that "Open App" is a link: a click
 # that has to ask the server first is not let through by a browser's pop-up
 # blocker.
-bapp_app_start <- function(ws, dir) {
+bapp_app_start <- function(ws, dir, host = NULL, port = NULL) {
   bapp_app_stop(ws)
-  port <- httpuv::randomPort()
+  host <- host %||% BAPP_APP_HOST
+  # the port the recipe gives, or the usual one, when it is free; else a free one
+  port <- bapp_free_port(host, port %||% BAPP_APP_PORT)
   log <- file.path(ws$scratch %||% tempdir(), "app.log")
+  launcher <- getOption("cerebro.builder.launcher")
   process <- tryCatch(
-    getOption("cerebro.builder.launcher", bapp_app_launch)(dir, port, log),
+    if (is.null(launcher)) {
+      bapp_app_launch(dir, port, log, host)
+    } else {
+      launcher(dir, port, log)
+    },
     error = function(e) e
   )
   if (inherits(process, "error")) {
     ws$app <- list(error = conditionMessage(process))
     return(invisible(NULL))
   }
-  ws$app <- list(process = process, port = port, dir = dir, log = log)
+  ws$app <- list(
+    process = process,
+    port = port,
+    host = host,
+    dir = dir,
+    log = log
+  )
   invisible(NULL)
 }
 
@@ -567,10 +621,12 @@ bapp_app_tick <- function(ws) {
     bapp_ws_publish(ws)
     return(invisible(NULL))
   }
+  # an app that listens on every address is reached on this machine's own
+  where <- bapp_app_address(app$host)
   up <- suppressWarnings(tryCatch(
     {
       con <- socketConnection(
-        "127.0.0.1",
+        where,
         app$port,
         open = "r+b",
         blocking = TRUE,
@@ -582,7 +638,7 @@ bapp_app_tick <- function(ws) {
     error = function(e) FALSE
   ))
   if (up) {
-    ws$app$url <- sprintf("http://127.0.0.1:%d/", app$port)
+    ws$app$url <- sprintf("http://%s:%d/", bapp_url_host(where), app$port)
     bapp_ws_publish(ws)
   }
   invisible(NULL)

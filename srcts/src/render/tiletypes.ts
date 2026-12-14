@@ -57,7 +57,7 @@ export interface TileLayer {
   channels: readonly TileChannel[];
   /** The Z plane and time point drawn, 0-based. */
   plane: { z: number; t: number };
-  /** Where the split line is, as a distance along level 0's x axis in pixels; the line is vertical on the screen (VIV-13g fixes the details). */
+  /** Where the split line is, as a distance along level 0's x axis in pixels; the line is vertical on the screen, through the point `(x, height / 2)` of level 0 (`tilesplit.ts`). */
   split?: { x: number };
 }
 
@@ -70,8 +70,8 @@ export interface TileKey extends TileRef {
   channel: number;
 }
 
-/** What `tileStats()` counts. */
-export interface TileStats {
+/** What a tile cache counts. */
+export interface TileSummary {
   /** Pictures that have tiles. */
   images: number;
   /** Tiles held, those the file has no data for included. */
@@ -83,6 +83,17 @@ export interface TileStats {
   evictions: number;
   /** Tiles drawn in the last frame of the most recent panel. */
   drawn: number;
+}
+
+/** What `tileStats()` counts: the cache's own numbers and what the panels still wait for. */
+export interface TileStats extends TileSummary {
+  /**
+   * Tiles of the level each panel's view needs, in its visible channels, that `putTile` has not been given yet (a tile
+   * the file has not counts as given); a tile two panels show counts once. 0 means the view is complete: a picture
+   * saved now holds every tile the screen will hold for this view (VIV-907). Panels with no tiles or with a 3D camera
+   * count nothing.
+   */
+  waiting: number;
 }
 
 /** Bytes of tiles the renderer keeps (oldest unused go first, the coarsest level stays while it fits half of it). */

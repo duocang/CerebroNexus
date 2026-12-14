@@ -1184,12 +1184,13 @@
   - 验收：七种样本类型各上传一块已知值（含负的 i16、f32）并读回（测试里把纹理挂到帧缓冲后 `readPixels`；f32 要 `EXT_color_buffer_float`，没有就跳过该项并写明）逐值相同；`rgb` 的 RGB8 和 RGBA8 读回相同；预算设成 3 块：上传 10 块后 `tileBytes` 不超过预算加一块，当前帧选中的块都在，淘汰后再 `putTile` 同一块能读回；同一块在两个面板里共用，`tileUploads` 只增 1；第 5 张图（超过 `TILE_IMAGE_LIMIT`）被拒绝并报明确的错误，不动已有的图；`dropTiles` 后纹理数归零（`gl.isTexture`）；`dispose` 后无泄漏；一块 1,024×1,024 u16 的上传用时记录（推测不到 2 毫秒，实测后定）
   - 备注（实现，分支 `rebuild/viv-13c-tilecache`）：`render/tilecache.ts`（`TileCache`）、`render/tilelayer.ts`（`checkTileLayer`，13h 可直接用）、`gpureport.ts` 与 `UploadStats` 加四个 `tile*` 计数；`renderer.ts` 净增约 22 行（13a/13c/13d/13i 合计限 150）。预算数字按 Q-016 第 5 条（最粗层合计不超过预算一半时常驻，一级的图不适用）；最粗层判断要图在某个面板里已声明（`layerOf`），没有声明的图按普通瓦片淘汰。"当前帧选中的不淘汰"做成面板点名 `pin(面板, 图, 键…)`，13d 在每次画之前调；`gpu()` 的四个 `tile*` 字段只在收到过瓦片后才出现（`render-canvas2d.test.ts` 的 `toEqual` 不动）。`putTile` 会让显示该图的面板重画，但 13c 里还不画瓦片（13d）。`get(图, 键)` 返回 `TileTexture`（带 `sampler`）、`null`（没有这块）或 `undefined`（没放过），13d 用它取纹理。未测：真 GPU 上的上传用时（软件 WebGL2 下 1,024×1,024 u16 一块 put 加 `finish` 中位 1.70 毫秒、最大 4.10 毫秒，负载下，不是 GPU 数字）；`UNPACK_ALIGNMENT` 与 f32 的读回用软件渲染器验证，没在 GPU 上比；丢失上下文只测了 `loseContext()` 后的报错。
 
-- [ ] **VIV-13d WebGL2 多通道加色绘制**（L）
+- [x] **VIV-13d WebGL2 多通道加色绘制**（L） `442cfd0a0` — 34 项读像素测试（真 Chrome 软件 WebGL2 对 `renderReference`）：16 个视图（DPR1/2×1:1/2:1×旋转0/30×有无剪切），不旋转无剪切每通道差≤1，其余差>2 的像素≤0.5%；七种样本类型、九种色带（差≤1）、缺块回退、`null` 不补、淘汰重画、超 256 块报错；flush CPU 0.80 ms 中位（软件 WebGL2，非 GPU）；细层盖粗层用深度；Q-016 第 1 条按建议；**未测（13j）：真 GPU 用时与 f32/整数纹理读回、非整数 DPR、离屏路径、大数据整页读像素**；`spatialparity` 一项满载下偶发失败，单独重跑过
   - 依据：VIV-101、103、104、108、109、304、305、307、002；P-C15；规格 8.4
   - 规格：第 8.4 节
   - 依赖：VIV-13a、VIV-13b、VIV-13c
   - 产物：`srcts/src/render/tileshaders.ts`、`srcts/src/render/tiledraw.ts`（新）：每个显示的通道画一趟：顶点着色器把瓦片的四边形按"层像素 → 第 0 层 → `matrix` → 相机"变换（含剪切），片元着色器按样本类型用 `usampler2D`、`isampler2D`、`sampler2D` 加 `texelFetch` 最近邻取样，图和层的边缘裁掉（右边和下边的窄瓦片），对比度窗口 `(v−min)/(max−min)` 钳位，256 级查表纹理（通道色或色带，来自 13a 的表），`blendFunc(ONE, ONE)` 加色；次序是最粗层的全部瓦片、再选中层的瓦片；`opacity`；设备像素；查表纹理按"颜色或色带"缓存；改 `visible`、`color`、`min`、`max`、`colormap` 只改 uniform 或查表，不上传瓦片；`renderer.ts` 的 `drawPanel` 里加一处 `drawTiles(...)`（放在 `drawImage` 之后、`overlay.draw(…below)` 之前，不超过 25 行），画完还原 blend 状态；`drawImage` 搬到 `render/imagelayer.ts`；`stats.tilesDrawn`；`srcts/test/render-tiles.test.ts`
   - 验收：4 通道 u16 夹具（至少 2 层、6 块以上、含边缘窄瓦片）在 DPR 1 与 2、缩放 1:1 与 2:1、旋转 0 与 30 度、含剪切（`b` 不为 0）的视图下读像素，逐项符合上面的判据；七种样本类型各取窗口两端与中点的像素；九种色带各取 t 为 0、0.5、1 的像素；改 `visible`、`color`、`min`、`max`、`colormap` 之后 `tileUploads` 不变、`flush` 恰好一帧、读像素与参考一致；选中层缺一块时该处仍显示最粗层的颜色（先粗后细）；超过 `MAX_TILES_PER_DRAW` 时抛 `RenderError`；原有 `render.test.ts` 不变地通过；4 通道、约 30 块的一次 `flush` 的 CPU 用时记录（推测不到 4 毫秒，实测后定）
+  - 备注（实现，分支 `rebuild/viv-13d-tiledraw`，未勾选）：`render/tiledraw.ts`（`TileDrawer`）、`tileshaders.ts`、`imagelayer.ts`（`drawImage` 搬出，`ImageDrawer`）；`renderer.ts` 在 `drawPanel` 里 `pictures.draw` 之后加一处 `tileDrawer.draw(...)`。渲染器自己用 `visibleTiles` 选瓦片并在每次画前 `TileCache.pin`。"先粗后细"用深度做（同通道细层先画写深度，粗层在细层画过处深度测试失败，所以是盖住而不是相加；某块文件里没有的 `null` 只写深度）。透明背景、不透明度 1、无底图时通道直接加进清空的面板；否则先加进面板大小的离屏纹理再按 `opacity` 盖上（缺口 1 按建议，待确认）。`stats.tilesDrawn` 与 `tileStats().drawn` 已有。`rgb` 图（13f）与 `split`（13g）不画，`draw` 里留了位置，契约写在 `contracts.md`。测试 `test/render-tiles.test.ts`（34 项，真 Chrome 加软件 WebGL2，对 `renderReference` 逐像素）：DPR 1、2 x 1:1、2:1 x 旋转 0、30 度 x 有无剪切共 16 个视图（不旋转无剪切的差不超过 1，其余差大于 2 的像素不超过 0.5%，去掉棋盘通道的旋转剪切视图差异全落在瓦片边或图边 2 个设备像素内）、第 1、2 层、七种样本类型、九种色带 256 级、改设置零上传、缺块显示粗层与 `null` 不补、不透明度与底色、边缘补位不画、条带层、淘汰后重画、超过 256 块报 `RenderError`；手动把深度函数改成 ALWAYS 后两项变红。一次 flush 的 CPU 用时（4 通道 x 24 块 = 96 次瓦片绘制，软件 WebGL2、负载下）中位 0.80 ms（最小 0.40、最大 1.10，21 次）：只是提交 GL 命令的用时，不含设备端。未测：真 GPU 上的用时与读回、DPR 非整数、`opacity` 小于 1 的离屏路径在真 GPU 上的用时。
 
 - [x] **VIV-13e 瓦片调度器（取数、在途上限、取消）**（L） `63359ae60` — 在途上限 6 全页共用（272 块一次要，peak 6）、取消与迟到响应、`Dataset.tileUrl()` 与 samples.json 逐字一致；默认一块缺的通道并成一个请求（偏离条目的逐通道，待 13j 量过再定）；`update` 多一个 `matrix` 字段；对 R 真服务器和浏览器首块用时未测（留给 13j）
   - 依据：VIV-001、102（只在第一次打开某通道时取）、201、203（只有真有 z、t 的图才带）、904、908（切数据集时取消）、1019（读不出来时留下原因）、1020（在途最多 6 个，一次最多 64 个通道）；P-C14、P-C8；规格 8.3（迟到的响应无害，不得有序号、令牌和"是否过期"的判断）
@@ -1199,33 +1200,38 @@
   - 验收：假 `store`、假渲染器的单元测试：100 块并发时在途数从不超过 6；相机移开后未发出的取消、已发出的被取消（`onRequest` 里能看到）；同一块在两次 `update` 里只请求一次；打开一个新通道只请求该通道视野内的瓦片，关掉再开请求 0 次；改 `min`、`max`、`color`、`colormap` 不触发任何请求；数据集关闭后没有未完成的请求、没有未处理的拒绝；`null` 不重取；出错后 `retry()` 只重取失败的；请求地址与 `tests/protocol-samples/tile/` 的样本逐字相同（参数次序、没有 z、t 时省略）；真 `store` 加 VIV-11 的范围服务器夹具：4 通道图第一块瓦片到手的用时记录（推测，实测后定）
   - 备注（实现，分支 `rebuild/viv-13e-scheduler`）：`pages/spatial/tilesource.ts`（`TileSource`）与 `tilegate.ts`（`TileGate`，全页共用的在途上限，优先级小的先走）。`update({matrix, panels, channels, plane})` 比条目里多一个 `matrix`（含用户对齐的第 0 层像素到 section 坐标，选瓦片要用，对齐会变）。**缺口 10 与任务说明冲突，按任务说明做**：默认把一块瓦片缺的通道并成一个请求（`c=0,2,3`，每 64 个一个请求），`batch: false` 回到逐通道；批量的缺点是 `store` 缓存键含通道列表，渲染器淘汰后再要同一块时若缺的通道组合变了会重取（13j 量过再定默认值）。优先级：最粗层全部瓦片（由中心向外）在前，选中层的瓦片（由中心向外）在后；多个面板取并集、各取最前的优先级。更新时不再需要的请求立即取消（未发出的出队，已发出的 `abort`，`store` 通知工作线程，`onRequest` 里记为 AbortError）；迟到的响应照常 `putTile`（无序号、无过期判断；只有 `dispose()` 之后不放）。`z`、`t` 只在图的 `size_z`、`size_t` 大于 1 时写进地址；平面超出范围、通道下标超出报 `TileSourceError`。失败只记 `errors`（键 `level|x|y|z|t|channel`）并调用 `changed`，`retry()` 清掉后只重取失败的；`null` 记在 `absent`，渲染器淘汰后也不重取。`decoded(key)` 用同一任务（同地址同 `spec`）再向 `store` 要一次，缓存还在就是同一份（没有另存）；`served` 只记最近 16384 个。`Dataset.tileUrl()` 与前缀的关系写进 `tile-service.md` 第 6 节（缺口 12：`base_url` 去掉末尾 `/<指纹>` 即前缀）。`npm run all` 结果见汇报；真 `store`（2 个工作线程）加一个本地 HTTP 假服务器的 4 通道图，最粗层第一块到手 86 至 105 ms（负载下，只作量级，不是测量）；真实范围服务器（R 的 `vapp_tile_service.R`）与浏览器里的首块用时未测，留给 13j。
 
-- [ ] **VIV-13f `rgb` 图与条带虚拟瓦片**（M）
+- [x] **VIV-13f `rgb` 图与条带虚拟瓦片**（M） `07038c804` — `tilergb.ts`：RGB8/RGBA8 与 RGB16UI/RGBA16UI，第四样本忽略、alpha 恒 1；3/4 样本 u8/u16 夹具 DPR1/2 读像素与参考差≤1；条带（200×600，虚拟瓦片 256 行，末块 88 行）逐行比通过；真解码器 4 项：`rgb-none` 与 R 最大差 0，`rgb-jpeg` 最大差 4（均差 0.55），条带 6（均差 0.60）；`npm run all` 满载下 spatial/spatialparity 各一项失败，单独重跑 39 项过；**未测（13j）：真 GPU 上 RGB16UI/RGBA8 取样与用时、非整数 DPR、整页读像素**；缺口 8 按建议（第四样本忽略、图不透明，待确认）；`rgb` 图拆分线是否生效由 13g 定
   - 依据：VIV-017（`rgb` 图一张彩色图、没有通道面板）、003（8 位 3 或 4 样本）、007（条带并成虚拟瓦片）、1005
   - 规格：第 4.8.1 节；`tile-service.md` 第 2、4 节
   - 依赖：VIV-13d
   - 产物：`srcts/src/render/tilergb.ts`（新）：彩色瓦片的着色器变体（RGB8、RGBA8，不加窗口、不用查表，加色一趟）；`tiledraw.ts` 里加分派（不超过 15 行）；条带层：虚拟瓦片的高度是 `strips × strip_h`，最后一块不足的纹理按解码出的实际行数建、取样按实际行数，不拉伸；`srcts/test/render-tiles-rgb.test.ts`
   - 验收：3 样本和 4 样本的 u8 夹具读像素等于原色（逐通道差不超过 1），没有窗口和色带的影响；一行一条的 H&E 条带夹具（虚拟瓦片 256 行，最后一块不足）读像素与 VIV-12 测试夹具里 R 端读出的参考像素一致；JPEG 条带夹具同；边缘窄瓦片不被拉伸；`rgb` 图的 `channels` 设置被忽略且不报错；第四个样本按缺口 8 处理
+  - 备注（实现，分支 `rebuild/viv-13f-rgb`，未勾选）：`render/tilergb.ts`（新，约 35 行：RGB8、RGBA8 用 `sampler2D`，RGB16UI、RGBA16UI 用 `usampler2D`，只输出前三个样本、alpha 为 1）；`tiledraw.ts` 里 `layer.rgb` 时通道表取 `channels[0]`（`visible`、`min`、`max`、`color`、`colormap`、`side` 全不读）、不查色带表、程序名带 `rgb:`，其余（四边形、深度先细后粗、缺块、离屏不透明度路径、按存储行数裁剪）与单通道图同一套；`tileshaders.ts` 只把 `INSIDE`、`FRAGMENT_HEAD` 加了 `export`（13g 若往 `INSIDE` 里加 uniform，`rgb` 程序要同步声明，否则编译报错）。**条带层不需要新代码**：条带层是一块宽瓦片（`tileW` 等于层宽，`DecodedTile.height` 小于 `tileH`），13d 的 `quad` 已按存储行数裁剪，这里只补测试。测试：`test/render-tiles-rgb.test.ts` 19 项（真 Chrome 加软件 WebGL2，对 `renderReference`）：RGB8、RGBA8、RGB16UI、RGBA16UI 各在 DPR 1、2 的 1:1 视图读像素，与参考每个字节差不超过 1，且七个取样点与夹具自己的样本数字（不经参考实现）差不超过 1、alpha 255（夹具的第四个样本是 0，当透明度会变空）；`channels` 设成隐藏、`min` 等于 `max`（单通道图会被拒绝）、色带 viridis、`side` left 后像素与默认逐字节相同、`tileUploads` 不变、`flush` 一帧；边缘窄瓦片（300x200 的图，瓦片 128，补位是品红）在 1:1 与 2:1 都只画到图的边，边内最后一列是自己的颜色、边外 `[0,0,0,0]`；旋转 30 度加剪切差大于 2 的像素不到 0.5%；缺块时显示最粗层与文件里没有的块（`null`）不补；最细层盖粗层不相加；不透明度 0.5 与底色（差不超过 2）；条带层 200x600、虚拟瓦片 256 行、最后一块 88 行（DPR 1、2，第 200、255、256、511、512、560、599 行与夹具数字差不超过 1，599 行以下透明），第二层 100x300 的最后一块 44 行；单通道瓦片放进 `rgb` 图报 `RenderError`。`test/render-tiles-rgb-decoded.test.ts` 4 项（真 `store` 的工作线程解码，瓦片来自 VIV-12 的 `test/fixtures/tiles`）：`rgb-none`（原始 8 位）画出的像素与 R 读出的 672 个值最大差 0；`rgb-jpeg` 与 R（libjpeg）768 个值最大差 4、均差 0.55；`rgb-jpeg-strips`（16 条、虚拟瓦片 256 行、实有 30 行）与 R 的 1920 个值最大差 6、均差 0.60，两者与 `store` 给出的瓦片最大差 0；8:1 放大后 30 行没有被拉伸到 256 行。手动破坏（16 位不缩放、第四个样本当 alpha、`rgb` 也按 `visible` 过滤、四边形不按边缘裁剪）各使对应测试变红。夹具：`tile-fixture.ts` 加 `rgbStripPicture()`，`tile-scene.ts` 的 `Source` 加五个名字。注：`npm run all` 满载下 `spatial.test.ts`、`spatialparity.test.ts` 各一项失败，`--testTimeout=120000 --hookTimeout=120000` 单独重跑两个文件 39 项全过。未测：真 GPU 上 RGB16UI 与 RGBA8 纹理的取样与用时、非整数 DPR、整页（13j）、`split` 与 `rgb` 的关系（13g；`rgb` 图没有 `side`，按本条的写法不受拆分线影响，是否应在拆分线两侧都画由 13g 定）。
 
-- [ ] **VIV-13g Z/T 平面、拆分线与整图缩略**（M）
+- [x] **VIV-13g Z/T 平面、拆分线与整图缩略**（M） `ba13edc0b` — 拆分线在 WebGL2 着色器里按 `gl_FragCoord.x` 切（`tilesplit.ts`；偏离条目的"每通道一趟加裁剪"，按所有者说明改 uniform）；改位置 100 次零上传零请求；线位置与 canvas2d 同公式差≤0.01 像素；Z/T 来回切 7 次不重传，请求只含当前 z；160×120 整图缩略 8 次绘制零请求；Z/T 与概览不需要新代码（13d/13e 已做）；`rgb` 图不受拆分影响；**未测：真 GPU、非整数 DPR 逐像素、拖动界面（VIV-14）、概览界面（VIV-15）、整页对照（13j）**
   - 依据：VIV-201（切换只换瓦片，看过的平面不再取）、203、205、204 的渲染部分（概览里画整张图）、904
   - 规格：第 8.3、8.4 节
   - 依赖：VIV-13d、VIV-13e
   - 产物：`srcts/src/render/tilesplit.ts`（新）：拆分线两侧各画自己的通道（每个通道一趟，裁剪到线的一侧，不改着色器）；`TileLayer.split`、通道的 `side`；`tiledraw.ts` 里调用（不超过 15 行）；`tilesource.ts` 加 `setPlane`（只换键，不丢别的平面的纹理，由预算按最久未用淘汰；取消旧平面还没发出的请求；两侧通道的并集才取）；`srcts/test/render-tiles-split.test.ts`、`pages-tilesource-plane.test.ts`
   - 验收：z 从 0 拉到 4 时请求只含 z 为 4 的视野内瓦片；回到 0 时请求 0 次、`tileUploads` 不变（预算足够时）；单平面的图地址里没有 z、t；拆分：左侧勾通道甲、右侧勾通道乙，线两侧的读像素分别等于只画甲、只画乙的参考（线所在列前后各一个像素不比）；改拆分位置 100 次：请求 0、上传 0、每次一帧；放大后线仍在同一个图像位置（缺口 7 的规则）；同一张图在 160×120 的小面板里整图适配时只用最粗层、请求 0 次（概览的技术基础，界面是 VIV-15）、与主面板共用纹理
+  - 备注（VIV-13g 实现，分支 `rebuild/viv-13g-plane-split`，未勾选）：拆分按任务说明改为片元着色器里的设备像素 x（`render/tilesplit.ts`，`tileshaders.ts`、`tiledraw.ts` 各加几行），不是产物写的"每个通道一趟加裁剪"；线取第 0 层的点 `(split.x, 高/2)` 经 `matrix` 与面板变换后的 x，与 Canvas 2D 同一个点（缺口 7）。直接画进画布时阈值要加面板的设备 x，经离屏纹理合成时 `gl_FragCoord` 是纹理坐标不加（两条路径各有一个变红的测试）。`tilesource.ts` 没有改：13e 的 `update({plane})` 已经按平面取消旧请求、新平面只取缺块，`setPlane` 不需要，13g 只补了它的测试。证据（真 Chrome 软件 WebGL2，负载下）：`render-tiles-split.test.ts` 11 项：DPR 1、2 与旋转 30 度加剪切加翻转共 4 个视图，线两侧（线所在列前后各 1.5 像素不比）分别等于只画通道甲、只画通道乙的参考（整数缩放差不超过 1，旋转剪切的差大于 2 的像素不超过 0.5%），左侧没有一个绿像素、右侧没有一个红像素；`both` 通道与隐藏通道不被切；无 `split` 时 `side` 忽略；离屏路径（不透明度 0.5、有底色，DPR 1 和 2）差不超过 2；缩放 1、2、4，DPR 1、1.5、2，旋转 0、30、90 度加翻转共 7 个视图线始终在同一个图上位置；线在图外；改位置 100 次 `tileUploads`、`textureUploads` 不变、每次一帧、一次 flush 一个面板；线的位置在 WebGL2（`splitEdge`）与 Canvas 2D（`canvas2dtiles.ts` 的公式）逐数相同（DPR 1、1.5、2，旋转 0 至 200 度，剪切，翻转，差不超过 0.01 像素）；`render-canvas2d-tiles-vs-webgl2.test.ts` 加 1 项两个渲染器真画同一张拆分图（直视图差大于 2 的像素不超过 0.1%，旋转的不超过 1%；线移一个像素则红）。`render-tiles-plane.test.ts` 4 项：z、t 共 3 个平面来回切 7 次读像素都等于参考，`tileUploads` 不变、每次一帧；没到的平面什么也不画；预算不够放两个平面时旧平面被淘汰、在看的平面完整；整图 160x120 小面板只画最粗层（8 次瓦片绘制 = 4 通道 x 2 块）、`tileUploads` 与 `tiles` 不增、与主面板同一套纹理。`pages-tilesource-plane.test.ts` 6 项（假 store 与假渲染器）：z 0 到 4 的请求只含 z=4 且与视野瓦片数一致，回到 0 请求 0 次、`putTile` 0 次；旧平面在途请求被取消；T 同理；单平面的图地址里没有 z、t；两侧通道的并集（可见的才取）；小面板加入后请求 0 次、单独要时只请求最粗层 16 块。手动破坏测试变红：离屏时仍加面板 x、直接画时不加面板 x、`keyOf` 忽略平面、`pairKey` 忽略平面、Canvas 2D 对照里线移 1 像素。**未测**：真 GPU（只用软件 WebGL2 与 SwiftShader）、非整数 DPR 的 `Math.round` 面板宽（DPR 1.5 只测了位置公式与线两侧的无串色）、对 R 真服务器的 z/t 地址、拆分线的拖动界面与概览界面（VIV-15、VIV-14）。
 
-- [ ] **VIV-13h Canvas 2D 后备的 `tiled` 合成**（M）
+- [x] **VIV-13h Canvas 2D 后备的 `tiled` 合成**（M） `8b1a41dac` — 逐像素往回取样合成（偏离条目的 drawImage+lighter，避免非整数位置的缝，规格 8.7 同义）；整数缩放差≤1、旋转/剪切差>2 的像素≤1%；>8 通道只画前 8 个并提示；4 通道 800×600 首次合成 DPR1 296 ms、DPR2 170 ms（Chrome 软件渲染负载下）；与 13d 同夹具对照已补（`2b68da433`）：整数缩放逐字节相同，其余视图差>2 的像素最多 0.260%（落在瓦片边/样本分界线上，GPU 单精度对 CPU 双精度）；**未做：整页后备 e2e（13j）**；待定：split 线位置按缺口 7 建议、三维相机面板不画瓦片
   - 依据：VIV-906、109（CPU 上做同样的合成）；规格 8.7；`issues-fp11.md`"没做的"第 1 条
   - 规格：第 8.7 节（"未做"的那一句，完成时一并改）
-  - 依赖：VIV-13a、VIV-13b；与 13d 的对照在 13d 合入后补
+  - 依赖：VIV-13a、VIV-13b；与 13d 的对照已补，见备注
   - 产物：`srcts/src/render/canvas2dtiles.ts`（新，估 200 至 300 行）：对每个显示的通道、每块选中的瓦片：窗口加查表算成 `ImageData`（按"瓦片加通道设置"缓存），用 `drawImage` 加仿射、`globalCompositeOperation = "lighter"` 加色；选层与 13b 相同；一次最多合成 `CANVAS2D_MAX_CHANNELS`（8）个通道，超出的只画前 8 个并在面板上写一行提示；相机在动时先画上一次的合成结果，停下 `CANVAS2D_SETTLE_MS` 后重合成；`rgb` 瓦片直接画；样本在 CPU 里，按 `TILE_BUDGET_BYTES` 最久未用淘汰；`canvas2d.ts` 里 `putTile` 等换成真实现（不超过 20 行）；`srcts/test/render-canvas2d-tiles.test.ts`；`contracts.md` 末尾、`issues-fp11.md`、规格 8.7 的"未做"改成"已做"
   - 验收：同一夹具、同一视图与 13a 的 CPU 参考比，整数缩放不旋转时差不超过 1，旋转、剪切时差大于 2 的像素不超过 1%；改窗口、颜色、开关、色带不发请求，只重合成；9 个通道时只画 8 个且有提示；Chrome 加 `--disable-3d-apis` 打开 4 通道夹具（800×600）：首次合成与改设置后重合成的用时记录（规格 10.5 要求第一块瓦片可见不超过 10 秒；一帧不超过 1 秒是推测，实测后定）；与 13d 同夹具对照差大于 2 的像素不超过 1%；软件模拟的 WebGL2（SwiftShader）仍走 WebGL2
+  - 备注（VIV-13h 完成时写，未勾选）：做了 `canvas2dtiles.ts`（面板里的合成缓存与绘制）、`canvas2dtilecompose.ts`（逐像素合成，纯函数）、`canvas2dtilestore.ts`（CPU 样本的存储与淘汰）、`canvas2d.ts` 的委托，导入 `checkTileLayer` 共用。**偏离产物写法的一处**：不是"每块瓦片算成 `ImageData` 再 `drawImage` 加 `lighter`"，而是按面板设备像素逐像素往回取样（规格 8.7 本来写的"按屏幕分辨率逐通道加色"）：`drawImage` 在非整数位置上瓦片边缘抗锯齿会留缝，逐像素与 `tile-reference.ts` 是同一个公式；代价是每次合成的开销与面板像素数乘通道数成正比，与瓦片数无关。证据：node 测试 8 项合成对参考（整数缩放最大差 1，旋转/剪切/非整数缩放差大于 2 的像素不超过 1%，缺块回退最粗层、`null` 块不回退、色带、i16/f32、`rgb` 8/16 位和第四样本、条带、拆分线）、6 项样本存储（预算淘汰、点名、最粗层常驻、第 5 张图、错误信息）；Chrome `--disable-3d-apis` 9 项：整数缩放 1、2、0.5 在 DPR 1 和 2 差不超过 1，旋转/翻转/剪切/1.37 倍差大于 2 的不超过 1%，改窗口/颜色/开关/色带各只合成一次、`uploads` 不变，改不透明度不合成，9 通道只画 8 个、`channelsCapped` 为 {8, 9}、左下角有字，`rgb` 图与点盖在图上，预算内淘汰后重放回来，相机移动时画旧合成、停下后合成新视图，无瓦片时透明、缺字段的层报明确错误；手动破坏生产代码（瓦片行数用列数、拆分左右对调、色带不查、内容键不含层）测试变红。用时（本机 Chrome 158，`--disable-3d-apis`，别的任务同时在跑，只作量级；4 通道、800x600 画布、756x572 的面板被图铺满）：DPR 1 首次合成 296 ms、改设置后重合成中位 68 ms（5 次，43 至 114）；DPR 2 首次 170 ms、重合成中位 187 ms（181 至 196）；比规格 10.5 的 10 秒和猜测的 1 秒都小很多，但这只是本机，没有 GPU 的低配机器上未测。
+  - **没做**：(1) 已补（13d 合入后，2026-12-14）：与 WebGL2 路径（VIV-13d，软件 WebGL2）同夹具同页对照（`render-canvas2d-tiles-vs-webgl2.test.ts`，4 通道 u16，DPR 1 和 2）：整数缩放 1、2、0.5 六个视图两者逐字节相同（最大差 0）；缩放 1.37 在 DPR 1 相同；转 30 度、转 -75 度加翻转、DPR 2 的 1.37 倍、剪切图，差大于 2 的像素占面板 0.027% 至 0.260%（最大是 DPR 2 的 1.37 倍，0.260%），都在 1% 以内，阈值没有放宽；差大于 1 的占 0.075% 至 0.588%。原因：差大于 2 的像素几乎都落在瓦片边或图边 1.5 像素内，或在两个样本像素的分界线上（第 3 通道是每 32 像素一级的棋盘，GPU 用单精度、CPU 用双精度，落在分界线上的点两边取法不同，差可到 255）；其余不在这两类里的，各视图最多 1 个像素（占面板不到 0.003%）；没有别的系统性差异；(2) 整页（`Spatial`）上的后备 e2e：页面还没接 `TileLayer`，归 13j；(3) `split` 的线位置和方向按缺口 7 的建议实现（屏幕竖线，位置取第 0 层的 `(split.x, 高/2)` 经变换），13g 若另定要同步；(4) 8 个通道、4K 面板、DPR 大于 2 的用时未测；(5) 三维相机的面板不画瓦片（同 `rgb` 底图）。
 
-- [ ] **VIV-13i 叠加顺序、不透明度与导出一致**（M）
+- [x] **VIV-13i 叠加顺序、不透明度与导出一致**（M） `354f1c23b` — 叠加次序（背景、image、tiles、轮廓与填充、点、overlay 上层）两后端一致，9 个探针点与参考一致（差≤2）；不透明度 9 种组合整面板最大差 1；两后端整面板差>2 的像素：无点无线 0，有点有线 DPR1 0.800%、DPR2 0.48%（点线抗锯齿）；相邻四面板与单独画相差 0 字节；GL 状态逐绘制核对；导出 PNG 与 snapshot 差≤2（面板导出只有 PNG 一个入口）；新增 `TileStats.waiting` 与 `settleTiles`；**Spatial 页尚未接 TileSource，`downloadPanelPng` 还没传 `settle`（13j/VIV-19 接）**；`npm run all` 满载下 overlays/spatialparity 失败，单独重跑 31 项过；未测：真 GPU、非整数 DPR、三维相机、整页导出
   - 依据：规格 8.4（底图在点下面）、VIV-401 至 406（轮廓夹在图与点之间的接口）、VIV-304（不透明度）、VIV-907（PNG 含瓦片图当前所显示的）、规格 4.8.1（`rgb` 与 `tiled` 可并存）；缺口 1
   - 规格：第 8.4 节；C-04
   - 依赖：VIV-13d、VIV-13h
   - 产物：`renderer.ts`、`canvas2d.ts` 里 `drawPanel` 的次序定稿：面板背景 → `image`（`rgb`）→ `tiles` → `overlay` 的下层（轮廓、填充）→ 点 → `overlay` 的上层；`opacity` 按缺口 1 的结论实现（`opacity` 小于 1 时离屏合成再画回）；GL 状态（blend、scissor、当前纹理、顶点属性）每一趟画完都还原；`tileStats` 里加"视野内是否已到齐"，由页面从调度器的 `idle()` 给，导出 PNG 时等它；`srcts/test/render-tiles-order.test.ts`
   - 验收：点落在亮瓦片上时点色盖住图（点不透明，差不超过 1）；`opacity` 为 0、0.5、1 时读像素与参考一致；轮廓线夹在图与点之间（三层相交的像素）；`image` 与 `tiles` 同在时 `rgb` 在下；相邻两个面板之间不串色（scissor）；`snapshot` 读出的矩形与屏幕画布同一矩形读出的相同（WebGL2 与 Canvas 2D 各一次）；Canvas 2D 与 WebGL2 的次序一致（同夹具，差大于 2 的像素不超过 1%）
+  - 备注（VIV-13i 实现，分支 `rebuild/viv-13i-overlay-order`，未勾选）：次序和不透明度在 13d、13h 合入时已经是产物里写的样子（两个 `drawPanel` 写法一一对应，没有改次序的代码）；这一项补的是证明和缺的两处：（1）`TileStats.waiting`（`render/tilewaiting.ts`，两个后端各一行委托），`TileStats` 拆出 `TileSummary`（缓存自己的数）；（2）`pages/spatial/tilesettle.ts` 的 `settleTiles` 与 `downloadPanelPng` 的可选 `settle` 参数：保存前等瓦片源的 `idle()`、画一帧、说明视野是否到齐。Spatial 页现在还没有接 `TileSource`，所以没有传 `settle`，13j/VIV-14 接上时要传（Linked views、Projection、Expression 的 PNG 没有瓦片图，不用）。测试：`render-tiles-order.test.ts`（26 项）、`render-tiles-export.test.ts`（20 项）、`pages-tile-settle.test.ts`（4 项），数字写在 contracts.md "叠加顺序、不透明度与导出" 一节；手动破坏（`image` 画在瓦片之后、Canvas 2D 的轮廓画在点之后、离屏合成不乘不透明度、瓦片一趟后不还原混合函数、导出时不画画布）各使对应测试变红。"导出" 只有 PNG 一个入口带面板（SVG、PDF 只有统计图表）。**未测**：真 GPU，非整数 DPR，三维相机，Spatial 页接 `TileSource` 之后的整页导出（13j）；Q-016 第 1 条（图范围内不透明度）仍待所有者确认，改判只改参考实现和两个后端的合成那一步。
 
 - [ ] **VIV-13j 联调页、整页读像素与性能测量**（M）
   - 依据：规格 10.5 大显微图各行（缩放平移不低于 30 帧每秒、改通道设置一帧内且不发请求、瓦片纹理一张图不超过 256 MB）；P-C14、P-C15；VIV-25 的输入
@@ -1234,12 +1240,13 @@
   - 产物：`tests/e2e/viv/tile-render.e2e.mjs` 与它的页面夹具 `tests/e2e/viv/lib/tilepage.*`（新目录，VIV-23 以后在此加文件；一页上挂真 `Renderer`、`TileSource`、`store` 和一个按 `tile-service.md` 回答的假瓦片服务，不依赖 Spatial 页）：4 通道 u16 三层、`rgb`、条带、Z 与 T 各有多个平面的夹具；`srcts/package.json` 加 `e2e:viv13` 一行；`docs/rebuild/measure-viv13.md`：Windows 真 GPU（Chrome 参数 `--use-angle=d3d11`）、SwiftShader、`--disable-3d-apis` 三种后端的数字，含缺口 10、11、13 的实测结论
   - 验收：全部场景的读像素比对通过（判据同上）；改通道设置五种（开关、颜色、范围、色带、全清）：请求 0 个、上传 0 次、一帧（`gpu` 探针与 store 的请求记录核对）；20 秒的平移缩放脚本：帧率有记录（真 GPU 上推测不低于 30，实测后定）；纹理字节不超过预算加一块；换数据集后旧请求全部取消、纹理清零；三种后端跑同一脚本都通过（Canvas 2D 只比读像素，不比帧率）；重进程的测量（大图、20 秒脚本）不在自己机器上乱跑，在汇报里列出，集中排时间段
 
-- [ ] **VIV-14 通道控件**（L）
+- [ ] **VIV-14 通道控件**（L） — 组件、derive 层、`imageViews` 状态已合入 `aa6e41607`（`npm run all` 89 文件 1503 项过，规则无违规；自动对比度与 8.8.0 `updateAuto` 在 u16/i16/f32/全0/缺块上逐个相同；读数与 R 6 个瓦片夹具逐像素相同；状态读回后三个视图逐字节相同）；**未接进 Spatial 页和 Linked views（依赖 VIV-19，`session.ts` 已 783 行，接入前要拆）**，故不勾；未测：真 Chrome 与暗色主题观感、64 通道滚动帧用时、与旧 Viewer 并排截图、xenium5k 真数据对照
   - 规格：第 8.3 节；清单 B 组
   - 依赖：VIV-13a（`TileLayer` 与通道设置的类型）、VIV-13d（改设置只改 uniform）、VIV-13e（取已解码的最粗层瓦片算自动对比度、直方图、读数）、W-05、W-06、W-11
   - 参考：旧 Viv/Avivator 的通道控件（`aa7792394`）
   - 产物：通道列表（开关、颜色）、对比度范围滑块（数据范围与满量程两档）、自动对比度（`derive`，非零像素的 0.05% 至 99.95% 分位）、直方图、九种色带、指针处的像素值读数、比例尺（有物理像素时）、"重置"；状态写进 `imageViews`，随保存视图、分享链接走；作者预设（清单 `channels`）是初值
   - 验收：自动对比度与旧版在同一图同一视野的结果一致；读数与 R 端读出的像素值一致；状态可序列化，还原后画面逐像素相同；64 通道的图不卡（控件虚拟滚动或分页）
+  - 备注（实现，分支 `rebuild/viv-14-channel-controls`，未勾选）：**状态** `state/imageviews.ts`：`ViewState.imageViews`（必有字段）、`setChannel`/`setChannels`、`resetChannel`、`resetImageView`，字段缺省即作者预设，`restoreState` 逐字段校验并报字段路径；Linked views 保存视图的 `state.imageViews` 键必须是数据集里 section 的图片。**derive**：`channels.ts`（`resolveChannels` 预设加选择、滑块两端与步长、`dragWindow`）、`contrast.ts`（`channelStats`：最粗层大于 0 的样本的第 0.05 与 99.95 百分位、64 格直方图、数据范围）、`readout.ts`（`valuesAt`、`pointerOnPicture`、`scaleBar`）。**页面部件** `pages/spatial/`：`ChannelPanel`/`ChannelRow`/`ChannelHist`/`ScaleBarView`（只收 props，直方图用 SVG，通道列表虚拟滚动）、`ChannelReader`/`PointerReadout`（`channelstats.ts`：只在渲染器已持有最粗层全部瓦片时向调度器的 `decoded` 取同一份答案，不发请求）、`ChannelControl`（接页面 `state` 信号）。证据：`state-imageviews.test.ts` 7 项（另 `state.test.ts` 的随机序列加入了 imageViews 的写出读回）；`derive-channels.test.ts` 31 项：自动对比度与 8.8.0 `updateAuto`/`percentile`/`histogram` 的逐字移植（`helpers/viv-old-contrast.ts`）在 u16、i16、f32、全 0、缺块、多种瓦片大小（含每 2 个像素抽样的 512 瓦片）上窗口、数据范围、64 格计数逐个相同；指针读数对 R 读出的 6 个瓦片夹具（u8、u16 小端与大端、i16 大端、f32，每瓦片 2 通道）每个像素与 R 的值逐个相同；`pages-channelstats.test.ts` 7 项；`pages-channelpanel.test.tsx` 13 项（happy-dom；64 通道只做 5 至 7 行）；`pages-channels-state.test.ts` 7 项（状态写出读回后，参考实现画出的像素逐字节相同，3 个视图；窗口、颜色、勾选、色带各自改变像素的规则）；手动改坏（百分位 0.0005 改 0.001、读数的行列对调）测试变红；`npm run all` 89 个文件 1503 项过。**与旧版不同的几处**：（1）窗口数字一千以上写整数（旧版 `toPrecision(4)` 把 65535 写成 65540）；（2）旧版的"Auto"把窗口设为"跟随自动值"（`min`、`max` 为空），新版把自动值写进 `window`（清单的 `min`、`max` 永远有值）；（3）没有数据时 Auto 钮停用；（4）自动窗口不计 `NaN`（旧版把 `NaN` 排在末尾，样本里有它时上限可能成为 `NaN`）。**未做（等 VIV-19 接页面）**：Spatial 页和 Linked views 里把 `ChannelControl` 放到图的角上、`TileLayer.channels` 取 `resolveChannels`、调度器 `changed` 时调 `reader.refresh`、指针移动调 `pointerOnPicture` 再 `PointerReadout.moveTo`、比例尺用 `scaleBar(physical_size, cssPerPixel)`（接入点写在 `contracts.md` 末尾"通道控件与图像视图状态"；`pages/spatial/session.ts` 已 783 行，要先拆）；"Split"钮、Z/T 滑块属 VIV-15，`ChannelSetting.side` 暂恒为 `both`。**未测**：真 Chrome 里面板的手感与 64 通道滚动的帧用时；暗色主题下面板的观感；与旧 Viewer 的并排截图；自动对比度在真实 xenium5k 最粗层上与旧版浏览器里的结果（只对移植的旧代码比过）；指针读数在真实页面上的位置换算（`pointerOnPicture` 只有单元测试）。
 
 - [ ] **VIV-15 Z/T、概览、拆分**（L）
   - 规格：第 8.3、8.4 节；清单 C 组
@@ -1799,18 +1806,20 @@
   - 产物：源文件变化的检测和"重新读入"；"重新关联源文件"；"把源文件收进项目"；缓存大小的显示和清理
   - 验收：源文件被改写后数据集标为"源文件已变化"且不自动重读；删掉缓存目录后重新打开，源文件在的数据集自动重新读入
 
-- [ ] **B-20 示例数据与公开演示模式**（M）
+- [x] **B-20 示例数据与公开演示模式**（M） `472507aa6` — 演示每访客一个工作区和私有目录，写出都限在会话目录（`bapp_confine` 对 `..`/绝对路径/符号链接单测，符号链接在 WSL 跑过）；上传 403、任意目录动作拒绝、满员 503；`full` 级校验比默认多花多少未测；待所有者定：演示是否保留访问密钥（规格 6.13 与 builder-trust D9 不一致）、示例预设未做、只能经 `bapp_launch(examples_only = TRUE)` 启动、需要 `zip` 包；合并后 e2e 未重跑
   - 规格：第 6.13 节
   - 依赖：GATE-B、S-21
   - 参考：`inst/builder/app.R:238-284`
   - 产物：示例数据的入口；演示模式下不接受上传、不访问任意目录、限制同时使用的人数、`full` 级校验
   - 验收：演示模式下所有写出都在会话临时目录里（路径检查的测试）
+  - 做法与遗留见 `issues-builder.md`「B-20 / B-21」一节
 
-- [ ] **B-21 构建完成后的动作与报告**（S）
+- [x] **B-21 构建完成后的动作与报告**（S） `472507aa6` — 五个动作加 Build details 与演示 zip 下载；Show folder 在真实文件管理器上未测（e2e 用桩）
   - 依赖：B-08、E-25
   - 参考：`inst/builder/ui/build_status.R:976-1084`
   - 产物：打开 App、打开所在目录、复制路径、查看和复制报告
   - 验收：S-06 列出的每个动作都在
+  - 做法与遗留见 `issues-builder.md`「B-20 / B-21」一节
 
 - [ ] **B-22 流程契约与端到端测试**（L）
   - 规格：第 11 节
@@ -1828,7 +1837,8 @@
 
 ## App（A 组）
 
-- [ ] **A-01 `createShinyApp()`**（M）
+- [x] **A-01 `createShinyApp()`**（M） `bf491ed05` — `output.initial_page` 经 `eng_app_page_id()` 翻成 Viewer 标识（createShinyApp 与 package 步骤共用）；SHL-104 口令：环境变量优先，否则读 `viewer-auth.env`；25 个依赖旧行为的测试 skip（9 个文件，名单在 REL-03 备注）
+  - 备注（A01，未勾选）：`R/eng_app.R`，签名与处置见 `features/shell.md` 14.1；旧实现与已退役选项的代码、测试已删（`R/createShinyApp.R` 只剩旧 Builder 和 `launchCerebro()` 还在用的辅助函数，REL-03/04 删）；干净会话（WSL，只装包）、只读文件夹、多数据集、初始数据集、欢迎语、与 Builder 同一布局均有测试；依赖旧行为的旧测试已加 `skip`（清单在 REL-03 的备注里）；旧 Builder 的"生成 App"按钮在 REL-03 之前不能用；配方 `initial_page` 枚举与 Viewer 页面标识不一致（`eng_app_page_id()` 翻译）、`vapp_login_passphrase` 不读 `viewer-auth.env`（现读，环境变量优先）两个问题已修，见 `verify-hosting.md`；App 里数据集显示名必须唯一与 SHL-301 的冲突见 `open-questions.md` Q-017（待所有者定）
   - 规格：第 6.7 节
   - 依赖：V-02、S-14、E-23
   - 参考：`R/createShinyApp.R:2462-2495,3095-3503`
@@ -1836,10 +1846,12 @@
   - 验收：生成的 App 在干净的 R 会话里能启动；多个数据集、初始数据集、欢迎语生效；与 Builder 生成的 App 结构相同
 
 - [ ] **A-02 托管环境部署核对**（M）
+  - 备注（A01，未勾选）：只做了本机能验证的部分，见 `verify-hosting.md`；shinyapps.io、Posit Connect、Shiny Server 的真实部署一次都没做，清单在该文件末尾；顺带修了平台设 `shiny.port` 时 App 自己的端口盖过平台的问题
   - 依赖：A-01、S-12
   - 验收：在 S-12 里可用的每个环境上实际部署一次并打开
 
 - [ ] **A-03 演示数据**（M）
+  - 备注（A01，未勾选）：六套 `.cnx.tar` 放在 `inst/extdata/examples/cnx/`（约 6.4 MB，经 `.demo_data_url_base` 从 GitHub 取，所有者可换托管地方）；`downloadDemoData()` 下载、校验 MD5、解包到缓存并返回文件夹；旧的 Visium 小鼠脑、Slide-seq v2、MERFISH、Xenium 500 和 `demo_trekker` 没转（源数据要 SeuratData/MerfishData/10x 下载或是厂商数据不能再分发）；`launchCerebro()` 现在仍是旧函数（REL-03/05），"能直接打开"用 `createShinyApp()` 加 Viewer 验证
   - 依赖：X-08
   - 参考：`R/demoData.R`
   - 产物：演示数据改为 CNX（`.cnx.tar`）并重新托管；`downloadDemoData()` 下载并解包
@@ -1963,6 +1975,7 @@
   - 依赖：REL-01、REL-02
   - 产物：`launchCerebro()` 指向新 Viewer，`launchCerebroBuilder()` 指向新 Builder；删除 `inst/viewer/`、`inst/builder/` 和它们的全部测试；删除只为它们存在的 `R/` 文件（`R/viewer_bytecode.R`、`R/builder_bytecode.R`、`R/runtime_shared.R` 里不再需要的部分）
   - 验收：`R CMD check` 通过；仓库里没有旧 Viewer 和旧 Builder 的文件；`inst/` 下没有 R 代码（App 的 `app.R` 模板除外）
+  - 备注（A01）：删这些被 skip 的测试（A-01 换了 `createShinyApp()` 后它们依赖旧行为，已加 `skip("retired with the old Viewer/Builder in REL-03")`，文件保留）：`test-app-inst.R`（1 个）、`test-builder-app-bundle.R`（3 个）、`test-builder-build.R`（2 个）、`test-builder-coordinator.R`（8 个）、`test-coordinated-views.R`（1 个）、`test-package-check-contract.R`（1 个）、`test-smoke-production.R`（2 个）、`test-spatial.R`（5 个）、`test-viewer-color-config.R`（2 个）；同一批文件里别的测试和这些文件在 A-01 之前就失败的测试（`test-viewer-pack.R`、`test-export-data-integrity.R`、`test-h5-sidecar-checksum.R` 等，见 A01 的基线对照）没动；`helper-spatial-helpers.R` 里的 `.spatialImageBundleTarget` 调用随它们一起删
 
 - [ ] **REL-04 删除旧格式代码**（L）
   - 规格：第 6.1 节

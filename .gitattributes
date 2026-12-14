@@ -16,3 +16,6 @@ srcts/src/protocol/recipe.gen.ts text eol=lf
 srcts/assets/j2k/** -text
 srcts/test/fixtures/j2k/** -text
 srcts/test/fixtures/tiles/*.bin -text
+
+# The demo data sets are tar files: never rewrite them.
+inst/extdata/examples/cnx/*.tar binary

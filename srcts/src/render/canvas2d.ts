@@ -8,6 +8,9 @@ import { drawOverlay, drawPicture } from "./canvas2dlayers";
 import type { Picture } from "./canvas2dlayers";
 import { check, drawPoints } from "./canvas2dpoints";
 import type { Ctx, PointSpace } from "./canvas2dpoints";
+import { TilePainter } from "./canvas2dtiles";
+import { TileStore } from "./canvas2dtilestore";
+import { tilesWaiting } from "./tilewaiting";
 import { newStats } from "./gl";
 import { parseColor, RenderError } from "./palette";
 import type { PanelSpec, Renderer, RendererOptions } from "./renderer";
@@ -29,7 +32,10 @@ export interface Canvas2dOptions extends RendererOptions {
 /** How many of the points a panel was to draw were drawn at its last frame, for each panel that had to leave some out. */
 export type Capped = Record<string, { drawn: number; of: number }>;
 
-export type Canvas2dRenderer = Renderer & { readonly stats: Renderer["stats"] & { capped: Capped } };
+/** The same for the channels of a tiled picture: the panels that showed more than `CANVAS2D_MAX_CHANNELS` and drew that many. */
+export type ChannelsCapped = Record<string, { drawn: number; of: number }>;
+
+export type Canvas2dRenderer = Renderer & { readonly stats: Renderer["stats"] & { capped: Capped; channelsCapped: ChannelsCapped; tileComposes: number } };
 
 const sameCamera = (a: Camera, b: Camera): boolean => {
   if (a.kind === "2d" && b.kind === "2d") {
@@ -52,11 +58,18 @@ export function createCanvas2dRenderer(canvas: HTMLCanvasElement | OffscreenCanv
   const settleMs = options.settleMs ?? CANVAS2D_SETTLE_MS;
 
   const capped: Capped = {};
-  const stats = Object.assign(newStats(), { frames: 0, panelDraws: 0, capped });
+  const channelsCapped: ChannelsCapped = {};
+  const stats = Object.assign(newStats(), { frames: 0, panelDraws: 0, capped, channelsCapped, tileComposes: 0 });
   const device = { name: "Canvas 2D", software: true, backend: "canvas2d" as const };
   const spaces = new Map<string, PointSpace>();
   const panels = new Map<string, PanelSpec>();
   const pictures = new Map<string, Picture>();
+  // the samples of tiled pictures are composed here on the CPU (VIV-13h)
+  const tileStore = new TileStore({
+    ...(options.tileBudgetBytes === undefined ? {} : { budgetBytes: options.tileBudgetBytes }),
+    layerOf: (image) => [...panels.values()].find((p) => p.tiles?.id === image)?.tiles,
+  });
+  const painter = new TilePainter(tileStore);
   const dirty = new Set<string>();
   // when the camera of a panel last moved, and the timer that draws it again with the points of a still camera
   const moved = new Map<string, number>();
@@ -91,20 +104,27 @@ export function createCanvas2dRenderer(canvas: HTMLCanvasElement | OffscreenCanv
         g.fillRect(x, y, w, h);
       }
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const moving = performance.now() - (moved.get(id) ?? -Infinity) < settleMs;
       const picture = spec.image === undefined ? undefined : pictures.get(spec.image.id);
       if (spec.image !== undefined && picture !== undefined) drawPicture(g, spec, space.bounds, space.yDown, spec.image, picture, dpr);
+      const tiles = painter.paint(g, id, spec, space, dpr, moving);
+      stats.tileComposes = painter.composes;
+      if (tiles.channels === null) delete channelsCapped[id];
+      else {
+        channelsCapped[id] = tiles.channels;
+        notice(spec.rect, `Showing ${tiles.channels.drawn} of ${tiles.channels.of} channels (no WebGL2)`, "left");
+      }
       drawOverlay(g, spec, space.bounds, space.yDown, true, dpr);
-      const moving = performance.now() - (moved.get(id) ?? -Infinity) < settleMs;
       const result = drawPoints(g, spec, space, dpr, moving ? movingPoints : maxPoints);
       drawOverlay(g, spec, space.bounds, space.yDown, false, dpr);
       if (result.drawn < result.of) {
         capped[id] = result;
-        notice(spec.rect, result.drawn, result.of);
+        notice(spec.rect, `Showing ${result.drawn.toLocaleString("en-US")} of ${result.of.toLocaleString("en-US")} cells (no WebGL2)`, "right");
       } else {
         delete capped[id];
       }
-      // a panel that left points out only because its camera is moving is drawn again, with more, once it stops
-      if (moving && result.of > movingPoints) {
+      // a panel that left points out, or kept an old composition of its tiles, only because its camera is moving is drawn again once it stops
+      if (moving && (result.of > movingPoints || tiles.stale)) {
         const old = settling.get(id);
         if (old !== undefined) clearTimeout(old);
         settling.set(
@@ -122,14 +142,13 @@ export function createCanvas2dRenderer(canvas: HTMLCanvasElement | OffscreenCanv
     stats.panelDraws += 1;
   }
 
-  /** Says in the panel that points were left out, so that a picture of it says so too. */
-  function notice(rect: Rect, drawn: number, of: number): void {
-    const text = `Showing ${drawn.toLocaleString("en-US")} of ${of.toLocaleString("en-US")} cells (no WebGL2)`;
+  /** Says in the panel that something was left out (points at the right, channels at the left), so that a picture of it says so too. */
+  function notice(rect: Rect, text: string, side: "left" | "right"): void {
     g.font = "11px sans-serif";
-    g.textAlign = "right";
+    g.textAlign = side;
     g.textBaseline = "bottom";
     if (g.measureText(text).width + 12 > rect.width) return;
-    const right = rect.x + rect.width - 6;
+    const right = side === "right" ? rect.x + rect.width - 6 : rect.x + 6;
     const bottom = rect.y + rect.height - 6;
     // a light edge keeps the words readable over points without a box that would hide them
     g.lineJoin = "round";
@@ -180,7 +199,14 @@ export function createCanvas2dRenderer(canvas: HTMLCanvasElement | OffscreenCanv
     if (dirty.size > 0) schedule();
   }
 
+  function invalidateTiles(image: string): void {
+    for (const [id, p] of panels) if (p.tiles?.id === image) dirty.add(id);
+    if (dirty.size > 0) schedule();
+  }
+
   function forget(id: string): void {
+    painter.forget(id);
+    delete channelsCapped[id];
     const timer = settling.get(id);
     if (timer !== undefined) clearTimeout(timer);
     settling.delete(id);
@@ -246,18 +272,19 @@ export function createCanvas2dRenderer(canvas: HTMLCanvasElement | OffscreenCanv
     hasImage(id) {
       return pictures.has(id);
     },
-    // CPU composition of tiles is VIV-13h's
-    putTile() {
-      throw new RenderError("tiled pictures are not drawn by the Canvas 2D renderer yet (VIV-13h)");
+    // tiled pictures: the samples are kept here and composed on the CPU (VIV-13h, `canvas2dtiles.ts`)
+    putTile(image, key, tile) {
+      tileStore.put(image, key, tile);
+      invalidateTiles(image);
     },
-    hasTile() {
-      return false;
+    hasTile: (image, key) => tileStore.has(image, key),
+    dropTiles(image) {
+      tileStore.drop(image);
+      invalidateTiles(image);
     },
-    dropTiles() {},
-    tileStats() {
-      return { images: 0, tiles: 0, bytes: 0, uploads: 0, evictions: 0, drawn: 0 };
-    },
+    tileStats: () => ({ ...tileStore.summary(), waiting: tilesWaiting(panels.values(), (id) => spaces.get(id), dpr, (image, key) => tileStore.has(image, key)) }),
     setPanel(id, spec) {
+      if (spec.tiles !== undefined) tileStore.declare(spec.tiles);
       const old = panels.get(id);
       panels.set(id, spec);
       if (old !== undefined && !sameRect(old.rect, spec.rect)) wipe(old.rect);
@@ -300,6 +327,8 @@ export function createCanvas2dRenderer(canvas: HTMLCanvasElement | OffscreenCanv
       spaces.clear();
       panels.clear();
       pictures.clear();
+      painter.clear();
+      tileStore.dispose();
       dirty.clear();
     },
   };

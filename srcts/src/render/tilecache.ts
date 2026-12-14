@@ -11,7 +11,7 @@ import { makeTexture, newStats } from "./gl";
 import { RenderError } from "./palette";
 import { checkTileLayer } from "./tilelayer";
 import { TILE_BUDGET_BYTES, TILE_IMAGE_LIMIT } from "./tiletypes";
-import type { DecodedTile, TileDtype, TileKey, TileLayer, TileStats } from "./tiletypes";
+import type { DecodedTile, TileDtype, TileKey, TileLayer, TileSummary } from "./tiletypes";
 
 /** How a shader reads the texture: `usampler2D`, `isampler2D`, or `sampler2D` (an 8-bit colour picture, as 0 to 1). */
 export type TileSampler = "uint" | "int" | "float";
@@ -232,7 +232,7 @@ export class TileCache {
     for (const name of [...picture.keys]) this.remove(this.entries.get(name) as Entry);
   }
 
-  summary(): TileStats {
+  summary(): TileSummary {
     return {
       images: this.pictures.size,
       tiles: this.entries.size,

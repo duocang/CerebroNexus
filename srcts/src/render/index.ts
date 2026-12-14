@@ -1,6 +1,6 @@
 export { createRenderer, FLAG_HIDDEN, FLAG_SELECTED } from "./renderer";
 export { CANVAS2D_MAX_POINTS, CANVAS2D_MOVING_POINTS, CANVAS2D_SETTLE_MS, createCanvas2dRenderer } from "./canvas2d";
-export type { Canvas2dOptions, Canvas2dRenderer, Capped } from "./canvas2d";
+export type { Canvas2dOptions, Canvas2dRenderer, Capped, ChannelsCapped } from "./canvas2d";
 export { gpuReport } from "./gpureport";
 export type { GpuReport } from "./gpureport";
 export type { Coloring, ImageLayer, OverlayLayer, PanelSpec, Renderer, RendererOptions, SpaceInput } from "./renderer";
@@ -10,10 +10,12 @@ export { fitCamera, fitScale, FIT_MARGIN, toPanelPixel, viewMatrix, viewMatrix3 
 export type { Bounds, Rect, View } from "./view";
 export { TileCache, tileName } from "./tilecache";
 export type { TileCacheOptions, TileSampler, TileTexture } from "./tilecache";
+export { TileDrawer } from "./tiledraw";
+export type { DeviceRect } from "./tiledraw";
 export { checkTileLayer, TILE_DTYPES } from "./tilelayer";
 export { colormapBytes, colormapColor, COLORMAP_NAMES, fadeBytes } from "./colormaps";
 export { CANVAS2D_MAX_CHANNELS, MAX_INFLIGHT, MAX_TILES_PER_DRAW, TILE_BUDGET_BYTES, TILE_IMAGE_LIMIT } from "./tiletypes";
-export type { ColormapName, DecodedTile, TileChannel, TileDtype, TileKey, TileLayer, TileLevel, TileRef, TileSamples, TileStats } from "./tiletypes";
+export type { ColormapName, DecodedTile, TileChannel, TileDtype, TileKey, TileLayer, TileLevel, TileRef, TileSamples, TileStats, TileSummary } from "./tiletypes";
 export { composeImage, cropImage, legendRows, pngOf } from "./export";
 export type { ExportKey, ExportLabel, ExportLegend, ExportSpec, ExportStyle, MakeCanvas } from "./export";
 export { SOFTWARE_RENDERER } from "./gl";

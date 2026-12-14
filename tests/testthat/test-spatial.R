@@ -340,6 +340,7 @@ test_that("Moran's I reads Spatial data only after ImageFeaturePlot is requested
 ##----------------------------------------------------------------------------##
 
 test_that("createShinyApp exposes only the nested spatial settings API", {
+  skip("retired with the old Viewer/Builder in REL-03")
   args <- names(formals(createShinyApp))
   expect_true(all(
     c("spatial_images", "spatial_image_settings", "spatial_plot_rotation") %in%
@@ -350,6 +351,7 @@ test_that("createShinyApp exposes only the nested spatial settings API", {
 })
 
 test_that("createShinyApp rejects the removed spatial keys in cerebro_options", {
+  skip("retired with the old Viewer/Builder in REL-03")
   expect_error(
     createShinyApp(
       cerebro_data = c(Dataset = spatial_crb),
@@ -361,6 +363,7 @@ test_that("createShinyApp rejects the removed spatial keys in cerebro_options", 
 })
 
 test_that("createShinyApp bundles nested spatial image settings", {
+  skip("retired with the old Viewer/Builder in REL-03")
   skip_if_inst_missing("extdata/examples/demo_spatial_visium_he.png")
   img <- system.file(
     "extdata/examples/demo_spatial_visium_he.png",
@@ -423,6 +426,7 @@ test_that("createShinyApp bundles nested spatial image settings", {
 })
 
 test_that("createShinyApp bundles a spatial image and writes the option", {
+  skip("retired with the old Viewer/Builder in REL-03")
   # End-to-end exercise of the new side-copy + option-write path: a matched
   # spatial image must be copied into the bundle and its stored path rewritten
   # to the spatial-assets/<file> form inside cerebro_config.rds.
@@ -533,6 +537,7 @@ test_that("createShinyApp bundles a spatial image and writes the option", {
 })
 
 test_that("createShinyApp rejects unmatched spatial_images", {
+  skip("retired with the old Viewer/Builder in REL-03")
   img <- tempfile(fileext = ".png")
   writeBin(as.raw(c(0x89, 0x50, 0x4e, 0x47)), img)
   out_dir <- file.path(

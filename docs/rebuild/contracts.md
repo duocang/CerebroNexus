@@ -473,11 +473,11 @@
 - **点的上限**（后备独有，规格 8.7）：每个面板最多画 100,000 个点；相机在 200 毫秒内动过时最多 20,000 个；超过时在要画的点（扣掉隐藏、显示比例之外、没有颜色的）里取固定随机序号最小的那些，顺序不变，面板右下角写 "Showing N of M cells (no WebGL2)"。相机停下 200 毫秒后重画一次，补回 100,000 个（`drawCount` 因此多一次）。线、多边形、底图不限。
 - **W-07/W-08 在后备上的对应**：分类色、隐藏的 level、数值色带（缺失值为灰 `#b3b3b3`）、三基因按各自最大值归一、隐藏标志、绘制顺序（后画的在上）、不选中的点按 0.2 淡化、显示比例（按固定随机序号，与 WebGL2 取同一批点）、y 向下的 section、`mix` 的两处位置插值、每点自己的大小、三维相机（点落在 `project3` 算的位置，近的略大）、底图（仿射含旋转、不透明度）、折线、多边形、叠加的点、点的外环（边框、`rim`）、`snapshot`（返回按 alpha 预乘的字节，设备像素）、面板挪动或删除后原处清空、显示 `dpr`：都有读像素的测试（`srcts/test/render-canvas2d.test.ts`，在 `--disable-3d-apis` 的 Chrome 里），并与 WebGL2 画同样的场景对比：整块面板有 5% 以内的像素相差超过 64（点的边缘不是同一批像素；本机实测 0 到 2.7%，13 个场景），孤立的点在 2D（平移、缩放、旋转、翻转）和 3D 相机下的墨迹中心相差不到 0.3 像素、墨迹量相差不到 10%。
 - **页面级**（`tests/e2e/canvas2d/canvas2d.e2e.mjs`，`npm run e2e:canvas2d`，Chrome 参数 `--disable-3d-apis`，另开带 WebGL2 的 Chrome 做对照）：Projection、Gene expression（无基因、一个基因、三基因 RGB）、Spatial（单 section 加 `rgb` 底图、加细胞轮廓）、Linked views 的画布与 WebGL2 页相比，相差超过 64 的像素不到 0.05 至 0.12；`gpu` 为上面的形状；状态、点数、可见点数、`color` 与 WebGL2 页相同；后备页上悬停出卡片并可钉住选中、套索选出框里的细胞并与 `nSelected` 一致、PNG 与画布同大且逐像素等于画布叠在页面背景上（图例框处除外）。
-- **没有的**：`tiled` 图片的 CPU 合成（等 VIV-13）；点数上限在页面级没有 e2e（tiny 样例只有几百个细胞），只有读像素测试用 `maxPoints` 选项覆盖；其余未测项见 `issues-fp11.md`。
+- **没有的**：点数上限在页面级没有 e2e（tiny 样例只有几百个细胞），只有读像素测试用 `maxPoints` 选项覆盖；其余未测项见 `issues-fp11.md`。
 
 ## 瓦片层（VIV-13，`srcts/src/render/tiletypes.ts`）
 
-大显微图（清单里 `kind: "tiled"` 的图片）交给渲染器的方式。`render` 只收"解码后的样本"：页面把清单和视图状态翻译成 `TileLayer`（`PanelSpec.tiles`），把 `store` 解出的瓦片用 `putTile` 放进来；选哪些瓦片、何时取、取消，是 `derive`（VIV-13b）和 `pages/spatial`（VIV-13e）的事，渲染器不取数、不留 CPU 样本。两个后端（WebGL2：VIV-13c、13d；Canvas 2D：VIV-13h）实现同一份约定；WebGL2 的纹理缓存见本节末的"WebGL2 的瓦片缓存"（VIV-13c），Canvas 2D 里仍是桩（`putTile` 抛 `RenderError`，13h 实现）。
+大显微图（清单里 `kind: "tiled"` 的图片）交给渲染器的方式。`render` 只收"解码后的样本"：页面把清单和视图状态翻译成 `TileLayer`（`PanelSpec.tiles`），把 `store` 解出的瓦片用 `putTile` 放进来；选哪些瓦片、何时取、取消，是 `derive`（VIV-13b）和 `pages/spatial`（VIV-13e）的事，渲染器不取数、不留 CPU 样本。两个后端（WebGL2：VIV-13c、13d；Canvas 2D：VIV-13h）实现同一份约定；WebGL2 的纹理缓存见本节末的"WebGL2 的瓦片缓存"（VIV-13c），Canvas 2D 的做法见本节末的"Canvas 2D 的瓦片合成"（VIV-13h）。
 
 **接口**（`Renderer`，`render/index.ts` 导出）：
 
@@ -501,7 +501,7 @@
 2. 取样是最近邻：该层的像素是 `floor(u levelWidth / width)`、`floor(v levelHeight / height)`；该通道在 `levels` 里（最细的优先）第一个已有这块瓦片的层给出样本。`putTile(…, null)` 的位置不再往粗层找。
 3. 样本过窗口：`v = (sample - min) / (max - min)`，钳到 0 至 1，再 `k = floor(v 255 + 0.5)`（0 至 255）。
 4. 颜色：有 `colormap`，查 256 级表（`colormaps.ts`，`k` 级是 `colormapColor(name, k / 255)` 取整），低于窗口下端的样本也取表的第 0 项；没有 `colormap`，是 `color` 乘 `k / 255`（黑到 `color`），样本不高于 `min` 的什么也不加。
-5. 各通道相加，红、绿、蓝各自钳在 255；图范围内（有任一可见通道的瓦片）每个像素不透明（黑底），没有瓦片的地方透明。有 `split` 时 `side` 为 `left` 的通道只画在线的左边、`right` 的只画右边（线的位置与方向由 VIV-13g 定）。
+5. 各通道相加，红、绿、蓝各自钳在 255；图范围内（有任一可见通道的瓦片）每个像素不透明（黑底），没有瓦片的地方透明。有 `split` 时 `side` 为 `left` 的通道只画在线的左边（设备像素中心小于线）、`right` 的只画右边（中心在线上算右边）；线的位置与方向见下面"拆分线"一节。
 6. `opacity` 乘合成结果，再与面板背景按 alpha 合成（Q-016 第 1 条，待确认）。
 7. `rgb` 图：只有通道 0，没有窗口和色带，红、绿、蓝直接取前三个样本（16 位的取 `round(v 255 / 65535)`），第四个样本忽略，一律不透明。
 
@@ -517,4 +517,53 @@
 - **探针**：`gpu()` 在渲染器收到过瓦片数据（`tileUploads` > 0）之后多出 `tileTextures`、`tileBytes`、`tileUploads`、`tileEvictions`（`Renderer.stats` 里一直有这四个字段，初值 0）；没放过瓦片时 `gpu()` 仍是 `{webgl2, software, backend, capped}`。
 - **上下文丢失**：`putTile` 在上下文丢失后抛 `RenderError`（"the WebGL2 context is lost…"），`dispose` 不抛；丢失后页面要换渲染器并重新放瓦片。
 
+**WebGL2 的多通道加色绘制**（VIV-13d，`srcts/src/render/tiledraw.ts`、`tileshaders.ts`；`renderer.ts` 的 `drawPanel` 在 `pictures.draw`（底图，`imagelayer.ts`）之后调 `TileDrawer.draw`，点和叠加层仍在其后）：
+
+- **选瓦片**：渲染器自己用 `derive` 的 `visibleTiles`（`maxTiles` 为 `MAX_TILES_PER_DRAW`）选这一帧要画的层和瓦片，页面不用告诉它；选中层的瓦片加最粗层的全部瓦片。即使最粗层也超过 256 块（`truncated`）时 `flush` 抛 `RenderError`（写明图的 id）。三维相机的面板不画瓦片。
+- **每个可见通道一趟**：一块瓦片是一个四边形（顶点着色器按"层像素 -> 第 0 层像素 -> `matrix` -> 相机"变换，含剪切；四边形只盖该层的宽高以内、已存行数以内的部分，所以边缘瓦片的补位值和条带层最后一块不存在的行不会画出来）。片元着色器由像素反推出该瓦片自己的 texel（`texelFetch` 最近邻，`usampler2D`、`isampler2D`、`sampler2D` 按 `TileTexture.sampler` 选），只在落在瓦片内时才画，所以相邻瓦片不会重复叠加；样本过窗口 `(v-min)/(max-min)` 钳到 0 至 1，量化成 0 至 255，查 256 级表（通道色：`fadeBytes`；色带：`colormapBytes`，表按"色带名或颜色"缓存，最多 48 张），输出不透明。通道之间 `blendFunc(ONE, ONE)` 相加，红绿蓝各自钳在 255，alpha 钳在 1。32 位整数样本在着色器里转成 float，超过 2^24 的值有舍入（窗口宽时至多差一级）。
+- **先粗后细的效果用深度做**：同一通道里，选中层的瓦片先画并写深度，最粗层的瓦片后画、在已被细层画过的地方深度测试失败，所以细层盖住粗层而不是与之相加；细层某块还没到（`hasTile` 为假）的地方显示最粗层。文件里没有的块（`putTile(…, null)`）只写深度不写颜色，这一处什么也不画，也不退到粗层。每个通道开始前清深度。
+- **改设置不取数不传瓦片**：`visible`、`color`、`min`、`max`、`colormap` 只改 uniform 或查表（颜色或色带第一次出现时传一张 256x1 的小表，计入 `stats.textureUploads`，不计 `tileUploads`），重画一帧；`tileUploads` 不变。
+- **不透明度与底色**（Q-016 第 1 条，待确认）：面板背景透明、不透明度为 1、没有 `image` 时，通道直接加进清空的面板；否则（有底色、有底图、`opacity` 小于 1）先加进一张面板大小的离屏纹理（带深度缓冲，随面板大小重建），再按 `opacity` 以预乘 alpha 盖到面板上。结果与参考实现一致：图范围内每个像素不透明，没有瓦片的地方不动。
+- **每帧点名**：每次画之前 `TileCache.pin(面板 id, 图, 键…)` 点名这一帧要画的所有（可见通道 x 选中层加最粗层）瓦片。
+- **计数**：`stats.tilesDrawn`（累计，一块瓦片的一个通道算一次）、`tileStats().drawn`（该面板最近一次画的次数）。
+- **`rgb` 图**（VIV-13f，`render/tilergb.ts`）：`TileDrawer.draw` 在 `layer.rgb` 时只取 `channels[0]`（`visible`、`min`、`max`、`color`、`colormap`、`side` 一律不读，改它们既不报错也不改画面），只画一趟，不查窗口和色带表；片元着色器按 `TileTexture.sampler` 选：`float`（RGB8、RGBA8，直接取 0 至 1 的前三个样本）或 `uint`（RGB16UI、RGBA16UI，`round(v 255 / 65535)` 再除以 255）；第四个样本不读，输出 alpha 为 1（缺口 8 按建议）。四边形、深度（先细后粗，文件里没有的块只写深度）、边缘和条带层按存储行数裁剪、不透明度和底色的离屏路径都与单通道图是同一套。`rgb` 图只有一个通道、不读 `side`，所以 `split` 对它没有作用（拆分线只切单通道的图，见"拆分线与 Z/T 平面"一节）。
+- **未处理**：上下文丢失后的重画由页面重放瓦片（同上）；真 GPU 上的用时和软件 WebGL2 对 `R32F`、整数纹理 `texelFetch` 的差异未测。
+
 **没有处理的**：上下文丢失（记在 `issues-fp11.md`）：瓦片丢失后由页面重新放进来，渲染器只保证不崩并报明确的错误（VIV-13c，见上）。
+
+**拆分线与 Z/T 平面**（VIV-13g，`srcts/src/render/tilesplit.ts`；`tileshaders.ts`、`tiledraw.ts` 各加几行）：
+
+- **线的位置**：`TileLayer.split.x` 是第 0 层的 x（像素）；线在屏幕上是竖线，x 取第 0 层的点 `(split.x, height / 2)` 经 `matrix` 和面板的变换后的设备像素 x（`splitEdge`），所以相机平移、缩放、旋转、翻转时线始终过图上同一个点，不随屏幕固定（缺口 7 的建议）。Canvas 2D 路径用同一个点（`canvas2dtiles.ts`：`compose(from, matrix)` 的 `a split.x + c height/2 + e`），两边的数相同（`render-tiles-split.test.ts` 在 DPR 1、1.5、2 与旋转、剪切、翻转下核对到 0.01 像素）。
+- **着色器**：片元着色器多两个 uniform，`uSplitX`（线在当前帧缓冲里的设备像素 x，与 `gl_FragCoord.x` 同一个坐标）和 `uSide`（这一趟的通道：-1 左、1 右、0 两边）。`uSide` 为 -1 且 `gl_FragCoord.x >= uSplitX`、或为 1 且 `gl_FragCoord.x < uSplitX` 的片元 `discard`。直接画进画布时 `gl_FragCoord` 是画布设备像素，所以 `uSplitX` 是线相对面板左边的距离加面板的设备 x；经离屏纹理合成时 `gl_FragCoord` 是纹理自己的坐标（从 0 起），`uSplitX` 不加面板的 x。没有 `split` 时 `uSide` 一律 0，`side` 被忽略。写深度的程序（文件里没有的块）不切：同一通道的粗细层在被切掉的一侧都不画。
+- **改位置的代价**：改 `split.x` 只改 uniform，不取数、不上传（`tileUploads`、`textureUploads` 不变），一次 `flush` 一帧。
+- **Z/T 平面**：平面在瓦片键里（`keyOf`），换平面只换这一帧要画的键，着色器不变；别的平面的纹理留在设备上，由预算按最久未用淘汰，回到看过的平面不取数、不上传；没到的平面什么也不画（不借别的平面的瓦片）。`TileSource.update` 的 `plane` 一变，旧平面未发出的请求不发、已发出的取消，新平面的缺块才取；单平面的图地址里没有 z、t。
+- **整图缩略（概览的技术基础）**：同一张图可以在第二个小面板里画（同一个 `TileLayer.id`）；整图适配进 160 x 120 时 `visibleTiles` 选最粗层，所以只画最粗层的瓦片，不另取、不另传（主面板点名的最粗层纹理就是它的），`TileSource.update` 多一个面板时已持有的瓦片不再请求。界面是 VIV-15。
+
+**Canvas 2D 的瓦片合成**（VIV-13h，`srcts/src/render/canvas2dtiles.ts`、`canvas2dtilecompose.ts`、`canvas2dtilestore.ts`；`canvas2d.ts` 只委托）：
+
+- **接口同上**：`putTile`、`hasTile`、`dropTiles`、`tileStats` 与 WebGL2 路径同义，检查同样的字段（`checkTileLayer` 共用），错误信息同形。不同的只有一点：样本要在 CPU 里读，所以渲染器按引用留着收到的 `DecodedTile`（不复制），字节数按 `data.byteLength` 记，`TILE_BUDGET_BYTES` 内最久未画的先出；面板点名的瓦片、刚放进来的瓦片不出，最粗层在合计不超过预算一半时常驻（规则同纹理缓存）。
+- **画法**：面板的每个设备像素取中心，经面板变换和 `matrix` 的逆回到第 0 层的位置，每个显示的通道各取最近邻样本（先在 `visibleTiles` 选的那一层找，没有再找最粗层；`putTile(…, null)` 的位置不再往粗层找），过窗口、查 256 级表，相加并各通道钳在 255；图范围内有任一通道的瓦片就不透明，没有就透明；`opacity` 作用于合成结果再按 alpha 盖在面板背景和 `image` 上；次序：背景、`image`、瓦片、`overlay` 下层、点、`overlay` 上层。只画二维相机（三维相机的面板不画瓦片，与 `image` 相同）。逐像素而不是逐瓦片 `drawImage`：瓦片边缘在非整数位置上抗锯齿会留缝，逐像素的结果与 `tile-reference.ts` 同一个公式。
+- **有 `split` 时**：竖线在屏幕上的 x 取第 0 层的点 `(split.x, height / 2)` 经 `matrix` 和面板变换后的 x，`left` 的通道只画在线左边（像素中心小于它），`right` 的只画右边；与 WebGL2 路径同一个约定，见"拆分线"一节（VIV-13g 已核对两边的数是同一个）。
+- **通道上限**：显示的通道多于 `CANVAS2D_MAX_CHANNELS`（8）时只画前 8 个，面板左下角写 "Showing 8 of N channels (no WebGL2)"（也在 PNG 里），`stats.channelsCapped[面板]` 为 `{drawn, of}`；`rgb` 图只有 1 个通道。
+- **合成的缓存与相机移动**：每个面板记着上一次的合成（设备像素大小的画布）、合成时的视图和内容（层的字段去掉 `opacity`，加该图瓦片的变动次数）。同内容同视图的帧直接画它（只改 `opacity` 在此列），`stats.tileComposes` 不增；相机在 `CANVAS2D_SETTLE_MS` 内动过时，把它按新旧视图的差移位缩放地画出来（不合成），面板停下后重画一次并重合成；面板大小变了、没有旧的合成时仍当场合成。
+- **探针**：`Renderer.stats`（后备）多 `channelsCapped` 和 `tileComposes`；`gpu()` 的形状不变。
+- **读像素的判据与测试**：`srcts/test/render-canvas2d-tiles.test.ts`（node，合成函数与 `tile-reference.ts` 逐像素比，8 项，另 6 项是样本存储）和 `render-canvas2d-tiles-browser.test.ts`（Chrome 加 `--disable-3d-apis`，渲染器的 `snapshot` 与参考比，DPR 1 和 2，9 项）。与 WebGL2 路径（13d，软件 WebGL2）同页同夹具的对照在 `render-canvas2d-tiles-vs-webgl2.test.ts`（4 项）：整数缩放两者逐字节相同，旋转、翻转、剪切、非整数缩放差大于 2 的像素占 0.027% 至 0.260%，不超过 1%。
+
+**叠加顺序、不透明度与导出**（VIV-13i，两个后端同一份约定；`render-tiles-order.test.ts`、`render-tiles-export.test.ts`）：
+
+- **次序**（一个面板，由下到上）：面板背景 -> `image`（`rgb` 底图）-> `tiles` -> `overlay` 的下层（多边形的填充与边线、`lines.below` 为真的线）-> 点 -> `overlay` 的上层（`lines.below` 不为真的线、`overlay.points`）。WebGL2 在 `renderer.ts` 的 `drawPanel`，Canvas 2D 在 `canvas2d.ts` 的 `drawPanel`，写法一一对应。点不透明时盖住下面所有层，到字节；`image` 与 `tiles` 同在时 `tiles` 在上，只在有瓦片的范围内盖住 `image`（`opacity` 小于 1 时两层相混）。
+- **不透明度**：`ImageLayer.opacity` 与 `TileLayer.opacity` 都按"该层颜色乘不透明度，再以预乘 alpha 盖在下面"（Q-016 第 1 条，待确认）；0 时该层什么也不画，1 时不透明（`tiles` 在图范围内）。点的不透明度是 `PanelSpec.opacity`，与这两个无关。
+- **GL 状态**：每一趟（`image`、每个通道的瓦片、离屏合成、轮廓、点）画完，混合函数 `(ONE, ONE_MINUS_SRC_ALPHA)`、深度测试关、颜色与深度写入开、帧缓冲为画布、视口和裁剪盒为本面板的矩形；相邻面板因此不串色，一个面板与它单独画时逐字节相同，画布上面板以外的地方不被改。
+- **`tileStats().waiting`**（两个后端同值）：每个面板当前视野所需的那一层的瓦片，乘可见通道（`rgb` 图一个），`putTile` 还没给过的块数（给过 `null` 的算给过，更粗层的块不算，同一张图在几个面板里同一块只算一次，三维相机或没有 `tiles` 的面板不算）。0 表示此刻保存的图已含屏幕上这个视野会有的全部瓦片。页面保存图之前用 `pages/spatial/tilesettle.ts` 的 `settleTiles({ idle, waiting, flush })`：等瓦片源的 `idle()`（交付在 `idle` 解决之前，所以那时 `putTile` 都已做完），最多 `SETTLE_LIMIT_MS`（20 秒），画一帧，返回 `{ complete, waiting, timedOut }`；失败的请求让 `complete` 为假。`downloadPanelPng` 多一个可选的 `settle` 参数，先等它再 `flush`。
+- **导出**：Spatial 页的 PNG 是 `flush` 后把画布上该面板的矩形裁下（`cropImage`），铺在页面的底色上写字（`composeImage`），再 `pngOf`；所见即所得，所以图和屏幕一致由渲染器保证。只有这一个面板导出入口会带瓦片图（SVG、PDF 导出只有统计图表，不含面板）。
+- **证据**（真 Chrome，软件 WebGL2，`snapshot` 读像素；期望值由各层的参数与 `renderReference` 算出，不读渲染器）：9 个探针（背景、瓦片、`image`、两者重叠、多边形、线、点、点与线重叠、点心）在不透明度 1、背景透明；背景不透明加 `image` 与 `tiles` 各 0.5；线在点上并加 `overlay.points`，DPR 1 和 2 各一遍，两个后端都对，点与线盖住的像素与期望相差不超过 1，其余不超过 2；`image` 与 `tiles` 的不透明度 0、0.5、1 共 9 种、背景透明和不透明各一遍，DPR 1；两个后端整个面板差大于 2 的像素：无点无线时 0，有点有线时 DPR 1 的 0.800%、DPR 2 的 0.48%（点与线的抗锯齿不同，不超过 1%）。四个相接的面板（直接画、离屏合成、点、瓦片越过面板边）每个与单独画时相差 0 字节，面板以外 0 字节（两个后端、DPR 1 和 2）。`snapshot` 与按页面做法（`cropImage`）从画布读出的同一矩形相差不超过 1（全不透明的面板 0），PNG 文件在背景色上与 `snapshot` 相差不超过 2。未测：真 GPU，非整数 DPR，三维相机。
+
+## 通道控件与图像视图状态（VIV-14，`srcts/src/state/imageviews.ts`、`derive/{channels,contrast,readout}.ts`、`pages/spatial/channel*.ts(x)`）
+
+**状态**：`ViewState.imageViews: Record<"<section>/<图片>", ImageView>`（必有字段；没有图片的选择时是 `{}`）。`ImageView = { channels: Record<"<通道号>", ChannelView> }`，`ChannelView = { visible?, color?: "#rrggbb", window?: [低, 高], colormap?: 九种之一 | null, range?: "data" | "full" }`，缺的字段就是作者预设（清单 `channels`）；`colormap: null` 是"明确不用色带"（预设里有色带时与"没写"不同）。改动函数（`setChannel`、`setChannels`、`resetChannel`、`resetImageView`）返回新对象，字段设为 `undefined` 即回到预设，空了的通道和图片自动删掉；`restoreState` 逐字段校验并报字段路径（`imageViews.sec/he.channels.0.color …`）。Z、T、概览、拆分、轮廓（VIV-15、16）以后往 `ImageView` 加字段。Linked views 的保存视图 `state.imageViews` 必有，键必须是数据集里某个 section 的某张图片。
+
+**`derive`**：`resolveChannels(预设, 视图)`（按输入对象身份记忆化）给出 `ChannelSetting[]`（字段同 `render` 的 `TileChannel`，另有 `name`、`range`，`side` 暂恒为 `both`）；通道号超出预设或窗口低端不低于高端报 `DeriveError`。`channelStats(层, dtype, 取瓦片)`：自动对比度 = 最粗层所有大于 0 的样本的第 0.05 与 99.95 百分位（每块瓦片按 `floor(sqrt(像素数/65536))` 抽样，与 8.8.0 逐个相同；`NaN` 不计；全 0 的通道窗口 0 至 1，float 为 0 至 1e-6）、数据最小最大值、64 格直方图（计数取对数画）。`valuesAt`/`spotsAt`：某位置每个通道的值，取最细的、瓦片已在手的层；`pointerOnPicture` 把面板像素换成图上的位置；`scaleBar`/`cssPerPixel`/`niceLength`：取整长度的比例尺（1000 µm 起换 mm）。滑块两端 `sliderRange`（数据范围或类型全范围）、步长 `sliderStep`、拖动保持低端不越过高端 `dragWindow`。
+
+**页面部件**（`pages/spatial/`，不依赖某一页，Spatial、Linked views 与 Builder 预览可共用）：`ChannelReader`（`channelstats.ts`）在渲染器已持有某通道最粗层全部瓦片时，向调度器的 `decoded` 取同一份答案算统计，从不自己发请求；`read(u, v, 通道, 平面)` 只读渲染器已持有的瓦片；`PointerReadout` 只显示指针此刻所在位置的答案。`ChannelPanel`（`channelpanel.tsx`，只收 props）：左上角"Channels"钮，面板里有 All、None、Reset、指针读数行和通道行（虚拟滚动，行高 `ROW_HEIGHT` 124 px、列表高 `LIST_HEIGHT` 264 px）；`ChannelRow`：勾选、名字、颜色、直方图（SVG，不用画布）、两个窗口滑块与数值、Auto、色带下拉、Range 钮；`ScaleBarView`。`ChannelControl`（`channelcontrol.tsx`）把它们接到页面的 `state` 信号、`ChannelReader`、`PointerReadout`。样式在 `pages/spatial/channels.css`（原 `.cv-ome-*`），尺寸变量 `--cnx-channels-width`、`--cnx-hist-height`。
+
+**页面接入点（VIV-19 做）**：每个有 `tiled` 图片的 section 面板上，`<ChannelControl image={清单图片} viewKey={imageViewKey(section, 图片 id)} state={session.state} reader plane …>`；`TileLayer.channels` 用 `resolveChannels(...)` 的结果（`ChannelSetting` 可直接当 `TileChannel`）；调度器 `changed` 时调 `reader.refresh(显示的通道, 平面)`（`has` 用渲染器的 `hasTile(图, 键)`，`decoded` 用 `TileSource.decoded`）；面板打开时指针移动调 `pointerOnPicture` 再 `PointerReadout.moveTo`；比例尺用 `scaleBar(图.physical_size, cssPerPixel(...))`。`pages/spatial/session.ts` 已 783 行，VIV-19 接入前要先按职责拆。
