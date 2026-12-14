@@ -70,7 +70,9 @@ eng_precompute <- function(
     # goes on to it when `probe` ends (spec 6.9). An `.rds` is not: its format
     # (Seurat or SingleCellExperiment) is what `probe` finds, and the key of
     # `ingest` has it
-    if (!probed && !eng_early_ingest(recipe$datasets[[match(id, ids)]]$source)) {
+    if (
+      !probed && !eng_early_ingest(recipe$datasets[[match(id, ids)]]$source)
+    ) {
       next
     }
     ingest <- paste0(id, "/ingest")
@@ -95,6 +97,13 @@ eng_precompute <- function(
     if (!isTRUE(enabled)) {
       skip(expression, "disabled")
       next
+    }
+    # what the user attached needs the cells and not the expression: it is
+    # read as soon as `ingest` is done, so a file that cannot be read is said
+    # so while the matrix is still being written
+    attach <- paste0(id, "/attach")
+    if (attach %in% names(plan$nodes)) {
+      ahead <- c(ahead, attach)
     }
     need <- eng_precompute_space(
       recipe$datasets[[match(id, ids)]],
