@@ -9,7 +9,8 @@ import type { Manifest } from "@cnx/protocol";
 import type { ProbeColorBy, ProbePanel } from "@cnx/bridge";
 import type { PanelSpec } from "@cnx/render";
 import { randomRank } from "@cnx/derive";
-import type { Selection } from "@cnx/state";
+import type { Camera2D, Selection } from "@cnx/state";
+import { fitScale, ZOOM_MAX, ZOOM_MIN } from "@cnx/state";
 import type { SpaceRef } from "@cnx/state";
 import type { Tokens } from "@cnx/ui";
 import type { PickerPort } from "../projection/session";
@@ -66,6 +67,7 @@ export class NetworkSession extends ScatterSession {
   readonly cohortRecommended = signal(false);
   private compSize: Uint32Array = new Uint32Array(0);
   private view: View | null = null;
+  private fitted: Camera2D | null = null;
   /** The number of the motif of every drawn node (from 1, in the order of the first node of each), and its neighbours among the drawn nodes. */
   private clusters: Int32Array | null = null;
   private degree: Uint32Array | null = null;
@@ -151,6 +153,7 @@ export class NetworkSession extends ScatterSession {
   /** The points of the network: a node is a point that stands for the cells in its member list, and is picked by the first of them. */
   private attach(chain: OkChain, net: Network): void {
     this.net = net;
+    this.fitted = null;
     this.compSize = componentSizes(net.comp);
     const rows = new Uint32Array(net.n);
     this.loose = new Uint8Array(net.n);
@@ -283,9 +286,40 @@ export class NetworkSession extends ScatterSession {
     for (let i = 0; i < net.n; i++) skip[i] = view.shown[i] === 1 && !over && this.loose[i] === 0 ? 0 : 1;
     this.skip = skip;
     this.recolour(this.colour.value, false);
+    this.fitShown(view.shown, over);
     this.counts.value = { nodes: over ? 0 : view.nodes, edges: over ? 0 : view.edges, motifs: view.motifs, unconnected: view.unconnected };
     this.message.value = over ? tooMany(view.nodes) : view.nodes === 0 ? NO_MOTIFS : null;
     this.push();
+  }
+
+  /** The camera shows the drawn nodes, as the old page fitted the network it built: what the view leaves out takes no room. */
+  private fitShown(shown: Uint8Array, over: boolean): void {
+    const set = this.set;
+    if (set === null || over) return;
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    for (let i = 0; i < set.n; i++) {
+      if (shown[i] !== 1) continue;
+      const x = set.xy[i * 2] as number;
+      const y = set.xy[i * 2 + 1] as number;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+    if (x0 > x1) return;
+    const box = this.panelBox(PANEL);
+    const size = box === null ? this.size : { width: box.width, height: box.height };
+    if (size.width <= 0 || size.height <= 0) return;
+    const zoom = fitScale([[x0, x1], [y0, y1]], size) / fitScale(set.bounds, size);
+    this.fitted = { kind: "2d", cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, zoom: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom)), rotation_degrees: 0, flip_x: false, flip_y: false };
+    this.resetView(PANEL);
+  }
+
+  protected override homeCamera(panel: Panel): Camera2D {
+    return this.fitted ?? super.homeCamera(panel);
   }
 
   setMinSize(n: number): void {
