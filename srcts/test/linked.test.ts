@@ -2,7 +2,7 @@
 // off, where the panels go, and the session that draws a projection and a
 // section side by side with one selection that both show and without asking
 // for anything while the selection is made.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Catalog } from "@cnx/dataset";
 import type { Dataset } from "@cnx/dataset";
 import type { GeneRecord } from "@cnx/protocol";
@@ -176,7 +176,10 @@ const requests = (): number => [...server.hits.values()].reduce((a, b) => a + b,
 describe("the session of the Linked views page", () => {
   it("opens on the author's projection and the first section, side by side, coloured alike", async () => {
     const { session } = await opened();
-    await settle();
+    // The session opens before the two independent panel loads have settled.
+    await vi.waitFor(() => {
+      expect(session.report().panels().map((p) => p.state)).toEqual(["ready", "ready"]);
+    }, { timeout: 5000 });
     expect(session.status.value).toBe("ready");
     const panels = session.report().panels();
     expect(panels.map((p) => p.space)).toEqual(["projection:000", "section:000"]);
