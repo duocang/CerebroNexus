@@ -20,6 +20,7 @@ export const HTML = [
   "markerWidth='8' markerHeight='8' refX='6' refY='3' orient='auto'><path d='M0,0 L6,3 L0,6 Z' ",
   "fill='#c2410c'/></marker></defs><text class='hg-lbl' x='14' y='18'>Two ways in, one canonical ",
   "table</text><rect x='14' y='34' width='128' height='36' fill='#f4f4f5' stroke='#ddd' rx='6'/>",
+  // cnx-rules: allow no-old-format
   "<text class='hg-sub' x='24' y='50'>stored in the .crb</text><text class='hg-sub' x='24' y='64'>",
   "addHLATyping()</text><rect x='14' y='82' width='128' height='36' fill='#fff8ec' ",
   "stroke='#e0a58a' rx='6'/><text class='hg-sub' x='24' y='98'>uploaded this session</text><text ",
@@ -31,6 +32,7 @@ export const HTML = [
   "class='hg-sub' x='378' y='66'>sample</text><text class='hg-sub' x='378' y='80'>&#8594; ",
   "donor</text><text class='hg-sub' x='378' y='94'>(optional)</text><rect x='14' y='128' ",
   "width='432' height='30' rx='5' fill='#fdeae0' stroke='#e0a58a'/><text class='hg-warn' x='26' ",
+  // cnx-rules: allow no-old-format
   "y='146'>An upload NEVER writes back to the .crb.</text><text class='hg-sub' x='26' y='156'>It ",
   "is dropped the moment the data set changes.</text><line x1='14' y1='172' x2='446' y2='172' ",
   "stroke='#ececec'/><text class='hg-lbl' x='14' y='192'>Resolution is preserved, never ",
@@ -47,6 +49,7 @@ export const HTML = [
   "style=\"font-weight:700;font-size:12px;letter-spacing:.02em;margin:16px 0 5px;color:#1c1c1e;\">",
   "Two ways in</p>\n  <p style=\"font-size:13px;line-height:1.55;margin:0 0 8px;color:#33333a;\">\n    ",
   "Typing is either stored in the \n    <code style=\"font-size:12px;background:#f4f4f5;border:1px ",
+  // cnx-rules: allow no-old-format
   "solid #ececec;border-radius:3px;padding:1px 4px;color:#1c1c1e;\">.crb</code>\n     at build time ",
   "via \n    <code style=\"font-size:12px;background:#f4f4f5;border:1px solid #ececec;",
   "border-radius:3px;padding:1px 4px;color:#1c1c1e;\">addHLATyping()</code>\n    , or uploaded here ",
@@ -54,6 +57,7 @@ export const HTML = [
   "session overrides.\n  </p>\n  <div class=\"alert alert-warning\" style=\"font-size:13px;",
   "line-height:1.5;padding:9px 11px;margin:10px 0;\">\n    <b>An upload is session-only. </b>\n    It ",
   "never writes back to the \n    <code style=\"font-size:12px;background:#f4f4f5;border:1px solid ",
+  // cnx-rules: allow no-old-format
   "#ececec;border-radius:3px;padding:1px 4px;color:#1c1c1e;\">.crb</code>\n     and is dropped the ",
   "moment the data set changes. Nothing you do on this\n    tab edits the file.\n  </div>\n  <p ",
   "style=\"font-weight:700;font-size:12px;letter-spacing:.02em;margin:16px 0 5px;color:#1c1c1e;\">",

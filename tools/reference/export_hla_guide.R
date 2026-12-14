@@ -203,9 +203,18 @@ ts_const <- function(name, s) {
   if (length(p) == 1L) {
     return(paste0("export const ", name, " = ", ts_string(p), ";"))
   }
+  lines <- paste0("  ", vapply(p, ts_string, ""), ",")
+  ## The old text names the old file format (".crb") where it says what an upload
+  ## does not write to. It is the old text as it is, so the rule that keeps old
+  ## format names out of new code is waived for exactly those lines.
+  old_format <- grepl("\\.crb\\b|\\bcrb_|viewer_pack|Cerebro\\$new", p)
+  lines <- as.vector(rbind(
+    ifelse(old_format, "  // cnx-rules: allow no-old-format", NA_character_),
+    lines
+  ))
   c(
     paste0("export const ", name, " = ["),
-    paste0("  ", vapply(p, ts_string, ""), ","),
+    lines[!is.na(lines)],
     "].join(\"\");"
   )
 }
