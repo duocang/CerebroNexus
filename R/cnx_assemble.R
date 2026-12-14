@@ -45,15 +45,34 @@
 #' @param sample_column The column that says which sample a cell is from, by
 #'   its name in the fragments; without it a fragment's own is used.
 #' @param pictures Pictures to put behind the points of sections: a list of
-#'   `list(section, label, file, range)`. `section` is a section's name in the
-#'   fragments, `label` the picture's name, which the section must not have
-#'   yet, `file` a PNG or JPEG file. `range` says where the picture lies, in
-#'   the section's coordinates: `list(mode = "pixels")` (a picture pixel is
-#'   one unit), `list(mode = "units", per_pixel = p)` (a picture pixel is `p`
-#'   units, the top left corner at the origin) or `list(mode = "cell_box")`
-#'   (the default: the picture covers the box of the section's points). The
-#'   picture is kept in the data set at the size of the file, or halved until
-#'   it fits.
+#'   `list(section, label, file, range, align, region, opacity)`. `section` is
+#'   a section's name in the fragments, `label` the picture's name, which the
+#'   section must not have yet, `file` a PNG or JPEG file. `range` says where
+#'   the picture lies, in the section's coordinates: `list(mode = "pixels")`
+#'   (a picture pixel is one unit), `list(mode = "units", per_pixel = p)` (a
+#'   picture pixel is `p` units, the top left corner at the origin),
+#'   `list(mode = "cell_box")` (the picture covers the box of the section's
+#'   points, and may be stretched) or `list(mode = "fit")` (the default: the
+#'   picture fills the box in one direction, keeps its proportions and is
+#'   centred). `align` moves it from there: `dx`, `dy` (section units, right
+#'   and up), `scale_x`, `scale_y`, `rotation` (degrees, counter-clockwise),
+#'   `flip_x`, `flip_y`, all about the middle of the picture, all optional
+#'   (spec 4.8.2). `region` is a value of the ROI column: the picture is then
+#'   the ROI's, and the manifest holds the box of the ROI's cells in that
+#'   section as its `roi`. `opacity` (0 to 1) is the picture's starting
+#'   opacity. The picture is kept in the data set at the size of the file, or
+#'   halved until it fits.
+#' @param pictures_source Changes to the pictures a section brought:
+#'   `list(section, label, align, opacity)` for each. `align` is laid over the
+#'   picture's own placement, as above, and `opacity` replaces its starting
+#'   opacity; what is not given is not touched. The picture must be there.
+#' @param presets The author's presets of sections, by section name in the
+#'   fragments: what `add_section(presets = )` takes (`rotation_degrees`,
+#'   `flip_x`, `flip_y`, `point_size`, `point_opacity`, `rois`). They are laid
+#'   over the presets the fragment's section has. `rois` needs the ROI column.
+#' @param spatial `list(sample_column, roi_column)`: the metadata columns (by
+#'   name in the fragments, categorical, kept) that say which sample and which
+#'   ROI a cell belongs to. Without it the fragments' own are used.
 #' @param link Use hard links where the target is on the same volume; copy
 #'   when it is not (or when `FALSE`).
 #' @param overwrite Replace an existing data set at `path`.
@@ -72,6 +91,9 @@ cnxAssemble <- function(
   groups = NULL,
   sample_column = NULL,
   pictures = NULL,
+  pictures_source = NULL,
+  presets = NULL,
+  spatial = NULL,
   link = TRUE,
   overwrite = FALSE
 ) {
@@ -110,6 +132,9 @@ cnxAssemble <- function(
     asm$groups <- cnx_asm_check_groups(groups)
     asm$sample_column <- sample_column
     asm$pictures <- pictures
+    asm$pictures_source <- pictures_source
+    asm$presets <- presets
+    asm$spatial <- cnx_asm_check_spatial(spatial)
     cnx_asm_run(asm, select, rename, levels, colors)
     if (!is.null(dataset)) {
       do.call(cnx_w_dataset(st), as.list(dataset))
