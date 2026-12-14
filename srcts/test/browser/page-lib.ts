@@ -8,6 +8,7 @@ import type { Sphere } from "@cnx/state";
 export * from "@cnx/render";
 export * from "./scenes";
 export * from "./tile-readback";
+export * from "./tile-scene";
 export * from "../helpers/tile-fixture";
 export { sphereOf };
 
