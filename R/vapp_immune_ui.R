@@ -75,12 +75,6 @@ vapp_immune_ui <- function(id) {
       htmltools::tags$div(
         class = "cnx-result-choose",
         shiny::selectInput(
-          ns("receptor"),
-          "Receptor",
-          choices = character(),
-          selectize = FALSE
-        ),
-        shiny::selectInput(
           ns("definition"),
           "Clone call:",
           choices = c(
