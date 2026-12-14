@@ -1956,7 +1956,7 @@
     8. 空间配方（B-13a，Q-014）：默认值不同——图片不透明度默认 1（旧 Builder 0.8）、`dx`/`dy` 不取整、点不透明度下限 0.1（旧 0）、ROI 矩形取消
   - **FP-04 至 FP-06 补齐时新增的候选**（2026-12-14，`rebuild/fp-04-06-specialist`；都没有所有者认可，**按"要做"处理，没认可前不算例外**，不替所有者定；每条的旧行为、新行为、代价、建议见各自的文档）：
     9. Immune（`issues-fp04-immune.md` 第 4 节）：去掉统计页签的 Receptor 控件（按旧页面和 IMR-005，上一轮合入里有这个控件）；旧 Info 的长指南与 "Example" 示例图没搬；Homeostasis 按元数据列分组时，已按旧版恢复没有克隆的组的零柱（合并 2ddbb454d，浏览器 9/9，正式 tcell 文件补跑见 resume1214/fpi2.log），这一项不再要求例外
-    10. HLA（`issues-fp05-hla.md` 第 5 节，13 条）：控制栏位置与 TS-R 页内同步通道（候选 1、2、5、8 共用，立项与否待定）；作用域图沿用全细胞版面不重新布局；Group filters 空选择语义（旧：无细胞，新：不筛选）；cohort 只能在 `initial_samples` 内选；上传分型不进 Motif Network；Split by V 构建时决定、不可切换；Network data 无页长菜单与全局搜索；Class I × II pair 的新侧数字没核（demo 无 Class II 细胞）
+    10. HLA（`issues-fp05-hla.md` 第 5 节，13 条）：控制栏位置与 TS-R 页内同步通道（候选 1、2、5、8 共用，立项与否待定）；作用域图沿用全细胞版面不重新布局；Group filters 空选择已恢复无细胞（合并 cf7523fd3，浏览器 19/19，单测 83/83），该项移出候选；cohort 只能在 `initial_samples` 内选；上传分型不进 Motif Network；Split by V 构建时决定、不可切换；Network data 无页长菜单与全局搜索；Class I × II pair 的新侧数字没核（demo 无 Class II 细胞）
     11. Trekker（`issues-fp06-trekker.md` 第 7 节，8 条）：作者保存的图片对齐预设与 `viewport_bounds` 读不到（`trekker_image` 规格不改的后果）；Linked 页 Trekker 面板无 Alignment 滑块；不带 `bounds` 的图片居中保持宽高比（旧 Linked 页拉伸）；簇图例顺序与 Oligo/OPC 颜色；旧色条 0–255 的显示缺陷不照搬；Moran 角标位置；Linked 页默认着色列跟数据集默认
   - 产物：所有者逐条的答复写进本节和规格；不同意的转成 FP 任务
 
