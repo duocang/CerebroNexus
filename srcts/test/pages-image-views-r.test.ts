@@ -1,7 +1,7 @@
 // VIV-15: the plane the view state names is the plane R reads. The bodies the tile route made for a stack of two channels,
 // three Z planes and two time points (tests/protocol-samples/tile/, written by make-tile-samples.R; the R test asks the
 // route again and compares) are what the page's scheduler would be answered with: a state with z = 2, t = 1 makes the
-// scheduler send the very query R's sample was made for (`l=0&x=1&y=0&z=2&t=1&c=0,1`), the body decodes to the samples
+// scheduler send the very query R's sample was made for (`l=0&x=1&y=0&c=0,1&z=2&t=1`), the body decodes to the samples
 // the file holds for that plane (computed here from the way the file's planes were written, not read from R), and the
 // reference draws them. A different plane of the same tile is different bytes.
 import { readFileSync } from "node:fs";

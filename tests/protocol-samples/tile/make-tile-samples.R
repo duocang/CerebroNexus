@@ -56,17 +56,17 @@ cases <- list(
   list(
     name = "stack-first-plane",
     image = "stack",
-    query = "l=0&x=1&y=0&z=0&t=0&c=0,1"
+    query = "l=0&x=1&y=0&c=0,1&z=0&t=0"
   ),
   list(
     name = "stack-z2-t1",
     image = "stack",
-    query = "l=0&x=1&y=0&z=2&t=1&c=0,1"
+    query = "l=0&x=1&y=0&c=0,1&z=2&t=1"
   ),
   list(
     name = "stack-z1-t0-coarse",
     image = "stack",
-    query = "l=2&x=0&y=0&z=1&t=0&c=1"
+    query = "l=2&x=0&y=0&c=1&z=1&t=0"
   )
 )
 
