@@ -265,3 +265,16 @@ node tools/verify/vp-shots/shots.mjs --side old --twice --states empty --out <�
 - `trekker-4-tissues`、`visium-breast-crop`、`xenium-mouse-brain` 的旧 CRB 没有生成，这三个数据集没用上。
 - 大数据集（`allen`、`eae`、`ms`、`1m` 等）没有拍：旧版开这些数据要几分钟到几十分钟，页面子任务需要时用 `--data` 以外的参数自己加状态（在 `lib/datasets.mjs` 里已经登记了名字）。
 
+
+## VP-05d 散点页对照（2026-12-14）
+
+在 WSL 浏览器中用相同夹具、相同选区，打开 Settings，把抽屉向左移动 16 个键盘步长，让右上角工具条也能看见。视口 1840 × 1080。以下相对路径以 `Projects/catch/rebuild/resume1214` 为根。改动前是集成分支 `2b8713862` 的 CNX 页面；原版 Viewer 的对照另见 VP-04 的范围。
+
+| 页面 | 改动前 | 改动后 | 检查内容 |
+| --- | --- | --- | --- |
+| Trajectory | dbefore/before-trajectory.png | dshots/frame-trajectory.png | 分组选择、图例、已选细胞和表格 |
+| Immune repertoire | dbefore/before-clonal.png | dshots/frame-clonal.png | 克隆读数与构成卡片、选区和设置 |
+| HLA | dbefore/before-hla.png | dshots/frame-hla.png | 选区按节点计数，保留节点大小与网络筛选 |
+| Trekker | dbefore/before-trekker.png | dshots/frame-trekker.png | 两个面板各自的工具、共同的选区和图例 |
+
+改动后的截图由 `tests/e2e/specialist/harness.mjs` 的 `frameShot` 生成。设置 `CNX_T_SHOTS` 指向目标目录后运行四页测试即可。WSL 只验证行为和页面布局。

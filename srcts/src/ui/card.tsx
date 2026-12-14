@@ -32,6 +32,8 @@ export function Card({ title, children, collapsible = false, collapsed = false }
 }
 
 export interface BoxProps {
+  bar?: ComponentChildren;
+  class?: string;
   title: string;
   children?: ComponentChildren;
   /** The text of the "info" button after the title (paragraphs by blank lines); none, no button. */
@@ -45,18 +47,26 @@ export interface BoxProps {
 }
 
 /** The old Viewer's box: a white card with a title, an "info" button, a fold button and the body. */
-export function Box({ title, children, info, infoTitle, collapsed = false, fixed = false }: BoxProps) {
+export function Box({ title, bar, class: extra, children, info, infoTitle, collapsed = false, fixed = false }: BoxProps) {
   const uid = useId();
   const [folded, setFolded] = useState(collapsed);
   return (
-    <section class="cnx-card cnx-box" aria-labelledby={`${uid}-title`} data-folded={folded ? "true" : undefined}>
+    <section class={`cnx-card cnx-box ${extra ?? ""}`.trim()} aria-labelledby={`${uid}-title`} data-folded={folded ? "true" : undefined}>
       <header>
         <div class="cnx-card-title">
           <h3 id={`${uid}-title`}>{title}</h3>
           {info !== undefined && <InfoButton title={infoTitle ?? title}>{info}</InfoButton>}
+          {bar}
         </div>
         {!fixed && (
-          <button type="button" class="cnx-box-tool" aria-expanded={!folded} aria-controls={`${uid}-body`} aria-label={folded ? `Expand ${title}` : `Collapse ${title}`} onClick={() => setFolded(!folded)}>
+          <button
+            type="button"
+            class="cnx-box-tool"
+            aria-expanded={!folded}
+            aria-controls={`${uid}-body`}
+            aria-label={folded ? `Expand ${title}` : `Collapse ${title}`}
+            onClick={() => setFolded(!folded)}
+          >
             <Icon name={folded ? "plus" : "minus"} />
           </button>
         )}

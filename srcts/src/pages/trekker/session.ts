@@ -151,8 +151,6 @@ export class TrekkerSession extends ScatterSession {
 
   private readonly clones: CloneLookup;
 
-  override readonly selectionFocus = true;
-
   /** The radius changed: the open nucleus is counted again. */
   setRadius(v: number): void {
     this.radius.value = Math.min(NICHE.max, Math.max(NICHE.min, v));

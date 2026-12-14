@@ -251,7 +251,16 @@ describe("the numbers of HLA Associations and Data & QC are the old page's", { s
           const rows = want.units.map((u) => [u.analysis_unit, u.unit_type, u.hla_status, String(u.feature_present), String(u.n_cells), String(u.n_feature_cells), String(u.n_unique_clonotypes), String(u.n_feature_clonotypes), String(u.unique_clonotype_fraction), String(u.cell_fraction)]);
           const summary = want.summary.map((u) => [u.status, String(u.units), String(u.with_feature), u.prevalence]);
           const label = `${chain} ${f.type} ${f.id} ${allele}`;
-          const got = await ready(page, (x, w) => x.controls.allele.value === w.a && x.controls.feature.value === w.f && JSON.stringify(x.tables.breadth?.rows) === JSON.stringify(w.rows), { a: allele, f: id, rows }).catch(() => rstats(page));
+          // The two outputs can arrive in separate updates. Check both for this selection.
+          const got = await ready(
+            page,
+            (x, w) => x.controls.allele.value === w.a && x.controls.feature.value === w.f &&
+              JSON.stringify(x.tables.breadth?.rows) === JSON.stringify(w.rows) &&
+              JSON.stringify(x.tables.summary?.rows) === JSON.stringify(w.summary),
+            { a: allele, f: id, rows, summary },
+          ).catch(() => rstats(page));
+          assert.equal(got.controls.allele.value, allele, label);
+          assert.equal(got.controls.feature.value, id, label);
           assert.deepEqual(got.tables.breadth.rows, rows, `${label}: per-unit breadth`);
           assert.deepEqual(got.tables.summary.rows, summary, `${label}: overlap summary`);
         }

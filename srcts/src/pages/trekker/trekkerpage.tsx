@@ -2,11 +2,11 @@
 // view and the colouring, and the insights under the picture.
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { Drawer, PageHeader, Section, Select, Slider } from "@cnx/ui";
+import { ColourBar as Scale, Drawer, PageHeader, Section, Select, Slider } from "@cnx/ui";
 import { RAMPS } from "@cnx/render";
 import type { PageProps } from "../shell/shell";
 import { GeneSelector } from "../expression/geneselector";
-import { ScatterStage, AppearanceSection, FilterSection, useScatter } from "../scatter/frame";
+import { ScatterActions, ScatterStage, AppearanceSection, FilterSection, useScatter } from "../scatter/frame";
 import { AdjustPicture } from "../spatial/alignment";
 import { GENE, META, RAMP } from "./colouring";
 import { SUBTITLE, TREKKER_INFO } from "./guide";
@@ -18,27 +18,19 @@ import { TrekkerSession, TRANSITION_SLIDER, VIEWS } from "./session";
 import type { View } from "./session";
 
 export const NO_TREKKER = "This data set has no Trekker content.";
-const gradient = `linear-gradient(to right, ${RAMPS[RAMP].join(", ")})`;
-const shown = (v: number): string => String(Number(v.toPrecision(4)));
-
 function ColourBar({ session }: { session: TrekkerSession }): VNode | null {
   const bar = session.bar.value;
   if (bar === null) return null;
   return (
-    <div class="cnx-spatial-corner" data-colourbar>
-      <span class="cnx-colorbar" aria-label={`${bar.label}: colour scale ${shown(bar.min)} to ${shown(bar.max)}`}>
-        <span>{bar.label}</span>
-        <span>{shown(bar.min)}</span>
-        <span class="cnx-ramp" style={{ background: gradient }} />
-        <span>{shown(bar.max)}</span>
-      </span>
+    <div data-colourbar>
+      <Scale ramp={RAMPS[RAMP]} label={bar.label} min={bar.min} max={bar.max} digits="significant" />
     </div>
   );
 }
 
 export function TrekkerPage(props: PageProps): VNode {
   const { bridge } = props;
-  const { canvas, frame, session, failure } = useScatter<TrekkerSession>(
+  const { canvas, frame, session, failure, flush } = useScatter<TrekkerSession>(
     props,
     (m, renderer, picker, tokens) => new TrekkerSession(props.dataset, m, renderer, picker, tokens, bridge),
     (s) => s.open(),
@@ -57,18 +49,28 @@ export function TrekkerPage(props: PageProps): VNode {
       <div class="cnx-controls">
         {ready && (
           <>
-            <Select label="View" value={session.view.value} options={VIEWS.map((v) => ({ value: v.value, label: v.label }))} onChange={(v) => session.setView(v as View)} />
+            <Select
+              label="View"
+              value={session.view.value}
+              options={VIEWS.map((v) => ({ value: v.value, label: v.label }))}
+              onChange={(v) => session.setView(v as View)}
+            />
             <Select label="Colour by" value={colour ?? ""} options={session.colourOptions()} onChange={(v) => void session.setColour(v)} />
             {colour === META && session.metas.names.length > 0 && (
-              <Select label="Meta / analysis field" value={session.metaColumn.value ?? ""} options={session.metas.names.map((n) => ({ value: n, label: n }))} onChange={(v) => void session.setMeta(v)} />
+              <Select
+                label="Meta / analysis field"
+                value={session.metaColumn.value ?? ""}
+                options={session.metas.names.map((n) => ({ value: n, label: n }))}
+                onChange={(v) => void session.setMeta(v)}
+              />
             )}
-            {session.view.value === "morph" && <Slider label={TRANSITION_SLIDER} min={0} max={1} step={0.01} value={session.mix.value} onChange={(v) => session.setMix(v)} />}
+            {session.view.value === "morph" && (
+              <Slider label={TRANSITION_SLIDER} min={0} max={1} step={0.01} value={session.mix.value} onChange={(v) => session.setMix(v)} />
+            )}
             <span class="cnx-readout" role="status" data-readout>
               {session.data?.n.toLocaleString("en-US")} nuclei
             </span>
-            <button type="button" class="cnx-settings-button" aria-haspopup="dialog" onClick={() => setSettings(true)}>
-              Settings
-            </button>
+            <ScatterActions settings={settings} open={() => setSettings(true)} canvas={canvas} flush={flush} name="trekker" />
           </>
         )}
       </div>
@@ -109,19 +111,51 @@ export function TrekkerPage(props: PageProps): VNode {
             </Section>
           )}
           {live && (
-            <Section title="Spatial mapping" info="How well each nucleus's place is known. Dissolving fades the least confidently placed nuclei; the markers show the nuclei that have a picture of the evidence for their place. The niche radius is how far around a clicked nucleus the Cell inspector counts its neighbours.">
-              {session.hasConfidence() && <Slider label="Dissolve least-confident (%)" min={0} max={95} step={5} value={session.dissolve.value} onChange={(v) => void session.setDissolve(v)} />}
-              <Slider label="Niche radius (µm)" min={NICHE.min} max={NICHE.max} step={NICHE.step} value={session.radius.value} onChange={(v) => session.setRadius(v)} />
+            <Section
+              title="Spatial mapping"
+              info="How well each nucleus's place is known. Dissolving fades the least confidently placed nuclei; the markers show the nuclei that have a picture of the evidence for their place. The niche radius is how far around a clicked nucleus the Cell inspector counts its neighbours."
+            >
+              {session.hasConfidence() && (
+                <Slider
+                  label="Dissolve least-confident (%)"
+                  min={0}
+                  max={95}
+                  step={5}
+                  value={session.dissolve.value}
+                  onChange={(v) => void session.setDissolve(v)}
+                />
+              )}
+              <Slider
+                label="Niche radius (µm)"
+                min={NICHE.min}
+                max={NICHE.max}
+                step={NICHE.step}
+                value={session.radius.value}
+                onChange={(v) => session.setRadius(v)}
+              />
               {session.hasEvidence() && (
                 <label class="cnx-check">
-                  <input type="checkbox" checked={session.evidenceOn.value} onChange={(e) => session.setEvidence((e.currentTarget as HTMLInputElement).checked)} /> Mark positioning evidence
+                  <input
+                    type="checkbox"
+                    checked={session.evidenceOn.value}
+                    onChange={(e) => session.setEvidence((e.currentTarget as HTMLInputElement).checked)}
+                  />{" "}
+                  Mark positioning evidence
                 </label>
               )}
             </Section>
           )}
         </Drawer>
       )}
-      <ScatterStage session={ready ? session : null} canvas={canvas} frame={frame} failure={failure} bridge={bridge} overlay={ready ? <><ColourBar session={session} /><PanelBadges session={session} /></> : undefined} />
+      {ready && <ColourBar session={session} />}
+      <ScatterStage
+        session={ready ? session : null}
+        canvas={canvas}
+        frame={frame}
+        failure={failure}
+        bridge={bridge}
+        overlay={ready ? <PanelBadges session={session} /> : undefined}
+      />
       {ready && session.evidenceOn.value && (
         <p class="cnx-note cnx-evidence-key" data-note="evidence">
           <span class="cnx-evidence-dot" aria-hidden="true" />

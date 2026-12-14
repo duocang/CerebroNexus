@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
-import { canvasBox, choose, closeSettings, FIXTURES, openOn, openSettings, paths, settled, snapshot, startBrowser, startMany, TINY, useTool, variant } from "./harness.mjs";
+import { frameShot, canvasBox, choose, closeSettings, FIXTURES, openOn, openSettings, paths, settled, snapshot, startBrowser, startMany, TINY, useTool, variant } from "./harness.mjs";
 
 const SHOTS = process.env.CNX_T_SHOTS ?? "C:/Users/wangx/Projects/catch/rebuild/t";
 mkdirSync(SHOTS, { recursive: true });
@@ -91,8 +91,9 @@ describe("TRK-C-02 both places side by side", () => {
     assert.equal(s.panels[1].nSelected, n);
     assert.equal(s.selection.n, n);
     assert.equal(s.selection.rows.length, n);
-    assert.match(await page.locator(".cnx-selection-bar span").first().innerText(), new RegExp(`^${n.toLocaleString("en-US")} cells selected$`));
+    assert.match(await page.locator(".cnx-selection-bar .cnx-selection-count").first().innerText(), new RegExp(`^${n.toLocaleString("en-US")} cells selected$`));
     await page.screenshot({ path: path.join(SHOTS, "trk-c02-selected.png") });
+    await frameShot(page, path.join(SHOTS, "frame-trekker.png"));
     await page.locator(".cnx-selection-bar button", { hasText: "Clear" }).click();
     await box(0.6, 0.2, 0.92, 0.7);
     s = await snapshot(page);
