@@ -9,21 +9,21 @@
 import { computed, signal } from "@preact/signals";
 import type { ReadonlySignal } from "@preact/signals";
 import type { Dataset } from "@cnx/dataset";
-import { computeMask, countShown, levelColors, randomRank } from "@cnx/derive";
-import type { Column, Columns, NumericColumn } from "@cnx/derive";
+import { computeMask, countShown, randomRank } from "@cnx/derive";
+import type { Columns } from "@cnx/derive";
 import type { Manifest } from "@cnx/protocol";
 import type { Bridge, PageReport, ProbeExport } from "@cnx/bridge";
 import { capPanels, layoutPanels } from "@cnx/layout";
 import type { Layout } from "@cnx/layout";
 import type { OverlayLayer, PanelSpec, Renderer } from "@cnx/render";
 import { FLAG_HIDDEN, FLAG_SELECTED } from "@cnx/render";
-import { clearSelection, initialState, newPanel, removeFilter, setAppearance, setCamera, setFilter, setHidden, setSelection, toggleHidden } from "@cnx/state";
+import { clearSelection, initialState, newPanel, setAppearance, setCamera, setSelection } from "@cnx/state";
 import type { Appearance, ColorBy, Filter, Selection, ViewState } from "@cnx/state";
 import { DEFAULT_TOKENS } from "@cnx/ui";
 import type { LegendItem, Tokens } from "@cnx/ui";
 import { CellCard } from "../projection/card";
 import { ColumnReader } from "../projection/columnreader";
-import { filterColumns, groupNames, initialChoice, loadGroup, loadNumeric } from "../projection/data";
+import { filterColumns, groupNames, initialChoice, loadGroup } from "../projection/data";
 import type { FilterColumn, GroupData } from "../projection/data";
 import { SelectionTable } from "../projection/table";
 import type { PickerPort, RendererPort, Size, Tool } from "../projection/session";
@@ -31,6 +31,7 @@ import { spatialReport } from "./report";
 import { gatherCodes, gatherFlags, isRgbImage, loadSection, panelId, pointOf, sectionsOf } from "./data";
 import type { SectionData } from "./data";
 import { SpatialDecor } from "./decor";
+import { SessionFilters } from "./filtering";
 import { activeHidden, legendOf, pictureSpan, pointDiameter, SectionLooks } from "./looks";
 import { Memo } from "./memo";
 import { SectionGenes } from "./genes";
@@ -112,7 +113,7 @@ export class SpatialSession {
   /** The sections as they are in the file, whatever view of them is drawn. */
   readonly bases = new Map<string, SectionData>();
   readonly groupData = new Map<string, GroupData>();
-  private readonly numbers = new Map<string, NumericColumn>();
+  private readonly filtering: SessionFilters;
   private readonly gathered = new Map<string, Uint8Array | Uint16Array>();
   readonly rank: Uint32Array;
   private size: Size = { width: 600, height: 400 };
@@ -138,6 +139,7 @@ export class SpatialSession {
     this.compositionColumn = this.groups.includes("cell_type") ? "cell_type" : null;
     this.base = { pointSize: manifest.defaults?.point_size ?? tokens.pointSize, opacity: manifest.defaults?.point_opacity ?? tokens.pointOpacity };
     this.rank = randomRank(manifest.n_cells, dataset.fingerprint);
+    this.filtering = new SessionFilters(this, dataset, manifest);
     this.pointSize = computed(() => this.state.value.appearance.pointSize);
     this.images = new SectionImages(dataset, renderer, () => this.push());
     const failed = (e: unknown): void => {
@@ -528,78 +530,14 @@ export class SpatialSession {
     this.push();
   }
 
-  toggleLevel(index: number): void {
-    const column = this.colorColumn();
-    if (column === null) return;
-    this.state.value = toggleHidden(this.state.value, column, index);
-    this.push();
-  }
-
-  isolateLevel(index: number): void {
-    const column = this.colorColumn();
-    const g = column === null ? undefined : this.groupData.get(column);
-    if (column === null || g === undefined) return;
-    const others = g.levels.map((_, i) => i).filter((i) => i !== index);
-    const hidden = this.state.value.hidden[column] ?? [];
-    const alone = others.every((i) => hidden.includes(i)) && !hidden.includes(index);
-    this.state.value = setHidden(this.state.value, column, alone ? [] : others);
-    this.push();
-  }
-
-  columnsMap(): Columns {
-    const all = new Map<string, Column>(this.numbers);
-    for (const [k, g] of this.groupData) all.set(k, g.column);
-    return all;
-  }
-
-  levelsOf(column: string): readonly string[] {
-    return this.groupData.get(column)?.levels ?? [];
-  }
-
-  async addFilter(column: string): Promise<void> {
-    const info = this.filterable.find((c) => c.name === column);
-    if (info === undefined || this.state.value.filters.some((f) => f.column === column)) return;
-    const filter: Filter = info.kind === "categorical" ? { kind: "categorical", column, levels: info.levels.map((_, i) => i) } : { kind: "numeric", column, min: null, max: null };
-    await this.keep(filter);
-  }
-
-  async changeFilter(filter: Filter): Promise<void> {
-    if (!this.state.value.filters.some((f) => f.column === filter.column)) return;
-    await this.keep(filter);
-  }
-
-  removeFilterOn(column: string): void {
-    this.state.value = removeFilter(this.state.value, column);
-    this.push();
-  }
-
-  private async keep(filter: Filter): Promise<void> {
-    const column = filter.column;
-    if (filter.kind === "categorical" && !this.groupData.has(column)) {
-      const loaded = await loadGroup(this.dataset, this.manifest, column, this.state.value.palette[column]);
-      if (this.disposed || this.dataset.closed) return;
-      this.groupData.set(column, loaded);
-    } else if (filter.kind === "numeric" && !this.numbers.has(column)) {
-      const loaded = await loadNumeric(this.dataset, this.manifest, column);
-      if (this.disposed || this.dataset.closed) return;
-      this.numbers.set(column, loaded);
-    }
-    this.state.value = setFilter(this.state.value, filter);
-    this.push();
-  }
-
-  usePalette(palette: Readonly<Record<string, readonly string[]>>): void {
-    const mine = this.state.value.palette;
-    const same = Object.keys(palette).length === Object.keys(mine).length && Object.entries(palette).every(([k, v]) => mine[k]?.length === v.length && v.every((c, i) => mine[k]?.[i] === c));
-    if (same) return;
-    this.state.value = { ...this.state.value, palette: Object.fromEntries(Object.entries(palette).map(([k, v]) => [k, [...v]])) };
-    for (const [name, g] of this.groupData) {
-      const meta = this.manifest.meta.find((m) => m.name === name);
-      const given = meta?.kind === "categorical" ? (meta.colors ?? null) : null;
-      g.colors = levelColors(g.levels.length, given, this.state.value.palette[name]);
-    }
-    if (this.status.value === "ready") this.push();
-  }
+  toggleLevel = (index: number): void => this.filtering.toggleLevel(index);
+  isolateLevel = (index: number): void => this.filtering.isolateLevel(index);
+  columnsMap = (): Columns => this.filtering.columnsMap();
+  levelsOf = (column: string): readonly string[] => this.filtering.levelsOf(column);
+  addFilter = (column: string): Promise<void> => this.filtering.addFilter(column);
+  changeFilter = (filter: Filter): Promise<void> => this.filtering.changeFilter(filter);
+  removeFilterOn = (column: string): void => this.filtering.removeFilterOn(column);
+  usePalette = (palette: Readonly<Record<string, readonly string[]>>): void => this.filtering.usePalette(palette);
 
   colorColumn(): string | null {
     const by = this.state.value.panels[0]?.colorBy;
@@ -609,6 +547,11 @@ export class SpatialSession {
   setAppearance(patch: Partial<Appearance>): void {
     this.state.value = setAppearance(this.state.value, patch);
     this.push();
+  }
+
+  /** The page is gone, or the data set closed: what arrives is dropped. */
+  gone(): boolean {
+    return this.disposed || this.dataset.closed;
   }
 
   dispose(): void {
@@ -694,7 +637,7 @@ export class SpatialSession {
     if (this.status.value !== "ready") return;
     const n = this.n;
     // the masks are made again only when what they depend on changed, not for a move of the camera
-    const maskKey = JSON.stringify([activeHidden(s), s.filters, s.appearance.pct, this.groupData.size, this.numbers.size]);
+    const maskKey = JSON.stringify([activeHidden(s), s.filters, s.appearance.pct, this.groupData.size, this.filtering.numbers.size]);
     const { mask, shown } = this.memo.get("masks", [maskKey], () => {
       const all = computeMask(n, activeHidden(s), s.filters, { pct: 100 }, this.columnsMap(), this.rank);
       return { mask: all, shown: s.appearance.pct === 100 ? all : computeMask(n, activeHidden(s), s.filters, s.appearance, this.columnsMap(), this.rank) };
