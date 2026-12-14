@@ -226,7 +226,8 @@ describe("LNK-C-03 one selection, every panel", () => {
     // the 3-D panel rotates under the same gesture instead of selecting
     const k3 = s.panels.findIndex((p) => p.space === "projection:001");
     const before = s.panels[k3].camera.rot;
-    await lassoIn(page, k3, [0.3, 0.3], [0.7, 0.6]);
+    // below the bar of tools, which lies on the top of the panel: the Trekker insights under the canvas make the panels lower
+    await lassoIn(page, k3, [0.3, 0.5], [0.7, 0.8]);
     await new Promise((r) => setTimeout(r, 300));
     const after2 = await state(page);
     assert.deepEqual(after2.selection.rows, s.selection.rows, "the selection did not change");

@@ -9,7 +9,6 @@ import type { TrekkerSession } from "./session";
 export const INFO_TITLE = "Trekker coordinate source, QC & Moran's I";
 
 export function PanelBadges({ session }: { session: TrekkerSession }): VNode | null {
-  const [open, setOpen] = useState(false);
   const panels = session.panels.value;
   const layout = session.layout();
   const at = panels.findIndex((p) => p.id !== "umap");
@@ -39,32 +38,36 @@ export function PanelBadges({ session }: { session: TrekkerSession }): VNode | n
       >
         <Icon name="circle-info" />
       </button>
-      {moran !== null && (
-        <button
-          type="button"
-          class="cnx-moran-badge"
-          data-value={moran.value.toFixed(6)}
-          data-field={moran.label}
-          title={`${moran.label} · each cell's six nearest spatial neighbours · click for details`}
-          aria-haspopup="dialog"
-          style={{ left: `${box.rect.x + 8}px`, top: `${top + box.rect.height - 8}px` }}
-          onClick={() => setOpen(true)}
-        >
-          {moranWords(moran.value)}
-        </button>
-      )}
-      <Dialog open={open && moran !== null} title="Spatial pattern" onClose={() => setOpen(false)}>
-        {moran !== null && (
-          <>
-            <h4>
-              {moran.label} in {where}
-            </h4>
-            <p class="cnx-moran-value">{moranWords(moran.value)}</p>
-            <p>
-              Moran's I measures whether nearby cells carry similar values. Positive values indicate spatial clustering, values near zero indicate little spatial structure, and negative values indicate neighbouring cells tend to differ. The estimate uses each cell's six nearest spatial neighbours and a stable sample of at most 1,000 positioned cells.
-            </p>
-          </>
-        )}
+      {moran !== null && <MoranBadge moran={moran} where={where} left={box.rect.x + 8} top={top + box.rect.height - 8} />}
+    </>
+  );
+}
+
+/** The badge in the corner of a panel with the Moran's I of the colouring, and the dialog it opens (TK-09); the Linked views page has it too. */
+export function MoranBadge({ moran, where, left, top }: { moran: { label: string; value: number }; where: string; left: number; top: number }): VNode {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        class="cnx-moran-badge"
+        data-value={moran.value.toFixed(6)}
+        data-field={moran.label}
+        title={`${moran.label} · each cell's six nearest spatial neighbours · click for details`}
+        aria-haspopup="dialog"
+        style={{ left: `${left}px`, top: `${top}px` }}
+        onClick={() => setOpen(true)}
+      >
+        {moranWords(moran.value)}
+      </button>
+      <Dialog open={open} title="Spatial pattern" onClose={() => setOpen(false)}>
+        <h4>
+          {moran.label} in {where}
+        </h4>
+        <p class="cnx-moran-value">{moranWords(moran.value)}</p>
+        <p>
+          Moran's I measures whether nearby cells carry similar values. Positive values indicate spatial clustering, values near zero indicate little spatial structure, and negative values indicate neighbouring cells tend to differ. The estimate uses each cell's six nearest spatial neighbours and a stable sample of at most 1,000 positioned cells.
+        </p>
       </Dialog>
     </>
   );

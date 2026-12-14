@@ -44,11 +44,11 @@ const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what ?? "
 const counts = (items) => Object.fromEntries(items.map((i) => [i.label, i.count]));
 const text = (page, sel) => page.locator(sel).first().innerText();
 /** The Moran's I the badge shows against the old page's (the old badge's value to six places; the same six-neighbour rule), and the three-place words the old badge wrote. */
-async function moranIs(page, key, what) {
+async function moranIs(page, key, what, read = async (pg) => (await snapshot(pg)).stats.trekker.moranBadge) {
   const [words, raw] = ref.old_colour_bar[key].badge.split(" | ");
   await page.locator(".cnx-moran-badge").waitFor();
   const shown = (await text(page, ".cnx-moran-badge")).replace(/\s+/g, " ").trim();
-  const value = (await snapshot(page)).stats.trekker.moranBadge.value;
+  const value = (await read(page)).value;
   near(value, Number(raw), 5e-4, `Moran's I of ${what}`);
   assert.ok(shown.includes(words), `${what}: the badge says ${shown}, the old one said ${words}`);
 }
@@ -310,6 +310,115 @@ describe("FP-06 the tools and the selection of the old page", { skip }, () => {
     const s = await snapshot(page);
     assert.ok(s.panels[0].nSelected > 0 && s.panels[0].nSelected < ref.n);
     assert.equal(s.panels[1].nSelected, s.panels[0].nSelected);
+    await page.close();
+  });
+});
+
+describe("FP-06 the Trekker panel of the Linked views page against the old page", { skip }, () => {
+  const openLinked = async () => {
+    const page = await openOn(browser, app, "page=linked_views&dataset=t", { width: 1440, height: 1100 });
+    await page.waitForFunction(() => window.__cnxProbe?.panels().length > 1);
+    await settled(page, 600);
+    return page;
+  };
+  const linkedMoran = async (page) => (await snapshot(page)).controls.trekker.moran;
+  const colour = async (page, name) => {
+    await choose(page, "Colour by", name);
+    await settled(page, 700);
+  };
+  /** Clicks nucleus `n` (1-based) in the Trekker panel, moving the click a little until the nucleus that was picked is the one asked for. */
+  async function pickNucleus(page, n) {
+    const row = rows[n - 1];
+    // the card of the nucleus before may lie over this one
+    const close = page.locator(".cnx-cellcard.cnx-pinned button", { hasText: /^Close$/ });
+    if ((await close.count()) > 0) await close.first().click();
+    const s = await snapshot(page);
+    const at = s.panels.findIndex((p) => p.space === "trekker:space");
+    const rect = s.controls.rects[at];
+    const cam = s.panels[at].camera;
+    const frame = await page.locator(".cnx-canvas-frame canvas").boundingBox();
+    const [[x, y]] = await page.evaluate(([i, r]) => window.__cnxProbe.coords(i, [r]), [at, row]);
+    const px = frame.x + rect.x + ((x - cam.x0) / (cam.x1 - cam.x0)) * rect.width;
+    const py = frame.y + rect.y + ((cam.y1 - y) / (cam.y1 - cam.y0)) * rect.height;
+    const offsets = [[0, 0]];
+    for (let r = 1; r <= 8; r++) for (let a = 0; a < 360; a += 45) offsets.push([Math.round(r * Math.cos((a * Math.PI) / 180)), Math.round(r * Math.sin((a * Math.PI) / 180))]);
+    for (const [ox, oy] of offsets) {
+      await page.mouse.click(px + ox, py + oy);
+      await page.waitForTimeout(200);
+      const got = await page.evaluate(() => window.__cnxProbe.controls().trekker.pick);
+      if (got === row) return;
+      if (got !== null) await page.mouse.click(px + ox, py + oy); // a second click on the same nucleus lifts the pick: put it back for the next try
+    }
+    assert.fail(`could not pick nucleus ${n}`);
+  }
+
+  test("opens on the projection and the nuclei on the tissue, as the old page did, with the head, the evidence marks and the insights of the old page", async () => {
+    const page = await openLinked();
+    const s = await snapshot(page);
+    assert.deepEqual(s.panels.map((p) => p.space), ["projection:000", "trekker:space"]);
+    assert.deepEqual(s.panels.map((p) => p.nPoints), [ref.n, ref.n]);
+    assert.ok((await page.locator(".cnx-lk-pane-title").allInnerTexts()).includes("Physical (Trekker)"));
+    // the old page opened with the marks on the nuclei that have a picture of their evidence
+    assert.equal(s.controls.trekker.evidence, true);
+    const button = page.locator(".cnx-panel-info-inline");
+    assert.equal(await button.getAttribute("title"), "Trekker coordinate source, QC & Moran's I");
+    assert.equal((await page.locator(".cnx-insights-head").innerText()).replace(/\s+/g, " ").trim().toUpperCase(), ref.insights.head.replace(/\s+/g, " ").trim().toUpperCase());
+    await button.click();
+    await page.locator("[data-card]").first().waitFor();
+    assert.equal(await page.locator("[data-card]").count(), 6);
+    assert.equal((await snapshot(page)).controls.trekker.insights.tab, "qc");
+    await page.close();
+  });
+
+  test("the badge on the Trekker panel has the old page's Moran's I for a number and a gene, and none for a category", async () => {
+    const page = await openLinked();
+    assert.equal(await page.locator(".cnx-moran-badge").count(), 0);
+    for (const [name, key] of [["Myelination", "meta:Myelination"], ["nUMI", "meta:nUMI"]]) {
+      await colour(page, name);
+      await moranIs(page, key, name, linkedMoran);
+    }
+    await colour(page, "Gene expression");
+    await page.locator("#cnx-gene-input").fill("Dgkb");
+    await page.locator("#cnx-gene-input").press("Enter");
+    await page.waitForFunction(() => window.__cnxProbe.controls().trekker.moran?.label === "Dgkb");
+    await moranIs(page, "gene:Dgkb", "Dgkb", linkedMoran);
+    await page.locator(".cnx-moran-badge").click();
+    assert.match(await text(page, "dialog[open]"), /Spatial pattern/);
+    await page.keyboard.press("Escape");
+    await colour(page, "cluster group");
+    assert.equal(await page.locator(".cnx-moran-badge").count(), 0);
+    await page.close();
+  });
+
+  test("a click on a nucleus: the status, the niche by the colouring and the inspector are the old page's, for each of the eight nuclei", async () => {
+    const page = await openLinked();
+    await colour(page, "cluster group");
+    for (const n of ref.nuclei) {
+      await pickNucleus(page, n.n);
+      await page.waitForFunction((r) => window.__cnxProbe.controls().trekker.inspector?.row === r && window.__cnxProbe.controls().trekker.niche !== null, rows[n.n - 1]);
+      const t = (await snapshot(page)).controls.trekker;
+      assert.equal(t.niche.neighbours, n.niche_250.neighbours, `neighbours of ${n.n}`);
+      assert.deepEqual(Object.fromEntries(t.niche.levels.map((l) => [l.level, l.count])), n.niche_250.by_cluster, `by cluster of ${n.n}`);
+      assert.equal(t.inspector.barcode, n.barcode);
+      assert.equal(t.inspector.title, n.old_card.title_by_cluster);
+      assert.equal(t.insights.open, true);
+      // the old words of the readout and of the status
+      assert.equal((await text(page, '[data-readout="niche"] h3')).replace(/\s+/g, " ").trim(), `Niche of picked nucleus ${n.niche_250.neighbours} neighbours within 250 µm · by cluster`);
+      const status = (await text(page, '[data-pick="true"]')).replace(/\s+/g, " ").trim();
+      assert.ok(status.startsWith("ACTIVE CELL") || status.startsWith("Active cell"), status);
+      assert.ok(status.includes(`Picked nucleus ${n.barcode}`) && status.includes(`${n.niche_250.neighbours} neighbours within 250 µm`) && status.includes("Single-cell neighbourhood") && status.includes(n.old_card.title_by_cluster), status);
+      // the inspector's own lines: the place and the positioning, as the old card wrote them
+      const dd = (label) => page.locator("[data-inspector] dt", { hasText: new RegExp(`^${label}$`) }).locator("xpath=following-sibling::dd[1]").innerText();
+      assert.equal((await dd("Spatial")).replace(/\s+/g, " "), n.old_card.position.physical.replace(/\s+/g, " "));
+      for (const [k, v] of Object.entries(n.old_card.positioning)) assert.equal(t.inspector.positioning[k], v, `${k} of ${n.n}`);
+    }
+    // the niche of nothing: a click on empty space lifts the pick, the status and the inspector go
+    await page.screenshot({ path: path.join(process.env.CNX_T_SHOTS ?? "C:/Users/wangx/Projects/catch/rebuild/t", "content-trekker-linked-pick.png") });
+    await page.locator('[data-pick="true"] button').click();
+    const after = (await snapshot(page)).controls.trekker;
+    assert.equal(after.pick, null);
+    assert.equal(after.inspector, null);
+    assert.equal(await page.locator('[data-pick="true"]').count(), 0);
     await page.close();
   });
 });

@@ -10,7 +10,6 @@ import { levelColors } from "@cnx/derive";
 import type { Tokens } from "@cnx/ui";
 import { shownNumber } from "../projection/columnreader";
 import { loadNumeric } from "../projection/data";
-import { loadReceptor, receptorsOf } from "../clonal/data";
 import type { PickerPort } from "../projection/session";
 import { extraKey } from "../projection/table";
 import type { TableExtra } from "../projection/table";
@@ -31,8 +30,9 @@ import { EXTERNAL_ID, externalImage, parseExternal } from "./external";
 import type { ExternalPicture } from "./external";
 import { Inspector } from "./inspector";
 import { moransI } from "./moran";
-import { CloneIndex, neighbourhood, NICHE } from "./neighbours";
-import type { CloneRow, Neighbourhood } from "./neighbours";
+import { CloneLookup } from "./clones";
+import { neighbourhood, NICHE } from "./neighbours";
+import type { Neighbourhood } from "./neighbours";
 
 export type View = "pair" | "space" | "umap" | "morph";
 export const VIEWS: ReadonlyArray<{ value: View; label: string }> = [
@@ -99,7 +99,8 @@ export class TrekkerSession extends ScatterSession {
     this.metas = metaChoices(manifest);
     this.images = new SectionImages(dataset, renderer, () => this.push());
     this.pictured = { id: PICTURED, images: this.entry.image === null || this.entry.image === undefined ? [] : [this.entry.image as unknown as SectionImage] };
-    this.inspector = new Inspector(dataset, manifest, this.reader, () => this.data, () => this.conf, () => this.everyField(), () => this.positioningTitle(), (i) => this.neighbourhoodOf(i), (row) => this.clonesOf(row));
+    this.clones = new CloneLookup(dataset, manifest);
+    this.inspector = new Inspector(dataset, manifest, this.reader, () => this.data, () => this.conf, () => this.everyField(), () => this.positioningTitle(), (i) => this.neighbourhoodOf(i), (row) => this.clones.of(row));
     // what the inspector shows is in the report as soon as it changes, not at the next paint
     for (const signal of [this.inspector.record, this.inspector.open, this.inspector.tab, this.moran]) signal.subscribe(() => this.refreshReport());
   }
@@ -148,23 +149,7 @@ export class TrekkerSession extends ScatterSession {
     return { ...neighbourhood(d.xy, i, this.radius.value, by.codes, by.levels), by: this.colour.value === CLUSTER ? "cluster" : "cell type" };
   }
 
-  private readonly cloneIndex = new Map<string, Promise<CloneIndex>>();
-
-  /** The clone the cell has under each receptor of the data set (gene definition, as the Clonal UMAP starts); none for a data set without one. */
-  private async clonesOf(row: number): Promise<CloneRow[]> {
-    const out: CloneRow[] = [];
-    for (const r of receptorsOf(this.manifest)) {
-      let index = this.cloneIndex.get(r.receptor);
-      if (index === undefined) {
-        index = loadReceptor(this.dataset, r, "gene").then((l) => new CloneIndex({ receptor: r.receptor, rows: l.rows, ids: l.ids, nClones: r.n_clones.gene }));
-        this.cloneIndex.set(r.receptor, index);
-        index.catch(() => this.cloneIndex.delete(r.receptor));
-      }
-      const found = (await index).find(row);
-      if (found !== null) out.push(found);
-    }
-    return out;
-  }
+  private readonly clones: CloneLookup;
 
   /** The radius changed: the open nucleus is counted again. */
   setRadius(v: number): void {

@@ -55,6 +55,8 @@ export class Inspector {
   readonly tab = signal<InsightTab>("cell");
   readonly record = signal<InspectorRecord | null>(null);
   private latest = 0;
+  /** A click asked for the region to open and the nucleus is not shown yet; a refresh that overtakes the click must still open it. */
+  private opening = false;
 
   constructor(
     private readonly dataset: Dataset,
@@ -89,6 +91,7 @@ export class Inspector {
     const d = this.data();
     if (d === null) return;
     const ticket = ++this.latest;
+    if (open) this.opening = true;
     this.shown = { row, i, evidence };
     const [names, fields, meta, clones] = await Promise.all([this.dataset.cellNames(), this.fields(), Promise.all(this.manifest.meta.map((c) => this.reader.value(c.name, row))), this.clonesOf(row)]);
     if (ticket !== this.latest) return;
@@ -116,11 +119,15 @@ export class Inspector {
       neighbourhood: this.around(i),
       clones,
     };
-    if (open) this.openTab("cell");
+    if (this.opening) {
+      this.opening = false;
+      this.openTab("cell");
+    }
   }
 
   clear(): void {
     this.latest++;
+    this.opening = false;
     this.shown = null;
     this.record.value = null;
   }

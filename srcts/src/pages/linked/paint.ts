@@ -103,6 +103,17 @@ export function derive(me: LinkedSession): void {
   me.readClonotypes(effective);
   nicheOf(me, s.selection !== null);
   describeColour(me, s, inView, seen[0]);
+  moranOf(me, s);
+}
+
+/** The Moran's I of what the Trekker panel is coloured by, when it is a number or a gene (TK-09); the old badge scored the same values on the same places. */
+function moranOf(me: LinkedSession, s: ViewState): void {
+  const sp = [...me.loaded.values()].find((x) => x.ref.kind === "trekker");
+  if (sp === undefined) return;
+  const c = colouringOf(me, sp, s, undefined);
+  const label = me.bar.peek()?.label;
+  if (c.kind !== "num" || label === undefined || me.genePanels.on.value) me.trekker.scoreMoran(sp, "", null, "");
+  else me.trekker.scoreMoran(sp, label, c.values, `${c.min}|${c.max}|${c.values.length}|${s.appearance.pct}`);
 }
 
 /** The neighbourhood of the nucleus that was clicked: how many nuclei lie within the radius, and what they are (LNK-061). */

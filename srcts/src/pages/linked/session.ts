@@ -45,7 +45,7 @@ import { colourChoices, GENE_CHOICE, LinkedColour, PANELS_CHOICE, RGB_CHOICE } f
 import type { ColourChoice } from "./color";
 import { isClip } from "./range";
 import type { Clip } from "./range";
-import { cloneName, homeCamera, identityRows, loadLinkedSpace, panelKey, samePanel, sameSpace, spaceKey } from "./space";
+import { cloneName, homeCamera, identityRows, loadLinkedSpace, panelKey, samePanel, sameSpace, spaceKey, TREKKER_SPACE } from "./space";
 import type { LinkedSpace, PanelRef } from "./space";
 import { isCloneLayout } from "./clone";
 import type { CloneLayout, ClonotypeRow } from "./clone";
@@ -53,6 +53,7 @@ import { readClonotypes, readPanelGenes, readTypedGenes, READOUT_ROWS as ROWS, r
 import { GenePanels } from "./genepanels";
 import type { PanelScale } from "./genepanels";
 import { LinkedTrekker } from "./trekkerpanel";
+import { LinkedInsights } from "./trekkerinsights";
 import { clickAt, box, hoverAt, lasso, leave } from "./pointer";
 import { panPixels, resetView, rotatePixels, zoom } from "./moves";
 import { activeHidden, coloringOf, derive, draw, highlightIn, usePalette } from "./paint";
@@ -109,6 +110,8 @@ export class LinkedSession {
   /** "Separate panels": a panel of every chosen space for each gene (LNK-012). */
   readonly genePanels = new GenePanels();
   readonly trekker: LinkedTrekker;
+  /** The Trekker insights of the page: the cell inspector, the QC numbers and the Moran's I table. */
+  readonly insights: LinkedInsights;
   /** The receptors of the data set, each can have a clone panel; and whether there are Trekker nuclei. */
   readonly receptors: { id: string; name: string }[];
   readonly hasTrekker: boolean;
@@ -206,6 +209,7 @@ export class LinkedSession {
       inView: () => this.inView().map((s) => s.data),
     });
     this.reader = new ColumnReader(dataset, manifest);
+    this.insights = new LinkedInsights(this);
     this.table = new SelectionTable({ dataset, manifest, reader: this.reader, selection: () => this.effective.value, exported: (e) => (this.lastExport.value = e) });
     this.card = new CellCard({
       dataset,
@@ -268,7 +272,9 @@ export class LinkedSession {
   async open(): Promise<void> {
     const choice = initialChoice(this.manifest);
     const first = this.sections[0];
-    const refs: SpaceRef[] = [{ kind: "projection", id: choice.projection }, ...(first === undefined ? [] : [{ kind: "section" as const, id: first.id }])];
+    // the old page opened on the projection and the tissue; a data set whose tissue is its Trekker nuclei has them there
+    const tissue: SpaceRef[] = first !== undefined ? [{ kind: "section" as const, id: first.id }] : this.hasTrekker ? [{ kind: "trekker" as const, id: TREKKER_SPACE }] : [];
+    const refs: SpaceRef[] = [{ kind: "projection", id: choice.projection }, ...tissue];
     this.lastColumn = choice.group;
     const color: ColorBy = choice.group === null ? { kind: "none" } : { kind: "meta", column: choice.group };
     const s0 = initialState(this.dataset.fingerprint, "linked_views", refs.map((r) => newPanel(r, color)));
@@ -440,7 +446,7 @@ export class LinkedSession {
             this.loaded.set(key, sp);
             this.register(sp);
             this.startView(sp);
-            if (sp.ref.kind === "trekker") void this.trekker.ensure().then(() => this.push(), (e: unknown) => this.fail(e));
+            if (sp.ref.kind === "trekker") void this.insights.ensure().then(() => this.push(), (e: unknown) => this.fail(e));
             this.push();
           },
           (e: unknown) => {

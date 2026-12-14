@@ -7,7 +7,7 @@ import type { PanelRef } from "./space";
 /** The name of a space as the panel is titled. */
 export function nameOf(me: LinkedSession, ref: SpaceRef): string {
   if (ref.kind === "clonal") return me.receptors.find((r) => r.id === ref.id)?.name ?? ref.id;
-  if (ref.kind === "trekker") return TREKKER_NAME;
+  if (ref.kind === "trekker") return "Physical (Trekker)";
   return ref.kind === "projection" ? (me.projections.find((p) => p.id === ref.id)?.name ?? ref.id) : (me.sections.find((s) => s.id === ref.id)?.name ?? ref.id);
 }
 

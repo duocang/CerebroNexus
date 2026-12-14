@@ -17,6 +17,8 @@ import { LinkedControls, LinkedGenes } from "./controls";
 import { LinkedHeader } from "./header";
 import { capNote } from "./names";
 import { LinkedColourBar } from "./legendbar";
+import "../trekker/trekker.css";
+import { Insights } from "../trekker/insightsview";
 import { Panes } from "./panes";
 import { downloadPng } from "./png";
 import { CohortStrip, Readout } from "./readout";
@@ -328,6 +330,7 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
         )}
       </div>
       {session !== null && <Readout session={session} />}
+      {session !== null && session.hasTrekker && <Insights session={session.insights} />}
       {session !== null && <TableView session={session} bridge={bridge} />}
     </section>
   );
