@@ -92,6 +92,8 @@ describe("panels, state and the saved picture (WebGL2 and Canvas 2D)", { timeout
           expect(r.height).toBe(SIZE.height * dpr);
           // the rectangle read off the canvas as the page does it is the renderer's own snapshot
           expect(r.cropped).toBeLessThanOrEqual(1);
+          // (a panel whose pixels are all opaque is read back to the byte)
+          if (id === "a") expect(r.cropped).toBe(0);
           // and the file, over its background colour, is that rectangle
           expect(r.png).toBeLessThanOrEqual(2);
           expect(r.inked).toBeGreaterThan(SIZE.width * SIZE.height * dpr * dpr * 0.2);

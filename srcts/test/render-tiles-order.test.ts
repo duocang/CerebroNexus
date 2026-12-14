@@ -15,8 +15,10 @@ declare const L: typeof Lib;
 
 const script = await bundlePage();
 const session = await openSession(script);
+const noted: string[] = [];
 afterAll(async () => {
   await session?.browser.close();
+  if (noted.length > 0) console.log(`Canvas 2D against WebGL2, whole panel, share of pixels more than 2 apart / largest byte difference:\n${noted.join("\n")}`);
 }, 120_000);
 const page = (): Page => (session as NonNullable<typeof session>).page;
 const maybe = session === null ? it.skip : it;
@@ -77,6 +79,7 @@ function check(got: Awaited<ReturnType<typeof both>>, layers: Layers, dpr: numbe
       expect(worst(have, want), `${backend}, dpr ${dpr}: ${p.name}: ${have.join(",")} should be ${want.map((v) => Math.round(v)).join(",")}`).toBeLessThanOrEqual(allowed);
     });
   }
+  noted.push(`dpr ${dpr}, ${JSON.stringify(layers)}: ${((got.panels.a?.over2 ?? 1) * 100).toFixed(3)}% / ${got.panels.a?.max ?? 0}`);
   // the two renderers, whole panel: no more than a share of the pixels more than 2 apart (points and lines are anti-aliased differently)
   expect(got.panels.a?.over2 ?? 1, `dpr ${dpr}: Canvas 2D against WebGL2`).toBeLessThanOrEqual(panelShare);
 }

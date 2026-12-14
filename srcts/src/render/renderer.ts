@@ -198,6 +198,7 @@ export interface Renderer {
   hasTile(image: string, key: TileKey): boolean;
   /** Frees every tile of the picture `image`. */
   dropTiles(image: string): void;
+  /** The tile cache's counts, and `waiting`: tiles the panels' views need that `putTile` has not been given (0: a picture saved now is complete). */
   tileStats(): TileStats;
   setPanel(id: string, spec: PanelSpec): void;
   removePanel(id: string): void;
