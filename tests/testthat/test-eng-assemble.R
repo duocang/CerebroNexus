@@ -351,7 +351,9 @@ test_that("the table of effects in spec 6.6 holds", {
     asm_edit(base, meta.colors = list(donor = list(d0 = "#112233"))),
     asm_edit(base, projections.exclude = list(), projections.default = "PCA"),
     asm_edit(base, meta.palette = "hue"),
-    asm_edit(base, appearance = list(point_size = 3))
+    asm_edit(base, appearance = list(point_size = 3)),
+    asm_edit(base, appearance = list(display = list(group_labels = TRUE))),
+    asm_edit(base, appearance = list(immune_tabs = list("Compare")))
   )) {
     expect_identical(diff(edited), c("d01/assemble", "package"))
   }
@@ -382,6 +384,43 @@ test_that("the table of effects in spec 6.6 holds", {
   )
   # nothing changed
   expect_identical(diff(base), character())
+})
+
+test_that("the author's presets reach the manifest defaults, a single immune tab as an array", {
+  asm_skip()
+  recipe <- asm_recipe(
+    asm_source(),
+    appearance = list(
+      point_size = 2.5,
+      point_opacity = 0.35,
+      display = list(
+        group_labels = TRUE,
+        color_clip = 0.02,
+        spatial_layout = "grid",
+        label_size = 14
+      ),
+      immune_tabs = list("Abundance")
+    )
+  )
+  built <- asm_build(recipe)
+  d <- built$manifest$defaults
+  expect_identical(d$point_size, 2.5)
+  expect_identical(d$point_opacity, 0.35)
+  expect_identical(d$display$group_labels, TRUE)
+  expect_identical(d$display$color_clip, 0.02)
+  expect_identical(d$display$spatial_layout, "grid")
+  expect_identical(d$display$label_size, 14L)
+  expect_identical(unlist(d$immune_tabs), "Abundance")
+  json <- paste(
+    readLines(file.path(built$path, "manifest.json"), warn = FALSE),
+    collapse = ""
+  )
+  expect_match(json, '"immune_tabs":\\s*\\[\\s*"Abundance"\\s*\\]')
+  # nothing preset: the Viewer's own defaults, null in the manifest
+  plain <- asm_build(asm_recipe(asm_source()))$manifest$defaults
+  for (key in c("point_size", "point_opacity", "display", "immune_tabs")) {
+    expect_null(plain[[key]])
+  }
 })
 
 test_that("the order of the levels of the recipe is the order of the data set", {

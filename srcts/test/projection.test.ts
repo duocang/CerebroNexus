@@ -155,6 +155,26 @@ describe("the page's session", () => {
     expect(calls.flags.at(-1)?.every((f) => f === 0)).toBe(true);
   });
 
+  it("starts with the point size, opacity and display choices the author preset in the Builder (B-17)", async () => {
+    const catalog = new Catalog(store);
+    catalog.setEntries([{ key: "tiny", label: "Tiny", fingerprint: "cnx1-aaaa", base_url: `${server.url}/tiny.cnx` }]);
+    const ds = catalog.select("tiny");
+    const base = await ds.manifest();
+    const manifest = {
+      ...base,
+      defaults: { ...base.defaults, point_size: 2.5, point_opacity: 0.35, display: { projection_group_labels: true, projection_draw_border: true, keep_square: true } },
+    } as Manifest;
+    const { port, calls } = fakeRenderer();
+    const session = new ProjectionSession(ds, manifest, port, null);
+    session.resize({ width: 600, height: 400 });
+    await session.open();
+    const spec = calls.panels.at(-1) as PanelSpec;
+    expect(spec.size).toBe(2.5);
+    expect(spec.opacity).toBe(0.35);
+    // the page's own switches start where the author put them; the plain key is the fallback of the page's own
+    expect([session.look.labels.value, session.look.border.value, session.look.square.value]).toEqual([true, true, true]);
+  });
+
   it("changes colour column, point size, opacity and share without a new upload or a new request", async () => {
     const { session, calls } = await opened();
     await session.setColumn("sample");

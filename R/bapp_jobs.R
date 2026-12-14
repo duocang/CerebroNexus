@@ -92,6 +92,9 @@ bapp_action_cancel <- function(ws, message, origin) {
 }
 
 #' Ask again for what failed or was stopped
+#'
+#' `step` asks for one step again (an analysis, `analysis:markers`), with the
+#' steps that could not be had without it.
 #' @noRd
 bapp_action_retry <- function(ws, message, origin) {
   jobs <- bapp_ws_jobs(ws)
@@ -102,12 +105,28 @@ bapp_action_retry <- function(ws, message, origin) {
   if (!is.null(dataset) && !(is.character(dataset) && length(dataset) == 1L)) {
     return(list(ok = FALSE, error = "`dataset` is the id of a data set"))
   }
+  step <- message$step
+  if (
+    !is.null(step) &&
+      !(is.character(step) && length(step) == 1L && !is.na(step))
+  ) {
+    return(list(ok = FALSE, error = "`step` is the name of a step"))
+  }
   live <- eng_jobs_status(jobs)$key
   keys <- names(ws$ended)
   if (!is.null(dataset)) {
     keys <- keys[vapply(
       keys,
       function(k) identical(ws$ended[[k]]$dataset, dataset),
+      NA
+    )]
+  }
+  if (!is.null(step)) {
+    # one step, and what cannot be had without it
+    asked <- bapp_step_with_dependents(step)
+    keys <- keys[vapply(
+      keys,
+      function(k) ws$ended[[k]]$step %in% asked,
       NA
     )]
   }

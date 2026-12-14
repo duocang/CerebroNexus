@@ -272,7 +272,15 @@ bapp_build_wait <- function(ws) {
   }
   bapp_ws_refresh(ws)
   plan <- ws$plan
+  # an analysis that ended without a result is left out (unless the user asked
+  # that the analyses must succeed: then it is a blocking problem and the
+  # build did not start); the report says so
+  left <- bapp_analyses_left_out(ws)
   recipe <- bapp_engine_recipe(ws$recipe, bapp_ws_home(ws))
+  if (length(left) && !is.null(plan)) {
+    recipe <- bapp_analyses_strip(recipe, left)
+    plan <- eng_plan(recipe, inputs = plan$inputs)
+  }
   ids <- vapply(recipe$datasets, function(d) d$id, "")
   app <- !is.null(recipe$output$dir) &&
     !identical(recipe$output$kind %||% "app", "datasets")
@@ -284,7 +292,12 @@ bapp_build_wait <- function(ws) {
   keys <- vapply(needed, function(id) plan$nodes[[id]]$key, "")
   forget <- keys[keys %in% c(jobs$stopped_keys, names(ws$ended))]
   bapp_ws_forget(ws, forget)
-  ws$build_job <- list(recipe = recipe, keys = keys, started = ws$clock())
+  ws$build_job <- list(
+    recipe = recipe,
+    keys = keys,
+    started = ws$clock(),
+    left_out = bapp_analyses_report_notes(left)
+  )
   eng_jobs_want(jobs, "build", plan, targets)
   ws$build$phase <- "running"
   invisible(NULL)
@@ -312,6 +325,28 @@ bapp_build_look <- function(ws) {
   tasks <- eng_jobs_status(jobs)
   failed <- tasks[tasks$key %in% keys & tasks$state == "failed", ]
   if (nrow(failed)) {
+    # the queue may have failed an analysis since the workspace last looked;
+    # what is left out is told from what it remembers
+    bapp_ws_note_ended(
+      ws,
+      failed[startsWith(failed$step, BAPP_ANALYSIS_PREFIX), , drop = FALSE]
+    )
+  }
+  if (nrow(failed) && bapp_build_may_leave_out(ws, failed)) {
+    # analyses that ended while the build waited: the build goes on without
+    # them, from the plan that has none of them
+    eng_jobs_release(jobs, "build")
+    ws$build_job <- NULL
+    # the steps that failed because they needed an analysis (`assemble`) are
+    # not the data set's: the plan without the analysis has others
+    bapp_ws_forget(
+      ws,
+      failed$key[!startsWith(failed$step, BAPP_ANALYSIS_PREFIX)]
+    )
+    ws$build$phase <- "waiting"
+    return(invisible(NULL))
+  }
+  if (nrow(failed)) {
     return(bapp_build_fail(
       ws,
       sprintf(
@@ -327,9 +362,43 @@ bapp_build_look <- function(ws) {
   invisible(NULL)
 }
 
+# Whether the build can go on without what failed: every analysis that failed
+# is one the queue has told the workspace about and the data set does not need
+# to succeed, and the other steps that failed (the ones that needed the
+# analysis, `assemble` first) are not in the plan the build would have without
+# those analyses.
+bapp_build_may_leave_out <- function(ws, failed) {
+  is_analysis <- startsWith(failed$step, BAPP_ANALYSIS_PREFIX)
+  if (!any(is_analysis)) {
+    return(FALSE)
+  }
+  left <- bapp_analyses_left_out(ws)
+  analysis <- bapp_analysis_name(failed$step[is_analysis])
+  covered <- vapply(
+    seq_along(analysis),
+    function(i) {
+      !is.null(left[[failed$dataset[is_analysis][[i]]]][[analysis[[i]]]])
+    },
+    NA
+  )
+  if (!all(covered)) {
+    return(FALSE)
+  }
+  if (all(is_analysis) || is.null(ws$plan)) {
+    return(all(is_analysis))
+  }
+  recipe <- bapp_analyses_strip(
+    bapp_engine_recipe(ws$recipe, bapp_ws_home(ws)),
+    left
+  )
+  plan <- eng_plan(recipe, inputs = ws$plan$inputs)
+  keys <- vapply(plan$nodes, function(n) n$key %||% "", "")
+  !any(failed$key[!is_analysis] %in% keys)
+}
+
 # What the process that publishes runs: `buildCerebro()` on the cache the queue
 # filled. The answer is small (the report as text, not the build object).
-bapp_publish_run <- function(recipe, cache, accounts, ran) {
+bapp_publish_run <- function(recipe, cache, accounts, ran, left_out = list()) {
   tryCatch(
     {
       built <- buildCerebro(
@@ -339,11 +408,22 @@ bapp_publish_run <- function(recipe, cache, accounts, ran) {
         progress = FALSE,
         ran = ran
       )
+      report <- built$report
+      # what the build left out of a data set is told in its entry
+      for (i in seq_along(report$datasets)) {
+        notes <- left_out[[report$datasets[[i]]$id]]
+        if (length(notes)) {
+          report$datasets[[i]]$left_out <- c(
+            report$datasets[[i]]$left_out,
+            as.list(notes)
+          )
+        }
+      }
       list(
         ok = TRUE,
         app = built$app,
         datasets = length(built$datasets),
-        report = eng_report_json(built$report)
+        report = eng_report_json(report)
       )
     },
     error = function(e) list(ok = FALSE, error = conditionMessage(e))
@@ -361,7 +441,7 @@ bapp_build_publish <- function(ws) {
   ws$build_job$publish <- mirai::mirai(
     {
       init()
-      run(recipe, cache, accounts, ran)
+      run(recipe, cache, accounts, ran, left_out)
     },
     init = jobs$init,
     run = bapp_publish_run,
@@ -369,6 +449,7 @@ bapp_build_publish <- function(ws) {
     cache = jobs$cache,
     accounts = accounts,
     ran = names(ws$ran) %||% character(),
+    left_out = job$left_out,
     .compute = paste0(jobs$profile, "-publish")
   )
   invisible(NULL)
