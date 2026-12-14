@@ -88,7 +88,7 @@ function CellTab({ session }: { session: TrekkerSession }): VNode {
         <>
           <h5>Niche of picked nucleus</h5>
           <p class="cnx-hint" data-neighbourhood-total>
-            {r.neighbourhood.total.toLocaleString("en-US")} neighbours within {r.neighbourhood.radius} µm · by cell type
+            {r.neighbourhood.total.toLocaleString("en-US")} neighbours within {r.neighbourhood.radius} µm · by {r.neighbourhood.by ?? "cell type"}
           </p>
           {r.neighbourhood.total === 0 ? (
             <p class="cnx-hint">No other nuclei within this radius — increase the niche radius.</p>

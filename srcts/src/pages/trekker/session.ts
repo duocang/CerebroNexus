@@ -101,7 +101,7 @@ export class TrekkerSession extends ScatterSession {
     this.pictured = { id: PICTURED, images: this.entry.image === null || this.entry.image === undefined ? [] : [this.entry.image as unknown as SectionImage] };
     this.inspector = new Inspector(dataset, manifest, this.reader, () => this.data, () => this.conf, () => this.everyField(), () => this.positioningTitle(), (i) => this.neighbourhoodOf(i), (row) => this.clonesOf(row));
     // what the inspector shows is in the report as soon as it changes, not at the next paint
-    for (const signal of [this.inspector.record, this.inspector.open, this.inspector.tab]) signal.subscribe(() => this.refreshReport());
+    for (const signal of [this.inspector.record, this.inspector.open, this.inspector.tab, this.moran]) signal.subscribe(() => this.refreshReport());
   }
 
   private refreshReport(): void {
@@ -142,7 +142,10 @@ export class TrekkerSession extends ScatterSession {
   /** The types of the nuclei around nucleus `i`, within the radius. */
   private neighbourhoodOf(i: number): Neighbourhood | null {
     const d = this.data;
-    return d === null ? null : neighbourhood(d.xy, i, this.radius.value, d.type.codes, d.type.levels);
+    if (d === null) return null;
+    // counted by the grouping the nuclei are coloured by: the clusters when they are, else the cell types
+    const by = this.colour.value === CLUSTER ? d.cluster : d.type;
+    return { ...neighbourhood(d.xy, i, this.radius.value, by.codes, by.levels), by: this.colour.value === CLUSTER ? "cluster" : "cell type" };
   }
 
   private readonly cloneIndex = new Map<string, Promise<CloneIndex>>();

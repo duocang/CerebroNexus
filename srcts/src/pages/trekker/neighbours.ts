@@ -19,6 +19,8 @@ export interface Neighbourhood {
   /** The nuclei within the radius, the one asked about not counted: the old page reads the neighbours. */
   total: number;
   rows: NeighbourRow[];
+  /** What the nuclei are counted by, as the page says it ("cell type", "cluster"). */
+  by?: string;
 }
 
 /** The other nuclei within `radius` of nucleus `i` (the edge included) by their types, the most frequent first, ties in the order of the levels. */
