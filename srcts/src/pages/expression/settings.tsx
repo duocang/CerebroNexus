@@ -27,6 +27,7 @@ export function ExpressionSettings({ session: s, open, onClose }: { session: Exp
       <SettingsSection title="Appearance" info={<AppearanceInfo />} infoTitle={APPEARANCE_TITLE}>
         <Slider label="Point size" min={1} max={20} step={0.5} value={s.pointSize.value} onChange={(v) => void s.setAppearance({ pointSize: v })} />
         <Slider label="Point opacity" min={0.1} max={1} step={0.05} value={s.opacity.value} onChange={(v) => void s.setAppearance({ opacity: v })} />
+        <Switch label="Draw border around cells" checked={s.border.value} onChange={(v) => s.setBorder(v)} />
         <Switch label="Keep plots square" checked={s.square.value} onChange={(v) => void s.setAppearance({ square: v })} />
       </SettingsSection>
       <SettingsSection title="Data">

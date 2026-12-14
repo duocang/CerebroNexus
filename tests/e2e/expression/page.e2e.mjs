@@ -62,7 +62,7 @@ describe("GE-10: the Settings drawer", () => {
     const titles = await drawer.locator("h4").allTextContents();
     assert.deepEqual(titles.map((t) => t.trim()), ["Appearance", "Data", "Group filters"]);
     for (const label of ["Point size", "Point opacity", "Show % of cells"]) assert.equal(await drawer.locator(".cnx-slider", { hasText: label }).count(), 1, label);
-    for (const label of ["Keep plots square", "Highest expression on top"]) assert.equal(await drawer.locator(".cnx-switch", { hasText: label }).count(), 1, label);
+    for (const label of ["Draw border around cells", "Keep plots square", "Highest expression on top"]) assert.equal(await drawer.locator(".cnx-switch", { hasText: label }).count(), 1, label);
     await drawer.locator(".cnx-slider", { hasText: "Show % of cells" }).locator("input").fill("50");
     await settled(page, 600);
     const s = await state(page);
@@ -86,7 +86,7 @@ describe("GE-13, GE-14, EXP-025: the boxes under the picture", () => {
     await page.locator(".cnx-summary").scrollIntoViewIfNeeded();
     await page.waitForFunction(() => window.__cnxProbe.charts().some((c) => c.id === "by_variable"), undefined, { timeout: 30_000 });
     const titles = (await page.locator(".cnx-expression .cnx-box h3").allTextContents()).map((t) => t.trim());
-    assert.deepEqual(titles, ["Details of selected cells", "Plot of selected cells", "Expression levels in selected cells", "Expression levels by group", "Expression levels by gene"]);
+    assert.deepEqual(titles, ["Table of selected cells", "Plot of selected cells", "Expression levels in selected cells", "Expression levels by group", "Expression levels by gene"]);
     // the variable: a category gives the number of selected cells in each level
     const sel = (await state(page)).controls;
     const chart = (await charts(page)).find((c) => c.id === "by_variable");
