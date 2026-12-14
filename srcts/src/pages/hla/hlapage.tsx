@@ -73,6 +73,17 @@ export function HlaPage(props: PageProps): VNode {
       {tab === "Motif Network" && props.bridge != null && (
         <div class="cnx-result-downloads">
           <button type="button" onClick={() => {
+            const request = document.getElementById("hla_tcr_motifs-network_export");
+            if (request instanceof HTMLInputElement && link.chain.value !== null) {
+              request.value = JSON.stringify({
+                fingerprint: props.dataset.fingerprint,
+                chain_id: link.chain.value,
+                min: link.minSize.value,
+                isolated: link.unconnected.value,
+                click: Date.now(),
+              });
+              request.dispatchEvent(new Event("change", { bubbles: true }));
+            }
             setShowPackage(true);
             setTab("HLA Associations");
           }}>Download analysis (tables + manifest)…</button>

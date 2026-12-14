@@ -262,9 +262,10 @@ describe("the numbers of HLA Associations and Data & QC are the old page's", { s
       for (const f of r.features) {
         await page.locator(`input[name="${P}-feature_type"][value="${f.type}"]`).check({ force: true });
         const first = f.members[0].cdr3;
-        const s = await ready(page, (x, w) => x.controls.chain.value === w.chain && x.controls.feature_type.value === w.type && x.controls.feature?.choices?.some((c) => c === w.id || c.endsWith(w.cdr3)), { chain, type: f.type, id: f.id, cdr3: first });
+        const s = await ready(page, (x, w) => x.controls.chain.value === w.chain && x.controls.feature_type.value === w.type && x.controls.feature?.choices?.some((c) => c === w.id || (w.type === "node" && c.endsWith(w.cdr3))), { chain, type: f.type, id: f.id, cdr3: first });
         const choices = s.controls.feature.choices;
-        const id = choices.includes(f.id) ? f.id : choices.find((c) => c.endsWith(first));
+        // A motif's first member can still be present in the previous node menu.
+        const id = f.type === "motif" || choices.includes(f.id) ? f.id : choices.find((c) => c.endsWith(first));
         await pick(page, "feature", id);
         for (const allele of Object.keys(f.overlap)) {
           const want = f.overlap[allele];
@@ -343,14 +344,32 @@ test("HL-01 to HL-16 network scopes, export entry and result tabs", { skip }, as
     await page.waitForFunction(() => window.__cnxProbe.stats().ready === true);
     await shot("network");
     await TAB(page, "Motif Network");
+    await chainOf(page, "TRA");
+    await setView(page, 5, true);
+    await page.keyboard.press("Escape");
     await page.getByRole("button", { name: /Download analysis/ }).click();
     await ready(page, (x) => x.tables.breadth !== undefined);
     await page.locator("#hla_tcr_motifs-pkg_min").waitFor();
     const size = page.locator("#hla_tcr_motifs-pkg_min");
     await page.waitForFunction(() => document.activeElement?.id === "hla_tcr_motifs-pkg_min");
+    await page.waitForFunction(() =>
+      document.getElementById("hla_tcr_motifs-chain")?.value === "TRA" &&
+      document.getElementById("hla_tcr_motifs-pkg_min")?.value === "5" &&
+      document.getElementById("hla_tcr_motifs-pkg_isolated")?.checked);
     const box = await size.boundingBox();
     assert.ok(box && box.y >= 0 && box.y + box.height <= page.viewportSize().height);
     await shot("package");
+    // Editing the package is local to the export. A fresh click restores
+    // the network settings even when the network itself did not change.
+    await size.fill("7");
+    await size.blur();
+    await page.locator("#hla_tcr_motifs-pkg_isolated").uncheck();
+    await TAB(page, "Motif Network");
+    await page.waitForFunction(() => window.__cnxProbe.controls().minSize === 5);
+    assert.equal((await view(page)).unconnected, true);
+    await page.getByRole("button", { name: /Download analysis/ }).click();
+    await page.waitForFunction(() => document.getElementById("hla_tcr_motifs-pkg_min")?.value === "5" &&
+      document.getElementById("hla_tcr_motifs-pkg_isolated")?.checked);
     await TAB(page, "HLA Associations");
     await page.locator("[data-tab='HLA Associations']").scrollIntoViewIfNeeded();
     await shot("associations");

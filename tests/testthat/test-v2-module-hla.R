@@ -521,3 +521,37 @@ test_that("an upload is the channel the manifest names, with its provenance (HLA
     }
   )
 })
+
+test_that("a network export follows the requested chain once and ignores a stale data set", {
+  ds <- vapp_stats_sample()
+  mock <- shiny::MockShinySession$new()
+  received <- new.env(parent = emptyenv())
+  mock$sendInputMessage <- function(inputId, message) {
+    received[[sub("^.*-", "", inputId)]] <- message$value
+  }
+  shiny::testServer(vapp_hla_server, args = hla_args(ds), session = mock, {
+    session$flushReact()
+    received$chain <- received$pkg_min <- NULL
+    request <- function(fp, name, size, isolated) {
+      as.character(jsonlite::toJSON(
+        list(fingerprint = fp, chain_id = info()$chains[[name]]$id, min = size, isolated = isolated),
+        auto_unbox = TRUE
+      ))
+    }
+    session$setInputs(network_export = request("another", "TRA", 5, TRUE))
+    expect_null(export_state$request)
+    expect_null(received$chain)
+    session$setInputs(network_export = request(fingerprint(), "TRA", 5, TRUE))
+    expect_identical(received$chain, "TRA")
+    expect_null(received$pkg_min)
+    session$setInputs(chain = "TRA")
+    expect_null(export_state$request)
+    expect_identical(received$pkg_min, "5")
+    expect_true(received$pkg_isolated)
+    session$setInputs(network_export = request(fingerprint(), "TRA", 7, FALSE))
+    expect_identical(received$pkg_min, "7")
+    expect_false(received$pkg_isolated)
+    session$setInputs(chain = "TRB")
+    expect_equal(as.integer(received$pkg_min), vapp_hla_min_nodes(entry()[["default_min_nodes"]]))
+  })
+})
