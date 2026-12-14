@@ -11,6 +11,7 @@ import {
   newPanel,
   removeFilter,
   removePanel,
+  resetImageView,
   restoreState,
   selectedRows,
   selectRows,
@@ -19,6 +20,7 @@ import {
   setCamera,
   setColorBy,
   setFilter,
+  setChannel,
   setHidden,
   setPage,
   setPalette,
@@ -61,7 +63,7 @@ function randomState(seed: number, steps: number): ViewState {
 
 function applyRandom(s: ViewState, r: () => number, pick: <T>(xs: readonly T[]) => T): ViewState {
   const cols = ["cluster", "sample", "phase"];
-  const op = Math.floor(r() * 14);
+  const op = Math.floor(r() * 15);
   switch (op) {
     case 0:
       return addPanel(
@@ -115,6 +117,10 @@ function applyRandom(s: ViewState, r: () => number, pick: <T>(xs: readonly T[]) 
       return clearSelection(s);
     case 12:
       return setAppearance(s, { pointSize: 0.5 + r() * 3, opacity: r(), pct: Math.round(r() * 100) });
+    case 14:
+      return r() < 0.15
+        ? resetImageView(s, "s1/img")
+        : setChannel(s, "s1/img", Math.floor(r() * 5), pick([{ visible: r() < 0.5 }, { color: "#00ff7f" }, { window: [r() * 10, 20 + r() * 100] as const }, { colormap: pick(["viridis", "greys", null] as const) }, { range: "full" }, { window: undefined }] as const));
     default:
       return r() < 0.8 ? setPalette(s, pick(cols), ["#ff0000", "#00ff00", "#0000ff"]) : setPalette(s, pick(cols), null);
   }
