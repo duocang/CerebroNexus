@@ -62,7 +62,7 @@ describe("GE-10: the Settings drawer", () => {
     const titles = await drawer.locator("h4").allTextContents();
     assert.deepEqual(titles.map((t) => t.trim()), ["Appearance", "Data", "Group filters"]);
     for (const label of ["Point size", "Point opacity", "Show % of cells"]) assert.equal(await drawer.locator(".cnx-slider", { hasText: label }).count(), 1, label);
-    for (const label of ["Keep plots square", "Highest expression on top"]) assert.equal(await drawer.locator(".cnx-switch", { hasText: label }).count(), 1, label);
+    for (const label of ["Draw border around cells", "Keep plots square", "Highest expression on top"]) assert.equal(await drawer.locator(".cnx-switch", { hasText: label }).count(), 1, label);
     await drawer.locator(".cnx-slider", { hasText: "Show % of cells" }).locator("input").fill("50");
     await settled(page, 600);
     const s = await state(page);

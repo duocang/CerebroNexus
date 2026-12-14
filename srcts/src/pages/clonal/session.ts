@@ -83,7 +83,10 @@ export class ClonalSession extends ScatterSession {
     this.receptor.value = first.id;
     this.projection.value = projection.id;
     const display = this.manifest.defaults?.display;
-    this.setAppearance({ opacity: display?.ir_scatter_opacity ?? this.manifest.defaults?.point_opacity ?? 0.8, pointSize: display?.ir_scatter_point_size ?? 1 });
+    this.setAppearance({
+      opacity: display?.ir_scatter_opacity ?? this.manifest.defaults?.point_opacity ?? 0.8,
+      pointSize: display?.ir_scatter_point_size ?? 1,
+    });
     await this.rebuild();
   }
 
@@ -175,7 +178,15 @@ export class ClonalSession extends ScatterSession {
     const cells = this.cells as ClonalCells;
     const column = this.split.value;
     const group = column === null ? undefined : this.groupData.get(column);
-    const set = (id: string): PointSet => ({ key: `clonal:${r.id}:${projection}:${id}`, n: this.n, rows: null, xy: data.xy, bounds: data.bounds, yDown: false, rank: this.rank });
+    const set = (id: string): PointSet => ({
+      key: `clonal:${r.id}:${projection}:${id}`,
+      n: this.n,
+      rows: null,
+      xy: data.xy,
+      bounds: data.bounds,
+      yDown: false,
+      rank: this.rank,
+    });
     this.paints.clear();
     this.kinds.clear();
     this.withReceptor = new Map();
@@ -227,7 +238,12 @@ export class ClonalSession extends ScatterSession {
         panels.push({ id: "all-group", set: set("all-group"), label: title }, { id: "all-clone", set: set("all-clone"), label: title });
         this.kinds.set("all-group", { type: "group" });
         this.kinds.set("all-clone", { type: "clone", group: -1 });
-        this.paints.set("all-group", { cat: { key: GROUP_KEY, title: column, codes, levels: group.levels, colors: group.colors }, order, skip: hideBackground ? background : null, unpickable: background });
+        this.paints.set("all-group", {
+          cat: { key: GROUP_KEY, title: column, codes, levels: group.levels, colors: group.colors },
+          order,
+          skip: hideBackground ? background : null,
+          unpickable: background,
+        });
         this.paints.set("all-clone", clone(hideBackground ? background : null));
         for (const k of used) {
           const id = `group-${k}`;
@@ -245,7 +261,11 @@ export class ClonalSession extends ScatterSession {
     const shown = panels.slice(0, cap.shown);
     this.notice.value = [notice, cap.notice].filter((x): x is string => x !== null).join(" ") || null;
     const spaceOf = (_p: Panel): SpaceRef => ({ kind: "clonal", id: r.id });
-    this.setPanels(shown, shown.map((p) => ({ kind: "meta" as const, column: this.kinds.get(p.id)?.type === "group" ? GROUP_KEY : CLONE_KEY })), spaceOf);
+    this.setPanels(
+      shown,
+      shown.map((p) => ({ kind: "meta" as const, column: this.kinds.get(p.id)?.type === "group" ? GROUP_KEY : CLONE_KEY })),
+      spaceOf,
+    );
     if (!this.tableExtended) {
       this.tableExtended = true;
       this.table.addExtras();
@@ -304,7 +324,11 @@ export class ClonalSession extends ScatterSession {
     if (c === null) return [];
     return [
       { key: extraKey("expansion"), label: "expansion", text: (row) => LEVELS[c.level[row] as number] ?? "" },
-      { key: extraKey("clone_size"), label: "clone_size", text: (row) => (c.clone[row] === -1 || this.sizes === null ? "" : shownNumber(this.sizes[c.clone[row] as number] as number)) },
+      {
+        key: extraKey("clone_size"),
+        label: "clone_size",
+        text: (row) => (c.clone[row] === -1 || this.sizes === null ? "" : shownNumber(this.sizes[c.clone[row] as number] as number)),
+      },
     ];
   }
 
@@ -330,7 +354,11 @@ export class ClonalSession extends ScatterSession {
         .map(([id, n], k) => ({ rank: k + 1, clone: `Clone ${id + 1}`, selected: n, size: sizes[id] as number }));
     }
     const before = this.readout.peek();
-    if (before.length !== rows.length || before.some((b, i) => b.clone !== (rows[i] as ClonotypeRow).clone || b.selected !== (rows[i] as ClonotypeRow).selected)) this.readout.value = rows;
+    if (
+      before.length !== rows.length ||
+      before.some((b, i) => b.clone !== (rows[i] as ClonotypeRow).clone || b.selected !== (rows[i] as ClonotypeRow).selected)
+    )
+      this.readout.value = rows;
     const shown = this.panels.value[this.leader()];
     this.boxes.value = {
       ...this.boxes.value,
@@ -351,7 +379,6 @@ export class ClonalSession extends ScatterSession {
   }
 
   override controls(): Record<string, unknown> {
-    const display = this.manifest.defaults?.display;
     return {
       ...super.controls(),
       receptor: this.current()?.receptor ?? null,
@@ -363,9 +390,9 @@ export class ClonalSession extends ScatterSession {
       definition: this.definition.value,
       showBackground: this.background.value,
       notice: this.notice.value,
-      groupLabels: display?.ir_group_labels ?? false,
-      pointBorder: display?.ir_draw_border ?? true,
-      keepSquare: display?.ir_keep_square ?? false,
+      groupLabels: this.groupLabels.value,
+      pointBorder: this.border.value,
+      keepSquare: this.squarePanels.value,
     };
   }
 }

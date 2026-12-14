@@ -1,9 +1,6 @@
-// The box the old Viewer put each part of a page in (`cerebroBox`), as the shared `Box` of `@cnx/ui` but with a place
-// after the info button for what the page wants in the title bar (the gear of the Distribution box); and the gear
-// itself (visual-diff C-29, TJ-05, TJ-06).
 import type { ComponentChildren, VNode } from "preact";
-import { useId, useState } from "preact/hooks";
-import { Icon, InfoButton } from "@cnx/ui";
+import { useState } from "preact/hooks";
+import { Box as SharedBox } from "@cnx/ui";
 
 export interface BoxProps {
   title: string;
@@ -16,24 +13,10 @@ export interface BoxProps {
 }
 
 export function Box({ title, info, bar, class: extra, children }: BoxProps): VNode {
-  const uid = useId();
-  const [folded, setFolded] = useState(false);
   return (
-    <section class={`cnx-card cnx-box ${extra ?? ""}`.trim()} aria-labelledby={`${uid}-title`} data-folded={folded ? "true" : undefined}>
-      <header>
-        <div class="cnx-card-title">
-          <h3 id={`${uid}-title`}>{title}</h3>
-          <InfoButton title={info.title}>{info.body}</InfoButton>
-          {bar}
-        </div>
-        <button type="button" class="cnx-box-tool" aria-expanded={!folded} aria-controls={`${uid}-body`} aria-label={folded ? `Expand ${title}` : `Collapse ${title}`} onClick={() => setFolded(!folded)}>
-          <Icon name={folded ? "plus" : "minus"} />
-        </button>
-      </header>
-      <div id={`${uid}-body`} hidden={folded}>
-        {children}
-      </div>
-    </section>
+    <SharedBox title={title} infoTitle={info.title} info={info.body} bar={bar} class={extra ?? ""}>
+      {children}
+    </SharedBox>
   );
 }
 

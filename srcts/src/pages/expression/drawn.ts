@@ -14,6 +14,7 @@ export const RAMP = "viridis";
 
 /** One panel as drawn: what it is called, what colours it, and the values behind the colours. */
 export interface Drawn {
+  facet?: { key: string; visible: number };
   id: string;
   label: string;
   genes: string[];
@@ -101,7 +102,7 @@ export function probePanelsOf(rows: readonly Drawn[], f: PanelFacts): ProbePanel
       ...(empty ? { reason: "No cells match these filters" } : {}),
       ...probeLines(sp),
       nPoints: f.n,
-      nVisible: f.shown,
+      nVisible: r.facet?.visible ?? f.shown,
       nSelected: f.selected,
       drawCount: f.drawCount,
       colorBy: kind === "none" ? { kind } : { kind, genes: r.genes },

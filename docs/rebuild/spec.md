@@ -597,7 +597,7 @@ f' = rb·(e - mx) + rd·(f - my) + my - dy
 - 一个细胞在某个定义下的克隆，取它在该受体上**第一行（表的顺序，样本按列表顺序）该列非空**的那一行（IMR-009）。四种定义分别取，所以同一个细胞在不同定义下可能来自不同的行。
 - **克隆大小不存**：它是同一个编号在 `rows` 上出现的次数，浏览器数一遍即可。Clonal UMAP 的链选择不适用（IMR-005 的链只管统计页）。
 - 克隆名字（V/J 基因串、CDR3）不进数组：悬停只显示细胞名和扩增等级（IMR-013），统计页读表。
-- 每个样本一张 `immune_repertoire` 表（`key = {sample}`），内容就是传入的那张表。统计页（Abundance、Diversity、Homeostasis、Isotype、Paired Scatter、Clone Sharing、Compare、SizeDist）读这些表，在 R 里算（TODO ST-07 至 ST-09）。
+- 每个样本一张 `immune_repertoire` 表（`key = {sample}`），内容就是传入的那张表。统计页（Abundance、Diversity、Homeostasis、Isotype、Paired Scatter、Clone Sharing、Compare、SizeDist）读这些表，在 R 里算（TODO ST-07 至 ST-09）。Homeostasis 按细胞元数据分组时，保留该列实际出现且非缺失的组。若某组没有克隆，各档比例均显示为零。未使用的因子水平不单列。样本模式保持原有范围。
 - **扩增等级**是 `immune/` 的约定常量，Clonal UMAP 和 Linked views 的克隆面板共用：Single（大小 ≤ 1）`#c7dcf0`、Small（≤ 5）`#8bb8de`、Medium（≤ 20）`#5e9bc7`、Large（≤ 100）`#2f6fd6`、Hyperexpanded（> 100）`#1d4ea0`；没有受体的细胞（背景）`#D9D9D9`。R 里是 `CNX_CLONE_BINS` 和 `CNX_CLONE_OTHER_COLOR`，前端从同一份定义生成。
 - 实测：100 万行表（四个定义各 1,000 级别以内的克隆）`add_immune()` 5.5 秒（WSL，未调优）。
 
@@ -607,6 +607,7 @@ f' = rb·(e - mx) + rd·(f - my) + my - dy
 
 - **写什么**：数据里出现的每条 TCR 链（TRA、TRB、TRG、TRD，按这个顺序）各一个网络，编号 `000` 起。网络是"All cells"范围、默认过滤下的那一张：先用 `hla_choose_initial_samples` 取首批样本（能放进规模保护的全部样本，否则按独立 CDR3 数从大到小加入），在这批样本的细胞上建图。节点是唯一 CDR3（`receptor_key = "v_gene+cdr3"` 时是 V 基因加 CDR3），同长度、Hamming 距离恰为 1 的两个节点连边。布局坐标写入时算好（含孤立点，孤立点排在连通部分下方的网格上），浏览器不做物理模拟。
 - **规模保护**：单个长度箱里独立 CDR3 超过 2,500，或总数超过 20,000，不建图。该链仍有清单项，`status` 为 `guard`、`message` 是保护的原文；没有可建的节点时 `status` 为 `empty`。这两种情况没有文件。
+- HLA 网络的组筛选沿用 All 与 None 的含义。未设置的列保留所有组，明确取消全部选项的列保留零个细胞，多列按交集筛选。
 - **清单 `hla`**：`{chains, initial_samples, filters, color_levels, lineage_column, lineage_declared, tcr_selection, tcr_selection_detail, observation_unit, receptor_key, typing}`。`filters` 是每个可过滤分组列（含 `sample`）的全部取值，`color_levels` 是每个分组列的取值个数（页面据此决定哪些列可以着色，上限 24，HLA-010）。`lineage_column` 是声明的谱系列，没声明时按取值像不像 T 细胞谱系推一个，`lineage_declared` 为假（页面据此显示"inferred"警告，HLA-035）；都没有则为 `null`。`tcr_selection` 取 `association-conditioned`、`synthetic`、`antigen-selected` 或 `null`（HLA-023 的警示）。`observation_unit` 取 `cell` 或 `analysis_unit`。`typing` 表示 `tables/` 里有没有 `hla_typing` 表。
 - **每条链**：`{id, chain, status, message, n_cells, n_segments}`；`ok` 时再加 `n_nodes`、`n_edges`、`n_components`、`n_motifs`（大小不小于 2 的分量个数）、`n_shown`（默认视图里的节点数）、`default_min_nodes`（节点数大于 2,000 取 6，大于 500 取 4，否则 2，HLA-004）、`node_columns` 和三个文件：
   - `graph.bin`（packed，4 字节的数全放在一起）：`xy` f32 `[2n]`（布局，x 和 y 交错）、`count` u32 `[n]`（节点的观察数，单细胞是细胞数）、`comp` u32 `[n]`（全图连通分量编号，从 0 起）、`cluster` i32 `[n]`（默认视图里的 motif 编号，不在默认视图里为缺失）、`edges` u32 `[2m]`（节点下标对，从 0 起）。"最小 motif 大小"和"显示孤立点"两个控件在浏览器里只是对 `comp` 的大小做筛选，不用建图。

@@ -1,6 +1,9 @@
 // The Trajectory page without a screen (TRJ-001 to TRJ-009, TRJ-016, TRJ-017): one panel with the cells of
 // one trajectory, their edges drawn under them, coloured by state, pseudotime or a grouping column. The
 // pictures under the panel (distribution, states by group, metrics) read the same session.
+import { usedLevels } from "../projection/split";
+import { capPanels } from "@cnx/layout";
+import type { LayoutSpec } from "@cnx/layout";
 import { signal } from "@preact/signals";
 import type { Dataset } from "@cnx/dataset";
 import type { Manifest } from "@cnx/protocol";
@@ -109,6 +112,37 @@ export class TrajectorySession extends ScatterSession {
     if (!c.startsWith("@")) await this.loadedGroup(c);
   }
 
+  readonly columns = signal<number | "auto">("auto");
+  readonly syncZoom = signal(true);
+
+  protected override layoutSpec(count: number): LayoutSpec {
+    return { ...super.layoutSpec(count), columns: this.columns.value };
+  }
+
+  protected override targets(id: string): string[] {
+    return this.syncZoom.value ? this.panels.value.map((panel) => panel.id) : [id];
+  }
+
+  readonly splitColumn = signal<string | null>(null);
+  private readonly exclusions = new Map<string, Uint8Array>();
+  protected override readonly pooledCounts = true;
+  private splitRequest = 0;
+  private allSplits = false;
+
+  async splitBy(column: string | null, all: boolean): Promise<void> {
+    const ticket = ++this.splitRequest;
+    try {
+      if (column !== null) await this.loadedGroup(column);
+      if (ticket !== this.splitRequest || this.disposed) return;
+      this.splitColumn.value = column;
+      this.allSplits = all;
+      const data = this.current.value;
+      if (data && this.set) this.panelsFor(data, this.set);
+    } catch (e) {
+      if (ticket === this.splitRequest && !this.disposed) this.error.value = e instanceof Error ? e.message : String(e);
+    }
+  }
+
   private show(data: TrajectoryData): void {
     this.current.value = data;
     this.gathered.clear();
@@ -121,7 +155,16 @@ export class TrajectorySession extends ScatterSession {
         ? old
         : (() => {
             const inverse = lookupOf(data.rows, this.n);
-            return { key, n: data.n, rows: data.rows, ...(inverse === undefined ? {} : { inverse }), xy: data.xy, bounds: data.bounds, yDown: false, rank: subsetRank(this.rank, data.rows, data.n) };
+            return {
+              key,
+              n: data.n,
+              rows: data.rows,
+              ...(inverse === undefined ? {} : { inverse }),
+              xy: data.xy,
+              bounds: data.bounds,
+              yDown: false,
+              rank: subsetRank(this.rank, data.rows, data.n),
+            };
           })();
     this.set = set;
     this.edgeLines = edgeLines(data);
@@ -129,8 +172,30 @@ export class TrajectorySession extends ScatterSession {
       this.tableExtended = true;
       this.table.addExtras();
     }
-    const panel: Panel = { id: PANEL, set, label: null };
-    this.setPanels([panel], this.colorBy(), () => ({ kind: "trajectory", id: data.id }));
+    this.panelsFor(data, set);
+  }
+
+  private panelsFor(data: TrajectoryData, set: PointSet): void {
+    const column = this.splitColumn.value;
+    const group = column === null ? undefined : this.groupData.get(column);
+    this.exclusions.clear();
+    this.notice.value = null;
+    const panels: Panel[] = [];
+    if (!group) panels.push({ id: PANEL, set, label: null });
+    else {
+      const codes = gatherCodes(group.column.codes, data.rows);
+      const used = usedLevels(codes, group.levels.length);
+      const cap = capPanels(used.length, !(this.renderer.device?.software ?? false), this.allSplits);
+      this.notice.value = cap.notice;
+      for (const level of used.slice(0, cap.shown)) {
+        const id = PANEL + ":" + level;
+        const skip = Uint8Array.from(codes, (c) => Number(c !== level));
+        this.exclusions.set(id, skip);
+        panels.push({ id, label: group.levels[level] as string, set: { ...set, key: JSON.stringify([set.key, column, level]) } });
+      }
+    }
+    this.setPanels(panels, this.colorBy(), () => ({ kind: "trajectory", id: data.id }));
+    this.push();
   }
 
   private colorBy(): { kind: "meta"; column: string } {
@@ -168,6 +233,12 @@ export class TrajectorySession extends ScatterSession {
   }
 
   override paintOf(panel: Panel): Paint {
+    const paint = this.basePaint(panel);
+    const skip = this.exclusions.get(panel.id);
+    return skip ? { ...paint, skip } : paint;
+  }
+
+  private basePaint(panel: Panel): Paint {
     const data = this.current.value;
     const c = this.color.value;
     if (data === null) return { cat: null };
@@ -175,7 +246,9 @@ export class TrajectorySession extends ScatterSession {
       return { cat: null, coloring: { kind: "num", values: data.pseudotime, ramp: RAMP, min: data.ptMin, max: data.ptMax } };
     }
     if (c === STATE_COLOR) {
-      return { cat: { key: STATE_COLOR, title: "State", codes: data.state.codes as Uint8Array | Uint16Array, levels: data.state.levels, colors: this.stateColors } };
+      return {
+        cat: { key: STATE_COLOR, title: "State", codes: data.state.codes as Uint8Array | Uint16Array, levels: data.state.levels, colors: this.stateColors },
+      };
     }
     const g = this.groupData.get(c);
     if (g === undefined) return { cat: null };
@@ -285,7 +358,11 @@ export class TrajectorySession extends ScatterSession {
   /** What the author preset for the boxes (TRJ-019). */
   display(): { densityOpacity: number; trendLine: boolean; trendWidth: number } {
     const d = this.manifest.defaults?.display;
-    return { densityOpacity: d?.trajectory_density_opacity ?? 0.6, trendLine: d?.trajectory_show_trend_line ?? true, trendWidth: d?.trajectory_trend_line_width ?? 2 };
+    return {
+      densityOpacity: d?.trajectory_density_opacity ?? 0.6,
+      trendLine: d?.trajectory_show_trend_line ?? true,
+      trendWidth: d?.trajectory_trend_line_width ?? 2,
+    };
   }
 
   /** The cells of the trajectory as a mask over the data set, and its states as a column over the data set (TRJ-013). */
@@ -324,15 +401,18 @@ export class TrajectorySession extends ScatterSession {
   override controls(): Record<string, unknown> {
     return {
       ...super.controls(),
+      splitBy: this.splitColumn.value,
+      columns: this.columns.value,
+      syncZoom: this.syncZoom.value,
       method: this.method.value,
       name: this.name.value,
       colorBy: this.color.value === STATE_COLOR ? "state" : this.color.value === PSEUDOTIME_COLOR ? "pseudotime" : this.color.value,
       methods: this.choices.map((c) => c.method),
       names: (this.choices.find((c) => c.method === this.method.value)?.trajectories ?? []).map((t) => t.name),
       variableChoices: this.variableChoices(),
-      groupLabels: this.manifest.defaults?.display?.trajectory_group_labels ?? false,
-      pointBorder: this.manifest.defaults?.display?.trajectory_draw_border ?? true,
-      keepSquare: this.manifest.defaults?.display?.trajectory_keep_square ?? false,
+      groupLabels: this.groupLabels.value,
+      pointBorder: this.border.value,
+      keepSquare: this.squarePanels.value,
     };
   }
 }

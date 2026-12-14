@@ -202,13 +202,16 @@ export interface Sorting {
 }
 
 /** The rows that pass the filter of every column (a text the cell contains, in any case), in the order asked for. */
-export function arrange(table: NetTable, filters: readonly string[], sorting: Sorting | null): Uint32Array {
+export function arrange(table: NetTable, filters: readonly string[], sorting: Sorting | null, search = ""): Uint32Array {
+  const query = search.trim().toLowerCase();
   const wanted = filters.map((f) => f.trim().toLowerCase());
   const active = wanted.map((f, c) => (f === "" ? -1 : c)).filter((c) => c >= 0);
   let rows = new Uint32Array(table.rows);
   let n = 0;
   for (let r = 0; r < table.rows; r++) {
-    if (active.every((c) => table.text(c, r).toLowerCase().includes(wanted[c] as string))) rows[n++] = r;
+    if (!active.every((c) => table.text(c, r).toLowerCase().includes(wanted[c] as string))) continue;
+    if (query && !table.columns.some((_, c) => table.text(c, r).toLowerCase().includes(query))) continue;
+    rows[n++] = r;
   }
   rows = rows.slice(0, n);
   if (sorting !== null && sorting.column >= 0 && sorting.column < table.columns.length) {

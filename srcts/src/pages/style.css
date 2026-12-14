@@ -18,6 +18,7 @@
   /* colour: the old Viewer's palette (custom.css :root, lines 34-95) */
   --cnx-color-bg: #f7f7f8;
   --cnx-color-surface: #ffffff;
+  --cnx-color-result-high: #f97316;
   --cnx-color-sidebar: #ffffff;
   --cnx-color-canvas: #ffffff;
   --cnx-color-text: #1c1c1e;
@@ -147,6 +148,7 @@
   --cnx-canvas-min: 240px;
   --cnx-canvas-tall: 480px;
   --cnx-canvas-specialist: 560px;
+  --cnx-projection-chrome: 235px;
   --cnx-toolbar-min: 76px;
   --cnx-preview-width: 240px;
   --cnx-dot-size: 9px;
@@ -283,6 +285,7 @@
   color-scheme: dark;
   --cnx-color-bg: #141416;
   --cnx-color-surface: #1c1c1e;
+  --cnx-color-result-high: #804328;
   --cnx-color-sidebar: #1c1c1e;
   --cnx-color-canvas: #1c1c1e;
   --cnx-color-text: #f4f4f5;
@@ -841,6 +844,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--cnx-color-acce
 .cnx-result table.dataTable.stripe tbody tr:nth-child(even) { background: var(--cnx-color-hover); }
 .cnx-result table.dataTable.table-bordered th, .cnx-result table.dataTable.table-bordered td { border: var(--cnx-line-width) solid var(--cnx-color-border-soft); }
 .cnx-result table.dataTable.table-condensed th, .cnx-result table.dataTable.table-condensed td { padding: var(--cnx-space-2) var(--cnx-space-3); }
+.cnx-rpage table.dataTable.table-condensed tbody td { padding-block: var(--cnx-space-4); }
 .cnx-result table.dataTable th.dt-middle, .cnx-result table.dataTable td.dt-middle { vertical-align: middle; }
 div.dt-button-collection { z-index: var(--cnx-layer-menu); min-width: var(--cnx-control-min); padding: var(--cnx-space-1); border: var(--cnx-line-width) solid var(--cnx-color-border); border-radius: var(--cnx-radius); background: var(--cnx-color-surface); box-shadow: var(--cnx-shadow-3); }
 div.dt-button-collection .dt-button { display: block; width: 100%; min-height: 0; margin: 0; padding: var(--cnx-space-2) var(--cnx-space-5); border-color: transparent; background: transparent; text-align: left; font-size: var(--cnx-font-size-table); }
