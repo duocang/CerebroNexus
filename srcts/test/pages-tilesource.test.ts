@@ -130,11 +130,14 @@ class FakeRenderer {
   readonly held = new Set<string>();
   readonly puts: { key: TileKey; tile: DecodedTile | null }[] = [];
   readonly dropped: string[] = [];
+  /** Tiles it lets go of right after it takes them, once each (a cache that has no room for them all). */
+  readonly lose = new Set<string>();
   /** A renderer that has dropped everything it was given. */
   constructor(private readonly forgetful = false) {}
   putTile = (_image: string, key: TileKey, tile: DecodedTile | null): void => {
     this.puts.push({ key, tile });
     this.held.add(nameOf(key));
+    if (this.lose.delete(nameOf(key))) this.held.delete(nameOf(key));
   };
   hasTile = (_image: string, key: TileKey): boolean => !this.forgetful && this.held.has(nameOf(key));
   dropTiles = (image: string): void => {
@@ -432,6 +435,33 @@ describe("what is asked for", () => {
     // the fake store keeps its answers as the real one does
     expect(r.store.calls.length).toBe(total);
     expect(r.renderer.puts.length).toBeGreaterThan(total);
+  });
+
+  it("looks at the view once more when all is quiet, and fills the hole a tile the renderer let go of left", async () => {
+    const r = rig();
+    r.source.update(update({ panels: [corner()], channels: channelsOf(4, [0]) }));
+    // the renderer lets go of one tile of the fine level as it arrives, as a cache with room for less than two views does
+    r.renderer.lose.add("0|0|0|0|0|0");
+    await drain(r);
+    await r.source.idle();
+    await tick();
+    await drain(r);
+    expect(r.renderer.puts.filter((p) => nameOf(p.key) === "0|0|0|0|0|0").length).toBe(2);
+    expect(r.renderer.held.has("0|0|0|0|0|0")).toBe(true);
+  });
+
+  it("looks again only once for one update, so a renderer that holds nothing does not make it ask for ever", async () => {
+    const r = rig({ forgetful: true });
+    r.source.update(update({ panels: [corner()], channels: channelsOf(4, [0]) }));
+    await drain(r);
+    await r.source.idle();
+    for (let i = 0; i < 5; i++) await tick();
+    const after = r.renderer.puts.length;
+    for (let i = 0; i < 20; i++) await tick();
+    expect(r.renderer.puts.length).toBe(after);
+    // the first pass and the one refill put each tile, no more
+    const first = new Set(r.renderer.puts.map((p) => nameOf(p.key))).size;
+    expect(after).toBeLessThanOrEqual(first * 2);
   });
 
   it("leaves a failure in `errors`, does not try again by itself, and `retry()` tries again for the failed ones only", async () => {

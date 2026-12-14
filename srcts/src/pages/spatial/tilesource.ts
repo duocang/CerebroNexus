@@ -128,6 +128,8 @@ export class TileSource {
   private running = 0;
   private closed = false;
   private last: TileUpdate | undefined;
+  /** The refill after idle was done for the last `update`: one is enough, a renderer that cannot hold the view must not make this loop. */
+  private refilled = false;
   private readonly count: TileSourceStats = { requests: 0, cancelled: 0, inflightMax: 0, delivered: 0, missing: 0, errors: 0 };
 
   constructor(private readonly opt: TileSourceOptions) {
@@ -153,6 +155,12 @@ export class TileSource {
    * size, the placement, the plane, which channels are shown), not when a tile arrives.
    */
   update(input: TileUpdate): void {
+    this.refilled = false;
+    this.fill(input);
+  }
+
+  /** What `update` does; also what the one refill after idle does (see `settle`). */
+  private fill(input: TileUpdate): void {
     if (this.closed || this.opt.dataset.signal.aborted) return;
     this.last = input;
     const { z, t } = this.checkPlane(input.plane);
@@ -374,7 +382,16 @@ export class TileSource {
     if (job.settled) return;
     job.settled = true;
     this.pending--;
-    if (this.pending === 0) for (const done of this.idlers.splice(0)) done();
+    if (this.pending > 0) return;
+    for (const done of this.idlers.splice(0)) done();
+    // A tile that arrived may have pushed out one the view still wants (a jump far off with room for less than two views):
+    // nothing calls `update` for that, so once all is quiet the view is looked at again, once.
+    if (!this.refilled && this.last !== undefined) {
+      this.refilled = true;
+      queueMicrotask(() => {
+        if (this.pending === 0 && this.last !== undefined) this.fill(this.last);
+      });
+    }
   }
 }
 
