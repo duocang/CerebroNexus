@@ -9,7 +9,7 @@
 import { computed, signal } from "@preact/signals";
 import type { ReadonlySignal } from "@preact/signals";
 import type { Dataset } from "@cnx/dataset";
-import { computeMask, countShown, legendCounts, levelColors, randomRank } from "@cnx/derive";
+import { computeMask, countShown, levelColors, randomRank } from "@cnx/derive";
 import type { Column, Columns, NumericColumn } from "@cnx/derive";
 import type { Manifest } from "@cnx/protocol";
 import type { Bridge, PageReport, ProbeExport } from "@cnx/bridge";
@@ -17,8 +17,8 @@ import { capPanels, layoutPanels } from "@cnx/layout";
 import type { Layout } from "@cnx/layout";
 import type { OverlayLayer, PanelSpec, Renderer } from "@cnx/render";
 import { FLAG_HIDDEN, FLAG_SELECTED } from "@cnx/render";
-import { clearSelection, fitCamera, initialState, newPanel, removeFilter, setAppearance, setCamera, setFilter, setHidden, setSelection, toggleHidden } from "@cnx/state";
-import type { Appearance, Camera2D, ColorBy, Filter, Selection, ViewState } from "@cnx/state";
+import { clearSelection, initialState, newPanel, removeFilter, setAppearance, setCamera, setFilter, setHidden, setSelection, toggleHidden } from "@cnx/state";
+import type { Appearance, ColorBy, Filter, Selection, ViewState } from "@cnx/state";
 import { DEFAULT_TOKENS } from "@cnx/ui";
 import type { LegendItem, Tokens } from "@cnx/ui";
 import { CellCard } from "../projection/card";
@@ -31,6 +31,7 @@ import { spatialReport } from "./report";
 import { gatherCodes, gatherFlags, isRgbImage, loadSection, panelId, pointOf, sectionsOf } from "./data";
 import type { SectionData } from "./data";
 import { SpatialDecor } from "./decor";
+import { activeHidden, legendOf, pictureSpan, pointDiameter, SectionLooks } from "./looks";
 import { Memo } from "./memo";
 import { SectionGenes } from "./genes";
 import type { Mode } from "./genes";
@@ -45,8 +46,6 @@ import type { Summary } from "./selection";
 import { imagesForRoi, isEmbedding, viewOfPanel } from "./views";
 import type { PanelDef, ViewDef } from "./views";
 import { loadEmbedding, makeDefs } from "./panels";
-
-const MIN_POINT = 2;
 
 export type SpatialRenderer = RendererPort & ImagePort & Pick<Renderer, "removePanel"> & Partial<Pick<Renderer, "stats" | "device">>;
 
@@ -91,6 +90,8 @@ export class SpatialSession {
   readonly scope: SectionScope;
   /** The group outlines and names, the ring round the points. */
   readonly decor = new SpatialDecor();
+  /** What the author preset for a section and for a ROI of it (SPT-019). */
+  readonly looks = new SectionLooks(this);
   private readonly memo = new Memo();
   readonly pointer: SpatialPointer;
   readonly moran: MoranShown;
@@ -346,7 +347,7 @@ export class SpatialSession {
       const kept = old.find((p) => p.space.kind === "section" && p.space.id === d.key);
       if (kept !== undefined) return setColored(kept, this.colorFor(d));
       const sec = this.loaded.get(d.view.key);
-      return newPanel({ kind: "section", id: d.key }, this.colorFor(d), sec === undefined ? undefined : this.homeCamera(sec));
+      return newPanel({ kind: "section", id: d.key }, this.colorFor(d), sec === undefined ? undefined : this.looks.home(sec));
     });
     this.state.value = { ...this.state.value, panels };
     this.notice.value = capPanels(defs.length, this.hasGpu(), this.showAll.value).notice;
@@ -481,14 +482,9 @@ export class SpatialSession {
   private startView(vk: string, sec: SectionData): void {
     let s = this.state.value;
     this.defs.forEach((d, i) => {
-      if (d.view.key === vk) s = setCamera(s, i, this.homeCamera(sec));
+      if (d.view.key === vk) s = setCamera(s, i, this.looks.home(sec));
     });
     this.state.value = s;
-  }
-
-  homeCamera(sec: SectionData): Camera2D {
-    const p = sec.presets;
-    return { ...fitCamera(sec.bounds), rotation_degrees: p?.rotation_degrees ?? 0, flip_x: p?.flip_x ?? false, flip_y: p?.flip_y ?? false };
   }
 
   async setColumn(name: string): Promise<void> {
@@ -632,7 +628,7 @@ export class SpatialSession {
   panPixels = (key: string, dx: number, dy: number): void => this.pointer.panPixels(key, dx, dy);
   zoom = (key: string, factor: number, px?: number, py?: number): void => this.pointer.zoom(key, factor, px, py);
   focusSelection = (key: string): void => this.pointer.focusSelection(key);
-  resetView = (key: string): void => this.pointer.resetView(key, (sec) => this.homeCamera(sec));
+  resetView = (key: string): void => this.pointer.resetView(key, (sec) => this.looks.home(sec));
 
   select(result: Selection): void {
     this.state.value = setSelection(this.state.value, { n: result.n, words: result.words });
@@ -681,14 +677,6 @@ export class SpatialSession {
     return `${this.dataset.fingerprint}:sec:${viewOfPanel(key)}`;
   }
 
-  /** The hidden levels that count now: those of the column the points are coloured by (CT-12). */
-  activeHidden(s: ViewState): Record<string, number[]> {
-    const colorBy = s.panels[0]?.colorBy;
-    if (colorBy === undefined || colorBy.kind !== "meta") return {};
-    const levels = s.hidden[colorBy.column];
-    return levels === undefined ? {} : { [colorBy.column]: levels };
-  }
-
   /** The codes of the colour column on the points of a view. */
   private codesOf(sec: SectionData, g: GroupData): Uint8Array | Uint16Array {
     const key = `${sec.id}|${g.name}`;
@@ -706,10 +694,10 @@ export class SpatialSession {
     if (this.status.value !== "ready") return;
     const n = this.n;
     // the masks are made again only when what they depend on changed, not for a move of the camera
-    const maskKey = JSON.stringify([this.activeHidden(s), s.filters, s.appearance.pct, this.groupData.size, this.numbers.size]);
+    const maskKey = JSON.stringify([activeHidden(s), s.filters, s.appearance.pct, this.groupData.size, this.numbers.size]);
     const { mask, shown } = this.memo.get("masks", [maskKey], () => {
-      const all = computeMask(n, this.activeHidden(s), s.filters, { pct: 100 }, this.columnsMap(), this.rank);
-      return { mask: all, shown: s.appearance.pct === 100 ? all : computeMask(n, this.activeHidden(s), s.filters, s.appearance, this.columnsMap(), this.rank) };
+      const all = computeMask(n, activeHidden(s), s.filters, { pct: 100 }, this.columnsMap(), this.rank);
+      return { mask: all, shown: s.appearance.pct === 100 ? all : computeMask(n, activeHidden(s), s.filters, s.appearance, this.columnsMap(), this.rank) };
     });
     const keys = this.panelSections();
     const by = s.panels[0]?.colorBy;
@@ -738,11 +726,9 @@ export class SpatialSession {
         (group === undefined ? ({ kind: "none", color: this.tokens.pointNone } as const) : ({ kind: "cat", codes: this.codesOf(sec, group), colors: group.colors, hidden: s.hidden[group.name] ?? [] } as const));
       const rect = { x: b.rect.x, y: b.rect.y - this.scrollTop, width: b.rect.width, height: b.rect.height };
       const scale = this.pointer.scaleOf(key, sec);
-      const px = sec.fixedSize !== undefined || !this.decor.autoSize.value ? (sec.fixedSize ?? this.base.pointSize) * s.appearance.pointSize : Math.max(MIN_POINT, sec.pointSize * scale * s.appearance.pointSize);
-      const spec: PanelSpec = { space, rect, camera: panel.camera, coloring, size: px, opacity: s.appearance.opacity, share: s.appearance.pct / 100 };
-      const first = sec.images[0];
-      const across = first === undefined ? 0 : first.levels[0].width * Math.hypot(first.affine[0], first.affine[1]) * scale * (typeof window === "undefined" ? 1 : window.devicePixelRatio || 1);
-      const layer = this.images.layer(sec, across);
+      const px = pointDiameter(sec, scale, this.looks.pixels(def.view, sec), s.appearance.pointSize, this.decor.autoSize.value);
+      const spec: PanelSpec = { space, rect, camera: panel.camera, coloring, size: px, opacity: this.looks.opacity(def.view, sec), share: s.appearance.pct / 100 };
+      const layer = this.images.layer(sec, pictureSpan(sec, scale));
       if (layer !== undefined) spec.image = layer;
       const lines = this.overlays.layer(sec, shown, this.tokens);
       const polygons = single && def.channel === null ? this.decor.polygons(sec, group, shown, signature) : undefined;
@@ -783,10 +769,7 @@ export class SpatialSession {
     this.genes.mark(firstSec);
     const only = this.defs.length === 1 && this.genes.mode.value === "gene" ? this.defs[0] : undefined;
     this.moran.show(only === undefined ? null : only.view.section, this.genes.gene.value, only === undefined ? [] : this.scope.only(only.view));
-    this.legend.value =
-      group === undefined
-        ? []
-        : Array.from(legendCounts(group.column, inView), (count, i) => ({ label: group.levels[i] as string, color: group.colors[i] as string, count, hidden: (s.hidden[group.name] ?? []).includes(i) }));
+    this.legend.value = legendOf(group, inView, s.hidden[group?.name ?? ""] ?? []);
   }
 
   report(): PageReport {

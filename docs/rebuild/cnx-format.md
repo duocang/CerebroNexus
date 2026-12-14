@@ -330,14 +330,23 @@
     "total_count": 5000,
     "truncated": true
   },
-  "presets": {"rotation_degrees": 90, "flip_x": true}
+  "presets": {
+    "rotation_degrees": 90,
+    "flip_x": true,
+    "point_size": 6,
+    "point_opacity": 0.8,
+    "rois": {
+      "R1": {"rotation_degrees": 45, "point_size": 4},
+      "R2": {"point_opacity": 0.5}
+    }
+  }
 }
 ```
 
 - `rows` 是本 section 的细胞在全数据集里的行号（升序、无重复），`xy` 是对应的坐标。一个细胞可以属于多个 section。
 - **坐标系**：写入器把所有 section 规范成同一种：x 向右、y 向下，单位是该 section 第 0 层图片的像素（没有图片时是源坐标）。Viewer 里没有任何坐标翻转。
 - `expr_id` 指向用哪个特征空间；`point_size` 是数据坐标下的默认点直径。
-- `presets` 是作者预设的变换，键固定：`rotation_degrees`、`flip_x`、`flip_y`，没给的键不写。
+- `presets` 是作者预设，没有则为 `null`；键固定顺序，没给的键不写：`rotation_degrees`、`flip_x`、`flip_y`、`point_size`、`point_opacity`、`rois`。前三项是这个 section 打开时视图的初始朝向，点和图一起转（先翻转再旋转，`rotation_degrees` 为正时在屏幕上逆时针，绕面板中心）。`point_size`（1 至 20）、`point_opacity`（0.1 至 1）的单位和范围同 `defaults.point_size`、`defaults.point_opacity`：给了就先于 `defaults` 和页面默认，用户在页面里改了仍覆盖，重置回预设。`rois` 是 `{<ROI 列的取值>: {rotation_degrees, point_size, point_opacity}}`（每个 ROI 至少一项，键按字节序），同样先于 section 的预设，只在 `spatial.roi_column` 不为 `null` 时有；某个 ROI 没写的项取 section 的，section 也没写的取 `defaults`。Trekker 图片的 `preset` 只有前三项。`manifest` 级核对：`rois` 需要 `roi_column`、取值在该列的 level 里（level 直接列在清单里时）、键按字节序，问题的类别是 `schema`。写入器：`add_section(presets = list(...))`。
 - `boundaries`：`bounds.bin`（packed：`cell` u32 每个多边形所属细胞的行号、`start` u32 每个多边形的顶点起止、`xy` f32 顶点）。`molecules`：`mol.bin`（packed：`gene` u32 基因编码、`start` u32 每个基因的起点、`xy` f32），基因字典是 `mol.genes.txt.gz`；每个 section 至多 200,000 个点，超过时均匀抽样并置 `truncated`。
 
 图片：
@@ -383,11 +392,12 @@
       }
     }
   ],
-  "roi": [100, 900, 50, 600]
+  "roi": [100, 900, 50, 600],
+  "opacity": 0.8
 }
 ```
 
-`affine` 是 `[a, b, c, d, e, f]`，`x' = a·x + c·y + e`，`y' = b·x + d·y + f`，把第 0 层图片的像素映到 section 坐标。第 0 层是原图（PNG 或 JPEG 的字节原样拷贝；长边超过 8,192 时反复减半）；其后每层长宽减半，直到长边不超过 512。`roi` 是 `[xmin, xmax, ymin, ymax]`（section 坐标）或 `null`。
+`opacity` 是图片的初始不透明度，0 至 1，可以不写，不写等于 1；`rgb` 与 `tiled` 都适用。用户在页面里改的是视图状态，不写回，"重置"回到它。`affine` 是 `[a, b, c, d, e, f]`，`x' = a·x + c·y + e`，`y' = b·x + d·y + f`，把第 0 层图片的像素映到 section 坐标。第 0 层是原图（PNG 或 JPEG 的字节原样拷贝；长边超过 8,192 时反复减半）；其后每层长宽减半，直到长边不超过 512。`roi` 是 `[xmin, xmax, ymin, ymax]`（section 坐标）或 `null`。
 
 ### 8.1 大显微图（`kind: "tiled"`）
 

@@ -1,0 +1,294 @@
+{
+  "format": "cnx",
+  "version": 1,
+  "dataset": {
+    "name": "presets",
+    "organism": "human",
+    "description": "Fixed sample of the author's spatial presets",
+    "date_of_analysis": "2026-12-14",
+    "observation_unit": "cell",
+    "source": "synthetic"
+  },
+  "n_cells": 60,
+  "cells": {
+    "names": {
+      "path": "cells/names.txt.gz",
+      "dtype": "text",
+      "bytes": 119,
+      "hash": "md5:4dc34ed779c223d5e38824a550822ad3",
+      "codec": "gzip"
+    }
+  },
+  "meta": [
+    {
+      "id": "000",
+      "name": "cell_type",
+      "kind": "categorical",
+      "dtype": "u8",
+      "levels": ["a", "b"],
+      "counts": [30, 30],
+      "colors": null,
+      "na_level": null,
+      "res": {
+        "path": "meta/000.u8",
+        "dtype": "u8",
+        "shape": [60],
+        "bytes": 60,
+        "hash": "md5:fd075c11197c279436b90c7f0404ed8e",
+        "codec": "none"
+      }
+    },
+    {
+      "id": "001",
+      "name": "roi",
+      "kind": "categorical",
+      "dtype": "u8",
+      "levels": ["R1", "R2", "R10"],
+      "counts": [20, 20, 20],
+      "colors": null,
+      "na_level": null,
+      "res": {
+        "path": "meta/001.u8",
+        "dtype": "u8",
+        "shape": [60],
+        "bytes": 60,
+        "hash": "md5:e129cdd893d0c920ecebb62d2a0dfc89",
+        "codec": "none"
+      }
+    }
+  ],
+  "groups": {
+    "columns": ["cell_type"],
+    "main_group": "cell_type",
+    "cell_cycle": null
+  },
+  "sample_column": null,
+  "projections": [
+    {
+      "id": "000",
+      "name": "umap",
+      "dims": 2,
+      "axes": ["UMAP_1", "UMAP_2"],
+      "bounds": [
+        [-0.999990225, 0.997494996],
+        [-0.999147415, 1]
+      ],
+      "res": {
+        "path": "proj/000.f32",
+        "dtype": "f32",
+        "shape": [60, 2],
+        "bytes": 480,
+        "hash": "md5:0686e19879f622de0bb5fc2d50f04019",
+        "codec": "none"
+      }
+    }
+  ],
+  "expression": [],
+  "gene_lists": null,
+  "spatial": {
+    "sections": [
+      {
+        "id": "000",
+        "name": "tuned",
+        "n": 60,
+        "expr_id": null,
+        "rows": {
+          "path": "spatial/000/rows.u32",
+          "dtype": "u32",
+          "shape": [60],
+          "bytes": 240,
+          "hash": "md5:32857a5c11936640df34e4b9f51821bf",
+          "codec": "none"
+        },
+        "xy": {
+          "path": "spatial/000/xy.f32",
+          "dtype": "f32",
+          "shape": [60, 2],
+          "bytes": 480,
+          "hash": "md5:7b9263e0ccddccf48097fa39cabe8071",
+          "codec": "none"
+        },
+        "bounds": [
+          [0, 64],
+          [0, 3]
+        ],
+        "point_size": 0.800000012,
+        "images": [],
+        "boundaries": null,
+        "molecules": null,
+        "presets": {
+          "rotation_degrees": 30,
+          "flip_y": true,
+          "point_size": 8,
+          "point_opacity": 0.4,
+          "rois": {
+            "R1": {
+              "rotation_degrees": -45,
+              "point_size": 3
+            },
+            "R10": {
+              "point_size": 12,
+              "point_opacity": 0.2
+            },
+            "R2": {
+              "point_opacity": 0.9
+            }
+          }
+        }
+      },
+      {
+        "id": "001",
+        "name": "plain",
+        "n": 60,
+        "expr_id": null,
+        "rows": {
+          "path": "spatial/001/rows.u32",
+          "dtype": "u32",
+          "shape": [60],
+          "bytes": 240,
+          "hash": "md5:32857a5c11936640df34e4b9f51821bf",
+          "codec": "none"
+        },
+        "xy": {
+          "path": "spatial/001/xy.f32",
+          "dtype": "f32",
+          "shape": [60, 2],
+          "bytes": 480,
+          "hash": "md5:7b9263e0ccddccf48097fa39cabe8071",
+          "codec": "none"
+        },
+        "bounds": [
+          [0, 64],
+          [0, 3]
+        ],
+        "point_size": 0.800000012,
+        "images": [
+          {
+            "id": "000",
+            "label": "he",
+            "kind": "rgb",
+            "affine": [0.1, 0, 0, 0.1, 0, 0],
+            "levels": [
+              {
+                "width": 1030,
+                "height": 700,
+                "res": {
+                  "path": "spatial/001/img/000/l0.png",
+                  "dtype": "png",
+                  "bytes": 29286,
+                  "hash": "md5:e9127fee67cf53329ce78ff088838b71",
+                  "codec": "none"
+                }
+              },
+              {
+                "width": 515,
+                "height": 350,
+                "res": {
+                  "path": "spatial/001/img/000/l1.png",
+                  "dtype": "png",
+                  "bytes": 34673,
+                  "hash": "md5:e123c6eb31a922976995b91fd8bdfb37",
+                  "codec": "none"
+                }
+              },
+              {
+                "width": 258,
+                "height": 175,
+                "res": {
+                  "path": "spatial/001/img/000/l2.png",
+                  "dtype": "png",
+                  "bytes": 18865,
+                  "hash": "md5:dff857d53d6a8dd6185a4eb0e99a203d",
+                  "codec": "none"
+                }
+              }
+            ],
+            "roi": null,
+            "opacity": 0.6
+          },
+          {
+            "id": "001",
+            "label": "mask",
+            "kind": "rgb",
+            "affine": [0.1, 0, 0, 0.1, 0, 0],
+            "levels": [
+              {
+                "width": 40,
+                "height": 40,
+                "res": {
+                  "path": "spatial/001/img/001/l0.png",
+                  "dtype": "png",
+                  "bytes": 323,
+                  "hash": "md5:2f0d19e0a659045c9fa3788dff940a24",
+                  "codec": "none"
+                }
+              }
+            ],
+            "roi": null
+          }
+        ],
+        "boundaries": null,
+        "molecules": null,
+        "presets": null
+      },
+      {
+        "id": "002",
+        "name": "partial",
+        "n": 30,
+        "expr_id": null,
+        "rows": {
+          "path": "spatial/002/rows.u32",
+          "dtype": "u32",
+          "shape": [30],
+          "bytes": 120,
+          "hash": "md5:78f66a0101482ec6856220403c30ad46",
+          "codec": "none"
+        },
+        "xy": {
+          "path": "spatial/002/xy.f32",
+          "dtype": "f32",
+          "shape": [30, 2],
+          "bytes": 240,
+          "hash": "md5:1d348d20f1955975c642615d7dc67c67",
+          "codec": "none"
+        },
+        "bounds": [
+          [0, 34],
+          [0, 3]
+        ],
+        "point_size": 0.800000012,
+        "images": [],
+        "boundaries": null,
+        "molecules": null,
+        "presets": {
+          "point_size": 2.5,
+          "rois": {
+            "R2": {
+              "rotation_degrees": 90
+            }
+          }
+        }
+      }
+    ],
+    "sample_column": null,
+    "roi_column": "roi"
+  },
+  "trajectories": [],
+  "immune": null,
+  "hla": null,
+  "trekker": null,
+  "tables": [],
+  "defaults": {
+    "projection": "umap",
+    "color_by": "cell_type",
+    "point_size": 4,
+    "point_opacity": 0.8,
+    "variable_to_compare": null,
+    "metrics": null,
+    "display": {
+      "spatial_layout": "grid"
+    },
+    "immune_tabs": null
+  },
+  "pages": ["projection", "linked_views", "spatial"]
+}
