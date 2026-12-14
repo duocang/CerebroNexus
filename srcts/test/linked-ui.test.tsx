@@ -22,6 +22,7 @@ import { LinkedSettings } from "../src/pages/linked/settings";
 import { pickWorkerFactory } from "./helpers/pick-harness";
 import { nodeWorkerFactory, startServer } from "./helpers/store-harness";
 import type { Server } from "./helpers/store-harness";
+import { fakeTiles } from "./helpers/tile-port";
 
 // the page is drawn in a small DOM, while fetch and the workers stay Node's, which the store needs
 const win = new Window();
@@ -92,6 +93,7 @@ async function opened(): Promise<LinkedSession> {
     addImage: (id) => void images.push(id),
     hasImage: (id) => images.includes(id),
     removeImage: () => undefined,
+    ...fakeTiles(),
   };
   const picker = createPicker(pickers.create());
   open.push(picker);

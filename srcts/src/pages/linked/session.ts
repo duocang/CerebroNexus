@@ -7,7 +7,7 @@ import { computed, signal } from "@preact/signals";
 import type { ReadonlySignal } from "@preact/signals";
 import type { Dataset } from "@cnx/dataset";
 import { randomRank } from "@cnx/derive";
-import type { Column, Columns, NumericColumn } from "@cnx/derive";
+import type { Columns, NumericColumn } from "@cnx/derive";
 import type { Manifest } from "@cnx/protocol";
 import type { Bridge, PageReport, ProbeExport } from "@cnx/bridge";
 import type { Box } from "@cnx/interact";
@@ -20,9 +20,7 @@ import {
   setAppearance,
   setCamera,
   setColorBy,
-  setHidden,
   setSelection,
-  toggleHidden,
 } from "@cnx/state";
 import type { Appearance, Camera, ColorBy, Filter, Selection, SpaceRef, ViewState } from "@cnx/state";
 import { DEFAULT_TOKENS } from "@cnx/ui";
@@ -39,6 +37,8 @@ import { SectionGenes } from "../spatial/genes";
 import type { Mode } from "../spatial/genes";
 import { SectionImages } from "../spatial/images";
 import type { ImagePort } from "../spatial/images";
+import { SectionTiles } from "../spatial/tilepics";
+import type { TilePort } from "../spatial/tilepics";
 import { arrange } from "./arrange";
 import type { Arranged, Box as PanelBox } from "./arrange";
 import { colourChoices, GENE_CHOICE, LinkedColour, PANELS_CHOICE, RGB_CHOICE } from "./color";
@@ -57,7 +57,7 @@ import { LinkedInsights } from "./trekkerinsights";
 import { clickAt, box, hoverAt, lasso, leave } from "./pointer";
 import { panPixels, resetView, rotatePixels, zoom } from "./moves";
 import { activeHidden, coloringOf, derive, draw, highlightIn, usePalette } from "./paint";
-import { addFilter, changeFilter, dropFilter, keep } from "./filters";
+import { addFilter, changeFilter, columnsMap, dropFilter, isolateLevel, keep, toggleLevel } from "./filters";
 import { focusSelection, unfocus } from "./focus";
 import { knows, nameOf, titleOf } from "./names";
 import { linkedReport } from "./report";
@@ -65,7 +65,7 @@ import { linkedReport } from "./report";
 /** The most clonotypes the readout of a selection lists (LNK-052). */
 export const READOUT_ROWS = ROWS;
 
-export type LinkedRenderer = RendererPort & ImagePort & Pick<Renderer, "removePanel"> & Partial<Pick<Renderer, "stats" | "device">>;
+export type LinkedRenderer = RendererPort & ImagePort & TilePort & Pick<Renderer, "removePanel"> & Partial<Pick<Renderer, "stats" | "device">>;
 
 export interface SectionInfo {
   id: string;
@@ -136,6 +136,8 @@ export class LinkedSession {
   readonly effective = signal<Selection | null>(null);
   readonly table: SelectionTable;
   readonly images: SectionImages;
+  /** The large tiled pictures on the panels in view: their layers, requests, controls and overview (VIV-19). */
+  readonly tiles: SectionTiles;
   readonly genes: SectionGenes;
   readonly colour: LinkedColour;
   readonly notice = signal<string | null>(null);
@@ -201,6 +203,7 @@ export class LinkedSession {
     if (isClip(clipDefault)) this.colour.clip.value = clipDefault;
     this.firstExpr = sectionsOf(manifest).find((s) => s.expr_id != null)?.expr_id ?? manifest.expression[0]?.id ?? "";
     this.images = new SectionImages(dataset, renderer, () => this.push());
+    this.tiles = new SectionTiles(dataset, renderer, this.images, { live: () => !this.disposed && !this.dataset.closed, dpr: () => (typeof window === "undefined" ? 1 : window.devicePixelRatio || 1) });
     this.genes = new SectionGenes(dataset, this.firstExpr, {
       changed: () => this.recolor(),
       redraw: () => this.push(),
@@ -602,27 +605,15 @@ export class LinkedSession {
   }
 
   toggleLevel(index: number): void {
-    const column = this.categoryColumn();
-    if (column === null) return;
-    this.state.value = toggleHidden(this.state.value, column, index);
-    this.push();
+    toggleLevel(this, index);
   }
 
   isolateLevel(index: number): void {
-    const column = this.categoryColumn();
-    const g = column === null ? undefined : this.groupData.get(column);
-    if (column === null || g === undefined) return;
-    const others = g.levels.map((_, i) => i).filter((i) => i !== index);
-    const hidden = this.state.value.hidden[column] ?? [];
-    const alone = others.every((i) => hidden.includes(i)) && !hidden.includes(index);
-    this.state.value = setHidden(this.state.value, column, alone ? [] : others);
-    this.push();
+    isolateLevel(this, index);
   }
 
   columnsMap(): Columns {
-    const all = new Map<string, Column>(this.numbers);
-    for (const [k, g] of this.groupData) all.set(k, g.column);
-    return all;
+    return columnsMap(this);
   }
 
   levelsOf(column: string): readonly string[] {
@@ -658,6 +649,7 @@ export class LinkedSession {
     this.disposed = true;
     this.latest++;
     this.images.dispose();
+    this.tiles.dispose();
   }
 
   // ---- moving and zooming, by the panel under the pointer (LNK-044, PRJ-131); `moves.ts` ----

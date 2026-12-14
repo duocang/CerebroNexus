@@ -24,6 +24,7 @@ import type { LinkedRenderer } from "../src/pages/linked/session";
 import { pickWorkerFactory } from "./helpers/pick-harness";
 import { nodeWorkerFactory, startServer } from "./helpers/store-harness";
 import type { Server } from "./helpers/store-harness";
+import { fakeTiles } from "./helpers/tile-port";
 
 const ascending = (n: number): Float64Array => Float64Array.from({ length: n }, (_, i) => i + 1);
 
@@ -147,6 +148,7 @@ function fakeRenderer(): { port: LinkedRenderer; calls: Calls } {
     addImage: (id) => void images.push(id),
     hasImage: (id) => images.includes(id),
     removeImage: () => undefined,
+    ...fakeTiles(),
   };
   return { port, calls };
 }

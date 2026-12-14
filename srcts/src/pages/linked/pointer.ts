@@ -6,7 +6,7 @@ import type { Box } from "@cnx/interact";
 import type { Camera, SpaceRef } from "@cnx/state";
 import type { PickerPort, Size } from "../projection/session";
 import type { LinkedSession } from "./session";
-import { spaceOfPanel } from "./space";
+import { panelKey, spaceOfPanel } from "./space";
 
 /** How far from a point a pointer still means that point, in pixels. */
 const HOVER_RADIUS = 8;
@@ -40,6 +40,7 @@ async function cellAt(me: LinkedSession, ref: SpaceRef, x: number, y: number): P
 /** The pointer moved over the canvas: the card of the cell under it, and the cell marked in the other panels (LNK-033). */
 export async function hoverAt(me: LinkedSession, x: number, y: number): Promise<void> {
   const p = me.panelAt(x, y);
+  me.tiles.pointer(p === null || p.thumb ? null : panelKey(p.ref), p?.x ?? 0, p?.y ?? 0);
   if (p === null || p.thumb) return;
   me.cardSpace = me.spaceOf(p.ref) ?? null;
   const row = await cellAt(me, p.ref, p.x, p.y);
@@ -56,6 +57,7 @@ export async function hoverAt(me: LinkedSession, x: number, y: number): Promise<
 
 export function leave(me: LinkedSession): void {
   me.card.leave();
+  me.tiles.pointer(null, 0, 0);
   me.panelUnderPointer = null;
   if (me.hovered.value !== -1) {
     me.hovered.value = -1;
