@@ -12,3 +12,9 @@ export { alignedAffine, alignMatrix, centerTarget, firstLevelSize, fitTarget, ha
 export type { Affine, MatrixAlign, PlaceInput, Placement, PlacementRange, PointBox, RecipeAlign } from "./placement";
 export { ancestorsOf, chooseTileLevel, tileBox, tileGrid, tileKey, TilesError, visibleTiles } from "./tiles";
 export type { TileBox, TileLevel, TileRef, TileView, VisibleTiles, VisibleTilesInput } from "./tiles";
+export { dragWindow, dtypeRange, resolveChannels, shownChannels, sliderRange, sliderStep, windowText } from "./channels";
+export type { ChannelDtype, ChannelPreset, ChannelSetting, DataSpan } from "./channels";
+export { AUTO_HIGH, AUTO_LOW, channelStats, HIST_BINS, histogramBars, histogramOf, percentile, windowMarks } from "./contrast";
+export type { ChannelStats, Histogram, StatTile } from "./contrast";
+export { cssPerPixel, niceLength, pointerOnPicture, scaleBar, spotsAt, tilesAt, valuesAt, valueText } from "./readout";
+export type { ChannelValue, PicturePlace, PixelSize, ReadSpot, ReadTile, ScaleBar } from "./readout";
