@@ -1254,6 +1254,7 @@
   - 参考：`49c8dbdd1`
   - 产物：Z 与 T 滑块（切换只换瓦片，不重建纹理）；概览（整图缩略与视野框，点击或拖动移动视野）；拆分（可拖动的分割线，左右各一组通道）；三者的状态进 `imageViews`
   - 验收：切 Z/T 后画面与 R 端按同一 z、t 读出的瓦片一致；概览里点一处视野中心落在该处；拆分线两侧各只画自己的通道（读像素）；三者的状态往返不变
+  - 备注（组件与 derive 层已做，未接进 Spatial 页（VIV-19），故不勾）：状态 `z/t/overview/split` 与通道 `side` 进 `imageViews`（`state/imagestack.ts`）；derive `planes/split/overview`；页面部件 `planesliders/splithandle/overview/pictureview`，`channelpanel/channelrow/channelcontrol` 加了 Z/T 滑块、右勾选、Split/Overview 按钮；接入点见 contracts.md 末节。证据：R 切片样本（`stack.ome.tif`，3 个 Z、2 个 T）——状态 z=2,t=1 发出 R 自己的查询、R 的瓦片等于公式、参考渲染逐像素一致；概览点击落点 derive 7 个视图 + happy-dom 拖动 + 真 Chrome 概览面板对参考；拆分两侧读像素对参考、真 Chrome 切口在 DPR1/2 等于 `splitLine`；序列化往返与随机序列测试。与 8.8.0 的差别（FP-10 候选）：拆分线是屏幕竖线而非图像坐标 u=const，旋转 90/270° 时不可拖；概览随主面板旋转翻转、不画点、图未全入视野时才出现；多了 Overview 开关按钮；All/None 两侧都动；Reset 只清通道；Z 深度单位取 `physical_size.unit`。未测：真 GPU、非整数 DPR、整页接线（VIV-19）、深色主题观感、与旧 Viewer 并排截图、拖动手感、xenium5k 真数据；无背景图的纯点缩略图（PRJ-115）新 Viewer 里尚无实现。待所有者定：Overview 按钮与 All/None 两侧行为是否接受；纯点缩略图放哪里做。
 
 - [ ] **VIV-16 轮廓**（M） — 渲染层、derive、独立组件已合入 `d4d8fb38c`（`npm run all` 1617 项过，规则无违规；三态按钮、4 像素门槛、3 万环与 300 万顶点上限、点击命中与 `bounds.bin` 行号逐个核对；真 Chrome 两后端整面板差异>64 的像素 DPR1 0.893%、DPR2 0.027%；63,162 细胞规模合成数据建索引 10 ms、选环 2–5 ms）；**未接进 Spatial 页（VIV-19）；真实 xenium5k `bounds.bin`、与 8.8.0 同视野轮廓数、首次打开用时均未测**，故不勾；与旧版 6 处差别见 contracts.md，待 FP-10；旧 SP-05 的 Cell boundaries 开关要与 Cells 按钮合并
   - 规格：第 4.8（`bounds.bin`）、8.4 节；清单 E 组
