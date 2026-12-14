@@ -6,7 +6,8 @@ import { colormapBytes, colormapColor, COLORMAP_NAMES, fadeBytes } from "@cnx/re
 import type { ColormapName } from "@cnx/render";
 
 // `colormapColor` of 8.8.0 (`git show 8.8.0:inst/viewer/www/ome_tiff.js`) run in Node, not rounded
-const old = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "fixtures", "colormaps-8.8.0.json"), "utf8")) as { t: number[]; maps: Record<string, number[][]> };
+const FIXTURE = path.resolve(import.meta.dirname, "fixtures", "colormaps-8.8.0.json");
+const old = JSON.parse(readFileSync(FIXTURE, "utf8")) as { t: number[]; maps: Record<string, number[][]> };
 
 describe("the colour scales", () => {
   it("are the nine of 8.8.0", () => {

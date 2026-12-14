@@ -489,7 +489,7 @@
 | `dropTiles(image)` | 释放这张图的全部瓦片 |
 | `tileStats()` | `{images, tiles, bytes, uploads, evictions, drawn}`（调试与测试用；`bytes` 不超过 `TILE_BUDGET_BYTES`） |
 
-**类型**：`TileLayer`（`id`；`matrix` 是第 0 层像素到 section 坐标的六个数，含剪切、已含用户对齐，与 `ImageLayer.matrix` 同义；`opacity`；`width`、`height`、`dtype`、`rgb`；`levels[{width, height, tileW, tileH}]`；`channels[{index, visible, color, min, max, colormap, side}]`；`plane {z, t}`；`split?`）、`TileKey {level, x, y, z, t, channel}`、`DecodedTile`（与 `store` 的同形：`{width, height, samples, data}`，`render` 不能导入 `store`，两份结构相同，`srcts/test/tile-types.test.ts` 核对互相可赋值）。缺字段（没有 `levels`、`channels` 为空、`min` 不小于 `max`、`rgb` 图没有通道 0）时两个后端都给明确的 `RenderError`，不用默认值补。
+**类型**：`TileLayer`（`id`；`matrix` 是第 0 层像素到 section 坐标的六个数，含剪切、已含用户对齐，与 `ImageLayer.matrix` 同义；`opacity`；`width`、`height`、`dtype`、`rgb`；`levels[{width, height, tileW, tileH}]`；`channels[{index, visible, color, min, max, colormap, side}]`；`plane {z, t}`；`split?`）、`TileKey {level, x, y, z, t, channel}`（`level`、`x`、`y` 是 `derive` 的 `TileRef`，`levels[]` 的元素是 `derive` 的 `TileLevel`：几何只在 `derive/tiles.ts` 声明一次，`render` 导入并再导出；`derive` 不能导入 `render`，所以方向只能这样）、`DecodedTile`（与 `store` 的同形：`{width, height, samples, data}`，`render` 不能导入 `store`，两份结构相同，`srcts/test/tile-types.test.ts` 核对互相可赋值）。缺字段（没有 `levels`、`channels` 为空、`min` 不小于 `max`、`rgb` 图没有通道 0）时两个后端都给明确的 `RenderError`，不用默认值补。
 
 **常量**：`TILE_BUDGET_BYTES` 256 MB（渲染器里瓦片的字节预算）、`MAX_TILES_PER_DRAW` 256、`MAX_INFLIGHT` 6、`TILE_IMAGE_LIMIT` 4、`CANVAS2D_MAX_CHANNELS` 8。
 

@@ -1,6 +1,10 @@
 // What the renderer is given to draw a large, tiled, multi-channel picture (VIV-13, docs/rebuild/contracts.md "Tile
 // layer"). Plain data. `render` may import `protocol`, `state` and `derive` only, so the samples a page gets from the
-// store are described here again, field for field (`DecodedTile` below is the same shape as the store's).
+// store are described here again, field for field (`DecodedTile` below is the same shape as the store's). The
+// geometry of a pyramid (`TileLevel`, `TileRef`) is `derive`'s (VIV-13b) and is used from there, not declared twice.
+import type { TileLevel, TileRef } from "@cnx/derive";
+
+export type { TileLevel, TileRef };
 
 /** The sample types of a tiled picture. */
 export type TileDtype = "u8" | "u16" | "u32" | "i8" | "i16" | "i32" | "f32";
@@ -18,14 +22,6 @@ export interface DecodedTile {
 
 /** The nine colour scales of a channel (the old Viewer's 8.8.0 list), `colormaps.ts`. */
 export type ColormapName = "viridis" | "magma" | "inferno" | "plasma" | "hot" | "jet" | "bone" | "copper" | "greys";
-
-export interface TileLevel {
-  width: number;
-  height: number;
-  /** Pixels in a stored tile. A level kept as strips is one tile wide: `tileW` is the level's width and `tileH` the rows of a virtual tile. */
-  tileW: number;
-  tileH: number;
-}
 
 export interface TileChannel {
   /** The channel's number in the picture (the tile service's `c`). */
@@ -55,7 +51,7 @@ export interface TileLayer {
   dtype: TileDtype;
   /** A colour picture of 8-bit red, green and blue (or red, green, blue and a fourth sample that is not used): one channel, no window or colour scale. */
   rgb: boolean;
-  /** Level 0 first, each smaller than the one before. */
+  /** Level 0 first, each smaller than the one before. A level kept as strips is one tile wide: `tileW` is its width and `tileH` the rows of a virtual tile. */
   levels: readonly TileLevel[];
   /** An `rgb` picture has one entry (`index` 0); its `min`, `max`, `color` and `colormap` are not used. */
   channels: readonly TileChannel[];
@@ -66,11 +62,8 @@ export interface TileLayer {
 }
 
 /** One tile of one channel: the cache key of the renderer's copy of it. */
-export interface TileKey {
-  level: number;
-  /** Column and row of the tile in the level (a strip level has column 0). */
-  x: number;
-  y: number;
+export interface TileKey extends TileRef {
+  /** `level`, and the column `x` and row `y` of the tile in it (a strip level has column 0), are `TileRef`'s. */
   z: number;
   t: number;
   /** The channel's `index`. */
