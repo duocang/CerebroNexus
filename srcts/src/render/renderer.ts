@@ -11,8 +11,10 @@ import type { UploadStats } from "./gl";
 import { paletteBytes, parseColor, RAMPS, rampBytes, RenderError } from "./palette";
 import type { RampName } from "./palette";
 import { OverlayDrawer } from "./overlay";
+import { ImageDrawer } from "./imagelayer";
 import { TileCache } from "./tilecache";
-import { fragmentSource, imageFragment, imageVertex, vertexSource } from "./shaders";
+import { TileDrawer } from "./tiledraw";
+import { fragmentSource, vertexSource } from "./shaders";
 import type { Mode } from "./shaders";
 import type { DecodedTile, TileKey, TileLayer, TileStats } from "./tiletypes";
 import { viewMatrix, viewMatrix3 } from "./view";
@@ -241,8 +243,8 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
   const panels = new Map<string, PanelSpec>();
   const gpu = new Map<string, PanelGpu>();
   const ramps = new Map<string, WebGLTexture>();
-  const images = new Map<string, { texture: WebGLTexture; width: number; height: number }>();
-  let imageProgram: { program: WebGLProgram; loc: Record<string, WebGLUniformLocation | null> } | null = null;
+  const pictures = new ImageDrawer(gl, stats, ATTRIBUTES.length);
+  const tileDrawer = new TileDrawer(gl, tiles, stats, ATTRIBUTES.length);
   const dirty = new Set<string>();
   let dpr = 1;
   let handle: number | null = null;
@@ -291,34 +293,6 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     return c.kind;
   }
 
-  function drawImage(spec: PanelSpec, space: Space): void {
-    const layer = spec.image;
-    const camera = spec.camera;
-    if (layer === undefined || camera.kind !== "2d") return;
-    const img = images.get(layer.id);
-    if (img === undefined) return;
-    const g = gl as WebGL2RenderingContext;
-    if (imageProgram === null) {
-      const program = compileProgram(g, imageVertex(), imageFragment());
-      const loc: Record<string, WebGLUniformLocation | null> = {};
-      for (const u of ["uView", "uModel", "uPixels", "uImage", "uAlpha"]) loc[u] = g.getUniformLocation(program, u);
-      imageProgram = { program, loc };
-    }
-    const { program, loc } = imageProgram;
-    g.useProgram(program);
-    // the points of an earlier panel left their attributes enabled; this draw has none
-    for (let k = 0; k < ATTRIBUTES.length; k++) g.disableVertexAttribArray(k);
-    g.uniformMatrix3fv(loc.uView ?? null, false, viewMatrix(camera, space.bounds, spec.rect, space.yDown).matrix);
-    const [a, b, c, d, e, f] = layer.matrix;
-    g.uniformMatrix3fv(loc.uModel ?? null, false, new Float32Array([a, b, 0, c, d, 0, e, f, 1]));
-    g.uniform2f(loc.uPixels ?? null, img.width, img.height);
-    g.uniform1f(loc.uAlpha ?? null, layer.opacity);
-    g.activeTexture(g.TEXTURE0);
-    g.bindTexture(g.TEXTURE_2D, img.texture);
-    g.uniform1i(loc.uImage ?? null, 0);
-    g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
-  }
-
   /** Gives the GPU copies back of the arrays `gone` used that no panel draws any more. */
   function releaseOverlay(gone: OverlayLayer | undefined): void {
     const held = new Set<ArrayBufferView>();
@@ -341,7 +315,8 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     g.clearColor((bg[0] * bg[3]) / 65025, (bg[1] * bg[3]) / 65025, (bg[2] * bg[3]) / 65025, bg[3] / 255);
     g.clear(g.COLOR_BUFFER_BIT);
 
-    drawImage(spec, space);
+    pictures.draw(spec, space.bounds, space.yDown);
+    tileDrawer.draw(id, spec, space.bounds, space.yDown, dpr, { x, y, width: w, height: h });
     const c = spec.coloring;
     const camera = spec.camera;
     if ((camera.kind === "3d") !== (space.sphere !== null)) {
@@ -549,28 +524,15 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       invalidateSpace(spaceId);
     },
     addImage(id, source, width, height) {
-      const g = gl as WebGL2RenderingContext;
-      const old = images.get(id);
-      if (old !== undefined) g.deleteTexture(old.texture);
-      const texture = makeTexture(g, true);
-      g.bindTexture(g.TEXTURE_2D, texture);
-      g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 1);
-      g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, 0);
-      g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, source);
-      g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
-      stats.textureUploads += 1;
-      images.set(id, { texture, width, height });
+      pictures.add(id, source, width, height);
       for (const [pid, p] of panels) if (p.image?.id === id) dirty.add(pid);
       if (dirty.size > 0) schedule();
     },
     removeImage(id) {
-      const old = images.get(id);
-      if (old === undefined) return;
-      (gl as WebGL2RenderingContext).deleteTexture(old.texture);
-      images.delete(id);
+      pictures.remove(id);
     },
     hasImage(id) {
-      return images.has(id);
+      return pictures.has(id);
     },
     putTile(image, key, tile) {
       tiles.put(image, key, tile);
@@ -625,11 +587,9 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       buffers.dispose();
       for (const info of programs.values()) (gl as WebGL2RenderingContext).deleteProgram(info.program);
       for (const t of ramps.values()) (gl as WebGL2RenderingContext).deleteTexture(t);
-      for (const i of images.values()) (gl as WebGL2RenderingContext).deleteTexture(i.texture);
-      images.clear();
+      pictures.dispose();
+      tileDrawer.dispose();
       tiles.dispose();
-      if (imageProgram !== null) (gl as WebGL2RenderingContext).deleteProgram(imageProgram.program);
-      imageProgram = null;
       overlay.dispose();
       for (const slot of gpu.values()) if (slot.palette) (gl as WebGL2RenderingContext).deleteTexture(slot.palette);
       programs.clear();
