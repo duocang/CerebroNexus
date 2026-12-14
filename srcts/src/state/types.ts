@@ -89,12 +89,31 @@ export interface ChannelView {
   colormap?: ChannelColormap | null;
   /** What the window sliders span: the data's own range, or every value the sample type holds. */
   range?: "data" | "full";
+  /** With the split on: where a ticked channel is drawn, on the left of the divider, on its right, or on both sides (absent). */
+  side?: ChannelSide;
 }
 
-/** What the user chose for one tiled picture. Z, T, the overview, the split and the outlines join it (VIV-15, VIV-16). */
+/** The side of the split divider a channel is drawn on. */
+export type ChannelSide = "both" | "left" | "right";
+
+/** The split view of a picture: whether the divider is there, and where, as a share of the picture's width. */
+export interface SplitView {
+  on: boolean;
+  /** 0.01 to 0.99 of level 0's width. */
+  x: number;
+}
+
+/** What the user chose for one tiled picture. The outlines join it (VIV-16). */
 export interface ImageView {
   /** By the channel's number in the picture, as text. */
   channels: Record<string, ChannelView>;
+  /** The Z plane and the time point shown, 0-based whole numbers; absent is the first. */
+  z?: number;
+  t?: number;
+  /** `false`: the user put the overview away. Absent: it shows when the picture is not all in view. */
+  overview?: boolean;
+  /** Absent: no divider. */
+  split?: SplitView;
 }
 
 export interface ViewState {

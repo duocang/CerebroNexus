@@ -627,14 +627,14 @@ test_that("the committed samples of the protocol are what the route answers, and
   samples_dir <- testthat::test_path("..", "protocol-samples", "tile")
   samples <- jsonlite::read_json(file.path(samples_dir, "samples.json"))
   services <- list()
-  for (image in c("tiles", "strips")) {
+  for (image in c("tiles", "strips", "stack")) {
     path <- vt_dataset(list(list(
       file = file.path(samples_dir, paste0(image, ".ome.tif")),
       label = image
     )))
     services[[image]] <- vt_service(path)
   }
-  expect_gte(length(samples$cases), 5L)
+  expect_gte(length(samples$cases), 8L)
   for (case in samples$cases) {
     expected <- readBin(
       file.path(samples_dir, case$body),
