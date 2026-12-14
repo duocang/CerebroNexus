@@ -223,6 +223,38 @@ eng_default_groups <- function(candidates) {
   if (length(plain)) plain[[1L]] else candidates[[1L]]
 }
 
+# The metadata columns that say which sample and which ROI a cell belongs to
+# (spec 6.5.2): the first column with a category, not left out, whose name is
+# one of the usual ones (any case, in this order). The Viewer reads the
+# declaration, so the guess is made here, once. Only a data set with sections
+# has them.
+ENG_SAMPLE_COLUMN_NAMES <- c("sample", "sample_id", "orig.ident")
+ENG_ROI_COLUMN_NAMES <- c("sample_roi", "roi", "roi_id", "region_of_interest")
+
+eng_default_spatial_columns <- function(manifest) {
+  if (!length(manifest$spatial$sections)) {
+    return(NULL)
+  }
+  columns <- Filter(
+    function(m) identical(m$kind, "categorical"),
+    manifest$meta
+  )
+  names <- vapply(columns, function(m) m$name, "")
+  first <- function(wanted) {
+    for (w in wanted) {
+      hit <- names[tolower(names) == w]
+      if (length(hit)) {
+        return(hit[[1L]])
+      }
+    }
+    NULL
+  }
+  out <- list()
+  out$sample_column <- first(ENG_SAMPLE_COLUMN_NAMES)
+  out$roi_column <- first(ENG_ROI_COLUMN_NAMES)
+  if (length(out)) out else NULL
+}
+
 # Columns that can be read as numbers: a number column, or text whose every
 # value is a number. Only the columns with a quality name are looked at.
 eng_numeric_columns <- function(manifest) {
@@ -401,6 +433,7 @@ eng_default_dataset <- function(
 
   projections <- vapply(manifest$projections, function(p) p$name, "")
   out$projections <- eng_default_projections(projections)
+  out$spatial <- eng_default_spatial_columns(manifest)
   out$blocked <- groups$blocked
   out
 }

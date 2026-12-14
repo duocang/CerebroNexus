@@ -2,6 +2,7 @@
 // data set switcher, the menu with its icons, and Preferences at the bottom.
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { gpuAvailable } from "@cnx/render";
 import { applyTheme, Icon, Select, Switch, THEME_EVENT } from "@cnx/ui";
 import type { ThemeMode } from "@cnx/ui";
 import type { Shell } from "./state";
@@ -86,10 +87,21 @@ function ThemeToggle(): VNode {
 
 /** What can be set for the whole Viewer; the switches are the old Viewer's, the ones this one still has. */
 export function Preferences({ shell }: { shell: Shell }): VNode {
-  const { tooltips, highestOnTop } = shell.prefs;
+  const { gpu, showAllPanels, tooltips, highestOnTop } = shell.prefs;
+  // the second switch is for a browser that has no GPU, or where the first one was turned off
+  const noGpu = !gpu.value || !gpuAvailable();
   return (
     <section class="cnx-preferences" aria-label="Preferences">
       <div class="cnx-preferences-heading">Preferences</div>
+      <Switch label="GPU acceleration" checked={gpu.value} onChange={(v) => (gpu.value = v)} help="Draws plots with WebGL2. Off draws them on a 2D canvas, which is slower and leaves out points on a big plot." />
+      {noGpu && (
+        <Switch
+          label="Show all panels"
+          checked={showAllPanels.value}
+          onChange={(v) => (showAllPanels.value = v)}
+          help="Without a GPU, Spatial and Linked views show 2 panels at a time. On shows as many as you pick; it can be slow."
+        />
+      )}
       <Switch label="Cell tooltips" checked={tooltips.value} onChange={(v) => (tooltips.value = v)} help="Shows a cell's details on hover. A click still pins them." />
       <Switch label="Highest expression on top" checked={highestOnTop.value} onChange={(v) => (highestOnTop.value = v)} help="Gene expression draws the highest values on top. Off keeps the input order." />
       <ThemeToggle />

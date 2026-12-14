@@ -1174,12 +1174,17 @@ cnxAssemble(path, fragments,
 
 **色板**（`eng_palette_colors(id, n)`）：`cerebro`（Viewer 自己的 40 色）、`distinct`（25 个手调的颜色）、`okabe_ito`（8 色）都是"先用它自己的颜色，不够时每多一个 level 取离已选颜色最远的候选"（CIELAB 距离，候选是 sRGB 网格去掉太暗、太亮和灰色的），`hue` 是均匀色相（`grDevices::hcl`）。与旧 Builder 的 `.cerebroExtendPalette()` 同一算法，但这里自成一份，不调用 `inst/`；超过 2,000 个 level 循环使用。颜色在清单里按写入器的规则存成小写。
 
-还没做的，记在 `left_out`（不静默丢）：
-- `spatial.images`、`spatial.transform`、`spatial.point`、`spatial.roi`、`spatial.sample_column`、`spatial.roi_column` 的**现状与目标**（B-13a 定稿，B-13d 实现；在 B-13d 之前下面"目标"里的 `align`、没有 `file` 的条目、`transform`、`point`、`roi`、两个列声明仍记在 `left_out`）：
-  - 现状：有 `file` 的条目由 `cnxAssemble(pictures = )` 把图片放到 section 后面（`file` 是 PNG 或 JPEG 时第 0 层就是这个文件，超过 8192 像素才减半；是 TIFF、OME-TIFF、QPTIFF、OME-Zarr、TIFF 文件夹或多文件 OME-TIFF 时写成 `tiled`，原文件拷入、不减半，第 4.8.1 节，VIV-05；section 已有同名图片是错误，不替换）。`range` 说图片落在哪里，坐标是已存的（y 向下）。`channels`、`registration`、`url` 随 VIV 组做（VIV-06）。
-  - 目标：`range` 有四种，不写按 `fit`（`pixels`、`units`、`cell_box` 同现状，`fit` 新增，公式见 4.8.2）；`align` 按 4.8.2 烧进 `affine`；没有 `file` 的条目改源自带图的 `affine`；`transform`、`point`、`roi` 写进 `presets`；`sample_column`、`roi_column` 写进清单顶层 `spatial`；`region` 对 `rgb` 图换成 `roi` 外框。这些键在 `eng_plan` 里**只落到 `assemble` 与 `package`**，不动 `ingest`、`expression` 的键，所以改对齐、朝向、点外观不经工作进程（`ingest` 的键里只有 `source`、`spatial.split_by`、`spatial.reductions`）。成像数据（Xenium）的图片与点的对齐靠 `align`，不靠 `range`。
+空间的各键（B-13d）：
+- `spatial` 的各键（图片、`transform`、`point`、`roi`、两个列声明）已由 B-13d 实现，不再有 `left_out` 的条目；它们的做法在上面的表里，下面是表里写不下的几处：
+  - 放置用 `eng_spatial_affine()`（4.8.2），`cnxAssemble()` 的 `pictures` 在 `R/cnx_assemble_spatial.R` 里调用它；`range` 不写是 `fit`；减半的次数、第 0 层的大小与写入器是同一条规则（长边超过 8,192 就减半），写入器收到的是"原文件像素"的 `affine`（前四个数除以 2^k），它再乘回去，所以进清单的就是 4.8.2 的结果。`opacity` 取 `align.opacity`，单独传。
+  - `region`：该 section 里 ROI 列取这个值的细胞，它们的点的外框写成清单图片的 `roi`；少于两个细胞或点不成面积是错误。要有 `roi_column`，取值要是该列的值，否则步骤以 `cnx_bad_assemble` 失败（不写任何文件）。`tiled` 图的 `region` 随 VIV-06。
+  - 没有 `file` 的条目（`pictures_source`）只认 `align`（含 `opacity`）；写了 `range` 或 `region` 步骤以 `eng_bad_recipe` 失败，找不到该 `label` 是错误。`align` 叠在这张图自己的 `affine` 上，绕它自己的中点，公式同 4.8.2 第二步；`align` 和 `opacity` 都没写的条目不碰那张图。
+  - `presets`：配方里的键盖在片段自带的 `presets` 之上（按键；`rois` 按 ROI 取值再按键），其余保持；`transform`、`point`、`roi` 里的 section 名必须是被带入的 section。ROI 取值要是 ROI 列的值。
+  - `sample_column`、`roi_column`：写了的列必须是保留的分类列，否则以 `eng_bad_recipe` 失败；没写的取 6.5.2 的猜法，猜不到就沿用片段自己声明的（通常没有）。`content.exclude` 含 `spatial` 时，所有空间参数都不传。
+  - 缓存：这些键只落到 `assemble` 与 `package`（`test-eng-assemble-spatial.R` 对 `eng_plan_diff` 逐键验证，`ingest`、`expression` 的键不变；`test-eng-precompute.R` 验证编辑后不起新任务）。
   - `rgb` 图的金字塔（解码、减半、各层缩小）仍在 `assemble` 的 `cnxAssemble(pictures = )` 里做，**不进 `images` 缓存步骤**（该步骤只管 `tiled`，6.6）：减半后第 0 层长边不超过 8,192，只在 `assemble` 的键变了时重做；B-13g 测一张 100 MB 的 PNG 在 `assemble` 里和预览数据集里各用多少秒，记进 `docs/rebuild/measure-builder-spatial.md`；超过 10 秒再把 `rgb` 也放进 `images` 步骤（键仍是文件身份，`assemble` 硬链接各层）。预览数据集（6.11）用同一个函数、同一个减半，在工作进程里做。
-  - y 向上的源（FOV、非 Visium 的 Seurat）上图与点是否上下镜像（`datasets.md` 的已知限制第 4 条）在这里**不定**：B-13d 用 `xenium-mouse-brain` 按 4.8.2 的公式算标志点的位置并写结论，页面上的像素核对在 B-13l。
+  - **y 向上的源**（FOV、非 Visium 的 Seurat，写入时 y 取反）：用 `xenium-mouse-brain`（2,000 个细胞、1,400×909 的 DAPI 图）算了四种朝向，每种取点在图上的位置，看"每格细胞数"与"该格图像亮度"的相关（40×26 格）：`fit` 不翻转 -0.12，翻 x -0.29，翻 y **0.46**，两个都翻 0.12；`cell_box` 依次是 -0.11、-0.30、**0.52**、0.13；细胞处的平均亮度与整图平均之比，`fit`：不翻转 0.89，翻 y 1.28。**结论：取反后的点与按 `range` 放置的图上下镜像，需要 `align.flip_y = true` 才对得上**（`test-eng-assemble-spatial.R` 最后一个测试把这个结论固定下来）。装配没有自动补 `flip_y`：要不要由 Builder 对 y 向上的 section 加图时默认写 `flip_y`、或由写入器记下 section 的 y 方向，待所有者定（`open-questions.md` Q-014 第 13 条）。页面上的像素核对在 B-13l。
+还没做的，记在 `left_out`（不静默丢）：
 - `content.exclude` 的 `mean_expression`：分组统计是 Groups 页和 Expression 页读的，排除它们没有意义，记一条说明。
 - `projections.linked`：清单没有位置。
 - **HLA 的分组汇总**（6.6.2 留给本步的那一项）：`ingest` 写 HLA 网络时没有传元数据，所以节点上没有按分组列的汇总；在装配时补要重算网络，需要源里的免疫数据，本步不读它们，留作后续（记入 `open-questions.md`）。

@@ -4,6 +4,7 @@
 // cannot make the context gets the Canvas 2D renderer instead (spec 8.7).
 import { rotation3, sphereOf } from "@cnx/state";
 import type { Camera, Sphere } from "@cnx/state";
+import { canvas2dOnly } from "./backend";
 import { createCanvas2dRenderer } from "./canvas2d";
 import { FLAG_HIDDEN, FLAG_SELECTED } from "./flags";
 import { BufferCache, compileProgram, makeTexture, newStats, rendererName, SOFTWARE_RENDERER, uploadRgba } from "./gl";
@@ -162,6 +163,8 @@ export interface RendererOptions {
   cancelRaf?: (handle: number) => void;
   /** Bytes of tiles the renderer keeps (default `TILE_BUDGET_BYTES`); a test sets a small one. */
   tileBudgetBytes?: number;
+  /** Draw on a 2D canvas even where a WebGL2 context could be made; omitted, the Preferences' GPU acceleration switch decides (`backend.ts`). */
+  forceCanvas2d?: boolean;
 }
 
 interface Space extends SpaceInput {
@@ -234,6 +237,7 @@ export interface Renderer {
 }
 
 export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, options: RendererOptions = {}): Renderer {
+  if (options.forceCanvas2d ?? canvas2dOnly()) return createCanvas2dRenderer(canvas, options);
   let gl: WebGL2RenderingContext | null = null;
   try {
     gl = canvas.getContext("webgl2", {

@@ -22,6 +22,10 @@ import {
   setFilter,
   setChannel,
   setHidden,
+  setOverview,
+  setPlane,
+  setSplit,
+  setSplitX,
   setPage,
   setPalette,
   setSelection,
@@ -117,10 +121,16 @@ function applyRandom(s: ViewState, r: () => number, pick: <T>(xs: readonly T[]) 
       return clearSelection(s);
     case 12:
       return setAppearance(s, { pointSize: 0.5 + r() * 3, opacity: r(), pct: Math.round(r() * 100) });
-    case 14:
-      return r() < 0.15
-        ? resetImageView(s, "s1/img")
-        : setChannel(s, "s1/img", Math.floor(r() * 5), pick([{ visible: r() < 0.5 }, { color: "#00ff7f" }, { window: [r() * 10, 20 + r() * 100] as const }, { colormap: pick(["viridis", "greys", null] as const) }, { range: "full" }, { window: undefined }] as const));
+    case 14: {
+      const dice = r();
+      if (dice < 0.1) return resetImageView(s, "s1/img");
+      if (dice < 0.2) return setPlane(s, "s1/img", { z: Math.floor(r() * 4), t: Math.floor(r() * 3) });
+      if (dice < 0.28) return setOverview(s, "s1/img", r() < 0.5);
+      if (dice < 0.38) return setSplit(s, "s1/img", r() < 0.6);
+      if (dice < 0.46) return setSplitX(s, "s1/img", r() * 1.2 - 0.1);
+      if (dice < 0.56) return setChannel(s, "s1/img", Math.floor(r() * 5), { side: pick(["left", "right", "both", undefined] as const) });
+      return setChannel(s, "s1/img", Math.floor(r() * 5), pick([{ visible: r() < 0.5 }, { color: "#00ff7f" }, { window: [r() * 10, 20 + r() * 100] as const }, { colormap: pick(["viridis", "greys", null] as const) }, { range: "full" }, { window: undefined }] as const));
+    }
     default:
       return r() < 0.8 ? setPalette(s, pick(cols), ["#ff0000", "#00ff00", "#0000ff"]) : setPalette(s, pick(cols), null);
   }

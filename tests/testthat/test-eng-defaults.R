@@ -327,3 +327,50 @@ test_that("groups the user chose make their first the main group", {
   )
   expect_identical(got$meta$main_group, "b")
 })
+
+test_that("the sample and ROI columns of a data set with sections are guessed by name", {
+  sections <- list(list(name = "s1"))
+  with <- function(meta, spatial = list(sections = sections), ...) {
+    m <- mf(meta)
+    m$spatial <- spatial
+    eng_default_dataset(m, ...)
+  }
+  # the first usual name in the order of the names, any case
+  d <- with(list(
+    cat_col("Cluster", c("a", "b")),
+    cat_col("ORIG.IDENT", c("x", "y")),
+    cat_col("Sample_ID", c("x", "y")),
+    cat_col("ROI", c("r1", "r2")),
+    cat_col("sample_roi", c("r1", "r2"))
+  ))
+  expect_identical(d$spatial$sample_column, "Sample_ID")
+  expect_identical(d$spatial$roi_column, "sample_roi")
+  d <- with(list(cat_col("orig.ident", c("x", "y")), cat_col("roi_id", "r1")))
+  expect_identical(d$spatial$sample_column, "orig.ident")
+  expect_identical(d$spatial$roi_column, "roi_id")
+  d <- with(list(cat_col("region_of_interest", c("r1", "r2"))))
+  expect_null(d$spatial$sample_column)
+  expect_identical(d$spatial$roi_column, "region_of_interest")
+  # a number is not a sample, a column that is left out is not there
+  d <- with(
+    list(num_col("sample"), cat_col("sample_id", c("a", "b"))),
+    exclude_meta = "sample_id"
+  )
+  expect_null(d$spatial)
+  # no sections, no declaration; none of the names, none either
+  expect_null(
+    with(list(cat_col("sample", c("a", "b"))), spatial = NULL)$spatial
+  )
+  expect_null(
+    with(
+      list(cat_col("sample", c("a", "b"))),
+      spatial = list(sections = list())
+    )$spatial
+  )
+  expect_null(with(list(cat_col("batch", c("a", "b"))))$spatial)
+  # the author's choice stays, the guess only fills what is left out
+  d <- with(list(cat_col("sample", c("a", "b")), cat_col("roi", c("r", "s"))))
+  got <- eng_fill_defaults(list(spatial = list(roi_column = "mine")), d)
+  expect_identical(got$spatial$roi_column, "mine")
+  expect_identical(got$spatial$sample_column, "sample")
+})

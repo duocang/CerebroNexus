@@ -6,9 +6,9 @@ pre_skip <- function() {
   skip_if_not_installed("SingleCellExperiment")
 }
 
-pre_source <- function(env = parent.frame()) {
+pre_source <- function(name = "small_csr.h5ad", env = parent.frame()) {
   f <- withr::local_tempfile(fileext = ".h5ad", .local_envir = env)
-  file.copy(test_path("fixtures", "anndata", "small_csr.h5ad"), f)
+  file.copy(test_path("fixtures", "anndata", name), f)
   normalizePath(f, winslash = "/")
 }
 
@@ -86,6 +86,33 @@ test_that("after the source is added the build is left with assemble only", {
   built <- buildCerebro(recipe, cache = cache, progress = FALSE)
   steps <- built$datasets[[1L]]$steps
   expect_identical(steps$step[!steps$reused], "assemble")
+})
+
+test_that("editing the spatial part asks for no work ahead and starts no task", {
+  pre_skip()
+  file <- pre_source("small_visium.h5ad")
+  cache <- withr::local_tempdir()
+  jobs <- pre_start(cache)
+  first <- pre_settle(jobs, pre_recipe(file))
+  tasks <- eng_jobs_status(jobs)
+  expect_true(all(c("probe", "ingest", "expression") %in% tasks$step))
+  edited <- pre_recipe(
+    file,
+    spatial.images = list(list(
+      section = "section1",
+      label = "any",
+      align = list(rotation = 5, dx = 2)
+    )),
+    spatial.transform = list(section1 = list(rotation_degrees = 30)),
+    spatial.point = list(section2 = list(point_size = 4)),
+    spatial.roi = list(section1 = list(a = list(point_size = 3))),
+    spatial.sample_column = "library_id",
+    spatial.roi_column = "layer"
+  )
+  out <- pre_settle(jobs, edited)
+  expect_identical(out$now, first$now)
+  expect_identical(out$ahead, first$ahead)
+  expect_identical(nrow(eng_jobs_status(jobs)), nrow(tasks))
 })
 
 test_that("with working ahead switched off only what configuring needs is done", {

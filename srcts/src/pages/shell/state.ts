@@ -25,6 +25,10 @@ export interface ShellOptions {
 
 /** The Preferences of the sidebar: they hold for every data set and every page. */
 export interface Preferences {
+  /** Whether the plots are drawn with WebGL2 (on) or on a 2D canvas (off); a page that is open is drawn again when it changes. */
+  readonly gpu: Signal<boolean>;
+  /** Whether a browser without a GPU (or with GPU acceleration off) draws every panel the reader picked; the Split by rows of the pages show the same switch. */
+  readonly showAllPanels: Signal<boolean>;
   /** Whether a cell's details show while the pointer is over it; a click still pins them. */
   readonly tooltips: Signal<boolean>;
   /** Whether Gene expression draws the highest values on top. */
@@ -111,7 +115,7 @@ export function createShell(catalog: Catalog, options: ShellOptions = {}): Shell
   }
 
   return {
-    prefs: { tooltips: signal(true), highestOnTop: signal(true) },
+    prefs: { gpu: signal(true), showAllPanels: signal(false), tooltips: signal(true), highestOnTop: signal(true) },
     entries,
     datasetKey,
     pages,

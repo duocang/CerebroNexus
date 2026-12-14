@@ -3,6 +3,7 @@ export type { ChartProps } from "./chartview";
 export { drawChart, exportPng, exportSvg, isEmpty, legendOf, PNG_RATIO, VECTOR_POINTS_MAX } from "./chart";
 export type { ChartHost, ChartLegend, ChartPicture, ExportOptions } from "./chart";
 export { saveBlob, svgBlob } from "./download";
+export { DOWNLOAD_ICON } from "./icon";
 export { axisValue, fixed, formatAs, logLabel, logTicks, significant, tickDigits, ticks } from "./format";
 export type { Ticks } from "./format";
 export { POINTS_MARKER } from "./scatter";
