@@ -120,3 +120,7 @@ Windows Chrome，RTX 4060 Laptop，ANGLE Direct3D11。用本仓库的 `tools/per
 | quiet-large.tsv | 1235 (882–1887) | 109 (91–120) | 126 (118–217) |
 
 两档切换仍未达标。预算不变。
+
+### 2026-12-14 提前启动绘图实验
+
+Windows RTX 4060，每档 5 次，取 visual_ms 中位数。首帧、切换、返回按此顺序分别为 small 1201 / 104 / 60、mid 1602 / 145 / 84、large 1831 / 119 / 181 ms。同期有后台写盘与测试，非独占。未能证实提前到布局阶段创建渲染器有益，已撤回实验。原始记录在 resume1214/vp03/layout-{small,mid,large}.tsv。预算不变。
