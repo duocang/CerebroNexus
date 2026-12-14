@@ -253,7 +253,8 @@ describe("SP-05 cell boundaries and molecules", () => {
     };
   };
   // pixels of the canvas that are as dark as the outline colour is over any cell colour of the sample
-  const darkPixels = (page) =>
+  /** A checksum of the pixels of the canvas: the same picture gives the same number. */
+  const canvasSum = (page) =>
     page.evaluate(() => {
       const c = document.querySelector(".cnx-canvas-frame canvas");
       const copy = document.createElement("canvas");
@@ -262,9 +263,9 @@ describe("SP-05 cell boundaries and molecules", () => {
       const g = copy.getContext("2d");
       g.drawImage(c, 0, 0);
       const d = g.getImageData(0, 0, copy.width, copy.height).data;
-      let n = 0;
-      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] < 90 && d[i + 1] < 90 && d[i + 2] < 90) n++;
-      return n;
+      let h = 2166136261;
+      for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i], 16777619) >>> 0;
+      return h;
     });
 
   // the drawer has the keyboard before it is closed with Escape, whatever the page did in between
@@ -273,26 +274,41 @@ describe("SP-05 cell boundaries and molecules", () => {
     await closeSettings(page);
   };
 
-  test("the switch draws the outlines of the cells that are drawn, hiding a level takes theirs away, the molecules follow the genes chosen", async () => {
+  test("the Cells button draws the outlines of the cells that are drawn, hiding a level takes theirs away, the molecules follow the genes chosen", async () => {
     const ref = reference();
+    const { n_polygons: nP, n_vertices: nV } = app.a.manifest.spatial.sections[0].boundaries;
     const page = await open();
     await chooseSections(page, [["s_b", false]]);
     let s = await state(page);
     assert.equal(s.panels.length, 1);
-    // nothing is laid over the cells before it is asked for, and the files are not read
-    assert.deepEqual(s.panels[0].overlays.boundaries, { available: true, on: false, polygons: 0, vertices: 0 });
+    // the outlines are on from the start (the Cells button says "outlines"), read once, and the molecules wait for a gene
+    // only the polygons in view are drawn (the file has 21 triangles); the numbers below are of this view
+    const n0 = s.panels[0].overlays.boundaries.polygons;
+    assert.ok(n0 > 0 && n0 <= nP, `polygons in view: ${n0}`);
+    assert.deepEqual(s.panels[0].overlays.boundaries, { available: true, on: true, polygons: n0, vertices: n0 * (nV / nP) });
     assert.deepEqual(s.panels[0].overlays.molecules, { available: true, on: false, genes: [], points: 0, truncated: true });
-    assert.equal(s.requests.filter((r) => r.url.endsWith("bounds.bin") || r.url.endsWith("mol.bin")).length, 0);
-    const before = await darkPixels(page);
+    assert.equal(s.requests.filter((r) => r.url.endsWith("mol.bin")).length, 0);
+    assert.equal(s.requests.filter((r) => r.url.endsWith("spatial/000/bounds.bin")).length, 1);
+    const withOutlines = await canvasSum(page);
+    // the one button goes round outlines, filled, off: off takes the outlines away, and the file is not read again
     await openSettings(page);
-    await page.locator("label", { hasText: "Cell boundaries" }).locator("input").check();
+    const cells = page.locator(".cnx-drawer[aria-label=Settings] button", { hasText: /^Cells: / });
+    await cells.click();
+    await cells.click();
+    await shut(page);
+    await settled(page, 600);
+    s = await state(page);
+    assert.deepEqual(s.panels[0].overlays.boundaries, { available: true, on: false, polygons: 0, vertices: 0 });
+    assert.notEqual(await canvasSum(page), withOutlines, "the canvas has no outlines when it is off");
+    await openSettings(page);
+    await cells.click();
     await shut(page);
     await settled(page, 600);
     await new Promise((r) => setTimeout(r, 500));
     s = await state(page);
-    assert.deepEqual(s.panels[0].overlays.boundaries, { available: true, on: true, polygons: 21, vertices: 63 });
-    assert.equal(s.requests.filter((r) => r.url.endsWith("spatial/000/bounds.bin")).length, 1);
-    assert.ok((await darkPixels(page)) > before + 20, "outlines are on the canvas");
+    assert.deepEqual(s.panels[0].overlays.boundaries, { available: true, on: true, polygons: n0, vertices: n0 * (nV / nP) });
+    assert.equal(s.requests.filter((r) => r.url.endsWith("spatial/000/bounds.bin")).length, 1, "the file was read once");
+    assert.equal(await canvasSum(page), withOutlines, "the same outlines are back on the canvas");
     // a level hidden: the polygons of its cells go
     const codes = u8(path.join(app.a.dir, "meta", "002.u8"));
     const level = 0;
@@ -300,9 +316,9 @@ describe("SP-05 cell boundaries and molecules", () => {
     await settled(page, 600);
     s = await state(page);
     const kept = Array.from(ref.cell).map((c, p) => [c, p]).filter(([c]) => codes[c] !== level).map(([, p]) => p);
-    assert.ok(kept.length > 0 && kept.length < 21);
-    assert.equal(s.panels[0].overlays.boundaries.polygons, kept.length);
-    assert.equal(s.panels[0].overlays.boundaries.vertices, kept.reduce((a, p) => a + ref.start[p + 1] - ref.start[p], 0));
+    assert.ok(kept.length > 0 && kept.length < nP);
+    assert.ok(s.panels[0].overlays.boundaries.polygons > 0 && s.panels[0].overlays.boundaries.polygons < n0, "the polygons of the hidden level's cells are gone");
+    assert.ok(s.panels[0].overlays.boundaries.polygons <= kept.length);
     await page.locator(".cnx-legend button", { hasText: app.a.manifest.meta.find((c) => c.name === "cell_type").levels[level] }).first().click();
     await settled(page, 600);
     // molecules: none until a gene is chosen, then the points of that gene only
@@ -327,7 +343,7 @@ describe("SP-05 cell boundaries and molecules", () => {
     s = await state(page);
     assert.equal(s.panels[0].overlays.molecules.points, ref.mstart[3] - ref.mstart[2] + ref.mstart[7] - ref.mstart[6]);
     assert.equal(s.requests.filter((r) => r.url.endsWith("spatial/000/mol.bin")).length, 1, "the file was read once for both genes");
-    assert.deepEqual(s.panels[0].overlays.boundaries, { available: true, on: true, polygons: 21, vertices: 63 });
+    assert.deepEqual(s.panels[0].overlays.boundaries, { available: true, on: true, polygons: n0, vertices: n0 * (nV / nP) });
     assert.deepEqual(s.errors, []);
     if (process.env.CNX_E2E_SHOTS) {
       mkdirSync(process.env.CNX_E2E_SHOTS, { recursive: true });
@@ -339,7 +355,7 @@ describe("SP-05 cell boundaries and molecules", () => {
     s = await state(page);
     assert.deepEqual(s.panels[0].overlays.boundaries, { available: false, on: true, polygons: 0, vertices: 0 });
     await openSettings(page);
-    assert.equal(await page.locator("label", { hasText: "Cell boundaries" }).count(), 0);
+    assert.equal(await page.locator("button", { hasText: /^Cells: / }).count(), 0);
     assert.equal(await page.locator("#cnx-molecule-input").count(), 0);
     await shut(page);
     clean(page);

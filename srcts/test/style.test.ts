@@ -13,7 +13,7 @@ describe("the tokens the canvas reads", () => {
   });
   it("follow the variables", () => {
     const set: Record<string, string> = { "--cnx-point-size": "6", "--cnx-point-opacity": " 0.5 ", "--cnx-point-none": "#112233", "--cnx-point-boundary": "#445566", "--cnx-point-molecule": "#778899", "--cnx-point-highlight": "#abcdef" };
-    expect(tokensFrom((v) => set[v] ?? "")).toEqual({ pointSize: 6, pointOpacity: 0.5, pointNone: "#112233", boundary: "#445566", molecule: "#778899", highlight: "#abcdef" });
+    expect(tokensFrom((v) => set[v] ?? "")).toEqual({ pointSize: 6, pointOpacity: 0.5, pointNone: "#112233", boundary: "#445566", molecule: "#778899", highlight: "#abcdef", surface: DEFAULT_TOKENS.surface });
   });
 });
 

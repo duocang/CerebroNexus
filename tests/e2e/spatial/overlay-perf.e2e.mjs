@@ -7,7 +7,7 @@
 //
 // For each data set it takes the section with the most boundary polygons and writes:
 //   open_ms           page open until the first section is drawn and quiet
-//   boundaries_ms     the switch "Cell boundaries" until the outlines are counted in the probe and the panel was drawn
+//   boundaries_ms     the "Cells" button (off to outlines) until the outlines are counted in the probe and the panel was drawn
 //   boundaries        polygons and vertices drawn
 //   molecules_ms      the molecule switch and the first gene until its points are counted and drawn
 //   molecules         points drawn, whether the file is a sample (`truncated`)
@@ -136,17 +136,22 @@ for (const name of names) {
         });
         row.fps_plain = await fps(page);
         if (target.boundaries !== null) {
+          // the outlines are on from the start: turn them off, then time the button that brings them (outlines) back
+          await openSettings(page);
+          const cells = page.locator(".cnx-drawer[aria-label=Settings] button", { hasText: /^Cells: / });
+          while ((await cells.textContent()) !== "Cells: off") await cells.click();
+          await closeSettings(page);
           await openSettings(page);
           const d1 = await drawsNow(page);
           const t1 = await page.evaluate(() => performance.now());
-          await page.locator("label", { hasText: "Cell boundaries" }).locator("input").check();
+          await cells.click();
           row.boundaries_ms = await until(page, t1, d1, (s) => s.panels[0].overlays?.boundaries.polygons > 0);
           const s = await state(page);
           row.boundaries = { polygons: s.panels[0].overlays.boundaries.polygons, vertices: s.panels[0].overlays.boundaries.vertices };
           await closeSettings(page);
           row.fps_boundaries = await fps(page);
           await openSettings(page);
-          await page.locator("label", { hasText: "Cell boundaries" }).locator("input").uncheck();
+          while ((await cells.textContent()) !== "Cells: off") await cells.click();
           await closeSettings(page);
         }
         if (target.molecules !== null) {

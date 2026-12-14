@@ -20,6 +20,8 @@ import { GeneOverlay, GenePanel, ModeSelect } from "./genecontrols";
 import { GroupLabels, LayoutControls, Marks, PanelBar, PanelTitles, ScopeControls, SectionPreview } from "./spatialcontrols";
 import { downloadPanelPng } from "./spatialpng";
 import { SectionThumbs } from "./thumbs";
+import { PicturePanels } from "./tilepanel";
+import type { PictureHost } from "./tilepanel";
 
 const CLICK_SLOP = 3;
 const TOOL_LABEL: Record<Tool, string> = { lasso: "Lasso select", box: "Box select", pan: "Pan · or shift-drag", rotate: "Rotate" };
@@ -126,10 +128,39 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
           ),
     [session],
   );
+  const host = useMemo<PictureHost | null>(
+    () =>
+      session === null
+        ? null
+        : {
+            state: session.state,
+            tiles: session.tiles,
+            commit: (next) => {
+              session.state.value = next;
+              session.push();
+            },
+            panelIndex: (id) => session.index(id.startsWith("sec:") ? id.slice(4) : id),
+            outlines: {
+              has: (id) => {
+                const sec = session.pointer.dataOf(id.startsWith("sec:") ? id.slice(4) : id);
+                return sec !== undefined && session.outlines.has(sec);
+              },
+              mode: () => session.outlines.mode.value,
+              cycle: () => void session.outlines.cycle(),
+              notice: () => session.outlines.notice.value,
+            },
+          },
+    [session],
+  );
   const savePng = (key: string): void => {
     const el = canvas.current;
     const r = drawing.current;
-    if (session !== null && el !== null && r !== null) void downloadPanelPng(session, key, el, () => void r.flush(), window.devicePixelRatio || 1);
+    if (session === null || el === null || r === null) return;
+    // the overviews are left off the canvas while the picture is taken, and come back with the next draw
+    void downloadPanelPng(session, key, el, () => void r.flush(), window.devicePixelRatio || 1, () => session.tiles.forExport()).finally(() => {
+      session.tiles.afterExport();
+      session.push();
+    });
   };
 
   const chosen = shell.palette.value;
@@ -314,7 +345,12 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
             </button>
           </SelectionStatus>
           <p class="cnx-status" role="status">
-            {session.notice.value ?? ""}
+            {[session.notice.value, session.tiles.notice.value].filter((t) => t !== null).join(" ")}
+            {session.tiles.notice.value !== null && session.tiles.stats().errors > 0 && (
+              <button type="button" onClick={() => void session.tiles.retry()}>
+                Retry
+              </button>
+            )}
           </p>
         </>
       )}
@@ -324,12 +360,16 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
         </div>
       )}
       <div class="cnx-canvas-frame" ref={frame}>
-        <canvas ref={canvas} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => session?.card.leave()} />
+        <canvas ref={canvas} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => {
+            session?.card.leave();
+            session?.tiles.pointer(null, 0, 0);
+          }} />
         <svg class="cnx-overlay" aria-hidden="true">
           {lasso !== null && <polygon points={lasso} />}
           {rubber !== null && <rect x={rubber.x} y={rubber.y} width={rubber.w} height={rubber.h} />}
         </svg>
         {session !== null && layout !== undefined && <PanelTitles session={session} />}
+        {host !== null && <PicturePanels host={host} />}
         {session !== null && layout !== undefined && <GroupLabels session={session} />}
         {paneTools !== null && <PaneBar tools={paneTools} />}
         {session !== null && layout !== undefined && ids.length > 1 && <PanelBar session={session} onPng={savePng} />}

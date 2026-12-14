@@ -20,6 +20,7 @@ import { loadView, viewOf } from "../src/pages/linked/viewapply";
 import { pickWorkerFactory } from "./helpers/pick-harness";
 import { nodeWorkerFactory, startServer } from "./helpers/store-harness";
 import type { Server } from "./helpers/store-harness";
+import { fakeTiles } from "./helpers/tile-port";
 
 describe("the clone layouts", () => {
   // five cells in clone 0, two in clone 1, one in clone 2; clone numbers are in order of appearance, not by size
@@ -191,6 +192,7 @@ function fakeRenderer(): { port: LinkedRenderer; calls: Calls } {
     addImage: (id) => void images.push(id),
     hasImage: (id) => images.includes(id),
     removeImage: () => undefined,
+    ...fakeTiles(),
   };
   return { port, calls };
 }

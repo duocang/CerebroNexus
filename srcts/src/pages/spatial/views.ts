@@ -3,7 +3,8 @@
 // channel of an RGB colouring. A view is named by a key built from what it keeps, so the same choice has the same
 // key and a panel, a space of the renderer and a picture choice can all be found by it.
 import type { Bounds } from "@cnx/state";
-import type { SectionData, SectionImage } from "./data";
+import { isRgbImage } from "./data";
+import type { Picture, SectionData } from "./data";
 
 /** What a view of a section keeps: all of it, or the cells of a sample, of a ROI, of a level of the split column. */
 export interface ViewDef {
@@ -88,7 +89,7 @@ export function extentOf(xy: Float32Array, keep: Uint8Array | null = null): Boun
  * holds the middle of the ROI's cells. A panel of all the ROIs (`middle` is `null`) shows the pictures made for no ROI
  * in particular (the old Viewer's rule).
  */
-export function imagesForRoi(images: readonly SectionImage[], middle: [number, number] | null): SectionImage[] {
+export function imagesForRoi<P extends Pick<Picture, "roi">>(images: readonly P[], middle: [number, number] | null): P[] {
   return images.filter((img) => {
     const box = img.roi;
     if (box === null || box === undefined) return true;
@@ -108,11 +109,12 @@ export function fitted(found: Bounds | null): Bounds | null {
  * The part of a section that a view keeps: the points `keep` marks. The points keep their order, so their cells stay
  * ascending. `bounds` is what the panel is fitted to (the extent of a ROI), or `null` for the section's own.
  */
-export function narrow(base: SectionData, def: ViewDef, keep: Uint8Array, bounds: Bounds | null, images: SectionImage[]): SectionData {
+export function narrow(base: SectionData, def: ViewDef, keep: Uint8Array, bounds: Bounds | null, pictures: Picture[]): SectionData {
+  const images = pictures.filter(isRgbImage);
   let m = 0;
   for (let i = 0; i < base.n; i++) if (keep[i] === 1) m++;
   // nothing is left out: the view shares the section's arrays
-  if (m === base.n) return { ...base, id: def.key, base: base.base ?? base.id, pictureKey: pictureKeyOf(def), label: def.label, bounds: bounds ?? base.bounds, images };
+  if (m === base.n) return { ...base, id: def.key, base: base.base ?? base.id, pictureKey: pictureKeyOf(def), label: def.label, bounds: bounds ?? base.bounds, images, pictures };
   const rows = new Uint32Array(m);
   const xy = new Float32Array(m * 2);
   const rank = new Uint32Array(m);
@@ -125,5 +127,5 @@ export function narrow(base: SectionData, def: ViewDef, keep: Uint8Array, bounds
     rank[k] = Math.min(Math.max(0, m - 1), Math.floor(((base.rank[i] as number) * m) / base.n));
     k++;
   }
-  return { ...base, id: def.key, base: base.base ?? base.id, pictureKey: pictureKeyOf(def), label: def.label, n: m, rows, xy, rank, bounds: bounds ?? base.bounds, images };
+  return { ...base, id: def.key, base: base.base ?? base.id, pictureKey: pictureKeyOf(def), label: def.label, n: m, rows, xy, rank, bounds: bounds ?? base.bounds, images, pictures };
 }

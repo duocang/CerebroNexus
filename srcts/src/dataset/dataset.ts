@@ -44,6 +44,15 @@ export class Dataset {
     return this.controller.signal;
   }
 
+  /**
+   * Where tile requests go: the tile scheduler (`pages/spatial/tilesource.ts`) asks the store itself, because each of its
+   * requests has an abort signal of its own (a tile that is no longer wanted is taken back alone), and every one of them
+   * also ends with the data set (`signal`).
+   */
+  get tileStore(): Pick<Store, "get"> {
+    return this.store;
+  }
+
   /** The address of a resource; a path that is already a whole address (a derived value's) stays as it is. */
   url(res: { path: string }): string {
     if (/^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(res.path) || res.path.startsWith("/")) return res.path;

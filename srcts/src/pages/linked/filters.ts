@@ -1,6 +1,7 @@
 // The filters of the Linked views page (LNK-020 and its kin): a filter is put in force only once the values it tests are here.
+import type { Column, Columns } from "@cnx/derive";
 import type { Filter } from "@cnx/state";
-import { removeFilter, setFilter } from "@cnx/state";
+import { removeFilter, setFilter, setHidden, toggleHidden } from "@cnx/state";
 import { loadGroup, loadNumeric } from "../projection/data";
 import type { LinkedSession } from "./session";
 
@@ -36,4 +37,31 @@ export async function keep(me: LinkedSession, filter: Filter): Promise<void> {
   }
   me.state.value = setFilter(me.state.value, filter);
   me.push();
+}
+
+/** Hides a level of the category the panels are coloured by, or brings it back (CT-12). */
+export function toggleLevel(me: LinkedSession, index: number): void {
+  const column = me.categoryColumn();
+  if (column === null) return;
+  me.state.value = toggleHidden(me.state.value, column, index);
+  me.push();
+}
+
+/** Shows only one level of the category the panels are coloured by; again, all of them. */
+export function isolateLevel(me: LinkedSession, index: number): void {
+  const column = me.categoryColumn();
+  const g = column === null ? undefined : me.groupData.get(column);
+  if (column === null || g === undefined) return;
+  const others = g.levels.map((_, i) => i).filter((i) => i !== index);
+  const hidden = me.state.value.hidden[column] ?? [];
+  const alone = others.every((i) => hidden.includes(i)) && !hidden.includes(index);
+  me.state.value = setHidden(me.state.value, column, alone ? [] : others);
+  me.push();
+}
+
+/** The columns the masks are made of: the numbers a filter reads and the categories read so far. */
+export function columnsMap(me: LinkedSession): Columns {
+  const all = new Map<string, Column>(me.numbers);
+  for (const [k, g] of me.groupData) all.set(k, g.column);
+  return all;
 }

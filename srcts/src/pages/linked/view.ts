@@ -74,7 +74,12 @@ export interface ViewFacts {
   fingerprint: string;
   cells: number;
   projections: readonly { id: string; dims: number }[];
-  sections: readonly { id: string; images: readonly string[] }[];
+  sections: readonly {
+    id: string;
+    images: readonly string[];
+    /** The large tiled pictures of the section, by id: how many Z planes, time points and channels each has. */
+    tiled: Readonly<Record<string, { z: number; t: number; channels: number }>>;
+  }[];
   /** The ids of the receptors that have a clone panel, and whether there is a Trekker panel. */
   receptors: readonly string[];
   trekker: boolean;
@@ -336,8 +341,10 @@ function checkState(s: ViewState, facts: ViewFacts): void {
   within(a.imageOpacity, "$.state.appearance.imageOpacity", 0, 1);
   for (const key of Object.keys(s.imageViews)) {
     const [sec, img, ...more] = key.split("/");
-    const picture = facts.sections.find((f) => f.id === sec)?.images.find((i) => i === img);
+    const section = facts.sections.find((f) => f.id === sec);
+    const picture = section?.images.find((i) => i === img);
     if (picture === undefined || more.length > 0) bad(`$.state.imageViews.${key}`, "is not a picture of a section of this data set");
+    checkPlanes(`$.state.imageViews.${key}`, s.imageViews[key], section?.tiled[picture as string]);
   }
   for (const [column, colors] of Object.entries(s.palette)) {
     const col = facts.columns.get(column);
@@ -408,4 +415,17 @@ export function checkNames(doc: ViewDocument, names: readonly string[]): void {
     rows.add(r as number);
   });
   for (const r of selectedRows(sel)) if (!rows.has(r)) bad("$.options.selectionNames", "does not list the cells of $.state.selection");
+}
+
+/** A picture's view may name only the planes and channels the picture has (a view of another picture, or an edited file, may not). */
+function checkPlanes(where: string, view: ViewState["imageViews"][string] | undefined, tiled: { z: number; t: number; channels: number } | undefined): void {
+  if (view === undefined) return;
+  if (tiled === undefined) {
+    for (const f of ["z", "t", "overview", "split"] as const) if (view[f] !== undefined) bad(`${where}.${f}`, "is set on a picture that has no tiles, planes or divider");
+    if (Object.keys(view.channels).length > 0) bad(`${where}.channels`, "is set on a picture that has no channels");
+    return;
+  }
+  if (view.z !== undefined && !(view.z < tiled.z)) bad(`${where}.z`, `is Z plane ${view.z + 1} and the picture has ${tiled.z}`);
+  if (view.t !== undefined && !(view.t < tiled.t)) bad(`${where}.t`, `is time point ${view.t + 1} and the picture has ${tiled.t}`);
+  for (const c of Object.keys(view.channels)) if (!(Number(c) < tiled.channels)) bad(`${where}.channels.${c}`, `is not a channel of the picture, which has ${tiled.channels}`);
 }
