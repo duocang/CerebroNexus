@@ -57,7 +57,7 @@ export interface TileLayer {
   channels: readonly TileChannel[];
   /** The Z plane and time point drawn, 0-based. */
   plane: { z: number; t: number };
-  /** Where the split line is, as a distance along level 0's x axis in pixels; the line is vertical on the screen (VIV-13g fixes the details). */
+  /** Where the split line is, as a distance along level 0's x axis in pixels; the line is vertical on the screen, through the point `(x, height / 2)` of level 0 (`tilesplit.ts`). */
   split?: { x: number };
 }
 
