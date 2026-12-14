@@ -1280,7 +1280,7 @@
   - 产物：Viewer 侧远程图像的状态、错误提示与"重试"（主机不在名单、服务器不支持范围请求、超时、限速）；测试用的本机范围请求服务器（`tests/` 里的小脚本，行为可复现：可设延迟、可设失败）；远程多文件按主文件网址、远程 Zarr 按存储地址
   - 验收：本机范围请求服务器上打开 OME-TIFF、多文件 OME-TIFF、OME-Zarr 都能显示；断开后已画的瓦片保留、失败瓦片可重试；网址带用户名口令的被拒绝；TIFF 文件夹不能远程，提示明确
 
-- [ ] **VIV-19 页面与网格集成**（L）
+- [ ] **VIV-19 页面与网格集成**（L） — 已合入 `f1d78d0ba`：Spatial 页（单 section 与网格）与 Linked 面板接上通道面板、Z/T、比例尺、拆分线、概览、读数、轮廓 Cells 钮（旧 Cell boundaries 开关已合并删除）；`TileSource` 补洞；Z/T 越界变面板提示；Linked 保存视图校验 z/t/通道；`npm run all` 110 文件 1751 项，e2e:spatial 10/10、canvas2d 8/8、linked 18/18，规则无违规；验收：(1) 59 section 首屏只请求可见带图 section ✔、(2) 保存视图再载入通道与 Z/T 一致 ✔（Linked 页测试；Spatial 页走同一状态无单独页面测试）、(4) 切换数据集旧请求被丢弃无报错 ✔；**(3) PNG 导出与屏幕逐像素一致未测、(5) 无 WebGL2 页面走 Canvas 2D 带大图页面级未测**，故不勾；未测：真 GPU 与 xenium5k 首屏请求数与用时、小面板里 Cells 钮/概览/比例尺是否互相遮挡、大图整页 e2e；待所有者确认：Cells 默认由关改为 outlines（带 bounds.bin 的数据集首屏多读一个文件）、大图上限 4 张与提示文字；Linked 页没接轮廓；Linked `session.ts` 792 行近上限
   - 规格：第 8.3、8.6 节；P-C8、P-C9；清单 J 组
   - 依赖：VIV-13d、VIV-13e、VIV-13f（`rgb` 图与条带图）、VIV-13i（叠加顺序与导出一致）、VIV-14、SP-03、L-01、L-03、C-04；无 WebGL2 的页面那一条验收还要 VIV-13h
   - 参考：旧 Linked views 与 Spatial 页的图像部分；`49c8dbdd1`
