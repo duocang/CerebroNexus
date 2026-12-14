@@ -95,6 +95,14 @@ export class SectionScope {
     return this.group(column)?.levels[code] ?? String(code);
   }
 
+  /** The ROI whose presets a view takes: its own when it is of one ROI, or the only one its section has (SPT-019). */
+  presetRoi(view: ViewDef, single: boolean): string | null {
+    if (this.roiColumn === null) return null;
+    if (view.roi !== null && view.roi >= 0) return this.levelName(this.roiColumn, view.roi);
+    const only = this.rois.value;
+    return view.roi === null && single && only.length === 1 ? (only[0] as Level).name : null;
+  }
+
   /** What a view keeps of its section, as the column and level names the Moran's I is asked with. */
   only(view: ViewDef): Array<{ column: string; level: string }> {
     const out: Array<{ column: string; level: string }> = [];

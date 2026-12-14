@@ -8,6 +8,8 @@ import type { BldDataset, BldIssue, BldProject } from "@cnx/bridge";
 import type { DatasetEntry } from "@cnx/protocol";
 import type { Store } from "@cnx/store";
 import { AddMenu } from "./addmenu";
+import { AttachPanels } from "./attachpanels";
+import { ContentPanels } from "./contentpanels";
 import { DatasetBar } from "./datasetbar";
 import { DatasetPage } from "./datasetpage";
 import { firstBlocking, firstNote, fieldSelector, issuesOf } from "./issues";
@@ -21,7 +23,7 @@ import type { PreviewChoice } from "./preview";
 import { SpatialPreview } from "./spatialpreview";
 import { ProjectBar } from "./projectbar";
 import { SourceActions } from "./sourceactions";
-import type { RecipeDataset } from "./recipe";
+import type { Edit, RecipeDataset } from "./recipe";
 import { acknowledge, datasetOf, editDatasetName, editOutput } from "./recipe";
 import { FaultNote, StatusBar } from "./statusbar";
 
@@ -62,6 +64,18 @@ function PreviewPane({ model, store, entry, choice, sections }: { model: Builder
       ) : (
         <Preview store={store} entry={entry} choice={choice} onSession={(s) => (model.previewing.value = s)} />
       )}
+    </div>
+  );
+}
+
+/** The panels of the content and of the attached files of the open data set. */
+function panelsOf(model: BuilderModel, dataset: BldDataset | undefined, recipe: RecipeDataset | undefined): VNode | null {
+  if (dataset === undefined || recipe === undefined) return null;
+  const props = { dataset, recipe, jobs: model.jobs.value, connected: model.connected.value, refusals: model.refusals.value, onEdit: (edit: Edit) => model.edit(edit), onAction: (name: string, params: Record<string, unknown>) => model.action(name, params) };
+  return (
+    <div key={dataset.id}>
+      <ContentPanels {...props} />
+      <AttachPanels {...props} />
     </div>
   );
 }
@@ -153,6 +167,7 @@ export function Workspace({ model, title, store }: WorkspaceProps): VNode {
         meta={metaOf(model, store, state.datasets.find((d) => d.id === current), current === null ? undefined : datasetOf(state.recipe, current), connected, doc)}
         preview={previewOf(model, store, state.datasets.find((d) => d.id === current), current === null ? undefined : datasetOf(state.recipe, current), doc)}
         sourceActions={sourceActionsOf(model, state.project, state.datasets.find((d) => d.id === current), current === null ? undefined : datasetOf(state.recipe, current), connected)}
+        panels={panelsOf(model, state.datasets.find((d) => d.id === current), current === null ? undefined : datasetOf(state.recipe, current))}
         onRename={(id, name) => model.edit(editDatasetName(id, name))}
         onEdit={(edit) => model.edit(edit)}
         onCancel={(id) => model.action("cancel", { dataset: id })}

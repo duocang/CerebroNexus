@@ -47,7 +47,10 @@ describe("adding data sets", () => {
   let app;
   let page;
   before(async () => {
-    process.env.CNX_E2E_PICK = [SEURAT, H5AD].join("|");
+    // two files nobody has read yet: a file read already (the typed path above)
+    // is a task in the cache, and a second data set of it shares that task, so
+    // it would not make a second task to run at the same time
+    process.env.CNX_E2E_PICK = [SCE, H5AD].join("|");
     app = await startBuilder({ setup: readFileSync(path.join(here, "add.R"), "utf8") });
     page = await openBuilder(browser, app);
     await ready(page);
@@ -132,7 +135,7 @@ describe("adding data sets", () => {
     console.log(`system dialog: three data sets, at most ${most} tasks running at once; steps seen ${[...seen].join(",")}`);
     assert.ok(most >= 2, `parallel: ${most}`);
     const names = await probe(page, (p) => p.datasets.map((d) => d.name));
-    assert.deepEqual(names, ["pbmc_seurat", "pbmc_seurat (2)", "small_csr"]);
+    assert.deepEqual(names, ["pbmc_seurat", "pbmc_SCE", "small_csr"]);
     await page.screenshot({ path: path.join(shots, "05-dialog-three.png") });
   });
 
@@ -142,7 +145,7 @@ describe("adding data sets", () => {
     await allDone(page, 4);
     const recipe = JSON.parse(await probe(page, (p) => p.recipe.json));
     const d = recipe.datasets[3];
-    assert.equal(d.name, "pbmc_SCE");
+    assert.equal(d.name, "pbmc_SCE (2)");
     assert.equal(d.source.kind, "upload");
     assert.match(d.source.path, /^sources\/pbmc_SCE\.rds$/);
     assert.equal(d.source.format, "sce_rds");
