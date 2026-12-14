@@ -1525,6 +1525,7 @@
 ## App（A 组）
 
 - [ ] **A-01 `createShinyApp()`**（M）
+  - 备注（A01，未勾选）：`R/eng_app.R`，签名与处置见 `features/shell.md` 14.1；旧实现与已退役选项的代码、测试已删（`R/createShinyApp.R` 只剩旧 Builder 和 `launchCerebro()` 还在用的辅助函数，REL-03/04 删）；干净会话（WSL，只装包）、只读文件夹、多数据集、初始数据集、欢迎语、与 Builder 同一布局均有测试；旧测试里调用 `createShinyApp` 的（`test-app-inst`、`test-builder-app-bundle`、`test-hla-app-contract` 等）和旧 Builder 的"生成 App"按钮在 REL-03 之前不能用；配方 `initial_page` 枚举与 Viewer 页面标识不一致、`vapp_login_passphrase` 不读 `viewer-auth.env` 两个问题见 `verify-hosting.md`
   - 规格：第 6.7 节
   - 依赖：V-02、S-14、E-23
   - 参考：`R/createShinyApp.R:2462-2495,3095-3503`
@@ -1532,10 +1533,12 @@
   - 验收：生成的 App 在干净的 R 会话里能启动；多个数据集、初始数据集、欢迎语生效；与 Builder 生成的 App 结构相同
 
 - [ ] **A-02 托管环境部署核对**（M）
+  - 备注（A01，未勾选）：只做了本机能验证的部分，见 `verify-hosting.md`；shinyapps.io、Posit Connect、Shiny Server 的真实部署一次都没做，清单在该文件末尾；顺带修了平台设 `shiny.port` 时 App 自己的端口盖过平台的问题
   - 依赖：A-01、S-12
   - 验收：在 S-12 里可用的每个环境上实际部署一次并打开
 
 - [ ] **A-03 演示数据**（M）
+  - 备注（A01，未勾选）：六套 `.cnx.tar` 放在 `inst/extdata/examples/cnx/`（约 6.4 MB，经 `.demo_data_url_base` 从 GitHub 取，所有者可换托管地方）；`downloadDemoData()` 下载、校验 MD5、解包到缓存并返回文件夹；旧的 Visium 小鼠脑、Slide-seq v2、MERFISH、Xenium 500 和 `demo_trekker` 没转（源数据要 SeuratData/MerfishData/10x 下载或是厂商数据不能再分发）；`launchCerebro()` 现在仍是旧函数（REL-03/05），"能直接打开"用 `createShinyApp()` 加 Viewer 验证
   - 依赖：X-08
   - 参考：`R/demoData.R`
   - 产物：演示数据改为 CNX（`.cnx.tar`）并重新托管；`downloadDemoData()` 下载并解包
