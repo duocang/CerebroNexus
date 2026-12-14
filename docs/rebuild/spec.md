@@ -419,7 +419,7 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 
 清单顶层 `spatial` 是 `{sections, sample_column, roi_column}`：后两个是声明哪一列元数据是 Sample、哪一列是 ROI（分类列，可为 `null`），由 `w$set_spatial()` 设；没有 section 时 `spatial` 为 `null`。
 
-**一个 section 的细胞是整个数据集的子集**，一个细胞可以属于多个 section。`rows` 是写入器收到的细胞名或 1 起的行号，写成 0 起、升序、无重复的 u32，坐标按行号顺序重排。`expr` 写成特征空间的名字，`finalize()` 时换成它的 `expr_id`（没给就用第一个特征空间，没有特征空间则为 `null`；名字不存在报错）。坐标必须有限（没有位置的细胞不放进 section）。`y_axis = "up"` 表示源坐标 y 向上（旧代码的 `pixels_y_negated` 就是这一类），写入时取反成 y 向下。
+**一个 section 的细胞是整个数据集的子集**，一个细胞可以属于多个 section。`rows` 是写入器收到的细胞名或 1 起的行号，写成 0 起、升序、无重复的 u32，坐标按行号顺序重排。`expr` 写成特征空间的名字，`finalize()` 时换成它的 `expr_id`（没给就用第一个特征空间，没有特征空间则为 `null`；名字不存在报错）。坐标必须有限（没有位置的细胞不放进 section）。`y_axis = "up"` 表示源坐标 y 向上（旧代码的 `pixels_y_negated` 就是这一类），写入时取反成 y 向下。暂存片段的 section 用 `source_y_axis` 记录源方向（up/down），装配后删除，最终清单只含统一坐标。
 
 **坐标系**：写入器必须把所有 section 规范成同一种坐标系：x 向右、y 向下、单位是该 section 第 0 层图片的像素（没有图片时是源数据的坐标）。现有代码里的"y 取反"等约定（`R/spatial_image_frame.R:19-47`）在写入时一次性处理掉，Viewer 里不得再有坐标翻转的逻辑。带 `tiled` 图片的 section 例外于"单位是图片像素"：点的坐标保持源坐标（Xenium、CosMx、MERSCOPE 的微米或像素），写入器不为图片改写点，由图片的 `affine` 把图片像素映到这套坐标（第 4.8.1 节）；带 `rgb` 图片的 section 仍按上面的规则。
 
@@ -541,6 +541,7 @@ f' = rb·(e - mx) + rd·(f - my) + my - dy
 - **适配**（Fit）：`range = {mode: "fit"}`，`align` 里的 `dx`、`dy`、`scale_x`、`scale_y` 删掉（旋转和翻转保留）。
 - **Center image**：只改 `dx`、`dy`，使中点落在外框中心：`dx = (x0+x1)/2 - mx`，`dy = my - (y0+y1)/2`（`dy` 向上为正）（`m` 用 `affine0` 算，缩放、旋转、翻转不动中点；上例 `cell_box` 下 `m = (500, 300)`，`dx = dy = 0`）。
 - **Reset**：删掉整个 `align`。
+- **源方向与新增图片**（B-13d）：当片段标记 y 向上时，在应用作者的 align 之前，先把新增图片的基础映射换到已取反的坐标系。pixels 和 units 保持原点，纵向比例取负。fit 和 cell_box 在已存储的外框内绕外框水平中线翻转。源自带图和显式基础仿射已在存储坐标系，不再翻转。手动 flip_y 在校正后额外翻一次，重置恢复自动校正。预览和问题列表用同一公式。
 - **细胞是否在图外**（BI-P11）：点 `(x, y)` 用 `affine` 的逆映到图片像素 `(u, v)`，`0 <= u <= w0` 且 `0 <= v <= h0` 为在图内。`affine` 的行列式 `a'·d' - b'·c'` 等于 `affine0` 的行列式乘 `scale_x·scale_y`（翻转只改符号，旋转不变），缩放被 schema 限为 > 0，所以只要 `affine0` 可逆，对齐后也可逆。
 - **与 Viewer 一致**：浏览器里的草稿（B-13h）把 `align` 交给 Viewer 的 `SectionImages`，用 `affine0`（预览数据集里的 `affine`，只含 `range`）；装配把同一个 `align` 烧进清单的 `affine`。两边的 `m` 都来自 `affine0` 和第 0 层的宽高，所以结果相同。
 

@@ -581,3 +581,30 @@ test_that("the same call twice gives the same bytes", {
   expect_identical(sp_files(go("a.cnx")), sp_files(go("b.cnx")))
   expect_true(validateCerebro(file.path(dir, "a.cnx"), "full")$ok)
 })
+
+test_that("a y-up fragment orients added pictures once, before manual alignment", {
+  skip_if_not_installed("png")
+  dir <- sp_dir()
+  frag <- sp_write(file.path(dir, "up.frag"), sp_data(), a_extra = list(y_axis = "up"))
+  file <- sp_png(dir, "up.png")
+  pic <- function(label, range, align = NULL) {
+    list(section = "s_a", label = label, file = file, range = range, align = align)
+  }
+  out <- file.path(dir, "up.cnx")
+  sp_assemble(out, frag, pictures = list(
+    pic("fit", NULL),
+    pic("box", list(mode = "cell_box")),
+    pic("px", list(mode = "pixels")),
+    pic("units", list(mode = "units", per_pixel = 2)),
+    pic("manual", list(mode = "pixels"), list(flip_y = TRUE, dy = 3))
+  ))
+  expect_true(validateCerebro(out, "full")$ok)
+  m <- sp_manifest(out)
+  expect_null(m$spatial$sections[[1]]$source_y_axis)
+  affine <- function(i) num(sp_image(m, 1, i)$affine)
+  expect_equal(affine(1), c(2.5, 0, 0, -2.5, 0, -50))
+  expect_equal(affine(2), c(2.5, 0, 0, -3, 0, 0))
+  expect_equal(affine(3), c(1, 0, 0, -1, 0, 0))
+  expect_equal(affine(4), c(2, 0, 0, -2, 0, 0))
+  expect_equal(affine(5), c(1, 0, 0, 1, 0, -203))
+})

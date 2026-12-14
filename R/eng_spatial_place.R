@@ -78,7 +78,8 @@ eng_spatial_affine0 <- function(
   h,
   box,
   base_affine = NULL,
-  halvings = 0L
+  halvings = 0L,
+  source_y_axis = "down"
 ) {
   w <- eng_place_number(w, "width", positive = TRUE)
   h <- eng_place_number(h, "height", positive = TRUE)
@@ -121,6 +122,13 @@ eng_spatial_affine0 <- function(
       }
     } else {
       eng_place_abort(sprintf("unknown range mode '%s'", mode))
+    }
+  }
+  # Map file pixels into the same y-down space as the stored cells.
+  if (is.null(base_affine) && identical(source_y_axis, "up")) {
+    m[4] <- -m[4]
+    if (mode %in% c("cell_box", "fit")) {
+      m[6] <- box[[3]] + box[[4]] - m[6]
     }
   }
   f <- 2^halvings
@@ -194,9 +202,12 @@ eng_spatial_affine <- function(
   box,
   align = NULL,
   base_affine = NULL,
-  halvings = 0L
+  halvings = 0L,
+  source_y_axis = "down"
 ) {
-  affine0 <- eng_spatial_affine0(range, w, h, box, base_affine, halvings)
+  affine0 <- eng_spatial_affine0(
+    range, w, h, box, base_affine, halvings, source_y_axis
+  )
   size <- eng_spatial_level0_size(w, h, halvings)
   list(
     affine0 = affine0,
