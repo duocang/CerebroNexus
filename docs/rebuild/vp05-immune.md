@@ -17,3 +17,5 @@
 | IR-13 | 沿用统计图的共享绘制路径。 |
 | IR-14 | 保留无可用数据的明确提示。 |
 | IR-15 | Compare 改为可搜索多选，选中项可逐个移除。 |
+
+WSL 1422_B14 · lspec3 and lstats3 passed 9/9 each, lr3 passed both R files, lmerge passed 20 unit tests. Compare shows one visible label and removable group chips (lshots/immune-compare.png).

@@ -1,5 +1,8 @@
 // @vitest-environment happy-dom
 // The head and the Info of the Trekker page (TRK-016): the title, the one line under it and the dialog with the drawing.
+import { signal } from "@preact/signals";
+import { Insights } from "../src/pages/trekker/insightsview";
+import type { InsightsHost } from "../src/pages/trekker/insightsview";
 import { render } from "preact";
 import { PageHeader } from "@cnx/ui";
 import { afterEach, describe, expect, it } from "vitest";
@@ -29,4 +32,19 @@ describe("the head of the Trekker page", () => {
     expect(dialog?.textContent).toContain("Linked selection");
     expect(dialog?.textContent).toContain("Inspect");
   });
+});
+
+it("opens the inspector from a host without a Trekker page or renderer", () => {
+  const inspector: InsightsHost["inspector"] = {
+    open: signal(true), tab: signal("cell" as const), record: signal(null),
+    toggle: () => undefined, openTab: () => undefined,
+  };
+  const page: InsightsHost = {
+    inspector,
+    get info(): InsightsHost["info"] { throw new Error("the inspector does not read QC"); },
+    examples: () => [], hasGenes: () => false, pictureName: () => null, setGene: async () => undefined,
+  };
+  render(<Insights session={page} />, host);
+  expect(host.querySelector(".cnx-insights-empty")?.textContent).toContain("Click a nucleus");
+  expect(host.querySelectorAll("[role=tab]")).toHaveLength(3);
 });
