@@ -63,3 +63,6 @@
 - F-12 文案采用 WebGL2 和 2D canvas 的实际含义。关掉加速时大图可能只画部分点，用户能据此判断要不要关。未测的速度不写进帮助。Linked 对恢复保存布局的处理见上。
 - C-12 用 30 个类别和 30 个分组的独立部件复现，折叠后整个分组行被 66 像素上限裁掉。现在只限制类别列表，分组行保留前 24 项和 +6 more。tools/verify/vp-shots/legend.mjs 核对 1440、390 像素宽度下的折叠和展开，检查分组行能命中。两种宽度可反复折叠。页面接入职责保持原分工。
 - 截图在 C:/Users/wangx/Projects/catch/rebuild/resume1214/bshots。side-legend-* 对比 4e5c85049 与修复后的相同部件夹具，旧 Viewer 没有同一夹具。groups-focus-390x844.png 是 Groups 页键盘聚焦 SVG 时的窄屏截图，图标和分组图例均可见。对应浏览器用例 1/1。触屏与真无 GPU 设备未测。
+
+- 初次接线的类型检查提示四处测试缺少新属性。随后 Projection 等待开关超时，软件 WebGL2 接受了带性能限制的上下文请求，但实际上仍限制面板数。工厂探测改用渲染器同一判定，测试显式覆盖开关显示与隐藏，原输出见 bpref.log。开关双向同步复跑 1/1。
+- WSL 最终 npm run all 为 112 文件、1767 成功、1 跳过，硬规则无违规。Projection 24/24、idle 1/1、Canvas 2D 8/8、Spatial 12/12、Linked 18/18、Clonal UMAP 9/9。合并 B-13h 后重建 dist，4 文件 67/67，像素回归 1/1。日志见 ball2.log、brules2.log、bpref2.log、be2e*.log、bclonal.log、bmerged.log。
