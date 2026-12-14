@@ -3,6 +3,8 @@
 // carries. Reading a view is all or nothing: the document is checked and every
 // column and gene it names is read before anything of the page changes.
 import { selectedRows } from "@cnx/state";
+import { sectionsOf } from "../spatial/data";
+import { isTiledImage } from "../spatial/tilesource";
 import { loadGroup, loadNumeric } from "../projection/data";
 import { relayoutClones } from "./clonepanel";
 import { colourChoices } from "./color";
@@ -10,6 +12,12 @@ import { checkNames, documentOf, NAMES_LIMIT, parseView, ViewError } from "./vie
 import type { ViewDocument, ViewFacts } from "./view";
 import type { LinkedSession } from "./session";
 import { panelKey, samePanel } from "./space";
+
+/** The planes and channels of the large pictures of a section, by picture: a view may name only those. */
+function tiledFacts(me: LinkedSession, section: string): ViewFacts["sections"][number]["tiled"] {
+  const pictures = sectionsOf(me.manifest).find((s) => s.id === section)?.images ?? [];
+  return Object.fromEntries(pictures.filter(isTiledImage).map((p) => [p.id, { z: p.size_z, t: p.size_t, channels: p.channels.length }]));
+}
 
 /** What a view is checked against: the data set the page has open. */
 export function factsOf(me: LinkedSession): ViewFacts {
@@ -23,7 +31,7 @@ export function factsOf(me: LinkedSession): ViewFacts {
     fingerprint: me.fingerprint,
     cells: me.n,
     projections: me.projections,
-    sections: me.sections.map((s) => ({ id: s.id, images: s.images.map((i) => i.id) })),
+    sections: me.sections.map((s) => ({ id: s.id, images: s.images.map((i) => i.id), tiled: tiledFacts(me, s.id) })),
     receptors: me.receptors.map((r) => r.id),
     trekker: me.hasTrekker,
     columns,

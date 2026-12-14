@@ -91,6 +91,7 @@ export async function loadLinkedSpace(ds: Dataset, m: Manifest, ref: SpaceRef, r
     bounds: sp.bounds,
     pointSize: 0,
     images: [],
+    pictures: [],
     presets: null,
     boundaries: null,
     molecules: null,
@@ -115,7 +116,7 @@ async function loadCloneSpace(ds: Dataset, m: Manifest, ref: SpaceRef, rank: Uin
   const loaded = await loadReceptor(ds, r, DEFAULT_DEFINITION);
   const layout = layoutClones(mode, loaded.rows, loaded.ids, r.n_clones[DEFAULT_DEFINITION]);
   const n = layout.rows.length;
-  const data: SectionData = { id: `clone:${ref.id}`, name: cloneName(r.receptor), exprId: projectionExpr(m), n, rows: layout.rows, xy: layout.xy, bounds: layout.bounds, pointSize: layout.pointSize, images: [], presets: null, boundaries: null, molecules: null, rank: subsetRank(rank, layout.rows, n) };
+  const data: SectionData = { id: `clone:${ref.id}`, name: cloneName(r.receptor), exprId: projectionExpr(m), n, rows: layout.rows, xy: layout.xy, bounds: layout.bounds, pointSize: layout.pointSize, images: [], pictures: [], presets: null, boundaries: null, molecules: null, rank: subsetRank(rank, layout.rows, n) };
   return { ref, key: `${spaceKey(ds.fingerprint, ref)}:${mode}`, name: data.name, dims: 2, z: null, identity: false, data, yDown: false, axes: layout.axes, clone: { layout, mode, nClones: r.n_clones[DEFAULT_DEFINITION], receptor: r.receptor } };
 }
 
@@ -139,7 +140,7 @@ async function loadTrekkerSpace(ds: Dataset, m: Manifest, ref: SpaceRef, rank: U
   }
   const w = t.xyBounds[0][1] - t.xyBounds[0][0];
   const h = t.xyBounds[1][1] - t.xyBounds[1][0];
-  const data: SectionData = { id: `trekker:${ref.id}`, name: TREKKER_NAME, exprId: projectionExpr(m), n: t.n, rows, xy, bounds: t.xyBounds, pointSize: 0.8 * Math.sqrt((w * h) / Math.max(1, t.n)), images: [], presets: null, boundaries: null, molecules: null, rank: subsetRank(rank, rows, t.n) };
+  const data: SectionData = { id: `trekker:${ref.id}`, name: TREKKER_NAME, exprId: projectionExpr(m), n: t.n, rows, xy, bounds: t.xyBounds, pointSize: 0.8 * Math.sqrt((w * h) / Math.max(1, t.n)), images: [], pictures: [], presets: null, boundaries: null, molecules: null, rank: subsetRank(rank, rows, t.n) };
   return { ref, key: spaceKey(ds.fingerprint, ref), name: TREKKER_NAME, dims: 2, z: null, identity: false, data, yDown: false, nucleus };
 }
 

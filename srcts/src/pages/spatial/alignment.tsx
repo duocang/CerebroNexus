@@ -22,7 +22,7 @@ export interface AlignmentSession {
 
 /** The controls that adjust the picture `sec` shows on top of the author's placement: shown or not, opacity, move, scale, turn, flip. */
 export function AdjustPicture({ images, sec, bounds }: { images: SectionImages; sec: Pictured; bounds: Bounds }): VNode | null {
-  const img = images.current(sec);
+  const img = images.picked(sec);
   if (img === null) return null;
   const al = images.alignOf(sec, img);
   const [x0, x1] = bounds[0];
@@ -58,7 +58,7 @@ export function Alignment({ session }: { session: AlignmentSession }): VNode | n
   if (withImages.length === 0) return null;
   const focus = session.focusId();
   const sec = session.section(focus);
-  const img = sec === undefined ? null : session.images.current(sec);
+  const img = sec === undefined ? null : session.images.picked(sec);
   const name = session.sections.find((s) => s.id === focus)?.name ?? "";
   return (
     <Section title="Pictures" info="The tissue picture behind the cells of each section. Changes to the alignment are kept for this visit only; they are not written to the data set.">

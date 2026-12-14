@@ -9,36 +9,41 @@
 import { computed, signal } from "@preact/signals";
 import type { ReadonlySignal } from "@preact/signals";
 import type { Dataset } from "@cnx/dataset";
-import { computeMask, countShown, levelColors, randomRank } from "@cnx/derive";
-import type { Column, Columns, NumericColumn } from "@cnx/derive";
+import { computeMask, countShown, randomRank } from "@cnx/derive";
+import type { Columns } from "@cnx/derive";
 import type { Manifest } from "@cnx/protocol";
 import type { Bridge, PageReport, ProbeExport } from "@cnx/bridge";
 import { capPanels, layoutPanels } from "@cnx/layout";
 import type { Layout } from "@cnx/layout";
 import type { OverlayLayer, PanelSpec, Renderer } from "@cnx/render";
 import { FLAG_HIDDEN, FLAG_SELECTED } from "@cnx/render";
-import { clearSelection, initialState, newPanel, removeFilter, setAppearance, setCamera, setFilter, setHidden, setSelection, toggleHidden } from "@cnx/state";
+import { clearSelection, initialState, newPanel, setAppearance, setCamera, setSelection } from "@cnx/state";
 import type { Appearance, ColorBy, Filter, Selection, ViewState } from "@cnx/state";
 import { DEFAULT_TOKENS } from "@cnx/ui";
 import type { LegendItem, Tokens } from "@cnx/ui";
 import { CellCard } from "../projection/card";
 import { ColumnReader } from "../projection/columnreader";
-import { filterColumns, groupNames, initialChoice, loadGroup, loadNumeric } from "../projection/data";
+import { filterColumns, groupNames, initialChoice, loadGroup } from "../projection/data";
 import type { FilterColumn, GroupData } from "../projection/data";
 import { SelectionTable } from "../projection/table";
 import type { PickerPort, RendererPort, Size, Tool } from "../projection/session";
 import { spatialReport } from "./report";
-import { gatherCodes, gatherFlags, isRgbImage, loadSection, panelId, pointOf, sectionsOf } from "./data";
+import { gatherCodes, gatherFlags, loadSection, panelId, pointOf, sectionsOf } from "./data";
 import type { SectionData } from "./data";
 import { SpatialDecor } from "./decor";
+import { SessionFilters } from "./filtering";
 import { activeHidden, legendOf, pictureSpan, pointDiameter, SectionLooks } from "./looks";
 import { Memo } from "./memo";
 import { SectionGenes } from "./genes";
 import type { Mode } from "./genes";
 import { SectionImages } from "./images";
 import type { ImagePort } from "./images";
+import { SectionTiles } from "./tilepics";
+import type { TilePort } from "./tilepics";
 import { MoranShown } from "./moran";
 import { SectionOverlays } from "./overlays";
+import { CellOutlines } from "./outlines";
+import { outlineCells } from "./outlinelayer";
 import { SpatialPointer } from "./pointer";
 import { SectionScope } from "./scope";
 import { summariseSelection } from "./selection";
@@ -47,7 +52,7 @@ import { imagesForRoi, isEmbedding, viewOfPanel } from "./views";
 import type { PanelDef, ViewDef } from "./views";
 import { loadEmbedding, makeDefs } from "./panels";
 
-export type SpatialRenderer = RendererPort & ImagePort & Pick<Renderer, "removePanel"> & Partial<Pick<Renderer, "stats" | "device">>;
+export type SpatialRenderer = RendererPort & ImagePort & TilePort & Pick<Renderer, "removePanel"> & Partial<Pick<Renderer, "stats" | "device">>;
 
 export interface SectionInfo {
   id: string;
@@ -84,7 +89,11 @@ export class SpatialSession {
   readonly effective = signal<Selection | null>(null);
   readonly table: SelectionTable;
   readonly images: SectionImages;
+  /** The large tiled pictures on the panels in view: their layers, requests, controls and overview (VIV-19). */
+  readonly tiles: SectionTiles;
   readonly overlays: SectionOverlays;
+  /** The outlines of the cells: the one "Cells" switch of the page (VIV-16, VIV-19). */
+  readonly outlines: CellOutlines;
   readonly genes: SectionGenes;
   /** Which part of a section the single view shows: a sample, a ROI, a split. */
   readonly scope: SectionScope;
@@ -93,6 +102,9 @@ export class SpatialSession {
   /** What the author preset for a section and for a ROI of it (SPT-019). */
   readonly looks = new SectionLooks(this);
   private readonly memo = new Memo();
+  /** The cells drawn at the last draw (for the cell a click on an outline means). */
+  private shownRows: Uint8Array | null = null;
+  private ringAt = "none|-1";
   readonly pointer: SpatialPointer;
   readonly moran: MoranShown;
   /** Said when panels are left out for want of graphics hardware or too many (SPT-006). */
@@ -112,7 +124,7 @@ export class SpatialSession {
   /** The sections as they are in the file, whatever view of them is drawn. */
   readonly bases = new Map<string, SectionData>();
   readonly groupData = new Map<string, GroupData>();
-  private readonly numbers = new Map<string, NumericColumn>();
+  private readonly filtering: SessionFilters;
   private readonly gathered = new Map<string, Uint8Array | Uint16Array>();
   readonly rank: Uint32Array;
   private size: Size = { width: 600, height: 400 };
@@ -130,7 +142,7 @@ export class SpatialSession {
     public tokens: Tokens = DEFAULT_TOKENS,
     bridge: Bridge | null = null,
   ) {
-    this.sections = sectionsOf(manifest).map((s) => ({ id: s.id, name: s.name, n: s.n, images: s.images.filter(isRgbImage).map((i) => ({ id: i.id, label: i.label })) }));
+    this.sections = sectionsOf(manifest).map((s) => ({ id: s.id, name: s.name, n: s.n, images: s.images.map((i) => ({ id: i.id, label: i.label })) }));
     this.projections = manifest.projections.filter((p) => p.dims === 2).map((p) => ({ id: p.id, name: p.name }));
     this.groups = groupNames(manifest);
     this.filterable = filterColumns(manifest);
@@ -138,14 +150,17 @@ export class SpatialSession {
     this.compositionColumn = this.groups.includes("cell_type") ? "cell_type" : null;
     this.base = { pointSize: manifest.defaults?.point_size ?? tokens.pointSize, opacity: manifest.defaults?.point_opacity ?? tokens.pointOpacity };
     this.rank = randomRank(manifest.n_cells, dataset.fingerprint);
+    this.filtering = new SessionFilters(this, dataset, manifest);
     this.pointSize = computed(() => this.state.value.appearance.pointSize);
     this.images = new SectionImages(dataset, renderer, () => this.push());
+    this.tiles = new SectionTiles(dataset, renderer, this.images, { live: () => !this.gone(), dpr: () => (typeof window === "undefined" ? 1 : window.devicePixelRatio || 1) });
     const failed = (e: unknown): void => {
       this.status.value = "error";
       this.error.value = e instanceof Error ? e.message : String(e);
     };
     const live = (): boolean => !this.disposed && !this.dataset.closed;
     this.overlays = new SectionOverlays(dataset, { changed: () => this.push(), failed, live });
+    this.outlines = new CellOutlines(dataset, { changed: () => this.push(), failed, live });
     this.genes = new SectionGenes(dataset, sectionsOf(manifest).find((s) => s.expr_id != null)?.expr_id ?? "", {
       changed: () => this.recolor(),
       redraw: () => this.push(),
@@ -474,7 +489,7 @@ export class SpatialSession {
     const base = await this.baseOf(view.section);
     if (view.sample === null && view.roi === null && view.split === null) return base;
     const roiAware = this.scope.rois.value.length > 0;
-    const sec = this.scope.cut(base, view, (roi, middle) => (roiAware && roi !== null ? imagesForRoi(base.images, middle) : base.images));
+    const sec = this.scope.cut(base, view, (roi, middle) => (roiAware && roi !== null ? imagesForRoi(base.pictures, middle) : base.pictures));
     return sec;
   }
 
@@ -528,78 +543,14 @@ export class SpatialSession {
     this.push();
   }
 
-  toggleLevel(index: number): void {
-    const column = this.colorColumn();
-    if (column === null) return;
-    this.state.value = toggleHidden(this.state.value, column, index);
-    this.push();
-  }
-
-  isolateLevel(index: number): void {
-    const column = this.colorColumn();
-    const g = column === null ? undefined : this.groupData.get(column);
-    if (column === null || g === undefined) return;
-    const others = g.levels.map((_, i) => i).filter((i) => i !== index);
-    const hidden = this.state.value.hidden[column] ?? [];
-    const alone = others.every((i) => hidden.includes(i)) && !hidden.includes(index);
-    this.state.value = setHidden(this.state.value, column, alone ? [] : others);
-    this.push();
-  }
-
-  columnsMap(): Columns {
-    const all = new Map<string, Column>(this.numbers);
-    for (const [k, g] of this.groupData) all.set(k, g.column);
-    return all;
-  }
-
-  levelsOf(column: string): readonly string[] {
-    return this.groupData.get(column)?.levels ?? [];
-  }
-
-  async addFilter(column: string): Promise<void> {
-    const info = this.filterable.find((c) => c.name === column);
-    if (info === undefined || this.state.value.filters.some((f) => f.column === column)) return;
-    const filter: Filter = info.kind === "categorical" ? { kind: "categorical", column, levels: info.levels.map((_, i) => i) } : { kind: "numeric", column, min: null, max: null };
-    await this.keep(filter);
-  }
-
-  async changeFilter(filter: Filter): Promise<void> {
-    if (!this.state.value.filters.some((f) => f.column === filter.column)) return;
-    await this.keep(filter);
-  }
-
-  removeFilterOn(column: string): void {
-    this.state.value = removeFilter(this.state.value, column);
-    this.push();
-  }
-
-  private async keep(filter: Filter): Promise<void> {
-    const column = filter.column;
-    if (filter.kind === "categorical" && !this.groupData.has(column)) {
-      const loaded = await loadGroup(this.dataset, this.manifest, column, this.state.value.palette[column]);
-      if (this.disposed || this.dataset.closed) return;
-      this.groupData.set(column, loaded);
-    } else if (filter.kind === "numeric" && !this.numbers.has(column)) {
-      const loaded = await loadNumeric(this.dataset, this.manifest, column);
-      if (this.disposed || this.dataset.closed) return;
-      this.numbers.set(column, loaded);
-    }
-    this.state.value = setFilter(this.state.value, filter);
-    this.push();
-  }
-
-  usePalette(palette: Readonly<Record<string, readonly string[]>>): void {
-    const mine = this.state.value.palette;
-    const same = Object.keys(palette).length === Object.keys(mine).length && Object.entries(palette).every(([k, v]) => mine[k]?.length === v.length && v.every((c, i) => mine[k]?.[i] === c));
-    if (same) return;
-    this.state.value = { ...this.state.value, palette: Object.fromEntries(Object.entries(palette).map(([k, v]) => [k, [...v]])) };
-    for (const [name, g] of this.groupData) {
-      const meta = this.manifest.meta.find((m) => m.name === name);
-      const given = meta?.kind === "categorical" ? (meta.colors ?? null) : null;
-      g.colors = levelColors(g.levels.length, given, this.state.value.palette[name]);
-    }
-    if (this.status.value === "ready") this.push();
-  }
+  toggleLevel = (index: number): void => this.filtering.toggleLevel(index);
+  isolateLevel = (index: number): void => this.filtering.isolateLevel(index);
+  columnsMap = (): Columns => this.filtering.columnsMap();
+  levelsOf = (column: string): readonly string[] => this.filtering.levelsOf(column);
+  addFilter = (column: string): Promise<void> => this.filtering.addFilter(column);
+  changeFilter = (filter: Filter): Promise<void> => this.filtering.changeFilter(filter);
+  removeFilterOn = (column: string): void => this.filtering.removeFilterOn(column);
+  usePalette = (palette: Readonly<Record<string, readonly string[]>>): void => this.filtering.usePalette(palette);
 
   colorColumn(): string | null {
     const by = this.state.value.panels[0]?.colorBy;
@@ -611,11 +562,18 @@ export class SpatialSession {
     this.push();
   }
 
+  /** The page is gone, or the data set closed: what arrives is dropped. */
+  gone(): boolean {
+    return this.disposed || this.dataset.closed;
+  }
+
   dispose(): void {
     this.disposed = true;
     this.latest++;
     this.images.dispose();
+    this.tiles.dispose();
     this.overlays.dispose();
+    this.outlines.dispose();
   }
 
   // ---- moving and zooming, the selection and the pointer: see `pointer.ts` ----
@@ -645,8 +603,30 @@ export class SpatialSession {
     if (r !== null) this.select(r);
   }
 
-  hoverAt = (x: number, y: number): Promise<void> => this.pointer.hoverAt(x, y);
-  clickAt = (x: number, y: number): Promise<void> => this.pointer.clickAt(x, y);
+  hoverAt = (x: number, y: number): Promise<void> => {
+    const at = this.panelAt(x, y);
+    this.tiles.pointer(at === null ? null : panelId(at.id), at?.x ?? 0, at?.y ?? 0);
+    return this.pointer.hoverAt(x, y).then(() => this.ringsMoved());
+  };
+  clickAt = (x: number, y: number): Promise<void> => this.pointer.clickAt(x, y).then(() => this.ringsMoved());
+
+  /** The card moved to another cell: the rings of the outlines follow, when outlines are on show. */
+  private ringsMoved(): void {
+    const v = this.card.view.value;
+    const at = `${v.stage}|${v.stage === "none" ? -1 : v.row}`;
+    if (at === this.ringAt) return;
+    this.ringAt = at;
+    if ([...this.outlines.drawn.values()].some((d) => d.status === "ready")) this.push();
+  }
+
+  /** The cell row of the outline under a pixel of a panel, or -1 (a click inside a polygon is that cell, VIV-404). */
+  outlineAt(key: string, x: number, y: number): number {
+    const sec = this.pointer.dataOf(key);
+    const cam = this.pointer.cameraOf(key);
+    const box = this.pointer.panelBox(key);
+    if (sec === undefined || cam === null || box === null || this.shownRows === null) return -1;
+    return this.outlines.hit({ sec, view: { camera: cam, bounds: sec.bounds, size: { width: box.width, height: box.height }, yDown: sec.yDown ?? true }, shown: this.shownRows }, x, y);
+  }
 
   clearSelection(): void {
     this.state.value = clearSelection(this.state.value);
@@ -694,11 +674,12 @@ export class SpatialSession {
     if (this.status.value !== "ready") return;
     const n = this.n;
     // the masks are made again only when what they depend on changed, not for a move of the camera
-    const maskKey = JSON.stringify([activeHidden(s), s.filters, s.appearance.pct, this.groupData.size, this.numbers.size]);
+    const maskKey = JSON.stringify([activeHidden(s), s.filters, s.appearance.pct, this.groupData.size, this.filtering.numbers.size]);
     const { mask, shown } = this.memo.get("masks", [maskKey], () => {
       const all = computeMask(n, activeHidden(s), s.filters, { pct: 100 }, this.columnsMap(), this.rank);
       return { mask: all, shown: s.appearance.pct === 100 ? all : computeMask(n, activeHidden(s), s.filters, s.appearance, this.columnsMap(), this.rank) };
     });
+    this.shownRows = shown;
     const keys = this.panelSections();
     const by = s.panels[0]?.colorBy;
     const group = by !== undefined && by.kind === "meta" ? this.groupData.get(by.column) : undefined;
@@ -706,6 +687,7 @@ export class SpatialSession {
     let firstSec: SectionData | undefined;
     const single = this.chosen.value.length === 1;
     const signature = `${JSON.stringify(s.hidden[group?.name ?? ""] ?? [])}|${JSON.stringify(s.filters)}|${s.appearance.pct}`;
+    this.tiles.begin();
     for (const b of this.layout().boxes) {
       const key = keys[b.index];
       const def = key === undefined ? undefined : this.defOf(key);
@@ -730,19 +712,25 @@ export class SpatialSession {
       const spec: PanelSpec = { space, rect, camera: panel.camera, coloring, size: px, opacity: this.looks.opacity(def.view, sec), share: s.appearance.pct / 100 };
       const layer = this.images.layer(sec, pictureSpan(sec, scale));
       if (layer !== undefined) spec.image = layer;
-      const lines = this.overlays.layer(sec, shown, this.tokens);
+      const tiles = panel.camera.kind === "2d" ? this.tiles.forPanel(panelId(key), sec, rect, panel.camera, s.imageViews) : undefined;
+      if (tiles !== undefined) spec.tiles = tiles;
+      const lines = this.overlays.layer(sec, this.tokens);
       const polygons = single && def.channel === null ? this.decor.polygons(sec, group, shown, signature) : undefined;
-      if (lines !== undefined || polygons !== undefined) {
+      const cells = panel.camera.kind === "2d" ? outlineCells({ outlines: this.outlines, memo: this.memo, card: this.card, state: this.state }, panelId(key), sec, panel.camera, rect, shown, coloring) : undefined;
+      if (lines !== undefined || polygons !== undefined || cells !== undefined) {
         const over: OverlayLayer = { ...lines };
         if (polygons !== undefined) over.polygons = polygons;
+        if (cells !== undefined) over.cells = cells;
         spec.overlay = over;
       }
       const rim = this.decor.rim(this.images.isDark(sec), px);
       if (rim !== undefined) spec.rim = rim;
       this.renderer.setPanel(panelId(key), spec);
       this.renderer.invalidate(panelId(key));
+      if (tiles !== undefined) this.tiles.overview(panelId(key), spec, this.tokens.surface);
       now.add(panelId(key));
     }
+    this.tiles.end();
     for (const old of this.drawn) if (!now.has(old)) this.renderer.removePanel(old);
     this.drawn = now;
     this.overlays.sync(seen);

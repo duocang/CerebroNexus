@@ -174,12 +174,8 @@ describe("CT-21 the pages in a browser that cannot make WebGL2", () => {
     };
     assert.ok((await ink(pages.flat)) > 0.1, "a picture behind the cells");
     await same(pages, "spatial-picture", 0.12);
-    // the cell outlines are lines over the cells (the switch of the Settings drawer)
+    // the cell outlines are lines over the cells: on from the start (the "Cells" button of the Settings drawer says outlines)
     for (const page of [pages.gl, pages.flat]) {
-      await openSettings(page);
-      await page.locator("label", { hasText: "Cell boundaries" }).locator("input").check();
-      await page.locator(".cnx-drawer[aria-label=Settings]").focus();
-      await closeSettings(page);
       await settled(page, 800);
       await new Promise((r) => setTimeout(r, 500));
     }

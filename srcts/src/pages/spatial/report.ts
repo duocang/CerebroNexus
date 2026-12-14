@@ -70,7 +70,7 @@ export function spatialReport(me: SpatialSession): PageReport {
       columns: me.columns.value,
       sync: me.sync.value,
       colorBy: me.colorColumn(),
-      boundaries: me.overlays.boundaries.value,
+      boundaries: me.outlines.mode.value !== "off",
       molecules: me.overlays.molecules.value ? [...me.overlays.genes.value] : [],
       mode: me.genes.mode.value,
       gene: me.genes.gene.value,
@@ -154,12 +154,14 @@ function overlaysOf(me: SpatialSession, key: string, camera: Camera2D | undefine
   const sec = me.loaded.get(view);
   const o = me.overlays;
   const drawn = o.drawn.get(view);
+  const outline = me.outlines.drawn.get(view);
+  const outlined = me.outlines.mode.value !== "off";
   const by = me.state.value.panels[0]?.colorBy;
   const group = by !== undefined && by.kind === "meta" ? me.groupData.get(by.column) : undefined;
   const single = me.chosen.value.length === 1;
   const hidden = group === undefined ? [] : (me.state.value.hidden[group.name] ?? []);
   return {
-    boundaries: { available: sec?.boundaries != null, on: o.boundaries.value, polygons: o.boundaries.value ? (drawn?.polygons ?? 0) : 0, vertices: o.boundaries.value ? (drawn?.vertices ?? 0) : 0 },
+    boundaries: { available: sec?.boundaries != null, on: outlined, polygons: outlined ? (outline?.polygons ?? 0) : 0, vertices: outlined ? (outline?.vertices ?? 0) : 0 },
     molecules: { available: sec?.molecules != null, on: o.molecules.value, genes: o.molecules.value ? [...(drawn?.genes ?? [])] : [], points: o.molecules.value ? (drawn?.points ?? 0) : 0, truncated: sec?.molecules?.truncated === true },
     hulls: single && me.decor.regions.value ? me.decor.hullCount(view) : 0,
     labels: single && sec !== undefined && camera !== undefined ? me.decor.labelsFor(sec, group, camera, size, hidden).map((l) => l.text) : [],

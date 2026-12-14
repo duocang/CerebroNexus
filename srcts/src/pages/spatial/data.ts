@@ -11,6 +11,8 @@ type Section = NonNullable<Manifest["spatial"]>["sections"][number];
 /** The pictures this page draws itself: PNG and JPEG ones. A `tiled` image goes through the tile pipeline (VIV-13). */
 export type SectionImage = Extract<Section["images"][number], { kind: "rgb" }>;
 export const isRgbImage = (i: Section["images"][number]): i is SectionImage => i.kind === "rgb";
+/** Any picture of a section as the manifest lists it: a small one this page draws itself, or a large tiled one. */
+export type Picture = Section["images"][number];
 
 export interface SectionData {
   /** The key of the view: the section's id when the view is the whole section (see `views.ts`). */
@@ -37,6 +39,8 @@ export interface SectionData {
   /** The point diameter the data set suggests, in the section's coordinates. */
   pointSize: number;
   images: SectionImage[];
+  /** Every picture of the section, in the manifest's order: `images` and the tiled ones. */
+  pictures: Picture[];
   presets: Section["presets"];
   /** The outlines of the cells and the molecule points, where the section has them (SPT-901, SPT-902). */
   boundaries: Section["boundaries"];
@@ -64,7 +68,7 @@ export async function loadSection(ds: Dataset, m: Manifest, id: string, globalRa
   const rank = new Uint32Array(sec.n);
   const total = globalRank.length;
   for (let i = 0; i < sec.n; i++) rank[i] = Math.min(sec.n - 1, Math.floor(((globalRank[rows[i] as number] as number) * sec.n) / total));
-  return { id: sec.id, name: sec.name, exprId: sec.expr_id ?? "", n: sec.n, rows, xy, bounds: sec.bounds as unknown as Bounds, pointSize: sec.point_size, images: sec.images.filter(isRgbImage), presets: sec.presets, boundaries: sec.boundaries, molecules: sec.molecules, rank };
+  return { id: sec.id, name: sec.name, exprId: sec.expr_id ?? "", n: sec.n, rows, xy, bounds: sec.bounds as unknown as Bounds, pointSize: sec.point_size, images: sec.images.filter(isRgbImage), pictures: sec.images, presets: sec.presets, boundaries: sec.boundaries, molecules: sec.molecules, rank };
 }
 
 /** The point of a cell in a section, or -1 when the cell is not in it. */
@@ -106,7 +110,7 @@ export function gatherFlags(shown: Uint8Array, words: Uint32Array | null, rows: 
 }
 
 /** The level of a picture to draw when its first level spans `pixels` on screen: the smallest that is not coarser than the screen. */
-export function chooseLevel(img: SectionImage, pixels: number): number {
+export function chooseLevel(img: Pick<SectionImage, "levels">, pixels: number): number {
   const w0 = img.levels[0].width;
   let best = 0;
   for (let k = img.levels.length - 1; k >= 0; k--) {
@@ -140,7 +144,7 @@ type Affine = readonly [number, number, number, number, number, number];
  * The matrix that takes a pixel of level `k` of a picture to the coordinates of the section: the picture's own
  * placement (`affine`, for the first level), then the user's changes made about the middle of the picture.
  */
-export function imageMatrix(img: SectionImage, level: number, align: ImageAlign): [number, number, number, number, number, number] {
+export function imageMatrix(img: Pick<Picture, "affine" | "levels">, level: number, align: ImageAlign): [number, number, number, number, number, number] {
   const [a, b, c, d, e, f] = img.affine as unknown as Affine;
   const l0 = img.levels[0];
   const lk = img.levels[level] ?? l0;

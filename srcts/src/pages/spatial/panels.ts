@@ -63,6 +63,7 @@ export async function loadEmbedding(dataset: Dataset, manifest: Manifest, id: st
     fixedSize: pointSize,
     yDown: false,
     images: [],
+    pictures: [],
     presets: null,
     boundaries: null,
     molecules: null,

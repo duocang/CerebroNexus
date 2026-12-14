@@ -13,6 +13,7 @@ import type { SpatialRenderer } from "../src/pages/spatial/session";
 import { panelOpacity, withRoi } from "../src/pages/spatial/looks";
 import { nodeWorkerFactory, startServer } from "./helpers/store-harness";
 import type { Server } from "./helpers/store-harness";
+import { fakeTiles } from "./helpers/tile-port";
 
 let server: Server;
 let factory: Awaited<ReturnType<typeof nodeWorkerFactory>>;
@@ -61,6 +62,7 @@ async function opened(file = "presets.cnx"): Promise<{ session: SpatialSession; 
     addImage: (id) => void images.push(id),
     hasImage: (id) => images.includes(id),
     removeImage: () => undefined,
+    ...fakeTiles(),
   };
   const catalog = new Catalog(store);
   catalog.setEntries([{ key: "p", label: "P", fingerprint: `cnx1-${file}`, base_url: `${server.url}/${file}` }]);

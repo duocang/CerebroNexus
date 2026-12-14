@@ -1,7 +1,7 @@
 // The Linked views page (LNK-001 to LNK-006, LNK-011 to LNK-014, LNK-032 to
 // LNK-044): panels that are projections or sections on one canvas, one
 // colouring, one set of filters and one selection that all of them show.
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { VNode } from "preact";
 import { browserPickWorker, createPicker } from "@cnx/interact";
 import type { Picker } from "@cnx/interact";
@@ -24,6 +24,9 @@ import { downloadPng } from "./png";
 import { CohortStrip, Readout } from "./readout";
 import { LinkedSettings } from "./settings";
 import { LinkedSession } from "./session";
+import { PicturePanels } from "../spatial/tilepanel";
+import type { PictureHost } from "../spatial/tilepanel";
+import { panelKey } from "./space";
 import { openLink } from "./link";
 import { viewText } from "./view";
 import { loadView, viewOf } from "./viewapply";
@@ -245,6 +248,24 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
 
   const layout = session?.arranged();
   const refs = session?.shownPanels() ?? [];
+  const host = useMemo<PictureHost | null>(
+    () =>
+      session === null
+        ? null
+        : {
+            state: session.state,
+            tiles: session.tiles,
+            commit: (next) => {
+              session.state.value = next;
+              session.push();
+            },
+            panelIndex: (id) => {
+              const ref = session.shownPanels().find((r) => panelKey(r) === id);
+              return ref === undefined ? -1 : session.index(ref);
+            },
+          },
+    [session],
+  );
   const rubber = drag?.kind === "box" ? { x: drag.ox + Math.min(drag.points[0] as number, drag.x), y: drag.oy + Math.min(drag.points[1] as number, drag.y), w: Math.abs(drag.x - (drag.points[0] as number)), h: Math.abs(drag.y - (drag.points[1] as number)) } : null;
   const lasso = drag?.kind === "lasso" ? drag.points.map((v, i) => v + (i % 2 === 0 ? drag.ox : drag.oy)).join(",") : null;
   const cap = session === null ? null : capNote(session);
@@ -263,7 +284,14 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
               gate={gate}
               onPng={async () => {
                 const el = canvas.current;
-                if (el !== null) session.viewNote.value = { kind: "info", text: `Saved ${(await downloadPng(el, flush.current, window.devicePixelRatio || 1)).file}.` };
+                if (el === null) return;
+                // the overviews are left off the canvas while the picture is taken, and come back with the next draw
+                try {
+                  session.viewNote.value = { kind: "info", text: `Saved ${(await downloadPng(el, flush.current, window.devicePixelRatio || 1, () => session.tiles.forExport())).file}.` };
+                } finally {
+                  session.tiles.afterExport();
+                  session.push();
+                }
               }}
             />
           ) : null
@@ -287,7 +315,7 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
       {session !== null && state !== undefined && (
         <div class="cnx-bar">
           <p class="cnx-status" role="status">
-            {[session.shown.value === session.n ? "" : `showing ${session.shown.value.toLocaleString("en-US")} of ${session.n.toLocaleString("en-US")} cells`, session.notice.value ?? ""].filter((t) => t !== "").join(" · ")}
+            {[session.shown.value === session.n ? "" : `showing ${session.shown.value.toLocaleString("en-US")} of ${session.n.toLocaleString("en-US")} cells`, session.notice.value ?? "", session.tiles.notice.value ?? ""].filter((t) => t !== "").join(" · ")}
           </p>
           <CohortStrip session={session} />
         </div>
@@ -309,6 +337,7 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
           {rubber !== null && <rect x={rubber.x} y={rubber.y} width={rubber.w} height={rubber.h} />}
         </svg>
         {session !== null && layout !== undefined && <Panes session={session} layout={layout} refs={refs} />}
+        {host !== null && <PicturePanels host={host} />}
         {session !== null && selection !== null && session.composition.value.length > 0 && (
           <div class="cnx-composition" aria-label="Selection composition" style={session.enlarged.value === null ? undefined : { bottom: `${STRIP + GAP + 2 * GAP}px` }}>
             <h4>

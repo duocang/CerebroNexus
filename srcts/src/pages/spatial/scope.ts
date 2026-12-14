@@ -167,7 +167,7 @@ export class SectionScope {
    * The part of `base` a view keeps. A sample alone keeps the section's own extent, so its picture still fits; a ROI
    * (and a split inside one) fits the cells it keeps.
    */
-  cut(base: SectionData, def: ViewDef, pictures: (roi: number | null, middle: [number, number] | null) => SectionData["images"]): SectionData {
+  cut(base: SectionData, def: ViewDef, pictures: (roi: number | null, middle: [number, number] | null) => SectionData["pictures"]): SectionData {
     if (def.sample === null && def.roi === null && def.split === null) return base;
     const sg = this.group(this.sampleColumn);
     const rg = this.group(this.roiColumn);

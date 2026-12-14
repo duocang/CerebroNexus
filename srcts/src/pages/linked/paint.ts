@@ -230,6 +230,7 @@ export function draw(me: LinkedSession): void {
   const now = new Set<string>();
   const hot = me.hovered.value;
   const from = hot < 0 ? null : me.panelUnderPointer;
+  me.tiles.begin();
   for (const b of me.arranged().boxes) {
     const ref = refs[b.index];
     const sp = ref === undefined ? undefined : me.spaceOf(ref);
@@ -256,6 +257,9 @@ export function draw(me: LinkedSession): void {
       const across = first === undefined ? 0 : first.levels[0].width * Math.hypot(first.affine[0], first.affine[1]) * scale * dpr;
       const layer = me.images.layer(sp.data, across);
       if (layer !== undefined) spec.image = layer;
+      // a large tiled picture goes through the tile pipeline; a panel that is a thumbnail asks for none
+      const tiles = sp.ref.kind === "section" ? me.tiles.forPanel(id, sp.data, rect, cam, s.imageViews) : undefined;
+      if (tiles !== undefined) spec.tiles = tiles;
     }
     if (cam.kind === "2d" && !b.thumb && (from === null || !samePanel(from, ref))) {
       const over = highlightLayer(me, sp, id);
@@ -267,8 +271,10 @@ export function draw(me: LinkedSession): void {
     }
     me.renderer.setPanel(id, spec);
     me.renderer.invalidate(id);
+    if (spec.tiles !== undefined) me.tiles.overview(id, spec, me.tokens.surface);
     now.add(id);
   }
+  me.tiles.end();
   for (const old of me.shownPanelIds) if (!now.has(old)) me.renderer.removePanel(old);
   me.shownPanelIds = now;
 }
