@@ -28,6 +28,7 @@
     "e2e:reference": "node scripts/limit.mjs 5400 node --test --test-timeout=900000 ../tests/e2e/projection/reference.e2e.mjs",
     "e2e:fp13": "node scripts/limit.mjs 1800 node --test --test-timeout=240000 ../tests/e2e/projection/trajectory.e2e.mjs ../tests/e2e/expression/share.e2e.mjs",
     "e2e:canvas2d": "node scripts/limit.mjs 1800 node --test --test-timeout=300000 ../tests/e2e/canvas2d/canvas2d.e2e.mjs",
+    "e2e:hosting": "node scripts/limit.mjs 1800 node --test --test-timeout=300000 ../tests/e2e/hosting/hosting.e2e.mjs",
     "gen-types": "node scripts/gen-types.mjs",
     "check-types": "node scripts/gen-types.mjs --check"
   },
