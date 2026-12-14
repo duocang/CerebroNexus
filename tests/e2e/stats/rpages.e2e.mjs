@@ -88,6 +88,17 @@ describe("the committed sample", () => {
     const page = await openStats(browser, app, "marker_genes");
     await ready(page, (x) => x.table !== null);
     const colored = await page.locator(".dataTables_scrollBody table.dataTable tbody tr").first().locator("td").nth(2).evaluate((e) => getComputedStyle(e).backgroundColor);
+    const numeric = page.locator(".dataTables_scrollBody tbody tr td:nth-child(3)").first();
+    const background = () => numeric.evaluate((e) => getComputedStyle(e).backgroundColor);
+    assert.notEqual(colored, "rgba(0, 0, 0, 0)");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.waitForFunction(() => document.documentElement.dataset.theme === "dark", null, { timeout: 5000 });
+    const dark = await background();
+    assert.notEqual(dark, colored);
+    assert.notEqual(dark, "rgba(0, 0, 0, 0)");
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.waitForFunction(() => document.documentElement.dataset.theme !== "dark", null, { timeout: 5000 });
+    assert.equal(await background(), colored);
     await check(page, "marker_genes-format", false);
     const s = await ready(page, (x) => x.format === false && x.table?.rows[0]?.[2] === "2");
     assert.equal(s.table.rows[0][2], "2");

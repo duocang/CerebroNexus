@@ -212,11 +212,25 @@ vapp_result_datatable <- function(
   widget
 }
 
+# Pick the more legible ink on a fixed group colour in either theme.
+vapp_result_ink <- function(colors) {
+  rgb <- grDevices::col2rgb(colors) / 255
+  linear <- ifelse(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055)^2.4)
+  luminance <- colSums(linear * c(0.2126, 0.7152, 0.0722))
+  unname(ifelse((luminance + 0.05)^2 > 0.0525, "#000000", "#FFFFFF"))
+}
+
 # The colours of TBL-008: a ramp over each number column's own range, bars for
 # p-values (1 to 0) and percentages (0 to 1), a colour for each logical, and
 # the levels of the first column in their own colours.
 vapp_result_highlight <- function(widget, original, kinds, colors) {
-  ramp <- vapp_result_ramp()
+  # Interpolate against the current theme without recomputing the table.
+  # At 100% the light theme reaches the original accent. Dark mode limits
+  # its intensity so white digits remain legible on the highest values.
+  ramp <- sprintf(
+    "color-mix(in srgb, var(--cnx-color-surface), var(--cnx-color-result-high) %.6f%%)",
+    seq(0, 100, length.out = length(vapp_result_ramp()))
+  )
   steps <- function(widget, columns) {
     for (i in columns) {
       x <- original[[i]]
@@ -266,6 +280,7 @@ vapp_result_highlight <- function(widget, original, kinds, colors) {
       widget,
       1L,
       backgroundColor = DT::styleEqual(names(colors), unname(colors)),
+      color = DT::styleEqual(names(colors), vapp_result_ink(colors)),
       fontWeight = "bold"
     )
   }

@@ -171,3 +171,23 @@ test_that("a table is read when it is asked for, once, and a table that cannot b
   expect_lte(length(vapp_extra_store$items), VAPP_EXTRA_KEEP)
   vapp_extra_store$items <- list()
 })
+
+test_that("a workbook called Tables cannot hide an embedded sheet of the same name", {
+  entries <- data.frame(
+    kind = "extra_table",
+    n_rows = 1L,
+    name = c("qc", "Tables · qc", "Tables (embedded) · qc", "info")
+  )
+  groups <- vapp_extra_groups(entries)
+  expect_equal(
+    groups$group,
+    c(
+      "Tables (embedded) 2",
+      "Tables",
+      "Tables (embedded)",
+      "Tables (embedded) 2"
+    )
+  )
+  expect_equal(groups$label, c("qc", "qc", "qc", "info"))
+  expect_identical(groups$name, entries$name)
+})
