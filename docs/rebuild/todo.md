@@ -863,7 +863,7 @@
   - 验收：并排截图（三个选择框、Separate panels、克隆面板、Trekker 面板、基因分面板 12 个、Enlarge/Restore、Settings 各区、Active cohort 条、Share 与 Copy link）；`npm run e2e:linked` 18/18 加新增的 Split by、Plot 区各一条；`e2e:linked:reference` 排进 VP-05o
   - 涉及文件：`srcts/src/pages/linked/*`（含已有的 `linked.css`）；`tests/e2e/linked/*`；`srcts/test/{linked,linked-parity,linked-ui}*`
 
-- [ ] **VP-05k Trajectory**（M）
+- [x] **VP-05k Trajectory**（M） `db9e3e7b7`，浏览器 11+2 项、单测 27 项；tcell 匹配子集 159858 点，见 vp05-trajectory.md
   - 依据：第三部分 TJ-01 至 TJ-12；`issues-specialist-parity.md`（页头与 Box 已做）；A 节 C-28
   - 依赖：VP-05a、VP-05b、VP-05c、VP-05d、VP-05e（C-28）
   - 已合入：页头、Info、箱子外壳、旧文案（`9f1aff1cf`）；轨迹进 Projection 与 Expression 下拉（FP-13）
@@ -879,7 +879,7 @@
   - 验收：并排截图（九个 tab 各一张、Clonal UMAP 含 Settings 与选区、Compare 多选）；`npm run e2e:specialist` 的 clonal 9/9、`e2e:stats` 的 immune 8/8；R：`test-v2-module-immune.R`、`test-v2-compute-immune-pair.R`
   - 涉及文件：`srcts/src/pages/clonal/*`、`R/vapp_immune_*.R`；`tests/e2e/stats/immune.e2e.mjs`、`tests/e2e/specialist/clonal.e2e.mjs`
 
-- [ ] **VP-05m HLA & TCR Motifs**（M）
+- [x] **VP-05m HLA & TCR Motifs**（M） `63f3178e3`，18+6+2 项浏览器、83 项单测及 R，配对使用合成样本，见 vp05-hla.md
   - 依据：第三部分 HL-01 至 HL-16；`issues-specialist-parity.md` 的取舍 1 至 11；FP-05 分界见上表
   - 依赖：VP-05a、VP-05b、VP-05c、VP-05d、VP-05e（C-28）
   - 已合入：页头、四个并列选项卡、范围、队列、配对、携带者着色、滚动表（`9f1aff1cf`）

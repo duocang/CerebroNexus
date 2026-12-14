@@ -114,7 +114,7 @@ export function DistributionBox({ session, style, palette }: DistributionProps):
       trend,
       bandwidth,
       width,
-      trendColor: style.title,
+      trendColor: getComputedStyle(document.documentElement).getPropertyValue("--cnx-color-accent").trim() || style.title,
       states,
       hover,
       names: names !== null && names.id === data.id ? names.names : null,

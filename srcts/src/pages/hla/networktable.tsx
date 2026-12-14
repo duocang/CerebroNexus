@@ -63,6 +63,8 @@ export function NetworkData(props: PageProps & { link: HlaLink; virtualFrom?: nu
   const [filters, setFilters] = useState<string[]>([]);
   const [sorting, setSorting] = useState<Sorting | null>(null);
   const [page, setPage] = useState(0);
+  const [pageLength, setPageLength] = useState(PAGE_LENGTH);
+  const [search, setSearch] = useState("");
   const [exported, setExported] = useState<{ file: string; rows: number } | null>(null);
   const snapshot = useRef<Record<string, unknown>>({ kind: "hla_network_table", ready: false });
 
@@ -139,6 +141,7 @@ export function NetworkData(props: PageProps & { link: HlaLink; virtualFrom?: nu
       setMade({ table, key: wanted });
       setFilters(table.columns.map(() => ""));
       setSorting(null);
+      setSearch("");
       setPage(0);
     };
     const pair = spec.kind === "pair" && spec.pairI !== null && spec.pairII !== null ? { one: spec.pairI, two: spec.pairII } : undefined;
@@ -154,12 +157,12 @@ export function NetworkData(props: PageProps & { link: HlaLink; virtualFrom?: nu
 
   // the table of the grain and the view asked for; while another is being made there is none
   const table = made !== null && made.key === wanted ? made.table : null;
-  const order = useMemo(() => (table === null ? null : arrange(table, filters, sorting)), [table, filters, sorting]);
+  const order = useMemo(() => (table === null ? null : arrange(table, filters, sorting, search)), [table, filters, sorting, search]);
   // by the rows of the table, not of the filtered list, so that typing in a filter does not change the table under the reader
   const scrolled = table !== null && table.rows > virtualFrom;
-  const pages = order === null ? 1 : Math.max(1, Math.ceil(order.length / PAGE_LENGTH));
+  const pages = order === null ? 1 : Math.max(1, Math.ceil(order.length / pageLength));
   const at = Math.min(page, pages - 1);
-  const shown = order === null ? [] : Array.from(order.subarray(at * PAGE_LENGTH, (at + 1) * PAGE_LENGTH));
+  const shown = order === null ? [] : Array.from(order.subarray(at * pageLength, (at + 1) * pageLength));
   const unit = unitWords(hla ?? { observation_unit: "cell" });
   const noNetwork = chain === undefined ? null : whyNoNetwork(chain);
 
@@ -179,7 +182,7 @@ export function NetworkData(props: PageProps & { link: HlaLink; virtualFrom?: nu
     rows: table === null ? [] : shown.map((r) => table.columns.map((_, c) => table.text(c, r))),
     total: order === null ? 0 : order.length,
     unfiltered: table === null ? 0 : table.rows,
-    pageLength: scrolled ? null : PAGE_LENGTH,
+    pageLength: scrolled ? null : pageLength,
     scrolled,
     scope: spec.kind,
     scopeNotes: scoped?.cells === null || scoped === null ? [] : scoped.cells.notes.map((n) => n.text),
@@ -229,7 +232,7 @@ export function NetworkData(props: PageProps & { link: HlaLink; virtualFrom?: nu
         </div>
       </div>
       <p class="cnx-note" data-note="hla-table">
-        {`The rows behind the network shown on Motif Network, under its chain, minimum motif size (${min}) and ${unconnected ? "with" : "without"} the unconnected CDR3s. 'By motif' is one row per CDR3 node; 'By ${unit.singular}' is one row per ${unit.singular}.`}
+        {`The rows behind the network shown on Motif Network, under the current chain, scope, allele and minimum motif size (${min}) and ${unconnected ? "with" : "without"} the unconnected CDR3s. 'By motif' is one row per CDR3 node; 'By ${unit.singular}' is one row per ${unit.singular}.`}
         {selected === null ? "" : ` Only the ${selected.length.toLocaleString("en-US")} nodes selected on Motif Network are listed.`}
         {scoped?.cells === null || scoped === null ? "" : ` ${scoped.cells.notes[0]?.text ?? ""}.`}
       </p>
@@ -247,6 +250,29 @@ export function NetworkData(props: PageProps & { link: HlaLink; virtualFrom?: nu
         <p class="cnx-hint" data-message="hla-table">
           {NO_ROWS}
         </p>
+      )}
+      {table !== null && table.rows > 0 && (
+        <div class="cnx-paged-foot">
+          {!scrolled && (
+            <label>
+              Show{" "}
+              <select aria-label="Rows per page" value={pageLength} onChange={(e) => {
+                setPageLength(Number(e.currentTarget.value));
+                setPage(0);
+              }}>
+                {[10, 25, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>{" "}
+              entries
+            </label>
+          )}
+          <label>
+            Search{" "}
+            <input type="search" aria-label="Search network data" value={search} onInput={(e) => {
+              setSearch(e.currentTarget.value);
+              setPage(0);
+            }} />
+          </label>
+        </div>
       )}
       {table !== null && table.rows > 0 && order !== null && scrolled && (
         <div class="cnx-paged cnx-scrolled" aria-label="Network data" data-scrolled>
@@ -324,7 +350,7 @@ export function NetworkData(props: PageProps & { link: HlaLink; virtualFrom?: nu
           </div>
           <div class="cnx-paged-foot">
             <span class="cnx-paged-info" role="status">
-              {order.length === 0 ? "No matching entries" : `Showing ${at * PAGE_LENGTH + 1} to ${at * PAGE_LENGTH + shown.length} of ${order.length} entries${order.length === table.rows ? "" : ` (filtered from ${table.rows})`}`}
+              {order.length === 0 ? "No matching entries" : `Showing ${at * pageLength + 1} to ${at * pageLength + shown.length} of ${order.length} entries${order.length === table.rows ? "" : ` (filtered from ${table.rows})`}`}
             </span>
             <span class="cnx-paged-nav">
               <button type="button" disabled={at === 0} onClick={() => setPage(at - 1)}>
