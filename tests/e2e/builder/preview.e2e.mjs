@@ -115,8 +115,17 @@ describe("the preview of the sections", () => {
     page = await openBuilder(browser, app);
     await page.waitForSelector("#bld-app[data-ready=true]", { timeout: 30_000 });
     await page.locator("[data-action=add-files]").click();
-    await page.waitForFunction(() => window.__bldProbe.datasets[0]?.status === "ready", null, { timeout: 240_000, polling: 200 });
-    await page.waitForSelector("[data-action=preview-view-spatial]", { timeout: 60_000 });
+    try {
+      await page.waitForFunction(() => window.__bldProbe.datasets[0]?.status === "ready", null, { timeout: 240_000, polling: 200 });
+      await page.waitForSelector("[data-action=preview-view-spatial]", { timeout: 60_000 });
+    } catch (error) {
+      console.error("Sections preview", await page.evaluate(() => ({
+        datasets: window.__bldProbe.datasets,
+        problems: window.__bldProbe.problems,
+        errors: Array.from(document.querySelectorAll(".bld-error"), node => node.textContent),
+      })));
+      throw error;
+    }
   });
   after(async () => {
     await page?.close();

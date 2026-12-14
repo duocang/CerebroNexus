@@ -75,6 +75,7 @@ export interface BldPreview {
   cells: number;
   /** Spatial sections the data set has; the preview can be drawn as them when there are any. */
   sections: number;
+  pictures: { section: string; label: string; width: number; height: number; halvings: number; error: string | null }[];
 }
 
 /** Where the file that lists the columns of the staged data set is (under the page's own address): what the page configures the metadata from, and the key of the staged result it describes. */
@@ -352,6 +353,22 @@ function parsePictures(x: unknown, where: string): BldPicture[] {
   });
 }
 
+function parsePreviewPictures(x: unknown, where: string): BldPreview["pictures"] {
+  if (!isArray(x)) throw new BridgeError(`${where} is missing or not a list`);
+  return x.map((p, i) => {
+    const w = `${where}[${i}]`;
+    if (!isObject(p)) throw new BridgeError(`${w} is not an object`);
+    return {
+      section: need(p, "section", isText, w),
+      label: need(p, "label", isText, w),
+      width: need(p, "width", isNumber, w),
+      height: need(p, "height", isNumber, w),
+      halvings: need(p, "halvings", isNumber, w),
+      error: present(p, "error", isText, w),
+    };
+  });
+}
+
 function parseDataset(x: unknown, i: number): BldDataset {
   const where = `bld_state.datasets[${i}]`;
   if (!isObject(x)) throw new BridgeError(`${where} is not an object`);
@@ -365,6 +382,7 @@ function parseDataset(x: unknown, i: number): BldDataset {
       base_url: need(p, "base_url", isText, `${where}.preview`),
       fingerprint: need(p, "fingerprint", isText, `${where}.preview`),
       cells: need(p, "cells", isNumber, `${where}.preview`),
+      pictures: parsePreviewPictures(p.pictures, where + ".preview.pictures"),
       sections: need(p, "sections", isNumber, `${where}.preview`),
     };
   }

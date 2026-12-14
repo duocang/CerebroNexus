@@ -78,6 +78,8 @@ bapp_workspace <- function(
   ws$plan_nodes <- bapp_plan_nodes(NULL)
   ws$plan <- NULL
   ws$previews <- list()
+  ws$preview_jobs <- list()
+  ws$preview_dirty <- FALSE
   ws$preview_prefix <- bapp_preview_prefix()
   ws$signature <- NULL
   ws$closed <- FALSE
@@ -405,6 +407,7 @@ bapp_edit_value <- function(path, value) {
 bapp_ws_replace <- function(ws, edited) {
   if (!identical(edited, ws$recipe)) {
     before <- bapp_sources_of(ws$recipe)
+    ws$preview_dirty <- TRUE
     ws$recipe <- edited
     ws$version <- ws$version + 1L
     bapp_ws_sources(ws, before)

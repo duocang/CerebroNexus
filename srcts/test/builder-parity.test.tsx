@@ -160,7 +160,7 @@ describe("a preview that could not be made", () => {
 });
 
 describe("the sections as a preview", () => {
-  const preview = (sections: number) => ({ base_url: "bld-preview-abc/d01-1234.cnx", fingerprint: "k1", cells: 80, sections });
+  const preview = (sections: number) => ({ base_url: "bld-preview-abc/d01-1234.cnx", fingerprint: "k1", cells: 80, sections, pictures: [] });
   const store = { get: vi.fn(), stats: vi.fn(), clear: vi.fn(), close: vi.fn() } as unknown as Store;
   const set = (sections: number) => ({ datasets: [{ id: "d01", name: "PBMC", status: "ready" as const, detail: null, preview: preview(sections) }, { id: "d02", name: "Brain", status: "ready" as const, detail: null }] });
 
