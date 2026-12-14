@@ -758,7 +758,7 @@
 7. 测试面：`tests/e2e/stats/`（datainfo、groups、rpages、immune、hla、misc、tasks）没有 npm 脚本，只能手工 `node --test` 单跑（VP-05a 补 `e2e:stats`）；`misc.e2e.mjs` 的 GID-001 断言 `pageLength == 50`，而 Gene ID 页的 DT 已改成没有页长菜单（`dom="Bfrtip"`），该断言要改（VP-05f）；`issues-fp12.md` 记的 `useTool` 在旧工具栏页上找不到 `aria-label`，导致 expression 5、spatial 1、specialist 5、linked 5 条基线失败，后来的合并（`9f1aff1cf` 等）是否已清掉没有核对（各页面子任务开工先跑一遍本页 e2e 记下基线）。
 8. 数据：旧 `.crb` 和新 `.cnx` 的同一数据对子只有一部分页面有（见 `datasets.md`）；免疫、HLA、Trekker、Trajectory、Extra material 的并排截图要用 FP-09 的七套验收数据，其中 HLA 与 Trekker 是重建或夹具，不是真实队列。
 
-- [ ] **VP-05a 并排截图工具与旧版基线截图集**（M）
+- [x] **VP-05a 并排截图工具与旧版基线截图集**（M） `9cf9c285a` — `tools/verify/vp-shots/`，状态矩阵 126 张；旧版基线 108 张（缺 `trekker/insights`：旧版对该数据不显示该区域）；新版对照 126 张全部成功（含 17 张深色、10 张窄屏）；旧版连拍两遍 34 张里 27 张完全相同、7 张最大差 0.081%；`e2e:stats` 基线 46 项 42 过、4 个已有失败（DIN-006、rpages marker 表 2 个、tasks ST-16）；新版不稳定元素未测；未做：Login 页与瞬时消息状态、大数据集旧版基线；三页（Immune repertoire、Trajectory、HLA & TCR Motifs）新版没有 Share 按钮；`npm run all` 满载下没拿到一次整轮绿，失败文件单独重跑均过
   - 依据：`visual-diff.md` 末尾"待并排截图确认的事项（汇总）"11 条与全部"待截图确认"行（31 处）；各 `issues-*.md` 的"待截图清单"
   - 依赖：VP-04 的静态清单（已合并）
   - 参考：`tools/perf/viewer/`（`serve-old.R`、`serve-new.R`、`measure.mjs` 起旧、新 Viewer 并用 Chrome 真 GPU `--use-angle=d3d11` 的做法）；`datasets.md`（旧 `.crb` 与新 `.cnx` 的对子）；FP-09 的七套专科数据
