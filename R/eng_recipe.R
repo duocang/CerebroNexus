@@ -114,12 +114,53 @@ eng_recipe_check <- function(recipe) {
       )
     )
   }
+  out <- c(out, eng_recipe_spatial_problems(recipe[["datasets"]]))
   output <- recipe[["output"]]
   if (isTRUE(output[["login"]]) && identical(output[["kind"]], "datasets")) {
     out <- c(
       out,
       "output.login: a login needs an app; data sets alone have none"
     )
+  }
+  out
+}
+
+# What a schema cannot say about the spatial choices, and the recipe alone
+# decides (`BI-P14`, `BI-P15`): a section named twice in `spatial.sections`, and
+# a picture the source has (no `file`) that is given a `range` or a `region`:
+# only its alignment can be changed. What needs the data (a section that is not
+# in the file, a column that is not there) is `eng_issues()`.
+eng_recipe_spatial_problems <- function(datasets) {
+  out <- character()
+  for (d in datasets) {
+    sp <- d[["spatial"]]
+    sections <- unlist(sp[["sections"]])
+    if (anyDuplicated(sections)) {
+      out <- c(
+        out,
+        sprintf(
+          "datasets.%s.spatial.sections: the section '%s' is named twice",
+          d[["id"]],
+          sections[duplicated(sections)][[1L]]
+        )
+      )
+    }
+    for (img in sp[["images"]]) {
+      if (
+        is.null(img[["file"]]) &&
+          (!is.null(img[["range"]]) || !is.null(img[["region"]]))
+      ) {
+        out <- c(
+          out,
+          sprintf(
+            "datasets.%s.spatial.images: the picture '%s' of section '%s' is one the source has; only its alignment can be changed, not its range or region",
+            d[["id"]],
+            img[["label"]],
+            img[["section"]]
+          )
+        )
+      }
+    }
   }
   out
 }

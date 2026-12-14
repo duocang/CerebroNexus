@@ -12,7 +12,7 @@
 
 # Raised when a source adapter changes what it extracts. Every `ingest` key
 # changes with it.
-ENG_ADAPTER_VERSION <- 1L
+ENG_ADAPTER_VERSION <- 2L
 
 eng_steps <- function() {
   list(

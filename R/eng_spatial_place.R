@@ -244,9 +244,11 @@ eng_spatial_center_target <- function(affine0, w0, h0, box) {
 #' Whether the section point `(x, y)` is inside the picture: it goes back
 #' through `affine` to a pixel `(u, v)` with `0 <= u <= w0` and `0 <= v <= h0`
 #' (BI-P11). Vectorised over `x` and `y`. A picture that is flat (`affine` has
-#' no inverse) has nothing inside.
+#' no inverse) has nothing inside. `tol` is how far, in pixels, a point may be
+#' off the edge and still count (the placement is arithmetic on floats, and a
+#' point on the edge of the box that `fit` fits to must not fall out).
 #' @noRd
-eng_spatial_inside <- function(affine, w0, h0, x, y) {
+eng_spatial_inside <- function(affine, w0, h0, x, y, tol = 0) {
   affine <- eng_place_affine6(affine, "affine")
   det <- affine[[1]] * affine[[4]] - affine[[2]] * affine[[3]]
   if (det == 0) {
@@ -256,5 +258,5 @@ eng_spatial_inside <- function(affine, w0, h0, x, y) {
   dy <- y - affine[[6]]
   u <- (affine[[4]] * dx - affine[[3]] * dy) / det
   v <- (affine[[1]] * dy - affine[[2]] * dx) / det
-  u >= 0 & u <= w0 & v >= 0 & v <= h0
+  u >= -tol & u <= w0 + tol & v >= -tol & v <= h0 + tol
 }

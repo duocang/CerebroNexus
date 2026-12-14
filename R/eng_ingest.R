@@ -29,8 +29,10 @@
 #' @param hla `NULL`, or the recipe's `content.hla`: what the data set declares
 #'   of its receptors (`receptor_key`, `tcr_selection`, `tcr_selection_detail`,
 #'   `observation_unit`, `lineage_column`), written with the motif network.
-#' @return `list(path, notes)`: the fragment's directory and what was left out
-#'   and why (a character vector, one line each; empty when nothing was).
+#' @return `list(path, notes, invalid_sections)`: the fragment's directory,
+#'   what was left out and why (a character vector, one line each; empty when
+#'   nothing was), and the sections that cannot be used, each
+#'   `list(section, reason, detail)` (`eng_ingest_section_flaw()`).
 #' @noRd
 eng_ingest <- function(
   src,
@@ -72,6 +74,14 @@ eng_ingest_once <- function(
   on.exit(if (!ok) try(w$abort(), silent = TRUE), add = TRUE)
   left_out <- character()
   note <- function(text) left_out <<- c(left_out, text)
+  invalid <- list()
+  flag <- function(section, reason, detail) {
+    invalid[[length(invalid) + 1L]] <<- list(
+      section = section,
+      reason = reason,
+      detail = detail
+    )
+  }
 
   # the parts, with a place to stop and a report between them
   stage <- function(n, phase, expr) {
@@ -83,7 +93,7 @@ eng_ingest_once <- function(
   sections <- stage(
     2L,
     "spatial",
-    eng_ingest_spatial(w, src, cells, note, spatial)
+    eng_ingest_spatial(w, src, cells, note, spatial, flag)
   )
   stage(3L, "projections", eng_ingest_projections(w, src, sections, note))
   stage(4L, "tables", eng_ingest_tables(w, src, skip, note))
@@ -92,7 +102,7 @@ eng_ingest_once <- function(
 
   w$finalize()
   ok <- TRUE
-  list(path = path, notes = left_out)
+  list(path = path, notes = left_out, invalid_sections = invalid)
 }
 
 # Runs one optional part of the fragment. When it fails, the error says which
