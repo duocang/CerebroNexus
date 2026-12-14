@@ -177,6 +177,25 @@ describe("the two ticks of a channel", () => {
     expect(s.imageViews[KEY]?.channels["0"]).toEqual({ visible: true });
   });
 
+  it("changes the side that was pressed and leaves the other as it was, whichever is on", () => {
+    let s = setSplit(initialState("fp", "spatial"), KEY, true);
+    s = tick(s, 0, "right", false);
+    expect(sides(s)[0]).toBe("L-");
+    s = tick(s, 0, "right", true);
+    expect(sides(s)[0]).toBe("LR");
+    s = tick(s, 1, "left", false);
+    expect(sides(s)[1]).toBe("-R");
+    s = tick(s, 1, "right", false);
+    expect(sides(s)[1]).toBe("--");
+    s = tick(s, 1, "left", true);
+    expect(sides(s)[1]).toBe("L-");
+    s = tick(s, 1, "left", false);
+    s = tick(s, 1, "right", true);
+    expect(sides(s)[1]).toBe("-R");
+    s = tick(s, 1, "left", true);
+    expect(sides(s)[1]).toBe("LR");
+  });
+
   it("is one tick for the whole picture without the divider", () => {
     let s = initialState("fp", "spatial");
     s = tick(s, 2, "left", false);
