@@ -4,6 +4,7 @@
 // the node table, the cells of each node and the component of each node. Nothing here asks R.
 import type { Manifest } from "@cnx/protocol";
 import type { Network } from "./data";
+import { PAIR_BOTH } from "./scope";
 
 export type Hla = NonNullable<Manifest["hla"]>;
 export type Grain = "node" | "cell";
@@ -19,7 +20,7 @@ export interface PairSides {
   side?: Uint8Array;
 }
 
-const sideName = (p: PairSides, s: number): string => (s === 1 ? p.one : s === 2 ? p.two : s === 3 ? "Mixed" : "");
+const sideName = (p: PairSides, s: number): string => (s === 1 ? p.one : s === 2 ? p.two : s === 3 ? PAIR_BOTH : "");
 
 export interface NetTable {
   grain: Grain;

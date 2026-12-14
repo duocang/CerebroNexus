@@ -82,6 +82,7 @@ export function NetworkData(props: PageProps & { link: HlaLink; virtualFrom?: nu
   // opened before the Motif Network: the page opens on the chain it would have opened on
   useEffect(() => {
     const first = defaultChain(chains);
+    link.seedCohort(manifest?.hla);
     if (link.chain.peek() === null && first !== undefined) link.setChain(first);
   }, [manifest]);
   const chain = chains.find((c) => c.id === link.chain.value);
@@ -249,36 +250,22 @@ export function NetworkData(props: PageProps & { link: HlaLink; virtualFrom?: nu
       )}
       {table !== null && table.rows > 0 && order !== null && scrolled && (
         <div class="cnx-paged cnx-scrolled" aria-label="Network data" data-scrolled>
-          <div class="cnx-paged-filter cnx-scrolled-filters">
-            <Select
-              label="Sort by"
-              value={sorting === null ? "" : `${sorting.column}:${sorting.descending ? "d" : "a"}`}
-              options={[{ value: "", label: "Unsorted" }, ...table.columns.flatMap((c, k) => [{ value: `${k}:a`, label: `${c} (ascending)` }, { value: `${k}:d`, label: `${c} (descending)` }])]}
-              onChange={(v) => setSorting(v === "" ? null : { column: Number(v.split(":")[0]), descending: v.endsWith(":d") })}
-            />
-            {table.columns.map((c, k) => (
-              <input
-                key={c}
-                type="text"
-                placeholder={c}
-                aria-label={`Filter ${c}`}
-                value={filters[k] ?? ""}
-                onInput={(e) => {
-                  const next = filters.slice();
-                  next[k] = (e.currentTarget as HTMLInputElement).value;
-                  setFilters(next);
-                }}
-              />
-            ))}
-          </div>
           {order.length === 0 ? (
             <p class="cnx-hint">No matching entries</p>
           ) : (
             <VirtualTable
-              key={`${table.grain}|${table.columns.join("\u0001")}|${filters.join("\u0001")}|${sorting === null ? "" : `${sorting.column}${sorting.descending}`}`}
+              key={`${table.grain}|${table.columns.join("\u0001")}`}
               label="Network data"
               columns={table.columns.map((c) => ({ key: c, title: c, width: COLUMN_WIDTH }))}
               rowCount={order.length}
+              sort={sorting}
+              onSort={sortBy}
+              filters={filters}
+              onFilter={(k, text) => {
+                const next = filters.slice();
+                next[k] = text;
+                setFilters(next);
+              }}
               height={BODY_HEIGHT}
               cell={(r, c) => table.text(c, order[r] as number)}
             />

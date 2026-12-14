@@ -38,9 +38,11 @@ export interface SelectProps {
   value: string | null;
   onChange: (value: string) => void;
   placeholder?: string;
+  /** Each option's hint on a line of its own under the label, as the old Viewer's two-line options. */
+  stacked?: boolean;
 }
 
-export function Select({ label, options, value, onChange, placeholder = "" }: SelectProps) {
+export function Select({ label, options, value, onChange, placeholder = "", stacked = false }: SelectProps) {
   const uid = useId();
   const [open, setOpen] = useState(false);
   const selected = options.findIndex((o) => o.value === value);
@@ -110,7 +112,7 @@ export function Select({ label, options, value, onChange, placeholder = "" }: Se
         {selected >= 0 ? (options[selected] as Option).label : placeholder}
       </button>
       {open && (
-        <ul role="listbox" id={listId} aria-labelledby={`${uid}-label`} class="cnx-select-list">
+        <ul role="listbox" id={listId} aria-labelledby={`${uid}-label`} class={stacked ? "cnx-select-list cnx-select-stacked" : "cnx-select-list"}>
           {options.map((o, i) => (
             <Fragment key={o.value}>
               {o.group !== undefined && o.group !== options[i - 1]?.group && (

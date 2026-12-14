@@ -5,6 +5,7 @@ import type { VNode } from "preact";
 import { Icon, PaneBar } from "@cnx/ui";
 import type { PaneTool } from "@cnx/ui";
 import { dataToPanel } from "@cnx/state";
+import { INFO_TITLE, MoranBadge } from "../trekker/badges";
 import type { Arranged } from "./arrange";
 import { DISTINCT_RAMPS } from "./genepanels";
 import type { LinkedSession } from "./session";
@@ -71,6 +72,20 @@ export function Panes({ session, layout, refs }: { session: LinkedSession; layou
               <span class="cnx-lk-pane-title">{session.titleOf(pref)}</span>
               {sp !== undefined && <span class="cnx-lk-pane-count"> · {sp.data.n.toLocaleString("en-US")} cells</span>}
               {ramp !== undefined && <span class="cnx-lk-pane-scale" style={{ background: `linear-gradient(to right, ${ramp.join(", ")})` }} aria-hidden="true" />}
+              {!b.thumb && pref.kind === "trekker" && (
+                <button
+                  type="button"
+                  class="cnx-lk-pane-enlarge cnx-panel-info-inline"
+                  title={INFO_TITLE}
+                  aria-label="Trekker coordinate source, QC and Moran's I"
+                  onClick={() => {
+                    session.insights.inspector.openTab("qc");
+                    document.querySelector(".cnx-insights")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                  }}
+                >
+                  <Icon name="circle-info" />
+                </button>
+              )}
               {!b.thumb && refs.length > 1 && (
                 <button type="button" class="cnx-lk-pane-enlarge" aria-pressed={big} title={big ? "Restore" : "Enlarge"} onClick={() => session.enlarge(big ? null : pref)}>
                   <Icon name={big ? "rotate-left" : "expand"} />
@@ -78,6 +93,7 @@ export function Panes({ session, layout, refs }: { session: LinkedSession; layou
                 </button>
               )}
             </div>
+            {!b.thumb && pref.kind === "trekker" && session.trekker.moran.value !== null && <MoranBadge moran={session.trekker.moran.value} where="Trekker" left={8} top={height - 8} />}
             {!b.thumb && <Tools session={session} pref={pref} />}
             {!b.thumb && <CloneAxes session={session} pref={pref} width={width} height={height} />}
           </div>

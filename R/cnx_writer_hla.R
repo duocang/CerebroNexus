@@ -261,7 +261,8 @@ cnx_w_add_hla <- function(st) {
     tcr_selection = NULL,
     tcr_selection_detail = NULL,
     observation_unit = "cell",
-    receptor_key = "cdr3"
+    receptor_key = "cdr3",
+    groups = NULL
   ) {
     cnx_guard(st, "add_hla()", {
       if (!is.null(st$parts$hla)) {
@@ -313,7 +314,7 @@ cnx_w_add_hla <- function(st) {
         md <- metadata
         md$cell_barcode <- st$cell_names
       }
-      groups <- st$parts$groups$columns %||% character()
+      groups <- groups %||% st$parts$groups$columns %||% character()
       if (!is.null(md)) {
         groups <- intersect(groups, colnames(md))
       } else {

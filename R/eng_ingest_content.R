@@ -136,9 +136,7 @@ eng_hla_declared <- function(declared, meta) {
       args[[key]] <- declared[[key]]
     }
   }
-  if (!is.null(args$lineage_column)) {
-    args$metadata <- meta()
-  }
+  args$metadata <- meta()
   args
 }
 
