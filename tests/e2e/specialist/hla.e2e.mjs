@@ -258,8 +258,9 @@ describe("HLA-C-05 the size of a node", () => {
     await slider(page, "Node size", 2);
     await page.waitForFunction(() => window.__cnxProbe.controls().nodeScale === 2);
     await closeSettings(page);
+    await page.waitForFunction((n) => window.__cnxProbe.panels()[0].drawCount > n, draws, { timeout: 10000 });
     s = await snapshot(page);
-    assert.ok(s.panels[0].drawCount > draws);
+    assert.ok(s.panels[0].drawCount > draws, `draws ${draws} -> ${s.panels[0].drawCount}`);
     assert.equal(s.requests.length, requests);
     await page.screenshot({ path: path.join(SHOTS, "hla-c05-scale2.png") });
     await page.close();
