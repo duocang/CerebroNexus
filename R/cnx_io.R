@@ -120,6 +120,13 @@ cnx_write_slices <- function(con, x, dtype, what) {
       x[from:to]
     }
     cnx_write_slice(con, cnx_prepare_slice(slice, dtype, what), dtype)
+    # A large live input raises R's collection threshold. Reclaim spent
+    # slices periodically so a large vector cannot leave a second vector's
+    # worth of temporary storage behind before the next collection.
+    if (to < n && to %% (16 * step) == 0) {
+      slice <- NULL
+      gc(full = FALSE)
+    }
     from <- to + 1
   }
   invisible(NULL)

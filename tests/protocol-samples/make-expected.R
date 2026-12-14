@@ -2,7 +2,7 @@
 # the expression with the reader), independently of the front end. The decoders
 # of srcts/src/protocol are tested against `expected.json` (W-02).
 #
-#   cnx_make_expected(path)   a list: write it with `jsonlite::write_json()`
+#   cnx_make_expected(path)   a list written by cnx_write_expected()
 #
 #   arrays      resource path -> `{dtype, values}`, every numeric array
 #   packed      resource path -> part name -> values
@@ -62,6 +62,14 @@ cnx_expected_read <- function(dir, path, dtype, codec, n = NA_integer_) {
     },
     f64 = readBin(rc, "numeric", n, size = 8L)
   )
+}
+
+# Keep the fixture byte-identical across systems, including the final LF.
+cnx_write_expected <- function(path, file) {
+  json <- jsonlite::toJSON(
+    cnx_make_expected(path), auto_unbox = TRUE, digits = NA, na = "null"
+  )
+  writeBin(charToRaw(enc2utf8(paste0(json, "\n"))), file)
 }
 
 cnx_make_expected <- function(path) {

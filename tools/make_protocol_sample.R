@@ -11,13 +11,7 @@ source("tests/protocol-samples/make-tiny.R")
 fp <- cnx_make_tiny(out, "tests/protocol-samples/src", overwrite = TRUE)
 cat(fp, "\n")
 source("tests/protocol-samples/make-expected.R")
-jsonlite::write_json(
-  cnx_make_expected(out),
-  file.path(dirname(out), "expected.json"),
-  auto_unbox = TRUE,
-  digits = NA,
-  na = "null"
-)
+cnx_write_expected(out, file.path(dirname(out), "expected.json"))
 v <- validateCerebro(out, "full")
 print(v)
 quit(status = if (v$ok) 0L else 1L)
