@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
+import { chipBox } from "./chips.mjs";
 import { closeSettings, openSettings, ROOT, settled, setSlider, startAppOn, startBrowser } from "../projection/harness.mjs";
 
 let app;
@@ -49,7 +50,7 @@ const sliderValue = async (page, label) => {
 };
 async function chooseSections(page, names) {
   for (const [name, on] of names) {
-    const box = page.locator(".cnx-multiselect label, .cnx-multiselect .cnx-option", { hasText: name }).locator("input").first();
+    const box = await chipBox(page, name);
     if ((await box.isChecked()) !== on) await box.click();
   }
   await settled(page, 600);

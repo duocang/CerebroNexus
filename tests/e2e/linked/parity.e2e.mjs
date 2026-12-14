@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
+import { chipBox } from "../spatial/chips.mjs";
 import { canvasBox, choose, reference, settled, startApp, startBrowser } from "../projection/harness.mjs";
 
 let app;
@@ -40,11 +41,11 @@ const state = (page) =>
     return { panels: p.panels(), controls: p.controls(), selection: p.selection(), errors: p.errors(), summary: p.summary() };
   });
 const clean = (page) => assert.deepEqual(page.problems, []);
-const box = (page, key) => page.locator(".cnx-multiselect label", { hasText: key }).locator("input").first();
+const box = (page, key) => chipBox(page, key);
 
 async function choosePanels(page, names) {
   for (const [name, on] of names) {
-    const b = box(page, name);
+    const b = await box(page, name);
     if ((await b.isChecked()) !== on) await b.click();
   }
   await settled(page, 700);
@@ -116,7 +117,7 @@ describe("LNK-C-09 a panel for each gene", () => {
     await choose(page, "Colour by", "Separate panels");
     for (const g of ["G001", "G002"]) {
       await page.locator("#cnx-linked-genes").fill(g);
-      await page.locator(".cnx-gene-entry button", { hasText: "Add" }).click();
+      await page.locator("#cnx-linked-genes").press("Enter");
       await settled(page, 500);
     }
     let s = await state(page);
@@ -136,7 +137,7 @@ describe("LNK-C-09 a panel for each gene", () => {
     await showAll(page);
     for (const g of ["G003", "G004", "G005", "G006", "G007"]) {
       await page.locator("#cnx-linked-genes").fill(g);
-      await page.locator(".cnx-gene-entry button", { hasText: "Add" }).click();
+      await page.locator("#cnx-linked-genes").press("Enter");
       await settled(page, 300);
     }
     s = await state(page);

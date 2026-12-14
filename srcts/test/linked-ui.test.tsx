@@ -146,9 +146,11 @@ describe("the controls (LV-03 to LV-13)", () => {
   it("has a picker each for the projections, the sections and the clone and Trekker spaces", async () => {
     const session = await opened();
     const el = mount(<LinkedControls session={session} />);
-    const names = all(el, "fieldset legend, fieldset > .cnx-label").map((x) => x.textContent);
+    const names = all(el, ".cnx-field-head > .cnx-label, fieldset legend").map((x) => x.textContent);
     expect(names).toEqual(expect.arrayContaining(["Projection", "Sections", "Clonal and Trekker"]));
-    // choosing the Trekker box adds the Trekker panel and the page keeps the others
+    // choosing the Trekker box (the field opens when it has the focus) adds the Trekker panel and the page keeps the others
+    const field = all(el, ".cnx-chips").find((x) => x.textContent?.includes("Clonal and Trekker")) as HTMLElement;
+    act(() => (field.querySelector("input[role=combobox]") as HTMLInputElement).focus());
     const box = all<HTMLInputElement>(el, "input[type=checkbox]").find((i) => i.closest("label")?.textContent?.includes("Trekker"));
     expect(box).toBeDefined();
     await act(async () => {

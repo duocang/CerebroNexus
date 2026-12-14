@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
+import { chipBox } from "./chips.mjs";
 import { canvasBox, closeSettings, f32, openSettings, settled, setSlider, startApp, startBrowser, u8, useTool } from "../projection/harness.mjs";
 
 let app;
@@ -42,10 +43,10 @@ const state = (page) =>
     return { panels: p.panels(), controls: p.controls(), selection: p.selection(), requests: p.requests(), errors: p.errors(), legend: p.legend(), table: p.table() };
   });
 const clean = (page) => assert.deepEqual(page.problems, []);
-const sectionBox = (page, name) => page.locator(".cnx-multiselect label, .cnx-multiselect .cnx-option", { hasText: name }).locator("input").first();
+const sectionBox = (page, name) => chipBox(page, name);
 async function chooseSections(page, names) {
   for (const [name, on] of names) {
-    const box = sectionBox(page, name);
+    const box = await sectionBox(page, name);
     if ((await box.isChecked()) !== on) await box.click();
   }
   await settled(page, 600);
@@ -319,6 +320,7 @@ describe("SP-05 cell boundaries and molecules", () => {
     assert.deepEqual(s.panels[0].overlays.molecules, { available: true, on: true, genes: ["G003"], points: ref.mstart[3] - ref.mstart[2], truncated: true });
     assert.equal(s.requests.filter((r) => r.url.endsWith("spatial/000/mol.bin")).length, 1);
     await openSettings(page);
+    await page.locator("#cnx-molecule-input").focus();
     await page.locator(".cnx-geneselector", { has: page.locator("#cnx-molecule-input") }).locator("li[role=option]", { hasText: "G007" }).click();
     await shut(page);
     await settled(page, 600);

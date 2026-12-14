@@ -74,6 +74,8 @@ export function TrekkerPage(props: PageProps): VNode {
       </div>
       {ready && colour === GENE && names !== null && (
         <GeneSelector
+          single
+          placeholder="search or type a gene..."
           names={names}
           chosen={session.gene.value === null ? [] : [session.gene.value]}
           missing={[]}

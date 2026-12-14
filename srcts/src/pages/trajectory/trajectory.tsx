@@ -37,7 +37,7 @@ export function TrajectoryPage(props: PageProps): VNode {
           <>
             <Select label="Method" value={session.method.value} options={session.choices.map((c) => ({ value: c.method, label: c.label }))} onChange={(v) => void session.choose(v, session.name.value)} />
             <Select label="Trajectory" value={session.name.value} options={(choice?.trajectories ?? []).map((t) => ({ value: t.name, label: t.name }))} onChange={(v) => void session.choose(session.method.value ?? "", v)} />
-            <Select label="Colour by" value={session.color.value} options={session.colorChoices()} onChange={(v) => void session.setColor(v)} />
+            <Select label="Colour by" value={session.color.value} options={session.colorChoices().map((c) => ({ ...c, group: c.value.startsWith("@") ? "Trajectory" : "Grouping variables" }))} onChange={(v) => void session.setColor(v)} />
             <button type="button" class="cnx-settings-button" aria-haspopup="dialog" onClick={() => setSettings(true)}>
               Settings
             </button>
