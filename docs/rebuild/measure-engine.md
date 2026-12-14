@@ -198,3 +198,11 @@
 - 冷启动 `ren`（61 GB，146 万细胞）：未测（按任务约定）。
 
 原始数据：`C:\Users\wangx\Projects\catch\rebuild\perf\e26\{final,fix2,fix3,eae-prof,trace,trace-w1}\`（`results.tsv`、`<数据集>-<次>/summary.json`、`series.tsv`、`child.steps.tsv`），日志在 `...\perf\logs\`。
+
+## E-28 轮廓列跳过后的自然排序（2026-12-14）
+
+按任务首步的 10% 条件停止，不改排序。Rprof 共采到 9,565 个栈，cnx_natural_order 与 cnx_natural_sort 均为 0 个命中。包括排序在内的 cnx_meta_levels 合计 0.58 秒（0.30%）。零命中只说明低于这次采样的分辨率。没有替换算法，故未做新旧算法等价性、百万字符串微基准或三次前后对比。
+
+- 数据为 eae 的 4 GB h5ad，代码 4e5c85049（已含 d491b0760），WSL R 4.6.1。tools/perf/build/child.R new，CNX_PERF_PROFILE=1、CNX_PERF_TRACE=1、CNX_PERF_WORKERS=1，间隔 20 毫秒。原始记录在 C:/Users/wangx/Projects/catch/rebuild/resume1214/e28/01.{prof,json,steps.tsv} 和 eprof.log。
+- 采样 191.30 秒。eng_ingest_spatial 占 39.40%，其中 cnx_default_point_size 占整次的 14.94%（28.58 秒）。单次墙钟 export 261.584 秒，ingest 97.953 秒、expression 9.181 秒、分组统计合计约 62.4 秒、assemble 1.996 秒、publish 17.455 秒（含校验 3.570 秒）。这些组件与采样时间计量口径不同。
+- 启动前 vmstat 空闲 97%–98%，中途有一轮前端构建和浏览器测试重叠。输入、输出在 /mnt/c，旧 159.0 秒为 Windows 原生。此次单次记录高于旧值加 10%（174.9 秒），不能作为空闲同环境的性能验收。预算仍待复测，不能据此认定新旧快慢。
