@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { drawChart, exportPng, exportSvg, isEmpty, legendOf } from "./chart";
 import type { ChartHost } from "./chart";
 import { saveBlob, svgBlob } from "./download";
+import { DOWNLOAD_ICON } from "./icon";
 import type { ChartSpec, ChartStyle, Measure, Tip } from "./types";
 
 export interface ChartProps {
@@ -59,6 +60,15 @@ function TipView({ tip }: { tip: Tip }) {
       ))}
       {tip.note !== undefined && tip.note !== "" && <i>{tip.note}</i>}
     </>
+  );
+}
+
+/** The glyph before "SVG" and "PNG", the one the old Viewer's buttons carry. */
+function DownloadGlyph() {
+  return (
+    <svg class="cnx-icon" viewBox={DOWNLOAD_ICON[0]} aria-hidden="true" focusable="false">
+      <path d={DOWNLOAD_ICON[1]} />
+    </svg>
   );
 }
 
@@ -147,9 +157,11 @@ export function Chart(props: ChartProps) {
         {drawing !== null && <div class="cnx-chart-drawing" dangerouslySetInnerHTML={{ __html: drawing.svg }} />}
         <div class="cnx-chart-toolbar" role="toolbar" aria-label="Chart tools">
           <button type="button" data-action="svg" title="Download plot as SVG" aria-label="Download plot as SVG" disabled={!ready} onClick={() => void download("svg")}>
+            <DownloadGlyph />
             SVG
           </button>
           <button type="button" data-action="png" title="Download plot as a png" aria-label="Download plot as a png" disabled={!ready} onClick={() => void download("png")}>
+            <DownloadGlyph />
             PNG
           </button>
         </div>
