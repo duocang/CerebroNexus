@@ -27,6 +27,7 @@ export function ExpressionToolbar({ session: s }: { session: ExpressionSession }
     <>
       <div class="cnx-controls cnx-expression-toolbar">
         <Select label="Projection" value={s.projection.value} options={spaceOptions(s.choices, true)} onChange={(id) => void s.setProjection(id)} />
+        <Select label="Split by" value={s.splitBy.value} options={[{ value: "", label: "None" }, ...s.filterable.filter((c) => c.kind === "categorical").map(({ name }) => ({ label: name, value: name }))]} onChange={(v) => { s.splitBy.value = v; void s.render(); }} />
         <Select label="Display mode" value={mode} options={MODES} onChange={(v) => isMode(v) && void s.setDisplayMode(v)} />
         {mode !== "rgb" && (
           <div class="cnx-gene-box">

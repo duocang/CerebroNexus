@@ -831,7 +831,7 @@
   - 验收：并排截图（Data info 全页含有/无欢迎语、Groups 柱状与桑基与表、Gene ID、Colour management 展开的盒子与弹出选色器、About、登录四态：初始、错误、忙碌、过渡）；`npm run e2e:stats`（datainfo、groups、misc）、`e2e:login`；R：`test-v2-module-geneid.R`、`test-vapp-app.R`、`test-vapp-upload.R`、`test-v2-module-login.R`、`test-v2-login-grant.R`
   - 涉及文件：`srcts/src/pages/stats/{datainfo,groups}/*`、`srcts/src/pages/colours/*`、`R/vapp_geneid_*.R`、`R/vapp_about_*.R`、`R/vapp_upload.R`、`R/vapp_login*.R`、`inst/web/login/*`；`tests/e2e/stats/{datainfo,groups,misc}.e2e.mjs`、`tests/e2e/login/*`
 
-- [ ] **VP-05g Gene expression**（L）
+- [x] **VP-05g Gene expression**（L） `661c7ef4f`，浏览器 23/23、FP-13 17/17、单测 62/62，见 vp05-expression.md 和 resume1214/gshots4。
   - 依据：D 节 GE-01 至 GE-16；A 节中 Expression 的部分（C-13、C-14、C-18、C-20 至 C-22、C-24、C-25、C-28、C-30）；`issues-vp05-gene.md`；FP-07、FP-13 的并排截图
   - 依赖：VP-05a、VP-05b、VP-05c、VP-05e（C-28 的解耦）
   - 已合入：页头、工具栏顺序、Display mode 下拉、Settings 三区、选区状态、下方各盒的顺序与文案、EXP-025（`828305b68`、`c7a9e19db`）；轨迹进下拉、Share PNG（`07760f257`）

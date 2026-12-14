@@ -42,7 +42,9 @@ export interface CellSource {
   renderer: Pick<Renderer, "setFlags" | "invalidate">;
   picker: PickerPort | null;
   rank: Uint32Array;
-  /** The projection on show and the key it has in the renderer and the picker; `null` until it is loaded. */
+  /** Pick only visible cells of the group under the pointer. */
+  panelKey?(index: number): string | undefined;
+  applyGroups?(flags: Uint8Array): void;
   space(): { key: string; data: SpaceData } | null;
   /** Where the panels are on the canvas (all of them have the same camera) and what that camera is. */
   view(): { camera: Camera; panels: readonly PanelRect[] } | null;
@@ -176,6 +178,7 @@ export class CellTools {
         for (let i = 0; i < this.n; i++) if (((w[i >>> 5] as number) >>> (i & 31)) & 1) flags[i] = (flags[i] as number) | FLAG_SELECTED;
       }
       this.src.renderer.setFlags(at.key, flags);
+      this.src.applyGroups?.(flags);
       if (this.src.picker !== null) {
         let skip: Uint8Array | null = null;
         if (this.mask !== null) {
@@ -226,7 +229,7 @@ export class CellTools {
     if (this.src.picker === null || space === null || view === null || view.camera.kind !== "2d") return null;
     const panel = view.panels.find((p) => x >= p.x && x < p.x + p.width && y >= p.y && y < p.y + p.height);
     if (panel === undefined) return null;
-    return { picker: this.src.picker, key: space.key, view: { camera: view.camera, size: { width: panel.width, height: panel.height } }, x: x - panel.x, y: y - panel.y };
+    return { picker: this.src.picker, key: this.src.panelKey?.(view.panels.indexOf(panel)) ?? space.key, view: { camera: view.camera, size: { width: panel.width, height: panel.height } }, x: x - panel.x, y: y - panel.y };
   }
 
   /** The cells inside a polygon of canvas pixels (`x0, y0, x1, y1, ...`) become the selection; the panel is the one the polygon starts in. */

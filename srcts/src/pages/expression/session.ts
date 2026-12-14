@@ -22,6 +22,7 @@ import type { SpaceData } from "../projection/data";
 import { loadAnySpace, spaceChoices } from "../projection/trajectoryspace";
 import type { SpaceChoice } from "../projection/trajectoryspace";
 import type { PickerPort } from "../projection/session";
+import { GroupPanels } from "./split";
 import { CellTools } from "./cells";
 import { colorOfRows, probePanelsOf, RAMP, uniqueNames } from "./drawn";
 import type { Drawn, ExprColumn } from "./drawn";
@@ -114,6 +115,18 @@ export class ExpressionSession {
   private space_key = "";
   private readonly columns = new Map<number, Promise<Float32Array>>();
   private readonly means = new Map<string, Promise<Float32Array>>();
+  readonly legendGroups = signal<{ label: string; color: string }[]>([]);
+  readonly splitBy = signal("");
+  readonly border = signal(false);
+  readonly groups = new GroupPanels();
+  every = false;
+  software = false;
+
+  setBorder(value: boolean): void {
+    this.border.value = value;
+    this.pushAll();
+  }
+
   private rows: Drawn[] = [];
   private size: Size = { width: 600, height: 400 };
   private ticket = 0;
@@ -147,12 +160,15 @@ export class ExpressionSession {
         renderer,
         picker,
         rank: this.rank,
+        panelKey: (index) => this.rows[index]?.facet?.key,
+        applyGroups: (flags) => this.groups.apply(flags, this.renderer, this.picker),
         space: () => (this.space === null ? null : { key: this.space_key, data: this.space }),
         view: () => (this.camera.value === null ? null : { camera: this.camera.value, panels: this.rows.map((r) => r.rect) }),
         panelIds: () => this.panelIds,
         changed: (what) => {
           // a selection dims the cells that are not in it
           if (what === "selection") this.pushAll();
+          else if (this.splitBy.value && this.status.value === "ready") void this.render();
           this.summary.refresh(what === "mask" ? undefined : ["selected", "variable"]);
         },
         extra: {
@@ -251,6 +267,7 @@ export class ExpressionSession {
     this.disposed = true;
     this.ticket++;
     if (this.previewTimer !== null) clearTimeout(this.previewTimer);
+    this.groups.clear(this.renderer, this.picker);
     this.tools.dispose();
     this.summary.dispose();
   }
@@ -281,6 +298,7 @@ export class ExpressionSession {
       const space = await loadAnySpace(this.dataset, this.manifest, id);
       if (ticket !== this.ticket || this.disposed) return;
       if (this.space !== null) {
+        this.groups.clear(this.renderer, this.picker);
         this.renderer.removeSpace(this.space_key);
         this.picker?.dropSpace(this.space_key);
       }
@@ -484,7 +502,7 @@ export class ExpressionSession {
         mode = "mean";
       }
       const plain = this.tokens.pointNone;
-      const rows: Drawn[] = [];
+      let rows: Drawn[] = [];
       const columns: ExprColumn[] = [];
       const genes = this.genes.value;
       if (mode === "none") {
@@ -530,6 +548,16 @@ export class ExpressionSession {
       if (ticket !== this.ticket || this.disposed) return;
       // the highest values on top: a draw order for each panel that has one value per cell
       for (const r of rows) r.order = this.topFirst.value && r.values !== null ? ascendingOrder(r.values, r.range[1]) : null;
+      const by = this.splitBy.value;
+      const group = by ? await this.tools.reader.group(by) : null;
+      if (ticket !== this.ticket || this.disposed || !this.space) return;
+      const filter = this.state.value.filters.find((f) => f.column === by);
+      const panels = this.groups.make(rows, group, this.space, this.space_key, this.rank, this.renderer, this.picker, this.software, this.every, filter?.kind === "categorical" ? filter.levels : null);
+      rows = panels.rows;
+      this.legendGroups.value = group ? this.groups.legend(group) : [];
+      notice = panels.notice ?? notice;
+      const rects = this.grid(rows.length);
+      rows.forEach((row, i) => { row.rect = rects[i]!; });
       this.rows = rows;
       this.notice.value = notice;
       this.drawn.value = rows.map((r) => ({ label: r.label, genes: r.genes, range: r.range, rect: r.rect }));
@@ -552,7 +580,7 @@ export class ExpressionSession {
     // the order belongs to the space, so the first panel's order is the one used; several panels with different orders draw in the first's
     this.renderer.setOrder(this.space_key, this.rows[0]?.order ?? null);
     for (const r of this.rows) {
-      this.renderer.setPanel(r.id, { space: this.space_key, rect: r.rect, camera, coloring: r.coloring, size: this.pointSize.value, opacity: this.opacity.value, share: this.tools.state.value.appearance.pct / 100, dimUnselected: this.tools.state.value.selection !== null, ...(this.space?.trajectory?.overlay != null ? { overlay: this.space.trajectory.overlay } : {}) });
+      this.renderer.setPanel(r.id, { space: r.facet?.key ?? this.space_key, border: this.border.value, rect: r.rect, camera, coloring: r.coloring, size: this.pointSize.value, opacity: this.opacity.value, share: this.tools.state.value.appearance.pct / 100, dimUnselected: this.tools.state.value.selection !== null, ...(this.space?.trajectory?.overlay != null ? { overlay: this.space.trajectory.overlay } : {}) });
       this.renderer.invalidate(r.id);
     }
   }
