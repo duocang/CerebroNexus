@@ -53,6 +53,10 @@ describe("the immune repertoire page", () => {
       const dialog = page.getByRole("dialog", { name: label + " example" });
       await dialog.waitFor();
       assert.match(await dialog.innerText(), /Illustration only/);
+      const reading = dialog.locator("h4 + p").first();
+      assert.ok((await reading.innerText()).length > 70);
+      if (label === "Clone Sharing") assert.match(await dialog.locator("svg").textContent(), /12 \(60%\)/);
+      if (label === "SizeDist") assert.match(await reading.innerText(), /branches/);
       assert.ok(await dialog.locator("svg :is(circle,rect,path)").count());
       assert.ok((await dialog.getByRole("img").getAttribute("aria-label")).length > 20);
       await page.screenshot({path: SHOTS + "/guide-" + label.replaceAll(" ", "-") + ".png"});
