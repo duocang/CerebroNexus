@@ -75,7 +75,7 @@ export function ClonalUmap(props: PageProps): VNode {
               onChange={(v) => void session.setProjection(v)}
             />
             <Select
-              label="Clone definition"
+              label="Clone call:"
               value={session.definition.value}
               options={DEFINITIONS.map((d) => ({ value: d.value, label: d.label }))}
               onChange={(v) => void session.setDefinition(v as Definition)}
