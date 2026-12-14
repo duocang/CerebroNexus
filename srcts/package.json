@@ -20,7 +20,7 @@
     "e2e:builder": "node scripts/limit.mjs 2880 node --test --test-timeout=480000 ../tests/e2e/builder/access.e2e.mjs ../tests/e2e/builder/workspace.e2e.mjs ../tests/e2e/builder/datasets.e2e.mjs ../tests/e2e/builder/build.e2e.mjs ../tests/e2e/builder/preview.e2e.mjs ../tests/e2e/builder/expression.e2e.mjs ../tests/e2e/builder/meta.e2e.mjs ../tests/e2e/builder/attach.e2e.mjs ../tests/e2e/builder/pictures.e2e.mjs ../tests/e2e/builder/analyses.e2e.mjs",
     "e2e:expression": "node scripts/limit.mjs 1800 node --test --test-timeout=240000 ../tests/e2e/expression/expression.e2e.mjs ../tests/e2e/expression/cells.e2e.mjs ../tests/e2e/expression/page.e2e.mjs",
     "e2e:expression:reference": "node scripts/limit.mjs 5400 node --test --test-timeout=900000 ../tests/e2e/expression/reference.e2e.mjs",
-    "e2e:specialist": "node scripts/limit.mjs 1800 node --test --test-timeout=300000 ../tests/e2e/specialist/trajectory.e2e.mjs ../tests/e2e/specialist/clonal.e2e.mjs ../tests/e2e/specialist/hla.e2e.mjs ../tests/e2e/specialist/trekker.e2e.mjs",
+    "e2e:specialist": "node scripts/limit.mjs 1800 node --test --test-timeout=300000 ../tests/e2e/specialist/trajectory.e2e.mjs ../tests/e2e/specialist/clonal.e2e.mjs ../tests/e2e/specialist/hla.e2e.mjs ../tests/e2e/specialist/content-hla.e2e.mjs ../tests/e2e/specialist/trekker.e2e.mjs",
     "e2e:content:immune": "node scripts/limit.mjs 1800 node --test --test-timeout=600000 ../tests/e2e/specialist/content-immune.e2e.mjs",
     "e2e:linked": "node scripts/limit.mjs 1800 node --test --test-timeout=240000 ../tests/e2e/linked/linked.e2e.mjs ../tests/e2e/linked/parity.e2e.mjs",
     "e2e:linked:reference": "node scripts/limit.mjs 7200 node --test --test-timeout=1200000 ../tests/e2e/linked/reference.e2e.mjs",
