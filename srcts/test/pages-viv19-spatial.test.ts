@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Catalog } from "@cnx/dataset";
 import type { Dataset } from "@cnx/dataset";
 import type { Manifest } from "@cnx/protocol";
-import type { DecodedTile, PanelSpec, SpaceInput } from "@cnx/render";
+import type { PanelSpec, SpaceInput } from "@cnx/render";
 import { imageViewKey, setChannel, setPlane } from "@cnx/state";
 import { createPicker } from "@cnx/interact";
 import type { Picker } from "@cnx/interact";
@@ -16,6 +16,7 @@ import type { Store } from "@cnx/store";
 import { SpatialSession } from "../src/pages/spatial/session";
 import type { SpatialRenderer } from "../src/pages/spatial/session";
 import type { TiledPicture } from "../src/pages/spatial/tilesource";
+import { settle, tick, tiled, TileStore } from "./helpers/tiled-picture";
 import { fakeTiles } from "./helpers/tile-port";
 import type { FakeTiles } from "./helpers/tile-port";
 import { pickWorkerFactory } from "./helpers/pick-harness";
@@ -40,70 +41,6 @@ afterAll(async () => {
 });
 const open: Picker[] = [];
 afterAll(() => open.forEach((p) => p.close()));
-
-const level = (w: number, h: number) => ({ width: w, height: h, tile_w: 256, tile_h: 256, compression: 1 as const, predictor: 1 as const, photometric: 1, strips: 1, strip_h: 256 });
-
-/** A picture of 1024 x 512 pixels, three channels, three Z planes, placed by `affine`. */
-function tiled(id: string, over: Partial<TiledPicture> = {}): TiledPicture {
-  return {
-    id,
-    label: `picture ${id}`,
-    kind: "tiled",
-    affine: [1, 0, 0, 1, 0, 0],
-    source: { format: "ome-tiff", res: null, url: null, link: null },
-    width: 1024,
-    height: 512,
-    dtype: "u16",
-    samples: 1,
-    rgb: false,
-    byte_order: "little",
-    size_z: 3,
-    size_t: 1,
-    physical_size: { x: 0.5, y: 0.5, z: 2, unit: "µm" },
-    channels: [0, 1, 2].map((i) => ({ name: `c${i}`, color: ["#ff0000", "#00ff00", "#0000ff"][i] as string, visible: true, min: 0, max: 1000, colormap: null })) as TiledPicture["channels"],
-    levels: [level(1024, 512), level(512, 256)] as TiledPicture["levels"],
-    region: null,
-    index: null,
-    roi: null,
-    ...over,
-  };
-}
-
-const tick = (ms = 0): Promise<void> => new Promise((r) => setTimeout(r, ms));
-const settle = (): Promise<void> => tick(200);
-const sample = (c: number): DecodedTile => ({ width: 2, height: 2, samples: 1, data: new Uint16Array([c + 1, c + 1, c + 1, c + 1]) });
-
-/** A tile store: records each request, answers at once or when released, and takes an aborted request back. */
-class TileStore {
-  readonly urls: string[] = [];
-  readonly aborted: string[] = [];
-  held = false;
-  private readonly waiting: (() => void)[] = [];
-  get = ((task: { url: string }, opts?: { signal?: AbortSignal }) => {
-    this.urls.push(task.url);
-    const answer = (): DecodedTile[] => (new URL(task.url).searchParams.get("c") ?? "").split(",").map((c) => sample(Number(c)));
-    if (!this.held) return Promise.resolve(answer());
-    return new Promise<DecodedTile[]>((resolve, reject) => {
-      this.waiting.push(() => resolve(answer()));
-      opts?.signal?.addEventListener("abort", () => {
-        this.aborted.push(task.url);
-        reject(new DOMException("aborted", "AbortError"));
-      });
-    });
-  }) as Store["get"];
-  release(): void {
-    this.held = false;
-    for (const f of this.waiting.splice(0)) f();
-  }
-  /** The sections the requests so far were for, and the images. */
-  sections(): string[] {
-    return [...new Set(this.urls.map((u) => new URL(u).pathname.split("/")[1] as string))];
-  }
-  /** The requests' query of a section. */
-  of(section: string): URLSearchParams[] {
-    return this.urls.filter((u) => new URL(u).pathname.split("/")[1] === section).map((u) => new URL(u).searchParams);
-  }
-}
 
 interface Rig {
   ds: Dataset;
