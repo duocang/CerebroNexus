@@ -223,6 +223,30 @@ describe("the Canvas 2D renderer against the WebGL2 renderer, same fixture", { t
     }
   });
 
+  maybe("cuts a split line at the same place in both (VIV-13g): left and right channels, DPR 1 and 2, straight, scaled and turned", async () => {
+    const f = base();
+    const layer: TileLayer = {
+      ...f,
+      split: { x: 301.2 },
+      channels: [{ ...(f.channels[0] as TileChannel), side: "left" }, { ...(f.channels[1] as TileChannel), side: "right" }, f.channels[2] as TileChannel, { ...(f.channels[3] as TileChannel), visible: false }],
+    };
+    const views: Array<[string, Camera2D, number]> = [
+      ["scale 1", camera({ zoom: zoomFor(1) }), 0.001],
+      ["scale 2, off centre", camera({ zoom: zoomFor(2), cx: 310, cy: 190 }), 0.001],
+      ["turned 30", camera({ zoom: zoomFor(1), rotation_degrees: 30 }), 0.01],
+      ["turned -75 and flipped", camera({ zoom: zoomFor(0.9), rotation_degrees: -75, flip_x: true }), 0.01],
+    ];
+    for (const dpr of [1, 2]) {
+      for (const [name, cam, most] of views) {
+        const r = await both({ dpr, camera: cam, layer });
+        noted.push(`dpr ${dpr}, split, ${name}: over 2 ${(r.over2 * 100).toFixed(3)}%, max ${r.max}`);
+        expect(r.inked[0], `${name}, dpr ${dpr}`).toBeGreaterThan(1000);
+        // a line a pixel apart would be a whole column of pixels, 0.4% of the panel at DPR 1
+        expect(r.over2, `${name}, dpr ${dpr}`).toBeLessThanOrEqual(most);
+      }
+    }
+  });
+
   maybe("draws colour scales, a hidden channel and a window like the WebGL2 one", async () => {
     const f = base();
     const layer: TileLayer = {

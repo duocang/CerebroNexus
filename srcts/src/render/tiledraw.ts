@@ -7,6 +7,7 @@
 // Inside one channel a finer tile must hide the coarser one under it, not add to it. The finer tiles are drawn first
 // and write a depth; the coarser tiles fail the depth test where a finer tile was drawn. A tile the file does not have
 // writes depth too (and no colour): the coarser level is not used to fill it in. The depth is cleared between channels.
+// With a split line (`tilesplit.ts`) a channel of the `left` or `right` side is cut at the line by the fragment shader.
 //
 // A picture is opaque where a visible channel has a tile (black under the colours) and the panel is not where it is
 // not. With a panel background or a picture under it, or with an opacity below 1, the channels are added into a
@@ -22,6 +23,7 @@ import type { TileCache, TileSampler, TileTexture } from "./tilecache";
 import { composeFragment, composeVertex, tileDepthFragment, tileFragment, tileVertex } from "./tileshaders";
 import { rgbFragment, rgbSamplerOf } from "./tilergb";
 import type { RgbSampler } from "./tilergb";
+import { sideCode, SPLIT_UNIFORMS, splitEdge } from "./tilesplit";
 import { MAX_TILES_PER_DRAW } from "./tiletypes";
 import type { TileChannel, TileKey, TileLayer } from "./tiletypes";
 import { viewMatrix } from "./view";
@@ -54,7 +56,7 @@ export interface DeviceRect {
   height: number;
 }
 
-const TILE_UNIFORMS = ["uView", "uModel", "uOrigin", "uSize", "uScale", "uDepth", "uTile", "uLut", "uWindow"];
+const TILE_UNIFORMS = ["uView", "uModel", "uOrigin", "uSize", "uScale", "uDepth", "uTile", "uLut", "uWindow", ...SPLIT_UNIFORMS];
 
 /** The fragment program of a tile program kind. */
 const fragmentOf = (kind: TileSampler | `rgb:${RgbSampler}` | "depth"): string =>
@@ -114,6 +116,7 @@ export class TileDrawer {
       g.depthFunc(g.LESS);
       g.depthMask(true);
       const view = viewMatrix(camera, bounds, spec.rect, yDown).matrix;
+      const edge = splitEdge(layer, view, device.x, device.width, target !== null);
       for (const ch of channels) {
         g.clear(g.DEPTH_BUFFER_BIT);
         const lutKey = layer.rgb ? null : this.lutOf(ch);
@@ -134,7 +137,7 @@ export class TileDrawer {
           if (real.length > 0) {
             const first = real[0] as { tex: TileTexture };
             const p = this.program(layer.rgb ? `rgb:${rgbSamplerOf(first.tex.sampler)}` : first.tex.sampler);
-            this.begin(p, layer, view, layer.rgb ? null : ch, lutKey);
+            this.begin(p, layer, view, layer.rgb ? null : ch, lutKey, edge);
             for (const { ref, tex } of real) {
               this.quad(p, layer, ref, group.depth, tex.width, tex.height);
               g.activeTexture(g.TEXTURE0);
@@ -145,7 +148,7 @@ export class TileDrawer {
           }
           if (absent.length > 0) {
             const p = this.program("depth");
-            this.begin(p, layer, view, null, null);
+            this.begin(p, layer, view, null, null, null);
             g.colorMask(false, false, false, false);
             for (const ref of absent) {
               this.quad(p, layer, ref, group.depth, Infinity, Infinity);
@@ -194,7 +197,7 @@ export class TileDrawer {
   }
 
   /** Makes `p` current and sets what every tile of the pass shares. */
-  private begin(p: Program, layer: TileLayer, view: Float32Array, ch: TileChannel | null, lutKey: string | null): void {
+  private begin(p: Program, layer: TileLayer, view: Float32Array, ch: TileChannel | null, lutKey: string | null, edge: number | null): void {
     const g = this.gl;
     g.useProgram(p.program);
     g.uniformMatrix3fv(p.loc.uView ?? null, false, view);
@@ -203,6 +206,8 @@ export class TileDrawer {
     g.uniform1i(p.loc.uTile ?? null, 0);
     if (ch === null || lutKey === null) return;
     g.uniform2f(p.loc.uWindow ?? null, ch.min, ch.max);
+    g.uniform1f(p.loc.uSplitX ?? null, edge ?? 0);
+    g.uniform1i(p.loc.uSide ?? null, sideCode(edge, ch));
     g.uniform1i(p.loc.uLut ?? null, 1);
     g.activeTexture(g.TEXTURE1);
     g.bindTexture(g.TEXTURE_2D, this.luts.get(lutKey) as WebGLTexture);
