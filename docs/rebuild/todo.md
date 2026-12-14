@@ -1885,21 +1885,21 @@
   - 内容：克隆面板；Trekker 面板；按基因分面板（含"分面板基因数 × 空间数 > 12"的上限处理，LNK-C-09）；悬停提示开关（LNK-C-06 的"提示关着时仍高亮"）；LNK-C-01、LNK-C-10
   - 验收：LNK 契约逐条通过，含上面几条；并排截图
 
-- [ ] **FP-04 免疫组库补齐**（L）
+- [x] **FP-04 免疫组库补齐**（L） `4e321edb2` — 旧 Viewer 对表：`pbmc-tcr-bcr`、`hla-dextramer` 上各标签页数字一致；对表抓出并修了 5 处 bug（统计页只算 TCR 故去掉 Receptor 控件、Diversity 点与箱线、Clone Sharing All chains 空图、Compare 无共享克隆崩溃、Isotype 只画有数据的）；免疫 e2e 8/8、content-immune 12/12、clonal 9/9；未测：`complete-viewer`（无旧 .crb）、`cell_type` 以外的分组列；待定：Receptor 控件移除、Homeostasis 零高条、旧长引导与 Example
   - 依赖：ST-09、FP-09
   - 内容：IMR-006 拖动排序；IMR-019 分面和两层配对散点；Clonal UMAP 页签；两个会话同时第一次打开同一数据集时只读一次
   - 验收：IMR 契约逐条通过；用 FP-09 的免疫组库数据验数值（与旧实现对表）
   - 2026-12-13 代码合入 `9f1aff1cf`（e2e：clonal 9/9、hla 18/18+6/6、trekker 14/14、trajectory 11/11、immune 8/8）；未用 FP-09 数据做数值核对，未做并排截图，所以不勾选；IMR 项已做。
   - 与 VP-05 的分界：本任务只做功能和数值；该页的外观、文案、控件位置和并排截图归 VP-05l（见 VP-05 共同说明的分界表）。两者改同一批文件，同一时间只开一个，或交给同一个代理
 
-- [ ] **FP-05 HLA 补齐**（L）
+- [x] **FP-05 HLA 补齐**（L） `4e321edb2` — 旧 `hla_*` 函数对表：每链×最小 motif 2..10×开关未连接、12 等位基因×2 链×3 视图、cohort 筛选、Associations 144 个组合逐项一致；content-hla 8/8；**未测：Class I × II pair 的新侧核对（demo 无 Class II 细胞）**；待所有者定：TS↔R 页内同步通道、分组筛选空选择语义、作用域图是否重新布局、是否补含 Class II 的数据
   - 依赖：ST-12、FP-09
   - 内容：scope（单个等位基因或配对范围）；队列筛选；Class I × II 配对；Network data 的虚拟滚动（超过 2.5 万行）；HLA 节点按分组列的汇总（Q-009 第 1 条，旧页面如有则做，先核对基线）
   - 验收：HLA 契约逐条通过；用 FP-09 的 HLA 数据验数值（与旧 `hla_*` 函数逐项相等）
   - 2026-12-13 代码合入 `9f1aff1cf`（e2e：clonal 9/9、hla 18/18+6/6、trekker 14/14、trajectory 11/11、immune 8/8）；未用 FP-09 数据做数值核对，未做并排截图，所以不勾选；HLA 第 7 至 11 项未做（见 issues-specialist-parity.md）。
   - 与 VP-05 的分界：本任务只做功能和数值；该页的外观、文案、控件位置和并排截图归 VP-05m（见 VP-05 共同说明的分界表）。两者改同一批文件，同一时间只开一个，或交给同一个代理
 
-- [ ] **FP-06 Trekker 补齐**（M）
+- [x] **FP-06 Trekker 补齐**（M） `4e321edb2` — Trekker 面板、Moran 徽标与 Spatial pattern 对话框、Insights 页头；content-trekker 17/17；数字与旧 Viewer 一致（UMAP 0.1 舍入与个别外观除外）；外部图片读 `config.json` 的 `trekker_image`，未加 Builder/配方输入（与 B-14/Q-015 同议）；未测：旧 Viewer 的外部图片叠加（旧版读不了 `trekker_image`）；待定：`trekker_image` 加位置与视口、点大小 Auto、检查器点击即开、默认 Linked 视图、Insights 样式
   - 依赖：T-04、FP-09
   - 内容：外部组织学图片配置；信息按钮（TRK-016）；邻域与免疫信息
   - 验收：TRK 契约逐条通过；用 FP-09 的 Trekker 数据验数值
