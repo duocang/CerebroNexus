@@ -1705,7 +1705,7 @@
   - 验收：`test-eng-assemble.R`：(1) 四种 `range` 与 `align` 的组合，产物里的 `affine` 等于 B-13b 的向量；(2) 改 `align`、`transform`、`point`、`roi`、`sample_column`、`roi_column` 之后，`eng_plan` 里只有 `assemble`、`package` 的键变，`eng_precompute()` 要的步骤集合不变（"对齐的编辑不经工作进程"的 R 端）；(3) 同一配方装配两次逐字节相同，`validateCerebro(level = "full")` 通过；(4) 只改源自带图片（`visium-breast-crop`）的对齐时，产物里只有该图的 `affine` 变；(5) y 向上的数据（`xenium-mouse-brain`）上图与点的方向，用 B-13b 的公式算出标志点的位置并写结论（页面上的像素核对在 B-13l）
   - 不含：问题列表（B-13f）；预览（B-13g）
 
-- [ ] **B-13e 图片文件：选取、检查、描述**（M）
+- [x] **B-13e 图片文件：选取、检查、描述**（M） `417079f41` — `image_file` 选择器、`R/bapp_images*.R`、`datasets[].pictures`、BI-X03（截断、扩展名与内容不符、不能解码、超出上限各有夹具）；100 MB PNG 5120×5120：选好到事实出现 3.5–6 秒、工作进程完整检查 9 秒、热状态 `set_picture` 中位 20 ms；满载时主进程个别调用到几百 ms，未达"无超过 100 ms 的阻塞"；`npm run all` 69 文件 1235 项过，pictures+attach e2e 16 项过；B-14 的 `eng_attach_images` 自带一份检查没复用；BI-X03 与 B-13f 的 BI-P13 可能重复
   - 规格：`features/builder-input.md` BI-F21、BI-X03、BI-P13、BI-P17；`features/images-viv.md` VIV-701 至 703、708（PNG/JPEG 的部分）；B-13a 对缺口 8 的结论
   - 依赖：B-13a
   - 产物：`R/bapp_pick.R` 加一类 `image_file`（选单个文件，png、jpg、jpeg、tif、tiff；没有系统对话框时的键入路径和上传同 B-05）；新文件 `R/bapp_images.R`：`bapp_image_facts(path)`（宽、高、字节数、类型，检查文件尾标记，完整解码的检查按 B-13a 放工作进程；错误带原因），事实按文件身份缓存，同一个文件不重读；`bld_action` 里 `pick_picture`、`set_picture` 两个动作的处理（`R/bapp_sync.R`、`R/bapp_app.R` 里只加分发）；事实放进 `bld_state.datasets[].pictures`（形状和 `pick`、`pick_picture`、`set_picture` 的消息见规格 6.12.1）；扩展名是 tif、tiff 时转给 VIV-09 的描述函数（接口名在 VIV-09 里定，之前返回"这类图尚不能读"的阻塞问题）；`BI-X03` 登记的原因文案
