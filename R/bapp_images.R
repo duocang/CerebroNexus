@@ -638,7 +638,17 @@ bapp_pictures_sweep <- function(ws) {
   used <- as.character(unlist(lapply(ws$recipe$datasets, function(d) {
     lapply(d$spatial$images, function(i) i$file$path)
   })))
-  used <- sub("^sources/", "", used[startsWith(used, "sources/")])
+  # the queue may have written the whole path of an upload into the recipe
+  home <- normalizePath(
+    file.path(bapp_ws_home(ws), "sources"),
+    winslash = "/",
+    mustWork = FALSE
+  )
+  whole <- normalizePath(used, winslash = "/", mustWork = FALSE)
+  used <- c(
+    sub("^sources/", "", used[startsWith(used, "sources/")]),
+    basename(whole[dirname(whole) == home])
+  )
   for (name in names(ws$picture_uploads)) {
     up <- ws$picture_uploads[[name]]
     if (name %in% used) {

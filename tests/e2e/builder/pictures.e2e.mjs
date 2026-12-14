@@ -100,7 +100,7 @@ describe("pictures of the sections", () => {
     const recipe = JSON.parse(await probe(page, (p) => p.recipe.json));
     const images = recipe.datasets[0].spatial.images;
     assert.equal(images.length, 1);
-    assert.equal(images[0].file.path.replace(/\\/g, "/"), files("ok.png"));
+    assert.equal(images[0].file.path.replace(/\\/g, "/"), files("ok.png").replace(/\\/g, "/"));
     assert.deepEqual(await x03(page), []);
     // the run's folder holds no copy of the picture
     const copies = [];
@@ -172,7 +172,7 @@ describe("pictures of the sections", () => {
     await waitFor(page, () => window.__bldProbe.datasets[0].pictures.find((x) => x.label === "HE")?.width === 24, null);
     assert.equal((await pictures(page)).length, before);
     const recipe = JSON.parse(await probe(page, (p) => p.recipe.json));
-    assert.equal(recipe.datasets[0].spatial.images[0].file.path.replace(/\\/g, "/"), files("ok.jpg"));
+    assert.equal(recipe.datasets[0].spatial.images[0].file.path.replace(/\\/g, "/"), files("ok.jpg").replace(/\\/g, "/"));
   });
 
   test("an upload goes to sources/ of the run, is chosen as the picture, and is let go of when the recipe does not refer to it", async () => {
@@ -215,7 +215,7 @@ describe("pictures of the sections", () => {
     await waitFor(page, () => window.__bldProbe.datasets[0].pictures.length === 0, null);
     const end = Date.now() + 5000;
     while (found().length > 0 && Date.now() < end) await page.waitForTimeout(100);
-    assert.equal(found().length, 0, "the upload was let go of");
+    assert.equal(found().length, 0, "the upload was let go of: " + JSON.stringify(found()));
   });
 
   test("the page had no error and no message that did not fit", async () => {
