@@ -276,9 +276,14 @@ eng_attach_hla <- function(w, entries, repertoire, declared = NULL, ds = NULL) {
     error = function(e) eng_bad_attachment(path, conditionMessage(e))
   )
   if (length(repertoire)) {
+    # the grouping columns go with the lineage column: the page colours the
+    # network by them (the writer here is a fragment, so it has no groups)
+    groups <- ds$manifest[["groups"]][["columns"]]
+    groups <- if (length(groups)) as.character(unlist(groups)) else character()
     args <- eng_hla_declared(declared, function() {
-      ds$meta_table(declared$lineage_column)
+      ds$meta_table(unique(c(declared$lineage_column, groups)))
     })
+    args$groups <- groups
     do.call(w$add_hla, c(list(repertoire, typing = typing), args))
   } else {
     w$add_table("hla_typing", NULL, typing)

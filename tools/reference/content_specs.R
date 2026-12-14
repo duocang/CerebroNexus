@@ -107,6 +107,14 @@ content_specs <- function(inputs) {
         list(
           "attachments.immune" = list(list(file = fr(n, "immune.rds"))),
           "attachments.hla" = list(list(file = fr(n, "hla_typing.rds"))),
+          # the grouping columns the old demo declared, in its order (its
+          # cell_type has one value, which the engine does not take as a group)
+          "meta.groups" = list(
+            "sample",
+            "dextramer_antigen",
+            "dextramer_allele",
+            "restriction_in_genotype"
+          ),
           # what the old demo declared (technical_info of demo_hla_tcr_dextramer)
           "content.hla" = list(
             receptor_key = "v_gene+cdr3",
