@@ -534,24 +534,35 @@ test_that("a network export follows the requested chain once and ignores a stale
     received$chain <- received$pkg_min <- NULL
     request <- function(fp, name, size, isolated) {
       as.character(jsonlite::toJSON(
-        list(fingerprint = fp, chain_id = info()$chains[[name]]$id, min = size, isolated = isolated),
+        list(fingerprint = fp, chain_id = info()$chains[[name]]$id, min = size, isolated = isolated, download = TRUE),
         auto_unbox = TRUE
       ))
     }
-    session$setInputs(network_export = request("another", "TRA", 5, TRUE))
+    session$setInputs(network_settings = request("another", "TRA", 5, TRUE))
     expect_null(export_state$request)
     expect_null(received$chain)
-    session$setInputs(network_export = request(fingerprint(), "TRA", 5, TRUE))
+    session$setInputs(network_settings = request(fingerprint(), "TRA", 5, TRUE))
     expect_identical(received$chain, "TRA")
     expect_null(received$pkg_min)
     session$setInputs(chain = "TRA")
     expect_null(export_state$request)
     expect_identical(received$pkg_min, "5")
     expect_true(received$pkg_isolated)
-    session$setInputs(network_export = request(fingerprint(), "TRA", 7, FALSE))
+    session$setInputs(network_settings = request(fingerprint(), "TRA", 7, FALSE))
     expect_identical(received$pkg_min, "7")
     expect_false(received$pkg_isolated)
     session$setInputs(chain = "TRB")
     expect_equal(as.integer(received$pkg_min), vapp_hla_min_nodes(entry()[["default_min_nodes"]]))
   })
+})
+
+test_that("a minimum filters complete components while keeping stable feature ids", {
+  ds <- vapp_stats_sample()
+  entry <- vapp_hla_info(ds)$chains$TRB
+  initial <- vapp_hla_catalog(ds, entry)
+  expect_identical(vapp_hla_catalog(ds, entry, 2L), initial)
+  narrowed <- vapp_hla_catalog(ds, entry, 3L)
+  expect_equal(nrow(narrowed), 3L)
+  expect_identical(narrowed$node_id, initial$node_id[initial$motif_group == "M13_3"])
+  expect_equal(nrow(vapp_hla_catalog(ds, entry, 4L)), 0L)
 })

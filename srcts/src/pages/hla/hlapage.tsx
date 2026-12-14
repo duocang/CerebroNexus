@@ -58,13 +58,33 @@ export function HlaPage(props: PageProps): VNode {
     visible.observe(field);
     return () => visible.disconnect();
   }, [showPackage, tab]);
+  function sendNetworkSettings(download: boolean) {
+    const request = document.getElementById("hla_tcr_motifs-network_settings");
+    if (request instanceof HTMLInputElement && link.chain.value !== null) {
+      request.value = JSON.stringify({
+        fingerprint: props.dataset.fingerprint,
+        chain_id: link.chain.value,
+        min: link.minSize.value,
+        isolated: link.unconnected.value,
+        download,
+        click: Date.now(),
+      });
+      request.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
   const mine = TABS.find((t) => t.id === tab);
   return (
     <section class="cnx-hla-page" data-package-first={showPackage ? "" : undefined}>
       <PageHeader title="HLA & TCR Motifs" subtitle={SUBTITLE} info={guideInfo()} />
       <div class="cnx-tabs" role="tablist" aria-label="HLA and TCR motifs">
         {TABS.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={t.id === tab} data-tab={t.id} onClick={() => { setShowPackage(false); setTab(t.id); }}>
+          <button key={t.id} type="button" role="tab" aria-selected={t.id === tab} data-tab={t.id} onClick={() => {
+            if (t.id === "HLA Associations" && (tab === "Motif Network" || tab === "Network data")) {
+              sendNetworkSettings(false);
+            }
+            setShowPackage(false);
+            setTab(t.id);
+          }}>
             {t.id}
           </button>
         ))}
@@ -73,17 +93,7 @@ export function HlaPage(props: PageProps): VNode {
       {tab === "Motif Network" && props.bridge != null && (
         <div class="cnx-result-downloads">
           <button type="button" onClick={() => {
-            const request = document.getElementById("hla_tcr_motifs-network_export");
-            if (request instanceof HTMLInputElement && link.chain.value !== null) {
-              request.value = JSON.stringify({
-                fingerprint: props.dataset.fingerprint,
-                chain_id: link.chain.value,
-                min: link.minSize.value,
-                isolated: link.unconnected.value,
-                click: Date.now(),
-              });
-              request.dispatchEvent(new Event("change", { bubbles: true }));
-            }
+            sendNetworkSettings(true);
             setShowPackage(true);
             setTab("HLA Associations");
           }}>Download analysis (tables + manifest)…</button>
