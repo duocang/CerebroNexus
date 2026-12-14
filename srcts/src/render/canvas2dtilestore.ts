@@ -7,7 +7,7 @@
 import { RenderError } from "./palette";
 import { checkTileLayer } from "./tilelayer";
 import { TILE_BUDGET_BYTES, TILE_IMAGE_LIMIT } from "./tiletypes";
-import type { DecodedTile, TileDtype, TileKey, TileLayer, TileStats } from "./tiletypes";
+import type { DecodedTile, TileDtype, TileKey, TileLayer, TileSummary } from "./tiletypes";
 
 export interface TileStoreOptions {
   /** Bytes of samples kept (default `TILE_BUDGET_BYTES`). */
@@ -156,7 +156,7 @@ export class TileStore {
     this.changed(image);
   }
 
-  summary(): TileStats {
+  summary(): TileSummary {
     return { images: this.pictures.size, tiles: this.entries.size, bytes: this.bytes, uploads: this.uploads, evictions: this.evictions, drawn: this.drawn };
   }
 

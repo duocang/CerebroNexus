@@ -15,7 +15,7 @@ export type { DeviceRect } from "./tiledraw";
 export { checkTileLayer, TILE_DTYPES } from "./tilelayer";
 export { colormapBytes, colormapColor, COLORMAP_NAMES, fadeBytes } from "./colormaps";
 export { CANVAS2D_MAX_CHANNELS, MAX_INFLIGHT, MAX_TILES_PER_DRAW, TILE_BUDGET_BYTES, TILE_IMAGE_LIMIT } from "./tiletypes";
-export type { ColormapName, DecodedTile, TileChannel, TileDtype, TileKey, TileLayer, TileLevel, TileRef, TileSamples, TileStats } from "./tiletypes";
+export type { ColormapName, DecodedTile, TileChannel, TileDtype, TileKey, TileLayer, TileLevel, TileRef, TileSamples, TileStats, TileSummary } from "./tiletypes";
 export { composeImage, cropImage, legendRows, pngOf } from "./export";
 export type { ExportKey, ExportLabel, ExportLegend, ExportSpec, ExportStyle, MakeCanvas } from "./export";
 export { SOFTWARE_RENDERER } from "./gl";

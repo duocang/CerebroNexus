@@ -14,6 +14,7 @@ import { OverlayDrawer } from "./overlay";
 import { ImageDrawer } from "./imagelayer";
 import { TileCache } from "./tilecache";
 import { TileDrawer } from "./tiledraw";
+import { tilesWaiting } from "./tilewaiting";
 import { fragmentSource, vertexSource } from "./shaders";
 import type { Mode } from "./shaders";
 import type { DecodedTile, TileKey, TileLayer, TileStats } from "./tiletypes";
@@ -543,7 +544,7 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       tiles.drop(image);
       invalidateTiles(image);
     },
-    tileStats: () => tiles.summary(),
+    tileStats: () => ({ ...tiles.summary(), waiting: tilesWaiting(panels.values(), (id) => spaces.get(id), dpr, (image, key) => tiles.has(image, key)) }),
     setPanel(id, spec) {
       if (spec.tiles !== undefined) tiles.declare(spec.tiles);
       const old = panels.get(id);

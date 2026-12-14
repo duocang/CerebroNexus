@@ -10,6 +10,7 @@ export * from "./scenes";
 export * from "./tile-readback";
 export * from "./tile-panels";
 export * from "./tile-scene";
+export * from "./tile-order";
 export * from "../helpers/tile-fixture";
 export { sphereOf };
 
