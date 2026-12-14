@@ -158,10 +158,12 @@ const settle = () => new Promise((r) => setTimeout(r, 150));
 describe("the session of the Spatial page", () => {
   it("opens as the author said (a grid here), reads the sections in view and draws each cell where its section says", async () => {
     const { session, calls } = await opened();
-    await settle();
+    await vi.waitFor(() => {
+      expect([...session.uploads].sort()).toEqual(["000", "001"]);
+      expect(session.report().panels().map((p) => p.nPoints)).toEqual([150, 150]);
+    }, { timeout: 5000 });
     expect(session.status.value).toBe("ready");
     expect(session.chosen.value).toEqual(["000", "001"]);
-    expect(session.uploads.sort()).toEqual(["000", "001"]);
     const a = calls.spaces.find((s) => s.id.endsWith("sec:000"));
     expect(a?.input.xy).toHaveLength(300);
     expect(a?.input.yDown).toBe(true);
@@ -321,7 +323,9 @@ describe("colouring the sections by genes (SP-04)", () => {
     const before = chunkReads();
     await session.setMode("gene");
     session.genes.pickGene("g002");
-    await settle();
+    await vi.waitFor(() => {
+      expect(calls.panels["sec:000"]?.coloring.kind).toBe("num");
+    }, { timeout: 5000 });
     expect(session.genes.gene.value).toBe("G002");
     const a = session.section("000");
     const record = await ds.geneRecord("000", 1);
