@@ -165,27 +165,7 @@ bapp_project_holder_alive <- function(info) {
   if (!identical(info$host, bapp_project_host())) {
     return(TRUE)
   }
-  if (!requireNamespace("ps", quietly = TRUE)) {
-    return(TRUE)
-  }
-  handle <- tryCatch(ps::ps_handle(as.integer(info$pid)), error = function(e) {
-    NULL
-  })
-  if (is.null(handle)) {
-    return(FALSE)
-  }
-  if (!isTRUE(tryCatch(ps::ps_is_running(handle), error = function(e) TRUE))) {
-    return(FALSE)
-  }
-  # the same number can be given to another process later
-  now <- tryCatch(
-    as.numeric(ps::ps_create_time(handle)),
-    error = function(e) NA_real_
-  )
-  !(is.numeric(info$started) &&
-    !is.na(info$started) &&
-    !is.na(now) &&
-    abs(info$started - now) >= 2)
+  bapp_owner_alive(info)
 }
 
 #' Take the lock of a Project
@@ -202,6 +182,7 @@ bapp_project_lock <- function(dir, holder) {
     pid = Sys.getpid(),
     host = bapp_project_host(),
     started = bapp_process_started(),
+    boot = bapp_boot_time(),
     time = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
     holder = holder
   )

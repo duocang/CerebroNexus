@@ -200,6 +200,17 @@ test_that("a process killed in the middle of writing leaves recipe.json or recip
   message("killed while writing: ", paste(found, collapse = ", "))
 })
 
+test_that("a shifted boot-time estimate does not give a live Project to another writer", {
+  skip_if_not_installed("ps")
+  owner <- list(
+    host = bapp_project_host(), pid = Sys.getpid(),
+    started = bapp_process_started() + 7, boot = bapp_boot_time() + 7
+  )
+  expect_true(bapp_project_holder_alive(owner))
+  owner$started <- owner$started - 30
+  expect_false(bapp_project_holder_alive(owner))
+})
+
 # -- the lock ----------------------------------------------------------------------------------
 
 test_that("the lock is taken, kept by its owner, refused to another, and taken over when its process is gone", {

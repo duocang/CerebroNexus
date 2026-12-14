@@ -177,6 +177,9 @@ test_that("several files are read at the same time, up to the number of workers,
       all(bapp_test_statuses(state) %in% c("ready", "failed", "blocked")) &&
         length(state$datasets) == 4L
     },
+    # Four sources and two workers need several waves of cold R starts.
+    # This tests the concurrency limit and eventual completion.
+    timeout = 600,
     seen = seen
   )
   expect_equal(unname(bapp_test_statuses(state)), rep("ready", 4L))
