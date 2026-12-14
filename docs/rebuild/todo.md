@@ -808,7 +808,7 @@
   - 验收：并排截图：四个页各一张（页头、工具条、图例、Settings 抽屉开、有选区）；四页现有 e2e 不退化（`e2e:specialist`、`e2e:stats` 的 immune、hla）；`scatter/session.ts` ≤ 800 行
   - 涉及文件：`srcts/src/pages/scatter/*`、`srcts/src/pages/scatter/scatter.css`（新）；`srcts/test/{trajectory*,clonal,hla,trekker}*` 里与外框有关的断言
 
-- [ ] **VP-05e Projection**（M）
+- [x] **VP-05e Projection**（M） `5f4ab27ac`，WSL e2e 25/25、idle 1/1、fp13 17/17、单测 42/42，截图见 vp05-projection.md
   - PRJ-115：无背景图时显示点缩略图，复用 overviewFrame 与 overviewTarget，核对点击、缩放和旋转。
   - 依据：B 节 PJ-01 至 PJ-13；第 7 节 CP-01 至 CP-08、CP-12 至 CP-14、CP-18、CP-19、CP-22、CP-23；A 节 C-12、C-19、C-28；FP-13 的 Projection 部分
   - 依赖：VP-05a、VP-05b
