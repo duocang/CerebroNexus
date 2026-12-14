@@ -515,7 +515,7 @@
   - 产物：`docs/rebuild/measure-build.md`
   - 验收：构建预算逐项有数字；不满足的项有处理方案
 
-- [ ] **X-10 文档**（S）
+- [x] **X-10 文档**（S） `dce010e07` — roxygen2 8.1.1 生成 7 个导出、转换函数与 buildCerebro 的 Rd。WSL R 4.6.1 建包含 vignettes，再用 R CMD check --no-tests --no-examples --no-manual --no-vignettes --install-args=--no-byte-compile，Rd、参数匹配、交叉引用和随包教程检查均 OK。仍有 2 条非文档警告（非 ASCII 源码、R 依赖）和 2 条 NOTE。
   - 依赖：X-01 至 X-07
   - 产物：导出函数的 roxygen 文档按新签名更新并重新生成
   - 验收：`R CMD check` 没有文档相关的警告
