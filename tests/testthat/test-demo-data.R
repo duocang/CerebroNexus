@@ -110,3 +110,130 @@ test_that("a demo file is downloaded into the cache and checked", {
   expect_false(file.exists(local))
   expect_length(list.files(dirname(local)), 0L)
 })
+
+## -- the demo data sets are CNX data sets in one file each (A-03) ----------
+
+# A stand-in for the place the files are downloaded from: a folder laid out as
+# the repository is, `<ref>/inst/<path>`, reached with a `file://` address.
+demo_local_host <- function(envir = parent.frame()) {
+  root <- withr::local_tempdir(.local_envir = envir)
+  files <- CerebroNexus:::.demo_data_files
+  files <- files[grepl("\\.cnx\\.tar$", files$path), ]
+  for (path in files$path) {
+    to <- file.path(root, "master", "inst", path)
+    dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
+    file.copy(builder_test_inst_path(path), to)
+  }
+  paste0("file:///", sub("^/", "", normalizePath(root, winslash = "/")), "/")
+}
+
+# What a user has: the files are not installed, the cache is empty.
+demo_fresh_user <- function(envir = parent.frame()) {
+  cache <- withr::local_tempdir(.local_envir = envir)
+  withr::local_envvar(R_USER_CACHE_DIR = cache, .local_envir = envir)
+  withr::local_options(
+    cerebro.cnx_cache = file.path(cache, "cnx"),
+    .local_envir = envir
+  )
+  testthat::local_mocked_bindings(
+    .demoDataPath = function(path) {
+      file.path(CerebroNexus:::.demoDataCacheRoot(), path)
+    },
+    .env = envir
+  )
+  cache
+}
+
+test_that("the demo data sets are CNX data sets: one .cnx.tar each, with a known size and MD5 sum", {
+  sets <- CerebroNexus:::.demo_datasets
+  expect_true(length(sets) >= 1L)
+  expect_true(all(grepl("\\.cnx\\.tar$", sets)))
+  expect_false(anyDuplicated(sets) > 0L)
+  # nothing of the old format is offered
+  expect_false(any(grepl("\\.crb$", CerebroNexus:::.demo_data_files$path)))
+  withr::local_options(cerebro.cnx_cache = withr::local_tempdir())
+  for (path in sets) {
+    file <- builder_test_inst_path(path)
+    skip_if_not(file.exists(file))
+    expect_true(
+      validateCerebro(CerebroNexus:::cnx_resolve_dataset(file))$ok,
+      info = path
+    )
+  }
+})
+
+test_that("downloadDemoData() downloads, checks and unpacks, and the folders open as data sets", {
+  skip_on_cran()
+  host <- demo_local_host()
+  demo_fresh_user()
+  local_mocked_bindings(.demo_data_url_base = host)
+  local_mocked_bindings(.demoDataRefs = function(...) "master")
+  expect_message(
+    got <- downloadDemoData(c("HLA & TCR", "Breast cancer (Visium)")),
+    "Downloading hla-dextramer.cnx.tar"
+  )
+  expect_identical(names(got), c("HLA & TCR", "Breast cancer (Visium)"))
+  for (dir in got) {
+    expect_true(dir.exists(dir))
+    expect_true(validateCerebro(dir)$ok)
+  }
+  # the folder is the data set of the tar: the fingerprint is that of its manifest
+  expect_identical(
+    cnx_open_dataset(got[[1L]])$fingerprint,
+    cnx_open_dataset(builder_test_inst_path(
+      CerebroNexus:::.demo_datasets[["HLA & TCR"]]
+    ))$fingerprint
+  )
+  # a second call neither downloads nor unpacks again
+  expect_silent(
+    again <- downloadDemoData(c("HLA & TCR", "Breast cancer (Visium)"))
+  )
+  expect_identical(again, got)
+  # the Viewer takes them
+  loaded <- vapp_config_from_paths(unname(got))
+  expect_length(loaded$config$datasets, 2L)
+})
+
+test_that("a downloaded demo opens in the Viewer", {
+  skip_on_cran()
+  skip_if_not_installed("callr")
+  skip_if_not_installed("curl")
+  host <- demo_local_host()
+  demo_fresh_user()
+  local_mocked_bindings(.demo_data_url_base = host)
+  local_mocked_bindings(.demoDataRefs = function(...) "master")
+  got <- suppressMessages(downloadDemoData("Mouse brain (Xenium)"))
+  app <- createShinyApp(
+    got,
+    result_dir = file.path(withr::local_tempdir(), "demo")
+  )
+  server <- vapp_test_serve(app)
+  fp <- cnx_open_dataset(got[[1L]])$fingerprint
+  expect_equal(vapp_test_get(paste0(server$base, "/"))$status, 200L)
+  expect_equal(
+    vapp_test_get(paste0(
+      server$base,
+      "/cnx-data/",
+      fp,
+      "/manifest.json"
+    ))$status,
+    200L
+  )
+})
+
+test_that("a demo file that does not match its MD5 sum is refused", {
+  skip_on_cran()
+  host <- demo_local_host()
+  demo_fresh_user()
+  local_mocked_bindings(.demo_data_url_base = host)
+  local_mocked_bindings(.demoDataRefs = function(...) "master")
+  files <- CerebroNexus:::.demo_data_files
+  files$md5[
+    files$path == CerebroNexus:::.demo_datasets[["HLA & TCR"]]
+  ] <- strrep("0", 32L)
+  local_mocked_bindings(.demo_data_files = files)
+  expect_error(
+    suppressMessages(downloadDemoData("HLA & TCR")),
+    "Could not download"
+  )
+})

@@ -47,6 +47,7 @@ test_that("a partial configured palette preserves default levels", {
 })
 
 test_that("createShinyApp rejects flat colour vectors", {
+  skip("retired with the old Viewer/Builder in REL-03")
   root <- withr::local_tempdir()
   crb <- file.path(root, "dataset.crb")
   saveRDS(Cerebro$new(), crb)
@@ -64,6 +65,7 @@ test_that("createShinyApp rejects flat colour vectors", {
 })
 
 test_that("createShinyApp rejects invalid nested colour values", {
+  skip("retired with the old Viewer/Builder in REL-03")
   root <- withr::local_tempdir()
   crb <- file.path(root, "dataset.crb")
   saveRDS(Cerebro$new(), crb)

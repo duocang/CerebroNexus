@@ -1833,6 +1833,7 @@
 ## App（A 组）
 
 - [ ] **A-01 `createShinyApp()`**（M）
+  - 备注（A01，未勾选）：`R/eng_app.R`，签名与处置见 `features/shell.md` 14.1；旧实现与已退役选项的代码、测试已删（`R/createShinyApp.R` 只剩旧 Builder 和 `launchCerebro()` 还在用的辅助函数，REL-03/04 删）；干净会话（WSL，只装包）、只读文件夹、多数据集、初始数据集、欢迎语、与 Builder 同一布局均有测试；依赖旧行为的旧测试已加 `skip`（清单在 REL-03 的备注里）；旧 Builder 的"生成 App"按钮在 REL-03 之前不能用；配方 `initial_page` 枚举与 Viewer 页面标识不一致（`eng_app_page_id()` 翻译）、`vapp_login_passphrase` 不读 `viewer-auth.env`（现读，环境变量优先）两个问题已修，见 `verify-hosting.md`；App 里数据集显示名必须唯一与 SHL-301 的冲突见 `open-questions.md` Q-017（待所有者定）
   - 规格：第 6.7 节
   - 依赖：V-02、S-14、E-23
   - 参考：`R/createShinyApp.R:2462-2495,3095-3503`
@@ -1840,10 +1841,12 @@
   - 验收：生成的 App 在干净的 R 会话里能启动；多个数据集、初始数据集、欢迎语生效；与 Builder 生成的 App 结构相同
 
 - [ ] **A-02 托管环境部署核对**（M）
+  - 备注（A01，未勾选）：只做了本机能验证的部分，见 `verify-hosting.md`；shinyapps.io、Posit Connect、Shiny Server 的真实部署一次都没做，清单在该文件末尾；顺带修了平台设 `shiny.port` 时 App 自己的端口盖过平台的问题
   - 依赖：A-01、S-12
   - 验收：在 S-12 里可用的每个环境上实际部署一次并打开
 
 - [ ] **A-03 演示数据**（M）
+  - 备注（A01，未勾选）：六套 `.cnx.tar` 放在 `inst/extdata/examples/cnx/`（约 6.4 MB，经 `.demo_data_url_base` 从 GitHub 取，所有者可换托管地方）；`downloadDemoData()` 下载、校验 MD5、解包到缓存并返回文件夹；旧的 Visium 小鼠脑、Slide-seq v2、MERFISH、Xenium 500 和 `demo_trekker` 没转（源数据要 SeuratData/MerfishData/10x 下载或是厂商数据不能再分发）；`launchCerebro()` 现在仍是旧函数（REL-03/05），"能直接打开"用 `createShinyApp()` 加 Viewer 验证
   - 依赖：X-08
   - 参考：`R/demoData.R`
   - 产物：演示数据改为 CNX（`.cnx.tar`）并重新托管；`downloadDemoData()` 下载并解包
@@ -1963,6 +1966,7 @@
   - 依赖：REL-01、REL-02
   - 产物：`launchCerebro()` 指向新 Viewer，`launchCerebroBuilder()` 指向新 Builder；删除 `inst/viewer/`、`inst/builder/` 和它们的全部测试；删除只为它们存在的 `R/` 文件（`R/viewer_bytecode.R`、`R/builder_bytecode.R`、`R/runtime_shared.R` 里不再需要的部分）
   - 验收：`R CMD check` 通过；仓库里没有旧 Viewer 和旧 Builder 的文件；`inst/` 下没有 R 代码（App 的 `app.R` 模板除外）
+  - 备注（A01）：删这些被 skip 的测试（A-01 换了 `createShinyApp()` 后它们依赖旧行为，已加 `skip("retired with the old Viewer/Builder in REL-03")`，文件保留）：`test-app-inst.R`（1 个）、`test-builder-app-bundle.R`（3 个）、`test-builder-build.R`（2 个）、`test-builder-coordinator.R`（8 个）、`test-coordinated-views.R`（1 个）、`test-package-check-contract.R`（1 个）、`test-smoke-production.R`（2 个）、`test-spatial.R`（5 个）、`test-viewer-color-config.R`（2 个）；同一批文件里别的测试和这些文件在 A-01 之前就失败的测试（`test-viewer-pack.R`、`test-export-data-integrity.R`、`test-h5-sidecar-checksum.R` 等，见 A01 的基线对照）没动；`helper-spatial-helpers.R` 里的 `.spatialImageBundleTarget` 调用随它们一起删
 
 - [ ] **REL-04 删除旧格式代码**（L）
   - 规格：第 6.1 节

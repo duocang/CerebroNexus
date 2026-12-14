@@ -1320,6 +1320,8 @@ cnxAssemble(path, fragments,
 4. 现有目标改名为 `<目标>.previous`（先删更早的），临时目录改名为目标，最后删 `.previous`。任何一步失败，临时目录被删掉，旧目标还在（或被改回来）。写满磁盘时组装失败，同样不留半成品。
 5. Windows 长路径在 `buildCerebro()` 发布前预检一次（`eng_output_precheck()`）：输出目录加名字加 `.tmp-` 和十位进程号，再加 `datasets/<文件名>.cnx/` 和数据集内部最长 64 个字符，不超过 259 个字符，否则报 `eng_path_too_long` 并给出算出的长度。
 
+`config.json` 另有两个可选键 `remote_image_hosts`、`linked_image_dirs`（决定 28），没有时不写。`createShinyApp()`（A-01，`R/eng_app.R`）是这一步的另一个入口：输入是已有的 `.cnx` 目录或 `.cnx.tar`，经同一个 `eng_package_config()`、`eng_publish()` 写出同样的布局；它写的登录库在 `auth/credentials.sqlite`，口令只从环境变量取，不写 `viewer-auth.env`。参数与处置见 `features/shell.md` 第 14.1 节。
+
 `buildCerebro()` 的 `output$kind` 默认是 `"app"`：发布到 `<输出目录>/<名字>/`（名字取 `output$name`，没有就取配方名）；`"datasets"` 仍是 `<输出目录>/<名字>.cnx/`。返回值多一项 `app`（App 目录，只要数据集时是 `NULL`）。
 
 #### 6.7.2 登录材料（E-24，`R/eng_login.R`）
@@ -1604,7 +1606,7 @@ buildCerebro(recipe, cache = NULL, workers = 1L, progress = interactive())
 |---|---|
 | 本地 `launchCerebro()` | 无登录；可带一次性网址令牌（现有 `R/viewer_access.R` 的功能保留） |
 | `createShinyApp(auth=)` | 继续用 shinymanager |
-| Shiny Server、Posit Connect、shinyapps.io | websocket 上只有 JSON；静态路径在本地（Windows R 4.6.1、Shiny 1.15.0、httpuv 1.6.17）已验证可用，包括自定义响应头、10 MB 文件、带令牌前缀的动态注册和注销；**托管环境（Shiny Server、Posit Connect、shinyapps.io）全部未测**，网页文档没有写静态路径是否可用，移交 TODO 的 A-02 用真实部署验证。不可用时的后备方案是经 R 的处理函数发文件（占主线程，估计 M 级工作量），只在验证失败时实现 |
+| Shiny Server、Posit Connect、shinyapps.io | websocket 上只有 JSON；静态路径在本地（Windows R 4.6.1、Shiny 1.15.0、httpuv 1.6.17）已验证可用，包括自定义响应头、10 MB 文件、带令牌前缀的动态注册和注销；**托管环境（Shiny Server、Posit Connect、shinyapps.io）全部未测**，网页文档没有写静态路径是否可用，移交 TODO 的 A-02 用真实部署验证。不可用时的后备方案是经 R 的处理函数发文件（占主线程，估计 M 级工作量），只在验证失败时实现。A-02（`verify-hosting.md`）：本机已验证干净会话启动、只读文件夹、平台给端口、路径前缀路由（真实 Chrome）；平台用 `shiny.port`/`shiny.host` 选项给地址时，App 自己的 `config.json` 地址不得盖过它（`vapp_listen_options()`）；三个平台的真实部署仍未测，清单在该文件 |
 
 ---
 
