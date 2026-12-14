@@ -54,3 +54,48 @@ test_that("a data set without a typing says so, with no alleles", {
   expect_false(out$typing)
   expect_length(out$alleles, 0L)
 })
+
+test_that("the coverage counts the typed samples of the data set and says why no allele can be analysed (FP-05)", {
+  typing <- data.frame(
+    sample = c("a", "a", "b"),
+    locus = c("HLA-A", "HLA-B", "HLA-A"),
+    allele = c("HLA-A*02:01", "HLA-B*07:02", "HLA-A*01:01"),
+    stringsAsFactors = FALSE
+  )
+  # an allele can be analysed: only the coverage is given
+  ok <- vapp_hla_context_coverage(typing, c("a", "b", "c"), 2L)
+  expect_identical(ok$covered, 2L)
+  expect_null(ok$reason)
+  # no typed name is a name of the data set
+  none <- vapp_hla_context_coverage(typing, c("x", "y"), 0L)
+  expect_identical(none$covered, 0L)
+  expect_match(
+    none$reason,
+    "None of the 2 typed sample names match this data set's 2 sample names. Matching is exact, never guessed.",
+    fixed = TRUE
+  )
+  # matched, but typed only where the page cannot interpret
+  dq <- typing
+  dq$locus <- "HLA-DQB1"
+  expect_match(
+    vapp_hla_context_coverage(dq, c("a", "b"), 0L)$reason,
+    "typed only at HLA-DQB1",
+    fixed = TRUE
+  )
+  # matched and interpretable, but no contrast
+  expect_match(
+    vapp_hla_context_coverage(typing, c("a", "b"), 0L)$reason,
+    "no carrier contrast exists",
+    fixed = TRUE
+  )
+})
+
+test_that("the derived typing carries the coverage and the sources the Evidence status needs (FP-05)", {
+  ds <- vapp_stats_sample()
+  out <- vapp_hla_context_work(ds)
+  expect_true(out$stored)
+  expect_true(is.numeric(out$covered) && out$covered <= out$n_samples)
+  expect_identical(out$n_samples, length(vapp_hla_info(ds)$samples))
+  expect_true(length(out$sources) >= 1L)
+  expect_null(out$reason)
+})

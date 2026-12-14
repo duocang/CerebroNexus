@@ -9,7 +9,8 @@ import type { Manifest } from "@cnx/protocol";
 import type { ProbeColorBy, ProbePanel } from "@cnx/bridge";
 import type { PanelSpec } from "@cnx/render";
 import { randomRank } from "@cnx/derive";
-import type { Selection } from "@cnx/state";
+import type { Camera2D, Selection } from "@cnx/state";
+import { fitScale, ZOOM_MAX, ZOOM_MIN } from "@cnx/state";
 import type { SpaceRef } from "@cnx/state";
 import type { Tokens } from "@cnx/ui";
 import type { PickerPort } from "../projection/session";
@@ -24,7 +25,8 @@ import { defaultChain, whyNoNetwork } from "./data";
 import type { Chain, Network, OkChain } from "./data";
 import { HlaLink } from "./link";
 import type { Scoped } from "./link";
-import { allelesOf, cohortLine, specKey } from "./scope";
+import { clusterNumbers } from "./nettable";
+import { allelesOf, cohortLine, distinctCdr3, PAIR_BOTH, specKey } from "./scope";
 import type { CellInput, Note, ScopeSpec } from "./scope";
 import { clampScale, componentSizes, MAX_DRAWN, MAX_MOTIF, MIN_MOTIF, nodeDiameter, viewOf } from "./view";
 import type { View } from "./view";
@@ -32,7 +34,7 @@ import type { View } from "./view";
 const PANEL = "network";
 /** More motifs than this make the numbers of a motif colouring meaningless as a legend (HLA-017). */
 export const AUTO_LEGEND_MOTIFS = 12;
-const EDGE_OPACITY = 0.35;
+const EDGE_OPACITY = 0.7;
 
 export type LegendMode = "auto" | "always" | "never";
 
@@ -61,8 +63,14 @@ export class NetworkSession extends ScatterSession {
   /** What the scope says of itself (HLA-009) and the line of the cohort (HLA-007). */
   readonly notes = signal<Note[]>([]);
   readonly cohortText = signal<string | null>(null);
+  /** The cohort is the one the page opened on because the data set is too large to show whole (HLA-007): the line is a warning. */
+  readonly cohortRecommended = signal(false);
   private compSize: Uint32Array = new Uint32Array(0);
   private view: View | null = null;
+  private fitted: Camera2D | null = null;
+  /** The number of the motif of every drawn node (from 1, in the order of the first node of each), and its neighbours among the drawn nodes. */
+  private clusters: Int32Array | null = null;
+  private degree: Uint32Array | null = null;
   private skip = new Uint8Array(0);
   private colouring: Colouring | null = null;
   private set: PointSet | null = null;
@@ -83,6 +91,7 @@ export class NetworkSession extends ScatterSession {
    * the page has been here before, on the chain, the settings and the selected nodes it left (HLA-021).
    */
   async open(): Promise<void> {
+    this.link.seedCohort(this.manifest.hla);
     const kept = this.chains.find((c) => c.id === this.link.chain.value);
     const first = kept ?? defaultChain(this.chains);
     if (first === undefined) {
@@ -144,6 +153,7 @@ export class NetworkSession extends ScatterSession {
   /** The points of the network: a node is a point that stands for the cells in its member list, and is picked by the first of them. */
   private attach(chain: OkChain, net: Network): void {
     this.net = net;
+    this.fitted = null;
     this.compSize = componentSizes(net.comp);
     const rows = new Uint32Array(net.n);
     this.loose = new Uint8Array(net.n);
@@ -178,7 +188,31 @@ export class NetworkSession extends ScatterSession {
     this.attach(chain, scoped.net);
     const cells = scoped.cells;
     this.notes.value = cells === null ? [] : cells.notes;
-    this.cohortText.value = cells === null ? null : cohortLine(cells.samples, cells.of, scoped.restricted === null ? 0 : scoped.restricted.nodes);
+    this.cohortText.value = this.cohortLineOf(scoped);
+    this.cohortRecommended.value = this.isRecommended();
+  }
+
+  /** The samples the cohort chose, of all samples of the data set. */
+  private cohortSize(): { chosen: number; of: number } {
+    const of = this.manifest.hla?.filters.sample?.length ?? 0;
+    const picked = this.link.scope.peek().cohort.sample;
+    return { chosen: picked === undefined || picked.length === 0 ? of : picked.length, of };
+  }
+
+  /** Whether the cohort is the writer's recommended subset and not all samples. */
+  private isRecommended(): boolean {
+    const { chosen, of } = this.cohortSize();
+    const picked = this.link.scope.peek().cohort.sample;
+    const initial = this.manifest.hla?.initial_samples ?? [];
+    return chosen < of && picked !== undefined && picked.length === initial.length && picked.every((s) => initial.includes(s));
+  }
+
+  /** The line under the cohort controls: the samples chosen and the distinct CDR3s of the cohort. */
+  private cohortLineOf(scoped: Scoped): string | null {
+    const net = this.allCells;
+    if (net === null) return null;
+    const { chosen, of } = this.cohortSize();
+    return cohortLine(chosen, of, distinctCdr3(net, scoped.cohortCells), this.isRecommended());
   }
 
   /** What the data set declares for the page (the filters, the lineage column, the typing). */
@@ -243,14 +277,49 @@ export class NetworkSession extends ScatterSession {
     if (net === null || chain === undefined || chain.status !== "ok") return;
     const view = viewOf(net, this.compSize, this.minSize.value, this.unconnected.value);
     this.view = view;
+    this.clusters = clusterNumbers(net.comp, view.shown);
+    const degree = new Uint32Array(net.n);
+    for (const end of view.segments) degree[end] = (degree[end] as number) + 1;
+    this.degree = degree;
     const skip = new Uint8Array(net.n);
     const over = view.nodes > MAX_DRAWN;
     for (let i = 0; i < net.n; i++) skip[i] = view.shown[i] === 1 && !over && this.loose[i] === 0 ? 0 : 1;
     this.skip = skip;
     this.recolour(this.colour.value, false);
+    this.fitShown(view.shown, over);
     this.counts.value = { nodes: over ? 0 : view.nodes, edges: over ? 0 : view.edges, motifs: view.motifs, unconnected: view.unconnected };
     this.message.value = over ? tooMany(view.nodes) : view.nodes === 0 ? NO_MOTIFS : null;
     this.push();
+  }
+
+  /** The camera shows the drawn nodes, as the old page fitted the network it built: what the view leaves out takes no room. */
+  private fitShown(shown: Uint8Array, over: boolean): void {
+    const set = this.set;
+    if (set === null || over) return;
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    for (let i = 0; i < set.n; i++) {
+      if (shown[i] !== 1) continue;
+      const x = set.xy[i * 2] as number;
+      const y = set.xy[i * 2 + 1] as number;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+    if (x0 > x1) return;
+    const box = this.panelBox(PANEL);
+    const size = box === null ? this.size : { width: box.width, height: box.height };
+    if (size.width <= 0 || size.height <= 0) return;
+    const zoom = fitScale([[x0, x1], [y0, y1]], size) / fitScale(set.bounds, size);
+    this.fitted = { kind: "2d", cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, zoom: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom)), rotation_degrees: 0, flip_x: false, flip_y: false };
+    this.resetView(PANEL);
+  }
+
+  protected override homeCamera(panel: Panel): Camera2D {
+    return this.fitted ?? super.homeCamera(panel);
   }
 
   setMinSize(n: number): void {
@@ -279,14 +348,15 @@ export class NetworkSession extends ScatterSession {
     if (net === null) return null;
     const alone = this.scoped === null || this.scoped.cells === null;
     const tableBacked = choice === MOTIF || (choice === MHC && net.table.has("mhc_context")) || (choice === ORIGIN && net.table.has("sample_origin")) || (net.table.has(choice) && net.table.has(`${choice}_dist`));
-    if (choice === MOTIF || (alone && tableBacked)) return colouringOf(choice, this.manifest, net, this.compSize);
+    if (choice === MOTIF || (alone && tableBacked)) return colouringOf(choice, this.manifest, net, this.compSize, this.view?.shown);
     const cells = this.cellIn;
     if (cells === null) return null;
     const key = choice.startsWith("@") ? choice : `${COLUMN}${choice}`;
     const spec = this.link.scope.peek();
     const typing = this.link.typing.value;
     const allele = spec.allele === null || typing === null ? null : (typing.alleles.find((a) => a.allele === spec.allele) ?? null);
-    return scopeColouring(key, { net, side: this.scoped?.cells?.side ?? null, cells, manifest: this.manifest, allele });
+    const pair = spec.kind === "pair" && spec.pairI !== null && spec.pairII !== null ? { one: spec.pairI, two: spec.pairII } : null;
+    return scopeColouring(key, { net, side: this.scoped?.cells?.side ?? null, cells, manifest: this.manifest, allele, pair });
   }
 
   /** The columns a colouring counts from the cells are read once; until they are here the motif colouring is drawn. */
@@ -297,17 +367,17 @@ export class NetworkSession extends ScatterSession {
     const alone = this.scoped === null || this.scoped.cells === null;
     const read = this.cellIn !== null && (name === null || this.cellIn.columns.has(name));
     if (read || choice === MOTIF || (alone && this.makeColouring(choice) !== null)) {
-      this.colouring = this.makeColouring(choice) ?? colouringOf(MOTIF, this.manifest, net, this.compSize);
+      this.colouring = this.makeColouring(choice) ?? colouringOf(MOTIF, this.manifest, net, this.compSize, this.view?.shown);
       if (draw) this.push();
       return;
     }
-    this.colouring = colouringOf(MOTIF, this.manifest, net, this.compSize);
+    this.colouring = colouringOf(MOTIF, this.manifest, net, this.compSize, this.view?.shown);
     if (draw) this.push();
     void this.link.cellInput(this.dataset, this.manifest, name === null ? [] : [name]).then(
       (input) => {
         if (this.disposed || this.colour.value !== choice) return;
         this.cellIn = input;
-        this.colouring = this.makeColouring(choice) ?? colouringOf(MOTIF, this.manifest, net, this.compSize);
+        this.colouring = this.makeColouring(choice) ?? colouringOf(MOTIF, this.manifest, net, this.compSize, this.view?.shown);
         this.push();
       },
       () => undefined,
@@ -337,22 +407,26 @@ export class NetworkSession extends ScatterSession {
     const pair = this.link.scope.value.kind === "pair";
     const at = out.findIndex((c) => c.value === MHC);
     if (pair && at >= 0) out.splice(at, 1);
-    if (pair) out.splice(out.some((c) => c.value === ORIGIN) ? out.findIndex((c) => c.value === ORIGIN) : out.length, 0, { value: PAIR, label: "Pair class" });
+    if (pair) out.splice(out.some((c) => c.value === ORIGIN) ? out.findIndex((c) => c.value === ORIGIN) : out.length, 0, { value: PAIR, label: "Pair class", hint: "which allele, or both" });
     const typing = this.link.typing.value;
-    if (typing !== null && typing.typing) out.splice(out.some((c) => c.value === ORIGIN) ? out.findIndex((c) => c.value === ORIGIN) : out.length, 0, { value: CARRIER, label: "HLA carrier status" });
+    if (typing !== null && typing.typing) out.splice(out.some((c) => c.value === ORIGIN) ? out.findIndex((c) => c.value === ORIGIN) : out.length, 0, { value: CARRIER, label: "HLA carrier status", hint: "pick the allele below" });
     return out;
   }
 
   /** The legend is left out when its numbers mean nothing (HLA-017); the page says so under the picture (HLA-018). */
   legendOff(): string | null {
-    const mode = this.legendMode.value;
-    if (mode === "never") return "The legend is hidden by the setting.";
-    if (mode === "auto" && this.colour.value === MOTIF && (this.view?.motifs ?? 0) > AUTO_LEGEND_MOTIFS) return `The legend is hidden: motif numbers are arbitrary and there are more than ${AUTO_LEGEND_MOTIFS} motifs. Colour by another column, or choose Always show.`;
+    const motifs = this.view?.motifs ?? 0;
+    if (this.legendMode.value === "auto" && this.colour.value === MOTIF && motifs > AUTO_LEGEND_MOTIFS) return `The legend is hidden: ${motifs} motifs, and motif numbers are arbitrary, so past ${AUTO_LEGEND_MOTIFS} swatches it maps to nothing. Hover a node for its motif, or force it on under Additional parameters.`;
     return null;
   }
 
+  /** Whether the legend is left out: by the setting, or because its numbers mean nothing. */
+  legendHidden(): boolean {
+    return this.legendMode.value === "never" || this.legendOff() !== null;
+  }
+
   protected override keepInLegend(item: { count: number; hidden: boolean }): boolean {
-    return this.legendOff() === null && (item.count > 0 || item.hidden);
+    return !this.legendHidden() && (item.count > 0 || item.hidden);
   }
 
   override paintOf(_panel: Panel): Paint {
@@ -481,7 +555,8 @@ export class NetworkSession extends ScatterSession {
   /** Which side of a pair the cells of a node are on. */
   private sideText(node: number): string {
     const s = this.scoped?.restricted?.sides[node] ?? 0;
-    return s === 3 ? "Class I and Class II (Mixed)" : s === 2 ? "Class II" : s === 1 ? "Class I" : "";
+    const spec = this.link.scope.peek();
+    return s === 3 ? PAIR_BOTH : s === 2 ? (spec.pairII ?? "") : s === 1 ? (spec.pairI ?? "") : "";
   }
 
   /** The noun of the observations: cells of a single-cell data set, analysis units of a bulk one (HLA-037). */
@@ -489,6 +564,36 @@ export class NetworkSession extends ScatterSession {
     return this.manifest.hla?.observation_unit === "analysis_unit" ? "analysis units" : "cells";
   }
 
+  /** The letters of a CDR3 at the variable (x) positions of its motif's consensus, as the old node label has them. */
+  private variableResidues(i: number): string {
+    const cdr3 = this.nodeText(i, "cdr3");
+    const cons = this.nodeText(i, "motif_consensus");
+    if (cdr3 === "" || cons === "" || cdr3.length !== cons.length) return "";
+    let out = "";
+    for (let k = 0; k < cons.length; k++) if (cons[k] === "x") out += cdr3[k];
+    return out;
+  }
+
+  /** The carrier, non-carrier and untyped samples among the samples a node comes from, for the allele of the colouring. */
+  private carrierCounts(i: number, allele: string): string {
+    const typing = this.link.typing.value;
+    const info = typing?.alleles.find((a) => a.allele === allele);
+    if (info === undefined) return "";
+    const carriers = new Set(info.carriers);
+    const others = new Set(info.non_carriers);
+    let yes = 0;
+    let no = 0;
+    let unknown = 0;
+    for (const s of this.nodeText(i, "samples_all").split(",")) {
+      if (s === "") continue;
+      if (carriers.has(s)) yes++;
+      else if (others.has(s)) no++;
+      else unknown++;
+    }
+    return `${yes} carrier / ${no} non-carrier / ${unknown} untyped ${this.unitNoun() === "cells" ? "sample(s)" : "donor(s)"}`;
+  }
+
+  /** The rows of the old tooltip, in its order and with its words (HLA-016). */
   protected override async cardSummary(row: number): Promise<Array<[string, string]>> {
     const net = this.net;
     const i = this.nodeOf(row);
@@ -496,19 +601,35 @@ export class NetworkSession extends ScatterSession {
     const chain = this.current();
     const total = this.scoped?.cells?.inScope ?? (chain !== undefined && chain.status === "ok" ? chain.n_cells : 0);
     const count = net.count[i] as number;
-    const noun = this.unitNoun();
-    const out: Array<[string, string]> = [[noun === "cells" ? "Cells" : "Analysis units", total > 0 ? `${count} (${((count / total) * 100).toFixed(1)}%)` : String(count)]];
-    const group = this.nodeText(i, "motif_group");
-    const motifSize = this.nodeText(i, "motif_size");
-    out.push(["Motif", motifSize === "1" ? "unconnected" : `${group} (${motifSize} CDR3), ${this.nodeText(i, "motif_consensus")}`]);
-    if (motifSize !== "1") out.push(["Max mismatches", this.nodeText(i, "motif_max_mismatch")]);
-    out.push(["V gene", this.nodeText(i, "v_gene")], ["J gene", this.nodeText(i, "j_gene")]);
-    const col = this.colouring === null ? null : this.colouring.key.startsWith("@col:") ? this.colouring.key.slice(5) : this.colouring.key === "@mhc" ? "mhc_context" : null;
+    const out: Array<[string, string]> = [["Motif", String(this.clusters?.[i] ?? 0)]];
+    const consensus = this.nodeText(i, "motif_consensus");
+    if (consensus !== "") out.push(["Consensus", consensus]);
+    const mismatch = this.nodeText(i, "motif_max_mismatch");
+    if (mismatch !== "") out.push(["Max mismatch", mismatch]);
+    const variable = this.variableResidues(i);
+    if (variable !== "") out.push(["Variable residue", variable]);
+    out.push([this.unitNoun() === "cells" ? "Clone size" : "Analysis units", String(count)]);
+    if (total > 0) out.push(["Fraction (%)", ((100 * count) / total).toFixed(1)]);
+    out.push(["Neighbours", String(this.degree?.[i] ?? 0)]);
+    const spec = this.link.scope.peek();
+    const key = this.colouring === null ? "" : this.colouring.key;
+    if (key === CARRIER && spec.allele !== null && this.colouring !== null) {
+      out.push([spec.allele, this.colouring.levels[this.colouring.codes[i] as number] ?? ""]);
+      out.push(["Carrier counts", this.carrierCounts(i, spec.allele)]);
+    }
+    const lineage = this.manifest.hla?.lineage_column ?? null;
     const counted = this.scoped !== null && this.scoped.cells !== null;
-    const cat = col === null ? undefined : this.cellIn?.columns.get(col);
-    if (col !== null && cat !== undefined && (counted || !net.table.has(`${col}_dist`))) out.push([col, distribution(net, this.scoped?.cells?.side ?? null, i, cat.codes, cat.levels)]);
-    else if (col !== null) out.push([col, this.nodeText(i, `${col}_dist`)]);
-    if (this.colouring !== null && this.colouring.key === PAIR) out.push(["Compartment", this.sideText(i)]);
+    const column = (name: string): void => {
+      const cat = this.cellIn?.columns.get(name);
+      if (cat !== undefined && (counted || !net.table.has(`${name}_dist`))) out.push([name, distribution(net, this.scoped?.cells?.side ?? null, i, cat.codes, cat.levels)]);
+      else if (net.table.has(`${name}_dist`)) out.push([name, this.nodeText(i, `${name}_dist`)]);
+    };
+    if (lineage !== null) column(lineage);
+    const col = key.startsWith("@col:") ? key.slice(5) : key === "@mhc" ? "mhc_context" : null;
+    if (col !== null && col !== lineage) column(col);
+    if (key === PAIR) out.push(["Compartment", this.sideText(i)]);
+    if (chain !== undefined) out.push(["Chain", chain.chain]);
+    out.push(["V gene", this.nodeText(i, "v_gene")], ["J gene", this.nodeText(i, "j_gene")]);
     return out;
   }
 
@@ -535,6 +656,7 @@ export class NetworkSession extends ScatterSession {
         message: this.message.value,
         scope: this.link.scope.value.kind,
         cellsInScope: this.scoped?.cells?.inScope ?? null,
+        cellsInCohort: cohortCount(this.scoped?.cohortCells ?? null),
         nPoints: set === null ? 0 : set.n,
         shown: view === null ? 0 : view.nodes,
         lead: lead === undefined ? null : lead.id,
@@ -569,4 +691,12 @@ export class NetworkSession extends ScatterSession {
       groupLabels: display?.group_labels ?? false,
     };
   }
+}
+
+/** How many cells the cohort filters leave; `null` when no filter is set. */
+function cohortCount(mask: Uint8Array | null): number | null {
+  if (mask === null) return null;
+  let n = 0;
+  for (let i = 0; i < mask.length; i++) n += mask[i] === 0 ? 0 : 1;
+  return n;
 }

@@ -401,6 +401,9 @@ describe("the saved view", () => {
     fails(edit((d) => (d.state.appearance.opacity = 3)), /\$\.state\.appearance\.opacity must be between 0 and 1/);
     fails(edit((d) => (d.state.selection.n = 301)), /\$\.state\.selection\.n is 301/);
     fails(edit((d) => (d.state.palette.cell_type = ["red"])), /palette\.cell_type\[0\]/);
+    fails(edit((d) => delete d.state.imageViews), /\$\.state\.imageViews is missing/);
+    fails(edit((d) => (d.state.imageViews = { "000/nothing": { channels: {} } })), /\$\.state\.imageViews\.000\/nothing is not a picture of a section/);
+    fails(edit((d) => (d.state.imageViews = { "nope/x": { channels: { "0": { visible: true } } } })), /imageViews\.nope\/x is not a picture/);
     fails(edit((d) => (d.options.clip = 0.5)), /\$\.options\.clip/);
     fails(edit((d) => (d.options.enlarged = { kind: "section", id: "001" })), /\$\.options\.enlarged/);
     fails(edit((d) => (d.options.images = { "000": "zzz" })), /\$\.options\.images\.000/);

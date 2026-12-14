@@ -1,6 +1,8 @@
 ## Demo files that are too large for the package tarball. They stay in the
 ## GitHub repository and are downloaded on request into the user cache. Paths
-## are relative to the installed package root.
+## are relative to the installed package root. The demo data sets are CNX data
+## sets, each one file (`<name>.cnx.tar`); the other files are examples of the
+## Builder.
 ##
 ## A file is downloaded from the release tag of the installed version
 ## (v<version>): the release workflow tags every version on master, and that
@@ -12,11 +14,12 @@
 .demo_data_url_base <- "https://raw.githubusercontent.com/mihem/CerebroNexus/"
 .demo_data_files <- data.frame(
   path = c(
-    "extdata/examples/demo_spatial_visium.crb",
-    "extdata/examples/demo_spatial_slideseq.crb",
-    "extdata/examples/demo_spatial_merfish.crb",
-    "extdata/examples/demo_spatial_xenium.crb",
-    "extdata/examples/demo_hla_tcr_dextramer.crb",
+    "extdata/examples/cnx/hla-dextramer.cnx.tar",
+    "extdata/examples/cnx/xenium-mouse-brain.cnx.tar",
+    "extdata/examples/cnx/visium-breast-crop.cnx.tar",
+    "extdata/examples/cnx/trekker-4-tissues.cnx.tar",
+    "extdata/examples/cnx/pbmc-tcr-bcr.cnx.tar",
+    "extdata/examples/cnx/complete-viewer.cnx.tar",
     "builder/fixtures/trekker_spatial/trekker_4_tissues.qs2",
     "builder/fixtures/trekker_spatial/tissue_01_he.jpg",
     "builder/fixtures/trekker_spatial/tissue_02_he.jpg",
@@ -29,11 +32,12 @@
     "builder/fixtures/pbmc_tcr_bcr/pbmc_tcr_bcr.rds"
   ),
   size = c(
-    759430,
-    471639,
-    1091169,
-    743245,
-    666436,
+    823296,
+    1954304,
+    309760,
+    1536512,
+    1294336,
+    521728,
     1157977,
     178655,
     176908,
@@ -46,11 +50,12 @@
     1088664
   ),
   md5 = c(
-    "d90af44866611f1ed0a8b6bee69fecaf",
-    "c93472444c76588e6a68c3d082f79a02",
-    "b0c01e44b6d91e3681819ec1535d1585",
-    "48400923c2ae408858f32c65bef13e19",
-    "e5e962959b1e0349483aafa88ca48aca",
+    "f1038abb7da7bbcde6b27c523f93b56c",
+    "218668636cc056b2583dd53f4bc8288b",
+    "fa7a7e7fc7c693d83e5ff29f32a5e2a2",
+    "b69729af20e1e2642e98699f7cbf5f9c",
+    "3e0a2c5ecbdb13eebb3109587e454238",
+    "7c829216a3208d3f49c0543eeb225122",
     "b98ccd6a7941f38c771a523dc6ef1227",
     "77d1c60474eb05c19dd30c8d704d96b8",
     "71f87d64ca80801d1ff7857c5e7b5d81",
@@ -65,15 +70,18 @@
   stringsAsFactors = FALSE
 )
 
-## The demo data sets of the bundled demo app that downloadDemoData() offers.
-## The Trekker demo is derived from vendor data that may not be redistributed,
-## so it is only part of the source repository.
+## The demo data sets that downloadDemoData() offers: the name each is offered
+## under and the file it is in. Where each comes from, and under which licence,
+## is in extdata/examples/cnx/ATTRIBUTION.md. The Trekker demo of the Viewer is
+## made from vendor data that may not be handed out and is not offered; the
+## four-tissue one is made up.
 .demo_datasets <- c(
-  "Mouse brain (Visium)" = "extdata/examples/demo_spatial_visium.crb",
-  "Mouse hippocampus (Slide-seq v2)" = "extdata/examples/demo_spatial_slideseq.crb",
-  "Mouse ileum (MERFISH)" = "extdata/examples/demo_spatial_merfish.crb",
-  "Mouse brain (Xenium)" = "extdata/examples/demo_spatial_xenium.crb",
-  "HLA & TCR" = "extdata/examples/demo_hla_tcr_dextramer.crb"
+  "HLA & TCR" = "extdata/examples/cnx/hla-dextramer.cnx.tar",
+  "Mouse brain (Xenium)" = "extdata/examples/cnx/xenium-mouse-brain.cnx.tar",
+  "Breast cancer (Visium)" = "extdata/examples/cnx/visium-breast-crop.cnx.tar",
+  "Trekker (four tissues)" = "extdata/examples/cnx/trekker-4-tissues.cnx.tar",
+  "PBMC TCR & BCR" = "extdata/examples/cnx/pbmc-tcr-bcr.cnx.tar",
+  "All pages (made up)" = "extdata/examples/cnx/complete-viewer.cnx.tar"
 )
 
 ## The places a demo file is downloaded from, in order: the release tag of the
@@ -172,35 +180,30 @@
 }
 
 #' @title
-#' Download the larger demo data sets
+#' Download the demo data sets
 #'
 #' @description
-#' The spatial (Visium, Slide-seq, MERFISH, Xenium) and HLA & TCR demo data
-#' sets are not included in the package to keep it small.
-#' \code{downloadDemoData()} downloads their \code{.crb} files from the
+#' The demo data sets are not included in the package to keep it small.
+#' \code{downloadDemoData()} downloads their \code{.cnx.tar} files from the
 #' CerebroNexus GitHub repository (the release of the installed version) into
-#' the user cache, \code{tools::R_user_dir("CerebroNexus", "cache")}, and
-#' checks the size and MD5 sum of each file. Files that are already there with
-#' the right MD5 sum are not downloaded again, also after an update.
-#'
-#' The demo app shipped with the package,
-#' \code{shiny::runApp(system.file(package = "CerebroNexus"))}, lists the
-#' downloaded data sets next to the bundled one. The tissue images of the
-#' Visium and Xenium demos are only part of the demo app in the source
-#' repository.
+#' the user cache, \code{tools::R_user_dir("CerebroNexus", "cache")}, checks the
+#' size and MD5 sum of each file, and unpacks it. Files that are already there
+#' with the right MD5 sum are not downloaded again, also after an update, and a
+#' data set that is already unpacked is not unpacked again.
 #'
 #' @param datasets Names of the demo data sets to download; defaults to all of
-#' them: "Mouse brain (Visium)", "Mouse hippocampus (Slide-seq v2)",
-#' "Mouse ileum (MERFISH)", "Mouse brain (Xenium)" and "HLA & TCR".
+#' them: "HLA & TCR", "Mouse brain (Xenium)", "Breast cancer (Visium)",
+#' "Trekker (four tissues)", "PBMC TCR & BCR" and "All pages (made up)".
 #'
 #' @return
-#' A named character vector with the paths of the downloaded \code{.crb} files,
-#' invisibly. It can be passed to \code{launchCerebro(crb_file_to_load = ...)}.
+#' A named character vector with the folders of the unpacked data sets, the
+#' names being those of \code{datasets}, invisibly. It can be passed as
+#' \code{datasets} to \code{\link{createShinyApp}} or to the Viewer.
 #'
 #' @examples
 #' if (interactive()) {
-#'   files <- downloadDemoData("Mouse brain (Visium)")
-#'   launchCerebro(mode = "closed", crb_file_to_load = files)
+#'   demo <- downloadDemoData(c("HLA & TCR", "Mouse brain (Xenium)"))
+#'   createShinyApp(demo, result_dir = file.path(tempdir(), "demo-app"))
 #' }
 #'
 #' @export
@@ -214,6 +217,7 @@ downloadDemoData <- function(datasets = names(.demo_datasets)) {
       call. = FALSE
     )
   }
-  paths <- .demoDataFetch(unname(.demo_datasets[datasets]))
-  invisible(stats::setNames(paths, datasets))
+  files <- .demoDataFetch(unname(.demo_datasets[datasets]))
+  folders <- vapply(files, cnx_resolve_dataset, character(1), USE.NAMES = FALSE)
+  invisible(stats::setNames(folders, datasets))
 }

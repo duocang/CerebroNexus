@@ -360,8 +360,8 @@ describe("the strip of the selection and the readout (LV-15, LV-17, C-17)", () =
       await settle();
     });
     const el = mount(<Readout session={session} />);
-    expect(one(el, '[data-readout="niche"] h3').textContent).toBe("Neighbourhood");
-    expect(el.textContent).toMatch(/within 250 µm/);
+    expect(one(el, '[data-readout="niche"] h3').textContent).toMatch(/^Niche of picked nucleus \d+ neighbours within 250 µm/);
+    expect(el.textContent).toContain("No other nuclei within this radius");
   });
 });
 
@@ -396,8 +396,10 @@ describe("the settings (LV-18, C-20, C-21, LNK-061, LNK-062)", () => {
     const radius = all<HTMLInputElement>(el, "input[type=range]").find((i) => i.min === "50");
     expect(radius?.max).toBe("500");
     expect(radius?.step).toBe("25");
-    click(one(el, '[data-switch="Mark positioning evidence"] input'));
+    // the marks are on at first, as the old page opened, when the data set has evidence
     expect(session.trekker.evidence.value).toBe(true);
-    expect((session.report().controls() as { trekker?: { evidence: boolean } }).trekker?.evidence).toBe(true);
+    click(one(el, '[data-switch="Mark positioning evidence"] input'));
+    expect(session.trekker.evidence.value).toBe(false);
+    expect((session.report().controls() as { trekker?: { evidence: boolean } }).trekker?.evidence).toBe(false);
   });
 });

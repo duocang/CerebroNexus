@@ -16,12 +16,14 @@ export interface NeighbourRow {
 
 export interface Neighbourhood {
   radius: number;
-  /** The nuclei within the radius, the one asked about included. */
+  /** The nuclei within the radius, the one asked about not counted: the old page reads the neighbours. */
   total: number;
   rows: NeighbourRow[];
+  /** What the nuclei are counted by, as the page says it ("cell type", "cluster"). */
+  by?: string;
 }
 
-/** The nuclei within `radius` of nucleus `i` by their types, the most frequent first, ties in the order of the levels. */
+/** The other nuclei within `radius` of nucleus `i` (the edge included) by their types, the most frequent first, ties in the order of the levels. */
 export function neighbourhood(xy: Float32Array, i: number, radius: number, codes: ArrayLike<number>, levels: readonly string[]): Neighbourhood {
   const x = xy[i * 2] as number;
   const y = xy[i * 2 + 1] as number;
@@ -31,7 +33,7 @@ export function neighbourhood(xy: Float32Array, i: number, radius: number, codes
   for (let k = 0; k < codes.length; k++) {
     const dx = (xy[k * 2] as number) - x;
     const dy = (xy[k * 2 + 1] as number) - y;
-    if (dx * dx + dy * dy > limit) continue;
+    if (k === i || !(dx * dx + dy * dy <= limit)) continue;
     counts[codes[k] as number] = (counts[codes[k] as number] ?? 0) + 1;
     total++;
   }

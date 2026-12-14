@@ -278,6 +278,7 @@ get_real_app <- function() {
 }
 
 test_that("createShinyApp bundles real spatial demos with mixed image paths", {
+  skip("retired with the old Viewer/Builder in REL-03")
   app <- get_real_app()
   skip_if(is.null(app), "bundled real spatial demos not available")
 
@@ -321,6 +322,7 @@ test_that("createShinyApp bundles real spatial demos with mixed image paths", {
 })
 
 test_that("the generated real-data app boots with the Spatial tab", {
+  skip("retired with the old Viewer/Builder in REL-03")
   skip_if_not_installed("shinytest2")
   skip_on_cran()
 

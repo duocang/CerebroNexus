@@ -134,11 +134,11 @@ describe("the numbers of the QC tab (TRK-014, TRK-015)", () => {
     expect(rows.map((r) => r.n)).toEqual([qc.n_0, qc.n_1, qc.n_2, qc.n_3, qc.n_4p]);
     expect(rows[1]?.percent).toBe(`${(((qc.n_1 as number) / (qc.total_nuclei as number)) * 100).toFixed(2)}%`);
     expect(rows[0]?.handling).toMatch(/^Excluded/);
-    expect(salvageNote(qc)).toMatch(/not the same as exactly one location/);
+    expect(salvageNote(qc)).toMatch(/≠ exactly one location/);
     const note = rangeNote(qc) ?? "";
-    expect(note).toMatch(/above the vendor's reference range/);
+    expect(note).toMatch(/is above the manual's suggested <20%/);
     expect(note).not.toMatch(/must|should|unusable/);
-    expect(rangeNote({ pct_2plus: 5 })).toMatch(/below the vendor's reference range/);
+    expect(rangeNote({ pct_2plus: 5 })).toMatch(/is below the manual's suggested <20%/);
   });
 
   it("leaves a block out when a number it needs is missing, and the others stay", () => {
@@ -148,6 +148,10 @@ describe("the numbers of the QC tab (TRK-014, TRK-015)", () => {
     expect(rangeNote({ pct_conf: 5 })).toBeNull();
     expect(statCards(null)).toBeNull();
     expect(provenanceRows({})).toBeNull();
+    // without a list of its own the lines are made from the QC record and the notes, and a line without a source is null
+    const made = provenanceRows({ qc: { assay: "A", sample_id: "S", eps: "50", min_sb: "5" }, meta: { unit: "um" }, moran: [{ gene: "G", I: 0.1 }] }, "he.png") ?? [];
+    expect(made.map(([k]) => k)).toEqual(["Platform / assay", "Sample ID", "Tile ID", "Pipeline version", "Coordinate source", "Coordinate unit", "DBSCAN eps", "minPts", "Histology image", "Moran's I source"]);
+    expect(Object.fromEntries(made)).toMatchObject({ "Platform / assay": "A", "Tile ID": null, "Pipeline version": null, "Coordinate unit": "um", minPts: "5", "Histology image": "he.png", "Moran's I source": "Upstream" });
     expect(moranRows({})).toEqual([]);
     expect(moranRows({ moran: [{ gene: "A", I: 0.12345 }, { gene: "B", I: -0.1 }] })).toEqual([{ rank: 1, gene: "A", value: "0.1235" }, { rank: 2, gene: "B", value: "-0.1000" }]);
   });
@@ -464,9 +468,10 @@ describe("the inspector (TRK-012, TRK-C-05)", () => {
     expect(r.title).toBe(ref.type_of_first[k]);
     expect(Object.keys(r.meta)).toEqual(expect.arrayContaining(["cell_type", "cluster", "nUMI", "Myelination"]));
     expect(r.positioning["Spatial purity"]).toBeDefined();
-    expect(r.positioning["Positioning evidence"]).toBe("no");
-    expect(r.positioning["Bead noise"]).toBe(`${(((ref.conf_first.prop_noise as number[])[k] as number) * 100).toFixed(1)}%`);
-    expect(r.positioning["Spatial barcodes"]).toBe(String((ref.conf_first.sb_total as number[])[k]));
+    // as the old card writes them
+    expect(r.positioning["positioning evidence"]).toBe("none");
+    expect(r.positioning["bead noise"]).toBe(`${Math.round(((ref.conf_first.prop_noise as number[])[k] as number) * 100)}%`);
+    expect(r.positioning["spatial barcodes"]).toBe(((ref.conf_first.sb_total as number[])[k] as number).toLocaleString("en-US"));
     expect(s.inspector.open.value).toBe(true);
     expect(s.inspector.tab.value).toBe("cell");
   });
@@ -530,9 +535,9 @@ describe("the picture the app gives instead of the data set's own (TRK-010, FP-0
     expect(parseExternal({ image: true, url: "u", width: 2, height: 2 })?.label).toBe("Histology image");
   });
 
-  it("puts the picture on the bounds the app gave, first pixel row at the lowest y", () => {
+  it("puts the picture on the bounds the app gave, first pixel row at the highest y", () => {
     const img = externalImage({ url: "u", width: 600, height: 400, label: "x", bounds: [[100, 700], [50, 450]] }, [[0, 1], [0, 1]]);
-    expect(img.affine).toEqual([1, 0, 0, 1, 100, 50]);
+    expect(img.affine).toEqual([1, 0, 0, -1, 100, 450]);
     expect(img.levels.length).toBe(1);
     expect(img.levels[0]?.res.path).toBe("u");
   });
@@ -540,7 +545,7 @@ describe("the picture the app gives instead of the data set's own (TRK-010, FP-0
   it("fits the picture into the nuclei's bounds, keeping its shape, in the middle", () => {
     const img = externalImage({ url: "u", width: 600, height: 400, label: "x", bounds: null }, [[0, 300], [0, 300]]);
     // 300 / 600 = 0.5 is the largest scale that fits; 200 of height is used, 50 is left on each side
-    expect(img.affine).toEqual([0.5, 0, 0, 0.5, 0, 50]);
+    expect(img.affine).toEqual([0.5, 0, 0, -0.5, 0, 250]);
   });
 
   it("asks R once, for this data set's picture, and shows it before the data set's own", async () => {
@@ -567,17 +572,14 @@ describe("the picture the app gives instead of the data set's own (TRK-010, FP-0
 });
 
 describe("the neighbourhood and the clone of a nucleus (FP-06)", () => {
-  it("counts the nuclei within the radius by type, most frequent first, the nucleus itself included", () => {
+  it("counts the nuclei within the radius by type, most frequent first, the nucleus itself not counted", () => {
     const xy = new Float32Array([0, 0, 3, 4, 6, 8, 100, 100, 1, 1]);
     const codes = [0, 1, 1, 0, 1];
     const r = neighbourhood(xy, 0, 5, codes, ["a", "b"]);
-    // (0,0) itself, (3,4) at exactly 5 and (1,1); (6,8) is at 10
-    expect(r.total).toBe(3);
-    expect(r.rows).toEqual([
-      { label: "b", n: 2, share: 2 / 3 },
-      { label: "a", n: 1, share: 1 / 3 },
-    ]);
-    expect(neighbourhood(xy, 3, 5, codes, ["a", "b"])).toEqual({ radius: 5, total: 1, rows: [{ label: "a", n: 1, share: 1 }] });
+    // (3,4) at exactly 5 and (1,1) count; (0,0) is the nucleus itself and (6,8) is at 10
+    expect(r.total).toBe(2);
+    expect(r.rows).toEqual([{ label: "b", n: 2, share: 1 }]);
+    expect(neighbourhood(xy, 3, 5, codes, ["a", "b"])).toEqual({ radius: 5, total: 0, rows: [] });
   });
 
   it("offers the radii the old page offers", () => {
@@ -606,9 +608,9 @@ describe("the neighbourhood and the clone of a nucleus (FP-06)", () => {
       const all = s.data?.xy as Float32Array;
       let n = 0;
       for (let j = 0; j < all.length; j += 2) if (Math.hypot((all[j] as number) - x, (all[j + 1] as number) - y) <= radius) n++;
-      return n;
+      return n - 1;
     };
-    expect(at(250)).toBeGreaterThan(1);
+    expect(at(250)).toBeGreaterThan(0);
     const nucleus = (s.data?.rows as Uint32Array).indexOf(row);
     await s.inspector.show(row, nucleus, null);
     const first = s.inspector.record.value?.neighbourhood;

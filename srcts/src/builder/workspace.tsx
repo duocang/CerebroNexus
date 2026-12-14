@@ -117,7 +117,10 @@ export function Workspace({ model, title, store }: WorkspaceProps): VNode {
       </div>
     );
   }
-  const connected = model.connected.value;
+  const demo = state.demo !== null;
+  const closed = state.demo?.closed ?? null;
+  // a session that was closed for being idle has nothing to talk to any more
+  const connected = model.connected.value && closed === null;
   const current = model.current.value;
   const ids = state.datasets.map((d) => d.id);
   const doc = typeof document === "undefined" ? null : document;
@@ -129,6 +132,11 @@ export function Workspace({ model, title, store }: WorkspaceProps): VNode {
   return (
     <div class="bld-shell">
       <h1 class="bld-title">{title}</h1>
+      {closed !== null && (
+        <p class="bld-demo-closed" role="alert" data-field="demo.closed">
+          {closed}
+        </p>
+      )}
       <ProjectBar project={state.project} unsaved={state.project?.path === null && state.datasets.length > 0} connected={connected} onAction={(name, params) => model.action(name, params)} />
       <DatasetBar
         datasets={state.datasets}
@@ -137,6 +145,9 @@ export function Workspace({ model, title, store }: WorkspaceProps): VNode {
         header={
           <AddMenu
             connected={connected}
+            demo={demo}
+            examples={state.examples}
+            onExample={(id) => model.addExample(id)}
             canUpload={state.upload !== null}
             sending={model.sending.value}
             onPick={(kind) => model.action("pick", { kind })}
@@ -176,8 +187,13 @@ export function Workspace({ model, title, store }: WorkspaceProps): VNode {
         onAddAccount={(username, password) => model.action("add_account", { username, password })}
         onRemoveAccount={(username) => model.action("remove_account", { username })}
         onReveal={() => model.action("reveal")}
+        onCopyPath={(path) => void model.copyPath(path)}
         onCopyReport={() => model.copyReport()}
+        onViewReport={() => model.viewReport()}
         copied={model.copied.value}
+        report={model.report.value}
+        demo={demo}
+        download={state.download}
       />
       <StatusBar
         build={state.build}

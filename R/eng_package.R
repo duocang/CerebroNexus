@@ -61,14 +61,14 @@ eng_package_config <- function(recipe, files, fingerprints, version) {
       fingerprint = fingerprints[[i]]
     )
   })
-  list(
+  config <- list(
     config = 1L,
     package_version = version,
     cnx_version = CNX_VERSION,
     name = out$name %||% recipe$name,
     datasets = datasets,
     initial_dataset = out$initial_dataset %||% ids[[1L]],
-    initial_page = out$initial_page %||% "projection",
+    initial_page = eng_app_page_id(out$initial_page %||% "projection"),
     welcome = out$welcome,
     host = out$host %||% "127.0.0.1",
     port = out$port,
@@ -84,6 +84,10 @@ eng_package_config <- function(recipe, files, fingerprints, version) {
       FALSE
     }
   )
+  # the hosts and folders pictures may come from; none unless the output says so
+  config$remote_image_hosts <- out$remote_image_hosts
+  config$linked_image_dirs <- out$linked_image_dirs
+  config
 }
 
 eng_run_package <- function(ctx) {
@@ -116,7 +120,10 @@ eng_run_package <- function(ctx) {
 
 # The problem with an app directory, or `NULL`: the files are there, every data
 # set it names is a valid data set with the fingerprint the config gives.
-eng_validate_app <- function(dir) {
+# `passphrase_file` is whether an app that asks for a login must hold the file
+# with the database's passphrase: the Builder writes it; an app made from a
+# database of the user's own has the passphrase only in the user's environment.
+eng_validate_app <- function(dir, level = "manifest", passphrase_file = TRUE) {
   for (f in c("app.R", "config.json")) {
     if (!file.exists(file.path(dir, f))) {
       return(sprintf("%s is missing", f))
@@ -124,7 +131,10 @@ eng_validate_app <- function(dir) {
   }
   config <- cnx_read_json(file.path(dir, "config.json"))
   if (is.list(config$login)) {
-    for (f in c(config$login$credentials, ENG_LOGIN_ENV_FILE)) {
+    for (f in c(
+      config$login$credentials,
+      if (passphrase_file) ENG_LOGIN_ENV_FILE
+    )) {
       if (!file.exists(file.path(dir, f))) {
         return(sprintf("%s is missing (the app asks for a login)", f))
       }
@@ -137,7 +147,7 @@ eng_validate_app <- function(dir) {
     if (!dir.exists(path)) {
       return(sprintf("the data set %s is missing", d$path))
     }
-    check <- validateCerebro(path)
+    check <- validateCerebro(path, level = level)
     if (!isTRUE(check$ok)) {
       return(sprintf("the data set %s does not pass validateCerebro()", d$path))
     }

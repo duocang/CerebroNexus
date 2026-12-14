@@ -158,8 +158,8 @@ eng_link_tree <- function(from, to) {
 
 # `validate` of `eng_publish()` for a data set: the manifest and the files it
 # lists are there.
-eng_validate_cnx <- function(dir) {
-  check <- validateCerebro(dir)
+eng_validate_cnx <- function(dir, level = "manifest") {
+  check <- validateCerebro(dir, level = level)
   if (isTRUE(check$ok)) NULL else "the data set does not pass validateCerebro()"
 }
 

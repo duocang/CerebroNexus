@@ -1,0 +1,835 @@
+{
+ "source": "the old demo object demo_trekker.crb read with the old classes (old-ref.R), and what the old Viewer (cc06cf5e8, closed mode, dataset `trekker`) showed on its Linked views page (insights, Details of a picked nucleus, niche readout) and on its Trekker page (legend, colour bar, Moran's I badge). Captured 2026-12-14. The new code did not make any number here.",
+ "dataset": "trekker-demo",
+ "n": 1000,
+ "type_legend": [
+  [
+   "Astro",
+   63
+  ],
+  [
+   "DG",
+   77
+  ],
+  [
+   "ExN",
+   372
+  ],
+  [
+   "InN",
+   245
+  ],
+  [
+   "Micro",
+   22
+  ],
+  [
+   "Neuron",
+   89
+  ],
+  [
+   "Oligo",
+   109
+  ],
+  [
+   "OPC",
+   23
+  ]
+ ],
+ "cluster_legend": [
+  [
+   "0",
+   149
+  ],
+  [
+   "1",
+   164
+  ],
+  [
+   "10",
+   23
+  ],
+  [
+   "11",
+   22
+  ],
+  [
+   "12",
+   34
+  ],
+  [
+   "13",
+   21
+  ],
+  [
+   "14",
+   14
+  ],
+  [
+   "15",
+   8
+  ],
+  [
+   "16",
+   7
+  ],
+  [
+   "17",
+   6
+  ],
+  [
+   "2",
+   109
+  ],
+  [
+   "3",
+   100
+  ],
+  [
+   "4",
+   63
+  ],
+  [
+   "5",
+   81
+  ],
+  [
+   "6",
+   56
+  ],
+  [
+   "7",
+   57
+  ],
+  [
+   "8",
+   45
+  ],
+  [
+   "9",
+   41
+  ]
+ ],
+ "celltype_levels": [
+  "ExN",
+  "InN",
+  "Oligo",
+  "ExN",
+  "Astro",
+  "InN",
+  "DG",
+  "ExN",
+  "ExN",
+  "Neuron",
+  "OPC",
+  "Micro",
+  "Neuron",
+  "DG",
+  "ExN",
+  "Neuron",
+  "ExN",
+  "Neuron"
+ ],
+ "gene_default": "Dgkb",
+ "gene_options": [
+  "Dgkb",
+  "Dpp10",
+  "Tshz2",
+  "Synpo2",
+  "Rmst",
+  "Pdzrn3",
+  "6530403H02Rik",
+  "Zfhx3",
+  "Ntng1",
+  "Tafa1",
+  "Vav3",
+  "Epha6",
+  "Snap25",
+  "Slc17a7",
+  "Gad1",
+  "Gad2",
+  "Plp1",
+  "Mbp",
+  "Aqp4",
+  "Gfap",
+  "Cx3cr1",
+  "C1qa",
+  "Csf1r",
+  "Pdgfra",
+  "Prox1"
+ ],
+ "meta_options": [
+  "nUMI",
+  "nGene",
+  "nCount_RNA",
+  "nFeature_RNA",
+  "percent.mt",
+  "log10_nCount_RNA",
+  "log10_nFeature_RNA",
+  "nCount_SCT",
+  "nFeature_SCT",
+  "Myelination"
+ ],
+ "mode_labels": [
+  [
+   "celltype",
+   "Cell type"
+  ],
+  [
+   "cluster",
+   "Cluster"
+  ],
+  [
+   "gene",
+   "Gene expression"
+  ],
+  [
+   "meta",
+   "Meta / analysis field"
+  ],
+  [
+   "spatial_purity",
+   "Spatial purity"
+  ],
+  [
+   "xspace_concordance",
+   "Cross-space concordance"
+  ],
+  [
+   "position_confidence",
+   "Position confidence"
+  ]
+ ],
+ "fields": {
+  "spatial_purity": {
+   "label": "Spatial purity",
+   "min": 0,
+   "max": 1,
+   "bytes_min": 0,
+   "bytes_max": 255,
+   "mean_values": 0.4640000000000006
+  },
+  "xspace_concordance": {
+   "label": "Cross-space concordance",
+   "min": 0,
+   "max": 1,
+   "bytes_min": 0,
+   "bytes_max": 119,
+   "mean_values": 0.0539333333333336
+  },
+  "position_confidence": {
+   "label": "Position confidence",
+   "min": 0.003,
+   "max": 0.658,
+   "bytes_min": 0,
+   "bytes_max": 255,
+   "mean_values": 0.13321913725490236
+  }
+ },
+ "old_colour_bar": {
+  "mode:spatial_purity": {
+   "bar": "0.0 255.0 Spatial purity",
+   "badge": "Moran's I 0.152 | 0.152200 | Spatial purity"
+  },
+  "mode:xspace_concordance": {
+   "bar": "0.0 119.0 Cross-space concordance",
+   "badge": "Moran's I 0.180 | 0.180263 | Cross-space concordance"
+  },
+  "mode:position_confidence": {
+   "bar": "0.0 255.0 Position confidence",
+   "badge": "Moran's I 0.047 | 0.046919 | Position confidence"
+  },
+  "meta:Myelination": {
+   "bar": "-0.3 1.7 Myelination",
+   "badge": "Moran's I 0.056 | 0.055991 | Myelination"
+  },
+  "meta:nUMI": {
+   "bar": "1391.0 3529.0 nUMI",
+   "badge": "Moran's I 0.055 | 0.055408 | nUMI"
+  },
+  "gene:Dgkb": {
+   "bar": "0.0 3.5 Dgkb",
+   "badge": "Moran's I 0.218 | 0.218168 | Dgkb"
+  },
+  "gene:Plp1": {
+   "bar": "0.0 3.2 Plp1",
+   "badge": "Moran's I 0.047 | 0.046822 | Plp1"
+  },
+  "gene:Snap25": {
+   "bar": "0.0 2.3 Snap25",
+   "badge": "Moran's I 0.038 | 0.038406 | Snap25"
+  },
+  "gene:Gad1": {
+   "bar": "0.0 1.8 Gad1",
+   "badge": "Moran's I -0.018 | -0.018229 | Gad1"
+  }
+ },
+ "nuclei": [
+  {
+   "n": 2,
+   "barcode": "AAACCCACATCGGAAG-1",
+   "x": 5797.44,
+   "y": -7613.64,
+   "ux": -6.878,
+   "uy": 12.05,
+   "type": "Neuron",
+   "cluster": "9",
+   "old_card": {
+    "title_by_cluster": "9",
+    "position": {
+     "umap": "-6.88, 12.0",
+     "physical": "5,797, -7,614"
+    },
+    "positioning": {
+     "Spatial purity": "0.067",
+     "Cross-space concordance": "0.000",
+     "Position confidence": "0.296",
+     "bead noise": "70%",
+     "spatial barcodes": "901",
+     "positioning evidence": "none"
+    },
+    "evidence_flag": false
+   },
+   "fields": {
+    "Spatial purity": 0.0666666666666667,
+    "Cross-space concordance": 0,
+    "Position confidence": 0.295823529411765
+   },
+   "conf": {
+    "prop_top": 0.297,
+    "prop_noise": 0.703,
+    "sb_total": 901,
+    "sb_umi_top": 359
+   },
+   "niche_250": {
+    "neighbours": 1,
+    "by_cluster": {
+     "4": 1
+    },
+    "by_type": {
+     "Astro": 1
+    }
+   },
+   "niche_radius": {
+    "50": 0,
+    "100": 0,
+    "500": 13
+   }
+  },
+  {
+   "n": 500,
+   "barcode": "GAAACCTAGTCACGAG-1",
+   "x": 6380.46,
+   "y": -5271.11,
+   "ux": 3.84,
+   "uy": 6.756,
+   "type": "InN",
+   "cluster": "1",
+   "old_card": {
+    "title_by_cluster": "1",
+    "position": {
+     "umap": "3.84, 6.76",
+     "physical": "6,380, -5,271"
+    },
+    "positioning": {
+     "Spatial purity": "0.533",
+     "Cross-space concordance": "0.067",
+     "Position confidence": "0.260",
+     "bead noise": "74%",
+     "spatial barcodes": "889",
+     "positioning evidence": "none"
+    },
+    "evidence_flag": false
+   },
+   "fields": {
+    "Spatial purity": 0.533333333333333,
+    "Cross-space concordance": 0.0666666666666667,
+    "Position confidence": 0.259862745098039
+   },
+   "conf": {
+    "prop_top": 0.261,
+    "prop_noise": 0.739,
+    "sb_total": 889,
+    "sb_umi_top": 294
+   },
+   "niche_250": {
+    "neighbours": 8,
+    "by_cluster": {
+     "0": 1,
+     "1": 2,
+     "2": 2,
+     "4": 2,
+     "5": 1
+    },
+    "by_type": {
+     "InN": 3,
+     "Astro": 2,
+     "Oligo": 2,
+     "ExN": 1
+    }
+   },
+   "niche_radius": {
+    "50": 0,
+    "100": 0,
+    "500": 20
+   }
+  },
+  {
+   "n": 1000,
+   "barcode": "TTTGGTTTCCTACCGT-1",
+   "x": 3067.49,
+   "y": -3627.21,
+   "ux": -2.486,
+   "uy": -7.729,
+   "type": "DG",
+   "cluster": "6",
+   "old_card": {
+    "title_by_cluster": "6",
+    "position": {
+     "umap": "-2.49, -7.73",
+     "physical": "3,067, -3,627"
+    },
+    "positioning": {
+     "Spatial purity": "0.800",
+     "Cross-space concordance": "0.000",
+     "Position confidence": "0.232",
+     "bead noise": "77%",
+     "spatial barcodes": "760",
+     "positioning evidence": "none"
+    },
+    "evidence_flag": false
+   },
+   "fields": {
+    "Spatial purity": 0.8,
+    "Cross-space concordance": 0,
+    "Position confidence": 0.231607843137255
+   },
+   "conf": {
+    "prop_top": 0.232,
+    "prop_noise": 0.768,
+    "sb_total": 760,
+    "sb_umi_top": 218
+   },
+   "niche_250": {
+    "neighbours": 4,
+    "by_cluster": {
+     "2": 1,
+     "4": 1,
+     "6": 2
+    },
+    "by_type": {
+     "DG": 2,
+     "Oligo": 1,
+     "Astro": 1
+    }
+   },
+   "niche_radius": {
+    "50": 0,
+    "100": 0,
+    "500": 10
+   }
+  },
+  {
+   "n": 1,
+   "barcode": "AAACCCAAGCTTCATG-1",
+   "x": 7284.06,
+   "y": -9376.66,
+   "ux": 4.887,
+   "uy": -1.897,
+   "type": "ExN",
+   "cluster": "0",
+   "old_card": {
+    "title_by_cluster": "0",
+    "position": {
+     "umap": "4.89, -1.90",
+     "physical": "7,284, -9,377"
+    },
+    "positioning": {
+     "Spatial purity": "0.467",
+     "Cross-space concordance": "0.200",
+     "Position confidence": "0.083",
+     "bead noise": "92%",
+     "spatial barcodes": "425",
+     "positioning evidence": "none"
+    },
+    "evidence_flag": false
+   },
+   "fields": {
+    "Spatial purity": 0.466666666666667,
+    "Cross-space concordance": 0.2,
+    "Position confidence": 0.0826274509803922
+   },
+   "conf": {
+    "prop_top": 0.084,
+    "prop_noise": 0.916,
+    "sb_total": 425,
+    "sb_umi_top": 38
+   },
+   "niche_250": {
+    "neighbours": 5,
+    "by_cluster": {
+     "0": 1,
+     "4": 1,
+     "5": 2,
+     "16": 1
+    },
+    "by_type": {
+     "InN": 2,
+     "Astro": 1,
+     "ExN": 2
+    }
+   },
+   "niche_radius": {
+    "50": 0,
+    "100": 0,
+    "500": 19
+   }
+  },
+  {
+   "n": 3,
+   "barcode": "AAACCCAGTTCGTGCG-1",
+   "x": 8062.27,
+   "y": -6689.33,
+   "ux": 8.27,
+   "uy": -4.71,
+   "type": "ExN",
+   "cluster": "7",
+   "old_card": {
+    "title_by_cluster": "7",
+    "position": {
+     "umap": "8.27, -4.71",
+     "physical": "8,062, -6,689"
+    },
+    "positioning": {
+     "Spatial purity": "0.533",
+     "Cross-space concordance": "0.267",
+     "Position confidence": "0.011",
+     "bead noise": "99%",
+     "spatial barcodes": "744",
+     "positioning evidence": "none"
+    },
+    "evidence_flag": false
+   },
+   "fields": {
+    "Spatial purity": 0.533333333333333,
+    "Cross-space concordance": 0.266666666666667,
+    "Position confidence": 0.0107058823529412
+   },
+   "conf": {
+    "prop_top": 0.011,
+    "prop_noise": 0.989,
+    "sb_total": 744,
+    "sb_umi_top": 8
+   },
+   "niche_250": {
+    "neighbours": 9,
+    "by_cluster": {
+     "1": 1,
+     "3": 1,
+     "5": 1,
+     "7": 5,
+     "10": 1
+    },
+    "by_type": {
+     "ExN": 6,
+     "InN": 2,
+     "OPC": 1
+    }
+   },
+   "niche_radius": {
+    "50": 0,
+    "100": 3,
+    "500": 19
+   }
+  },
+  {
+   "n": 71,
+   "barcode": "ACCACAAAGTTGTACC-1",
+   "x": 5901.22,
+   "y": -9034.97,
+   "ux": 4.897,
+   "uy": -8.436,
+   "type": "ExN",
+   "cluster": "3",
+   "old_card": {
+    "title_by_cluster": "3",
+    "position": {
+     "umap": "4.90, -8.44",
+     "physical": "5,901, -9,035"
+    },
+    "positioning": {
+     "Spatial purity": "0.867",
+     "Cross-space concordance": "0.067",
+     "Position confidence": "0.232",
+     "bead noise": "77%",
+     "spatial barcodes": "859",
+     "positioning evidence": "recorded"
+    },
+    "evidence_flag": true
+   },
+   "fields": {
+    "Spatial purity": 0.866666666666667,
+    "Cross-space concordance": 0.0666666666666667,
+    "Position confidence": 0.231607843137255
+   },
+   "conf": {
+    "prop_top": 0.231,
+    "prop_noise": 0.769,
+    "sb_total": 859,
+    "sb_umi_top": 252
+   },
+   "niche_250": {
+    "neighbours": 5,
+    "by_cluster": {
+     "2": 1,
+     "3": 2,
+     "4": 1,
+     "5": 1
+    },
+    "by_type": {
+     "ExN": 2,
+     "Oligo": 1,
+     "InN": 1,
+     "Astro": 1
+    }
+   },
+   "niche_radius": {
+    "50": 0,
+    "100": 0,
+    "500": 17
+   }
+  },
+  {
+   "n": 76,
+   "barcode": "ACCCTTGAGGCATGCA-1",
+   "x": 5854.66,
+   "y": -5332.79,
+   "ux": 3.64,
+   "uy": 7.353,
+   "type": "InN",
+   "cluster": "1",
+   "old_card": {
+    "title_by_cluster": "1",
+    "position": {
+     "umap": "3.64, 7.35",
+     "physical": "5,855, -5,333"
+    },
+    "positioning": {
+     "Spatial purity": "0.733",
+     "Cross-space concordance": "0.067",
+     "Position confidence": "0.216",
+     "bead noise": "78%",
+     "spatial barcodes": "812",
+     "positioning evidence": "recorded"
+    },
+    "evidence_flag": true
+   },
+   "fields": {
+    "Spatial purity": 0.733333333333333,
+    "Cross-space concordance": 0.0666666666666667,
+    "Position confidence": 0.216196078431373
+   },
+   "conf": {
+    "prop_top": 0.216,
+    "prop_noise": 0.784,
+    "sb_total": 812,
+    "sb_umi_top": 214
+   },
+   "niche_250": {
+    "neighbours": 8,
+    "by_cluster": {
+     "1": 5,
+     "2": 1,
+     "9": 1,
+     "10": 1
+    },
+    "by_type": {
+     "InN": 5,
+     "Neuron": 1,
+     "Oligo": 1,
+     "OPC": 1
+    }
+   },
+   "niche_radius": {
+    "50": 0,
+    "100": 2,
+    "500": 21
+   }
+  },
+  {
+   "n": 250,
+   "barcode": "CAAAGAATCCGTTGAA-1",
+   "x": 3404.19,
+   "y": -7716.96,
+   "ux": 2.966,
+   "uy": -1.551,
+   "type": "ExN",
+   "cluster": "0",
+   "old_card": {
+    "title_by_cluster": "0",
+    "position": {
+     "umap": "2.97, -1.55",
+     "physical": "3,404, -7,717"
+    },
+    "positioning": {
+     "Spatial purity": "0.667",
+     "Cross-space concordance": "0.000",
+     "Position confidence": "0.052",
+     "bead noise": "95%",
+     "spatial barcodes": "475",
+     "positioning evidence": "none"
+    },
+    "evidence_flag": false
+   },
+   "fields": {
+    "Spatial purity": 0.666666666666667,
+    "Cross-space concordance": 0,
+    "Position confidence": 0.0518039215686275
+   },
+   "conf": {
+    "prop_top": 0.051,
+    "prop_noise": 0.949,
+    "sb_total": 475,
+    "sb_umi_top": 25
+   },
+   "niche_250": {
+    "neighbours": 2,
+    "by_cluster": {
+     "5": 1,
+     "8": 1
+    },
+    "by_type": {
+     "ExN": 1,
+     "InN": 1
+    }
+   },
+   "niche_radius": {
+    "50": 0,
+    "100": 0,
+    "500": 19
+   }
+  }
+ ],
+ "qc": {
+  "cards_text": "Total nuclei11,886single-nuclei libraryIn Trekker library100.00%11,886 nuclei · ref >95%Valid spatial barcodes100.00%ref >95%At least 1 location84.98%10,101 nuclei · ref >60%Confidently positioned62.43%7,420 nuclei · ref >40%2+ locations22.56%ref <20% ← over",
+  "cards_html_states": [
+   "",
+   "ok",
+   "ok",
+   "ok",
+   "ok",
+   "warn"
+  ],
+  "positions_text": "0 (unpositioned)1,78515.02%Excluded · coordinate is the 0,0 sentinel17,42062.43%Imported (incl. salvaged)21,75514.77%Excluded35274.43%Excluded≥43993.36%Excluded",
+  "salvage_text": "Confidently positioned ≠ exactly one location. The 7,420 imported nuclei = native single-location 7,156 + vendor-salvaged from 2 (253) + from 3 (11), i.e. 264 (3.56%) are upstream-salvaged multi-location nuclei. The label must be vendor_confidently_positioned.",
+  "provenance_text": "Platform / assayTrekkerU_CSample IDMouse_Brain_TrekkerU_CTile IDU0016_004Pipeline versionmissing (metric absent)Coordinate sourceLocation CSV (canonical)Coordinate unitµm (per manual; not declared in file)DBSCAN eps50minPts5Histology imagenone (not provided in bundle)Moran's I sourceUpstream",
+  "range_text": "The vendor's own demo crosses the vendor's own reference line. The 2+ location rate 22.56% > the manual's suggested <20%. The app should only show \"below vendor reference range\" and must not adjudicate sample usability for the user.",
+  "headings": [
+   "Positioning class distribution",
+   "Spatial locations",
+   "Nuclei",
+   "Share",
+   "Handling",
+   "Provenance"
+  ],
+  "raw": {
+   "sample_id": "Mouse_Brain_TrekkerU_C",
+   "assay": "TrekkerU_C",
+   "tile_id": "U0016_004",
+   "eps": "50",
+   "min_sb": "5",
+   "total_nuclei": 11886,
+   "in_lib": 11886,
+   "pct_in_lib": 100,
+   "pct_valid_sb": 100,
+   "positioned": 10101,
+   "pct_positioned": 84.98,
+   "conf": 7420,
+   "pct_conf": 62.43,
+   "pct_2plus": 22.56,
+   "o_1": 7156,
+   "salv_2": 253,
+   "salv_3": 11,
+   "pct_salv": 2.22,
+   "n_0": 1785,
+   "n_1": 7420,
+   "n_2": 1755,
+   "n_3": 527,
+   "n_4p": 399
+  }
+ },
+ "moran_table_text": "1 Dgkb 0.2603 Show in plot →\n2 Dpp10 0.2554 Show in plot →\n3 Tshz2 0.2378 Show in plot →\n4 Synpo2 0.2263 Show in plot →\n5 Rmst 0.2162 Show in plot →\n6 Pdzrn3 0.2146 Show in plot →\n7 6530403H02Rik 0.2129 Show in plot →\n8 Zfhx3 0.2110 Show in plot →\n9 Ntng1 0.2013 Show in plot →\n10 Tafa1 0.1927 Show in plot →\n11 Vav3 0.1912 Show in plot →\n12 Epha6 0.1858 Show in plot →",
+ "moran": [
+  {
+   "rank": 1,
+   "gene": "Dgkb",
+   "I": 0.2603
+  },
+  {
+   "rank": 2,
+   "gene": "Dpp10",
+   "I": 0.2554
+  },
+  {
+   "rank": 3,
+   "gene": "Tshz2",
+   "I": 0.2378
+  },
+  {
+   "rank": 4,
+   "gene": "Synpo2",
+   "I": 0.2263
+  },
+  {
+   "rank": 5,
+   "gene": "Rmst",
+   "I": 0.2162
+  },
+  {
+   "rank": 6,
+   "gene": "Pdzrn3",
+   "I": 0.2146
+  },
+  {
+   "rank": 7,
+   "gene": "6530403H02Rik",
+   "I": 0.2129
+  },
+  {
+   "rank": 8,
+   "gene": "Zfhx3",
+   "I": 0.211
+  },
+  {
+   "rank": 9,
+   "gene": "Ntng1",
+   "I": 0.2013
+  },
+  {
+   "rank": 10,
+   "gene": "Tafa1",
+   "I": 0.1927
+  },
+  {
+   "rank": 11,
+   "gene": "Vav3",
+   "I": 0.1912
+  },
+  {
+   "rank": 12,
+   "gene": "Epha6",
+   "I": 0.1858
+  }
+ ],
+ "insights": {
+  "head": "TREKKER\nTrekker insights\nCell inspector, positioning quality and spatial autocorrelation",
+  "tabs": [
+   "Cell inspector",
+   "Data and QC",
+   "Spatial autocorrelation — Moran's I"
+  ],
+  "empty": "Click a nucleus in any linked cell view to inspect its identity, physical neighbourhood and positioning evidence."
+ },
+ "evidence_nuclei": 50,
+ "examples": []
+}

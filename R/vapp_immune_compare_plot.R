@@ -102,7 +102,7 @@ vapp_immune_path <- function(polygons) {
 vapp_immune_legend_label <- function(clone, total, proportion) {
   name <- ifelse(
     nchar(clone) > VAPP_IMMUNE_LEGEND_CHARS,
-    paste0(substr(clone, 1L, VAPP_IMMUNE_LEGEND_CHARS - 1L), "..."),
+    paste0(substr(clone, 1L, VAPP_IMMUNE_LEGEND_CHARS - 1L), "\u2026"),
     clone
   )
   shown <- if (proportion) {
@@ -127,7 +127,7 @@ vapp_immune_compare_plot <- function(prep) {
   for (k in seq_along(prep$clones)) {
     cl <- prep$clones[[k]]
     rb <- prep$ribbons[prep$ribbons$clone == cl, , drop = FALSE]
-    if (nrow(rb)) {
+    if (NROW(rb)) {
       path <- vapp_immune_path(lapply(seq_len(nrow(rb)), function(i) {
         x <- rb$from[[i]] + half + (rb$to[[i]] - rb$from[[i]] - 2 * half) * t
         lower <- vapp_immune_smoothstep(rb$from_ymin[[i]], rb$to_ymin[[i]], t)

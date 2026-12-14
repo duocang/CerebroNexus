@@ -383,6 +383,7 @@ builder_fake_app <- function(request, app_dir) {
 }
 
 test_that("Builder spatial targets match the package canonical target", {
+  skip("retired with the old Viewer/Builder in REL-03")
   cases <- list(
     c("Dataset A", "FOV/one", "H&E", "histology.png"),
     c(strrep("dataset ", 20L), "unsafe/section", "label one", "same.png")
@@ -1180,6 +1181,7 @@ builder_app_bundle_save_embedded <- function(paths) {
 }
 
 test_that("real createShinyApp output round trips the frozen request", {
+  skip("retired with the old Viewer/Builder in REL-03")
   fixture <- builder_app_bundle_fixture()
   builder_app_bundle_save_embedded(fixture$paths)
   request <- builder_app_bundle_request(
@@ -1200,6 +1202,7 @@ test_that("real createShinyApp output round trips the frozen request", {
 })
 
 test_that("real login App verifies its exact database and external env pair", {
+  skip("retired with the old Viewer/Builder in REL-03")
   fixture <- builder_app_bundle_fixture()
   fixture$plan$app_auth <- list(
     enabled = TRUE,

@@ -1320,6 +1320,8 @@ cnxAssemble(path, fragments,
 4. 现有目标改名为 `<目标>.previous`（先删更早的），临时目录改名为目标，最后删 `.previous`。任何一步失败，临时目录被删掉，旧目标还在（或被改回来）。写满磁盘时组装失败，同样不留半成品。
 5. Windows 长路径在 `buildCerebro()` 发布前预检一次（`eng_output_precheck()`）：输出目录加名字加 `.tmp-` 和十位进程号，再加 `datasets/<文件名>.cnx/` 和数据集内部最长 64 个字符，不超过 259 个字符，否则报 `eng_path_too_long` 并给出算出的长度。
 
+`config.json` 另有两个可选键 `remote_image_hosts`、`linked_image_dirs`（决定 28），没有时不写。`createShinyApp()`（A-01，`R/eng_app.R`）是这一步的另一个入口：输入是已有的 `.cnx` 目录或 `.cnx.tar`，经同一个 `eng_package_config()`、`eng_publish()` 写出同样的布局；它写的登录库在 `auth/credentials.sqlite`，口令只从环境变量取，不写 `viewer-auth.env`。参数与处置见 `features/shell.md` 第 14.1 节。
+
 `buildCerebro()` 的 `output$kind` 默认是 `"app"`：发布到 `<输出目录>/<名字>/`（名字取 `output$name`，没有就取配方名）；`"datasets"` 仍是 `<输出目录>/<名字>.cnx/`。返回值多一项 `app`（App 目录，只要数据集时是 `NULL`）。
 
 #### 6.7.2 登录材料（E-24，`R/eng_login.R`）
@@ -1604,7 +1606,7 @@ buildCerebro(recipe, cache = NULL, workers = 1L, progress = interactive())
 |---|---|
 | 本地 `launchCerebro()` | 无登录；可带一次性网址令牌（现有 `R/viewer_access.R` 的功能保留） |
 | `createShinyApp(auth=)` | 继续用 shinymanager |
-| Shiny Server、Posit Connect、shinyapps.io | websocket 上只有 JSON；静态路径在本地（Windows R 4.6.1、Shiny 1.15.0、httpuv 1.6.17）已验证可用，包括自定义响应头、10 MB 文件、带令牌前缀的动态注册和注销；**托管环境（Shiny Server、Posit Connect、shinyapps.io）全部未测**，网页文档没有写静态路径是否可用，移交 TODO 的 A-02 用真实部署验证。不可用时的后备方案是经 R 的处理函数发文件（占主线程，估计 M 级工作量），只在验证失败时实现 |
+| Shiny Server、Posit Connect、shinyapps.io | websocket 上只有 JSON；静态路径在本地（Windows R 4.6.1、Shiny 1.15.0、httpuv 1.6.17）已验证可用，包括自定义响应头、10 MB 文件、带令牌前缀的动态注册和注销；**托管环境（Shiny Server、Posit Connect、shinyapps.io）全部未测**，网页文档没有写静态路径是否可用，移交 TODO 的 A-02 用真实部署验证。不可用时的后备方案是经 R 的处理函数发文件（占主线程，估计 M 级工作量），只在验证失败时实现。A-02（`verify-hosting.md`）：本机已验证干净会话启动、只读文件夹、平台给端口、路径前缀路由（真实 Chrome）；平台用 `shiny.port`/`shiny.host` 选项给地址时，App 自己的 `config.json` 地址不得盖过它（`vapp_listen_options()`）；三个平台的真实部署仍未测，清单在该文件 |
 
 ---
 
@@ -1739,12 +1741,12 @@ type ViewDocument = {
 |---|---|
 | 有集显或独显 | 正常 |
 | 浏览器用 CPU 模拟 WebGL2 | 同一套代码；检测到后自动限制同时画的点数并提示。检测规则：`failIfMajorPerformanceCaveat` 建不出上下文，**或**渲染器名匹配 `SwiftShader|Basic Render Driver|llvmpipe|softpipe|Software|WARP`（S-13 实测只靠前者不够：显式 SwiftShader 和 Firefox 的 WARP 上它都不失败）。点数上限初值 10 万（仅点的绘制，实测 10 万点时 WARP 约 48 帧/秒、SwiftShader 约 77 帧/秒；P-05 用真实页面重测） |
-| 建不出 WebGL2 | 用 Canvas 2D 后备（下面）画点、底图和轮廓；显微图的 CPU 合成待 VIV-13 的图像接口；统计页照常可用 |
+| 建不出 WebGL2 | 用 Canvas 2D 后备（下面）画点、底图和轮廓；显微图（`tiled`）在 CPU 上逐像素合成（VIV-13h，下面）；统计页照常可用 |
 
 **Canvas 2D 后备**（决定 8，FP-11）：建不出 WebGL2 时，`render` 改用同一个 `Renderer` 接口的 Canvas 2D 实现（`srcts/src/render/canvas2d*.ts`）。它只求功能对等，不求速度，也不另起一套渲染架构：状态、`derive`、`interact`、页面代码都不知道换了后端，只有 `render` 里多一组文件（目标合计不超过约 1,200 行，推测）。
 
-- 做：点（分类、数值、RGB 三种着色，隐藏和选区标志，绘制顺序，显示比例用同一个固定随机序号）、二维相机、三维投影（CPU 逐点投影）、`rgb` 底图（`drawImage` 加仿射）、边界与轮廓（折线）、`snapshot` 与 PNG 导出（FP-11，已做，`srcts/src/render/canvas2d*.ts`）。**未做**：`tiled` 图片的 CPU 合成（只合成视野内的瓦片，按屏幕分辨率逐通道加色，窗口和颜色或色带在 CPU 上算；交互时先画上一次合成的结果，停下后再合成），等 VIV-13 的 `Renderer` 图像接口。
-- 限制（FP-11 定）：每个面板最多画 10 万个点（`CANVAS2D_MAX_POINTS`），超过时在要画的点里按显示比例的随机序号取前 10 万个（顺序不变），并在面板右下角写 "Showing N of M cells (no WebGL2)"，这行字也在 PNG 里；相机在 200 毫秒内动过（平移、缩放、旋转）时再减到 2 万个点（`CANVAS2D_MOVING_POINTS`），停下 200 毫秒后重画一次补回；同时显示的面板数沿用无 GPU 的上限 2（PRJ-118，可在设置里解除；后备的 `device.software` 为真，页面当作没有 GPU）；一次最多合成 8 个通道（随 `tiled` 一起，未做）；不保证帧率；点的抗锯齿和叠加结果与 WebGL2 路径在像素级不要求相同（契约用容差，不逐像素比）。线和多边形（边界、轮廓）、底图没有数量上限。实测（本机 Chrome，另有别的任务同时在跑，只作量级，见 `issues-fp11.md`）：每点约 5 微秒；10 万点的首帧约 0.6 秒、重画约 0.5 秒，2 万点的一次移动重画约 0.1 秒。
+- 做：点（分类、数值、RGB 三种着色，隐藏和选区标志，绘制顺序，显示比例用同一个固定随机序号）、二维相机、三维投影（CPU 逐点投影）、`rgb` 底图（`drawImage` 加仿射）、边界与轮廓（折线）、`snapshot` 与 PNG 导出（FP-11，已做，`srcts/src/render/canvas2d*.ts`）。`tiled` 图片的 CPU 合成（VIV-13h，已做，`canvas2dtiles.ts`、`canvas2dtilecompose.ts`、`canvas2dtilestore.ts`）：按面板的设备像素逐像素往回找到每个可见通道的样本（最近邻），窗口和 256 级色带表在 CPU 上算，各通道相加；只读视野内像素落到的瓦片；选层与 WebGL2 路径相同（`derive` 的 `visibleTiles`），细层没到的地方由最粗层顶上；合成结果按面板记着，只改不透明度或重画同一视图不重合成；相机在动时先画上一次的合成（按新旧视图的差移位缩放），停下 `CANVAS2D_SETTLE_MS` 后重合成；改窗口、颜色、色带、通道开关、Z/T 只重合成，不取瓦片。样本由渲染器按引用留着（WebGL2 路径上不留），按 `TILE_BUDGET_BYTES` 最久未用淘汰，规则同纹理缓存。
+- 限制（FP-11 定）：每个面板最多画 10 万个点（`CANVAS2D_MAX_POINTS`），超过时在要画的点里按显示比例的随机序号取前 10 万个（顺序不变），并在面板右下角写 "Showing N of M cells (no WebGL2)"，这行字也在 PNG 里；相机在 200 毫秒内动过（平移、缩放、旋转）时再减到 2 万个点（`CANVAS2D_MOVING_POINTS`），停下 200 毫秒后重画一次补回；同时显示的面板数沿用无 GPU 的上限 2（PRJ-118，可在设置里解除；后备的 `device.software` 为真，页面当作没有 GPU）；一次最多合成 8 个通道（`CANVAS2D_MAX_CHANNELS`，超出的只画前 8 个，面板左下角写 "Showing 8 of N channels (no WebGL2)"）；不保证帧率；点的抗锯齿和叠加结果与 WebGL2 路径在像素级不要求相同（契约用容差，不逐像素比）。线和多边形（边界、轮廓）、底图没有数量上限。实测（本机 Chrome，另有别的任务同时在跑，只作量级，见 `issues-fp11.md`）：每点约 5 微秒；10 万点的首帧约 0.6 秒、重画约 0.5 秒，2 万点的一次移动重画约 0.1 秒。
 - 检测：`createRenderer` 里 `getContext("webgl2")` 返回 `null` 或抛错（含调用方要求 `failIfMajorPerformanceCaveat` 而被拒），同一个画布改取 2D 上下文，用 `createCanvas2dRenderer`；所有 `getContext` 调用仍只在 `render` 模块里，页面代码不变。上下文丢失后重建失败不处理：WebGL2 路径本来就不处理丢失（画布一旦取过 WebGL2 上下文就不能再取 2D，要换画布，是页面层的事），记在 `issues-fp11.md`。软件渲染的 WebGL2（SwiftShader、WARP）仍走 WebGL2 路径。`Renderer.device` 加 `backend`（`"webgl2"` 或 `"canvas2d"`），`gpu` 探针里 `backend` 为 `"canvas2d"`、`webgl2` 为假、`capped` 是上一帧留了点的面板数。
 - 不做：没有第二套"后备专用"的功能；WebGL2 路径里为性能做的缓冲复用、着色器内筛点，在后备里是简单的循环。后备若长到需要自己的渲染架构（超过上面的行数，或要改 `Renderer` 接口），按决定 8 的改判条件停下重估。
 

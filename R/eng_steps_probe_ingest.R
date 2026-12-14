@@ -42,20 +42,6 @@ eng_source_open <- function(source, check_format = TRUE) {
   eng_source(path, format = format)
 }
 
-# The examples shipped with the package, by id (the file name without
-# extension).
-eng_example_path <- function(id) {
-  dir <- system.file("extdata", "examples", package = "CerebroNexus")
-  hit <- list.files(dir, pattern = paste0("^", id, "\\."), full.names = TRUE)
-  if (!length(hit)) {
-    eng_abort(
-      sprintf("there is no example %s", id),
-      class = "eng_missing_file"
-    )
-  }
-  hit[[1L]]
-}
-
 # What the source is, without reading a matrix: the format, the sizes, the
 # assays and layers, the metadata columns and the embeddings.
 eng_run_probe <- function(ctx) {

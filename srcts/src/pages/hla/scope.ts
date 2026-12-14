@@ -21,13 +21,23 @@ export interface AlleleInfo {
 
 /** What R knows of the typing: the analysable alleles, the one that can show most contrast first (HLA-012). */
 export interface HlaTyping {
+  /** There is an allele to analyse. */
   typing: boolean;
+  /** The data set stores a typing (it may have no allele to analyse: `reason` says why). */
+  stored: boolean;
   source_type: string | null;
+  /** Every source type the stored rows have. */
+  sources: readonly string[];
+  /** The typed samples that are samples of the data set, and how many samples the data set has. */
+  covered: number;
+  n_samples: number;
+  /** Why nothing can be analysed, when a typing is stored and nothing can. */
+  reason: string | null;
   unit: string;
   alleles: readonly AlleleInfo[];
 }
 
-export const NO_TYPING: HlaTyping = { typing: false, source_type: null, unit: "sample", alleles: [] };
+export const NO_TYPING: HlaTyping = { typing: false, stored: false, source_type: null, sources: [], covered: 0, n_samples: 0, reason: null, unit: "sample", alleles: [] };
 
 const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : typeof v === "string" ? [v] : []);
 const text = (v: unknown, fallback: string): string => (typeof v === "string" ? v : fallback);
@@ -37,7 +47,7 @@ const count = (v: unknown): number => (typeof v === "number" && Number.isFinite(
 export function parseTyping(payload: unknown): HlaTyping {
   if (typeof payload !== "object" || payload === null) return NO_TYPING;
   const p = payload as Record<string, unknown>;
-  if (p.typing !== true || !Array.isArray(p.alleles)) return NO_TYPING;
+  if (!Array.isArray(p.alleles) || (p.typing !== true && p.stored !== true)) return NO_TYPING;
   const alleles: AlleleInfo[] = [];
   for (const raw of p.alleles) {
     if (typeof raw !== "object" || raw === null) continue;
@@ -54,13 +64,22 @@ export function parseTyping(payload: unknown): HlaTyping {
       non_carriers: list(a.non_carriers),
     });
   }
-  return { typing: alleles.length > 0, source_type: typeof p.source_type === "string" ? p.source_type : null, unit: text(p.unit, "sample"), alleles };
+  return {
+    typing: alleles.length > 0,
+    stored: true,
+    source_type: typeof p.source_type === "string" ? p.source_type : null,
+    sources: list(p.sources),
+    covered: count(p.covered),
+    n_samples: count(p.n_samples),
+    reason: typeof p.reason === "string" ? p.reason : null,
+    unit: text(p.unit, "sample"),
+    alleles,
+  };
 }
 
 /** The two lines of an allele in the picker (HLA-012): its name, then who carries it. */
-export function alleleLabel(a: AlleleInfo): string {
-  return `${a.allele} (${a.n_carrier} carrier / ${a.n_noncarrier} non-carrier)`;
-}
+export const alleleLabel = (a: AlleleInfo): string => a.allele;
+export const alleleHint = (a: AlleleInfo): string => `${a.n_carrier} carrier / ${a.n_noncarrier} non-carrier`;
 
 /** The alleles a scope can use: the ones of a class (HLA-013 offers HLA-DRB1 alone on the Class II side, which R already chose). */
 export const allelesOf = (t: HlaTyping, cls: "Class I" | "Class II"): AlleleInfo[] => t.alleles.filter((a) => a.class === cls);
@@ -117,12 +136,12 @@ export interface ScopeCells {
 }
 
 export const NO_LINEAGE = "No lineage available, so this scope is carriers only and is NOT class-matched.";
-export const CONTRAST_LOST = "Every donor in this scope is a carrier, so a motif that recurs across donors cannot be told apart from an ordinary public TCR. For the contrast, use All cells with HLA carrier colouring.";
-export const PAIR_MIXED = "A CDR3 seen in both compartments is Mixed: that is convergence across lineages, not evidence that either allele restricts it.";
+export const CONTRAST_LOST = "Every donor in this scope is a carrier, so recurrence across donors here cannot be told apart from an ordinary public TCR. Use the \"All cells\" scope with HLA carrier colouring for that contrast.";
+/** What every cell of a pair scope is shown under, and what a CDR3 seen on both sides is called (the old page's "Both classes"). */
+export const PAIR_BOTH = "Both classes";
+export const pairMixed = (unit: string): string => `Each ${unit} is shown under the allele its OWN lineage could present on and its donor carries. A CDR3 coloured "${PAIR_BOTH}" was seen in both compartments — which is convergence across lineages, not evidence that either allele restricts it.`;
 export const NO_PAIR = "No Class I / Class II allele pair available.";
 export const PAIR_NEEDS_LINEAGE = "The Class I x Class II scope needs a lineage column, and this data set has none.";
-
-const plural = (n: number, one: string, many: string): string => (n === 1 ? one : many);
 
 /** The words of the cells a scope counts (HLA-037). */
 export interface Units {
@@ -130,7 +149,7 @@ export interface Units {
   plural: string;
 }
 
-function inCohort(spec: ScopeSpec, input: CellInput): Uint8Array {
+export function inCohort(spec: ScopeSpec, input: CellInput): Uint8Array {
   const keep = new Uint8Array(input.n).fill(1);
   for (const [name, wanted] of Object.entries(spec.cohort)) {
     const cat = input.columns.get(name) ?? (name === "sample" ? (input.sample ?? undefined) : undefined);
@@ -215,21 +234,38 @@ export function scopeCells(spec: ScopeSpec, typing: HlaTyping, input: CellInput,
   if (spec.kind === "allele" && notes.every((n) => n.tone !== "error")) {
     const a = find(spec.allele) as AlleleInfo;
     const lineage = input.lineage === null ? "" : `, ${a.class} lineage only`;
-    notes.unshift({ tone: "info", text: `Scope: ${inScope.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} ${words} — carriers of ${a.allele}${lineage}` });
-    if (inScope === 0) notes.push({ tone: "error", text: `Nothing in scope: no ${units.singular} of a carrier of ${a.allele} has a ${a.class} lineage.` });
+    notes.unshift({ tone: "info", text: `Scope: ${inScope.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} ${words} — carriers of ${a.allele}${lineage}.` });
+    if (inScope === 0) notes.push({ tone: "error", text: `Nothing in scope: no typed carrier of ${a.allele} has a ${a.class}-lineage cell here.` });
     notes.push({ tone: "info", text: CONTRAST_LOST });
   } else if (spec.kind === "pair" && notes.every((n) => n.tone !== "error")) {
-    notes.unshift({ tone: "info", text: `Scope: ${inScope.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} ${words} — ${one.toLocaleString("en-US")} on ${spec.pairI} (CD8), ${two.toLocaleString("en-US")} on ${spec.pairII} (CD4)` });
-    if (inScope === 0) notes.push({ tone: "error", text: "Nothing in scope: no CD8 cell of a carrier of the Class I allele and no CD4 cell of a carrier of the Class II allele." });
-    notes.push({ tone: "info", text: PAIR_MIXED });
+    notes.unshift({ tone: "info", text: `Scope: ${inScope.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} ${words} — ${one.toLocaleString("en-US")} on ${spec.pairI} (CD8), ${two.toLocaleString("en-US")} on ${spec.pairII} (CD4).` });
+    if (inScope === 0) notes.push({ tone: "error", text: `Nothing in scope: no typed carrier of ${spec.pairI} has a CD8 ${units.singular}, and no carrier of ${spec.pairII} has a CD4 ${units.singular}.` });
+    notes.push({ tone: "info", text: pairMixed(units.singular) });
   }
   if (sample !== null && inScope === 0 && spec.kind === "all") notes.push({ tone: "error", text: "Nothing in scope: the cohort has no cell." });
   return { side, inScope, total, samples: seen.size, of: sample === null ? 0 : sample.levels.length, notes };
 }
 
-/** The line under the cohort controls (HLA-007). */
-export function cohortLine(samples: number, of: number, nodes: number): string {
-  return `Active cohort: ${samples}/${of} ${plural(of, "sample", "samples")}; ${nodes.toLocaleString("en-US")} unique CDR3${nodes === 1 ? "" : "s"} in the active cohort.`;
+/**
+ * The line under the cohort controls (HLA-007), in the old page's words: the samples chosen of all, and the distinct CDR3s of
+ * the cohort. `recommended` is the cohort the page opened on for a data set too large to show whole.
+ */
+export function cohortLine(chosen: number, of: number, cdr3s: number, recommended = false): string {
+  const n = cdr3s.toLocaleString("en-US");
+  if (of === 0) return `Active cohort: ${n} unique CDR3s.`;
+  return `${recommended ? "Recommended initial cohort: " : "Active cohort: "}${chosen}/${of} samples; ${n} unique CDR3s in the active cohort.`;
+}
+
+/** The distinct CDR3 texts of the nodes that have a cell in `cells` (every node when `cells` is `null`). */
+export function distinctCdr3(net: Network, cells: Uint8Array | null): number {
+  const text = net.table.get("cdr3");
+  const seen = new Set<string>();
+  for (let i = 0; i < net.n; i++) {
+    let keep = cells === null;
+    for (let k = net.start[i] as number; !keep && k < (net.start[i + 1] as number); k++) keep = cells?.[net.rows[k] as number] === 1;
+    if (keep) seen.add(text?.[i] ?? String(i));
+  }
+  return seen.size;
 }
 
 /** The MHC class of every cell from the level its lineage column gives it; `classOf` is the rule of the package. */

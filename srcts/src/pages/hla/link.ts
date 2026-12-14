@@ -11,7 +11,7 @@ import { loadNetwork } from "./data";
 import type { Chain, Network, OkChain } from "./data";
 import { loadGroup } from "../projection/data";
 import { lineageContext } from "./nettable";
-import { ALL_CELLS, lineageOf, NO_TYPING, parseTyping, restrict, scopeCells, specKey } from "./scope";
+import { ALL_CELLS, inCohort, lineageOf, NO_TYPING, parseTyping, restrict, scopeCells, specKey } from "./scope";
 import type { Cat, CellInput, HlaTyping, Restricted, ScopeCells, ScopeSpec } from "./scope";
 import { MIN_MOTIF } from "./view";
 
@@ -29,6 +29,8 @@ export interface Scoped {
   cells: ScopeCells | null;
   restricted: Restricted | null;
   input: CellInput | null;
+  /** The cells the cohort filters leave (the scope not counted); `null` when no filter is set. */
+  cohortCells: Uint8Array | null;
 }
 
 export const SAMPLE_COLUMN = "sample";
@@ -48,8 +50,21 @@ export class HlaLink {
   private readonly columns = new Map<string, Promise<Cat | null>>();
   private readonly scopes = new Map<string, Promise<Scoped>>();
   private typingLoad: Promise<HlaTyping> | null = null;
+  private seeded = false;
 
   constructor(private readonly bridge: Bridge | null = null) {}
+
+  /**
+   * A data set too large to show whole opens on the deterministic subset of samples the writer chose (HLA-007): the cohort
+   * starts as that subset. Done once, before anything is drawn; the reader's own choices are never overwritten.
+   */
+  seedCohort(hla: Manifest["hla"] | undefined): void {
+    if (this.seeded || hla === null || hla === undefined) return;
+    this.seeded = true;
+    const all = hla.filters.sample ?? [];
+    if (hla.initial_samples.length === 0 || hla.initial_samples.length >= all.length) return;
+    this.scope.value = { ...this.scope.peek(), cohort: { ...this.scope.peek().cohort, sample: [...hla.initial_samples] } };
+  }
 
   /** Another chain is another network: the settings and the selection start again (HLA-002). The scope stays: it is the data set's. */
   setChain(chain: Chain): void {
@@ -126,12 +141,13 @@ export class HlaLink {
 
   private async makeScoped(ds: Dataset, manifest: Manifest, net: Network, spec: ScopeSpec): Promise<Scoped> {
     const narrowed = spec.kind !== "all" || Object.values(spec.cohort).some((v) => v.length > 0);
-    if (!narrowed) return { net, cells: null, restricted: null, input: null };
+    if (!narrowed) return { net, cells: null, restricted: null, input: null, cohortCells: null };
     const typing = spec.kind === "all" ? NO_TYPING : await this.loadTyping(ds, manifest);
     const input = await this.cellInput(ds, manifest, Object.keys(spec.cohort));
     const units = manifest.hla?.observation_unit === "analysis_unit" ? { singular: "analysis unit", plural: "analysis units" } : { singular: "cell", plural: "cells" };
     const cells = scopeCells(spec, typing, input, units);
     const restricted = restrict(net, cells.side);
-    return { net: restricted.net, cells, restricted, input };
+    const filtered = Object.values(spec.cohort).some((v) => v.length > 0);
+    return { net: restricted.net, cells, restricted, input, cohortCells: filtered ? inCohort(spec, input) : null };
   }
 }

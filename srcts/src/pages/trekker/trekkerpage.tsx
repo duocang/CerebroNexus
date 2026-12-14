@@ -10,6 +10,8 @@ import { ScatterStage, AppearanceSection, FilterSection, useScatter } from "../s
 import { AdjustPicture } from "../spatial/alignment";
 import { GENE, META, RAMP } from "./colouring";
 import { SUBTITLE, TREKKER_INFO } from "./guide";
+import "./trekker.css";
+import { PanelBadges } from "./badges";
 import { NICHE } from "./neighbours";
 import { Insights } from "./insightsview";
 import { TrekkerSession, TRANSITION_SLIDER, VIEWS } from "./session";
@@ -117,10 +119,12 @@ export function TrekkerPage(props: PageProps): VNode {
           )}
         </Drawer>
       )}
-      <ScatterStage session={ready ? session : null} canvas={canvas} frame={frame} failure={failure} bridge={bridge} overlay={ready ? <ColourBar session={session} /> : undefined} />
+      <ScatterStage session={ready ? session : null} canvas={canvas} frame={frame} failure={failure} bridge={bridge} overlay={ready ? <><ColourBar session={session} /><PanelBadges session={session} /></> : undefined} />
       {ready && session.evidenceOn.value && (
-        <p class="cnx-note" data-note="evidence">
-          Dark dots mark the {session.hasEvidence() ? "nuclei that have positioning evidence" : "nuclei"}.
+        <p class="cnx-note cnx-evidence-key" data-note="evidence">
+          <span class="cnx-evidence-dot" aria-hidden="true" />
+          Positioning evidence
+          <span class="cnx-hint"> · dark dots mark the {session.hasEvidence() ? "nuclei that have it" : "nuclei"}.</span>
         </p>
       )}
       {ready && <Insights session={session} />}
