@@ -263,8 +263,14 @@ bapp_page <- function(name, version) {
   )
 }
 
-# Without the key of this run the page is not served.
-bapp_ui <- function(access_key, name = "CerebroNexus Builder") {
+# Without the key of this run the page is not served. `busy` is for a public
+# demonstration: `function()` that is TRUE while every seat is taken, and then
+# the page is a note that says so.
+bapp_ui <- function(
+  access_key,
+  name = "CerebroNexus Builder",
+  busy = function() FALSE
+) {
   version <- tryCatch(
     as.character(utils::packageVersion("CerebroNexus")),
     error = function(e) NA_character_
@@ -273,6 +279,9 @@ bapp_ui <- function(access_key, name = "CerebroNexus Builder") {
   function(req) {
     if (!bapp_access_allowed(req$QUERY_STRING, access_key)) {
       return(bapp_access_denied_response())
+    }
+    if (isTRUE(busy())) {
+      return(bapp_demo_busy_response())
     }
     page
   }
@@ -359,15 +368,22 @@ bapp_address <- function(url, access_key) {
 #' @param port A free one by default.
 #' @param launch.browser Open the page, with the key, in the browser. The
 #'   address is printed either way.
+#' @param examples_only Run as a public demonstration (`bapp_demo.R`): the
+#'   bundled examples only, a folder of their own for each visitor, and limits
+#'   on how many visitors there are at a time and how long one may be idle.
+#'   `recipe` is not used then. Public demonstrations are meant to be reached
+#'   from other machines, so there is no warning for `host`; put it behind a
+#'   proxy that limits the size of a request.
 #' @noRd
 bapp_launch <- function(
   recipe = NULL,
   host = "127.0.0.1",
   port = NULL,
   launch.browser = interactive(),
-  scratch_root = bapp_scratch_root()
+  scratch_root = bapp_scratch_root(),
+  examples_only = FALSE
 ) {
-  if (!bapp_host_is_loopback(host)) {
+  if (!isTRUE(examples_only) && !bapp_host_is_loopback(host)) {
     warning(
       "The Builder is listening on '",
       host,
@@ -381,10 +397,25 @@ bapp_launch <- function(
   }
   port <- port %||% httpuv::randomPort()
   access_key <- bapp_access_key()
+  # the limits are read once, and a wrong value stops the start (D11)
+  limits <- if (isTRUE(examples_only)) bapp_demo_limits()
   scratch <- bapp_scratch_create(scratch_root)
   on.exit(bapp_scratch_remove(scratch), add = TRUE)
-  ws <- bapp_workspace(recipe, scratch)
-  app <- bapp_app_object(access_key, scratch, host, port, ws)
+  app <- if (isTRUE(examples_only)) {
+    # nothing is uploaded to a demonstration; Shiny refuses a file of more than
+    # a byte in its own inputs as well
+    old <- options(shiny.maxRequestSize = 1)
+    on.exit(options(old), add = TRUE)
+    bapp_demo_app_object(access_key, scratch, host, port, limits)
+  } else {
+    bapp_app_object(
+      access_key,
+      scratch,
+      host,
+      port,
+      bapp_workspace(recipe, scratch)
+    )
+  }
   shiny::runApp(
     app,
     host = host,
