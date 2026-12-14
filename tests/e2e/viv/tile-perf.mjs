@@ -48,7 +48,8 @@ try {
   // ---- 1. the tour: pan and zoom over a large picture ------------------------------------------------------------
   const big = lib.servedBig(16384, 12288, 4, 7);
   results.tour = [];
-  for (const dpr of DPRS) {
+  // the Canvas 2D fallback has no frame-rate budget (spec 10.5): it is compared by pixels, not timed on a tour
+  for (const dpr of BACKEND === "flat" ? [] : DPRS) {
     for (const [name, latency] of [["no latency", 0], ["20 ms latency", 20]]) {
       for (const batch of [true, false]) {
         service.config.delayMs = latency;
@@ -116,7 +117,8 @@ try {
   // ---- 4. what a draw costs by area and channels (gap 13: software rendering) ---------------------------------------
   results.draw = [];
   const eight = lib.servedBig(8192, 6144, 8, 6, "eight");
-  for (const [w, h] of QUICK ? [[256, 192], [1280, 720]] : [[256, 192], [640, 480], [1280, 720], [1920, 1080]]) {
+  // (the Canvas 2D renderer composes when the camera has been still: what a draw costs there is the edit and first-view lines)
+  for (const [w, h] of BACKEND === "flat" ? [] : QUICK ? [[256, 192], [1280, 720]] : [[256, 192], [640, 480], [1280, 720], [1920, 1080]]) {
     for (const dpr of DPRS) {
       const c = await open(eight, { dpr, canvas: { width: w, height: h }, size: { width: w + 20, height: h + 20 }, panels: [{ id: "p", rect: { x: 0, y: 0, width: w, height: h }, view: { scale: 1, center: [4096.3, 3072.2] } }] });
       await c.settle();

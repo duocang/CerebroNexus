@@ -124,11 +124,18 @@ describe("a whole page: three panels of one canvas, read three ways", () => {
   };
   const canvas = { width: 8 + 2 * 264 + 160 + 8, height: 6 + 192 + 6 };
 
-  for (const dpr of [1, 2]) {
-    test(`device pixel ratio ${dpr}: the renderer's read-back, the canvas copied as a page does, and a screenshot agree with the reference`, async () => {
-      const served = lib.served("u16x4");
+  const cases = [
+    ["u16 with 4 channels", "u16x4", {}],
+    ["colour picture (16-bit, 4 samples)", "rgb-u16-4", {}],
+    ["colour picture (8-bit strips)", "rgb-strips", {}],
+    ["Z and T plane (1, 1) with the split line", "u16x4", { plane: { z: 1, t: 1 }, channels: [{ index: 0, side: "left" }, { index: 1, side: "right" }], split: { x: 300 } }],
+  ];
+  for (const [what, name, edit] of cases) {
+    for (const dpr of [1, 2]) {
+    test(`${what}, device pixel ratio ${dpr}: the renderer's read-back, the canvas copied as a page does, and a screenshot agree with the reference`, async () => {
+      const served = lib.served(name);
       const p = panels(served);
-      const c = await open(served, { dpr, panels: p, canvas, size: { width: canvas.width + 20, height: canvas.height + 20 } });
+      const c = await open(served, { dpr, panels: p, canvas, edit, size: { width: canvas.width + 20, height: canvas.height + 20 } });
       await c.show(Object.fromEntries(p.map((x) => [x.id, x.view])));
       const whole = bytesOf(await c.page.evaluate((r) => window.viv.snapshot(r), { x: 0, y: 0, ...canvas }));
       const dom = bytesOf(await c.page.evaluate(() => window.viv.domPixels()));
@@ -181,10 +188,10 @@ describe("a whole page: three panels of one canvas, read three ways", () => {
           }
         }
       }
-      console.log(`whole page dpr ${dpr} (${c.info.backend}): ${JSON.stringify(out)}`);
-      // the small panel shows the whole picture at the coarsest level it needs: nothing was asked for only for it that the main panel's tiles do not give
+      console.log(`whole page ${what} dpr ${dpr} (${c.info.backend}): ${JSON.stringify(out)}`);
       await c.close();
     });
+    }
   }
 });
 

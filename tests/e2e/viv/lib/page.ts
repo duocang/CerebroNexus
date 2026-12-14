@@ -3,7 +3,7 @@
 // that answers by docs/rebuild/tile-service.md (`harness.mjs`), or the R one behind a proxy. The page is driven from
 // outside through `window.viv`; every method returns plain data.
 import { Dataset } from "@cnx/dataset";
-import { createRenderer, gpuReport } from "@cnx/render";
+import { CANVAS2D_SETTLE_MS, createRenderer, gpuReport } from "@cnx/render";
 import type { PanelSpec, Renderer, TileLayer } from "@cnx/render";
 import { fitScale } from "@cnx/state";
 import type { Camera2D } from "@cnx/state";
@@ -191,7 +191,14 @@ function domPixels(): { width: number; height: number; b64: string } {
 
 async function settle(limitMs = 20000): Promise<{ complete: boolean; waiting: number; timedOut: boolean }> {
   const s = live();
-  return settleTiles({ idle: () => s.source.idle(), waiting: () => s.renderer.tileStats().waiting, flush: () => void s.renderer.flush(), limitMs });
+  const done = await settleTiles({ idle: () => s.source.idle(), waiting: () => s.renderer.tileStats().waiting, flush: () => void s.renderer.flush(), limitMs });
+  // the Canvas 2D renderer draws the old composition while the camera moves and composes the new view when it has been
+  // still for a moment (a timer of its own): wait for that, as a page that shows the panel does
+  if (s.renderer.device.backend === "canvas2d") {
+    await new Promise((resolve) => setTimeout(resolve, CANVAS2D_SETTLE_MS + 80));
+    s.renderer.flush();
+  }
+  return done;
 }
 
 /**
