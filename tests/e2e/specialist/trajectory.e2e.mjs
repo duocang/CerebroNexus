@@ -147,6 +147,15 @@ describe("TRJ-C-03 colouring", () => {
     const split = await snapshot(page);
     assert.ok(split.panels.length > 1);
     assert.equal(await page.locator(".cnx-scatter-pane .cnx-pane-head").count(), split.panels.length);
+    await page.screenshot({ path: path.join(SHOTS, "split.png") });
+    const sync = page.locator("[data-switch='Sync zoom'] input");
+    assert.equal(await sync.isChecked(), true);
+    await sync.uncheck();
+    await choose(page, "Columns", "1");
+    await settled(page);
+    const controls = (await snapshot(page)).controls;
+    assert.equal(controls.syncZoom, false);
+    assert.equal(controls.columns, 1);
     await choose(page, "Split by", "None");
     await settled(page, 400);
     s = await snapshot(page);
@@ -173,7 +182,7 @@ describe("TRJ-C-04 a selection and its table", () => {
     const t = traj("a", "000");
     const inTrajectory = new Set(t.rows);
     assert.ok(s.selection.rows.every((r) => inTrajectory.has(r)), "every selected row is a cell of the trajectory");
-    await page.locator(".cnx-selection-bar button", { hasText: "Table" }).click();
+    await page.getByRole("button", { name: "Show table", exact: true }).click();
     await page.waitForFunction(() => window.__cnxProbe.table().open && !window.__cnxProbe.table().loading);
     const tab = await page.evaluate(() => window.__cnxProbe.table());
     assert.equal(tab.nRows, n);
@@ -252,6 +261,8 @@ describe("TRJ-C-05 the boxes under the picture", () => {
     // the size and opacity of the points follow the page's settings
     const before = (await d()).pointSize;
     await page.locator(".cnx-settings-button").click();
+    await page.locator(".cnx-drawer").first().waitFor();
+    await page.screenshot({ path: path.join(SHOTS, "settings.png") });
     await page.locator(".cnx-slider", { has: page.locator("label", { hasText: "Point size" }) }).locator("input").fill(String(before * 2));
     await page.keyboard.press("Escape");
     await page.waitForFunction((v) => window.__cnxProbe.stats().distribution.pointSize === v, before * 2);
@@ -276,8 +287,13 @@ describe("TRJ-C-05 the boxes under the picture", () => {
     await page.waitForFunction(() => window.__cnxProbe.stats().states.chart?.kind === "sankey");
     await page.locator(".cnx-switch[data-switch='Show table'] input").check();
     assert.equal(await page.locator("[aria-label='States by group table'] tbody tr").count(), 3);
+    const states = page.locator("[aria-label='States by group table']");
+    assert.ok((await states.locator("th").allTextContents()).includes("# of cells"));
+    await states.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(SHOTS, "states.png") });
     assert.deepEqual(s.stats.metrics.tabs.map((t) => t.metric), ["nUMI", "nGene", "mito"]);
     await page.locator("[data-metric=nGene]").click();
+    await page.screenshot({ path: path.join(SHOTS, "metrics.png") });
     await page.waitForFunction(() => window.__cnxProbe.stats().metrics.tab === "nGene" && window.__cnxProbe.stats().metrics.groups !== null);
     s = await snapshot(page);
     assert.equal(s.stats.metrics.groups.reduce((a, g) => a + g.n, 0), 100);
@@ -359,6 +375,7 @@ describe("S-09 the fixture against the reference", () => {
       const page = await openOn(browser, own, "page=trajectory&dataset=f");
       await settled(page, 500);
       let s = await snapshot(page);
+      await page.screenshot({ path: path.join(SHOTS, "fixture.png") });
       assert.equal(s.panels[0].nPoints, 120);
       assert.equal(s.panels[0].lines.segments, 3);
       await choose(page, "Trajectory", "cell_type (velocity_pseudotime)");
@@ -377,3 +394,46 @@ describe("S-09 the fixture against the reference", () => {
     }
   });
 });
+
+if (process.env.CNX_TRAJECTORY_INPUT) {
+  test("TJ-01 to TJ-12 the exported trajectory, its selection and the three sections", async () => {
+    const own = await startMany(() => [{ id: "external", name: "Trajectory sample", dir: process.env.CNX_TRAJECTORY_INPUT }], "trajectory");
+    try {
+      const page = await openOn(browser, own, "page=trajectory&dataset=external", { width: 1440, height: 900 });
+      const shot = (name) => page.screenshot({ path: path.join(SHOTS, "external-" + name + ".png") });
+      await page.waitForFunction(() => window.__cnxProbe.panels()[0]?.nPoints > 0, null, { timeout: 120000 });
+      await settled(page, 600);
+      const n = (await snapshot(page)).panels[0].nPoints;
+      if (process.env.CNX_TRAJECTORY_COUNT) assert.equal(n, Number(process.env.CNX_TRAJECTORY_COUNT));
+      await shot("initial");
+      await page.locator(".cnx-settings-button").click();
+      await page.locator(".cnx-drawer").first().waitFor();
+      await shot("settings");
+      await page.keyboard.press("Escape");
+      await useTool(page, "Box");
+      const b = await canvasBox(page);
+      await page.mouse.move(b.x + b.w * 0.1, b.y + b.h * 0.2);
+      await page.mouse.down();
+      await page.mouse.move(b.x + b.w * 0.9, b.y + b.h * 0.8, { steps: 6 });
+      await page.mouse.up();
+      await settled(page, 500);
+      const selected = (await snapshot(page)).selection.n;
+      assert.ok(selected > 0 && selected <= n);
+      await shot("selection");
+      await page.getByRole("button", { name: "Show table", exact: true }).click();
+      await page.waitForFunction(() => window.__cnxProbe.table().open && !window.__cnxProbe.table().loading, null, { timeout: 120000 });
+      await page.locator(".cnx-seltable-grid").scrollIntoViewIfNeeded();
+      await shot("table");
+      await scrollToBoxes(page);
+      for (const name of ["distribution", "states", "metrics"]) {
+        await page.locator(".cnx-" + name).scrollIntoViewIfNeeded();
+        await settled(page, 500);
+        await shot(name);
+      }
+      clean(page);
+      await page.close();
+    } finally {
+      await own.stop();
+    }
+  });
+}
