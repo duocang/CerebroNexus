@@ -20,6 +20,9 @@ app_result <- function(envir = parent.frame()) {
   file.path(withr::local_tempdir(.local_envir = envir), "my app")
 }
 
+# the start file of a generated app
+app_start_file <- function(dir) file.path(dir, "app.R")
+
 test_that("one data set becomes an app that has the files of the package step and no Viewer code", {
   result <- app_result()
   app <- createShinyApp(app_sample(), result_dir = result)
@@ -59,7 +62,7 @@ test_that("one data set becomes an app that has the files of the package step an
     config$datasets[[1L]]$fingerprint
   )
   # the start file checks the installed version, then starts the package
-  text <- readLines(file.path(app, "app.R"))
+  text <- readLines(app_start_file(app))
   expect_true(any(grepl("vapp_app(\"config.json\")", text, fixed = TRUE)))
   expect_true(any(grepl(eng_package_version(), text, fixed = TRUE)))
 })
@@ -198,8 +201,8 @@ test_that("the app has the layout the Builder gives its apps", {
     ]]$fingerprint
   )
   expect_identical(
-    readLines(file.path(made, "app.R")),
-    readLines(file.path(built$app, "app.R"))
+    readLines(app_start_file(made)),
+    readLines(app_start_file(built$app))
   )
 })
 
