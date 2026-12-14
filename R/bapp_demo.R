@@ -40,6 +40,7 @@ BAPP_DEMO_ACTIONS <- c(
 )
 BAPP_DEMO_REFUSED <- c(
   "add_sources",
+  "attach_paths",
   "pick",
   "reveal",
   "save_project",
