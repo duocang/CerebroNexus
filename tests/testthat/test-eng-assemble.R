@@ -242,6 +242,55 @@ test_that("content that is left out is not in the data set", {
   expect_true(validateCerebro(without$path, "full")$ok)
 })
 
+test_that("the default trajectory is the first one in the data set", {
+  asm_skip()
+  file <- asm_source("small_trajectory.h5ad")
+  all <- asm_build(asm_recipe(file))$manifest
+  keys <- vapply(
+    all$trajectories,
+    function(e) paste(e$method, e$name, sep = "/"),
+    ""
+  )
+  expect_gt(length(keys), 1L)
+  last <- keys[[length(keys)]]
+  made <- asm_build(asm_recipe(file, trajectories.default = last))$manifest
+  made_keys <- vapply(
+    made$trajectories,
+    function(e) paste(e$method, e$name, sep = "/"),
+    ""
+  )
+  expect_identical(made_keys[[1L]], last)
+  expect_setequal(made_keys, keys)
+  # the others stay in the order they had
+  expect_identical(made_keys[-1L], setdiff(keys, last))
+  # no default: the order of the source
+  expect_identical(
+    vapply(
+      asm_build(asm_recipe(file))$manifest$trajectories,
+      function(e) paste(e$method, e$name, sep = "/"),
+      ""
+    ),
+    keys
+  )
+  # a default that is left out is refused with the reason
+  expect_error(
+    asm_build(asm_recipe(
+      file,
+      trajectories.default = last,
+      trajectories.exclude = list(last)
+    )),
+    "default trajectory",
+    class = "eng_bad_recipe"
+  )
+  # all trajectories left out: there is nothing to open on, and no refusal
+  none <- asm_build(asm_recipe(
+    file,
+    trajectories.default = last,
+    content.exclude = list("trajectory")
+  ))$manifest
+  expect_identical(length(none$trajectories), 0L)
+})
+
 test_that("the same recipe twice reuses the data set; the bytes do not change", {
   asm_skip()
   file <- asm_source()
