@@ -1184,7 +1184,7 @@
   - 验收：七种样本类型各上传一块已知值（含负的 i16、f32）并读回（测试里把纹理挂到帧缓冲后 `readPixels`；f32 要 `EXT_color_buffer_float`，没有就跳过该项并写明）逐值相同；`rgb` 的 RGB8 和 RGBA8 读回相同；预算设成 3 块：上传 10 块后 `tileBytes` 不超过预算加一块，当前帧选中的块都在，淘汰后再 `putTile` 同一块能读回；同一块在两个面板里共用，`tileUploads` 只增 1；第 5 张图（超过 `TILE_IMAGE_LIMIT`）被拒绝并报明确的错误，不动已有的图；`dropTiles` 后纹理数归零（`gl.isTexture`）；`dispose` 后无泄漏；一块 1,024×1,024 u16 的上传用时记录（推测不到 2 毫秒，实测后定）
   - 备注（实现，分支 `rebuild/viv-13c-tilecache`）：`render/tilecache.ts`（`TileCache`）、`render/tilelayer.ts`（`checkTileLayer`，13h 可直接用）、`gpureport.ts` 与 `UploadStats` 加四个 `tile*` 计数；`renderer.ts` 净增约 22 行（13a/13c/13d/13i 合计限 150）。预算数字按 Q-016 第 5 条（最粗层合计不超过预算一半时常驻，一级的图不适用）；最粗层判断要图在某个面板里已声明（`layerOf`），没有声明的图按普通瓦片淘汰。"当前帧选中的不淘汰"做成面板点名 `pin(面板, 图, 键…)`，13d 在每次画之前调；`gpu()` 的四个 `tile*` 字段只在收到过瓦片后才出现（`render-canvas2d.test.ts` 的 `toEqual` 不动）。`putTile` 会让显示该图的面板重画，但 13c 里还不画瓦片（13d）。`get(图, 键)` 返回 `TileTexture`（带 `sampler`）、`null`（没有这块）或 `undefined`（没放过），13d 用它取纹理。未测：真 GPU 上的上传用时（软件 WebGL2 下 1,024×1,024 u16 一块 put 加 `finish` 中位 1.70 毫秒、最大 4.10 毫秒，负载下，不是 GPU 数字）；`UNPACK_ALIGNMENT` 与 f32 的读回用软件渲染器验证，没在 GPU 上比；丢失上下文只测了 `loseContext()` 后的报错。
 
-- [ ] **VIV-13d WebGL2 多通道加色绘制**（L）
+- [x] **VIV-13d WebGL2 多通道加色绘制**（L） `442cfd0a0` — 34 项读像素测试（真 Chrome 软件 WebGL2 对 `renderReference`）：16 个视图（DPR1/2×1:1/2:1×旋转0/30×有无剪切），不旋转无剪切每通道差≤1，其余差>2 的像素≤0.5%；七种样本类型、九种色带（差≤1）、缺块回退、`null` 不补、淘汰重画、超 256 块报错；flush CPU 0.80 ms 中位（软件 WebGL2，非 GPU）；细层盖粗层用深度；Q-016 第 1 条按建议；**未测（13j）：真 GPU 用时与 f32/整数纹理读回、非整数 DPR、离屏路径、大数据整页读像素**；`spatialparity` 一项满载下偶发失败，单独重跑过
   - 依据：VIV-101、103、104、108、109、304、305、307、002；P-C15；规格 8.4
   - 规格：第 8.4 节
   - 依赖：VIV-13a、VIV-13b、VIV-13c
