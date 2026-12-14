@@ -23,7 +23,7 @@
     "e2e:specialist": "node scripts/limit.mjs 1800 node --test --test-timeout=300000 ../tests/e2e/specialist/trajectory.e2e.mjs ../tests/e2e/specialist/clonal.e2e.mjs ../tests/e2e/specialist/hla.e2e.mjs ../tests/e2e/specialist/trekker.e2e.mjs",
     "e2e:linked": "node scripts/limit.mjs 1800 node --test --test-timeout=240000 ../tests/e2e/linked/linked.e2e.mjs ../tests/e2e/linked/parity.e2e.mjs",
     "e2e:linked:reference": "node scripts/limit.mjs 7200 node --test --test-timeout=1200000 ../tests/e2e/linked/reference.e2e.mjs",
-    "e2e:spatial": "node scripts/limit.mjs 1800 node --test --test-timeout=240000 ../tests/e2e/spatial/spatial.e2e.mjs",
+    "e2e:spatial": "node scripts/limit.mjs 1800 node --test --test-timeout=240000 ../tests/e2e/spatial/spatial.e2e.mjs ../tests/e2e/spatial/presets.e2e.mjs",
     "e2e:spatial:reference": "node scripts/limit.mjs 7200 node --test --test-timeout=1200000 ../tests/e2e/spatial/reference.e2e.mjs",
     "e2e:reference": "node scripts/limit.mjs 5400 node --test --test-timeout=900000 ../tests/e2e/projection/reference.e2e.mjs",
     "e2e:fp13": "node scripts/limit.mjs 1800 node --test --test-timeout=240000 ../tests/e2e/projection/trajectory.e2e.mjs ../tests/e2e/expression/share.e2e.mjs",

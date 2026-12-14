@@ -79,6 +79,16 @@ export function spatialReport(me: SpatialSession): PageReport {
       moran: me.moran.text.value,
       pointSize: s().appearance.pointSize,
       opacity: s().appearance.opacity,
+      opacityShown: me.looks.shown(),
+      looks: Object.fromEntries(
+        me.defs.flatMap((d) => {
+          const sec = me.loaded.get(d.view.key);
+          const cam = s().panels[me.index(d.key)]?.camera;
+          return sec === undefined || cam === undefined || cam.kind !== "2d" || (d.channel !== null && d.channel !== 0)
+            ? []
+            : [[d.view.key, { turn: cam.rotation_degrees, flipX: cam.flip_x, flipY: cam.flip_y, pixels: me.looks.pixels(d.view, sec) * s().appearance.pointSize, opacity: me.looks.opacity(d.view, sec) }]];
+        }),
+      ),
       pct: s().appearance.pct,
       images: Object.fromEntries(
         me.defs

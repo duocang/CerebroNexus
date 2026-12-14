@@ -31,7 +31,7 @@ import { spatialReport } from "./report";
 import { gatherCodes, gatherFlags, isRgbImage, loadSection, panelId, pointOf, sectionsOf } from "./data";
 import type { SectionData } from "./data";
 import { SpatialDecor } from "./decor";
-import { activeHidden, homeCamera, legendOf, pictureSpan, pointDiameter } from "./looks";
+import { activeHidden, legendOf, pictureSpan, pointDiameter, SectionLooks } from "./looks";
 import { Memo } from "./memo";
 import { SectionGenes } from "./genes";
 import type { Mode } from "./genes";
@@ -90,6 +90,8 @@ export class SpatialSession {
   readonly scope: SectionScope;
   /** The group outlines and names, the ring round the points. */
   readonly decor = new SpatialDecor();
+  /** What the author preset for a section and for a ROI of it (SPT-019). */
+  readonly looks = new SectionLooks(this);
   private readonly memo = new Memo();
   readonly pointer: SpatialPointer;
   readonly moran: MoranShown;
@@ -345,7 +347,7 @@ export class SpatialSession {
       const kept = old.find((p) => p.space.kind === "section" && p.space.id === d.key);
       if (kept !== undefined) return setColored(kept, this.colorFor(d));
       const sec = this.loaded.get(d.view.key);
-      return newPanel({ kind: "section", id: d.key }, this.colorFor(d), sec === undefined ? undefined : homeCamera(sec));
+      return newPanel({ kind: "section", id: d.key }, this.colorFor(d), sec === undefined ? undefined : this.looks.home(sec));
     });
     this.state.value = { ...this.state.value, panels };
     this.notice.value = capPanels(defs.length, this.hasGpu(), this.showAll.value).notice;
@@ -480,7 +482,7 @@ export class SpatialSession {
   private startView(vk: string, sec: SectionData): void {
     let s = this.state.value;
     this.defs.forEach((d, i) => {
-      if (d.view.key === vk) s = setCamera(s, i, homeCamera(sec));
+      if (d.view.key === vk) s = setCamera(s, i, this.looks.home(sec));
     });
     this.state.value = s;
   }
@@ -626,7 +628,7 @@ export class SpatialSession {
   panPixels = (key: string, dx: number, dy: number): void => this.pointer.panPixels(key, dx, dy);
   zoom = (key: string, factor: number, px?: number, py?: number): void => this.pointer.zoom(key, factor, px, py);
   focusSelection = (key: string): void => this.pointer.focusSelection(key);
-  resetView = (key: string): void => this.pointer.resetView(key, (sec) => homeCamera(sec));
+  resetView = (key: string): void => this.pointer.resetView(key, (sec) => this.looks.home(sec));
 
   select(result: Selection): void {
     this.state.value = setSelection(this.state.value, { n: result.n, words: result.words });
@@ -724,8 +726,8 @@ export class SpatialSession {
         (group === undefined ? ({ kind: "none", color: this.tokens.pointNone } as const) : ({ kind: "cat", codes: this.codesOf(sec, group), colors: group.colors, hidden: s.hidden[group.name] ?? [] } as const));
       const rect = { x: b.rect.x, y: b.rect.y - this.scrollTop, width: b.rect.width, height: b.rect.height };
       const scale = this.pointer.scaleOf(key, sec);
-      const px = pointDiameter(sec, scale, this.base.pointSize, s.appearance.pointSize, this.decor.autoSize.value);
-      const spec: PanelSpec = { space, rect, camera: panel.camera, coloring, size: px, opacity: s.appearance.opacity, share: s.appearance.pct / 100 };
+      const px = pointDiameter(sec, scale, this.looks.pixels(def.view, sec), s.appearance.pointSize, this.decor.autoSize.value);
+      const spec: PanelSpec = { space, rect, camera: panel.camera, coloring, size: px, opacity: this.looks.opacity(def.view, sec), share: s.appearance.pct / 100 };
       const layer = this.images.layer(sec, pictureSpan(sec, scale));
       if (layer !== undefined) spec.image = layer;
       const lines = this.overlays.layer(sec, shown, this.tokens);

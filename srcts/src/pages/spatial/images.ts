@@ -18,6 +18,9 @@ const slot = (sec: Pictured): string => sec.pictureKey ?? sec.id;
 /** What a picture's pixels are kept under: they are the section's, whichever view shows them. */
 const pixels = (sec: Pictured): string => sec.base ?? sec.id;
 
+/** A picture's alignment before the user touches it: none, but for the opacity the author gave it. */
+const start = (img: SectionImage): ImageAlign => (img.opacity === undefined ? NO_ALIGN : { ...NO_ALIGN, opacity: img.opacity });
+
 /** The picture a section shows: an id of its images, or `null` for none. Unset means the first it has. */
 export class SectionImages {
   /** The choice of the user, by section id; a section without an entry shows its first picture. */
@@ -51,7 +54,7 @@ export class SectionImages {
   }
 
   alignOf(sec: Pictured, img: SectionImage): ImageAlign {
-    return this.align.value[`${slot(sec)}/${img.id}`] ?? NO_ALIGN;
+    return this.align.value[`${slot(sec)}/${img.id}`] ?? start(img);
   }
 
   choose(section: string, image: string | null): void {
@@ -63,7 +66,7 @@ export class SectionImages {
     const img = this.current(sec);
     if (img === null) return;
     const key = `${slot(sec)}/${img.id}`;
-    this.align.value = { ...this.align.value, [key]: { ...(this.align.value[key] ?? NO_ALIGN), ...patch } };
+    this.align.value = { ...this.align.value, [key]: { ...(this.align.value[key] ?? start(img)), ...patch } };
     this.changed();
   }
 
