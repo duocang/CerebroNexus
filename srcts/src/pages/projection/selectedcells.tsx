@@ -321,7 +321,7 @@ function Grid({ session, bridge }: { session: Pick<TableSession, "table">; bridg
  * button until it is opened (the old Viewer builds the table when it is opened, not at every selection); without it
  * the box is there only while the table is open.
  */
-export function SelectedCellsTable({ session, bridge, always = true }: { session: TableSession; bridge: Bridge | null; always?: boolean }): VNode | null {
+export function SelectedCellsTable({ session, bridge, always = true, title = TABLE_TITLE }: { session: TableSession; bridge: Bridge | null; always?: boolean; title?: string }): VNode | null {
   const t = session.table;
   const open = t.open.value;
   // a table that is open and a selection that changes: nothing to read again, the rows come from the selection
@@ -334,7 +334,7 @@ export function SelectedCellsTable({ session, bridge, always = true }: { session
   if (sel === null || (!open && !always)) return null;
   const n = t.rows().length;
   return (
-    <Box title={TABLE_TITLE} infoTitle={TABLE_INFO_TITLE} info={<TableInfo />}>
+    <Box title={title} infoTitle={TABLE_INFO_TITLE} info={<TableInfo />}>
       <div class="cnx-seltable" aria-label="Selected cells">
         <div class="cnx-seltable-switches">
           <Switch label="Automatically format numbers:" checked={t.look.format.value} onChange={(v) => (t.look.format.value = v)} />
