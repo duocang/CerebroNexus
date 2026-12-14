@@ -13,15 +13,70 @@ BAPP_PICK_PROMPTS <- c(
   dataset_files = "Choose data set files",
   dataset_folder = "Choose a SpatialData folder (.zarr)",
   output_folder = "Choose where to save the build",
+  attach_tables = "Choose table files",
+  attach_markers = "Choose marker gene tables",
+  attach_immune = "Choose an immune repertoire file",
+  attach_hla = "Choose an HLA typing file",
   project_save = "Choose a folder for the Project",
   project_open = "Choose the folder of the Project",
   relink_file = "Choose the data set file",
-  relink_folder = "Choose the SpatialData folder (.zarr)"
+  relink_folder = "Choose the SpatialData folder (.zarr)",
+  image_file = "Choose a picture (PNG, JPEG or TIFF)"
+)
+
+# The dialogs that choose files, and what each offers: the name of the kind
+# of file and its extensions.
+BAPP_PICK_FILES <- list(
+  dataset_files = list(
+    label = "Data sets",
+    extensions = c("rds", "qs2", "h5ad", "h5mu", "zip")
+  ),
+  attach_tables = list(
+    label = "Tables",
+    extensions = BAPP_ATTACH_KINDS$tables$extensions
+  ),
+  attach_markers = list(
+    label = "Marker gene tables",
+    extensions = BAPP_ATTACH_KINDS$markers$extensions
+  ),
+  attach_immune = list(
+    label = "Immune repertoires",
+    extensions = BAPP_ATTACH_KINDS$immune$extensions
+  ),
+  attach_hla = list(
+    label = "HLA typing",
+    extensions = BAPP_ATTACH_KINDS$hla$extensions
+  ),
+  relink_file = list(
+    label = "Data sets",
+    extensions = c("rds", "qs2", "h5ad", "h5mu", "zip")
+  ),
+  image_file = list(
+    label = "Pictures",
+    extensions = c("png", "jpg", "jpeg", "tif", "tiff")
+  )
 )
 
 # The dialogs that choose files; the others choose a folder.
 bapp_pick_files <- function(kind) {
-  kind %in% c("dataset_files", "relink_file")
+  kind %in%
+    c(
+      "dataset_files",
+      "relink_file",
+      "image_file",
+      paste0("attach_", names(BAPP_ATTACH_KINDS))
+    )
+}
+
+# The dialogs that take one file; the others of the files take several.
+bapp_pick_single <- function(kind) {
+  kind %in% c("relink_file", "image_file")
+}
+
+# What a file dialog shows: the name of the group of files and their
+# extensions.
+bapp_pick_filter <- function(kind) {
+  BAPP_PICK_FILES[[kind]] %||% BAPP_PICK_FILES$dataset_files
 }
 
 bapp_is_wsl <- function() {
@@ -108,11 +163,8 @@ public static class CnxFolderPicker {
 bapp_pick_powershell <- function(kind) {
   prompt <- bapp_ps_quote(BAPP_PICK_PROMPTS[[kind]])
   cancel <- bapp_ps_quote(BAPP_PICK_CANCELLED)
-  extensions <- paste0(
-    "*.",
-    c("rds", "qs2", "h5ad", "h5mu", "zip"),
-    collapse = ";"
-  )
+  files <- BAPP_PICK_FILES[[kind]] %||% BAPP_PICK_FILES$dataset_files
+  extensions <- paste0("*.", files$extensions, collapse = ";")
   dialog <- if (bapp_pick_files(kind)) {
     c(
       "$d = New-Object System.Windows.Forms.OpenFileDialog",
@@ -120,14 +172,15 @@ bapp_pick_powershell <- function(kind) {
       paste0(
         "$d.Filter = ",
         bapp_ps_quote(sprintf(
-          "Data sets (%s)|%s|All files (*.*)|*.*",
+          "%s (%s)|%s|All files (*.*)|*.*",
+          files$label,
           extensions,
           extensions
         ))
       ),
       paste0(
         "$d.Multiselect = ",
-        if (identical(kind, "relink_file")) "$false" else "$true"
+        if (bapp_pick_single(kind)) "$false" else "$true"
       ),
       "$d.AutoUpgradeEnabled = $true",
       "if ($d.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {",
@@ -223,13 +276,30 @@ bapp_pick_spec <- function(
   }
   if (identical(system, "Darwin")) {
     what <- if (files) "choose file" else "choose folder"
+    types <- if (identical(kind, "image_file")) {
+      paste0(
+        " of type {",
+        paste0("\"", bapp_pick_filter(kind)$extensions, "\"", collapse = ", "),
+        "}"
+      )
+    } else {
+      ""
+    }
     script <- sprintf(
       paste0(
         "try\n",
         "%s\n",
         "on error number -128\nreturn \"%s\"\nend try"
       ),
-      if (files) {
+      if (files && bapp_pick_single(kind)) {
+        paste0(
+          "return POSIX path of (choose file with prompt \"",
+          prompt,
+          "\"",
+          types,
+          ")"
+        )
+      } else if (files) {
         paste0(
           "set f to choose file with prompt \"",
           prompt,
@@ -255,7 +325,12 @@ bapp_pick_spec <- function(
       args = c(
         "--file-selection",
         paste0("--title=", prompt),
-        if (files) c("--multiple", "--separator=\n") else "--directory"
+        if (files && !bapp_pick_single(kind)) {
+          c("--multiple", "--separator=\n")
+        } else if (!files) {
+          "--directory"
+        },
+        if (identical(kind, "image_file")) bapp_pick_zenity_filters(kind)
       ),
       from_windows = FALSE
     ))
@@ -267,15 +342,37 @@ bapp_pick_spec <- function(
       args = c(
         if (files) "--getopenfilename" else "--getexistingdirectory",
         path.expand("~"),
-        if (files) "Data sets (*.rds *.qs2 *.h5ad *.h5mu *.zip)",
+        if (files) {
+          sprintf(
+            "%s (%s)",
+            bapp_pick_filter(kind)$label,
+            paste0("*.", bapp_pick_filter(kind)$extensions, collapse = " ")
+          )
+        },
         "--title",
         prompt,
-        if (files) c("--multiple", "--separate-output")
+        if (files && !bapp_pick_single(kind)) {
+          c("--multiple", "--separate-output")
+        }
       ),
       from_windows = FALSE
     ))
   }
   NULL
+}
+
+# The filters of `zenity` (it matches the case of the extension).
+bapp_pick_zenity_filters <- function(kind) {
+  filter <- bapp_pick_filter(kind)
+  patterns <- c(filter$extensions, toupper(filter$extensions))
+  c(
+    sprintf(
+      "--file-filter=%s | %s",
+      filter$label,
+      paste0("*.", patterns, collapse = " ")
+    ),
+    "--file-filter=All files | *"
+  )
 }
 
 # Windows paths to the ones of this system, in one call of `wslpath`.

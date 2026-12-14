@@ -70,7 +70,9 @@ eng_precompute <- function(
     # goes on to it when `probe` ends (spec 6.9). An `.rds` is not: its format
     # (Seurat or SingleCellExperiment) is what `probe` finds, and the key of
     # `ingest` has it
-    if (!probed && !eng_early_ingest(recipe$datasets[[match(id, ids)]]$source)) {
+    if (
+      !probed && !eng_early_ingest(recipe$datasets[[match(id, ids)]]$source)
+    ) {
       next
     }
     ingest <- paste0(id, "/ingest")
@@ -95,6 +97,13 @@ eng_precompute <- function(
     if (!isTRUE(enabled)) {
       skip(expression, "disabled")
       next
+    }
+    # what the user attached needs the cells and not the expression: it is
+    # read as soon as `ingest` is done, so a file that cannot be read is said
+    # so while the matrix is still being written
+    attach <- paste0(id, "/attach")
+    if (attach %in% names(plan$nodes)) {
+      ahead <- c(ahead, attach)
     }
     need <- eng_precompute_space(
       recipe$datasets[[match(id, ids)]],
@@ -121,7 +130,7 @@ eng_precompute <- function(
     for (id in names(more)) {
       inputs[[id]] <- more[[id]]
     }
-    plan <- eng_plan(recipe, inputs = inputs)
+    plan <- eng_plan(eng_precompute_runnable(recipe), inputs = inputs)
     for (id in ready) {
       mine <- names(plan$nodes)[vapply(
         plan$nodes,
@@ -158,6 +167,23 @@ eng_precompute <- function(
     skipped = skipped,
     plan = plan
   )
+}
+
+# The recipe as far as it can be run now. The share of mitochondrial and
+# ribosomal genes needs the species (hg or mm); until the user gives it the
+# step would only fail, so it is not asked for. The problem list says why
+# (BI-C06 or BI-A10), and the step starts when the species is there.
+eng_precompute_runnable <- function(recipe) {
+  for (i in seq_along(recipe$datasets)) {
+    d <- recipe$datasets[[i]]
+    if (
+      isTRUE(d$analyses$percent_mt_ribo) &&
+        !(d$organism %||% "") %in% c("hg", "mm")
+    ) {
+      recipe$datasets[[i]]$analyses$percent_mt_ribo <- NULL
+    }
+  }
+  recipe
 }
 
 eng_precompute_results <- function(plan, ids, have) {

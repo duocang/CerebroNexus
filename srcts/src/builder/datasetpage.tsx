@@ -4,6 +4,8 @@
 // tasks that own them.
 import type { VNode } from "preact";
 import type { BldDataset, BldIssue, BldJob } from "@cnx/bridge";
+import { AnalysesPanel } from "./analysespanel";
+import { AppearancePanel } from "./appearancepanel";
 import { ExpressionPanel } from "./expressionpanel";
 import { TextField } from "./fields";
 import { IssueList } from "./issuelist";
@@ -24,6 +26,8 @@ export interface DatasetPageProps {
   meta?: VNode | null;
   /** The preview of the data set (`<Preview>`), where there is one. */
   preview?: VNode | null;
+  /** The groups of settings of the data set (what the source brought and what is attached to it). */
+  panels?: VNode | null;
   /** What can be done about the source file (`<SourceActions>`), where anything can. */
   sourceActions?: VNode | null;
   onRename(id: string, name: string): void;
@@ -32,9 +36,11 @@ export interface DatasetPageProps {
   onCancel(id: string): void;
   onRetry(id: string): void;
   onAcknowledge(issue: BldIssue): void;
+  /** Ask for a step that failed or was stopped again, alone. */
+  onRetryStep(id: string, step: string): void;
 }
 
-export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected, meta, preview, sourceActions, onRename, onEdit, onCancel, onRetry, onAcknowledge }: DatasetPageProps): VNode {
+export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected, meta, preview, sourceActions, panels, onRename, onEdit, onCancel, onRetry, onAcknowledge, onRetryStep }: DatasetPageProps): VNode {
   if (dataset === undefined || recipe === undefined) {
     return (
       <main class="bld-page" id="bld-page" tabIndex={-1}>
@@ -43,7 +49,8 @@ export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected
     );
   }
   const source = sourceText(recipe.source);
-  const mine = jobsOf(jobs, dataset.id).filter((j) => j.state !== "done");
+  // the analyses show their tasks in their own place
+  const mine = jobsOf(jobs, dataset.id).filter((j) => j.state !== "done" && !j.step.startsWith("analysis:"));
   // what R is doing for this data set: the buttons follow the tasks and the state R reports, not a state of the page
   // the values of the metadata are still being written: the page offers what does not need them (the name, the lists of columns and projections) and says so for the rest
   const waitingValues = dataset.values === "pending" && dataset.columns !== null && (dataset.status === "configurable" || dataset.status === "ready");
@@ -87,6 +94,9 @@ export function DatasetPage({ dataset, recipe, issues, jobs, refusals, connected
       <ProjectionPanel dataset={dataset} recipe={recipe} connected={connected} onEdit={onEdit} />
       {meta}
       {preview}
+      {dataset.values === "ready" && <AnalysesPanel recipe={recipe} issues={issues} jobs={jobsOf(jobs, dataset.id)} connected={connected} onEdit={onEdit} onRetry={(step) => onRetryStep(dataset.id, step)} />}
+      {dataset.columns !== null && <AppearancePanel recipe={recipe} columns={dataset.columns} refusals={refusals} connected={connected} onEdit={onEdit} />}
+      {panels}
       {dataset.preview_error !== null && (
         <p class="bld-error" role="alert" data-field="preview.error">
           The preview could not be made: {dataset.preview_error}

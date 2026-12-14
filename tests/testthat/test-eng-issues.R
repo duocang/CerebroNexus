@@ -675,6 +675,7 @@ test_that("every code of the capability list is produced by a test above", {
     "BI-I20",
     "BI-T12",
     "BI-A11",
+    "BI-A13",
     "BI-K10",
     "BI-K11",
     "BI-K12",

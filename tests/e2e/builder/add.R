@@ -3,10 +3,17 @@
 # root. The system dialogs are stand-ins:
 #   - files and folders of data sets: a process that waits two seconds, like a
 #     person choosing, and prints the paths in CNX_E2E_PICK (separated by "|");
+#   - a picture of a section (`image_file`): a process that waits a second, then
+#     prints the lines of the file CNX_E2E_PICK_IMAGE_FILE (a test writes the
+#     answer there before it asks; an empty file is a cancelled dialog);
 #   - the output folder: answers CNX_E2E_OUT at once, and writes a line to the
 #     file CNX_E2E_PICKLOG each time it is asked (so a test can count them).
 # The app a build makes is started by a stand-in that only answers "ok".
 options(cerebro.builder.read_roots = c(root, dirname(scratch)))
+# two workers whatever the machine's cores say (the default is one fewer than
+# the physical cores, at most two), so a test that counts tasks running at once
+# means the same everywhere
+options(cerebro.workers = 2L)
 options(
   cerebro.builder.picker = function(kind) {
     if (identical(kind, "output_folder")) {
@@ -19,6 +26,23 @@ options(
     paths <- strsplit(Sys.getenv("CNX_E2E_PICK"), "|", fixed = TRUE)[[1]]
     # a script file: quotes in a command line are not safe on Windows
     script <- tempfile(fileext = ".R")
+    if (identical(kind, "image_file")) {
+      answer <- Sys.getenv("CNX_E2E_PICK_IMAGE_FILE")
+      writeLines(
+        c(
+          "Sys.sleep(1)",
+          sprintf(
+            "cat(readLines(%s), sep = '\\n')",
+            paste(deparse(answer, width.cutoff = 500L), collapse = "")
+          )
+        ),
+        script
+      )
+      return(list(
+        command = file.path(R.home("bin"), "Rscript"),
+        args = script
+      ))
+    }
     writeLines(
       c(
         "Sys.sleep(2)",

@@ -64,6 +64,7 @@ ENG_ISSUE_LEVELS <- c(
   # analyses
   `BI-A10` = "blocking",
   `BI-A11` = "blocking",
+  `BI-A13` = "warning",
   # imported markers
   `BI-K10` = "blocking",
   `BI-K11` = "blocking",

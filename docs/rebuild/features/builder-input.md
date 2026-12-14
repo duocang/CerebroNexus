@@ -383,7 +383,8 @@
 | 编号 | 触发 | 级别 | 旧来源 | 处置 |
 |---|---|---|---|---|
 | BI-A10 | 勾选的分析依赖项不满足（物种、counts layer、先选 marker） | 阻塞（编辑时由控件避免：说明原因，不让勾） | 旧：分析的 `ready`/`reason` | 编辑时不可勾；兜底阻塞 |
-| BI-A11 | 分析失败（例如 Enrichr 网络错误） | 阻塞，错误全文可看；用户可重试或取消勾选 | 旧：构建时失败 | **改变**：分析在数据集页面上就开始算，失败即时可见 |
+| BI-A11 | 分析失败（例如 Enrichr 网络错误），且用户勾了“分析必须成功”（`analyses.must_succeed`） | 阻塞，错误全文可看；用户可重试或取消勾选 | 旧：构建时失败 | **改变**：分析在数据集页面上就开始算，失败即时可见；没勾“必须成功”时见 BI-A13 |
+| BI-A13 | 分析失败或被取消，用户没有要求必须成功 | 警告，错误全文可看；用户可重试或取消勾选；构建不等它，产物里没有它，构建报告记一笔 | 无（旧 Builder 构建时一个分析失败整个构建失败） | 新增 |
 | BI-A12 | 同一类内容既选"保留源里的"又选"生成" | **删除**（配方里一类内容只有一个处置，不可能冲突） | `analysis_disposition_conflict` | 删除 |
 
 ### 3.9 已有 marker 导入（K）
@@ -410,6 +411,20 @@
 | BI-X03 | 图片不可用：格式不是 PNG/JPEG、扩展名与内容不符、被截断、不能解码、尺寸超出解码上限 | 阻塞 | `builder_validate_image`、`builder_image_info`；TIFF/OME-TIFF 被明确拒绝 | 阻塞，TIFF 的提示附转换办法（2026-12-13 起 TIFF 类不再被拒绝，改走 `tiled` 图片，见 `images-viv.md`；这一条只管 PNG、JPEG 的问题，TIFF 的错误码见 VIV-1001 至 1021） |
 | BI-X04 | 表文件不可读（空表、未闭合引号、不支持的格式、没装 `readxl`） | 阻塞（该表不可用） | `builder_read_table` 的各错误 | 阻塞 |
 | BI-X05 | 表重名（同一数据集内显示名） | 阻塞 → 改为自动加后缀（见 BI-X01），不再是问题 | 旧：`.builder_unique_table_name` | 自动处理，不作问题 |
+
+**BI-X03 的原因文案（B-13e，2026-12-14；`R/bapp_images_check.R` 的 `bapp_picture_text()`）**：问题的 `fact` 是下面的原因码，`message` 是 `Picture '<标签>' of section '<section>': <文案>`，同一句文案也在 `bld_state.datasets[].pictures[].error` 里。文案由文件名、原因和细节拼成（不含目录），格式固定为 `<文件名> <原因>: <细节>. <怎么办>`。
+
+| 原因码 | 原因（文案里的短语） | 怎么办 | 在哪里发现 |
+|---|---|---|---|
+| `missing` | is not there | 重新选，或把文件放回去 | 主进程（看文件身份） |
+| `unsupported` | is not a picture file the Builder uses (PNG, JPEG or TIFF)；选了文件夹时细节是 it is a folder | 存成 PNG、JPEG，或选 TIFF | 主进程（看扩展名，两端空格忽略，大小写不分） |
+| `mismatch` | is not the kind of file its name says（`its name says PNG and its content is JPEG`，或 `its first bytes are not those of a PNG, JPEG or TIFF picture`） | 按名字里的格式再存一次，或改名 | 主进程（头几个字节） |
+| `truncated` | is cut short（空文件、头不全、没有结束标记、最后一个块超出文件） | 重新拷贝或导出 | 主进程：头不全，或结束标记不在最后 64 KB 且那 64 KB 已是头之后的全部；其余由工作进程读全文件 |
+| `undecodable` | cannot be decoded（PNG 头或调色板的 CRC 不对、像素数据头不是 zlib、没有像素数据、解码库报错；TIFF 是描述函数 `img_tiff_info()` 的原话） | 重新导出，或存成 PNG/JPEG | 工作进程（块结构；不超过 32 兆像素的 PNG、JPEG 完整解码一次） |
+| `too_large` | is larger than the Builder decodes（`it has W x H pixels and the Builder decodes at most N`） | 缩小，或存成 TIFF | 主进程；上限是选项 `cerebro.builder.image_max_pixels`，默认不限（与基线一样） |
+| `unreadable` | cannot be opened（权限等；检查用的进程自己结束了也是这一条） | 看细节 | 主进程或工作进程 |
+
+超过 32 兆像素的 PNG、JPEG 不做完整解码（只看块结构或结束标记）：与基线一致，是为了检查本身不占几个 GB 内存；写入器要缩小它时才会真正解码，那时的错误是装配步骤的错误。JPEG 的 EXIF 方向不改宽高（`pictures[].width`、`height` 是文件里的像素数，与写入器记进清单的一致；基线对方向 5 至 8 会对调，新设计不对调，见 `todo.md` B-13e 备注）。
 
 **问题数合计**：本节共 **66** 条（含"删除"和"说明"类），其中阻塞或提醒进问题列表的约 **50** 条；其余是"说明"（在字段旁写明）和"删除"（新设计里不存在）。
 

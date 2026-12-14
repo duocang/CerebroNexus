@@ -249,6 +249,14 @@ test_that("the schema lists what the writer can produce", {
     CNX_SECTION_PRESET_KEYS
   )
   expect_identical(
+    names(defs$orientation$properties),
+    CNX_ORIENTATION_KEYS
+  )
+  expect_identical(
+    names(defs$roi_preset$properties),
+    CNX_ROI_PRESET_KEYS
+  )
+  expect_identical(
     names(defs$defaults$properties$metrics$oneOf[[2]]$properties),
     CNX_METRIC_ROLES
   )
