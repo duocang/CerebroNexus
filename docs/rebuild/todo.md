@@ -1233,12 +1233,13 @@
   - 验收：点落在亮瓦片上时点色盖住图（点不透明，差不超过 1）；`opacity` 为 0、0.5、1 时读像素与参考一致；轮廓线夹在图与点之间（三层相交的像素）；`image` 与 `tiles` 同在时 `rgb` 在下；相邻两个面板之间不串色（scissor）；`snapshot` 读出的矩形与屏幕画布同一矩形读出的相同（WebGL2 与 Canvas 2D 各一次）；Canvas 2D 与 WebGL2 的次序一致（同夹具，差大于 2 的像素不超过 1%）
   - 备注（VIV-13i 实现，分支 `rebuild/viv-13i-overlay-order`，未勾选）：次序和不透明度在 13d、13h 合入时已经是产物里写的样子（两个 `drawPanel` 写法一一对应，没有改次序的代码）；这一项补的是证明和缺的两处：（1）`TileStats.waiting`（`render/tilewaiting.ts`，两个后端各一行委托），`TileStats` 拆出 `TileSummary`（缓存自己的数）；（2）`pages/spatial/tilesettle.ts` 的 `settleTiles` 与 `downloadPanelPng` 的可选 `settle` 参数：保存前等瓦片源的 `idle()`、画一帧、说明视野是否到齐。Spatial 页现在还没有接 `TileSource`，所以没有传 `settle`，13j/VIV-14 接上时要传（Linked views、Projection、Expression 的 PNG 没有瓦片图，不用）。测试：`render-tiles-order.test.ts`（26 项）、`render-tiles-export.test.ts`（20 项）、`pages-tile-settle.test.ts`（4 项），数字写在 contracts.md "叠加顺序、不透明度与导出" 一节；手动破坏（`image` 画在瓦片之后、Canvas 2D 的轮廓画在点之后、离屏合成不乘不透明度、瓦片一趟后不还原混合函数、导出时不画画布）各使对应测试变红。"导出" 只有 PNG 一个入口带面板（SVG、PDF 只有统计图表）。**未测**：真 GPU，非整数 DPR，三维相机，Spatial 页接 `TileSource` 之后的整页导出（13j）；Q-016 第 1 条（图范围内不透明度）仍待所有者确认，改判只改参考实现和两个后端的合成那一步。
 
-- [ ] **VIV-13j 联调页、整页读像素与性能测量**（M）
+- [ ] **VIV-13j 联调页、整页读像素与性能测量**（M） — 联调页、假瓦片服务、读像素/请求/上传/帧计数脚本已合入 `c5048fa4c`：软件 WebGL2 45 过、Canvas 2D 35 过、真 GPU（RTX 4060 D3D11）读像素 41 过（只跑读像素与计数，没量时间）、R 真路由 4 项过（读像素最大差 0，13 个请求与假服务状态码一致）；改通道设置五种请求 0/瓦片上传 0/一帧；WebGL2 对 Canvas 2D 差>2 的像素 软件渲染 0.010%、真 GPU 0.000%；**未测：真 GPU 性能（帧率、上传耗时、首块用时、R 首块），要在测量窗口跑 `CNX_VIV_BACKEND=gpu CNX_VIV_R=1 CNX_VIV_DPRS=1,2 npm run e2e:viv13:perf`（约 12–15 分钟，见 measure-viv13.md）**，故不勾；发现：预算不足两个视野时大跳转后视野留洞、`TileSource` 不补要（待定）；改颜色/范围/色带 `textureUploads` +1（256×1 小表，待定是否算）；缺口 13 画一帧约与通道数×面积成正比（1280×720 四通道 29 ms、八通道 56 ms，软件渲染）
   - 依据：规格 10.5 大显微图各行（缩放平移不低于 30 帧每秒、改通道设置一帧内且不发请求、瓦片纹理一张图不超过 256 MB）；P-C14、P-C15；VIV-25 的输入
   - 规格：第 10.5 节
   - 依赖：VIV-13d、13e、13f、13g、13h、13i
   - 产物：`tests/e2e/viv/tile-render.e2e.mjs` 与它的页面夹具 `tests/e2e/viv/lib/tilepage.*`（新目录，VIV-23 以后在此加文件；一页上挂真 `Renderer`、`TileSource`、`store` 和一个按 `tile-service.md` 回答的假瓦片服务，不依赖 Spatial 页）：4 通道 u16 三层、`rgb`、条带、Z 与 T 各有多个平面的夹具；`srcts/package.json` 加 `e2e:viv13` 一行；`docs/rebuild/measure-viv13.md`：Windows 真 GPU（Chrome 参数 `--use-angle=d3d11`）、SwiftShader、`--disable-3d-apis` 三种后端的数字，含缺口 10、11、13 的实测结论
   - 验收：全部场景的读像素比对通过（判据同上）；改通道设置五种（开关、颜色、范围、色带、全清）：请求 0 个、上传 0 次、一帧（`gpu` 探针与 store 的请求记录核对）；20 秒的平移缩放脚本：帧率有记录（真 GPU 上推测不低于 30，实测后定）；纹理字节不超过预算加一块；换数据集后旧请求全部取消、纹理清零；三种后端跑同一脚本都通过（Canvas 2D 只比读像素，不比帧率）；重进程的测量（大图、20 秒脚本）不在自己机器上乱跑，在汇报里列出，集中排时间段
+  - 备注（VIV-13j 实现，分支 `rebuild/viv-13j-tilepage`，未勾选）：做了 `tests/e2e/viv/`（页面 `lib/page.ts`、假瓦片服务与浏览器 `lib/harness.mjs`、`lib/ctx.mjs`、`tile-render.e2e.mjs` 42 项、`tile-render-r.e2e.mjs` 4 项、性能脚本 `tile-perf.mjs`、`lib/make-rtiff.R`），`npm run e2e:viv13` 与 `e2e:viv13:perf`，文档 `docs/rebuild/measure-viv13.md`。读像素（参考实现，DPR 1、2、1.5、非整数面板、剪切、旋转、全部样本类型与 `rgb`、条带、整页三面板三种读法、Z/T 与拆分线）在软件 WebGL2、Canvas 2D 与一次真 GPU（RTX 4060）上都过；改通道设置五种（外加全显、不透明度、九种色带）0 个请求、0 次瓦片上传、一帧；R 真路由读像素与公式参考最大差 0，与假服务 13 个请求状态一致、200 的响应体逐字节相同。**发现**：预算不到两个视野时大跳转后视野留洞，源不会再要（`todo` 测试，没改生产代码）；改颜色、范围、色带时 `textureUploads` +1（256 x 1 的小表，不是瓦片）。**未测**：真 GPU 的性能数字（脚本已写好、软件渲染短版跑通，运行方法与预计耗时见 measure-viv13.md 第 5.3 节）、多文件 OME-TIFF 的逐通道、对真实站点的远程图像、Spatial 页接线后的整页导出（`downloadPanelPng` 的 `settle` 还没传，归 VIV-19）。
 
 - [ ] **VIV-14 通道控件**（L） — 组件、derive 层、`imageViews` 状态已合入 `aa6e41607`（`npm run all` 89 文件 1503 项过，规则无违规；自动对比度与 8.8.0 `updateAuto` 在 u16/i16/f32/全0/缺块上逐个相同；读数与 R 6 个瓦片夹具逐像素相同；状态读回后三个视图逐字节相同）；**未接进 Spatial 页和 Linked views（依赖 VIV-19，`session.ts` 已 783 行，接入前要拆）**，故不勾；未测：真 Chrome 与暗色主题观感、64 通道滚动帧用时、与旧 Viewer 并排截图、xenium5k 真数据对照
   - 规格：第 8.3 节；清单 B 组
@@ -1255,12 +1256,13 @@
   - 产物：Z 与 T 滑块（切换只换瓦片，不重建纹理）；概览（整图缩略与视野框，点击或拖动移动视野）；拆分（可拖动的分割线，左右各一组通道）；三者的状态进 `imageViews`
   - 验收：切 Z/T 后画面与 R 端按同一 z、t 读出的瓦片一致；概览里点一处视野中心落在该处；拆分线两侧各只画自己的通道（读像素）；三者的状态往返不变
 
-- [ ] **VIV-16 轮廓**（M）
+- [ ] **VIV-16 轮廓**（M） — 渲染层、derive、独立组件已合入 `d4d8fb38c`（`npm run all` 1617 项过，规则无违规；三态按钮、4 像素门槛、3 万环与 300 万顶点上限、点击命中与 `bounds.bin` 行号逐个核对；真 Chrome 两后端整面板差异>64 的像素 DPR1 0.893%、DPR2 0.027%；63,162 细胞规模合成数据建索引 10 ms、选环 2–5 ms）；**未接进 Spatial 页（VIV-19）；真实 xenium5k `bounds.bin`、与 8.8.0 同视野轮廓数、首次打开用时均未测**，故不勾；与旧版 6 处差别见 contracts.md，待 FP-10；旧 SP-05 的 Cell boundaries 开关要与 Cells 按钮合并
   - 规格：第 4.8（`bounds.bin`）、8.4 节；清单 E 组
   - 依赖：VIV-13i（轮廓夹在瓦片图与点之间的画法次序）、SP-05
   - 参考：旧 `cell_views.js` 里 `cv_spatial_outlines` 的部分；`49c8dbdd1`
   - 产物：轮廓、填充、关闭三态（"Cells"按钮循环）；屏幕上小于 4 像素的不画、最多画 30,000 个、超过 3×10^6 个顶点不显示并提示；点击轮廓内选中该细胞；在 Spatial 页和 Linked views 都可用（Q-011 第 2 条）
   - 验收：xenium5k（63,162 个细胞、约 158 万个顶点）上与旧版同视野的轮廓数一致；选中的细胞与 `bounds.bin` 里的行号一致；大数据集不拖慢首次打开（SP-05 的预算仍满足）
+  - 备注（VIV-16 实现，分支 `rebuild/viv-16-outlines`，未勾选）：`derive/outlines.ts`（选环、分组、命中、三角剖分）、`render` 的 `OverlayLayer.cells`（两个后端）、`pages/spatial/outlines.ts`（`CellOutlines`）、`outlinecolors.ts`、`outlinecontrol.tsx`；**不接进 Spatial 页**，接入点写在 contracts.md 最后一节（VIV-19 做，`session.ts` 要先拆）。数字与证据都在那一节：门槛 4 像素、上限 30,000、3,000,000 顶点、命中的行号等于 `bounds.bin` 的 `cell`、关着或全图视野不发请求、两个后端像素一致；xenium5k 规模按合成数据测过（63,162 个细胞、1,577,979 个顶点，建索引 10 毫秒、选环 2 至 5 毫秒、200 次点击 17 毫秒，负载下）。**未测**：真实 xenium5k 的 `bounds.bin`（本机 `xenium-prime.cnx` 没有边界，要从 `outs.zip` 的 `cell_boundaries.parquet` 重建）、与 8.8.0 同视野的轮廓数、首次打开时间（页面没接）、真 GPU、整页点击选中。
 
 - [ ] **VIV-17 放置、朝向、配准与区域参考的显示**（L）
   - 规格：第 4.8.1 节；清单 D 组
