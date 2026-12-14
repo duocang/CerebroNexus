@@ -85,6 +85,27 @@ describe("the numbers of the Motif Network are the old page's", { skip }, () => 
     }
   });
 
+  test("the guide closes from the bottom and can reopen on the same tab", async () => {
+    const page = await open();
+    const info = page.locator(".cnx-page-info");
+    const dialog = page.getByRole("dialog", { name: "HLA & TCR Motifs — guide" });
+    await info.click();
+    await dialog.locator("[data-topic]").last().click();
+    const close = dialog.locator(".cnx-guide-close");
+    await close.scrollIntoViewIfNeeded();
+    if (process.env.CNX_E2E_SHOTS) {
+      await page.screenshot({path: path.join(process.env.CNX_E2E_SHOTS, "guide-close.png")});
+    }
+    await close.click();
+    await dialog.waitFor({state: "detached"});
+    await info.click();
+    await dialog.waitFor();
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({state: "detached"});
+    assert.deepEqual(page.problems, []);
+    await page.close();
+  });
+
   test("every chain, minimum motif size and 'Show unconnected': nodes, edges and motifs", async () => {
     const page = await open();
     for (const chain of ["TRA", "TRB"]) {

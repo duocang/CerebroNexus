@@ -79,6 +79,8 @@ describe("the info buttons", () => {
     await act(() => host.querySelector<HTMLButtonElement>(".cnx-page-info")?.click());
     expect(host.querySelector(".cnx-dialog h2")?.textContent).toBe("HLA & TCR Motifs — guide");
     expect(host.querySelectorAll(".cnx-hla-guide-tabs button").length).toBe(OLD_TOPICS.length);
+    await act(() => host.querySelector<HTMLButtonElement>(".cnx-guide-close")?.click());
+    expect(host.querySelector(".cnx-dialog")).toBeNull();
   });
 
   it("gives a section of the settings the text of the old info", async () => {
