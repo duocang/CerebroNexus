@@ -64,7 +64,8 @@ eng_assemble_effective <- function(dataset, frags) {
   manifest <- list(
     n_cells = ingest$n_cells,
     meta = ingest$meta,
-    projections = ingest$projections
+    projections = ingest$projections,
+    spatial = ingest$spatial
   )
   defaults <- eng_default_dataset(
     manifest,
@@ -206,41 +207,10 @@ eng_assemble_args <- function(eff, frags) {
   } else {
     sections
   }
-  pictures <- list()
-  for (img in eff$spatial$images) {
-    if (is.null(img$file) || length(img$align)) {
-      notes <- c(
-        notes,
-        sprintf(
-          "spatial.images %s of section %s: %s is not applied by this step yet",
-          img$label,
-          img$section,
-          if (is.null(img$file)) {
-            "a picture the source has"
-          } else {
-            "align (the picture is placed without it)"
-          }
-        )
-      )
-    }
-    if (!is.null(img$file)) {
-      pictures[[length(pictures) + 1L]] <- list(
-        section = img$section,
-        label = img$label,
-        file = eng_attach_path(img$file),
-        range = img$range
-      )
-    }
-  }
-  if (
-    length(eff$spatial$transform) ||
-      length(eff$spatial$point) ||
-      length(eff$spatial$roi)
-  ) {
-    notes <- c(
-      notes,
-      "spatial.transform, point and roi are not applied by this step yet"
-    )
+  spatial <- if ("spatial" %in% content_out) {
+    list()
+  } else {
+    eng_assemble_spatial(eff, first_of, kept, bad)
   }
 
   if ("mean_expression" %in% content_out) {
@@ -354,9 +324,89 @@ eng_assemble_args <- function(eff, frags) {
         cell_cycle = if (length(cycle)) cycle[[1L]]
       ),
       sample_column = sample,
-      pictures = if (length(pictures)) pictures
+      pictures = spatial$pictures,
+      pictures_source = spatial$pictures_source,
+      presets = spatial$presets,
+      spatial = spatial$columns
     ),
     notes = notes
+  )
+}
+
+# What the recipe's `spatial` part says about the pictures, the looks and the
+# sample and ROI columns, as the arguments of `cnxAssemble()` (spec 6.5.1,
+# 6.6.8). A picture with a `file` is one the recipe adds (`pictures`); one
+# without is a picture the source has, of which only `align` is changed
+# (`pictures_source`). The opacity is part of `align` in the recipe and a
+# setting of its own in the data set. Sections and columns are named as in the
+# source, like the other choices.
+eng_assemble_spatial <- function(eff, first_of, kept, bad) {
+  sp <- eff$spatial
+  columns <- list()
+  for (what in c("sample_column", "roi_column")) {
+    v <- sp[[what]]
+    if (is.null(v)) {
+      next
+    }
+    if (!v %in% kept) {
+      bad(sprintf("spatial.%s '%s' is not a kept column", what, v))
+    }
+    if (!identical(first_of(v)$kind, "categorical")) {
+      bad(sprintf("spatial.%s '%s' is a number", what, v))
+    }
+    columns[[what]] <- v
+  }
+  pictures <- list()
+  source <- list()
+  for (img in sp$images) {
+    align <- img$align
+    opacity <- align$opacity
+    align$opacity <- NULL
+    if (is.null(img$file)) {
+      if (!is.null(img$range) || !is.null(img$region)) {
+        bad(sprintf(
+          "spatial.images '%s' of section '%s' is a picture the source has: only align can be changed",
+          img$label,
+          img$section
+        ))
+      }
+      source[[length(source) + 1L]] <- list(
+        section = img$section,
+        label = img$label,
+        align = if (length(align)) align,
+        opacity = opacity
+      )
+    } else {
+      pictures[[length(pictures) + 1L]] <- list(
+        section = img$section,
+        label = img$label,
+        file = eng_attach_path(img$file),
+        range = img$range %||% list(mode = "fit"),
+        align = if (length(align)) align,
+        region = img$region,
+        opacity = opacity
+      )
+    }
+  }
+  presets <- list()
+  for (looks in list(sp$transform, sp$point)) {
+    for (section in names(looks)) {
+      presets[[section]] <- c(presets[[section]], looks[[section]])
+    }
+  }
+  for (section in names(sp$roi)) {
+    if (length(sp$roi[[section]])) {
+      presets[[section]] <- c(
+        presets[[section]],
+        list(rois = sp$roi[[section]])
+      )
+    }
+  }
+  list(
+    pictures = if (length(pictures)) pictures,
+    pictures_source = if (length(source)) source,
+    presets = if (length(presets)) presets,
+    columns = if (length(columns)) columns
   )
 }
 
