@@ -48,11 +48,11 @@ export function statCards(qc: Qc | null | undefined): StatCard[] | null {
   const ok = (good: boolean): "ok" | "warn" => (good ? "ok" : "warn");
   return [
     { label: "Total nuclei", value: count(q.total_nuclei as number), note: "single-nuclei library", state: "" },
-    { label: "In Trekker library", value: percent(q.pct_in_lib as number), note: `${count(q.in_lib as number)} nuclei, reference >95%`, state: ok((q.pct_in_lib as number) > 95) },
-    { label: "Valid spatial barcodes", value: percent(q.pct_valid_sb as number), note: "reference >95%", state: ok((q.pct_valid_sb as number) > 95) },
-    { label: "At least 1 location", value: percent(q.pct_positioned as number), note: `${count(q.positioned as number)} nuclei, reference >60%`, state: ok((q.pct_positioned as number) > 60) },
-    { label: "Confidently positioned", value: percent(q.pct_conf as number), note: `${count(q.conf as number)} nuclei, reference >40%`, state: ok((q.pct_conf as number) > 40) },
-    { label: "2+ locations", value: percent(q.pct_2plus as number), note: `reference <20%${(q.pct_2plus as number) < 20 ? "" : ", above it"}`, state: ok((q.pct_2plus as number) < 20) },
+    { label: "In Trekker library", value: percent(q.pct_in_lib as number), note: `${count(q.in_lib as number)} nuclei · ref >95%`, state: ok((q.pct_in_lib as number) > 95) },
+    { label: "Valid spatial barcodes", value: percent(q.pct_valid_sb as number), note: "ref >95%", state: ok((q.pct_valid_sb as number) > 95) },
+    { label: "At least 1 location", value: percent(q.pct_positioned as number), note: `${count(q.positioned as number)} nuclei · ref >60%`, state: ok((q.pct_positioned as number) > 60) },
+    { label: "Confidently positioned", value: percent(q.pct_conf as number), note: `${count(q.conf as number)} nuclei · ref >40%`, state: ok((q.pct_conf as number) > 40) },
+    { label: "2+ locations", value: percent(q.pct_2plus as number), note: `ref <20% ${(q.pct_2plus as number) < 20 ? "" : "← over"}`, state: ok((q.pct_2plus as number) < 20) },
   ];
 }
 
@@ -64,11 +64,11 @@ export function positionRows(qc: Qc | null | undefined): PositionRow[] | null {
   const total = q.total_nuclei as number;
   const row = (label: string, n: number, handling: string): PositionRow => ({ label, n, percent: percent((n / total) * 100), handling });
   return [
-    row("0", q.n_0 as number, "Excluded; the coordinate is the 0,0 placeholder"),
-    row("1", q.n_1 as number, "Imported, salvaged ones included"),
+    row("0 (unpositioned)", q.n_0 as number, "Excluded · coordinate is the 0,0 sentinel"),
+    row("1", q.n_1 as number, "Imported (incl. salvaged)"),
     row("2", q.n_2 as number, "Excluded"),
     row("3", q.n_3 as number, "Excluded"),
-    row("4 or more", q.n_4p as number, "Excluded"),
+    row("≥4", q.n_4p as number, "Excluded"),
   ];
 }
 
@@ -78,7 +78,7 @@ export function salvageNote(qc: Qc | null | undefined): string | null {
   const q = need(qc, ["n_1", "o_1", "salv_2", "salv_3"]);
   if (q === null || (q.n_1 as number) <= 0) return null;
   const salvaged = (q.salv_2 as number) + (q.salv_3 as number);
-  return `Confidently positioned is not the same as exactly one location. The ${count(q.n_1 as number)} imported nuclei are ${count(q.o_1 as number)} with one location in the data, ${count(q.salv_2 as number)} the vendor salvaged from 2 locations and ${count(q.salv_3 as number)} from 3: ${count(salvaged)} (${percent((salvaged / (q.n_1 as number)) * 100)}) were placed by the vendor's salvage of several locations.`;
+  return `Confidently positioned ≠ exactly one location. The ${count(q.n_1 as number)} imported nuclei = native single-location ${count(q.o_1 as number)} + vendor-salvaged from 2 (${q.salv_2}) + from 3 (${q.salv_3}), i.e. ${salvaged} (${percent((salvaged / (q.n_1 as number)) * 100)}) are upstream-salvaged multi-location nuclei.`;
 }
 
 /** Where the share of nuclei with several locations is against the vendor's reference range; it says nothing of whether the sample can be used. */
@@ -86,17 +86,38 @@ export function rangeNote(qc: Qc | null | undefined): string | null {
   if (qc === null || qc === undefined) return null;
   const p = num(qc, "pct_2plus");
   if (p === null) return null;
-  return `The share of nuclei with 2 or more locations is ${percent(p)}, ${p < 20 ? "below" : "above"} the vendor's reference range (under 20%). This compares the number with the vendor's reference; it is not a judgement of whether the sample can be used.`;
+  return `The 2+ location rate ${percent(p)} is ${p < 20 ? "below" : "above"} the manual's suggested <20%. This compares the number with the vendor's reference range; it is not a judgement of whether the sample can be used.`;
 }
 
-/** The label and value of each line of where the data came from, as the data set wrote them. */
-export function provenanceRows(info: Info): Array<[string, string]> | null {
+const text = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : typeof v === "number" && Number.isFinite(v) ? String(v) : null);
+
+/**
+ * The lines of where the data came from, as the old page names them. The data set's own list is shown as written;
+ * without one each line is made from the QC record and the notes of the data set, and a line the data set does not
+ * say anything about is `null` (the page shows it as not provided). `picture` is the name of the tissue picture.
+ */
+export function provenanceRows(info: Info, picture: string | null = null): Array<[string, string | null]> | null {
   const p = info.provenance;
-  if (!Array.isArray(p) || p.length === 0) return null;
-  return p.map((r) => [String(r.label), r.value === null || r.value === undefined ? "" : String(r.value)]);
+  if (Array.isArray(p) && p.length > 0) return p.map((r) => [String(r.label), r.value === null || r.value === undefined ? null : String(r.value)]);
+  const qc = info.qc ?? {};
+  const meta = info.meta ?? {};
+  const have = (info.moran ?? []).length > 0;
+  const rows: Array<[string, string | null]> = [
+    ["Platform / assay", text(qc.assay)],
+    ["Sample ID", text(qc.sample_id)],
+    ["Tile ID", text(qc.tile_id)],
+    ["Pipeline version", text(qc.pipeline_version) ?? text(meta.pipeline_version)],
+    ["Coordinate source", text(meta.coord_source)],
+    ["Coordinate unit", text(meta.unit)],
+    ["DBSCAN eps", text(qc.eps)],
+    ["minPts", text(qc.min_sb)],
+    ["Histology image", picture],
+    ["Moran's I source", have ? "Upstream" : null],
+  ];
+  return rows.every(([, v]) => v === null) ? null : rows;
 }
 
 /** The Moran's I table: the rank (the row number), the gene and the value to four places. */
 export function moranRows(info: Info): Array<{ rank: number; gene: string; value: string }> {
-  return (info.moran ?? []).map((r, i) => ({ rank: i + 1, gene: r.gene, value: r.I.toFixed(4) }));
+  return (info.moran ?? []).map((r, i) => ({ rank: typeof r.rank === "number" ? r.rank : i + 1, gene: r.gene, value: r.I.toFixed(4) }));
 }

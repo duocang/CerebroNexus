@@ -24,3 +24,5 @@ export { AUTO_HIGH, AUTO_LOW, channelStats, HIST_BINS, histogramBars, histogramO
 export type { ChannelStats, Histogram, StatTile } from "./contrast";
 export { cssPerPixel, niceLength, pointerOnPicture, scaleBar, spotsAt, tilesAt, valuesAt, valueText } from "./readout";
 export type { ChannelValue, PicturePlace, PixelSize, ReadSpot, ReadTile, ScaleBar } from "./readout";
+export { fillTriangles, mayBeWideEnough, outlineHit, outlineLimitNotice, OutlineError, outlineSet, outlinesAllowed, OUTLINE_MAX_DRAW, OUTLINE_MAX_VERTICES, OUTLINE_MIN_PX, planOutlines, polygonsOf, sideSegments, trianglesOf, wideEnough } from "./outlines";
+export type { OutlineGroup, OutlineInput, OutlinePlan, OutlineSet, OutlineView } from "./outlines";

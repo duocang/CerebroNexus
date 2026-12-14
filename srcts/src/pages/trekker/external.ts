@@ -28,13 +28,15 @@ export function parseExternal(answer: Derived | null): ExternalPicture | null {
     Array.isArray(b) && b.length === 4 && b.every((v) => typeof v === "number" && Number.isFinite(v)) && (b[0] as number) < (b[1] as number) && (b[2] as number) < (b[3] as number)
       ? [[b[0] as number, b[1] as number], [b[2] as number, b[3] as number]]
       : null;
-  return { url: answer.url, width: answer.width, height: answer.height, label: typeof answer.label === "string" ? answer.label : "Histology image", bounds };
+  // R answers with an address relative to the page (`cnx-data/derived/...`), which the picture is read from as it is, not as a file of the data set
+  return { url: typeof document === "undefined" ? answer.url : new URL(answer.url, document.baseURI).href, width: answer.width, height: answer.height, label: typeof answer.label === "string" ? answer.label : "Histology image", bounds };
 }
 
 /**
  * The picture as the page draws a picture of the data set: one level, placed on `bounds` when the app gave them, else
- * the largest rectangle of the picture's shape that fits the nuclei, in their middle. As for the pictures of the
- * writer, the first row of pixels lies at the lowest y.
+ * the largest rectangle of the picture's shape that fits the nuclei, in their middle. The nuclei lie with y upwards and
+ * the first row of pixels is the top of the picture, so it lies at the highest y of the bounds (the old Viewer put the top
+ * left corner of the picture on `xmin, ymax`); the pictures of the sections are the other way round.
  */
 export function externalImage(p: ExternalPicture, tissue: Bounds): SectionImage {
   const into = p.bounds ?? tissue;
@@ -55,7 +57,7 @@ export function externalImage(p: ExternalPicture, tissue: Bounds): SectionImage 
     id: EXTERNAL_ID,
     label: p.label,
     kind: "rgb",
-    affine: [sx, 0, 0, sy, x0, y0],
+    affine: [sx, 0, 0, -sy, x0, y0 + sy * p.height],
     levels: [{ width: p.width, height: p.height, res: { path: p.url } as never }],
     roi: null,
   } as unknown as SectionImage;

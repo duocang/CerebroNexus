@@ -38,7 +38,7 @@ export function variant(tmp, source, name, edit) {
 }
 
 /**
- * The Viewer on these data sets (`make(tmp)` returns `[{ id, name, dir }]`, the first is the one it opens), served by R.
+ * The Viewer on these data sets (`make(tmp)` returns `[{ id, name, dir, trekker_image? }]`, the first is the one it opens; `trekker_image` is the entry of config.json, its `file` relative to the app folder `tmp`), served by R.
  * `app.tmp` is the folder the copies live in.
  */
 export async function startMany(make, page = "projection") {
@@ -49,7 +49,7 @@ export async function startMany(make, page = "projection") {
     package_version: "9.0.0",
     cnx_version: 1,
     name: "e2e",
-    datasets: list.map((d) => ({ id: d.id, name: d.name, path: d.dir, fingerprint: fingerprintOf(d.dir) })),
+    datasets: list.map((d) => ({ id: d.id, name: d.name, path: d.dir, fingerprint: fingerprintOf(d.dir), ...(d.trekker_image === undefined ? {} : { trekker_image: d.trekker_image }) })),
     initial_dataset: list[0].id,
     initial_page: page,
     welcome: null,

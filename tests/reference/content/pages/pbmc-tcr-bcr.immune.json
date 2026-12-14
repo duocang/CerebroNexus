@@ -1,0 +1,575 @@
+{
+ "source": "old Viewer (baseline cc06cf5e8), tools/reference/pages/capture_immune_old.mjs",
+ "chains": [
+  "both",
+  "TRA",
+  "TRB",
+  "IGH",
+  "IGK",
+  "IGL"
+ ],
+ "abundance": {
+  "gene/both": {
+   "series": [
+    "sample_1",
+    "sample_2",
+    "sample_3"
+   ],
+   "x": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "y": [
+    [
+     302,
+     1,
+     1
+    ],
+    [
+     299,
+     1
+    ],
+    [
+     318,
+     1
+    ]
+   ]
+  },
+  "nt/both": {
+   "series": [
+    "sample_1",
+    "sample_2",
+    "sample_3"
+   ],
+   "x": [
+    [
+     1,
+     2
+    ],
+    [
+     1
+    ],
+    [
+     1
+    ]
+   ],
+   "y": [
+    [
+     305,
+     1
+    ],
+    [
+     301
+    ],
+    [
+     320
+    ]
+   ]
+  },
+  "aa/both": {
+   "series": [
+    "sample_1",
+    "sample_2",
+    "sample_3"
+   ],
+   "x": [
+    [
+     1,
+     2
+    ],
+    [
+     1
+    ],
+    [
+     1
+    ]
+   ],
+   "y": [
+    [
+     305,
+     1
+    ],
+    [
+     301
+    ],
+    [
+     320
+    ]
+   ]
+  },
+  "strict/both": {
+   "series": [
+    "sample_1",
+    "sample_2",
+    "sample_3"
+   ],
+   "x": [
+    [
+     1,
+     2
+    ],
+    [
+     1
+    ],
+    [
+     1
+    ]
+   ],
+   "y": [
+    [
+     305,
+     1
+    ],
+    [
+     301
+    ],
+    [
+     320
+    ]
+   ]
+  },
+  "aa/TRA": {
+   "series": [
+    "sample_1",
+    "sample_2",
+    "sample_3"
+   ],
+   "x": [
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     1
+    ]
+   ],
+   "y": [
+    [
+     111,
+     1
+    ],
+    [
+     115,
+     1
+    ],
+    [
+     97
+    ]
+   ]
+  },
+  "aa/TRB": {
+   "series": [
+    "sample_1",
+    "sample_2",
+    "sample_3"
+   ],
+   "x": [
+    [
+     1,
+     2
+    ],
+    [
+     1
+    ],
+    [
+     1
+    ]
+   ],
+   "y": [
+    [
+     117,
+     1
+    ],
+    [
+     123
+    ],
+    [
+     105
+    ]
+   ]
+  },
+  "aa/IGH": {
+   "series": [
+    "sample_1",
+    "sample_2",
+    "sample_3"
+   ],
+   "x": [
+    [
+     1
+    ],
+    [
+     1
+    ],
+    [
+     1
+    ]
+   ],
+   "y": [
+    [
+     184
+    ],
+    [
+     176
+    ],
+    [
+     211
+    ]
+   ]
+  },
+  "aa/IGK": {
+   "series": [
+    "sample_1",
+    "sample_2",
+    "sample_3"
+   ],
+   "x": [
+    [
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     1,
+     2,
+     3
+    ]
+   ],
+   "y": [
+    [
+     99,
+     6,
+     2,
+     1
+    ],
+    [
+     85,
+     7,
+     1,
+     1
+    ],
+    [
+     84,
+     12,
+     3
+    ]
+   ]
+  },
+  "aa/IGL": {
+   "series": [
+    "sample_1",
+    "sample_2",
+    "sample_3"
+   ],
+   "x": [
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     1,
+     2,
+     3,
+     4
+    ]
+   ],
+   "y": [
+    [
+     57,
+     4
+    ],
+    [
+     52,
+     4,
+     4
+    ],
+    [
+     74,
+     8,
+     1,
+     1
+    ]
+   ]
+  },
+  "aa/both/scaled": {
+   "series": [
+    "sample_1",
+    "sample_2",
+    "sample_3"
+   ],
+   "x": [
+    [
+     1,
+     2
+    ],
+    [
+     1
+    ],
+    [
+     1
+    ]
+   ],
+   "y": [
+    [
+     305,
+     1
+    ],
+    [
+     301
+    ],
+    [
+     320
+    ]
+   ]
+  }
+ },
+ "bars": {
+  "homeostasis/aa": {
+   "categories": [
+    "sample_1",
+    "sample_2",
+    "sample_3"
+   ],
+   "series": [
+    "Rare (0 < X <= 1e-04)",
+    "Small (1e-04 < X <= 0.001)",
+    "Medium (0.001 < X <= 0.01)",
+    "Large (0.01 < X <= 0.1)",
+    "Hyperexpanded (0.1 < X <= 1)"
+   ],
+   "values": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     1,
+     1,
+     1
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ]
+  },
+  "homeostasis/gene": {
+   "categories": [
+    "sample_1",
+    "sample_2",
+    "sample_3"
+   ],
+   "series": [
+    "Rare (0 < X <= 1e-04)",
+    "Small (1e-04 < X <= 0.001)",
+    "Medium (0.001 < X <= 0.01)",
+    "Large (0.01 < X <= 0.1)",
+    "Hyperexpanded (0.1 < X <= 1)"
+   ],
+   "values": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     1,
+     1,
+     1
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ]
+  },
+  "isotype": {
+   "categories": [
+    "sample_1",
+    "sample_2",
+    "sample_3"
+   ],
+   "series": [
+    "IGHM",
+    "IGHD",
+    "IGHG1",
+    "IGHG2",
+    "IGHG3",
+    "IGHG4",
+    "IGHA1",
+    "IGHA2",
+    "IGHE"
+   ],
+   "values": [
+    [
+     0.891304,
+     0.875,
+     0.890995
+    ],
+    [
+     0.016304,
+     0.022727,
+     0.014218
+    ],
+    [
+     0.027174,
+     0.0625,
+     0.028436
+    ],
+    [
+     0.01087,
+     0.017046,
+     0.028436
+    ],
+    [
+     0,
+     0.005682,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0.043478,
+     0.017046,
+     0.028436
+    ],
+    [
+     0.01087,
+     0,
+     0.009479
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ]
+  }
+ },
+ "diversity": {
+  "groups": {
+   "sample_1": {
+    "n": 20,
+    "mean": 5.123746
+   },
+   "sample_2": {
+    "n": 20,
+    "mean": 5.146558
+   },
+   "sample_3": {
+    "n": 20,
+    "mean": 5.165391
+   }
+  },
+  "boxX": [
+   1,
+   2,
+   3
+  ]
+ },
+ "sharing": {
+  "Private (1 sample)": 346,
+  "Shared (≥ 2 samples)": 0
+ },
+ "scatter": {
+  "dual.expanded": 1,
+  "sample_1.expanded": 2,
+  "sample_1.singlet": 1,
+  "sample_2.expanded": 1,
+  "sample_2.singlet": 1
+ },
+ "compare": {
+  "traces": 40,
+  "legend": [
+   "IGHV3-23..IGHJ4.IGHM_IGKV1D-39.IGKJ2.IGKC (0.00977)",
+   "IGHV6-1..IGHJ4.IGHM_IGKV4-1.IGKJ1.IGKC (0.00664)",
+   "TRAV26-2.TRAJ24.TRAC_TRBV7-3..TRBJ1-1.TRBC1 (0.00651)",
+   "IGHV1-18..IGHJ4.IGHG2_IGKV2-30.IGKJ2.IGKC (0.00332)",
+   "IGHV1-18..IGHJ4.IGHM_IGKV3-20.IGKJ3.IGKC (0.00332)",
+   "IGHV1-18.IGHD3-3.IGHJ6.IGHM_IGLV3-21.IGLJ1.IG… (0.00332)",
+   "IGHV1-18.IGHD4-17.IGHJ1.IGHM_IGLV1-44.IGLJ2.I… (0.00332)",
+   "IGHV1-2..IGHJ3.IGHM_IGLV5-45.IGLJ3.IGLC3 (0.00332)",
+   "IGHV1-2..IGHJ4.IGHG1_IGKV1-39.IGKJ2.IGKC (0.00332)",
+   "IGHV1-2..IGHJ5.IGHM_IGKV4-1.IGKJ2.IGKC (0.00332)",
+   "IGHV1-2..IGHJ5.IGHM_IGLV2-23.IGLJ2.IGLC2 (0.00332)",
+   "IGHV1-2.IGHD4-17.IGHJ6.IGHD_IGLV3-25.IGLJ1.IG… (0.00332)",
+   "IGHV1-18..IGHJ1.IGHM_IGKV3-20.IGKJ2.IGKC (0.00326)",
+   "IGHV1-18..IGHJ4.IGHM_IGKV2-28.IGKJ1.IGKC (0.00326)",
+   "IGHV1-18..IGHJ5.IGHG1_IGKV1D-39.IGKJ1.IGKC (0.00326)",
+   "IGHV1-18..IGHJ5.IGHM_IGKV1-27.IGKJ3.IGKC (0.00326)",
+   "IGHV1-18.IGHD3-9.IGHJ4.IGHM_IGLV2-14.IGLJ2.IG… (0.00326)",
+   "IGHV1-18.IGHD4-17.IGHJ4.IGHM_IGKV4-1.IGKJ4.IG… (0.00326)",
+   "IGHV1-2..IGHJ4.IGHM_IGKV1D-39.IGKJ2.IGKC (0.00326)",
+   "IGHV1-2..IGHJ4.IGHM_IGKV3-15.IGKJ2.IGKC (0.00326)"
+  ]
+ },
+ "sizedist": [
+  23,
+  3
+ ],
+ "clonal": {
+  "TCR": {
+   "Other cells": 650,
+   "Single (0 < X <= 1)": 348,
+   "Small (1 < X <= 5)": 2
+  },
+  "BCR": {
+   "Other cells": 422,
+   "Single (0 < X <= 1)": 553,
+   "Small (1 < X <= 5)": 25
+  }
+ }
+}

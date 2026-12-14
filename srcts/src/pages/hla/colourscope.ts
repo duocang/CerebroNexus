@@ -4,10 +4,10 @@
 // have one value has that value; a node with several is Mixed (Shared for the samples). Which cells count is the
 // scope's, so the same functions colour the network of all cells and the network of a scope.
 import type { Manifest } from "@cnx/protocol";
-import { levelColors } from "@cnx/derive";
 import type { Colouring } from "./colouring";
-import { MAX_LEVELS, MHC, MHC_LEVELS, MIXED, MIXED_COLOR, ORIGIN, SHARED_COLOR } from "./colouring";
+import { distinctColors, MAX_LEVELS, MHC, MHC_LEVELS, ORIGIN, SHARED_COLOR } from "./colouring";
 import type { Network } from "./data";
+import { PAIR_BOTH } from "./scope";
 import type { AlleleInfo, Cat, CellInput } from "./scope";
 
 export const CARRIER = "@carrier";
@@ -17,7 +17,6 @@ export const COLUMN = "@col:";
 /** Fixed colours of the carrier status (HLA-011): they share nothing with the MHC context but the grey of "no information". */
 export const CARRIER_LEVELS = ["Carrier", "Non-carrier", "Mixed", "Untyped"] as const;
 const CARRIER_COLORS = ["#d6432f", "#3b6fb6", "#b07aa1", "#b8bcc4"];
-export const PAIR_LEVELS = ["Class I", "Class II", "Mixed"] as const;
 const PAIR_COLORS = ["#e08214", "#0f9b8e", "#8a6d3b"];
 const MHC_COLORS = ["#e08214", "#0f9b8e", "#8a6d3b", "#b8bcc4"];
 
@@ -37,6 +36,32 @@ export function singles(net: Network, side: Uint8Array | null, value: ArrayLike<
       }
     }
     out[i] = seen;
+  }
+  return out;
+}
+
+/** The most frequent value among the in-scope cells of every node, a tie going to the alphabetically first name (the old page's `hla_group_mode`); -1 for a node with no cell in scope. */
+export function modes(net: Network, side: Uint8Array | null, value: ArrayLike<number>, names: readonly string[]): Int32Array {
+  const out = new Int32Array(net.n).fill(-1);
+  const tally = new Map<number, number>();
+  for (let i = 0; i < net.n; i++) {
+    tally.clear();
+    for (let k = net.start[i] as number; k < (net.start[i + 1] as number); k++) {
+      const cell = net.rows[k] as number;
+      if (side !== null && side[cell] === 0) continue;
+      const v = value[cell] as number;
+      tally.set(v, (tally.get(v) ?? 0) + 1);
+    }
+    let best = -1;
+    let most = 0;
+    for (const [v, c] of tally) {
+      const name = names[v] as string;
+      if (c > most || (c === most && name < (names[best] as string))) {
+        best = v;
+        most = c;
+      }
+    }
+    out[i] = best;
   }
   return out;
 }
@@ -88,6 +113,8 @@ export interface ScopeColour {
   manifest: Manifest;
   /** The allele of the carrier colouring. */
   allele: AlleleInfo | null;
+  /** The two alleles of a pair scope: the levels of its colouring are their names and "Both classes". */
+  pair?: { one: string; two: string } | null;
 }
 
 /** The grouping columns of the data set a node can be summarised by (HLA-010): the ones it declares, with up to 24 levels. */
@@ -95,9 +122,9 @@ export function groupColumns(m: Manifest): string[] {
   const hla = m.hla;
   if (hla === null || hla === undefined) return [];
   // a data set the engine built declares no colour levels: its grouping columns stand in
-  if (Object.keys(hla.color_levels).length === 0) return Object.keys(groupLevels(m)).filter((n) => n !== "sample");
+  if (Object.keys(hla.color_levels).length === 0) return Object.keys(groupLevels(m));
   return Object.entries(hla.color_levels)
-    .filter(([name, levels]) => name !== "sample" && levels >= 1 && levels <= MAX_LEVELS && m.meta.some((c) => c.name === name && c.kind === "categorical"))
+    .filter(([name, levels]) => levels >= 1 && levels <= MAX_LEVELS && m.meta.some((c) => c.name === name && c.kind === "categorical"))
     .map(([name]) => name);
 }
 
@@ -127,8 +154,8 @@ export function scopeColouring(choice: string, input: ScopeColour): Colouring | 
     return fromSingles(CARRIER, `HLA carrier status: ${input.allele.allele}`, singles(net, side, status), [...CARRIER_LEVELS], CARRIER_COLORS, 2);
   }
   if (choice === PAIR) {
-    if (side === null) return null;
-    return fromSingles(PAIR, "Pair class", singles(net, side, Uint8Array.from(side, (s) => (s === 2 ? 1 : 0))), [...PAIR_LEVELS], PAIR_COLORS, 2);
+    if (side === null || input.pair === undefined || input.pair === null) return null;
+    return fromSingles(PAIR, "Pair class", singles(net, side, Uint8Array.from(side, (s) => (s === 2 ? 1 : 0))), [input.pair.one, input.pair.two, PAIR_BOTH], PAIR_COLORS, 2);
   }
   if (choice === MHC) {
     if (cells.lineage === null) return null;
@@ -142,25 +169,20 @@ export function scopeColouring(choice: string, input: ScopeColour): Colouring | 
     const levels = [...cells.sample.levels].sort();
     const at = new Map(levels.map((l, k) => [l, k]));
     const remapped = Int32Array.from(found, (v) => (v < 0 ? v : (at.get(cells.sample?.levels[v] as string) as number)));
-    return fromSingles(ORIGIN, "Sample of origin", remapped, [...levels, "Shared"], [...levelColors(levels.length, null), SHARED_COLOR], levels.length);
+    return fromSingles(ORIGIN, "Sample of origin", remapped, [...levels, "Shared"], [...distinctColors(levels.length), SHARED_COLOR], levels.length);
   }
   if (choice.startsWith(COLUMN)) {
     const name = choice.slice(COLUMN.length);
     const cat = cells.columns.get(name);
     if (cat === undefined) return null;
-    const found = singles(net, side, cat.codes);
+    const found = modes(net, side, cat.codes, cat.levels);
     const used = new Set<number>();
     for (const v of found) if (v >= 0) used.add(v);
     const kept = [...used].sort((a, b) => a - b);
     const at = new Map(kept.map((v, k) => [v, k]));
-    const meta = input.manifest.meta.find((c) => c.name === name);
-    const given = meta !== undefined && meta.kind === "categorical" ? meta.colors : null;
-    const palette = levelColors(
-      kept.length,
-      kept.map((v) => (given === null || given === undefined ? null : (given[v] ?? null))),
-    );
+    const palette = distinctColors(kept.length);
     const remapped = Int32Array.from(found, (v) => (v < 0 ? v : (at.get(v) as number)));
-    return fromSingles(choice, name, remapped, [...kept.map((v) => cat.levels[v] as string), MIXED], [...palette, MIXED_COLOR], kept.length);
+    return fromSingles(choice, name, remapped, kept.map((v) => cat.levels[v] as string), palette, 0);
   }
   return null;
 }

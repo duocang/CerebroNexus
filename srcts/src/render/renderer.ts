@@ -85,8 +85,28 @@ export interface PanelSpec {
   rim?: { color: string; width: number };
 }
 
-/** What a panel draws over its points, in the coordinates of its space (a 2D camera only). */
+/** One pass over the polygons of cells (VIV-16): the triangles of their fill or the sides of their outline, one colour. */
+export interface CellPass {
+  /** Two vertex numbers of the layer's `xy` for each side to stroke. */
+  segments?: Uint32Array;
+  /** Three vertex numbers for each triangle to fill. */
+  triangles?: Uint32Array;
+  /** `#rrggbb[aa]`. */
+  color: string;
+  /** 0 to 1. */
+  opacity: number;
+  /** CSS pixels of a stroke; default 1. */
+  width?: number;
+}
+
+/** What a panel draws over (or under) its points, in the coordinates of its space (a 2D camera only). */
 export interface OverlayLayer {
+  /**
+   * The polygons of cells (VIV-16): `xy` holds every vertex of a section once and the passes pick vertices from it, so
+   * the vertices go to the GPU once while the passes change with the view. `under` is drawn under the points, in order
+   * (the fills and outlines of the cells); `over` over them (the ring of the cell the pointer is on, the picked cell).
+   */
+  cells?: { xy: Float32Array; under: CellPass[]; over?: CellPass[] };
   lines?: {
     /** Draw the lines under the points instead of over them (the edges of a network). */
     below?: boolean;
