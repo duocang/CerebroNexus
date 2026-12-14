@@ -4,6 +4,7 @@
 // looks the colour up in a 256-entry table (a colour scale, or black to the channel's colour). The channels are added
 // by blending, so a pixel needs the table lookup only, whatever the sample type.
 import type { TileSampler } from "./tilecache";
+import { SPLIT_DECLARE, SPLIT_DISCARD } from "./tilesplit";
 
 /** The quad of one tile, in the tile's own pixels; `vLocal` is the position inside the tile, in texels. */
 const VERTEX = `#version 300 es
@@ -62,8 +63,8 @@ export function tileFragment(sampler: TileSampler): string {
 uniform sampler2D uLut;
 // the window: a sample at or below x is level 0, at or above y level 255
 uniform vec2 uWindow;
-out vec4 outColor;
-void main() {${INSIDE}
+${SPLIT_DECLARE}out vec4 outColor;
+void main() {${SPLIT_DISCARD}${INSIDE}
   float v = clamp((${read} - uWindow.x) / (uWindow.y - uWindow.x), 0.0, 1.0);
   int k = int(floor(v * 255.0 + 0.5));
   outColor = vec4(texelFetch(uLut, ivec2(k, 0), 0).rgb, 1.0);

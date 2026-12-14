@@ -501,7 +501,7 @@
 2. 取样是最近邻：该层的像素是 `floor(u levelWidth / width)`、`floor(v levelHeight / height)`；该通道在 `levels` 里（最细的优先）第一个已有这块瓦片的层给出样本。`putTile(…, null)` 的位置不再往粗层找。
 3. 样本过窗口：`v = (sample - min) / (max - min)`，钳到 0 至 1，再 `k = floor(v 255 + 0.5)`（0 至 255）。
 4. 颜色：有 `colormap`，查 256 级表（`colormaps.ts`，`k` 级是 `colormapColor(name, k / 255)` 取整），低于窗口下端的样本也取表的第 0 项；没有 `colormap`，是 `color` 乘 `k / 255`（黑到 `color`），样本不高于 `min` 的什么也不加。
-5. 各通道相加，红、绿、蓝各自钳在 255；图范围内（有任一可见通道的瓦片）每个像素不透明（黑底），没有瓦片的地方透明。有 `split` 时 `side` 为 `left` 的通道只画在线的左边、`right` 的只画右边（线的位置与方向由 VIV-13g 定）。
+5. 各通道相加，红、绿、蓝各自钳在 255；图范围内（有任一可见通道的瓦片）每个像素不透明（黑底），没有瓦片的地方透明。有 `split` 时 `side` 为 `left` 的通道只画在线的左边（设备像素中心小于线）、`right` 的只画右边（中心在线上算右边）；线的位置与方向见下面"拆分线"一节。
 6. `opacity` 乘合成结果，再与面板背景按 alpha 合成（Q-016 第 1 条，待确认）。
 7. `rgb` 图：只有通道 0，没有窗口和色带，红、绿、蓝直接取前三个样本（16 位的取 `round(v 255 / 65535)`），第四个样本忽略，一律不透明。
 
@@ -526,16 +526,24 @@
 - **不透明度与底色**（Q-016 第 1 条，待确认）：面板背景透明、不透明度为 1、没有 `image` 时，通道直接加进清空的面板；否则（有底色、有底图、`opacity` 小于 1）先加进一张面板大小的离屏纹理（带深度缓冲，随面板大小重建），再按 `opacity` 以预乘 alpha 盖到面板上。结果与参考实现一致：图范围内每个像素不透明，没有瓦片的地方不动。
 - **每帧点名**：每次画之前 `TileCache.pin(面板 id, 图, 键…)` 点名这一帧要画的所有（可见通道 x 选中层加最粗层）瓦片。
 - **计数**：`stats.tilesDrawn`（累计，一块瓦片的一个通道算一次）、`tileStats().drawn`（该面板最近一次画的次数）。
-- **`rgb` 图**：`TileDrawer.draw` 在 `layer.rgb` 时只点名、不画（VIV-13f 在 `draw` 里加分派：一趟、不查窗口、`sampler` 为 `float` 或 `uint` 的 RGB8、RGBA8、RGB16UI、RGBA16UI 瓦片）。`split` 也还没有（VIV-13g：片元着色器里加一个设备像素 x 的 uniform，对 `side` 为 `left` 或 `right` 的通道丢弃另一侧）；`TileLayer.split` 现在被忽略。
+- **`rgb` 图**：`TileDrawer.draw` 在 `layer.rgb` 时只点名、不画（VIV-13f 在 `draw` 里加分派：一趟、不查窗口、`sampler` 为 `float` 或 `uint` 的 RGB8、RGBA8、RGB16UI、RGBA16UI 瓦片）。`split` 见下面"拆分线"一节（VIV-13g）。
 - **未处理**：上下文丢失后的重画由页面重放瓦片（同上）；真 GPU 上的用时和软件 WebGL2 对 `R32F`、整数纹理 `texelFetch` 的差异未测。
 
 **没有处理的**：上下文丢失（记在 `issues-fp11.md`）：瓦片丢失后由页面重新放进来，渲染器只保证不崩并报明确的错误（VIV-13c，见上）。
+
+**拆分线与 Z/T 平面**（VIV-13g，`srcts/src/render/tilesplit.ts`；`tileshaders.ts`、`tiledraw.ts` 各加几行）：
+
+- **线的位置**：`TileLayer.split.x` 是第 0 层的 x（像素）；线在屏幕上是竖线，x 取第 0 层的点 `(split.x, height / 2)` 经 `matrix` 和面板的变换后的设备像素 x（`splitEdge`），所以相机平移、缩放、旋转、翻转时线始终过图上同一个点，不随屏幕固定（缺口 7 的建议）。Canvas 2D 路径用同一个点（`canvas2dtiles.ts`：`compose(from, matrix)` 的 `a split.x + c height/2 + e`），两边的数相同（`render-tiles-split.test.ts` 在 DPR 1、1.5、2 与旋转、剪切、翻转下核对到 0.01 像素）。
+- **着色器**：片元着色器多两个 uniform，`uSplitX`（线在当前帧缓冲里的设备像素 x，与 `gl_FragCoord.x` 同一个坐标）和 `uSide`（这一趟的通道：-1 左、1 右、0 两边）。`uSide` 为 -1 且 `gl_FragCoord.x >= uSplitX`、或为 1 且 `gl_FragCoord.x < uSplitX` 的片元 `discard`。直接画进画布时 `gl_FragCoord` 是画布设备像素，所以 `uSplitX` 是线相对面板左边的距离加面板的设备 x；经离屏纹理合成时 `gl_FragCoord` 是纹理自己的坐标（从 0 起），`uSplitX` 不加面板的 x。没有 `split` 时 `uSide` 一律 0，`side` 被忽略。写深度的程序（文件里没有的块）不切：同一通道的粗细层在被切掉的一侧都不画。
+- **改位置的代价**：改 `split.x` 只改 uniform，不取数、不上传（`tileUploads`、`textureUploads` 不变），一次 `flush` 一帧。
+- **Z/T 平面**：平面在瓦片键里（`keyOf`），换平面只换这一帧要画的键，着色器不变；别的平面的纹理留在设备上，由预算按最久未用淘汰，回到看过的平面不取数、不上传；没到的平面什么也不画（不借别的平面的瓦片）。`TileSource.update` 的 `plane` 一变，旧平面未发出的请求不发、已发出的取消，新平面的缺块才取；单平面的图地址里没有 z、t。
+- **整图缩略（概览的技术基础）**：同一张图可以在第二个小面板里画（同一个 `TileLayer.id`）；整图适配进 160 x 120 时 `visibleTiles` 选最粗层，所以只画最粗层的瓦片，不另取、不另传（主面板点名的最粗层纹理就是它的），`TileSource.update` 多一个面板时已持有的瓦片不再请求。界面是 VIV-15。
 
 **Canvas 2D 的瓦片合成**（VIV-13h，`srcts/src/render/canvas2dtiles.ts`、`canvas2dtilecompose.ts`、`canvas2dtilestore.ts`；`canvas2d.ts` 只委托）：
 
 - **接口同上**：`putTile`、`hasTile`、`dropTiles`、`tileStats` 与 WebGL2 路径同义，检查同样的字段（`checkTileLayer` 共用），错误信息同形。不同的只有一点：样本要在 CPU 里读，所以渲染器按引用留着收到的 `DecodedTile`（不复制），字节数按 `data.byteLength` 记，`TILE_BUDGET_BYTES` 内最久未画的先出；面板点名的瓦片、刚放进来的瓦片不出，最粗层在合计不超过预算一半时常驻（规则同纹理缓存）。
 - **画法**：面板的每个设备像素取中心，经面板变换和 `matrix` 的逆回到第 0 层的位置，每个显示的通道各取最近邻样本（先在 `visibleTiles` 选的那一层找，没有再找最粗层；`putTile(…, null)` 的位置不再往粗层找），过窗口、查 256 级表，相加并各通道钳在 255；图范围内有任一通道的瓦片就不透明，没有就透明；`opacity` 作用于合成结果再按 alpha 盖在面板背景和 `image` 上；次序：背景、`image`、瓦片、`overlay` 下层、点、`overlay` 上层。只画二维相机（三维相机的面板不画瓦片，与 `image` 相同）。逐像素而不是逐瓦片 `drawImage`：瓦片边缘在非整数位置上抗锯齿会留缝，逐像素的结果与 `tile-reference.ts` 同一个公式。
-- **有 `split` 时**：竖线在屏幕上的 x 取第 0 层的点 `(split.x, height / 2)` 经 `matrix` 和面板变换后的 x，`left` 的通道只画在线左边（像素中心小于它），`right` 的只画右边；这是缺口 7 的建议做法，细节由 VIV-13g 定，13g 改了要同步。
+- **有 `split` 时**：竖线在屏幕上的 x 取第 0 层的点 `(split.x, height / 2)` 经 `matrix` 和面板变换后的 x，`left` 的通道只画在线左边（像素中心小于它），`right` 的只画右边；与 WebGL2 路径同一个约定，见"拆分线"一节（VIV-13g 已核对两边的数是同一个）。
 - **通道上限**：显示的通道多于 `CANVAS2D_MAX_CHANNELS`（8）时只画前 8 个，面板左下角写 "Showing 8 of N channels (no WebGL2)"（也在 PNG 里），`stats.channelsCapped[面板]` 为 `{drawn, of}`；`rgb` 图只有 1 个通道。
 - **合成的缓存与相机移动**：每个面板记着上一次的合成（设备像素大小的画布）、合成时的视图和内容（层的字段去掉 `opacity`，加该图瓦片的变动次数）。同内容同视图的帧直接画它（只改 `opacity` 在此列），`stats.tileComposes` 不增；相机在 `CANVAS2D_SETTLE_MS` 内动过时，把它按新旧视图的差移位缩放地画出来（不合成），面板停下后重画一次并重合成；面板大小变了、没有旧的合成时仍当场合成。
 - **探针**：`Renderer.stats`（后备）多 `channelsCapped` 和 `tileComposes`；`gpu()` 的形状不变。
