@@ -269,6 +269,11 @@ export function ScatterStage({ session, canvas, frame, failure, bridge, tools, o
                   Table
                 </button>
               )}
+              {session.selectionFocus && (
+                <button type="button" title="Zoom this panel to the selection" onClick={() => session.focusSelection()}>
+                  Focus
+                </button>
+              )}
               <button type="button" onClick={() => session.clearSelection()}>
                 Clear
               </button>
