@@ -502,3 +502,30 @@ test_that("a picture halved to fit is a note of the build report, not a refusal 
   expect_match(info$left_out[[1L]], "halved 1 time, to 4101 x 11")
   expect_true(validateCerebro(built$path, "full")$ok)
 })
+
+test_that("a tiled image is cached independently of its display choices", {
+  esp_skip()
+  path <- withr::local_tempfile(fileext = ".ome.tif")
+  write_test_tiff(path, names = c("DAPI", "CD3", "CD8"))
+  img <- list(
+    section = "section1", label = "scan",
+    file = list(path = path, identity = eng_identity(path)),
+    channels = list(DAPI = list(color = "#abcdef")),
+    registration = as.list(c(1, 0, 0.3, 1, 2, 4))
+  )
+  recipe <- esp_recipe(esp_source(), spatial.images = list(img))
+  cnx_copy_counter_reset()
+  a <- esp_build(recipe)
+  expect_true(validateCerebro(a$path, "full")$ok)
+  expect_equal(cnx_copy_counter$opened, 1)
+  img$label <- "changed"
+  img$channels$DAPI$color <- "#123456"
+  b <- esp_build(esp_edit(recipe, spatial.images = list(img)), a$cache)
+  expect_equal(cnx_copy_counter$opened, 1)
+  expect_identical(a$res[["d01/images"]]$dir, b$res[["d01/images"]]$dir)
+  expect_true(validateCerebro(b$path, "full")$ok)
+  added <- b$manifest$spatial$sections[[1]]$images[[2]]
+  expect_equal(added$label, "changed")
+  expect_equal(added$channels[[1]]$color, "#123456")
+  expect_equal(as.numeric(unlist(added$affine)), unlist(img$registration))
+})

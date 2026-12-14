@@ -16,7 +16,7 @@
 #'
 #' @param name The step's name (`"expression"`, `"analysis:markers"`).
 #' @param version A whole number. Raising it makes every key of the step new.
-#' @param fields Paths into the data set's recipe (`"expression.assay"`,
+#' @param fields A function selecting the key material, or paths into the data set's recipe (`"expression.assay"`,
 #'   `"source"`, `"."` for all of it) whose values enter the key.
 #' @param except Paths taken out of what `fields` selected.
 #' @param deps The names of steps of the same data set this step needs, or a
@@ -159,7 +159,7 @@ eng_step_key <- function(
   recipe = NULL
 ) {
   source <- if (identical(step$scope, "recipe")) recipe else dataset
-  fields <- stats::setNames(
+  fields <- if (is.function(step$fields)) step$fields(source) else stats::setNames(
     lapply(step$fields, function(path) {
       value <- eng_field_get(source, path)
       for (drop in step$except) {

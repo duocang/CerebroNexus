@@ -124,8 +124,14 @@ eng_steps <- function() {
       }
     ),
     eng_step(
+      "images",
+      fields = eng_image_files,
+      when = function(dataset, inputs) length(eng_image_files(dataset)) > 0L,
+      run = eng_run_images
+    ),
+    eng_step(
       "assemble",
-      version = 2L,
+      version = 3L,
       fields = ".",
       except = "acknowledged",
       deps = function(present) {

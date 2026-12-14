@@ -362,7 +362,7 @@ eng_assemble_spatial <- function(eff, first_of, kept, bad) {
     align <- img$align
     opacity <- align$opacity
     align$opacity <- NULL
-    if (is.null(img$file)) {
+    if (is.null(img$file) && is.null(img$url)) {
       if (!is.null(img$range) || !is.null(img$region)) {
         bad(sprintf(
           "spatial.images '%s' of section '%s' is a picture the source has: only align can be changed",
@@ -380,8 +380,12 @@ eng_assemble_spatial <- function(eff, first_of, kept, bad) {
       pictures[[length(pictures) + 1L]] <- list(
         section = img$section,
         label = img$label,
-        file = eng_attach_path(img$file),
-        range = img$range %||% list(mode = "fit"),
+        file = if (!is.null(img$file)) eng_attach_path(img$file),
+        url = img$url,
+        channels = img$channels,
+        link = img$link,
+        registration = eng_image_registration(img$registration),
+        range = img$range,
         align = if (length(align)) align,
         region = img$region,
         opacity = opacity
@@ -518,7 +522,16 @@ eng_run_assemble <- function(ctx) {
   }
   eff <- eng_assemble_effective(ctx$dataset, frags)
   made <- eng_assemble_args(eff, frags)
+  if ("images" %in% names(ctx$deps)) {
+    made$args$pictures <- eng_cached_images(
+      made$args$pictures, ctx$deps[["images"]], eff$spatial$images
+    )
+  }
   path <- file.path(ctx$dir, "dataset.cnx")
+  if (!is.null(ctx$recipe$output$remote_image_hosts)) {
+    old <- options(cerebro.remote_image_hosts = unlist(ctx$recipe$output$remote_image_hosts))
+    on.exit(options(old), add = TRUE)
+  }
   fingerprint <- do.call(
     cnxAssemble,
     c(list(path = path, fragments = unname(frags$dirs)), made$args)

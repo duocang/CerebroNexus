@@ -268,6 +268,7 @@ eng_spatial_picture_issues <- function(add, sp, sections, st) {
   for (img in sp[["images"]]) {
     label <- img$label
     section <- eng_spatial_section_of(sections, img$section)
+    if (!is.null(img$url)) next
     if (is.null(img$file)) {
       eng_spatial_source_picture(add, img, section, st)
       next
