@@ -318,7 +318,7 @@ vapp_immune_diversity_plot <- function(table, metric, x_label, group_label) {
       hoverinfo = "text"
     )
   }
-  vapp_immune_finish(
+  fig <- vapp_immune_finish(
     fig,
     x_label,
     metric,
@@ -331,6 +331,11 @@ vapp_immune_diversity_plot <- function(table, metric, x_label, group_label) {
     ),
     legend = list(title = list(text = group_label))
   )
+  # plotly R lays a box that has x and no y down (orientation "h", whatever
+  # was asked for), so the boxes are stood up after the figure is built
+  fig <- plotly::plotly_build(fig)
+  fig$x$data[[1L]]$orientation <- "v"
+  fig
 }
 
 # Sharing: the number of clonotypes in each class, as bars with counts.

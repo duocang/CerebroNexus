@@ -44,7 +44,7 @@ const pick = (page, id, value) => page.locator(`[id="${P}-${id}"]`).selectOption
 const traces = (page) =>
   page.evaluate(() => {
     const g = [...document.querySelectorAll(".js-plotly-plot")].find((e) => e.offsetParent !== null);
-    return g?.data ? g.data.map((t) => ({ type: t.type, name: t.name, x: t.x, y: t.y })) : null;
+    return g?.data ? g.data.map((t) => ({ type: t.type, name: t.name, x: t.x, y: t.y, orientation: t.orientation })) : null;
   });
 /** Reads the figure until `check` has nothing to say about it (it returns ""), or says what differed after the time is up. */
 async function until(page, check, timeout = 90_000) {
@@ -155,6 +155,8 @@ for (const [id, name] of SETS) {
           if (m.y.length !== w.n || Math.abs(mean - w.mean) > 0.05) return `${g}: n ${m.y.length} mean ${mean}, want ${w.n} ${w.mean}`;
         }
         const box = t.find((u) => u.type === "box");
+        // precomputed quartiles with no y data: without the orientation plotly lays the boxes down along x
+        if (box?.orientation !== "v") return `box orientation ${box?.orientation}`;
         return JSON.stringify(box?.x) === JSON.stringify(R.diversity.boxX) ? "" : `box x ${JSON.stringify(box?.x)}`;
       });
       await page.screenshot({ path: path.join(SHOTS, `content-immune-${name}-diversity.png`) });
