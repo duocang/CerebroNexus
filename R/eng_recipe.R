@@ -114,7 +114,7 @@ eng_recipe_check <- function(recipe) {
       )
     )
   }
-  out <- c(out, eng_recipe_spatial_problems(recipe[["datasets"]]))
+  out <- c(out, eng_recipe_spatial_problems(recipe[["datasets"]], recipe$output$remote_image_hosts))
   output <- recipe[["output"]]
   if (isTRUE(output[["login"]]) && identical(output[["kind"]], "datasets")) {
     out <- c(
@@ -130,7 +130,7 @@ eng_recipe_check <- function(recipe) {
 # a picture the source has (no `file`) that is given a `range` or a `region`:
 # only its alignment can be changed. What needs the data (a section that is not
 # in the file, a column that is not there) is `eng_issues()`.
-eng_recipe_spatial_problems <- function(datasets) {
+eng_recipe_spatial_problems <- function(datasets, hosts = NULL) {
   out <- character()
   for (d in datasets) {
     sp <- d[["spatial"]]
@@ -146,8 +146,25 @@ eng_recipe_spatial_problems <- function(datasets) {
       )
     }
     for (img in sp[["images"]]) {
+      if (!is.null(img$url)) {
+        if (!is.null(img$file) || isTRUE(img$link)) {
+          out <- c(out, "spatial.images: url cannot be combined with file or link")
+        }
+        if (grepl("^https?://[^/]*@", img$url, ignore.case = TRUE)) {
+          out <- c(out, "spatial.images [image_url]: credentials in an image URL are not allowed")
+        } else if (!img_host_allowed(img$url, unlist(hosts))) {
+          out <- c(out, "spatial.images [image_host]: invalid URL or host outside remote_image_hosts")
+        }
+      }
+      if (!is.null(img$registration) && !is.null(img$range)) {
+        out <- c(out, "spatial.images: choose either registration or range")
+      }
+      if (is.null(img$file) && is.null(img$url) &&
+          any(c("registration", "channels", "link") %in% names(img))) {
+        out <- c(out, "spatial.images: source pictures take only alignment")
+      }
       if (
-        is.null(img[["file"]]) &&
+        is.null(img[["file"]]) && is.null(img$url) &&
           (!is.null(img[["range"]]) || !is.null(img[["region"]]))
       ) {
         out <- c(

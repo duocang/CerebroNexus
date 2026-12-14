@@ -112,13 +112,19 @@ cnx_copy_stream <- function(from, to, buffer = CNX_COPY_BUFFER) {
 #' @return A data frame: `path`, `bytes`, `hash`; the total copy and hash time
 #'   is the attribute `seconds` (a named vector).
 #' @noRd
-cnx_copy_files <- function(root, dir, from, members, buffer = CNX_COPY_BUFFER) {
+cnx_copy_files <- function(
+  root, dir, from, members, buffer = CNX_COPY_BUFFER, cached = NULL
+) {
   made <- lapply(seq_along(from), function(i) {
-    cnx_copy_stream(
-      from[[i]],
-      file.path(cnx_full_path(root, dir), members[[i]]),
-      buffer
-    )
+    dest <- file.path(cnx_full_path(root, dir), members[[i]])
+    hash <- cached[[members[[i]]]]
+    if (!is.null(hash)) {
+      dir.create(dirname(dest), recursive = TRUE, showWarnings = FALSE)
+      if (cnx_hard_link(from[[i]], dest)) {
+        return(list(bytes = file.size(dest), hash = hash, copy_seconds = 0, hash_seconds = 0))
+      }
+    }
+    cnx_copy_stream(from[[i]], dest, buffer)
   })
   out <- data.frame(
     path = members,

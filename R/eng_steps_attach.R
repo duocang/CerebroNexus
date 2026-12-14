@@ -309,14 +309,9 @@ eng_attach_images <- function(entries) {
   out <- list()
   for (entry in entries) {
     path <- eng_attach_path(entry$file)
-    if (eng_attach_extension(path) %in% c("tif", "tiff")) {
-      eng_bad_attachment(
-        path,
-        "TIFF pictures are not read; save the picture as PNG or JPEG first"
-      )
-    }
+    tiled <- cnx_image_is_tiled(list(file = path))
     info <- tryCatch(
-      cnx_image_info(path),
+      if (tiled) img_info(path) else cnx_image_info(path),
       error = function(e) eng_bad_attachment(path, conditionMessage(e))
     )
     name <- entry$name
@@ -326,7 +321,7 @@ eng_attach_images <- function(entries) {
       format = info$format,
       width = info$width,
       height = info$height,
-      bytes = length(info$bytes)
+      bytes = if (tiled) entry$file$identity$bytes else length(info$bytes)
     )
   }
   out

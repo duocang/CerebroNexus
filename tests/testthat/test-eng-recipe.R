@@ -493,7 +493,10 @@ test_that("the spatial keys are the ones spec 6.5.1 names, and no others", {
   )
   expect_identical(
     names(d$spatial_image$properties),
-    c("section", "label", "file", "range", "align", "region")
+    c(
+      "section", "label", "file", "range", "align", "region",
+      "url", "link", "channels", "registration"
+    )
   )
   expect_identical(
     names(d$image_align$properties),

@@ -440,7 +440,7 @@ test_that("immune files must be repertoires, and samples must not repeat", {
   )
 })
 
-test_that("pictures are checked and described, TIFF and broken files are refused", {
+test_that("PNG and TIFF are described, broken files are refused", {
   skip_if_not_installed("png")
   dir <- withr::local_tempdir()
   img <- file.path(dir, "slide.png")
@@ -460,12 +460,17 @@ test_that("pictures are checked and described, TIFF and broken files are refused
   expect_identical(info$images[["slide.png"]]$format, "png")
 
   tiff <- file.path(dir, "slide.tif")
+  write_test_tiff(tiff, levels = 2L)
+  facts <- eng_attach_images(list(list(file = file_ref(tiff))))[["slide.tif"]]
+  expect_equal(facts$width, 40)
+  expect_equal(facts$height, 30)
+  expect_equal(facts$bytes, file.size(tiff))
   writeLines("II*", tiff)
   expect_error(
     eng_run_attach(attach_ctx(list(
       attachments = list(images = list(list(file = file_ref(tiff))))
     ))),
-    "PNG or JPEG",
+    "slide.tif",
     class = "eng_bad_attachment"
   )
   fake <- file.path(dir, "fake.png")

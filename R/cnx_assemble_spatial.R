@@ -218,7 +218,7 @@ cnx_asm_pictures <- function(pictures, labels) {
   out <- list()
   for (p in pictures) {
     bad <- function(why) cnx_asm_bad("pictures", why)
-    if (!is.list(p) || !is.character(p$section) || !is.character(p$file)) {
+    if (!is.list(p) || !is.character(p$section) || (!is.character(p$file) && !is.character(p$url))) {
       bad("each is list(section, label, file, range, align, region, opacity)")
     }
     if (!p$section %in% labels) {
@@ -227,7 +227,7 @@ cnx_asm_pictures <- function(pictures, labels) {
     if (!is.character(p$label) || length(p$label) != 1L || !nzchar(p$label)) {
       bad("a picture needs a label")
     }
-    if (!file.exists(p$file)) {
+    if (is.null(p$url) && !file.exists(p$file)) {
       bad(sprintf("%s is not there", p$file))
     }
     mode <- p$range$mode %||% "fit"
@@ -412,6 +412,21 @@ cnx_asm_add_pictures <- function(asm, it, e, mine, roi_column) {
         ),
         class = "cnx_bad_assemble"
       )
+    }
+    if (cnx_image_is_tiled(p)) {
+      p$roi <- if (!is.null(p$region)) {
+        cnx_asm_roi_box(asm, it, roi_column, p$region, p$label)
+      }
+      p$placement <- list(
+        box = p$roi %||% box, axis = it$entry$source_y_axis,
+        range = p$range, align = p$align, registration = p$registration
+      )
+      e$images <- c(e$images, list(cnx_section_image(st, e$id, p)))
+      next
+    }
+    cnx_check_rgb_spec(p[c("channels", "link", "url")], p$label)
+    if (!is.null(p$registration)) {
+      cnx_asm_bad("pictures", "registration requires a tiled picture")
     }
     info <- cnx_image_info(p$file)
     halvings <- eng_spatial_halvings(info$width, info$height)
