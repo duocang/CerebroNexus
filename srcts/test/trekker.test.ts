@@ -535,9 +535,9 @@ describe("the picture the app gives instead of the data set's own (TRK-010, FP-0
     expect(parseExternal({ image: true, url: "u", width: 2, height: 2 })?.label).toBe("Histology image");
   });
 
-  it("puts the picture on the bounds the app gave, first pixel row at the lowest y", () => {
+  it("puts the picture on the bounds the app gave, first pixel row at the highest y", () => {
     const img = externalImage({ url: "u", width: 600, height: 400, label: "x", bounds: [[100, 700], [50, 450]] }, [[0, 1], [0, 1]]);
-    expect(img.affine).toEqual([1, 0, 0, 1, 100, 50]);
+    expect(img.affine).toEqual([1, 0, 0, -1, 100, 450]);
     expect(img.levels.length).toBe(1);
     expect(img.levels[0]?.res.path).toBe("u");
   });
@@ -545,7 +545,7 @@ describe("the picture the app gives instead of the data set's own (TRK-010, FP-0
   it("fits the picture into the nuclei's bounds, keeping its shape, in the middle", () => {
     const img = externalImage({ url: "u", width: 600, height: 400, label: "x", bounds: null }, [[0, 300], [0, 300]]);
     // 300 / 600 = 0.5 is the largest scale that fits; 200 of height is used, 50 is left on each side
-    expect(img.affine).toEqual([0.5, 0, 0, 0.5, 0, 50]);
+    expect(img.affine).toEqual([0.5, 0, 0, -0.5, 0, 250]);
   });
 
   it("asks R once, for this data set's picture, and shows it before the data set's own", async () => {

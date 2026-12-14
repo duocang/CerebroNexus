@@ -5,10 +5,10 @@
 // The data set is not in the repository (CNX_CONTENT_DATA, else Projects/data/large-examples/cnx-content): without it the
 // file passes with the tests skipped.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
-import { canvasBox, choose, openSettings, ROOT, settled, snapshot, startBrowser, startMany, openOn, useTool } from "./harness.mjs";
+import { canvasBox, choose, closeSettings, openSettings, ROOT, settled, snapshot, startBrowser, startMany, openOn, useTool } from "./harness.mjs";
 
 const DATA = [process.env.CNX_CONTENT_DATA, "C:/Users/wangx/Projects/data/large-examples/cnx-content", "/mnt/c/Users/wangx/Projects/data/large-examples/cnx-content"].find((d) => d !== undefined && d !== "" && existsSync(path.join(d, "trekker-demo.cnx", "manifest.json")));
 const ref = JSON.parse(readFileSync(path.join(ROOT, "tests", "reference", "content", "pages", "trekker-page.json"), "utf8"));
@@ -419,6 +419,121 @@ describe("FP-06 the Trekker panel of the Linked views page against the old page"
     assert.equal(after.pick, null);
     assert.equal(after.inspector, null);
     assert.equal(await page.locator('[data-pick="true"]').count(), 0);
+    await page.close();
+  });
+});
+
+// ---- the picture of the app (`trekker_image` of config.json): where it lies and which way up ----
+const HE = path.join(DATA ?? "", "..", "content-inputs", "trekker-4-tissues");
+const HE_OK = DATA !== undefined && existsSync(path.join(HE, "tissue_01_he.jpg"));
+/** Size of a JPEG, from its start-of-frame marker. */
+function jpegSize(file) {
+  const b = readFileSync(file);
+  for (let i = 2; i + 9 < b.length; ) {
+    if (b[i] !== 0xff) { i++; continue; }
+    const m = b[i + 1];
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { height: b.readUInt16BE(i + 5), width: b.readUInt16BE(i + 7) };
+    i += 2 + b.readUInt16BE(i + 2);
+  }
+  throw new Error(`no size in ${file}`);
+}
+/** The brightness (0 to 255) of the middle of a 7 x 7 patch of the page at each of the points, from a screenshot. */
+async function brightness(page, points) {
+  const png = await page.screenshot();
+  const probe = await browser.newPage();
+  const out = await probe.evaluate(async ([data, pts]) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${data}`;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = img.width;
+    c.height = img.height;
+    const g = c.getContext("2d");
+    g.drawImage(img, 0, 0);
+    return pts.map(([x, y]) => {
+      const v = [];
+      const d = g.getImageData(Math.round(x) - 3, Math.round(y) - 3, 7, 7).data;
+      for (let k = 0; k < d.length; k += 4) v.push((d[k] + d[k + 1] + d[k + 2]) / 3);
+      v.sort((a, b) => a - b);
+      return v[Math.floor(v.length / 2)];
+    });
+  }, [png.toString("base64"), points]);
+  await probe.close();
+  return out;
+}
+
+describe("FP-06 the picture of the app, on the tissue pictures of the four-tissue example", { skip: skip || (HE_OK ? false : "the H&E pictures are not on this machine") }, () => {
+  // the extent of the 1,000 nuclei, read from the file
+  let ext;
+  const apps = {};
+  before(async () => {
+    if (skip || !HE_OK) return;
+    const f = readFileSync(path.join(DATA, "trekker-demo.cnx", "trekker", "xy.f32"));
+    const xy = new Float32Array(f.buffer, f.byteOffset, f.byteLength / 4);
+    ext = [Infinity, -Infinity, Infinity, -Infinity];
+    for (let i = 0; i < xy.length; i += 2) {
+      ext = [Math.min(ext[0], xy[i]), Math.max(ext[1], xy[i]), Math.min(ext[2], xy[i + 1]), Math.max(ext[3], xy[i + 1])];
+    }
+    const dir = path.join(DATA, "trekker-demo.cnx");
+    const copy = (n) => (tmp) => {
+      cpSync(path.join(HE, `tissue_0${n}_he.jpg`), path.join(tmp, `tissue_0${n}_he.jpg`));
+    };
+    apps.bounds = await startMany((tmp) => (copy(1)(tmp), [{ id: "t", name: "Trekker demo", dir, trekker_image: { file: "tissue_01_he.jpg", label: "H&E tissue 1", bounds: ext } }]), "trekker");
+    apps.fit = await startMany((tmp) => (copy(2)(tmp), [{ id: "t", name: "Trekker demo", dir, trekker_image: { file: "tissue_02_he.jpg", label: "H&E tissue 2" } }]), "trekker");
+  });
+  after(async () => {
+    for (const a of Object.values(apps)) await a?.stop();
+  });
+
+  /** Opens the Spatial only view with the picture opaque, and gives the pixel of a point of the picture `(u, v)` (pixels of the file, v down). */
+  async function opened(app, where) {
+    const page = await openOn(browser, app, "page=trekker&dataset=t", { width: 1440, height: 900 });
+    await page.waitForFunction(() => window.__cnxProbe?.panels().length > 0);
+    await choose(page, "View", "Spatial only");
+    await page.waitForFunction(() => window.__cnxProbe.panels()[0]?.image?.level === 0, null, { timeout: 30000 });
+    await openSettings(page);
+    await page.locator(".cnx-slider", { has: page.locator("label", { hasText: "Picture opacity" }) }).locator("input").fill("1").catch(() => undefined);
+    await closeSettings(page);
+    // hide the nuclei behind the picture's test points: colour by nothing is not offered, so the nuclei are left, and the median of a patch is read
+    await settled(page, 500);
+    const s = await snapshot(page);
+    const cam = s.panels[0].camera;
+    const b = await canvasBox(page);
+    return { page, s, at: (x, y) => [b.x + ((x - cam.x0) / (cam.x1 - cam.x0)) * b.w, b.y + ((cam.y1 - y) / (cam.y1 - cam.y0)) * b.h] };
+  }
+
+  test("with bounds: the top row of the picture is at the highest y and the picture is stretched over the bounds, as the old page put it (the two holes of tissue 1 tell which way up it is and where it lies)", async () => {
+    const app = apps.bounds;
+    const { width: W, height: H } = jpegSize(path.join(app.tmp, "tissue_01_he.jpg"));
+    const { page, s, at } = await opened(app);
+    assert.equal(s.stats.trekker.picture?.label ?? s.controls.picture.label, "H&E tissue 1");
+    const place = (u, v) => at(ext[0] + (u / W) * (ext[1] - ext[0]), ext[3] - (v / H) * (ext[3] - ext[2]));
+    // the left hole lies above the right one in the picture (centres at about 0.35 and 0.64 of the width, 0.44 and 0.61 of the height)
+    const holes = [[0.35 * W, 0.44 * H], [0.64 * W, 0.61 * H]];
+    const same = holes.map(([u, v]) => place(u, v));
+    const flipped = holes.map(([u, v]) => place(u, H - v));
+    const lit = await brightness(page, [...same, ...flipped]);
+    // a hole is the white of the page, the tissue is pink (the nuclei lie over both, the median of a patch is read)
+    assert.ok(lit[0] > lit[2] + 15 && lit[1] > lit[3] + 15, `holes ${lit.slice(0, 2)} against the tissue where a flipped picture has them ${lit.slice(2)}`);
+    await page.screenshot({ path: path.join(process.env.CNX_T_SHOTS ?? "C:/Users/wangx/Projects/catch/rebuild/t", "content-trekker-image-bounds.png") });
+    await page.close();
+  });
+
+  test("without bounds: the picture keeps its shape and lies in the middle of the nuclei's extent", async () => {
+    const app = apps.fit;
+    const { width: W, height: H } = jpegSize(path.join(app.tmp, "tissue_02_he.jpg"));
+    const { page, s, at } = await opened(app);
+    assert.equal(s.controls.picture.external, true);
+    const w = ext[1] - ext[0];
+    const h = ext[3] - ext[2];
+    const k = Math.min(w / W, h / H);
+    const cx = (ext[0] + ext[1]) / 2;
+    const cy = (ext[2] + ext[3]) / 2;
+    const place = (u, v) => at(cx + (u - W / 2) * k, cy - (v - H / 2) * k);
+    const holes = [[0.35 * W, 0.44 * H], [0.64 * W, 0.61 * H]];
+    const lit = await brightness(page, [...holes.map(([u, v]) => place(u, v)), ...holes.map(([u, v]) => place(u, H - v))]);
+    assert.ok(lit[0] > lit[2] + 15 && lit[1] > lit[3] + 15, `holes ${lit.slice(0, 2)} against ${lit.slice(2)}`);
+    await page.screenshot({ path: path.join(process.env.CNX_T_SHOTS ?? "C:/Users/wangx/Projects/catch/rebuild/t", "content-trekker-image-fit.png") });
     await page.close();
   });
 });
