@@ -156,36 +156,45 @@ eng_h5_stream <- function(ctx, path, n_cells, genes) {
     prefix = ctx$prefix
   )
   n_genes <- length(genes)
-  read <- function(from, to) {
-    block <- .h5adStreamReadBlock(source, from - 1, to)
-    n <- to - from + 1
-    built <- tryCatch(
-      methods::new(
-        "dgCMatrix",
-        i = block$gene,
-        p = block$p,
-        x = block$value,
-        Dim = c(n_genes, as.integer(n))
-      ),
-      error = function(e) NULL
-    )
-    if (is.null(built)) {
-      built <- Matrix::sparseMatrix(
-        i = block$gene + 1L,
-        j = rep.int(seq_len(n), diff(block$p)),
-        x = block$value,
-        dims = c(n_genes, as.integer(n))
-      )
-    }
-    built
-  }
-  cnx_cell_source(
+  read <- function(from, to) eng_h5_stream_block(source, from, to)
+  out <- cnx_cell_source(
     n_cells = n_cells,
     n_genes = n_genes,
     read = read,
     nnz = source$nnz,
     genes = genes
   )
+  out$csr <- source
+  out$csr_helpers <- list(
+    read_block = eng_h5_stream_block,
+    .h5adStreamReadBlock = .h5adStreamReadBlock
+  )
+  out
+}
+
+eng_h5_stream_block <- function(source, from, to) {
+  n_genes <- source$n_vars
+  block <- .h5adStreamReadBlock(source, from - 1, to)
+  n <- to - from + 1
+  built <- tryCatch(
+    methods::new(
+      "dgCMatrix",
+      i = block$gene,
+      p = block$p,
+      x = block$value,
+      Dim = c(n_genes, as.integer(n))
+    ),
+    error = function(e) NULL
+  )
+  if (is.null(built)) {
+    built <- Matrix::sparseMatrix(
+      i = block$gene + 1L,
+      j = rep.int(seq_len(n), diff(block$p)),
+      x = block$value,
+      dims = c(n_genes, as.integer(n))
+    )
+  }
+  built
 }
 
 # The other modalities of an h5mu file (not the expression one, not the

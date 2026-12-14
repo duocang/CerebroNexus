@@ -137,5 +137,14 @@ cnx_expr_compressor <- function(root, workers = 1L) {
     )
   }
 
-  list(submit = submit, finish = finish, close = close)
+  # A CSR worker can seal an entire chunk during its merge. Only chunks
+  # spanning jobs still have to be written in the caller.
+  register <- function(k, info) {
+    st$results[[k + 1L]] <- info
+  }
+  serial <- function() {
+    stopifnot(is.null(st$profile))
+    workers <<- 1L
+  }
+  list(submit = submit, finish = finish, close = close, register = register, serial = serial)
 }
