@@ -69,9 +69,13 @@ export interface LooksHost {
 export class SectionLooks {
   constructor(private readonly host: LooksHost) {}
 
+  /** Preview-only presets, including views opened after the edit. */
+  draft = new Map<string, Presets>();
+
   /** The presets of a panel's view (SPT-019): its section's, and its ROI's over them. */
   of(view: ViewDef, sec: SectionData): Presets | null {
-    return withRoi(sec.presets, this.host.scope.presetRoi(view, this.host.chosen.value.length === 1));
+    const overrides = this.draft.get(view.section);
+    return withRoi(overrides === undefined ? sec.presets : { ...sec.presets, ...overrides }, this.host.scope.presetRoi(view, this.host.chosen.value.length === 1));
   }
 
   /** Where the camera of a view starts: all of it, turned and flipped as the author preset. */

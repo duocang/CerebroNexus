@@ -46,8 +46,10 @@ function goTo(model: BuilderModel, issue: BldIssue, doc: Document): void {
 }
 
 /** The two views of a data set that has sections: the projection, and the sections themselves. */
-function PreviewPane({ model, store, entry, choice, sections }: { model: BuilderModel; store: Store; entry: DatasetEntry; choice: PreviewChoice; sections: number }): VNode {
+function PreviewPane({ model, store, entry, choice, sections, spatial }: { spatial: RecipeDataset["spatial"]; model: BuilderModel; store: Store; entry: DatasetEntry; choice: PreviewChoice; sections: number }): VNode {
   const [view, setView] = useState<"projection" | "spatial">("projection");
+  const draft = model.spatialDraft.value;
+  const settings = draft?.id === entry.key && draft.fingerprint === entry.fingerprint ? draft.value : spatial;
   return (
     <div class="bld-preview-pane">
       {sections > 0 && (
@@ -60,7 +62,7 @@ function PreviewPane({ model, store, entry, choice, sections }: { model: Builder
         </div>
       )}
       {view === "spatial" && sections > 0 ? (
-        <SpatialPreview store={store} entry={entry} choice={choice} onSession={(s) => (model.previewingSpatial.value = s)} />
+        <SpatialPreview spatial={settings} store={store} entry={entry} choice={choice} onSession={(s) => (model.previewingSpatial.value = s)} />
       ) : (
         <Preview store={store} entry={entry} choice={choice} onSession={(s) => (model.previewing.value = s)} />
       )}
@@ -91,7 +93,7 @@ function previewOf(model: BuilderModel, store: Store | undefined, dataset: BldDa
   const colors = column === null ? null : view === null || mine === null ? (recipe.meta?.colors?.[column] ?? null) : previewColors(view, mine, column);
   const entry = { key: dataset.id, label: dataset.name, fingerprint: dataset.preview.fingerprint, base_url: new URL(dataset.preview.base_url, doc.baseURI).href };
   const choice = { projection: recipe.projections?.default ?? null, column, colors };
-  return <PreviewPane key={dataset.id} model={model} store={store} entry={entry} choice={choice} sections={dataset.preview.sections} />;
+  return <PreviewPane spatial={recipe.spatial} key={dataset.id} model={model} store={store} entry={entry} choice={choice} sections={dataset.preview.sections} />;
 }
 
 /** What can be done about the open data set's source file. */
