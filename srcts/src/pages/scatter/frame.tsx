@@ -37,6 +37,8 @@ export interface Made<S> {
   frame: { current: HTMLDivElement | null };
   session: S | null;
   failure: string | null;
+  /** Draws what is waiting, so that the canvas holds the picture (before it is saved as a file). */
+  flush: () => void;
 }
 
 /**
@@ -52,6 +54,7 @@ export function useScatter<S extends ScatterSession>(
   const frame = useRef<HTMLDivElement>(null);
   const [session, setSession] = useState<S | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const drawn = useRef<Renderer | null>(null);
   useEffect(() => {
     const el = canvas.current;
     const box = frame.current;
@@ -63,6 +66,7 @@ export function useScatter<S extends ScatterSession>(
       setFailure(e instanceof Error ? e.message : String(e));
       return;
     }
+    drawn.current = renderer;
     const picker: Picker = createPicker(browserPickWorker() as unknown as Parameters<typeof createPicker>[0]);
     let live = true;
     let made: S | null = null;
@@ -99,12 +103,13 @@ export function useScatter<S extends ScatterSession>(
       report(null);
       picker.close();
       renderer.dispose();
+      drawn.current = null;
       setSession(null);
     };
   }, [dataset]);
   const chosen = shell.palette.value;
   useEffect(() => session?.usePalette(chosen), [session, chosen]);
-  return { canvas, frame, session, failure };
+  return { canvas, frame, session, failure, flush: () => void drawn.current?.flush() };
 }
 
 /** The drawing size, the point size and the share of cells shown. */

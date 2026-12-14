@@ -33,6 +33,8 @@ export interface Colouring {
 export interface ColourChoice {
   value: string;
   label: string;
+  /** The second line of the option (the old page's "name|explanation"). */
+  hint?: string;
 }
 
 const codesFor = (n: number, levels: number): Uint8Array | Uint16Array => (levels <= 256 ? new Uint8Array(n) : new Uint16Array(n));
@@ -47,11 +49,11 @@ export function colourChoices(m: Manifest, net: Network): ColourChoice[] {
   const out: ColourChoice[] = [{ value: MOTIF, label: "Motif cluster" }];
   if (h === null) return out;
   for (const [name, levels] of Object.entries(h.color_levels)) {
-    if (name === "sample" || levels > MAX_LEVELS || levels < 1 || !net.table.has(name) || !net.table.has(`${name}_dist`)) continue;
+    if (levels > MAX_LEVELS || levels < 1 || !net.table.has(name) || !net.table.has(`${name}_dist`)) continue;
     out.push({ value: name, label: name });
   }
-  if (net.table.has("mhc_context")) out.push({ value: MHC, label: "MHC context" });
-  if ((h.filters.sample ?? []).length > 1 && net.table.has("sample_origin")) out.push({ value: ORIGIN, label: "Sample of origin" });
+  if (net.table.has("mhc_context")) out.push({ value: MHC, label: "MHC context", hint: "CD8 -> Class I, CD4 -> Class II" });
+  if ((h.filters.sample ?? []).length > 1 && net.table.has("sample_origin")) out.push({ value: ORIGIN, label: "Sample of origin", hint: "seen in more than one = black" });
   return out;
 }
 
@@ -73,28 +75,24 @@ function motifColouring(net: Network, size: Uint32Array): Colouring {
   return { key: MOTIF, title: "Motif cluster", codes, levels, colors: [...colors, UNCONNECTED_COLOR], motifs: names.length };
 }
 
-/** The level of a node in a column whose `_dist` text says how many values the node has: its value, or "Mixed" for several. */
+/** The level of a node in a grouping column: the value most of its cells have (ties to the alphabetically first), as the old page paints it. */
 function columnColouring(m: Manifest, net: Network, name: string): Colouring {
   const value = net.table.get(name) as readonly string[];
-  const dist = net.table.get(`${name}_dist`) as readonly string[];
-  const own = new Set<string>();
-  for (let i = 0; i < net.n; i++) if ((dist[i] as string).startsWith("1 type")) own.add(value[i] as string);
-  const levels = [...own].sort();
-  const at = new Map(levels.map((l, k) => [l, k]));
-  const mixed = levels.length;
-  const codes = codesFor(net.n, levels.length + 1);
-  for (let i = 0; i < net.n; i++) {
-    const single = (dist[i] as string).startsWith("1 type");
-    codes[i] = single ? (at.get(value[i] as string) as number) : mixed;
-  }
-  // the author's colours for this column, else the palette
   const meta = m.meta.find((c) => c.name === name);
+  const order = meta !== undefined && meta.kind === "categorical" ? (meta.levels as string[]) : [];
+  const own = new Set<string>(value);
+  // the levels in the order of the column, then any other value in the order it is met
+  const levels = [...order.filter((l) => own.has(l)), ...[...own].filter((l) => !order.includes(l))];
+  const at = new Map(levels.map((l, k) => [l, k]));
+  const codes = codesFor(net.n, levels.length);
+  for (let i = 0; i < net.n; i++) codes[i] = at.get(value[i] as string) ?? 0;
+  // the author's colours for this column, else the palette
   const given = meta !== undefined && meta.kind === "categorical" ? meta.colors : null;
   const palette = levelColors(
     levels.length,
-    levels.map((l) => (given === null || given === undefined ? null : (given[(meta as { levels: string[] }).levels.indexOf(l)] ?? null))),
+    levels.map((l) => (given === null || given === undefined ? null : (given[order.indexOf(l)] ?? null))),
   );
-  return { key: `@col:${name}`, title: name, codes, levels: [...levels, MIXED], colors: [...palette, MIXED_COLOR], motifs: 0 };
+  return { key: `@col:${name}`, title: name, codes, levels, colors: palette, motifs: 0 };
 }
 
 function mhcColouring(net: Network): Colouring {

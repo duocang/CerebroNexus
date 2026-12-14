@@ -222,7 +222,9 @@ describe("the session on the sample (6 TRB nodes, 3 edges, 3 components)", () =>
     const s = await opened("tiny");
     expect(s.legendOff()).toBeNull();
     s.setLegendMode("never");
-    expect(s.legendOff()).toMatch(/hidden by the setting/);
+    // the old page says nothing under the picture when the setting hides the legend
+    expect(s.legendOff()).toBeNull();
+    expect(s.legendHidden()).toBe(true);
     expect(s.report().legend()).toEqual([]);
     s.setLegendMode("always");
     expect(s.legendOff()).toBeNull();
@@ -349,7 +351,7 @@ describe("the synthetic fixture against the reference made from its sequences (T
   it("colours by MHC context with the fixed colours, and offers the sample and the cell type", async () => {
     const s = await opened("motif");
     const choices = s.colourChoices().map((c) => c.value);
-    expect(choices).toEqual([MOTIF, "cell_type", MHC, ORIGIN]);
+    expect(choices).toEqual([MOTIF, "sample", "cell_type", MHC, ORIGIN]);
     s.setColour(MHC);
     const items = s.report().legend()[0]?.items ?? [];
     expect(items.map((i) => i.label)).toEqual(expect.arrayContaining(["Class I", "Class II", "Mixed"]));
@@ -366,7 +368,7 @@ describe("the synthetic fixture against the reference made from its sequences (T
   it("hides the legend in Auto for the motif colouring of a view with more than twelve motifs, and shows it for another", async () => {
     const s = await opened("motif");
     expect(s.counts.value.motifs).toBeGreaterThan(12);
-    expect(s.legendOff()).toMatch(/more than 12 motifs/);
+    expect(s.legendOff()).toMatch(/past 12 swatches/);
     expect(s.report().legend()).toEqual([]);
     s.setColour("cell_type");
     expect(s.legendOff()).toBeNull();

@@ -24,7 +24,7 @@ import { defaultChain, whyNoNetwork } from "./data";
 import type { Chain, Network, OkChain } from "./data";
 import { HlaLink } from "./link";
 import type { Scoped } from "./link";
-import { allelesOf, cohortLine, specKey } from "./scope";
+import { allelesOf, cohortLine, distinctCdr3, PAIR_BOTH, specKey } from "./scope";
 import type { CellInput, Note, ScopeSpec } from "./scope";
 import { clampScale, componentSizes, MAX_DRAWN, MAX_MOTIF, MIN_MOTIF, nodeDiameter, viewOf } from "./view";
 import type { View } from "./view";
@@ -61,6 +61,8 @@ export class NetworkSession extends ScatterSession {
   /** What the scope says of itself (HLA-009) and the line of the cohort (HLA-007). */
   readonly notes = signal<Note[]>([]);
   readonly cohortText = signal<string | null>(null);
+  /** The cohort is the one the page opened on because the data set is too large to show whole (HLA-007): the line is a warning. */
+  readonly cohortRecommended = signal(false);
   private compSize: Uint32Array = new Uint32Array(0);
   private view: View | null = null;
   private skip = new Uint8Array(0);
@@ -83,6 +85,7 @@ export class NetworkSession extends ScatterSession {
    * the page has been here before, on the chain, the settings and the selected nodes it left (HLA-021).
    */
   async open(): Promise<void> {
+    this.link.seedCohort(this.manifest.hla);
     const kept = this.chains.find((c) => c.id === this.link.chain.value);
     const first = kept ?? defaultChain(this.chains);
     if (first === undefined) {
@@ -178,7 +181,31 @@ export class NetworkSession extends ScatterSession {
     this.attach(chain, scoped.net);
     const cells = scoped.cells;
     this.notes.value = cells === null ? [] : cells.notes;
-    this.cohortText.value = cells === null ? null : cohortLine(cells.samples, cells.of, scoped.restricted === null ? 0 : scoped.restricted.nodes);
+    this.cohortText.value = this.cohortLineOf(scoped);
+    this.cohortRecommended.value = this.isRecommended();
+  }
+
+  /** The samples the cohort chose, of all samples of the data set. */
+  private cohortSize(): { chosen: number; of: number } {
+    const of = this.manifest.hla?.filters.sample?.length ?? 0;
+    const picked = this.link.scope.peek().cohort.sample;
+    return { chosen: picked === undefined || picked.length === 0 ? of : picked.length, of };
+  }
+
+  /** Whether the cohort is the writer's recommended subset and not all samples. */
+  private isRecommended(): boolean {
+    const { chosen, of } = this.cohortSize();
+    const picked = this.link.scope.peek().cohort.sample;
+    const initial = this.manifest.hla?.initial_samples ?? [];
+    return chosen < of && picked !== undefined && picked.length === initial.length && picked.every((s) => initial.includes(s));
+  }
+
+  /** The line under the cohort controls: the samples chosen and the distinct CDR3s of the cohort. */
+  private cohortLineOf(scoped: Scoped): string | null {
+    const net = this.allCells;
+    if (net === null) return null;
+    const { chosen, of } = this.cohortSize();
+    return cohortLine(chosen, of, distinctCdr3(net, scoped.cohortCells), this.isRecommended());
   }
 
   /** What the data set declares for the page (the filters, the lineage column, the typing). */
@@ -286,7 +313,8 @@ export class NetworkSession extends ScatterSession {
     const spec = this.link.scope.peek();
     const typing = this.link.typing.value;
     const allele = spec.allele === null || typing === null ? null : (typing.alleles.find((a) => a.allele === spec.allele) ?? null);
-    return scopeColouring(key, { net, side: this.scoped?.cells?.side ?? null, cells, manifest: this.manifest, allele });
+    const pair = spec.kind === "pair" && spec.pairI !== null && spec.pairII !== null ? { one: spec.pairI, two: spec.pairII } : null;
+    return scopeColouring(key, { net, side: this.scoped?.cells?.side ?? null, cells, manifest: this.manifest, allele, pair });
   }
 
   /** The columns a colouring counts from the cells are read once; until they are here the motif colouring is drawn. */
@@ -337,22 +365,26 @@ export class NetworkSession extends ScatterSession {
     const pair = this.link.scope.value.kind === "pair";
     const at = out.findIndex((c) => c.value === MHC);
     if (pair && at >= 0) out.splice(at, 1);
-    if (pair) out.splice(out.some((c) => c.value === ORIGIN) ? out.findIndex((c) => c.value === ORIGIN) : out.length, 0, { value: PAIR, label: "Pair class" });
+    if (pair) out.splice(out.some((c) => c.value === ORIGIN) ? out.findIndex((c) => c.value === ORIGIN) : out.length, 0, { value: PAIR, label: "Pair class", hint: "which allele, or both" });
     const typing = this.link.typing.value;
-    if (typing !== null && typing.typing) out.splice(out.some((c) => c.value === ORIGIN) ? out.findIndex((c) => c.value === ORIGIN) : out.length, 0, { value: CARRIER, label: "HLA carrier status" });
+    if (typing !== null && typing.typing) out.splice(out.some((c) => c.value === ORIGIN) ? out.findIndex((c) => c.value === ORIGIN) : out.length, 0, { value: CARRIER, label: "HLA carrier status", hint: "pick the allele below" });
     return out;
   }
 
   /** The legend is left out when its numbers mean nothing (HLA-017); the page says so under the picture (HLA-018). */
   legendOff(): string | null {
-    const mode = this.legendMode.value;
-    if (mode === "never") return "The legend is hidden by the setting.";
-    if (mode === "auto" && this.colour.value === MOTIF && (this.view?.motifs ?? 0) > AUTO_LEGEND_MOTIFS) return `The legend is hidden: motif numbers are arbitrary and there are more than ${AUTO_LEGEND_MOTIFS} motifs. Colour by another column, or choose Always show.`;
+    const motifs = this.view?.motifs ?? 0;
+    if (this.legendMode.value === "auto" && this.colour.value === MOTIF && motifs > AUTO_LEGEND_MOTIFS) return `The legend is hidden: ${motifs} motifs, and motif numbers are arbitrary, so past ${AUTO_LEGEND_MOTIFS} swatches it maps to nothing. Hover a node for its motif, or force it on under Additional parameters.`;
     return null;
   }
 
+  /** Whether the legend is left out: by the setting, or because its numbers mean nothing. */
+  legendHidden(): boolean {
+    return this.legendMode.value === "never" || this.legendOff() !== null;
+  }
+
   protected override keepInLegend(item: { count: number; hidden: boolean }): boolean {
-    return this.legendOff() === null && (item.count > 0 || item.hidden);
+    return !this.legendHidden() && (item.count > 0 || item.hidden);
   }
 
   override paintOf(_panel: Panel): Paint {
@@ -481,7 +513,8 @@ export class NetworkSession extends ScatterSession {
   /** Which side of a pair the cells of a node are on. */
   private sideText(node: number): string {
     const s = this.scoped?.restricted?.sides[node] ?? 0;
-    return s === 3 ? "Class I and Class II (Mixed)" : s === 2 ? "Class II" : s === 1 ? "Class I" : "";
+    const spec = this.link.scope.peek();
+    return s === 3 ? PAIR_BOTH : s === 2 ? (spec.pairII ?? "") : s === 1 ? (spec.pairI ?? "") : "";
   }
 
   /** The noun of the observations: cells of a single-cell data set, analysis units of a bulk one (HLA-037). */
