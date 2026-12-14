@@ -208,7 +208,7 @@ describe("HLA-C-04 colour and the legend", () => {
     const edgesBefore = s.panels[0].lines.segments;
     const requests = s.requests.length;
     const draws = s.panels[0].drawCount;
-    assert.deepEqual(s.controls.colourChoices, ["Motif cluster", "cell_type", "MHC context", "Sample of origin"]);
+    assert.deepEqual(s.controls.colourChoices, ["Motif cluster", "sample", "cell_type", "MHC context", "Sample of origin"]);
     assert.equal(s.controls.colourBy, "Motif cluster");
     assert.ok(s.stats.network.motifs > 12);
     assert.equal(s.legend.length === 0 || s.legend[0].items.length === 0, true, "no legend in Auto with many motifs");
