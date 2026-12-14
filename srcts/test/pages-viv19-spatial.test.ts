@@ -16,7 +16,7 @@ import type { Store } from "@cnx/store";
 import { SpatialSession } from "../src/pages/spatial/session";
 import type { SpatialRenderer } from "../src/pages/spatial/session";
 import type { TiledPicture } from "../src/pages/spatial/tilesource";
-import { settle, tick, tiled, TileStore } from "./helpers/tiled-picture";
+import { settle, tick, tiled, TileStore, until } from "./helpers/tiled-picture";
 import { fakeTiles } from "./helpers/tile-port";
 import type { FakeTiles } from "./helpers/tile-port";
 import { pickWorkerFactory } from "./helpers/pick-harness";
@@ -101,6 +101,7 @@ async function rig(opts: { count?: number; withTiles?: (i: number) => boolean; s
   const session = new SpatialSession(ds, manifest, port, picker);
   session.resize(opts.size ?? { width: 600, height: 400 });
   await session.open();
+  if (count > 0 && Array.from({ length: count }, (_, i) => want(i)).some(Boolean)) await until(() => tileStore.urls.length > 0);
   await settle();
   return { ds, session, panels, removed, tiles, tileStore, manifest };
 }

@@ -17,7 +17,7 @@ import { parseView, viewText } from "../src/pages/linked/view";
 import { factsOf, loadView, viewOf } from "../src/pages/linked/viewapply";
 import { fakeTiles } from "./helpers/tile-port";
 import type { FakeTiles } from "./helpers/tile-port";
-import { settle, tiled, TileStore } from "./helpers/tiled-picture";
+import { settle, tiled, TileStore, until } from "./helpers/tiled-picture";
 import { pickWorkerFactory } from "./helpers/pick-harness";
 import { nodeWorkerFactory, startServer } from "./helpers/store-harness";
 import type { Server } from "./helpers/store-harness";
@@ -84,6 +84,7 @@ async function rig(fingerprint = `cnx1-lv19${(serial++).toString(16)}`, hold = f
   const session = new LinkedSession(ds, manifest, port, picker);
   session.resize({ width: 800, height: 400 });
   await session.open();
+  await until(() => tileStore.urls.length > 0);
   await settle();
   return { ds, session, panels, tiles, tileStore };
 }
@@ -147,10 +148,9 @@ describe("the saved view with a tiled picture", () => {
   it("is refused with the name of the field when the plane or the channel is not the picture's, and nothing changes", async () => {
     const a = await rig();
     const text = viewText(viewOf(a.session), false);
-    const doc = JSON.parse(text) as { state: { imageViews: Record<string, unknown> } };
     const facts = factsOf(a.session);
     const refuse = (view: unknown): string => {
-      const copy = JSON.parse(text) as typeof doc;
+      const copy = JSON.parse(text) as { state: { imageViews: Record<string, unknown> } };
       copy.state.imageViews = { [KEY]: view };
       try {
         parseView(JSON.stringify(copy), facts);

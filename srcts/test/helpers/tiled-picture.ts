@@ -32,6 +32,11 @@ export function tiled(id: string, over: Partial<TiledPicture> = {}): TiledPictur
 }
 
 export const tick = (ms = 0): Promise<void> => new Promise((r) => setTimeout(r, ms));
+/** Waits (up to 10 s) until `done()`, then a little more: a slow machine gets the time it needs, a quick one does not wait. */
+export async function until(done: () => boolean): Promise<void> {
+  for (let i = 0; i < 200 && !done(); i++) await tick(50);
+  await tick(50);
+}
 export const settle = (): Promise<void> => tick(200);
 export const sample = (c: number): DecodedTile => ({ width: 2, height: 2, samples: 1, data: new Uint16Array([c + 1, c + 1, c + 1, c + 1]) });
 

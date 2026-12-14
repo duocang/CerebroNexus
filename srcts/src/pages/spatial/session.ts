@@ -42,6 +42,8 @@ import { SectionTiles } from "./tilepics";
 import type { TilePort } from "./tilepics";
 import { MoranShown } from "./moran";
 import { SectionOverlays } from "./overlays";
+import { CellOutlines } from "./outlines";
+import { outlineCells } from "./outlinelayer";
 import { SpatialPointer } from "./pointer";
 import { SectionScope } from "./scope";
 import { summariseSelection } from "./selection";
@@ -90,6 +92,8 @@ export class SpatialSession {
   /** The large tiled pictures on the panels in view: their layers, requests, controls and overview (VIV-19). */
   readonly tiles: SectionTiles;
   readonly overlays: SectionOverlays;
+  /** The outlines of the cells: the one "Cells" switch of the page (VIV-16, VIV-19). */
+  readonly outlines: CellOutlines;
   readonly genes: SectionGenes;
   /** Which part of a section the single view shows: a sample, a ROI, a split. */
   readonly scope: SectionScope;
@@ -98,6 +102,9 @@ export class SpatialSession {
   /** What the author preset for a section and for a ROI of it (SPT-019). */
   readonly looks = new SectionLooks(this);
   private readonly memo = new Memo();
+  /** The cells drawn at the last draw (for the cell a click on an outline means). */
+  private shownRows: Uint8Array | null = null;
+  private ringAt = "none|-1";
   readonly pointer: SpatialPointer;
   readonly moran: MoranShown;
   /** Said when panels are left out for want of graphics hardware or too many (SPT-006). */
@@ -153,6 +160,7 @@ export class SpatialSession {
     };
     const live = (): boolean => !this.disposed && !this.dataset.closed;
     this.overlays = new SectionOverlays(dataset, { changed: () => this.push(), failed, live });
+    this.outlines = new CellOutlines(dataset, { changed: () => this.push(), failed, live });
     this.genes = new SectionGenes(dataset, sectionsOf(manifest).find((s) => s.expr_id != null)?.expr_id ?? "", {
       changed: () => this.recolor(),
       redraw: () => this.push(),
@@ -565,6 +573,7 @@ export class SpatialSession {
     this.images.dispose();
     this.tiles.dispose();
     this.overlays.dispose();
+    this.outlines.dispose();
   }
 
   // ---- moving and zooming, the selection and the pointer: see `pointer.ts` ----
@@ -597,9 +606,27 @@ export class SpatialSession {
   hoverAt = (x: number, y: number): Promise<void> => {
     const at = this.panelAt(x, y);
     this.tiles.pointer(at === null ? null : panelId(at.id), at?.x ?? 0, at?.y ?? 0);
-    return this.pointer.hoverAt(x, y);
+    return this.pointer.hoverAt(x, y).then(() => this.ringsMoved());
   };
-  clickAt = (x: number, y: number): Promise<void> => this.pointer.clickAt(x, y);
+  clickAt = (x: number, y: number): Promise<void> => this.pointer.clickAt(x, y).then(() => this.ringsMoved());
+
+  /** The card moved to another cell: the rings of the outlines follow, when outlines are on show. */
+  private ringsMoved(): void {
+    const v = this.card.view.value;
+    const at = `${v.stage}|${v.stage === "none" ? -1 : v.row}`;
+    if (at === this.ringAt) return;
+    this.ringAt = at;
+    if ([...this.outlines.drawn.values()].some((d) => d.status === "ready")) this.push();
+  }
+
+  /** The cell row of the outline under a pixel of a panel, or -1 (a click inside a polygon is that cell, VIV-404). */
+  outlineAt(key: string, x: number, y: number): number {
+    const sec = this.pointer.dataOf(key);
+    const cam = this.pointer.cameraOf(key);
+    const box = this.pointer.panelBox(key);
+    if (sec === undefined || cam === null || box === null || this.shownRows === null) return -1;
+    return this.outlines.hit({ sec, view: { camera: cam, bounds: sec.bounds, size: { width: box.width, height: box.height }, yDown: sec.yDown ?? true }, shown: this.shownRows }, x, y);
+  }
 
   clearSelection(): void {
     this.state.value = clearSelection(this.state.value);
@@ -652,6 +679,7 @@ export class SpatialSession {
       const all = computeMask(n, activeHidden(s), s.filters, { pct: 100 }, this.columnsMap(), this.rank);
       return { mask: all, shown: s.appearance.pct === 100 ? all : computeMask(n, activeHidden(s), s.filters, s.appearance, this.columnsMap(), this.rank) };
     });
+    this.shownRows = shown;
     const keys = this.panelSections();
     const by = s.panels[0]?.colorBy;
     const group = by !== undefined && by.kind === "meta" ? this.groupData.get(by.column) : undefined;
@@ -686,11 +714,13 @@ export class SpatialSession {
       if (layer !== undefined) spec.image = layer;
       const tiles = panel.camera.kind === "2d" ? this.tiles.forPanel(panelId(key), sec, rect, panel.camera, s.imageViews) : undefined;
       if (tiles !== undefined) spec.tiles = tiles;
-      const lines = this.overlays.layer(sec, shown, this.tokens);
+      const lines = this.overlays.layer(sec, this.tokens);
       const polygons = single && def.channel === null ? this.decor.polygons(sec, group, shown, signature) : undefined;
-      if (lines !== undefined || polygons !== undefined) {
+      const cells = panel.camera.kind === "2d" ? outlineCells({ outlines: this.outlines, memo: this.memo, card: this.card, state: this.state }, panelId(key), sec, panel.camera, rect, shown, coloring) : undefined;
+      if (lines !== undefined || polygons !== undefined || cells !== undefined) {
         const over: OverlayLayer = { ...lines };
         if (polygons !== undefined) over.polygons = polygons;
+        if (cells !== undefined) over.cells = cells;
         spec.overlay = over;
       }
       const rim = this.decor.rim(this.images.isDark(sec), px);

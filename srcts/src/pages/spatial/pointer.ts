@@ -31,6 +31,8 @@ export interface PointerHost {
   spaceKey(key: string): string;
   readonly n: number;
   readonly card: CellCard;
+  /** The cell row of the outline under a pixel of a panel, or -1. */
+  outlineAt(key: string, x: number, y: number): number;
   /** Makes the cells the selection. */
   select(result: Selection): void;
   push(): void;
@@ -158,6 +160,8 @@ export class SpatialPointer {
   async cellAt(key: string, x: number, y: number): Promise<number> {
     const at = this.context(key);
     if (at === null || at.picker.hover === undefined) return -1;
+    const inside = this.host.outlineAt(key, x, y);
+    if (inside >= 0) return inside;
     const row = await at.picker.hover(at.space, at.view, x, y, HOVER_RADIUS);
     return row === SUPERSEDED ? Number.NaN : row;
   }

@@ -140,6 +140,15 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
               session.push();
             },
             panelIndex: (id) => session.index(id.startsWith("sec:") ? id.slice(4) : id),
+            outlines: {
+              has: (id) => {
+                const sec = session.pointer.dataOf(id.startsWith("sec:") ? id.slice(4) : id);
+                return sec !== undefined && session.outlines.has(sec);
+              },
+              mode: () => session.outlines.mode.value,
+              cycle: () => void session.outlines.cycle(),
+              notice: () => session.outlines.notice.value,
+            },
           },
     [session],
   );

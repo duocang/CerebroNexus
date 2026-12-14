@@ -8,6 +8,8 @@ import { splitFromPointer, splitLine } from "@cnx/derive";
 import { resetImageView, setCamera, setSplitX } from "@cnx/state";
 import type { Camera2D, ViewState } from "@cnx/state";
 import { ChannelControl } from "./channelcontrol";
+import { OutlineControl } from "./outlinecontrol";
+import type { OutlineMode } from "./outlines";
 import { ScaleBarView } from "./channelhist";
 import { Overview } from "./overview";
 import { SplitHandle } from "./splithandle";
@@ -23,6 +25,8 @@ export interface PictureHost {
   commit(next: ViewState): void;
   /** The number of the panel in the state's `panels` for a panel of the renderer, or -1. */
   panelIndex(id: string): number;
+  /** The "Cells" button of a panel whose section has outlines (the page's one switch for them); absent on a page without outlines. */
+  outlines?: { has(panel: string): boolean; mode(): OutlineMode; cycle(): void; notice(): string | null };
 }
 
 /** The state as the channel panel writes it: a read gives the page's, a write is committed and drawn. */
@@ -104,6 +108,7 @@ export function PicturePanel({ host, panel, children }: PicturePanelProps): VNod
   return (
     <div class="cnx-tile-ui" data-panel={panel} style={{ left: `${box.x}px`, top: `${box.y}px`, width: `${box.width}px`, height: `${box.height}px` }}>
       <PictureParts host={host} panel={panel} shown={shown as PanelPicture} />
+      {host.outlines?.has(panel) === true && <OutlineControl mode={host.outlines.mode()} onCycle={() => host.outlines?.cycle()} notice={host.outlines.notice()} />}
       {children}
     </div>
   );

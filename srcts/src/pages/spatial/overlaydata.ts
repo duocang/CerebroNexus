@@ -66,50 +66,6 @@ export function checkMolecules(parts: Record<string, TypedArray>, n: number, gen
   return { gene, start, xy };
 }
 
-/** One byte per polygon: 1 when the cell of the polygon is drawn (`shown` is by row of the data set). */
-export function visiblePolygons(b: BoundaryData, shown: Uint8Array): Uint8Array {
-  const out = new Uint8Array(b.cell.length);
-  for (let p = 0; p < out.length; p++) out[p] = shown[b.cell[p] as number] === 1 ? 1 : 0;
-  return out;
-}
-
-/** Line segments of the closed outlines: two vertex numbers for each segment. */
-export interface Outline {
-  segments: Uint32Array;
-  polygons: number;
-  vertices: number;
-}
-
-/** The outlines of the polygons marked in `visible`; the last vertex of a polygon is joined to its first. */
-export function outlineOf(b: BoundaryData, visible: Uint8Array): Outline {
-  let polygons = 0;
-  let vertices = 0;
-  for (let p = 0; p < visible.length; p++) {
-    if (visible[p] === 1) {
-      polygons++;
-      vertices += (b.start[p + 1] as number) - (b.start[p] as number);
-    }
-  }
-  const segments = new Uint32Array(vertices * 2);
-  let at = 0;
-  for (let p = 0; p < visible.length; p++) {
-    if (visible[p] !== 1) continue;
-    const from = b.start[p] as number;
-    const to = b.start[p + 1] as number;
-    for (let v = from; v < to; v++) {
-      segments[at++] = v;
-      segments[at++] = v + 1 < to ? v + 1 : from;
-    }
-  }
-  return { segments, polygons, vertices };
-}
-
-export function sameBytes(a: Uint8Array | undefined, b: Uint8Array): boolean {
-  if (a === undefined || a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-  return true;
-}
-
 /** The points of the genes with these codes (ascending, once each): one gene is a view of the file's own array. */
 export function moleculePoints(m: MoleculeData, codes: readonly number[], limit = MOST_MOLECULES): { xy: Float32Array; points: number } {
   const ranges: Array<[number, number]> = [];
