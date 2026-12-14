@@ -731,12 +731,21 @@ test_that("pictures are put behind a section where the range says", {
       unname(tools::md5sum(he))
     )
   }
-  # the points' box is the picture's: 80 x 60 pixels over their range
+  # no range: the picture is fitted into the box of the points, 80 x 60
+  # pixels in proportion, centred (spec 4.8.2)
   xy <- a$xy
   box <- c(diff(range(xy[, 1L])), diff(range(xy[, 2L])))
+  s <- min(box[[1L]] / 80, box[[2L]] / 60)
   expect_equal(
     unlist(a$entry$images[[1L]]$affine),
-    c(box[[1L]] / 80, 0, 0, box[[2L]] / 60, min(xy[, 1L]), min(xy[, 2L])),
+    c(
+      s,
+      0,
+      0,
+      s,
+      mean(range(xy[, 1L])) - s * 40,
+      mean(range(xy[, 2L])) - s * 30
+    ),
     tolerance = 1e-6
   )
   expect_equal(unlist(a$entry$images[[2L]]$affine), c(2, 0, 0, 2, 0, 0))
