@@ -389,6 +389,15 @@ describe("HLA-C-08 the Network data tab", () => {
     assert.ok(s.rows.every((r) => shown.some((n) => n.cdr3 === r[1])));
     assert.equal(s.pageLength, 25);
     assert.equal(s.rows.length, 25);
+    const size = page.getByLabel("Rows per page", { exact: true });
+    await size.selectOption("10");
+    await table(page, (x) => x.rows.length === 10);
+    const search = page.getByLabel("Search network data");
+    await search.fill("no-match-0000000000");
+    await table(page, (x) => x.total === 0);
+    await search.fill("");
+    await size.selectOption("25");
+    await table(page, (x) => x.rows.length === 25);
     await page.screenshot({ path: path.join(SHOTS, "hla-c08-cells.png") });
     assert.deepEqual(page.problems, []);
     await page.close();
