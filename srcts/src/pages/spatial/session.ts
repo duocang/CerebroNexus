@@ -23,7 +23,7 @@ import { DEFAULT_TOKENS } from "@cnx/ui";
 import type { LegendItem, Tokens } from "@cnx/ui";
 import { CellCard } from "../projection/card";
 import { ColumnReader } from "../projection/columnreader";
-import { filterColumns, groupNames, initialChoice, loadGroup } from "../projection/data";
+import { filterColumns, groupNames, initialGroup, loadGroup } from "../projection/data";
 import type { FilterColumn, GroupData } from "../projection/data";
 import { SelectionTable } from "../projection/table";
 import type { PickerPort, RendererPort, Size, Tool } from "../projection/session";
@@ -216,11 +216,10 @@ export class SpatialSession {
 
   /** Opens on the author's choice: one section, or all of them as a grid. */
   async open(): Promise<void> {
-    const choice = initialChoice(this.manifest);
     const grid = this.manifest.defaults?.display?.spatial_layout === "grid";
     const first = this.sections[0];
     const ids = first === undefined ? [] : grid ? this.sections.map((s) => s.id) : [first.id];
-    this.lastColumn = choice.group;
+    this.lastColumn = initialGroup(this.manifest);
     const s0 = initialState(this.dataset.fingerprint, "spatial", []);
     this.state.value = { ...setAppearance(s0, { opacity: this.base.opacity }), palette: this.state.value.palette };
     this.chosen.value = ids;

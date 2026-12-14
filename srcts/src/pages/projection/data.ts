@@ -79,9 +79,14 @@ export function initialChoice(m: Manifest): { projection: string; group: string 
   const wanted = m.defaults?.projection;
   const projection = (projections.find((p) => p.name === wanted) ?? projections[0])?.id;
   if (projection === undefined) throw new ProtocolError("this data set has no projection");
+  return { projection, group: initialGroup(m) };
+}
+
+/** A spatial data set can have sections without a projection. */
+export function initialGroup(m: Manifest): string | null {
   const groups = groupNames(m);
   const pick = [m.defaults?.color_by, m.groups.main_group, "cell_type"].find((c): c is string => typeof c === "string" && groups.includes(c));
-  return { projection, group: pick ?? groups[0] ?? null };
+  return pick ?? groups[0] ?? null;
 }
 
 /** The coordinates of a projection: `xy` as pairs, and `z` for a 3D one. */
