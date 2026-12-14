@@ -119,6 +119,22 @@ vapp_server <- function(
   }
 }
 
+# The address the app asks to listen on. A host that starts the app with the
+# options `shiny.host` and `shiny.port` set (Docker images and hosting
+# platforms do) chooses the address itself, and what an app asks for in its own
+# options would win over them, so it is left out then. `runApp(host=, port=)`
+# wins over both.
+vapp_listen_options <- function(config) {
+  out <- list()
+  if (is.null(getOption("shiny.host"))) {
+    out$host <- config$host
+  }
+  if (is.null(getOption("shiny.port"))) {
+    out$port <- config$port
+  }
+  out
+}
+
 # The built front end: the folder `srcts/` builds into.
 vapp_web_dir <- function() {
   dir <- system.file("web", "dist", package = "CerebroNexus")
@@ -216,7 +232,7 @@ vapp_app_object <- function(config) {
       tiles$prepare()
       service$start_app()
     },
-    options = list(host = config$host, port = config$port)
+    options = vapp_listen_options(config)
   )
   # the tile route answers before the page's own handler
   vapp_tile_attach(app, tiles)
