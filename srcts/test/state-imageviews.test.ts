@@ -85,18 +85,19 @@ describe("a saved view with the choices", () => {
   });
 
   it("says which field is wrong", () => {
-    const text = (change: (o: Record<string, any>) => void): (() => unknown) => () => {
-      const o = JSON.parse(serializeState(withChoices())) as Record<string, any>;
+    type Doc = { imageViews: Record<string, { channels: Record<string, Record<string, unknown>>; [k: string]: unknown }> } & Record<string, unknown>;
+    const text = (change: (o: Doc) => void): (() => unknown) => () => {
+      const o = JSON.parse(serializeState(withChoices())) as Doc;
       change(o);
       return restoreState(JSON.stringify(o));
     };
-    expect(text((o) => delete o["imageViews"])).toThrow(/imageViews must be an object/);
-    expect(text((o) => (o["imageViews"][KEY]["channels"]["x"] = {}))).toThrow(/channels\.x is not a channel number/);
-    expect(text((o) => (o["imageViews"][KEY]["channels"]["0"]["color"] = "red"))).toThrow(/imageViews\.sec1\/he\.channels\.0.*colour/);
-    expect(text((o) => (o["imageViews"][KEY]["channels"]["0"]["window"] = [4, 2]))).toThrow(/window/);
-    expect(text((o) => (o["imageViews"][KEY]["channels"]["0"]["window"] = [4]))).toThrow(/window/);
-    expect(text((o) => (o["imageViews"][KEY]["channels"]["0"]["gain"] = 2))).toThrow(/gain is not a field of a channel/);
-    expect(text((o) => (o["imageViews"][KEY]["zoom"] = 2))).toThrow(/zoom is not a field/);
-    expect(text((o) => (o["imageViews"][KEY]["channels"]["3"]["colormap"] = "rainbow"))).toThrow(/colormap/);
+    expect(text((o) => void delete (o as Record<string, unknown>)["imageViews"])).toThrow(/imageViews must be an object/);
+    expect(text((o) => (o.imageViews[KEY]!.channels["x"] = {}))).toThrow(/channels\.x is not a channel number/);
+    expect(text((o) => (o.imageViews[KEY]!.channels["0"]!["color"] = "red"))).toThrow(/imageViews\.sec1\/he\.channels\.0.*colour/);
+    expect(text((o) => (o.imageViews[KEY]!.channels["0"]!["window"] = [4, 2]))).toThrow(/window/);
+    expect(text((o) => (o.imageViews[KEY]!.channels["0"]!["window"] = [4]))).toThrow(/window/);
+    expect(text((o) => (o.imageViews[KEY]!.channels["0"]!["gain"] = 2))).toThrow(/gain is not a field of a channel/);
+    expect(text((o) => (o.imageViews[KEY]!["zoom"] = 2))).toThrow(/zoom is not a field/);
+    expect(text((o) => (o.imageViews[KEY]!.channels["3"]!["colormap"] = "rainbow"))).toThrow(/colormap/);
   });
 });
