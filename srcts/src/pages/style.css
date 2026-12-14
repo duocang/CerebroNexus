@@ -40,6 +40,10 @@
   --cnx-color-warning: #d97706;
   --cnx-color-danger: #dc2626;
   --cnx-color-bar: #ef944e;
+  --cnx-color-split-line: #ffffff;
+  --cnx-color-split-edge: #374151;
+  --cnx-color-frame-halo: rgba(0, 0, 0, 0.6);
+  --cnx-color-frame-fill: rgba(249, 115, 22, 0.14);
   --cnx-color-float: rgba(255, 255, 255, 0.9);
   --cnx-color-scrim: rgba(28, 28, 30, 0.48);
   --cnx-color-tip: rgba(28, 28, 30, 0.82);
@@ -149,6 +153,8 @@
   --cnx-cellcard-width: 280px;
   --cnx-channels-width: 300px;
   --cnx-hist-height: 28px;
+  --cnx-split-grip: 18px;
+  --cnx-split-glow: 0 0 1.5px rgba(0, 0, 0, 0.8);
   --cnx-ramp-width: 240px;
   --cnx-ramp-height: 10px;
   --cnx-track-height: 8px;

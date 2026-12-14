@@ -4,6 +4,7 @@
 // is wrong.
 import { DEFAULT_APPEARANCE } from "./ops";
 import { checkChannelView } from "./imageviews";
+import { stackFields } from "./imagestack";
 import { STATE_VERSION, StateError } from "./types";
 import type { Appearance, Camera, ChannelView, ColorBy, Filter, ImageView, PanelState, SpaceRef, ViewState } from "./types";
 
@@ -153,7 +154,7 @@ function appearance(x: unknown): Appearance {
   return out;
 }
 
-const CHANNEL_FIELDS = ["visible", "color", "window", "colormap", "range"] as const;
+const CHANNEL_FIELDS = ["visible", "color", "window", "colormap", "range", "side"] as const;
 
 function channelView(x: unknown, where: string): ChannelView {
   const o = obj(x, where);
@@ -175,15 +176,17 @@ function channelView(x: unknown, where: string): ChannelView {
   return out as ChannelView;
 }
 
+const IMAGE_FIELDS = ["channels", "z", "t", "overview", "split"];
+
 function imageView(x: unknown, where: string): ImageView {
   const o = obj(x, where);
-  for (const k of Object.keys(o)) if (k !== "channels") bad(`${where}.${k}`, "is not a field of a picture's view");
+  for (const k of Object.keys(o)) if (!IMAGE_FIELDS.includes(k)) bad(`${where}.${k}`, "is not a field of a picture's view");
   const channels: Record<string, ChannelView> = {};
   for (const [k, v] of Object.entries(obj(o["channels"], `${where}.channels`))) {
     if (!/^(0|[1-9][0-9]*)$/.test(k)) bad(`${where}.channels.${k}`, "is not a channel number");
     channels[k] = channelView(v, `${where}.channels.${k}`);
   }
-  return { channels };
+  return { channels, ...stackFields(o, where, bad) };
 }
 
 /** The view state a text holds, or a `StateError` that says what is wrong. */

@@ -4,7 +4,7 @@
 // steps, and how a drag keeps the low end under the high end are here too, so that they are one thing for the panel and
 // for the tests.
 import { EMPTY_IMAGE_VIEW } from "@cnx/state";
-import type { ChannelColormap, ImageView } from "@cnx/state";
+import type { ChannelColormap, ChannelPatch, ChannelSide, ChannelView, ImageView } from "@cnx/state";
 import { DeriveError } from "./columns";
 import { memoize } from "./memo";
 
@@ -27,28 +27,45 @@ export interface ChannelSetting extends ChannelPreset {
   index: number;
   /** What the window sliders span: the data's range or the sample type's. */
   range: "data" | "full";
-  /** Which side of a split line the channel is drawn on (the split is VIV-15's; every channel is on both until then). */
-  side: "both" | "left" | "right";
+  /**
+   * Which side of the divider the channel is drawn on: `both` without a split. With one, the side of a ticked channel
+   * (`visible` is then "on either side").
+   */
+  side: ChannelSide;
+  /**
+   * The two ticks of the channel list: drawn on the left of the divider, and on its right. Without a split the one
+   * tick is `left` (`visible`); a channel ticked only on the right is not drawn then, as in the old Viewer, where the
+   * right tick kept its value until the divider came back.
+   */
+  left: boolean;
+  right: boolean;
 }
 
 const resolve = memoize((preset: readonly ChannelPreset[], view: ImageView): readonly ChannelSetting[] => {
   for (const k of Object.keys(view.channels)) {
     if (Number(k) >= preset.length) throw new DeriveError(`the view has a setting for channel ${k}, and the picture has ${preset.length} channels`);
   }
+  const split = view.split?.on === true;
   return preset.map((p, index) => {
-    const v = view.channels[String(index)];
+    const v: ChannelView | undefined = view.channels[String(index)];
     const [min, max] = v?.window ?? [p.min, p.max];
     if (!(min < max)) throw new DeriveError(`channel ${index} (${p.name}): the window ${min} to ${max} must have its low end below its high end`);
+    const ticked = v?.visible ?? p.visible;
+    const side = v?.side ?? "both";
+    const left = ticked && side !== "right";
+    const right = ticked && side !== "left";
     return {
       index,
       name: p.name,
-      visible: v?.visible ?? p.visible,
+      visible: split ? ticked : left,
       color: v?.color ?? p.color,
       min,
       max,
       colormap: v?.colormap !== undefined ? v.colormap : p.colormap,
       range: v?.range ?? "data",
-      side: "both" as const,
+      side: split ? side : ("both" as const),
+      left,
+      right,
     };
   });
 });
@@ -122,3 +139,16 @@ const endText = (v: number): string => (Math.abs(v) >= 1000 ? String(Math.round(
 
 /** The window as the panel writes it, the two ends joined by an en dash. */
 export const windowText = (window: readonly [number, number]): string => `${endText(window[0])}–${endText(window[1])}`;
+
+/**
+ * What a tick does to a channel: `left` or `right` is the tick that was pressed. Without a split there is one tick, and
+ * it is for the whole picture (both sides). With one, a side changes alone: a channel ticked on both sides, unticked
+ * on one, is on the other side only; unticked on both is not drawn.
+ */
+export function tickPatch(channel: Pick<ChannelSetting, "left" | "right">, tick: "left" | "right", on: boolean, split: boolean): ChannelPatch {
+  const left = split && tick === "right" ? channel.left : on;
+  const right = split && tick === "left" ? channel.right : on;
+  if (left && right) return { visible: true, side: undefined };
+  if (!left && !right) return { visible: false, side: undefined };
+  return { visible: true, side: left ? "left" : "right" };
+}

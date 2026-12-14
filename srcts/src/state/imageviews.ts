@@ -32,6 +32,7 @@ export function checkChannelView(c: ChannelView, where: string): void {
   }
   if (c.colormap !== undefined && c.colormap !== null && !isChannelColormap(c.colormap)) throw new StateError(`${where}.colormap must be null or one of ${CHANNEL_COLORMAPS.join(", ")}`);
   if (c.range !== undefined && c.range !== "data" && c.range !== "full") throw new StateError(`${where}.range must be "data" or "full"`);
+  if (c.side !== undefined && c.side !== "both" && c.side !== "left" && c.side !== "right") throw new StateError(`${where}.side must be "both", "left" or "right"`);
 }
 
 const same = (a: ChannelView[keyof ChannelView], b: ChannelView[keyof ChannelView]): boolean => JSON.stringify(a) === JSON.stringify(b);
@@ -86,4 +87,4 @@ export function resetImageView(s: ViewState, key: string): ViewState {
 
 /** One channel as its author set it. */
 export const resetChannel = (s: ViewState, key: string, index: number): ViewState =>
-  setChannel(s, key, index, { visible: undefined, color: undefined, window: undefined, colormap: undefined, range: undefined });
+  setChannel(s, key, index, { visible: undefined, color: undefined, window: undefined, colormap: undefined, range: undefined, side: undefined });

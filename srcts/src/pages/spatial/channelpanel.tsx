@@ -6,10 +6,11 @@
 import type { VNode } from "preact";
 import { useState } from "preact/hooks";
 import { valueText } from "@cnx/derive";
-import type { ChannelDtype, ChannelSetting, ChannelStats, ChannelValue } from "@cnx/derive";
+import type { ChannelDtype, ChannelSetting, ChannelStats, ChannelValue, PlaneSlider } from "@cnx/derive";
 import type { ChannelPatch } from "@cnx/state";
 import { visibleRange } from "@cnx/ui";
 import { ChannelRow } from "./channelrow";
+import { PlaneSliders } from "./planesliders";
 import "./channels.css";
 
 /** The height of a channel's row and of the list in pixels (the rows are laid out on this height so that the list can leave out the rest). */
@@ -33,6 +34,15 @@ export interface ChannelPanelProps {
   onOpen?: (open: boolean) => void;
   /** Whether the panel starts open. */
   open?: boolean;
+  /** The Z and T sliders of a picture that has planes (none: no sliders), and what the user does to them. */
+  sliders?: readonly PlaneSlider[];
+  onPlane?: (axis: "z" | "t", at: number) => void;
+  /** The Split button: whether the divider is up. The button is there when `onSplit` is; with the divider up each channel has a second tick, for the right of it. */
+  split?: boolean;
+  onSplit?: (on: boolean) => void;
+  /** The Overview button: whether the overview is allowed to show. The button is there when `onOverview` is. */
+  overview?: boolean;
+  onOverview?: (shown: boolean) => void;
 }
 
 /** The line of values under the pointer: `name value  ·  name value`, an ellipsis for a value that is not there. */
@@ -43,7 +53,8 @@ export function readoutText(channels: readonly ChannelSetting[], values: readonl
 }
 
 export function ChannelPanel(props: ChannelPanelProps): VNode {
-  const { channels, dtype, statsOf, readout, onChange, onReset, onOpen } = props;
+  const { channels, dtype, statsOf, readout, onChange, onReset, onOpen, sliders, onPlane, onSplit, onOverview } = props;
+  const split = props.split === true;
   const [open, setOpen] = useState(props.open ?? false);
   const [top, setTop] = useState(0);
   const toggle = (): void => {
@@ -61,16 +72,27 @@ export function ChannelPanel(props: ChannelPanelProps): VNode {
         <div class="cnx-channels-panel">
           <div class="cnx-channels-bar">
             <span class="cnx-channels-title">{channels.length} channels</span>
-            <button type="button" onClick={() => onChange(all, { visible: true })}>
+            <button type="button" onClick={() => onChange(all, { visible: true, side: undefined })}>
               All
             </button>
-            <button type="button" onClick={() => onChange(all, { visible: false })}>
+            <button type="button" onClick={() => onChange(all, { visible: false, side: undefined })}>
               None
             </button>
+            {onSplit !== undefined && (
+              <button type="button" class="cnx-channels-split" title="Split view: a draggable divider shows other channels on its right" aria-pressed={split} onClick={() => onSplit(!split)}>
+                Split
+              </button>
+            )}
+            {onOverview !== undefined && (
+              <button type="button" class="cnx-channels-overview" title="The whole picture in a corner, with a frame for what is in view" aria-pressed={props.overview !== false} onClick={() => onOverview(props.overview === false)}>
+                Overview
+              </button>
+            )}
             <button type="button" title="Every channel as the author set it" onClick={onReset}>
               Reset
             </button>
           </div>
+          {sliders !== undefined && sliders.length > 0 && onPlane !== undefined && <PlaneSliders sliders={sliders} onChange={onPlane} />}
           <div class="cnx-channels-probe" aria-live="off">
             {readoutText(channels, readout)}
           </div>
@@ -78,7 +100,7 @@ export function ChannelPanel(props: ChannelPanelProps): VNode {
             <div class="cnx-channels-rows" style={{ height: `${channels.length * ROW_HEIGHT}px` }}>
               {channels.slice(start, end).map((c, k) => (
                 <div class="cnx-channels-slot" role="listitem" key={c.index} style={{ top: `${(start + k) * ROW_HEIGHT}px`, height: `${ROW_HEIGHT}px` }}>
-                  <ChannelRow channel={c} dtype={dtype} stats={statsOf(c.index)} onChange={(patch) => onChange([c.index], patch)} />
+                  <ChannelRow channel={c} dtype={dtype} stats={statsOf(c.index)} split={split} onChange={(patch) => onChange([c.index], patch)} />
                 </div>
               ))}
             </div>

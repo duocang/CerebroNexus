@@ -29,6 +29,16 @@ write_test_tiff(
   strips = TRUE
 )
 
+# a stack: 2 channels, 3 z planes and 2 time points in the order XYCZT, the
+# plane of channel c at (z, t) being plane c + 2 * (z + 3 * t) of the file
+# (VIV-15; the tests of the page ask for these planes by name)
+write_test_tiff(
+  file.path(out, "stack.ome.tif"),
+  tiff_test_planes(40L, 30L, 2L * 3L * 2L),
+  levels = 3L,
+  ome = tiff_test_stack_xml(2L, 3L, 2L, "XYCZT")
+)
+
 cases <- list(
   list(
     name = "tiles-two-channels",
@@ -42,11 +52,26 @@ cases <- list(
     query = "l=2&x=0&y=0&c=0,1,2"
   ),
   list(name = "strips-first", image = "strips", query = "l=0&x=0&y=0&c=0,1"),
-  list(name = "strips-one-channel", image = "strips", query = "l=1&x=0&y=0&c=2")
+  list(name = "strips-one-channel", image = "strips", query = "l=1&x=0&y=0&c=2"),
+  list(
+    name = "stack-first-plane",
+    image = "stack",
+    query = "l=0&x=1&y=0&c=0,1&z=0&t=0"
+  ),
+  list(
+    name = "stack-z2-t1",
+    image = "stack",
+    query = "l=0&x=1&y=0&c=0,1&z=2&t=1"
+  ),
+  list(
+    name = "stack-z1-t0-coarse",
+    image = "stack",
+    query = "l=2&x=0&y=0&c=1&z=1&t=0"
+  )
 )
 
 services <- list()
-for (image in c("tiles", "strips")) {
+for (image in c("tiles", "strips", "stack")) {
   env <- environment()
   path <- vt_dataset(
     list(list(file = file.path(out, paste0(image, ".ome.tif")), label = image)),

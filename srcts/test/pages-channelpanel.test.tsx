@@ -243,7 +243,7 @@ describe("the panel joined to the page's state", () => {
     const opened: boolean[] = [];
     host = document.createElement("div");
     document.body.append(host);
-    act(() => render(<ChannelControl image={{ channels: preset(3), dtype: "u16" }} viewKey="sec/mx" state={state} reader={reader} readout={readout} plane={() => ({ z: 0, t: 0 })} open onOpen={(o) => void opened.push(o)} />, host as HTMLElement));
+    act(() => render(<ChannelControl image={{ channels: preset(3), dtype: "u16", size_z: 1, size_t: 1, rgb: false, physical_size: null }} viewKey="sec/mx" state={state} reader={reader} readout={readout} open onOpen={(o) => void opened.push(o)} />, host as HTMLElement));
     expect(qa<HTMLInputElement>(host, ".cnx-channel-head input").map((b) => b.checked)).toEqual([true, true, true]);
     act(() => button(host as HTMLElement, "None").click());
     expect(state.value.imageViews["sec/mx"]?.channels).toEqual({ "0": { visible: false }, "1": { visible: false }, "2": { visible: false } });
