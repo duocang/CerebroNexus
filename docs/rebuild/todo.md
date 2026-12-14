@@ -682,7 +682,7 @@
 - [ ] **VP-02 Viewer 视觉打磨**（M）— 被 VP-03 至 VP-06 取代：用户的新指示是"原 Viewer 的设计是基线"，不再另选视觉风格；用户的不满意清单作为 VP-04 差异清单的补充输入
   - 依赖：VP-01；GATE-A 评审里用户列出的不满意清单（作为输入）
 
-- [ ] **VP-03 样式约定改成"原设计为基线"，变量值取自原 CSS**（M） — 已合并于 `71569e15d`（样式取值、style-map.md、规格 8.8）；投影切换优化 `f4c196a0b`，RTX 4060 两轮切换中位数小中大分别为 68/67/77、73/63/65 ms，见 baseline-viewer.md。**未勾**：全量 npm run all 含暂缓的空间测试。
+- [x] **VP-03 样式约定改成"原设计为基线"，变量值取自原 CSS**（M） — 已合并于 `71569e15d`（样式取值、style-map.md、规格 8.8）；投影切换优化 `f4c196a0b`，RTX 4060 两轮切换中位数小中大分别为 68/67/77、73/63/65 ms，见 baseline-viewer.md。全量验证 `7bba71253`，npm run all 115 个文件 1,781 项通过，0 跳过。见 full43b.log。
   - 规格：第 8.8 节改写：写明"原 Viewer（`inst/viewer/`、`inst/viewer/www/*.css`）的设计是基线，新 Viewer 与它保持一致，偏离须记录原因"；删掉"取值依据：Okabe–Ito"那类自选配色的依据，改成变量值与原 CSS 的对应表
   - 范围：只读参考原 CSS（`custom.css`、`coordviews.css`、`hla_motifs.css`、`trekker.css`、AdminLTE/shinydashboard 皮肤、R 里内联的样式）；VP-01 的 53 个变量值按原 CSS 重取（颜色、字体、字号、间距、圆角、线宽、控件尺寸），原来散乱的样式整理成统一一套（变量、去重、去死样式、命名一致），整理后外观与原来一致
   - 产物：规格 8.8；`srcts/src/pages/style.css` 与 `srcts/src/ui` 各控件按变量重写；`docs/rebuild/style-map.md`（每个变量的值来自原 CSS 的哪一条规则；原设计无法保留的地方及原因）
