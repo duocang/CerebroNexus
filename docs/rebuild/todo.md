@@ -1766,7 +1766,7 @@
   - 产物：`srcts/src/builder/spatial/align.tsx`：控件（不透明度、旋转、缩放、X 位置、Y 位置、四个方向的微调、Center image、Flip X、Flip Y、Reset image、适配），滑块与数字框同值；在画布上直接拖图（指针事件，接 B-13h 留的钩子）；草稿只在浏览器里，更新预览不发消息；松手、数字框失焦或回车、滑块停 300 ms 后发**一条** `bld_edit`（路径 `spatial.images[i].align`，整个对象；非默认值才写，Reset 即删键）；R 拒绝时回到 R 的值并显示原因
   - 验收："对齐的编辑不经工作进程"：一次拖动 200 个 pointermove，请求数 0、`bld_edit` 数 0，松手后 `bld_edit` 数 1；连续 50 次编辑后 `bld_jobs` 里的任务数不变、没有新起的 R 进程（e2e 用进程计数），`bld_edit` 到 `bld_state` 回来的时间有记录（初测，预期不到 100 ms）；旋转、缩放、平移、翻转、不透明度各自在预览里立刻可见（读像素）；非法值（缩放不大于 0 等）被输入框拒绝并说明；Center、Fit、Reset 的目标值等于 B-13b 的向量；键盘可以完成所有调整；section 名 `trekker` 也能用同一组件（接线是 B-14）
 
-- [ ] **B-13k section 列表、Sample 与 ROI、点外观**（M）
+- [x] **B-13k section 列表、Sample 与 ROI、点外观**（M） `4d9b5b0ee`，59 个切片最多渲染 13 行，三个区域独立验证，前端 14/14、浏览器 1/1、R 252 个断言，规则无违规。见 contracts.md。
   - 规格：`features/builder-input.md` BI-P01、P02、P06 至 P08；`features/spatial.md` SPT-007、008、019；B-13a 对缺口 2 至 5、12 的结论
   - 依赖：B-13a、B-13c、B-13h
   - 产物：`srcts/src/builder/spatial/sections.tsx`（section 清单：要不要（`spatial.sections` 是要带入的子集，整体不要是 `content.exclude` 里的 `spatial`），section 很多时虚拟滚动，无效的 section 显示原因；**不做命名和排序**，B-13a 缺口 5）、`looks.tsx`（点大小 1 至 20、点不透明度、旋转、翻转、"Reset coordinates"；ROI 视图"全部、分开、某一个"和每个 ROI 自己的设置）；Sample 选择（只用于预览里导航）；写 `spatial.sections`、`transform`、`point`、`roi`、`sample_column`、`roi_column`（按 B-13a 的结论：`transform` 是视图的初始朝向，点和图一起转）；不做"Cells shown (%)"
