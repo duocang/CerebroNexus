@@ -24,7 +24,6 @@ export interface InsightsHost {
   /** The name of the tissue picture behind the nuclei, or `null` for none. */
   pictureName(): string | null;
 }
-type TrekkerSession = InsightsHost;
 
 const TABS: ReadonlyArray<{ id: InsightTab; label: string }> = [
   { id: "cell", label: "Cell inspector" },
@@ -32,7 +31,7 @@ const TABS: ReadonlyArray<{ id: InsightTab; label: string }> = [
   { id: "moran", label: "Spatial autocorrelation — Moran's I" },
 ];
 
-function CellTab({ session }: { session: TrekkerSession }): VNode {
+function CellTab({ session }: { session: InsightsHost }): VNode {
   const [big, setBig] = useState(false);
   const r = session.inspector.record.value;
   if (r === null) return <p class="cnx-hint cnx-insights-empty">Click a nucleus in any linked cell view to inspect its identity, physical neighbourhood and positioning evidence.</p>;
@@ -118,7 +117,7 @@ function CellTab({ session }: { session: TrekkerSession }): VNode {
   );
 }
 
-function QcTab({ session }: { session: TrekkerSession }): VNode {
+function QcTab({ session }: { session: InsightsHost }): VNode {
   const info = session.info.value;
   const cards = statCards(info.qc);
   const rows = positionRows(info.qc);
@@ -207,7 +206,7 @@ function QcTab({ session }: { session: TrekkerSession }): VNode {
   );
 }
 
-function MoranTab({ session }: { session: TrekkerSession }): VNode {
+function MoranTab({ session }: { session: InsightsHost }): VNode {
   const rows = moranRows(session.info.value);
   if (rows.length === 0) return <p class="cnx-hint">The data set has no Moran's I table.</p>;
   const linkable = session.hasGenes();
@@ -241,7 +240,7 @@ function MoranTab({ session }: { session: TrekkerSession }): VNode {
   );
 }
 
-export function Insights({ session }: { session: TrekkerSession }): VNode {
+export function Insights({ session }: { session: InsightsHost }): VNode {
   const open = session.inspector.open.value;
   const tab = session.inspector.tab.value;
   return (

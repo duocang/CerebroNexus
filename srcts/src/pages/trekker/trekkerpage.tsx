@@ -2,11 +2,11 @@
 // view and the colouring, and the insights under the picture.
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { ColourBar as Scale, Drawer, PageHeader, Section, Select, Slider } from "@cnx/ui";
+import { ColourBar as Scale, Drawer, PageHeader, Section, Select, SettingsButton, Slider } from "@cnx/ui";
 import { RAMPS } from "@cnx/render";
 import type { PageProps } from "../shell/shell";
 import { GeneSelector } from "../expression/geneselector";
-import { ScatterActions, ScatterStage, AppearanceSection, FilterSection, useScatter } from "../scatter/frame";
+import { ScatterStage, AppearanceSection, FilterSection, useScatter } from "../scatter/frame";
 import { AdjustPicture } from "../spatial/alignment";
 import { GENE, META, RAMP } from "./colouring";
 import { SUBTITLE, TREKKER_INFO } from "./guide";
@@ -30,7 +30,7 @@ function ColourBar({ session }: { session: TrekkerSession }): VNode | null {
 
 export function TrekkerPage(props: PageProps): VNode {
   const { bridge } = props;
-  const { canvas, frame, session, failure, flush } = useScatter<TrekkerSession>(
+  const { canvas, frame, session, failure } = useScatter<TrekkerSession>(
     props,
     (m, renderer, picker, tokens) => new TrekkerSession(props.dataset, m, renderer, picker, tokens, bridge),
     (s) => s.open(),
@@ -70,7 +70,7 @@ export function TrekkerPage(props: PageProps): VNode {
             <span class="cnx-readout" role="status" data-readout>
               {session.data?.n.toLocaleString("en-US")} nuclei
             </span>
-            <ScatterActions settings={settings} open={() => setSettings(true)} canvas={canvas} flush={flush} name="trekker" />
+            <SettingsButton open={settings} onClick={() => setSettings(true)} />
           </>
         )}
       </div>
@@ -148,6 +148,13 @@ export function TrekkerPage(props: PageProps): VNode {
         </Drawer>
       )}
       {ready && <ColourBar session={session} />}
+      {ready && session.evidenceOn.value && (
+        <p class="cnx-note cnx-evidence-key" data-note="evidence">
+          <span class="cnx-evidence-dot" aria-hidden="true" />
+          Positioning evidence
+          <span class="cnx-hint"> · dark dots mark the {session.hasEvidence() ? "nuclei that have it" : "nuclei"}.</span>
+        </p>
+      )}
       <ScatterStage
         session={ready ? session : null}
         canvas={canvas}
@@ -156,13 +163,6 @@ export function TrekkerPage(props: PageProps): VNode {
         bridge={bridge}
         overlay={ready ? <PanelBadges session={session} /> : undefined}
       />
-      {ready && session.evidenceOn.value && (
-        <p class="cnx-note cnx-evidence-key" data-note="evidence">
-          <span class="cnx-evidence-dot" aria-hidden="true" />
-          Positioning evidence
-          <span class="cnx-hint"> · dark dots mark the {session.hasEvidence() ? "nuclei that have it" : "nuclei"}.</span>
-        </p>
-      )}
       {ready && <Insights session={session} />}
     </section>
   );
