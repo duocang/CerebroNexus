@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { openOld, openNew } from "./sides.mjs";
+import { scrollMain } from "./helpers.mjs";
 
 export const ROOT = path.resolve(import.meta.dirname, "..", "..", "..", "..");
 const require = createRequire(path.join(ROOT, "srcts", "package.json"));
@@ -32,7 +33,7 @@ export async function waitStable(page, { timeout = 90_000, interval = 450, need 
   let same = 0;
   for (;;) {
     // the old Viewer is busy while the server computes (and its controls arrive after the plot): that is not stable
-    const busy = busyCheck && (await page.evaluate(() => document.documentElement.classList.contains("shiny-busy") || [...document.querySelectorAll(".tab-pane.active[id^=shiny-tab-] .recalculating")].some((e) => e.getClientRects().length > 0)).catch(() => false));
+    const busy = busyCheck && (await page.evaluate(() => document.documentElement.classList.contains("shiny-busy") || [...document.querySelectorAll(".tab-pane.active[id^=shiny-tab-] .recalculating")].some((e) => e.getBoundingClientRect().height > 4)).catch(() => false));
     const buf = await page.screenshot({ caret: "hide" });
     const h = md5(buf);
     same = h === last && !busy ? same + 1 : 0;
@@ -66,13 +67,23 @@ export async function takeShot(browser, shot) {
     if (m.type() === "error") notes.push(`console: ${m.text()}`);
   });
   const c = { page, side, vp, theme, pageId, dataset: shot.dataset, notes, sleep, settle: (o) => waitStable(page, { busyCheck: side === "old", ...o }) };
+  const t0 = Date.now();
+  const lap = (what) => process.env.VP_DEBUG && console.log(`    [${side} ${pageId}] ${what} at ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   try {
     await (side === "old" ? openOld(c, server.url) : openNew(c, server.url));
+    lap("opened");
     await c.settle();
+    lap("settled");
     const act = state[side];
     if (typeof act === "function") {
       await act(c);
+      lap("state done");
       await page.mouse.move(vp.w - 2, vp.h - 2);
+      await c.settle();
+      lap("settled again");
+    }
+    if (state.scroll !== undefined) {
+      await scrollMain(c, state.scroll);
       await c.settle();
     }
     if (state.full === true) {

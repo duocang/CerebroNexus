@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, rmS
 import path from "node:path";
 import { launchBrowser, ROOT, takeShot } from "./lib/browser.mjs";
 import { composeSideBySide, diffPngs } from "./lib/compose.mjs";
-import { newCnx, oldCrb } from "./lib/datasets.mjs";
+import { labelOf, newCnx, oldCrb } from "./lib/datasets.mjs";
 import { startNew, startOld } from "./lib/proc.mjs";
 import { loadPages } from "./states/index.mjs";
 
@@ -66,6 +66,9 @@ if (flag("list")) {
   console.log(`${shots.length} shots`);
   process.exit(0);
 }
+if (side === "old") {
+  for (let i = shots.length - 1; i >= 0; i--) if (shots[i].dark) shots.splice(i, 1);
+}
 if (shots.length === 0) throw new Error("no shot matches");
 
 const gitHead = (dir) => spawnSync("git", ["-C", dir, "rev-parse", "--short", "HEAD"], { encoding: "utf8" }).stdout.trim() || "unknown";
@@ -84,7 +87,7 @@ const write = (file, buf) => {
 const needOldServer = (side === "old" || side === "both") && !useBaseline;
 const needNewServer = side === "new" || side === "both";
 const wantOld = side === "old" || side === "both" || useBaseline;
-const wantNew = (side === "new" || side === "both") && !baselineMode;
+const wantNew = side === "new" || side === "both";
 
 mkdirSync(out, { recursive: true });
 const indexFile = path.join(out, "index.tsv");
@@ -123,13 +126,13 @@ try {
         if (needOldServer && group.some((s) => !s.dark)) {
           const crb = oldCrb(dataset, roots);
           if (!existsSync(crb)) throw new Error(`no old CRB for ${dataset}: ${crb}`);
-          oldServer = await startOld({ checkout: roots.oldCheckout, crb, label: (await import("./lib/datasets.mjs")).labelOf(dataset), workDir: path.join(work, "old") });
+          oldServer = await startOld({ checkout: roots.oldCheckout, crb, label: labelOf(dataset), workDir: path.join(work, "old") });
           console.log(`  old Viewer at ${oldServer.url}`);
         }
         if (needNewServer) {
           const cnx = newCnx(dataset, roots);
           if (!existsSync(cnx)) throw new Error(`no CNX for ${dataset}: ${cnx}`);
-          newServer = await startNew({ checkout: roots.newCheckout, cnx, label: (await import("./lib/datasets.mjs")).labelOf(dataset), workDir: path.join(work, "new") });
+          newServer = await startNew({ checkout: roots.newCheckout, cnx, label: labelOf(dataset), workDir: path.join(work, "new") });
           console.log(`  new Viewer at ${newServer.url}`);
         }
       };
