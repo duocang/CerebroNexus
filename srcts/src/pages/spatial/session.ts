@@ -133,11 +133,17 @@ export class SpatialSession {
   private latest = 0;
   private disposed = false;
   private lastColumn: string | null = null;
-  private drawn = new Set<string>();
+  readonly reader: ColumnReader;
+  private panelKeys = new Set<string>();
+  private plotMask: Uint8Array | null = null;
+
+  drawn(): Uint8Array | null {
+    return this.plotMask;
+  }
 
   constructor(
     private readonly dataset: Dataset,
-    private readonly manifest: Manifest,
+    readonly manifest: Manifest,
     readonly renderer: SpatialRenderer,
     readonly picker: PickerPort | null = null,
     public tokens: Tokens = DEFAULT_TOKENS,
@@ -179,6 +185,7 @@ export class SpatialSession {
     this.decor.use(manifest.defaults?.display);
     this.pointer = new SpatialPointer(this);
     const reader = new ColumnReader(dataset, manifest);
+    this.reader = reader;
     this.table = new SelectionTable({ dataset, manifest, reader, selection: () => this.effective.value, exported: (e) => (this.lastExport.value = e) });
     this.card = new CellCard({
       dataset,
@@ -720,14 +727,15 @@ export class SpatialSession {
       now.add(panelId(key));
     }
     this.tiles.end();
-    for (const old of this.drawn) if (!now.has(old)) this.renderer.removePanel(old);
-    this.drawn = now;
+    for (const old of this.panelKeys) if (!now.has(old)) this.renderer.removePanel(old);
+    this.panelKeys = now;
     this.overlays.sync(seen);
     const inView = this.memo.get("inview", [shown, ...seen], () => {
       const out = new Uint8Array(n);
       for (const sec of seen) for (let i = 0; i < sec.n; i++) out[sec.rows[i] as number] = shown[sec.rows[i] as number] as number;
       return out;
     });
+    this.plotMask = inView;
     this.shown.value = this.memo.get("count", [inView], () => countShown(inView));
     const picker = this.picker;
     for (const vk of picker === null ? [] : views) {

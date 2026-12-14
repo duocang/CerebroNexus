@@ -2,11 +2,12 @@
 // and the grid's reading only what is in view (SP-03). The sample has two sections of 150 cells; the first has two
 // pictures (a tissue picture and a mask with its own placement) and the author's preset of 90 degrees and a flip on x.
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync, writeFileSync, mkdirSync, readFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { chipBox } from "./chips.mjs";
-import { canvasBox, closeSettings, f32, openSettings, settled, setSlider, startApp, startBrowser, u8, useTool } from "../projection/harness.mjs";
+import { startAppOn, SAMPLE, choose, canvasBox, closeSettings, f32, openSettings, settled, setSlider, startApp, startBrowser, u8, useTool } from "../projection/harness.mjs";
 
 let app;
 let browser;
@@ -25,14 +26,14 @@ const u32 = (file) => {
 };
 const section = (id) => ({ rows: u32(path.join(app.a.dir, "spatial", id, "rows.u32")), xy: f32(path.join(app.a.dir, "spatial", id, "xy.f32")) });
 
-async function open(width = 1200, height = 900) {
+async function open(width = 1200, height = 900, server = app) {
   const page = await browser.newPage({ viewport: { width, height } });
   page.problems = [];
   page.on("pageerror", (e) => page.problems.push(`pageerror: ${e.message}`));
   page.on("console", (m) => {
     if (m.type() === "error") page.problems.push(`console: ${m.text()}`);
   });
-  await page.goto(`${app.url}?page=spatial&dataset=a`, { waitUntil: "networkidle" });
+  await page.goto(`${server.url}?page=spatial&dataset=a`, { waitUntil: "networkidle" });
   await settled(page, 600);
   return page;
 }
@@ -51,6 +52,123 @@ async function chooseSections(page, names) {
   }
   await settled(page, 600);
 }
+
+async function capture(page, name) {
+  const dir = process.env.CNX_E2E_SHOTS;
+  if (dir) await page.screenshot({ path: path.join(dir, name + ".png") });
+}
+function column(name) {
+  const spec = app.a.manifest.meta.find((c) => c.name === name);
+  return { codes: u8(path.join(app.a.dir, spec.res.path)), levels: spec.levels };
+}
+
+describe("SPT-C-04 section scope", () => {
+  test("sample and separate ROI counts follow the declared columns", async (t) => {
+    // In tiny, sample and ROI coincide. Use an independent categorical column
+    // as synthetic ROI on a disposable copy, leaving both inputs unchanged.
+    const tmp = mkdtempSync(path.join(process.env.CNX_E2E_TMP ?? os.tmpdir(), "cnx-roi-"));
+    const dir = path.join(tmp, "roi.cnx");
+    cpSync(SAMPLE, dir, { recursive: true });
+    const manifest = structuredClone(app.a.manifest);
+    manifest.spatial.roi_column = "phase";
+    writeFileSync(path.join(dir, "manifest.json"), JSON.stringify(manifest));
+    const server = await startAppOn(dir);
+    t.after(async () => {
+      await server.stop();
+      rmSync(tmp, { recursive: true, force: true, maxRetries: 20 });
+    });
+    const page = await open(1200, 900, server);
+    await capture(page, "grid");
+    await chooseSections(page, [["s_b", false]]);
+    const { sample_column, roi_column } = manifest.spatial;
+    const sample = column(sample_column);
+    const roi = column(roi_column);
+    const rows = Array.from(section("000").rows);
+    const target = sample.levels.findIndex((_, i) => i > 0 && new Set(rows.filter((r) => sample.codes[r] === i).map((r) => roi.codes[r])).size > 1);
+    assert.ok(target > 0);
+    await choose(page, "Sample", sample.levels[target]);
+    await settled(page);
+    await choose(page, "ROI", "All ROIs");
+    await settled(page);
+    const mine = rows.filter((r) => sample.codes[r] === target);
+    assert.equal((await state(page)).panels[0].nPoints, mine.length);
+    await capture(page, "sample");
+    await openSettings(page);
+    const all = page.locator(".cnx-drawer").getByLabel(/Show all panels/);
+    if (await all.count()) await all.check();
+    await closeSettings(page);
+    await choose(page, "ROI", "Separate ROIs");
+    await settled(page);
+    const counts = roi.levels.map((_, i) => mine.filter((r) => roi.codes[r] === i).length).filter(Boolean);
+    assert.deepEqual((await state(page)).panels.map((p) => p.nPoints), counts);
+    await capture(page, "roi");
+    clean(page);
+    await page.close();
+  });
+});
+
+describe("SPT-C-08 group outlines", () => {
+  test("one hull per group containing three non-collinear coordinates", async () => {
+    const page = await open();
+    await chooseSections(page, [["s_b", false]]);
+    const { controls } = await state(page);
+    const sample = column(app.a.manifest.spatial.sample_column);
+    const level = sample.levels.indexOf(controls.sample);
+    const group = column(controls.colorBy);
+    const { rows, xy } = section("000");
+    const count = group.levels.filter((_, j) => {
+      const points = Array.from(rows.keys()).filter((i) => sample.codes[rows[i]] === level && group.codes[rows[i]] === j);
+      if (points.length < 3) return false;
+      const x = xy[points[0]*2], y = xy[points[0]*2+1];
+      const b = points.find((i) => xy[2*i] !== x || xy[2*i+1] !== y);
+      return b !== undefined && points.some((i) => (xy[2*i]-x)*(xy[2*b+1]-y) !== (xy[2*b]-x)*(xy[2*i+1]-y));
+    }).length;
+    assert.ok(count > 0);
+    await openSettings(page);
+    await page.getByLabel(/Outline group regions/).check();
+    await capture(page, "groups");
+    await closeSettings(page);
+    await settled(page);
+    assert.equal((await state(page)).panels[0].overlays.hulls, count);
+    await capture(page, "hulls");
+    await choose(page, "Split by", "phase");
+    await settled(page);
+    await page.locator(".cnx-legend-groups").waitFor();
+    await capture(page, "split");
+    clean(page);
+    await page.close();
+  });
+});
+
+describe("Spatial expression controls", () => {
+  test("the single section gene scale is exported and RGB can be separated", async () => {
+    const page = await open();
+    await chooseSections(page, [["s_b", false]]);
+    await choose(page, "Display mode", "Gene expression");
+    await page.locator("#cnx-gene-input").fill("G001");
+    await page.locator("#cnx-gene-input").press("Enter");
+    await page.locator(".cnx-spatial-corner .cnx-cbar").waitFor();
+    await settled(page);
+    await capture(page, "gene");
+    await page.locator(".cnx-share-button").click();
+    const downloaded = page.waitForEvent("download", { timeout: 12000 }).catch((e) => { throw new Error(e.message + JSON.stringify(page.problems)); });
+    await page.locator("dialog.cnx-dialog").getByRole("button", { name: "Download PNG" }).click();
+    const download = await downloaded;
+    await page.keyboard.press("Escape");
+    assert.match(download.suggestedFilename(), /[.]png$/);
+    if (process.env.CNX_E2E_SHOTS) await download.saveAs(path.join(process.env.CNX_E2E_SHOTS, "export.png"));
+    await openSettings(page);
+    await page.locator(".cnx-drawer").getByLabel(/Highest expression on top/).check();
+    await capture(page, "data");
+    await closeSettings(page);
+    await choose(page, "Display mode", "RGB co-expression");
+    await choose(page, "RGB display", "Separate channels");
+    await settled(page);
+    await capture(page, "rgb");
+    clean(page);
+    await page.close();
+  });
+});
 
 describe("SPT-C-01 one section", () => {
   test("one panel with the cells of the section, at the coordinates of the file, in the section's own picture", async () => {
