@@ -1733,11 +1733,11 @@
   - 不含：TIFF 的描述（VIV-09）；列表界面（B-13i）；预览（B-13g）
   - 做了（分支 `rebuild/b-13e-image-files`，未勾选）：`image_file` 选择器（单选、按扩展名过滤）、`R/bapp_images.R`、`R/bapp_images_check.R`（头部在主进程，PNG/JPEG 完整检查在工作进程，按文件身份缓存，最多 2 个并发）、`pick_picture`/`set_picture`、`datasets[].pictures`、`BI-X03`（原因：missing、unsupported、mismatch、truncated、undecodable、too_large、unreadable）、`purpose=picture` 上传（落 `sources/`，配方不引用后清掉）；TIFF 只调用 `img_tiff_info()`。测试：R `test-bapp-images.R`、vitest、e2e `pictures.e2e.mjs` 通过。100 MB PNG（5120x5120，25 Mpx，Windows，机器满载）：选好到事实出现 3.5 至 6 s（含首次冷启动 1.4 至 2 s，那是配方编辑和状态的通用冷启动），完整检查在工作进程 9 s；热状态下主进程调用中位数 set_picture 20 ms、state 25 ms（含两张图）、head 25 ms，满载时个别调用到几百 ms，**首次调用的冷启动超过 100 ms**；同一文件第二次选取计数器不变（1/1），会话目录里 0 个文件。未做：超过 32 Mpx 的 PNG/JPEG 不完整解码；JPEG EXIF 朝向不交换宽高（与旧 Builder 不同）；B-14 的 `eng_attach_images` 自带一份检查，没有复用本函数。
 
-- [ ] **B-13f 空间问题列表**（S）
+- [x] **B-13f 空间问题列表**（S） `3868b40ae` — WSL 空间问题 74 个断言，图片 248、配方 119、放置 246。规则无违规。千列检查满载 73.2 ms 超过 50 ms，单跑 45.5 ms（catch/rebuild/resume1214/f3.log、f4.log）。BI-P17 见 B-13d 装配测试。
   - 规格：`features/builder-input.md` 3.5 的 BI-P02、P11 至 P15、P17；B-13a 对缺口 4 的结论
   - 依赖：B-13b、B-13e
   - 产物：新文件 `R/eng_issues_spatial.R`（把 `eng_issues.R` 里的 `eng_spatial_issues()` 搬出来；`eng_issues.R` 现在 923 行，加了会超 1,000）；实现 BI-P02（section 无效，读暂存清单里的诊断）、BI-P11（对齐后坐标落在图外：用 B-13b 的 R 函数算有多少细胞在图外，写进事实）、BI-P13（图读不了，用 B-13e 的事实）、BI-P14（编辑时由 `eng_recipe_edit()` 拒绝，问题列表兜底）、BI-P15（已有，随新键调整）；BI-P17 是说明，记进构建报告（B-13d 的 `assemble.json`）
-  - 验收：每个编号一个夹具一条测试；BI-P11 的"依据的事实"随对齐变（对齐改后已确认的提醒重新出现，不改则不出现；B-07 的"编辑无关字段不让已确认的提醒重现"不被破坏）；BI-P14、BI-P15 在编辑时被拒（`eng_bad_recipe`）；`eng_issues.R` 缩小后每个 R 文件仍不超过 1,000 行（规则检查）
+  - 验收：每个编号一个夹具一条测试；BI-P11 依据的事实随实际放置改变（即使越界数量相同），不随点样式和不透明度改变。按能力清单 3.5 和规格 6.11，BI-P11 是阻塞项，不能确认绕过。B-07 可确认的提醒仍按事实生效；BI-P14、BI-P15 在编辑时被拒（`eng_bad_recipe`）；`eng_issues.R` 缩小后每个 R 文件仍不超过 1,000 行（规则检查）
 
 - [ ] **B-13g 预览数据集带图片**（R；M）
   - 规格：第 6.11 节（预览）；`features/images-viv.md` VIV-707；B-13a 对缺口 8、9、10 的结论
