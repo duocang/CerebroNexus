@@ -65,7 +65,10 @@ describe("the committed sample", () => {
     const s = await stats(page);
     const links = s.explore.map((l) => l.page);
     // every data page the sample has, in the order of the sidebar
-    assert.deepEqual(links, ["projection", "linked_views", "groups", "gene_expression", "spatial", "trekker", "trajectory", "immune_repertoire", "hla_tcr_motifs", "marker_genes", "most_expressed_genes", "enriched_pathways", "extra_material"]);
+    const expected = ["projection", "linked_views", "groups", "marker_genes", "most_expressed_genes", "enriched_pathways", "extra_material", "immune_repertoire", "trajectory", "spatial", "trekker", "hla_tcr_motifs", "gene_expression"];
+    const sidebar = await page.locator("#cnx-sidebar [data-page]").evaluateAll((buttons) => buttons.map((b) => b.dataset.page));
+    assert.deepEqual(links, expected);
+    assert.deepEqual(links, sidebar.filter((id) => expected.includes(id)));
     await page.locator("[data-page-link=groups]").click();
     await page.waitForFunction(() => window.__cnxProbe.page() === "groups");
     assert.equal(new URL(page.url()).searchParams.get("page"), "groups");

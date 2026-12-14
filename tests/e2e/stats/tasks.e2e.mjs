@@ -60,6 +60,7 @@ async function run(workers) {
     for (; i < 9; i++) idle.push(await switchOrganism(b, ["human", "mouse"][i % 2]));
     idle.shift();
     // A asks for the repertoire; B switches until A has its figure
+    const offset = app.log().length;
     const t0 = performance.now();
     let done = null;
     const opened = (async () => {
@@ -69,17 +70,19 @@ async function run(workers) {
       done = performance.now() - t0;
     })();
     const during = [];
-    while (done === null) {
-      during.push(await switchOrganism(b, ["human", "mouse"][i++ % 2]));
-    }
-    await opened;
+    await Promise.all([opened, (async () => {
+      while (done === null) {
+        during.push(await switchOrganism(b, ["human", "mouse"][i++ % 2]));
+      }
+    })()]);
+    const end = app.log().length;
     // the repertoire is read once: a second session's open of the page
     const c = await openStats(browser, app, "immune_repertoire");
     const s = await ready(c, (x) => x.figures.figure !== undefined && x.figures.figure.traces.length > 0, 60_000);
     assert.ok(s.figures.figure.traces.length > 0);
     assert.deepEqual([...a.problems, ...b.problems, ...c.problems], []);
-    const busy = [...app.log().matchAll(/\[heartbeat\] the process was busy for ([\d.]+) s/g)].map((m) => Number(m[1]));
-    return { workers, busyStretches: busy, aOpenMs: done, idle: summarise(idle), during: summarise(during), duringAll: during.map(Math.round) };
+    const stretches = (log) => [...log.matchAll(/\[heartbeat\] the process was busy for ([\d.]+) s/g)].map((m) => Number(m[1]));
+    return { workers, busyStretches: stretches(app.log()), duringBusy: stretches(app.log().slice(offset, end)), aOpenMs: done, idle: summarise(idle), during: summarise(during), duringAll: during.map(Math.round) };
   } finally {
     await app.stop();
   }
@@ -89,7 +92,7 @@ describe("ST-16: long computations do not hold up other sessions", { skip: SKIP 
   test("with workers, another session's requests are answered while the repertoire is read", async () => {
     const without = await run(0);
     const withWorkers = await run(2);
-    const note = "other tasks running concurrently";
+    const note = process.env.CNX_E2E_LOAD_NOTE ?? "load not measured";
     writeFileSync(`${SHOTS}/tasks-timing.json`, JSON.stringify({ note, without, withWorkers }, null, 2));
     console.log(`ST-16 (${note})\n no workers: ${JSON.stringify(without)}\n 2 workers : ${JSON.stringify(withWorkers)}`);
     // without workers the process that serves the sessions was busy for the length of the computation, with them for the length of one step
