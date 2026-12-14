@@ -2,6 +2,8 @@
 // PRJ-124, PRJ-131, PRJ-132): a projection coloured by a grouping column, with
 // its controls from the manifest, a tool bar, and a selection that other pages
 // and R can read.
+import { PointOverview } from "./pointoverview";
+import { offerAllPanels } from "../shell/panelpref";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { createPicker } from "@cnx/interact";
 import { browserPickWorker } from "@cnx/interact";
@@ -16,9 +18,11 @@ import { SelectedCellsTable } from "./selectedcells";
 import { SelectedCellsPlot } from "./selectedplotview";
 import { ProjectionSplitView } from "./splitview";
 import type { Handoff, ProjectionSplit } from "./split";
-import { CompositionCard, Drawer, Legend, PageHeader, PaneBar, readTokens, Section, Select, SelectionStatus, SettingsButton, ShareButton, ShareDialog, Slider, Switch, THEME_EVENT } from "@cnx/ui";
+import { CompositionCard, Drawer, Legend, PageHeader, PaneBar, PaneHead, readTokens, Section, Select, SelectionStatus, SettingsButton, ShareButton, ShareDialog, Slider, Switch, THEME_EVENT } from "@cnx/ui";
 import type { PaneTool } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
+import { LockedField, PanelShape } from "./panelshape";
+import "./projection.css";
 import { ProjectionSession } from "./session";
 import { spaceOptions } from "./trajectoryspace";
 import type { Tool } from "./session";
@@ -80,7 +84,6 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
   // Split by: the column the panels are made from, the split session while it is on, and what it opened from
   const [by, setBy] = useState<string | null>(null);
   const [split, setSplit] = useState<ProjectionSplit | null>(null);
-  const [every, setEvery] = useState(false);
   const handoff = useRef<Handoff | null>(null);
 
   useEffect(() => {
@@ -140,6 +143,10 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
   const status = session?.status.value;
   const panel = state?.panels[0];
   const threeD = panel?.camera.kind === "3d";
+  // the name the panel and the selection line give the picture: the projection's own, as the drop-down lists it
+  const projectionName = session === null || panel === undefined ? undefined : (spaceOptions(session.choices, false).find((o) => o.value === panel.space.id)?.label ?? panel.space.id);
+  // what most of the selected cells are, for the line of the selection
+  const topLevel = session?.composition.value.find((r) => r.label !== "Other");
 
   // the page that is on: the split panels while Split by is on, the single picture otherwise
   const act = split ?? session;
@@ -163,6 +170,15 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
     if (by === null && session !== null) report(session.report());
   }, [by, session]);
 
+  // "Show all panels" is the Preferences' switch: the split follows it, and a split that opens starts from it
+  const showAll = shell.prefs.showAllPanels.value;
+  useEffect(() => {
+    if (split !== null) void split.setEveryPanel(showAll);
+  }, [split, showAll]);
+  const flat = offerAllPanels(shell);
+  const square = split !== null ? split.square.value : (session?.look.square.value ?? false);
+  const setSquare = (on: boolean): void => (split !== null ? split.setSquare(on) : session?.setLook({ square: on }));
+
   const chooseSplit = async (value: string): Promise<void> => {
     if (session === null) return;
     if (value === NO_SPLIT) {
@@ -174,7 +190,7 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
       setBy(null);
     } else if (by === null) {
       const p = session.state.value.panels[0];
-      handoff.current = { projection: p?.space.id ?? "", column: p?.colorBy.kind === "meta" ? p.colorBy.column : null, by: value, state: session.state.value, everyPanel: every };
+      handoff.current = { projection: p?.space.id ?? "", column: p?.colorBy.kind === "meta" ? p.colorBy.column : null, by: value, state: session.state.value, everyPanel: shell.prefs.showAllPanels.value };
       setBy(value);
     } else {
       setBy(value);
@@ -277,48 +293,58 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
         title="Projection"
         subtitle={PAGE_SUBTITLE}
         info={{ title: INFO_TITLE, body: <ProjectionInfo /> }}
-        actions={
-          session !== null && (
-            <>
-              <ShareButton onClick={() => setSharing(true)} />
-              <SettingsButton open={settings} onClick={() => setSettings(true)} />
-            </>
-          )
-        }
+        actions={session !== null && <PanelShape square={square} onChange={setSquare} />}
       />
       <ShareDialog open={sharing} onClose={() => setSharing(false)} onPng={png} />
-      <div class="cnx-controls">
-        {session !== null && state !== undefined && panel !== undefined && (
-          <>
-            <Select
-              label="Projection"
-              value={split !== null ? split.projection.value : panel.space.id}
-              options={split !== null ? split.projections.map((p) => ({ value: p.id, label: p.name })) : spaceOptions(session.choices, false)}
-              onChange={(id) => void (split ?? session).setProjection(id)}
-            />
-            <Select label="Colour by" value={colour} options={session.groups.map((g) => ({ value: g, label: g }))} onChange={(g) => void (split ?? session).setColumn(g)} />
-            {(!threeD || by !== null) && (
-              <Select label="Split by" value={by ?? NO_SPLIT} options={[{ value: NO_SPLIT, label: "None" }, ...session.groups.map((g) => ({ value: g, label: g }))]} onChange={(v) => void chooseSplit(v)} />
-            )}
-            {split !== null && (
-              <>
-                <Select label="Columns" value={String(split.columns.value)} options={COLUMN_CHOICES.map((c) => ({ value: String(c), label: c === "auto" ? "Auto" : String(c) }))} onChange={(v) => split.setColumns(v === "auto" ? "auto" : Number(v))} />
-                <Switch label="Sync zoom" checked={split.sync.value} onChange={(on) => split.setSync(on)} help="Zoom and pan every split panel together" />
-                <label class="cnx-check">
-                  <input
-                    type="checkbox"
-                    checked={every}
-                    onChange={(e) => {
-                      const on = (e.currentTarget as HTMLInputElement).checked;
-                      setEvery(on);
-                      void split.setEveryPanel(on);
-                    }}
-                  />
-                  Show all panels, even without graphics hardware
-                </label>
-              </>
-            )}
-          </>
+      <div class="cnx-controls cnx-toolbar">
+        <div class="cnx-controls-primary">
+          {session !== null &&
+            state !== undefined &&
+            panel !== undefined &&
+            (() => {
+              const projections = split !== null ? split.projections.map((p) => ({ value: p.id, label: p.name })) : spaceOptions(session.choices, false);
+              const columns = session.groups.map((g) => ({ value: g, label: g }));
+              const projection = split !== null ? split.projection.value : panel.space.id;
+              return (
+                <>
+                  {projections.length === 1 ? <LockedField label="Projection" value={projections[0]?.label ?? ""} /> : <Select label="Projection" value={projection} options={projections} onChange={(id) => void (split ?? session).setProjection(id)} />}
+                  {columns.length === 1 ? <LockedField label="Colour by" value={columns[0]?.label ?? ""} /> : <Select label="Colour by" value={colour} options={columns} onChange={(g) => void (split ?? session).setColumn(g)} />}
+                  {(!threeD || by !== null) && columns.length > 0 && <Select label="Split by" value={by ?? NO_SPLIT} options={[{ value: NO_SPLIT, label: "None" }, ...columns]} onChange={(v) => void chooseSplit(v)} />}
+                  {split !== null && (
+                    <>
+                      <Select label="Columns" value={String(split.columns.value)} options={COLUMN_CHOICES.map((c) => ({ value: String(c), label: c === "auto" ? "Auto" : String(c) }))} onChange={(v) => split.setColumns(v === "auto" ? "auto" : Number(v))} />
+                      <Switch label="Sync zoom" checked={split.sync.value} onChange={(on) => split.setSync(on)} help="Zoom and pan every split panel together" />
+                      {flat && (
+                        <Switch
+                          label="Show all panels"
+                          checked={showAll}
+                          onChange={(on) => (shell.prefs.showAllPanels.value = on)}
+                          help="Without a GPU the split shows 2 panels at a time. On shows every one; it can be slow. The same switch is in Preferences."
+                        />
+                      )}
+                    </>
+                  )}
+                </>
+              );
+            })()}
+        </div>
+        {session !== null && (
+          <div class="cnx-toolbar-actions">
+            <ShareButton onClick={() => setSharing(true)} />
+            <SettingsButton open={settings} onClick={() => setSettings(true)} />
+          </div>
+        )}
+        {session !== null && by === null && (
+          <SelectionStatus
+            count={selection === null ? 0 : session.selected.value}
+            total={session.shown.value}
+            {...(projectionName === undefined ? {} : { where: projectionName })}
+            onFocus={() => session.focusSelection()}
+            focusDisabled={threeD}
+            onClear={() => session.clearSelection()}
+          >
+            {topLevel !== undefined && <span class="cnx-selection-profile">{`${topLevel.label} · ${Math.round(topLevel.percent)}%`}</span>}
+          </SelectionStatus>
         )}
       </div>
       {session !== null && state !== undefined && (
@@ -328,7 +354,6 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
             <Slider label="Point opacity" min={0.1} max={1} step={0.05} value={(split ?? session).state.value.appearance.opacity} onChange={(v) => (split ?? session).setAppearance({ opacity: v })} />
             {split === null && <Switch label="Group labels" checked={session.look.labels.value} onChange={(on) => session.setLook({ labels: on })} />}
             <Switch label="Draw border around cells" checked={split !== null ? split.border.value : session.look.border.value} onChange={(on) => (split !== null ? split.setBorder(on) : session.setLook({ border: on }))} />
-            <Switch label="Keep plots square" checked={split !== null ? split.square.value : session.look.square.value} onChange={(on) => (split !== null ? split.setSquare(on) : session.setLook({ square: on }))} />
           </Section>
           <Section title="Data" info="How many of the cells are drawn. A smaller share draws faster; the same cells are drawn every time, and the counts of the legend follow what is drawn.">
             <Slider label="Show % of cells" min={10} max={100} step={10} value={(split ?? session).state.value.appearance.pct} onChange={(v) => (split ?? session).setAppearance({ pct: v })} />
@@ -338,45 +363,42 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
       )}
       <div class={by === null ? "cnx-contents" : "cnx-stage-off"} data-stage="single">
         {session !== null && state !== undefined && (
-          <>
-            <SelectionStatus
-              count={selection === null ? 0 : session.selected.value}
-              total={session.shown.value}
-              onFocus={() => session.focusSelection()}
-              focusDisabled={threeD}
-              onClear={() => session.clearSelection()}
-            />
-            <p class="cnx-status" role="status">
-              {session.shown.value === session.n ? "" : `showing ${session.shown.value.toLocaleString("en-US")} of ${session.n.toLocaleString("en-US")} cells`}
-            </p>
-          </>
+          <p class="cnx-status" role="status">
+            {session.shown.value === session.n ? "" : `showing ${session.shown.value.toLocaleString("en-US")} of ${session.n.toLocaleString("en-US")} cells`}
+          </p>
         )}
         {session !== null && session.legend.value.length > 0 && panel?.colorBy.kind === "meta" && (
           <div class="cnx-legend-row">
             <Legend title={panel.colorBy.column} items={session.legend.value} onToggle={(i) => session.toggleLevel(i)} onIsolate={(i) => session.isolateLevel(i)} />
           </div>
         )}
-        <div class="cnx-canvas-frame" ref={frame} data-square={session?.look.square.value ? "" : undefined}>
-          <canvas ref={canvas} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => session?.card.leave()} />
-          <svg class="cnx-overlay" aria-hidden="true">
-            {drag?.kind === "lasso" && <polygon points={drag.points.join(",")} />}
-            {rubber !== null && <rect x={rubber.x} y={rubber.y} width={rubber.w} height={rubber.h} />}
-          </svg>
-          {session !== null && <GroupLabels session={session} width={width} />}
-          {paneTools !== null && <PaneBar tools={paneTools} />}
-          {session !== null && selection !== null && session.composition.value.length > 0 && (
-            <CompositionCard rows={session.composition.value} selected={session.selected.value} total={session.shown.value} column={session.compositionColumn ?? session.colorColumn()} />
-          )}
-          {session !== null && <CellCardView session={session} frame={frame.current} />}
-          {status === "loading" && <p class="cnx-loading">Loading…</p>}
-          {(failure ?? session?.error.value) !== null && (failure ?? session?.error.value) !== undefined && (
-            <p class="cnx-error" role="alert">
-              Unable to update this view: {failure ?? session?.error.value}
-            </p>
-          )}
+        <div class="cnx-pane" data-square={square ? "" : undefined}>
+          {projectionName !== undefined && <PaneHead title={projectionName} />}
+          <div class="cnx-canvas-frame" ref={frame} data-square={square ? "" : undefined}>
+            <canvas ref={canvas} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => session?.card.leave()} />
+            <svg class="cnx-overlay" aria-hidden="true">
+              {drag?.kind === "lasso" && <polygon points={drag.points.join(",")} />}
+              {rubber !== null && <rect x={rubber.x} y={rubber.y} width={rubber.w} height={rubber.h} />}
+            </svg>
+            {session !== null && <GroupLabels session={session} width={width} />}
+            {paneTools !== null && <PaneBar tools={paneTools} />}
+            {session !== null && selection !== null && session.composition.value.length > 0 && (
+              <CompositionCard rows={session.composition.value} selected={session.selected.value} total={session.shown.value} column={session.compositionColumn ?? session.colorColumn()} />
+            )}
+            {session !== null && status === "ready" && panel?.camera.kind === "2d" && (
+              <PointOverview space={session.spaceOf(panel.space.id)} camera={panel.camera} rect={session.viewport.value} drawn={session.drawn()} onMove={(camera) => session.recenter(camera)} />
+            )}
+            {session !== null && <CellCardView session={session} frame={frame.current} />}
+            {status === "loading" && <p class="cnx-loading">Loading…</p>}
+            {(failure ?? session?.error.value) !== null && (failure ?? session?.error.value) !== undefined && (
+              <p class="cnx-error" role="alert">
+                Unable to update this view: {failure ?? session?.error.value}
+              </p>
+            )}
+          </div>
         </div>
-        {session !== null && <SelectedCellsTable session={session} bridge={bridge} />}
         {session !== null && <SelectedCellsPlot session={session} />}
+        {session !== null && <SelectedCellsTable session={session} bridge={bridge} />}
       </div>
       {by !== null && handoff.current !== null && <ProjectionSplitView page={{ shell, dataset, bridge, report }} handoff={handoff.current} onSession={setSplit} onOpen={opened} />}
     </section>

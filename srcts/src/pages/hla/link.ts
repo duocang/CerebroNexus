@@ -140,14 +140,14 @@ export class HlaLink {
   }
 
   private async makeScoped(ds: Dataset, manifest: Manifest, net: Network, spec: ScopeSpec): Promise<Scoped> {
-    const narrowed = spec.kind !== "all" || Object.values(spec.cohort).some((v) => v.length > 0);
+    const narrowed = spec.kind !== "all" || Object.keys(spec.cohort).length > 0;
     if (!narrowed) return { net, cells: null, restricted: null, input: null, cohortCells: null };
     const typing = spec.kind === "all" ? NO_TYPING : await this.loadTyping(ds, manifest);
     const input = await this.cellInput(ds, manifest, Object.keys(spec.cohort));
     const units = manifest.hla?.observation_unit === "analysis_unit" ? { singular: "analysis unit", plural: "analysis units" } : { singular: "cell", plural: "cells" };
     const cells = scopeCells(spec, typing, input, units);
     const restricted = restrict(net, cells.side);
-    const filtered = Object.values(spec.cohort).some((v) => v.length > 0);
+    const filtered = Object.keys(spec.cohort).length > 0;
     return { net: restricted.net, cells, restricted, input, cohortCells: filtered ? inCohort(spec, input) : null };
   }
 }

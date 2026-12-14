@@ -251,7 +251,16 @@ describe("the numbers of HLA Associations and Data & QC are the old page's", { s
           const rows = want.units.map((u) => [u.analysis_unit, u.unit_type, u.hla_status, String(u.feature_present), String(u.n_cells), String(u.n_feature_cells), String(u.n_unique_clonotypes), String(u.n_feature_clonotypes), String(u.unique_clonotype_fraction), String(u.cell_fraction)]);
           const summary = want.summary.map((u) => [u.status, String(u.units), String(u.with_feature), u.prevalence]);
           const label = `${chain} ${f.type} ${f.id} ${allele}`;
-          const got = await ready(page, (x, w) => x.controls.allele.value === w.a && x.controls.feature.value === w.f && JSON.stringify(x.tables.breadth?.rows) === JSON.stringify(w.rows), { a: allele, f: id, rows }).catch(() => rstats(page));
+          // The two outputs can arrive in separate updates. Check both for this selection.
+          const got = await ready(
+            page,
+            (x, w) => x.controls.allele.value === w.a && x.controls.feature.value === w.f &&
+              JSON.stringify(x.tables.breadth?.rows) === JSON.stringify(w.rows) &&
+              JSON.stringify(x.tables.summary?.rows) === JSON.stringify(w.summary),
+            { a: allele, f: id, rows, summary },
+          ).catch(() => rstats(page));
+          assert.equal(got.controls.allele.value, allele, label);
+          assert.equal(got.controls.feature.value, id, label);
           assert.deepEqual(got.tables.breadth.rows, rows, `${label}: per-unit breadth`);
           assert.deepEqual(got.tables.summary.rows, summary, `${label}: overlap summary`);
         }
@@ -284,4 +293,50 @@ describe("the numbers of HLA Associations and Data & QC are the old page's", { s
     assert.deepEqual(page.problems, []);
     await page.close();
   });
+});
+
+test("HL-01 to HL-16 network scopes, export entry and result tabs", { skip }, async () => {
+  const page = await open();
+  const shot = async (name) => {
+    if (process.env.CNX_T_SHOTS) await page.screenshot({ path: path.join(process.env.CNX_T_SHOTS, name + ".png") });
+  };
+  try {
+    await settled(page, 500);
+    await shot("all");
+    const scopes = [["One HLA allele", "allele"]];
+    // Only offer the paired view when both classes are present.
+    if (process.env.CNX_HLA_PAIR === "1") scopes.push(["Class I x Class II pair", "pair"]);
+    else {
+      await page.locator(".cnx-select", { has: page.locator(".cnx-label", { hasText: "Network scope:" }) }).locator("button").click();
+      assert.equal(await page.locator("[role=option]", { hasText: "Class I x Class II pair" }).count(), 0);
+      await page.keyboard.press("Escape");
+    }
+    for (const [label, scope] of scopes) {
+      await choose(page, "Network scope:", label);
+      await page.waitForFunction((s) => window.__cnxProbe.controls().scope === s, scope);
+      await settled(page, 400);
+      await shot(scope);
+    }
+    await choose(page, "Network scope:", "All cells");
+    await TAB(page, "Network data");
+    await page.waitForFunction(() => window.__cnxProbe.stats().ready === true);
+    await shot("network");
+    await TAB(page, "Motif Network");
+    await page.getByRole("button", { name: /Download analysis/ }).click();
+    await ready(page, (x) => x.tables.breadth !== undefined);
+    await page.locator("#hla_tcr_motifs-pkg_min").waitFor();
+    const size = page.locator("#hla_tcr_motifs-pkg_min");
+    await page.waitForFunction(() => document.activeElement?.id === "hla_tcr_motifs-pkg_min");
+    const box = await size.boundingBox();
+    assert.ok(box && box.y >= 0 && box.y + box.height <= page.viewportSize().height);
+    await shot("package");
+    await TAB(page, "HLA Associations");
+    await page.locator("[data-tab='HLA Associations']").scrollIntoViewIfNeeded();
+    await shot("associations");
+    await TAB(page, "Data & QC");
+    await ready(page, (x) => x.tables.coverage !== undefined);
+    await shot("qc");
+  } finally {
+    await page.close();
+  }
 });

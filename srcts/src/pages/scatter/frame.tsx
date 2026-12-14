@@ -1,6 +1,7 @@
 // The canvas of a specialist scatter page and what sits on it: the tools, the pointer, the legend, the
 // composition of the selection and the cell card. A page puts its own controls above and its own boxes
 // below.
+import "./scatter.css";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren, VNode } from "preact";
 import type { Manifest } from "@cnx/protocol";
@@ -8,8 +9,12 @@ import { browserPickWorker, createPicker } from "@cnx/interact";
 import type { Picker } from "@cnx/interact";
 import { createRenderer } from "@cnx/render";
 import type { Renderer } from "@cnx/render";
-import { CompositionCard, Legend, readTokens, Section, Slider, THEME_EVENT } from "@cnx/ui";
-import type { Tokens } from "@cnx/ui";
+import { downloadPng } from "../linked/png";
+import { SettingsButton, ShareButton, ShareDialog } from "@cnx/ui";
+import { dataToPanel } from "@cnx/state";
+import { groupAnchors } from "../projection/labels";
+import { CompositionCard, PaneHead, PaneBar, SelectionStatus, Switch, Legend, readTokens, Section, Slider, THEME_EVENT } from "@cnx/ui";
+import type { LegendGroups, Tokens } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { CellCardView } from "../projection/cardview";
 import { Filters } from "../projection/filters";
@@ -18,7 +23,7 @@ import { TableView } from "../projection/tableview";
 import type { ScatterSession } from "./session";
 
 const CLICK_SLOP = 3;
-const TOOL_LABEL: Record<Tool, string> = { lasso: "Lasso", box: "Box", pan: "Pan", rotate: "Rotate" };
+const TOOL_ICON: Record<Tool, string> = { lasso: "draw-polygon", box: "vector-square", pan: "up-down-left-right", rotate: "cube" };
 /** What a screen reader and the tests call the tools (as the Projection page's pane bar does). */
 const TOOL_NAME: Record<Tool, string> = { lasso: "Lasso select", box: "Box select", pan: "Pan · or shift-drag", rotate: "Rotate · 3-D embedding" };
 
@@ -113,13 +118,72 @@ export function useScatter<S extends ScatterSession>(
 }
 
 /** The drawing size, the point size and the share of cells shown. */
+export function ScatterActions({
+  settings,
+  open,
+  canvas,
+  flush,
+  name,
+}: Pick<Made<ScatterSession>, "canvas" | "flush"> & { settings: boolean; open: () => void; name: string }): VNode {
+  const [sharing, setSharing] = useState(false);
+  return (
+    <span class="cnx-toolbar-actions">
+      <SettingsButton open={settings} onClick={open} />
+      <ShareButton onClick={() => setSharing(true)} />
+      <ShareDialog
+        open={sharing}
+        onClose={() => setSharing(false)}
+        onPng={() => {
+          if (canvas.current) void downloadPng(canvas.current, flush, window.devicePixelRatio || 1, undefined, name);
+        }}
+      />
+    </span>
+  );
+}
+
 export function AppearanceSection({ session, name }: { session: ScatterSession; name: string }): VNode {
   const a = session.state.value.appearance;
   return (
     <>
-      <Section title="Appearance" info={`The elements in this panel allow you to control what and how results are displayed across the whole tab (${name}). Point size: Controls how large the cells should be. Point opacity: Controls the transparency of the cells. Show % of cells: Using the slider, you can randomly remove a fraction of cells from the plot. This can be useful for large data sets and/or computers with limited resources.`}>
-        <Slider label="Point size" min={0.25} max={4} step={0.25} value={a.pointSize} onChange={(v) => session.setAppearance({ pointSize: v })} />
+      <Section
+        title="Appearance"
+        info={`The elements in this panel allow you to control what and how results are displayed across the whole tab (${name}). Point size: Controls how large the cells should be. Point opacity: Controls the transparency of the cells. Show % of cells: Using the slider, you can randomly remove a fraction of cells from the plot. This can be useful for large data sets and/or computers with limited resources.`}
+      >
+        <Switch
+          label="Auto"
+          checked={session.automaticSize.value}
+          onChange={(v) => {
+            session.automaticSize.value = v;
+            session.push();
+          }}
+        />
+        {!session.automaticSize.value && (
+          <Slider
+            label="Point size"
+            min={1}
+            max={20}
+            step={0.5}
+            value={session.pointSize.value}
+            onChange={(v) => session.setAppearance({ pointSize: v / session.base.pointSize })}
+          />
+        )}
         <Slider label="Point opacity" min={0.1} max={1} step={0.05} value={a.opacity} onChange={(v) => session.setAppearance({ opacity: v })} />
+        <Switch
+          label="Group labels"
+          checked={session.groupLabels.value}
+          onChange={(v) => {
+            session.groupLabels.value = v;
+          }}
+        />
+        <Switch
+          label="Draw border around cells"
+          checked={session.border.value}
+          onChange={(v) => {
+            session.border.value = v;
+            session.push();
+          }}
+        />
+        <Switch label="Keep plots square" checked={session.squarePanels.value} onChange={(v) => session.setSquarePanels(v)} />
       </Section>
       <Section title="Data" info="How many of the cells are drawn. The same cells are drawn every time, and the counts of the legend follow what is drawn.">
         <Slider label="Show % of cells" min={10} max={100} step={10} value={a.pct} onChange={(v) => session.setAppearance({ pct: v })} />
@@ -147,10 +211,23 @@ export interface StageProps {
   toolNames?: readonly Tool[];
   /** Show the table of the selected cells under the canvas. */
   table?: boolean;
+  /** The row of the column a split page splits by, written after the legend (Projection's Split by). */
+  legendGroups?: LegendGroups | undefined;
 }
 
 /** The toolbar, the canvas with its pointer, and the cards on it. */
-export function ScatterStage({ session, canvas, frame, failure, bridge, tools, overlay, toolNames = ["lasso", "box", "pan"], table = true }: StageProps): VNode {
+export function ScatterStage({
+  session,
+  canvas,
+  frame,
+  failure,
+  bridge,
+  tools,
+  overlay,
+  toolNames = ["lasso", "box", "pan"],
+  table = true,
+  legendGroups,
+}: StageProps): VNode {
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const at = (e: PointerEvent): [number, number] => {
@@ -211,7 +288,8 @@ export function ScatterStage({ session, canvas, frame, failure, bridge, tools, o
     const [x0, y0] = d.points as [number, number];
     const still = Math.hypot(x - x0, y - y0) < CLICK_SLOP;
     if (d.kind === "lasso" && d.points.length >= 6) void session.lasso(d.id, Float32Array.from(d.points));
-    else if (d.kind === "box" && Math.abs(x - x0) > 1 && Math.abs(y - y0) > 1) void session.box(d.id, { x0: Math.min(x0, x), y0: Math.min(y0, y), x1: Math.max(x0, x), y1: Math.max(y0, y) });
+    else if (d.kind === "box" && Math.abs(x - x0) > 1 && Math.abs(y - y0) > 1)
+      void session.box(d.id, { x0: Math.min(x0, x), y0: Math.min(y0, y), x1: Math.max(x0, x), y1: Math.max(y0, y) });
     else if (still) void session.clickAt(cx, cy);
   };
   useEffect(() => {
@@ -233,78 +311,118 @@ export function ScatterStage({ session, canvas, frame, failure, bridge, tools, o
   const status = session?.status.value;
   const selection = state?.selection ?? null;
   const panels = session?.panels.value ?? [];
+  void session?.layoutVersion.value;
   const layout = session?.layout();
-  const rubber = drag?.kind === "box" ? { x: drag.ox + Math.min(drag.points[0] as number, drag.x), y: drag.oy + Math.min(drag.points[1] as number, drag.y), w: Math.abs(drag.x - (drag.points[0] as number)), h: Math.abs(drag.y - (drag.points[1] as number)) } : null;
+  const rubber =
+    drag?.kind === "box"
+      ? {
+          x: drag.ox + Math.min(drag.points[0] as number, drag.x),
+          y: drag.oy + Math.min(drag.points[1] as number, drag.y),
+          w: Math.abs(drag.x - (drag.points[0] as number)),
+          h: Math.abs(drag.y - (drag.points[1] as number)),
+        }
+      : null;
   const lasso = drag?.kind === "lasso" ? drag.points.map((v, i) => v + (i % 2 === 0 ? drag.ox : drag.oy)).join(",") : null;
   const error = failure ?? session?.error.value ?? null;
   return (
     <>
       {session !== null && state !== undefined && (
-        <div class="cnx-bar">
-          <div class="cnx-tools" role="toolbar" aria-label="Tools">
-            {toolNames.map((t) => (
-              <button type="button" key={t} title={TOOL_NAME[t]} aria-label={TOOL_NAME[t]} aria-pressed={session.tool.value === t} onClick={() => (session.tool.value = t)}>
-                {TOOL_LABEL[t]}
-              </button>
-            ))}
-            <button type="button" onClick={() => session.zoom(session.focusId(), 1.5)}>
-              Zoom in
-            </button>
-            <button type="button" onClick={() => session.zoom(session.focusId(), 1 / 1.5)}>
-              Zoom out
-            </button>
-            <button type="button" onClick={() => session.resetView(session.focusId())}>
-              Reset view
-            </button>
-            {tools}
-          </div>
-          <p class="cnx-status" role="status">
-            {session.notice.value ?? ""}
-          </p>
-          {selection !== null && (
-            <div class="cnx-selection-bar">
-              <span>{session.selected.value.toLocaleString("en-US")} {session.selectionNoun()} selected</span>
+        <>
+          <div class="cnx-bar">
+            <SelectionStatus
+              count={selection === null ? 0 : session.selected.value}
+              noun={session.selectionNoun()}
+              onFocus={() => session.focusSelection()}
+              onClear={() => session.clearSelection()}
+            >
               {table && (
-                <button type="button" aria-pressed={session.table.open.value} onClick={() => (session.table.open.value ? session.table.hide() : void session.table.show())}>
+                <button
+                  type="button"
+                  aria-pressed={session.table.open.value}
+                  onClick={() => (session.table.open.value ? session.table.hide() : void session.table.show())}
+                >
                   Table
                 </button>
               )}
-              {session.selectionFocus && (
-                <button type="button" title="Zoom this panel to the selection" onClick={() => session.focusSelection()}>
-                  Focus
-                </button>
-              )}
-              <button type="button" onClick={() => session.clearSelection()}>
-                Clear
-              </button>
+            </SelectionStatus>
+            {tools}
+            {session.notice.value && (
+              <p class="cnx-status" role="status">
+                {session.notice.value}
+              </p>
+            )}
+          </div>
+          {session.legend.value.length > 0 && (
+            <div class="cnx-legend-row">
+              <Legend
+                title={session.legendTitle.value ?? ""}
+                groups={legendGroups}
+                items={session.legend.value}
+                onToggle={(i) => session.toggleLevel(i)}
+                onIsolate={(i) => session.isolateLevel(i)}
+              />
             </div>
           )}
-        </div>
+        </>
       )}
-      <div class="cnx-canvas-frame" ref={frame}>
+      <div class="cnx-canvas-frame" data-square={session?.squarePanels.value && panels.length === 1 ? "" : undefined} ref={frame}>
         <canvas ref={canvas} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => session?.card.leave()} />
         <svg class="cnx-overlay" aria-hidden="true">
           {lasso !== null && <polygon points={lasso} />}
           {rubber !== null && <rect x={rubber.x} y={rubber.y} width={rubber.w} height={rubber.h} />}
         </svg>
-        {session !== null &&
-          layout !== undefined &&
-          panels.length > 1 &&
-          layout.boxes.map((b) => {
+        {session &&
+          layout?.boxes.map((b) => {
             const p = panels[b.index];
-            return b.visible && p !== undefined && p.label !== null ? (
-              <div key={p.id} class="cnx-panel-label" style={{ left: `${b.rect.x}px`, top: `${b.rect.y - session.scrollTop}px` }}>
-                {p.label}
+            if (!p || !b.visible) return null;
+            const camera = state?.panels[b.index]?.camera;
+            const cat = session.groupLabels.value ? session.paintOf(p).cat : null;
+            const labels =
+              cat && camera?.kind === "2d"
+                ? groupAnchors(p.set.xy, cat.codes, cat.levels.length, session.lastDrawn.get(p.id) ?? null, p.set.bounds).map((anchor) => {
+                    const [x, y] = dataToPanel(camera, p.set.bounds, b.rect, p.set.yDown, anchor.x, anchor.y);
+                    return (
+                      <span class="cnx-group-label" key={anchor.level} style={{ left: x, top: y }}>
+                        {cat.levels[anchor.level]}
+                      </span>
+                    );
+                  })
+                : null;
+            return (
+              <div
+                key={p.id}
+                class="cnx-scatter-pane"
+                style={{ left: b.rect.x, top: b.rect.y - session.scrollTop, width: b.rect.width, height: b.rect.height }}
+              >
+                {panels.length > 1 && p.label && <PaneHead class="cnx-panel-label" title={p.label} />}
+                {labels}
+                <PaneBar
+                  label={p.label ? "Tools for " + p.label : "Tools"}
+                  tools={[
+                    ...toolNames.map((t) => ({
+                      icon: TOOL_ICON[t],
+                      label: TOOL_NAME[t],
+                      pressed: session.tool.value === t,
+                      onClick: () => {
+                        session.focus.value = p.id;
+                        session.tool.value = t;
+                      },
+                    })),
+                    { icon: "search-plus", label: "Zoom in", onClick: () => session.zoom(p.id, 1.5) },
+                    { icon: "search-minus", label: "Zoom out", onClick: () => session.zoom(p.id, 1 / 1.5) },
+                    { icon: "rotate-left", label: "Reset view", onClick: () => session.resetView(p.id) },
+                  ]}
+                />
               </div>
-            ) : null;
+            );
           })}
-        {session !== null && session.legend.value.length > 0 && (
-          <div class="cnx-legend-box">
-            <Legend title={session.legendTitle.value ?? ""} items={session.legend.value} onToggle={(i) => session.toggleLevel(i)} onIsolate={(i) => session.isolateLevel(i)} />
-          </div>
-        )}
         {session !== null && selection !== null && session.composition.value.length > 0 && (
-          <CompositionCard rows={session.composition.value} selected={session.selected.value} total={session.shown.value} column={session.compositionColumn ?? session.legendTitle.value} />
+          <CompositionCard
+            rows={session.composition.value}
+            selected={session.selected.value}
+            total={session.shown.value}
+            column={session.compositionColumn ?? session.legendTitle.value}
+          />
         )}
         {overlay}
         {session !== null && <CellCardView session={session} frame={frame.current} />}

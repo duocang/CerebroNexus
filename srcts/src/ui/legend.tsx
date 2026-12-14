@@ -43,35 +43,37 @@ export function Legend({ title, groups, items, onToggle, onIsolate, format = tho
   const long = items.length > LEGEND_LONG;
   return (
     <section class={`cnx-legend${long ? " cnx-legend-long" : ""}${long && open ? " cnx-legend-open" : ""}`} aria-label={title}>
-      <h4>{title}:</h4>
-      <ul>
-        {items.map((it, i) => (
-          <li key={it.label}>
-            <button
-              type="button"
-              aria-pressed={!it.hidden}
-              class={it.hidden ? "cnx-hidden" : undefined}
-              onClick={() => onToggle(i)}
-              onDblClick={() => onIsolate(i)}
-              onKeyDown={(e) => {
-                if (e.key === "i" || e.key === "I") {
-                  e.preventDefault();
-                  onIsolate(i);
-                }
-              }}
-            >
-              <span class="cnx-dot" style={{ background: it.color }} aria-hidden="true" />
-              <span class="cnx-legend-label">{it.label}</span>
-              {items.length > 1 && <span class="cnx-legend-count">({format(it.count)})</span>}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {long && (
-        <button type="button" class="cnx-legend-more" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? "Show less" : `Show all ${items.length}`}
-        </button>
-      )}
+      <div class="cnx-legend-levels">
+        <h4>{title}:</h4>
+        <ul>
+          {items.map((it, i) => (
+            <li key={it.label}>
+              <button
+                type="button"
+                aria-pressed={!it.hidden}
+                class={it.hidden ? "cnx-hidden" : undefined}
+                onClick={() => onToggle(i)}
+                onDblClick={() => onIsolate(i)}
+                onKeyDown={(e) => {
+                  if (e.key === "i" || e.key === "I") {
+                    e.preventDefault();
+                    onIsolate(i);
+                  }
+                }}
+              >
+                <span class="cnx-dot" style={{ background: it.color }} aria-hidden="true" />
+                <span class="cnx-legend-label">{it.label}</span>
+                {items.length > 1 && <span class="cnx-legend-count">({format(it.count)})</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+        {long && (
+          <button type="button" class="cnx-legend-more" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? "Show less" : `Show all ${items.length}`}
+          </button>
+        )}
+      </div>
       {groups !== undefined && groups.items.length > 0 && (
         <div class="cnx-legend-groups" aria-label={`${groups.title} groups`}>
           <h4>{groups.title}:</h4>

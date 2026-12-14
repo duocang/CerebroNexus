@@ -118,8 +118,11 @@ describe("the cells of a scope, counted by hand", () => {
     expect([one.samples, one.of]).toEqual([2, 3]);
     const both = scopeCells({ ...ALL_CELLS, cohort: { sample: ["s1", "s3"], group: ["b"] } }, typing, input, units);
     expect(Array.from(both.side)).toEqual([0, 0, 0, 0, 1, 1]);
-    // a column with no level chosen keeps all
-    expect(scopeCells({ ...ALL_CELLS, cohort: { sample: [] } }, typing, input, units).inScope).toBe(6);
+    const none = { ...ALL_CELLS, cohort: { sample: [] } };
+    expect(specKey(none)).not.toBe(specKey(ALL_CELLS));
+    expect(scopeCells(none, typing, input, units).inScope).toBe(0);
+    expect(scopeCells({ ...ALL_CELLS, cohort: { sample: ["s1"], group: [] } }, typing, input, units).inScope).toBe(0);
+    expect(scopeCells(ALL_CELLS, typing, input, units).inScope).toBe(6);
   });
 
   it("names the observations of a bulk data set in the scope line", () => {

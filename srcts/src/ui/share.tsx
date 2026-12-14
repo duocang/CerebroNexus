@@ -30,8 +30,12 @@ export interface ShareDialogProps {
 export function ShareDialog({ open, onClose, onPng, onDownloadJson, onOpenJson, status, children }: ShareDialogProps): VNode | null {
   return (
     <Dialog open={open} title="Share view" onClose={onClose}>
-      <p class="cnx-kicker">View configuration</p>
-      <p>Download this display state and its selected cell barcodes as JSON, then open it in another compatible CerebroNexus session. Source data stays on this device.</p>
+      {onDownloadJson !== undefined && (
+        <>
+          <p class="cnx-kicker">View configuration</p>
+          <p>Download this display state and its selected cell barcodes as JSON, then open it in another compatible CerebroNexus session. Source data stays on this device.</p>
+        </>
+      )}
       {onPng !== undefined && (
         <section class="cnx-share-section" aria-label="Image">
           <h3>Image</h3>

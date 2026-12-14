@@ -597,7 +597,7 @@ f' = rb·(e - mx) + rd·(f - my) + my - dy
 - 一个细胞在某个定义下的克隆，取它在该受体上**第一行（表的顺序，样本按列表顺序）该列非空**的那一行（IMR-009）。四种定义分别取，所以同一个细胞在不同定义下可能来自不同的行。
 - **克隆大小不存**：它是同一个编号在 `rows` 上出现的次数，浏览器数一遍即可。Clonal UMAP 的链选择不适用（IMR-005 的链只管统计页）。
 - 克隆名字（V/J 基因串、CDR3）不进数组：悬停只显示细胞名和扩增等级（IMR-013），统计页读表。
-- 每个样本一张 `immune_repertoire` 表（`key = {sample}`），内容就是传入的那张表。统计页（Abundance、Diversity、Homeostasis、Isotype、Paired Scatter、Clone Sharing、Compare、SizeDist）读这些表，在 R 里算（TODO ST-07 至 ST-09）。
+- 每个样本一张 `immune_repertoire` 表（`key = {sample}`），内容就是传入的那张表。统计页（Abundance、Diversity、Homeostasis、Isotype、Paired Scatter、Clone Sharing、Compare、SizeDist）读这些表，在 R 里算（TODO ST-07 至 ST-09）。Homeostasis 按细胞元数据分组时，保留该列实际出现且非缺失的组。若某组没有克隆，各档比例均显示为零。未使用的因子水平不单列。样本模式保持原有范围。
 - **扩增等级**是 `immune/` 的约定常量，Clonal UMAP 和 Linked views 的克隆面板共用：Single（大小 ≤ 1）`#c7dcf0`、Small（≤ 5）`#8bb8de`、Medium（≤ 20）`#5e9bc7`、Large（≤ 100）`#2f6fd6`、Hyperexpanded（> 100）`#1d4ea0`；没有受体的细胞（背景）`#D9D9D9`。R 里是 `CNX_CLONE_BINS` 和 `CNX_CLONE_OTHER_COLOR`，前端从同一份定义生成。
 - 实测：100 万行表（四个定义各 1,000 级别以内的克隆）`add_immune()` 5.5 秒（WSL，未调优）。
 
@@ -607,6 +607,7 @@ f' = rb·(e - mx) + rd·(f - my) + my - dy
 
 - **写什么**：数据里出现的每条 TCR 链（TRA、TRB、TRG、TRD，按这个顺序）各一个网络，编号 `000` 起。网络是"All cells"范围、默认过滤下的那一张：先用 `hla_choose_initial_samples` 取首批样本（能放进规模保护的全部样本，否则按独立 CDR3 数从大到小加入），在这批样本的细胞上建图。节点是唯一 CDR3（`receptor_key = "v_gene+cdr3"` 时是 V 基因加 CDR3），同长度、Hamming 距离恰为 1 的两个节点连边。布局坐标写入时算好（含孤立点，孤立点排在连通部分下方的网格上），浏览器不做物理模拟。
 - **规模保护**：单个长度箱里独立 CDR3 超过 2,500，或总数超过 20,000，不建图。该链仍有清单项，`status` 为 `guard`、`message` 是保护的原文；没有可建的节点时 `status` 为 `empty`。这两种情况没有文件。
+- HLA 网络的组筛选沿用 All 与 None 的含义。未设置的列保留所有组，明确取消全部选项的列保留零个细胞，多列按交集筛选。
 - **清单 `hla`**：`{chains, initial_samples, filters, color_levels, lineage_column, lineage_declared, tcr_selection, tcr_selection_detail, observation_unit, receptor_key, typing}`。`filters` 是每个可过滤分组列（含 `sample`）的全部取值，`color_levels` 是每个分组列的取值个数（页面据此决定哪些列可以着色，上限 24，HLA-010）。`lineage_column` 是声明的谱系列，没声明时按取值像不像 T 细胞谱系推一个，`lineage_declared` 为假（页面据此显示"inferred"警告，HLA-035）；都没有则为 `null`。`tcr_selection` 取 `association-conditioned`、`synthetic`、`antigen-selected` 或 `null`（HLA-023 的警示）。`observation_unit` 取 `cell` 或 `analysis_unit`。`typing` 表示 `tables/` 里有没有 `hla_typing` 表。
 - **每条链**：`{id, chain, status, message, n_cells, n_segments}`；`ok` 时再加 `n_nodes`、`n_edges`、`n_components`、`n_motifs`（大小不小于 2 的分量个数）、`n_shown`（默认视图里的节点数）、`default_min_nodes`（节点数大于 2,000 取 6，大于 500 取 4，否则 2，HLA-004）、`node_columns` 和三个文件：
   - `graph.bin`（packed，4 字节的数全放在一起）：`xy` f32 `[2n]`（布局，x 和 y 交错）、`count` u32 `[n]`（节点的观察数，单细胞是细胞数）、`comp` u32 `[n]`（全图连通分量编号，从 0 起）、`cluster` i32 `[n]`（默认视图里的 motif 编号，不在默认视图里为缺失）、`edges` u32 `[2m]`（节点下标对，从 0 起）。"最小 motif 大小"和"显示孤立点"两个控件在浏览器里只是对 `comp` 的大小做筛选，不用建图。
@@ -1184,7 +1185,7 @@ cnxAssemble(path, fragments,
   - `sample_column`、`roi_column`：写了的列必须是保留的分类列，否则以 `eng_bad_recipe` 失败；没写的取 6.5.2 的猜法，猜不到就沿用片段自己声明的（通常没有）。`content.exclude` 含 `spatial` 时，所有空间参数都不传。
   - 缓存：这些键只落到 `assemble` 与 `package`（`test-eng-assemble-spatial.R` 对 `eng_plan_diff` 逐键验证，`ingest`、`expression` 的键不变；`test-eng-precompute.R` 验证编辑后不起新任务）。
   - `rgb` 图的金字塔（解码、减半、各层缩小）仍在 `assemble` 的 `cnxAssemble(pictures = )` 里做，**不进 `images` 缓存步骤**（该步骤只管 `tiled`，6.6）：减半后第 0 层长边不超过 8,192，只在 `assemble` 的键变了时重做；B-13g 测一张 100 MB 的 PNG 在 `assemble` 里和预览数据集里各用多少秒，记进 `docs/rebuild/measure-builder-spatial.md`；超过 10 秒再把 `rgb` 也放进 `images` 步骤（键仍是文件身份，`assemble` 硬链接各层）。预览数据集（6.11）用同一个函数、同一个减半，在工作进程里做。
-  - **y 向上的源**（FOV、非 Visium 的 Seurat，写入时 y 取反）：用 `xenium-mouse-brain`（2,000 个细胞、1,400×909 的 DAPI 图）算了四种朝向，每种取点在图上的位置，看"每格细胞数"与"该格图像亮度"的相关（40×26 格）：`fit` 不翻转 -0.12，翻 x -0.29，翻 y **0.46**，两个都翻 0.12；`cell_box` 依次是 -0.11、-0.30、**0.52**、0.13；细胞处的平均亮度与整图平均之比，`fit`：不翻转 0.89，翻 y 1.28。**结论：取反后的点与按 `range` 放置的图上下镜像，需要 `align.flip_y = true` 才对得上**（`test-eng-assemble-spatial.R` 最后一个测试把这个结论固定下来）。装配没有自动补 `flip_y`：要不要由 Builder 对 y 向上的 section 加图时默认写 `flip_y`、或由写入器记下 section 的 y 方向，待所有者定（`open-questions.md` Q-014 第 13 条）。页面上的像素核对在 B-13l。
+  - **y 向上的源**（FOV、非 Visium 的 Seurat，写入时 y 取反）：用 `xenium-mouse-brain`（2,000 个细胞、1,400×909 的 DAPI 图）算了四种朝向，每种取点在图上的位置，看"每格细胞数"与"该格图像亮度"的相关（40×26 格）：`fit` 不翻转 -0.12，翻 x -0.29，翻 y **0.46**，两个都翻 0.12；`cell_box` 依次是 -0.11、-0.30、**0.52**、0.13；细胞处的平均亮度与整图平均之比，`fit`：不翻转 0.89，翻 y 1.28。**以上为自动换算前的对照。新增图片若直接按 `range` 放置而不换算，会与取反后的点上下镜像**（`test-eng-assemble-spatial.R` 最后一个测试把这个结论固定下来）。B-13d（429de0b37）已在装配时利用暂存片段的 `source_y_axis` 对新增图片自动换算，再应用作者的手动调整。已有放置矩阵的源图不重复翻转。Builder 与脚本共用该逻辑，作者不用为坐标方向额外勾选 `flip_y`。页面上的像素核对在 B-13l。
 还没做的，记在 `left_out`（不静默丢）：
 - `content.exclude` 的 `mean_expression`：分组统计是 Groups 页和 Expression 页读的，排除它们没有意义，记一条说明。
 - `projections.linked`：清单没有位置。
@@ -2286,3 +2287,11 @@ Viewer 和 Builder 是同一个项目的两条并行工作线，共用格式、�
 ### VP-05c 表单接入约定
 
 Spatial 把已有 Auto 放在 Point size 旁，开启时锁定当前倍率，关闭后继续编辑。保持 0.25–4 倍、各切片预设和缩放算法。Trekker 的 Colour by 按细胞分组、表达与分析、定位指标列出，保留选项标识和顺序。这两处接线随公共控件验收，页面其余调整归 VP-05i、VP-05n。
+
+### VP-05b 面板偏好
+
+外壳与 Projection、Spatial、Clonal UMAP、Linked 的手动开关共用显示全部面板偏好，随 VP-05b 接线，硬件加速可用时隐藏。工厂入口的 WebGL2 探测与实际渲染器共用软件设备判定，避免软件 WebGL2 误报硬件。Linked 恢复已保存布局时使用布局自己的值，不改全局。之后手动操作任一开关仍更新偏好。
+
+### VIV-15 拆分与概览
+
+保持 VIV-13g 的屏幕竖线，切口穿过图中线上的保存位置。若中线恰好竖直，横拖没有唯一解，隐藏拖钮并提示先转动视图，不写入新的切口。概览随图片转动，只在图片超出视野时显示，Overview 可隐藏它。All / None 同时作用于两侧，Reset 只还原通道，避免丢掉当前层面和视野。无图时的点缩略图 PRJ-115 由 Projection 接入。

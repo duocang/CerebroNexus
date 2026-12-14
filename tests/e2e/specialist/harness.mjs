@@ -111,3 +111,18 @@ export const snapshot = (page) =>
 
 /** The URLs the data set was asked for since the page opened, as paths below the data set. */
 export const paths = (s) => s.requests.map((r) => r.url.replace(/^.*\/cnx-data\/[^/]+\//, ""));
+
+/** Keep the panel tools visible beside the settings drawer in the comparison. */
+export async function frameShot(page, path) {
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 1840, height: 1080 });
+  const button = page.locator(".cnx-selection-bar button", { hasText: "Focus" });
+  await button.waitFor();
+  await page.locator(".cnx-settings-button").click();
+  const handle = page.locator(".cnx-drawer-handle");
+  for (let i = 0; i < 16; i++) await handle.press("ArrowLeft");
+  await page.screenshot({ path });
+  await handle.press("End");
+  await page.locator(".cnx-drawer-close").click();
+  if (size) await page.setViewportSize(size);
+}

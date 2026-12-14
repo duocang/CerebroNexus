@@ -584,6 +584,8 @@
 
 **与旧版（8.8.0）不同的几处**：（1）分隔线：旧版是图坐标里 `u = 常数` 的直线，旋转的视图里是斜线；新版按 VIV-13g（缺口 7）是屏幕竖线、过图的一个固定点，拖动改的是那一点在屏幕上的 x，图旋转 90 度时线不能拖。（2）概览：旧版是正方形框、里面是点的小地图加图；新版按图的形状、随主面板旋转与翻转，只画图不画点；旧版"面板放大或移过才出现"，新版"图没有全在面板里才出现"（`pictureInView`）。（3）新增 Overview 钮（旧版没有收起概览的办法；`imageViews.overview` 因此有出处）。（4）Split 钮按下的颜色：旧版浅蓝（`#e8f1fb`），新版用 `--cnx-color-accent-soft`（与其他开关一致）。（5）All、None 在分隔线上时动两侧（旧版只动左侧）；通道面板的 Reset 只清通道（旧版没有 Reset）。（6）分隔线圆钮的位置：旧版在可见那段线的中点，新版在图中线与线的交点（离上下边 14 像素内收回）。（7）概览里没有背景图时旧版显示点的小地图（PRJ-115）；这一项不在 VIV-15：新 Viewer 目前没有点的小地图，要做的话放在 Projection 页的任务里，同一个 `overviewFrame`、`overviewTarget` 的算法可以用（框与点击都是相机的函数）。
 
+**2026-12-14 接线复核**。Spatial 和 Linked 已通过 VIV-19 接入。屏幕竖线以保存的图坐标为准，转到中线垂直时左、右端映到同一个横坐标。这时不显示拖钮，提示旋转后可拖，保存位置不变。Overview 可手动收起，缩略图保留底图与视野框，点缩略图 PRJ-115 由 VP-05e 负责。All / None 同步左右，Reset 只还原通道。WSL 复跑 v15a.log 为 6 文件 65 项（包括 WebGL2 读像素及锁定交互），v15b.log 为 7 文件 62 项（R 参考、请求、状态往返、两页接入），日志目录 C:/Users/wangx/Projects/catch/rebuild/resume1214。
+
 ## 细胞轮廓（VIV-16，`derive/outlines.ts`、`render` 的 `OverlayLayer.cells`、`pages/spatial/outlines*.ts(x)`）
 
 对应功能 VIV-401 至 VIV-406。轮廓是 `bounds.bin`（规格 4.8：`cell`、`start`、`xy` 三段）里的多边形；每个环一个多边形，一个细胞可有多个环（片段）。分三层，各自能单独测：
@@ -601,3 +603,36 @@
 **证据**（`derive-outlines.test.ts` 23 项、`derive-outlines-scale.test.ts` 6 项、`pages-outlines.test.ts` 18 项、`render-cells.test.ts` 5 项）：（1）门槛：边长 0.8 单位（3.6 像素）不画、0.9（4.05）画，放大 2 倍后画；（2）上限：`maxDraw` 为 10 时画 10 个并 `capped`；（3）命中：一个环的内部、边缘内侧、凹多边形的凹口外（不命中）、旋转 90 度加水平翻转的相机都对，命中的行号等于环在 `bounds.bin` 里的 `cell`（tiny 样例 21 个环逐个核对）；（4）顶点上限：3,000,000 画、3,000,001 不取不画并有说明；（5）关着按钮或全图视野不发文件请求（`packed` 调用 0 次），放大后恰好 1 次；（6）三角剖分：6 个形状（含凹形、两个反角的箭头、梳形、顺时针、首尾重复）三角形面积之和等于多边形面积、个数为 顶点数 - 2；（7）真 Chrome（软件 WebGL2 与 Canvas 2D 各一遍）：填充 `[255,127.5,127.5]`、凹口不填、点盖住填充、描边在填充之上、`over` 的圈盖住点，每处与期望相差不超过 2；整个面板两个后端相差超过 64 的像素 DPR 1 为 0.893%、DPR 2 为 0.027%；（8）按 xenium5k 的规模（63,162 个细胞、1,577,979 个顶点，按六边形密铺合成，边界取该数据集清单里的）：建索引 10 毫秒（负载下），全图视野不画（细胞约 3.5 像素）且 `mayBeWideEnough` 为假，放大到 2 倍为真；缩放 6、12、40 倍时画出的环数（2,632、678、76）等于逐个环判外框相交的暴力计数；200 次点击全部命中对应细胞（共 16.7 毫秒）。**未测**：真实 xenium5k 的 `bounds.bin`（本机已建的 `xenium-prime.cnx` 没有边界）、与 8.8.0 同视野逐视野对数、真 GPU、三维相机（Spatial 页只有二维）、整页（Spatial 页与 Linked views）的接入与点击选中。
 
 **与 8.8.0 的差别**（都不影响对等，列给 FP-10 对照）：（1）4 像素门槛的"典型宽度"取外框宽高的均值（旧：只取 x 方向宽度）；（2）旧版"缩放或平移过才取文件"，这里改成"细胞宽度上界估计到 4 像素才取"（更不依赖是否动过视野，全图视野下大 section 仍不取）；（3）取环用精确的外框相交（旧：外框外多留一个典型宽度的边），屏幕上看到的环数相同，屏幕外少算；（4）多片段的细胞悬停与选中时所有片段加圈（旧：只有最后一个环）；（5）超限提示由页面显示（旧：只在日志里）；（6）填充用三角剖分（旧：Canvas 2D `fill`，同样的非零填充规则）。
+
+## B-13h Builder 草稿与装配像素（2026-12-14）
+
+- 本地 spatialDraft 只覆盖同一数据集 ID 和预览指纹。未编辑时取配方，按切片名和图片标签解析当前预览中的 ID。applySpatialDraft 作为 SpatialSession 的覆盖入口，沿用 SectionImages、SectionLooks、matrixAlign 和相机，不另建渲染层。旋转和纵向平移沿用 B-13b 的符号换算，保留用户的缩放和中心。清空草稿后恢复清单预设。编辑控件由 B-13j 接入。
+- tests/e2e/builder/alignment.R 用 cnxWriter 写同一组点与图。预览仅有基础仿射，另一份由 eng_spatial_align 合入水平翻转、逆时针 30°、横纵 0.8/1.1 倍、右移 2 和下移 1。切片另有 15°、纵向翻转、点大小 7 和透明度 0.5。
+- alignment.e2e.mjs 在同一 Chrome 中挂载 SpatialPreview 和 Viewer 的 SpatialSession。lib/pixelcompare.mjs 从 render.snapshot 读 800×600 DPR 1 的 RGBA。初次诊断发现带边框的预览区给了 802×602，现按内框尺寸分配。草稿改变 408,548 个像素，装配对照 480,000 像素中差异 0，最大通道差 0。编辑和还原期间浏览器请求 0，复用原会话，重置差异 0。WSL WebGL2（SwiftShader），真 GPU 未测。日志见 C:/Users/wangx/Projects/catch/rebuild/resume1214/hpixels{,2,3}.log。
+
+## B-13i 切片图片列表（2026-12-14）
+
+在工作区既有的 panels 插槽挂载 Section pictures。源图只读。新增图片使用文件选择器，文件类型由 B-13e 按扩展名和文件内容检查，TIFF 专用入口留给 VIV-10。新增后优先预览最后添加的图，同一切片多张图可切换。套用到全部时只共享文件，其他切片已有的同名图先确认再换文件，保留其各自范围、区域和对齐。新条目以适配方式独立计算。源图同名时先改名。改名和移除后，上一版预览中的旧图不能被标成源图。
+
+WSL，srcts 下运行 npx vitest run test/builderpictures.test.ts（2/2，三个切片分别为像素、每像素 0.5 单位、细胞框）。node --test ../tests/e2e/builder/picturelist.e2e.mjs 使用 small_spatialdata.zip 和真实 R 服务。按键添加 40 × 30 PNG 至 SpatialSession 当前图像的纹理就绪，含模拟选图窗口，首次 11206 ms，补充旧名称误标断言后 14187 ms。同期有其他作业，仅记录 Builder 操作用时。浏览器测试另查空名、重名、改名、换成 24 × 16 JPEG 后 dx 仍为 7、390 × 844 下图片行无横向溢出、确认移除。
+
+## B-13j 图片对齐编辑（2026-12-14）
+
+Sections 预览里选择一张图，展开 Align。拖动默认移动视图，开启 Drag image 后拖图，取消手势恢复已保存值。上下左右每次一个坐标单位，Y 正向上。拖动尚未松开时只改本地草稿，保存后保持预览直到对应的 R 回执。R 拒绝时按服务端值重绘并显示原因。换图以预览指纹重建画布，防止已关闭的渲染器再被使用。数字框回车或失焦提交，滑块松手或停止 300 ms 提交。Center 和 Fit 用 B-13b 公式。Reset 删除 align。配方中的已有图片以从零开始的序号访问，整次提交只写 align。首次给源图设置位置、清除源图最后的设置或同时改范围时，原子地改 images 列表，源图不能改范围。
+
+WSL，测试在 srcts 下用 node --test 运行 ../tests/e2e/builder/aligncontrols.e2e.mjs。200 步鼠标拖动期间不增加预览请求和编辑，松手 1 条编辑。连续 50 次键盘可达的微调，队列保持 3 项，每 50 ms 检查 Builder 进程树，观测到 1 个 R 进程，未观测到新增 R 进程。WebSocket 编辑至状态回执中位数 / 最大值为 376 / 536 ms。与全套检查并行复测为 610 / 2677 ms，未达到预期 100 ms，非空闲数据。旋转、不透明度、移动、缩放、翻转按实际画布截图比较。alignment.e2e.mjs 对照装配结果，480000 像素差异 0，最大通道差 0。仅验证软件 WebGL2 正确性。前两次控件测试因旧预览关闭时更新已释放的空间而超时，按指纹隔离后复测。规则检查曾将命名为 pending 的局部位置草稿识别为任务状态，已明确命名为 placementDraft。
+
+## B-13k 切片、样本和区域预设（2026-12-14）
+
+Spatial sections 用源顺序显示可选切片，报告 BI-P02 的原因。去掉最后一个切片关闭空间内容。直接选择 Include all sections 时删除子集键。Sample 和 ROI 列写入配方。预览切换样本或区域只影响浏览器，点大小、不透明度和角度按当前设置对象保存。软件渲染默认只画两个面板，提示已显示的数量，Show all panels 可展开其余区域。
+
+WSL，Vitest 的 buildersections.test.tsx 和 spatialpresets.test.ts 共 14/14。59 个切片的列表滚到底时可达第 59 个，起始与末尾均不超过 13 行。Viewer 预设优先级用 B-13c 的 presets.cnx。testthat 的 eng-recipe、cnx-presets 共 252 个断言。真实 Builder 的 sectionlooks.e2e.mjs 先设定和移除 Sample 列，再指定 ROI 列并分开预览。A/B/C 三个区域分别读回点大小 6/12/18、不透明度 0.3/0.6/0.9、角度 25/50/75 度。九次修改对应九次编辑，后台任务保持 3 项，每 50 ms 检查进程树未见新 R 进程。首测下拉框缺少明确的可访问名称。随后软件渲染下第三面板受限，补充数量提示与展开开关后复测通过。
+
+## 选中细胞表与 Plot
+
+VP-05e 的单幅与分面图使用同一组部件。接入页负责维护选区和列读取，部件不切换数据集、不改变相机。
+
+- SelectedCellsTable 接收 TableSession。effective 是只读的有效选区，table 提供可见行号、列、排序与显示状态、按需读取和下载。表关闭时只显示选区摘要，打开后才读取列。清空选区移除表。下载通过所在页传入的 bridge 完成。
+- SelectedCellsPlot 接收 PlotSession，必需 manifest、reader、effective 和 shown。可传 drawn() 限定可见行，用 colorColumn() 获取当前着色列。调用方负责保持行号和清单对应同一份数据。
+- CompositionCard 只接收 rows、selected、total 和 column。分面列与着色列不同时，图例分组只列实际有点的层级，按清单顺序显示。
+- PRJ-115 二维点图直接将坐标边界交给 overviewOf、overviewFrame、overviewTarget。缩略图最多采样 4096 点，视野框和点击用完整坐标范围。三维相机继续使用原有旋转控件。
