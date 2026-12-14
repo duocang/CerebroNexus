@@ -26,7 +26,7 @@
 |---|---|---|
 | F-09 | 已一致 | 17 个图标和颜色并排核对一致（`projection/empty-1440x900.side.png`、`groups/full-1440x900.side.png`）。 |
 | F-10 | 已一致 | 项间距 28.5 px 一致，选中是琥珀胶囊，悬停底同。 |
-| F-12 | 已改 | GPU acceleration 开关做了（开/关见 `projection/gpu-off-1440x900.side.png`）。文案按实情："Uses WebGL2 to draw plots. Turn off to use a 2D canvas. Large plots may then show only a sample of the points."（旧文案 "WebGPU or WebGL … the CPU" 与实现不符）。"Show all panels" 开关只做了外壳一半，见下"需要别的子任务接"。 |
+| F-12 | 已改 | GPU acceleration 开关做了（开/关见 `projection/gpu-off-1440x900.side.png`）。文案按实情："Uses WebGL2 to draw plots. Turn off to use a 2D canvas. Large plots may then show only a sample of the points."（旧文案 "WebGPU or WebGL … the CPU" 与实现不符）。"Show all panels" 开关与四个页面共用偏好。 |
 | F-17 | 已一致 | 位置右下 24 px、宽 340、圆角 10、内边距 14/16、文案逐字（`projection/notice-1440x900.new.png`，旧版没有按地址指定数据集的办法，只拍了新版，旧值取自 `custom.css:1938-1950` 对数）。 |
 | F-18 | 已改（部分） | 断点 767、汉堡钮左上、侧栏宽 `min(84vw,320px)`、滑入、滚动隐藏之前已一致；本任务改了 × 钮（描边方钮）和遮罩色（`projection/nav-390x844.side.png`）。窄屏页内布局（页头换行位置、工具条折行）是 Projection 页的，归 VP-05e。 |
 | F-24 | 已一致 | 字体栈、14 px/1.5、标题 650 并排无可见差异（各并排图）。 |
@@ -47,7 +47,7 @@
 
 ## 需要别的子任务接的
 
-- **Show all panels 的同一个状态（F-12）**：外壳里有 `shell.prefs.showAllPanels`，但四处页内状态还是各自的信号：`projection/split.ts` 的 `everyPanel`、`linked/session.ts` 与 `spatial/session.ts` 的 `showAll`、`clonal/session.ts` 的 `everyPanel`，以及各自设置里的开关。这些文件分属 VP-05e、i、j、l，本任务不动。要接的做法：页内把本地信号换成 `shell.prefs.showAllPanels`（页面拿得到 `shell`），页内的开关（Split by 行里的）绑同一个信号，并且只在 `!gpuAvailable() || !shell.prefs.gpu.value` 时显示。2026-12-14 已决定保留 Linked 的 `showAll`。新建布局读取外壳偏好，已保存的布局按保存值恢复；后续同步开关时不得用外壳默认值覆盖恢复值。
+- **Show all panels**。手动修改外壳或页面控件均更新偏好。Linked 恢复已保存的布局时保留该布局的显示数量。新建布局沿用全局偏好。
 - GPU acceleration 关掉时，页面会重建（外壳给页面组件换了 `key`）：页内未保存的状态（选区、相机）丢失；Linked 的 `keepView` 不受影响，别的页没有。这是 Canvas 2D 与 WebGL 不能共用同一个 canvas 元素的结果。
 - GPU 开关不保存，刷新页面后恢复为开（旧版也是 Shiny 输入，刷新后恢复）。
 

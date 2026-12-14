@@ -31,7 +31,7 @@ function SpatialMapping({ session }: { session: LinkedSession }): VNode | null {
   );
 }
 
-export function LinkedSettings({ session }: { session: LinkedSession }): VNode {
+export function LinkedSettings({ session, offerAll, onAll }: { session: LinkedSession; offerAll: boolean; onAll(on: boolean): void }): VNode {
   const a = session.state.value.appearance;
   return (
     <div id="cnx-linked-settings">
@@ -52,7 +52,7 @@ export function LinkedSettings({ session }: { session: LinkedSession }): VNode {
             }}
           />
         )}
-        <Switch label="Show all panels, even without graphics hardware" checked={session.showAll.value} onChange={(on) => session.setShowAll(on)} />
+        {offerAll && <Switch label="Show all panels, even without graphics hardware" checked={session.showAll.value} onChange={onAll} />}
       </Section>
       <SpatialMapping session={session} />
       <Alignment session={session} />

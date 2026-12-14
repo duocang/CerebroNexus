@@ -1,7 +1,8 @@
 // The Clonal UMAP tab of the Immune repertoire page (IMR-007 to IMR-013): the cells of a projection coloured by how
 // expanded their clone is. It stands alone so that the page that holds the other tabs can mount it as it is.
+import { offerAllPanels } from "../shell/panelpref";
 import type { VNode } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { Drawer, Select } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { AppearanceSection, FilterSection, ScatterStage, useScatter } from "../scatter/frame";
@@ -47,6 +48,10 @@ export function ClonalUmap(props: PageProps): VNode {
     (m, renderer, picker, tokens) => new ClonalSession(props.dataset, m, renderer, picker, tokens),
     (s) => s.open(),
   );
+  const every = props.shell.prefs.showAllPanels.value;
+  useEffect(() => {
+    if (session !== null) void session.setEveryPanel(every);
+  }, [session, every]);
   const [settings, setSettings] = useState(false);
   const status = session?.status.value;
   const split = session?.split.value ?? null;
@@ -77,9 +82,9 @@ export function ClonalUmap(props: PageProps): VNode {
         <Drawer open={settings} title="Settings" movable onClose={() => setSettings(false)}>
           <AppearanceSection session={session} name="Immune repertoire" />
           <FilterSection session={session} />
-          <label class="cnx-check">
-            <input type="checkbox" checked={session.everyPanel.value} onChange={(e) => void session.setEveryPanel((e.currentTarget as HTMLInputElement).checked)} /> Show all panels, even without graphics hardware
-          </label>
+          {offerAllPanels(props.shell) && (<label class="cnx-check">
+            <input type="checkbox" checked={every} onChange={(e) => (props.shell.prefs.showAllPanels.value = (e.currentTarget as HTMLInputElement).checked)} /> Show all panels, even without graphics hardware
+          </label>)}
         </Drawer>
       )}
       <ScatterStage session={session !== null && session.empty ? null : session} canvas={canvas} frame={frame} failure={failure} bridge={bridge} overlay={session === null ? null : <Readout session={session} />} />

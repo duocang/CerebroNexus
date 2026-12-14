@@ -720,7 +720,7 @@
 3. 样式文件冲突：`style.css`（1015 行）只由 VP-05b、VP-05c 改，各自只在自己的分节里增删（b 的分节"外壳与展示部件"、c 的分节"表单控件"），先合 b、c。页面专属样式写进 `srcts/src/pages/<页>/<页>.css`（`check-style` 已读 `src/pages/<页>/*.css`，Linked 已这样做，规则不变：只能 `var(--cnx-*)`）。要改共用类的外观，在页面自己的 css 里加带页面前缀的选择器，不改共用规则。`ui/index.ts` 的导出行、`package.json` 的脚本行各加各的一行，冲突时两边都保留。`inst/web/dist/*` 是构建产物：合并冲突时不手工合，按合并后的源码重新 `npm run build`。
 4. 差异清单的处理记录：`visual-diff.md` 此后冻结为静态清单（只有 VP-05a 可以追加说明）。每个页面子任务把本页每一行的处理结果写进自己的 `docs/rebuild/vp05-<页>.md`（差异编号、处理：已一致/已改/因新架构保留差异（写原因）/未做（写原因）、截图文件名）。VP-06 把这些汇总成 `visual-polish.md`。
 5. `session.ts` 已到上限的页：`spatial/session.ts` 800 行、`scatter/session.ts` 799、`linked/session.ts` 799（TS 文件 ≤800 行）。要往里加东西的子任务（d、i、j）第一个提交先按职责把它拆出去，再加功能。
-6. 不碰 `srcts/src/render/`、`srcts/src/store/`（VIV 组在改它们）：唯一例外是 VP-05b 在 `createRenderer` 的工厂入口加一个"强制 Canvas 2D"入参，不改 `Renderer` 接口（FP-11 的约束）。
+6. 不碰 `srcts/src/render/`、`srcts/src/store/`（VIV 组在改它们）：唯一例外是 VP-05b 在 `createRenderer` 的工厂入口加一个"强制 Canvas 2D"入参，并在同一入口的 backend.ts 用渲染器已有判定识别软件 WebGL2，不改 `Renderer` 接口（FP-11 的约束）。
 
 **通用验收**（每个页面子任务都要满足，下面各项的"验收"只写本页特有的）
 
@@ -772,7 +772,7 @@
   - 已合入：侧栏、Preferences、折叠突片、通知、启动遮罩、加载卡片（`788ca9a2c`）；`Dialog`、`InfoButton`、`PageHeader`、`SettingsButton`、`Switch`、`Box`、`PaneBar`、`SelectionStatus`、`ShareButton`/`ShareDialog`、水平 `Legend`（`995389191`、`c99fbd53a`）；非模态可拖动抽屉、Session 超时框（`73be655a8`）
   - 本任务做：
     1. 外壳的"待截图确认"逐条定论并调整：F-09、F-10（菜单图标颜色、项间距、选中胶囊）、F-17（通知位置与卡片）、F-18（窄屏断点、汉堡钮位置、侧栏宽度、遮罩）、F-24（基础排版）；NAV-01 至 NAV-04 补标；F-27 的占位页确认所有页都有组件后不会出现
-    2. **FP-12 余项·GPU acceleration（F-12）**：FP-11 之后"关掉 GPU 就用 Canvas 2D"有了对应路径，原判"没有 CPU 路径所以不做"不再成立。Preferences 加 "GPU acceleration" 开关（默认开，旧提示 "Draws plots with WebGPU or WebGL. Off uses the CPU."，新版文案按实情），关掉时 `createRenderer` 直接用后备；Preferences 的 "Show all panels"（只在没有 GPU 的浏览器里显示，旧文案）与 Split by 行里的同名开关用同一个状态。不改 `Renderer` 接口；做不成的写进 FP-10 候选，等所有者定
+    2. **FP-12 余项·GPU acceleration（F-12）**：FP-11 之后"关掉 GPU 就用 Canvas 2D"有了对应路径，原判"没有 CPU 路径所以不做"不再成立。Preferences 加 "GPU acceleration" 开关（默认开，旧提示 "Draws plots with WebGPU or WebGL. Off uses the CPU."，新版文案按实情），关掉时 `createRenderer` 直接用后备；本任务同时负责 Projection、Spatial、Clonal UMAP、Linked 页面开关的最小接线。Preferences 的 "Show all panels"（只在没有 GPU 的浏览器里显示，旧文案）与 Split by 行里的同名开关用同一个状态。不改 `Renderer` 接口；做不成的写进 FP-10 候选，等所有者定
     3. **FP-12 余项·CP-20、CP-21**：抽屉分节的卡片样式（圆角 10px、灰底、10.5px 大写小标题、info 钮靠右、空节整节隐藏）和统一的输入框与复选框样式；C-08 的备注：`Section` 的 `info` 改为可选（旧 Linked、Trekker 的抽屉区没有 info 钮）
     4. **FP-12 余项·CP-09、GR-09**：图表右上 "SVG"、"PNG" 钮悬停才显示、带下载图标（`charts/chartview.tsx` 一处，Groups、Expression、Trajectory 等所有图表一起生效）
     5. **FP-12 余项·CP-24**：图表图例改成图内右侧带标题（窄屏顶部留 34px）
