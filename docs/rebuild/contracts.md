@@ -474,3 +474,37 @@
 - **W-07/W-08 在后备上的对应**：分类色、隐藏的 level、数值色带（缺失值为灰 `#b3b3b3`）、三基因按各自最大值归一、隐藏标志、绘制顺序（后画的在上）、不选中的点按 0.2 淡化、显示比例（按固定随机序号，与 WebGL2 取同一批点）、y 向下的 section、`mix` 的两处位置插值、每点自己的大小、三维相机（点落在 `project3` 算的位置，近的略大）、底图（仿射含旋转、不透明度）、折线、多边形、叠加的点、点的外环（边框、`rim`）、`snapshot`（返回按 alpha 预乘的字节，设备像素）、面板挪动或删除后原处清空、显示 `dpr`：都有读像素的测试（`srcts/test/render-canvas2d.test.ts`，在 `--disable-3d-apis` 的 Chrome 里），并与 WebGL2 画同样的场景对比：整块面板有 5% 以内的像素相差超过 64（点的边缘不是同一批像素；本机实测 0 到 2.7%，13 个场景），孤立的点在 2D（平移、缩放、旋转、翻转）和 3D 相机下的墨迹中心相差不到 0.3 像素、墨迹量相差不到 10%。
 - **页面级**（`tests/e2e/canvas2d/canvas2d.e2e.mjs`，`npm run e2e:canvas2d`，Chrome 参数 `--disable-3d-apis`，另开带 WebGL2 的 Chrome 做对照）：Projection、Gene expression（无基因、一个基因、三基因 RGB）、Spatial（单 section 加 `rgb` 底图、加细胞轮廓）、Linked views 的画布与 WebGL2 页相比，相差超过 64 的像素不到 0.05 至 0.12；`gpu` 为上面的形状；状态、点数、可见点数、`color` 与 WebGL2 页相同；后备页上悬停出卡片并可钉住选中、套索选出框里的细胞并与 `nSelected` 一致、PNG 与画布同大且逐像素等于画布叠在页面背景上（图例框处除外）。
 - **没有的**：`tiled` 图片的 CPU 合成（等 VIV-13）；点数上限在页面级没有 e2e（tiny 样例只有几百个细胞），只有读像素测试用 `maxPoints` 选项覆盖；其余未测项见 `issues-fp11.md`。
+
+## 瓦片层（VIV-13，`srcts/src/render/tiletypes.ts`）
+
+大显微图（清单里 `kind: "tiled"` 的图片）交给渲染器的方式。`render` 只收"解码后的样本"：页面把清单和视图状态翻译成 `TileLayer`（`PanelSpec.tiles`），把 `store` 解出的瓦片用 `putTile` 放进来；选哪些瓦片、何时取、取消，是 `derive`（VIV-13b）和 `pages/spatial`（VIV-13e）的事，渲染器不取数、不留 CPU 样本。两个后端（WebGL2：VIV-13c、13d；Canvas 2D：VIV-13h）实现同一份约定，13a 里两处都是桩（`putTile` 抛 `RenderError`）。
+
+**接口**（`Renderer`，`render/index.ts` 导出）：
+
+| 项 | 约定 |
+|---|---|
+| `PanelSpec.tiles?: TileLayer` | 画在 `image` 之上、点之下；`image` 与 `tiles` 可同时给 |
+| `putTile(image, key, tile)` | `image` 是 `TileLayer.id`。`tile` 为 `null` 表示文件里没有这一块：之后 `hasTile` 为 `true`，这一处什么也不画，也不退到更粗的层去补。已有的同键瓦片被替换。键超出该层的范围、样本类型不是图的 `dtype`、已有 `TILE_IMAGE_LIMIT`（4）张图时再放第五张，抛 `RenderError` |
+| `hasTile(image, key)` | `putTile` 放过且之后没被淘汰、没被 `dropTiles` 清掉 |
+| `dropTiles(image)` | 释放这张图的全部瓦片 |
+| `tileStats()` | `{images, tiles, bytes, uploads, evictions, drawn}`（调试与测试用；`bytes` 不超过 `TILE_BUDGET_BYTES`） |
+
+**类型**：`TileLayer`（`id`；`matrix` 是第 0 层像素到 section 坐标的六个数，含剪切、已含用户对齐，与 `ImageLayer.matrix` 同义；`opacity`；`width`、`height`、`dtype`、`rgb`；`levels[{width, height, tileW, tileH}]`；`channels[{index, visible, color, min, max, colormap, side}]`；`plane {z, t}`；`split?`）、`TileKey {level, x, y, z, t, channel}`（`level`、`x`、`y` 是 `derive` 的 `TileRef`，`levels[]` 的元素是 `derive` 的 `TileLevel`：几何只在 `derive/tiles.ts` 声明一次，`render` 导入并再导出；`derive` 不能导入 `render`，所以方向只能这样）、`DecodedTile`（与 `store` 的同形：`{width, height, samples, data}`，`render` 不能导入 `store`，两份结构相同，`srcts/test/tile-types.test.ts` 核对互相可赋值）。缺字段（没有 `levels`、`channels` 为空、`min` 不小于 `max`、`rgb` 图没有通道 0）时两个后端都给明确的 `RenderError`，不用默认值补。
+
+**常量**：`TILE_BUDGET_BYTES` 256 MB（渲染器里瓦片的字节预算）、`MAX_TILES_PER_DRAW` 256、`MAX_INFLIGHT` 6、`TILE_IMAGE_LIMIT` 4、`CANVAS2D_MAX_CHANNELS` 8。
+
+**边缘瓦片**：图的右边和下边的瓦片是整块存的（`tileW x tileH` 个样本），超出该层 `width`、`height` 的部分不画（读像素时只当没有）。条带层是一块宽的瓦片：`tileW` 等于层宽，`tileH` 是虚拟瓦片的行数，最后一个虚拟瓦片只存实有的行（`DecodedTile.height` 比 `tileH` 小）。`DecodedTile.height` 行以外没有样本，不画。
+
+**一个通道一个像素怎么变成颜色**（参考实现 `srcts/test/helpers/tile-reference.ts` 与两个后端都这样做，与 8.8.0 相同）：
+
+1. 面板上的设备像素，取其中心，经面板的变换和 `matrix` 的逆变换，得到第 0 层的位置 `(u, v)`；落在 `[0, width) x [0, height)` 以外的不画（背景）。
+2. 取样是最近邻：该层的像素是 `floor(u levelWidth / width)`、`floor(v levelHeight / height)`；该通道在 `levels` 里（最细的优先）第一个已有这块瓦片的层给出样本。`putTile(…, null)` 的位置不再往粗层找。
+3. 样本过窗口：`v = (sample - min) / (max - min)`，钳到 0 至 1，再 `k = floor(v 255 + 0.5)`（0 至 255）。
+4. 颜色：有 `colormap`，查 256 级表（`colormaps.ts`，`k` 级是 `colormapColor(name, k / 255)` 取整），低于窗口下端的样本也取表的第 0 项；没有 `colormap`，是 `color` 乘 `k / 255`（黑到 `color`），样本不高于 `min` 的什么也不加。
+5. 各通道相加，红、绿、蓝各自钳在 255；图范围内（有任一可见通道的瓦片）每个像素不透明（黑底），没有瓦片的地方透明。有 `split` 时 `side` 为 `left` 的通道只画在线的左边、`right` 的只画右边（线的位置与方向由 VIV-13g 定）。
+6. `opacity` 乘合成结果，再与面板背景按 alpha 合成（Q-016 第 1 条，待确认）。
+7. `rgb` 图：只有通道 0，没有窗口和色带，红、绿、蓝直接取前三个样本（16 位的取 `round(v 255 / 65535)`），第四个样本忽略，一律不透明。
+
+**读像素判据**（13c、13d、13f、13g、13h、13i、13j 共用）：面板固定 256 x 192 CSS 像素，DPR 1 和 2 各一遍；夹具是 `srcts/test/helpers/tile-fixture.ts` 的合成金字塔（每个像素的值有解析式，瓦片边界、层、通道、Z、T 都能分辨；边缘瓦片超出层的部分填一个不会出现在图里的值，画出来就看得见）；真实 Chrome 加 SwiftShader（沿用 `render.test.ts` 的做法，没有 Chrome 时跳过），`renderer.snapshot(rect)` 读出，与 `renderReference(…)` 逐像素比：整数缩放、不旋转的视图，每个通道的差不超过 1（0 至 255）；旋转、剪切、非整数缩放的视图，差大于 2 的像素不超过 0.5%（Canvas 2D 为 1%），且都落在瓦片边或图边的一个像素内。参考实现和两个后端都用 256 级查表（值先量化到 0 至 255 再查）。参考实现只在测试里，除 256 级色带表外与生产代码不共用代码；色带表另与 8.8.0 的 `colormapColor` 在 t 取 0、0.25、0.5、0.75、1 时逐个比（相差不超过 1，`srcts/test/colormaps.test.ts`）。
+
+**没有处理的**：上下文丢失（记在 `issues-fp11.md`）：瓦片丢失后由页面重新放进来，渲染器只保证不崩并报明确的错误（VIV-13c）。

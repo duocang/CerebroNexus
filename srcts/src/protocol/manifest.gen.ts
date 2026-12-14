@@ -81,6 +81,7 @@ dtype?: ("png" | "jpeg")
 shape?: never
 parts?: never
 })
+export type PictureOpacity = number
 export type Tiff = (Resource & {
 dtype?: "tiff"
 shape?: never
@@ -316,6 +317,7 @@ height: number
 res: Picture
 })[]]
 roi: (null | [number, number, number, number])
+opacity?: PictureOpacity
 }
 export interface TiledImage {
 id: Id
@@ -348,6 +350,7 @@ levels: [TiledLevel, ...(TiledLevel)[]]
 region: (string | null)
 index: (null | Packed)
 roi: (null | [number, number, number, number])
+opacity?: PictureOpacity
 }
 export interface TiledSource {
 format: ("ome-tiff" | "tiff" | "qptiff" | "ome-tiff-multifile" | "tiff-folder" | "ome-zarr")
@@ -381,6 +384,16 @@ export interface Presets {
 rotation_degrees?: number
 flip_x?: boolean
 flip_y?: boolean
+point_size?: number
+point_opacity?: number
+rois?: {
+[k: string]: RoiPreset
+}
+}
+export interface RoiPreset {
+rotation_degrees?: number
+point_size?: number
+point_opacity?: number
 }
 export interface Trajectory {
 id: Id
@@ -444,7 +457,7 @@ res: F32_1D
 }[]
 conf: (null | Packed)
 image: (null | RgbImage)
-preset: (null | Presets)
+preset: (null | Orientation)
 evidence: {
 cell: Count
 res: Picture
@@ -455,6 +468,11 @@ n: (number | null)
 res: Picture
 }[]
 info: JsonResource
+}
+export interface Orientation {
+rotation_degrees?: number
+flip_x?: boolean
+flip_y?: boolean
 }
 export interface Table {
 id: Id
