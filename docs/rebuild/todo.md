@@ -871,7 +871,7 @@
   - 验收：并排截图（带轨迹的夹具 `tests/specialist-fixtures/` 与 FP-09 的 `tcell`：页头、工具栏、三个区块、Settings、选区表）；`npm run e2e:specialist` 里的 trajectory 11/11
   - 涉及文件：`srcts/src/pages/trajectory/*`、新增 `trajectory/trajectory.css`；`tests/e2e/specialist/trajectory.e2e.mjs`
 
-- [ ] **VP-05l Immune repertoire**（M）
+- [x] **VP-05l Immune repertoire**（M） `35c8f90c8`，浏览器两组各 9/9，单测 20/20，R 两文件通过，见 vp05-immune.md 和 resume1214/lshots。
   - 依据：第三部分 IR-01 至 IR-15；`issues-specialist-parity.md`；FP-04 分界见上表
   - 依赖：VP-05a、VP-05b、VP-05c、VP-05d、VP-05e（C-28）
   - 已合入：页头、Info、旧文案、IMR-006、IMR-019、Clonal UMAP 页签（`9f1aff1cf`）
