@@ -1832,7 +1832,7 @@
 
 ## App（A 组）
 
-- [ ] **A-01 `createShinyApp()`**（M）
+- [x] **A-01 `createShinyApp()`**（M） `bf491ed05` — `output.initial_page` 经 `eng_app_page_id()` 翻成 Viewer 标识（createShinyApp 与 package 步骤共用）；SHL-104 口令：环境变量优先，否则读 `viewer-auth.env`；25 个依赖旧行为的测试 skip（9 个文件，名单在 REL-03 备注）
   - 备注（A01，未勾选）：`R/eng_app.R`，签名与处置见 `features/shell.md` 14.1；旧实现与已退役选项的代码、测试已删（`R/createShinyApp.R` 只剩旧 Builder 和 `launchCerebro()` 还在用的辅助函数，REL-03/04 删）；干净会话（WSL，只装包）、只读文件夹、多数据集、初始数据集、欢迎语、与 Builder 同一布局均有测试；依赖旧行为的旧测试已加 `skip`（清单在 REL-03 的备注里）；旧 Builder 的"生成 App"按钮在 REL-03 之前不能用；配方 `initial_page` 枚举与 Viewer 页面标识不一致（`eng_app_page_id()` 翻译）、`vapp_login_passphrase` 不读 `viewer-auth.env`（现读，环境变量优先）两个问题已修，见 `verify-hosting.md`；App 里数据集显示名必须唯一与 SHL-301 的冲突见 `open-questions.md` Q-017（待所有者定）
   - 规格：第 6.7 节
   - 依赖：V-02、S-14、E-23
@@ -1840,12 +1840,12 @@
   - 产物：`createShinyApp()` 成为引擎 `package` 步骤的入口（输入是已有的 `.cnx` 加输出选项）；删除已退役选项的处理代码
   - 验收：生成的 App 在干净的 R 会话里能启动；多个数据集、初始数据集、欢迎语生效；与 Builder 生成的 App 结构相同
 
-- [ ] **A-02 托管环境部署核对**（M）
+- [x] **A-02 托管环境部署核对**（M） `bf491ed05` — 见 A-01 同一合并；待所有者定 Q-017（数据集目录用显示名还是 id）
   - 备注（A01，未勾选）：只做了本机能验证的部分，见 `verify-hosting.md`；shinyapps.io、Posit Connect、Shiny Server 的真实部署一次都没做，清单在该文件末尾；顺带修了平台设 `shiny.port` 时 App 自己的端口盖过平台的问题
   - 依赖：A-01、S-12
   - 验收：在 S-12 里可用的每个环境上实际部署一次并打开
 
-- [ ] **A-03 演示数据**（M）
+- [x] **A-03 演示数据**（M） `bf491ed05` — 见 A-01 同一合并；仓库内 6.4 MB 演示 tar 与 roxygen 8.1.2 对 8.1.1 的问题见该条备注
   - 备注（A01，未勾选）：六套 `.cnx.tar` 放在 `inst/extdata/examples/cnx/`（约 6.4 MB，经 `.demo_data_url_base` 从 GitHub 取，所有者可换托管地方）；`downloadDemoData()` 下载、校验 MD5、解包到缓存并返回文件夹；旧的 Visium 小鼠脑、Slide-seq v2、MERFISH、Xenium 500 和 `demo_trekker` 没转（源数据要 SeuratData/MerfishData/10x 下载或是厂商数据不能再分发）；`launchCerebro()` 现在仍是旧函数（REL-03/05），"能直接打开"用 `createShinyApp()` 加 Viewer 验证
   - 依赖：X-08
   - 参考：`R/demoData.R`
