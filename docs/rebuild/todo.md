@@ -1690,7 +1690,7 @@
   - 不含：界面；装配（B-13d）
   - **B-13b 的完成情况（2026-12-14）**：`srcts/src/derive/placement.ts`（`initialAffine`、`alignedAffine`、`placement`、`matrixAlign`/`recipeAlign`（符号换算只在这里）、`alignMatrix`（`imageMatrix` 现在调它，公式未动）、`fitTarget`、`centerTarget`、`resetTarget`、`insidePicture`、`halvings`/`firstLevelSize`）；`R/eng_spatial_place.R`（`eng_spatial_affine()` 与同名的分步函数）；向量放 `tests/protocol-samples/spatial-placement.json`（按任务指示，不是条目里写的 `tests/reference/`），由 `tools/reference/spatial_placement.R` 用 3×3 矩阵连乘独立算出（不是展开的六数公式），47 个用例加 8 组减半、4 组居中、`inside` 点；测试 `srcts/test/placement.test.ts`、`tests/testthat/test-eng-spatial-place.R`。减半后 `base_affine` 同样前四个数乘 2^k（规格 4.8.2 对 `affine0` 的统一写法）。不含：界面、装配、`base_affine` 的来源（VIV-06）
 
-- [ ] **B-13c 清单的作者预设与 Viewer 的读取**（M）
+- [x] **B-13c 清单的作者预设与 Viewer 的读取**（M） `ebb5544d4` — 清单 `presets` 加 `point_size`、`point_opacity`、`rois`，图片加 `opacity`；写入器与 `validateCerebro` 检查；Viewer 按 section 和 ROI 读取；`session.ts` 先拆出 `looks.ts`（783 行）；`e2e:spatial` 10 项过；tiny 样本三个状态的画布截图哈希与改前相同；`e2e:spatial:reference` 未测；点大小控件仍是倍数，"控件值等于预设"对点大小不成立（待所有者看）
   - 规格：第 4.8 节（`presets`）；`features/spatial.md` SPT-001、SPT-019；B-13a 对缺口 2 至 4 的结论
   - 依赖：B-13a
   - 产物：`inst/cnx/manifest.schema.json`（`presets` 加 `point_size`、`point_opacity`、`rois`，图片加可省的 `opacity`，见规格 4.8；`opacity` 不写等于 1，所以现有 `.cnx` 夹具不用重写）、写入器（`R/cnx_spatial.R` 和 `add_section(presets = )`）、`validateCerebro()` 对新键的检查、`docs/rebuild/cnx-format.md`、`srcts/src/protocol/manifest.gen.ts`；Viewer：`srcts/src/pages/spatial/data.ts` 和 `session.ts` 里点大小、点不透明度、初始旋转按 section 和 ROI 取作者预设（先于页面默认，用户在页面里改了仍覆盖，"重置"回预设）。`session.ts` 已是 800 行：先把"按 section 取外观"相关的几个函数抽到新文件（如 `looks.ts`），不得让 `session.ts` 变长
