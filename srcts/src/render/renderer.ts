@@ -14,6 +14,7 @@ import { OverlayDrawer } from "./overlay";
 import { ImageDrawer } from "./imagelayer";
 import { TileCache } from "./tilecache";
 import { TileDrawer } from "./tiledraw";
+import { tilesWaiting } from "./tilewaiting";
 import { fragmentSource, vertexSource } from "./shaders";
 import type { Mode } from "./shaders";
 import type { DecodedTile, TileKey, TileLayer, TileStats } from "./tiletypes";
@@ -197,6 +198,7 @@ export interface Renderer {
   hasTile(image: string, key: TileKey): boolean;
   /** Frees every tile of the picture `image`. */
   dropTiles(image: string): void;
+  /** The tile cache's counts, and `waiting`: tiles the panels' views need that `putTile` has not been given (0: a picture saved now is complete). */
   tileStats(): TileStats;
   setPanel(id: string, spec: PanelSpec): void;
   removePanel(id: string): void;
@@ -543,7 +545,7 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       tiles.drop(image);
       invalidateTiles(image);
     },
-    tileStats: () => tiles.summary(),
+    tileStats: () => ({ ...tiles.summary(), waiting: tilesWaiting(panels.values(), (id) => spaces.get(id), dpr, (image, key) => tiles.has(image, key)) }),
     setPanel(id, spec) {
       if (spec.tiles !== undefined) tiles.declare(spec.tiles);
       const old = panels.get(id);

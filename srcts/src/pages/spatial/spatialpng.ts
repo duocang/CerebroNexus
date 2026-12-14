@@ -28,10 +28,14 @@ export function panelContent(session: SpatialSession, key: string): { title: str
   return { title, legend: items.length === 0 ? null : { title, items }, labels, note: label, name };
 }
 
-/** Saves the picture of one panel: the canvas is drawn again so it is current, the panel is cut out of it and written on. */
-export async function downloadPanelPng(session: SpatialSession, key: string, canvas: HTMLCanvasElement, flush: () => void, scale: number): Promise<void> {
+/**
+ * Saves the picture of one panel: the canvas is drawn again so it is current, the panel is cut out of it and written on.
+ * `settle` is what a page with tiled pictures gives (`settleTiles` over its tile sources): the picture is taken after it.
+ */
+export async function downloadPanelPng(session: SpatialSession, key: string, canvas: HTMLCanvasElement, flush: () => void, scale: number, settle?: () => Promise<unknown>): Promise<void> {
   const box = session.pointer.panelBox(key);
   if (box === null) return;
+  if (settle !== undefined) await settle();
   flush();
   const content = panelContent(session, key);
   const part = cropImage(canvas, box.x * scale, box.y * scale, box.width * scale, box.height * scale);
