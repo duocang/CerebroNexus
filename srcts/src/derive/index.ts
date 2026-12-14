@@ -26,3 +26,5 @@ export { cssPerPixel, niceLength, pointerOnPicture, scaleBar, spotsAt, tilesAt, 
 export type { ChannelValue, PicturePlace, PixelSize, ReadSpot, ReadTile, ScaleBar } from "./readout";
 export { fillTriangles, mayBeWideEnough, outlineHit, outlineLimitNotice, OutlineError, outlineSet, outlinesAllowed, OUTLINE_MAX_DRAW, OUTLINE_MAX_VERTICES, OUTLINE_MIN_PX, planOutlines, polygonsOf, sideSegments, trianglesOf, wideEnough } from "./outlines";
 export type { OutlineGroup, OutlineInput, OutlinePlan, OutlineSet, OutlineView } from "./outlines";
+export { brightnessGrid, flipText, matchOrientation, ORIENT_LEAD, ORIENT_MIN_SCORE, ORIENT_N } from "./orient";
+export type { FlipName, GridChannel, GridTile, OrientVerdict } from "./orient";
