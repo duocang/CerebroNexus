@@ -6,7 +6,7 @@
 //   node tools/verify/vp-shots/shots.mjs --side new --use-baseline --out <f>    (new pictures, old ones from the baseline set)
 //   node tools/verify/vp-shots/shots.mjs --list                                  (the matrix: page, state, data set, viewports)
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, appendFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { launchBrowser, ROOT, takeShot } from "./lib/browser.mjs";
 import { NotOffered } from "./lib/notoffered.mjs";
@@ -118,9 +118,12 @@ async function take(server, which, s) {
 }
 
 try {
+  const selected = list("datasets");
   for (const [dataset, group] of byDataset) {
+    if (selected.length > 0 && !selected.includes(dataset)) continue;
     console.log(`== ${dataset}: ${group.length} shots`);
-    const work = path.join(roots.work, `run-${Date.now()}`);
+    mkdirSync(roots.work, { recursive: true });
+    const work = mkdtempSync(path.join(roots.work, "run-"));
     let oldServer = null;
     let newServer = null;
     try {
@@ -220,7 +223,13 @@ try {
     } finally {
       oldServer?.stop();
       newServer?.stop();
-      rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+      try {
+        if (path.dirname(work) !== roots.work) throw new Error("Unexpected screenshot work directory");
+        rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+      } catch (error) {
+        if (error.code !== "EBUSY") throw error;
+        console.warn("Temporary screenshot directory still in use, retained:", work);
+      }
     }
   }
 } finally {
