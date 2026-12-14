@@ -48,17 +48,25 @@ export {
   ZOOM_MIN,
 } from "./camera";
 export type { Axes, Bounds, Size, Sphere } from "./camera";
+export { checkChannelView, EMPTY_IMAGE_VIEW, imageViewKey, isChannelColormap, resetChannel, resetImageView, setChannel, setChannels } from "./imageviews";
+export type { ChannelPatch } from "./imageviews";
+export { clampSplit, resetChannels, setOverview, setPlane, setSplit, setSplitX, SPLIT_MAX, SPLIT_MIN, SPLIT_START } from "./imagestack";
 export { restoreState, serializeState } from "./serialize";
-export { STATE_VERSION, StateError } from "./types";
+export { CHANNEL_COLORMAPS, STATE_VERSION, StateError } from "./types";
 export type {
   Appearance,
   Camera,
   Camera2D,
   Camera3D,
+  ChannelColormap,
+  ChannelSide,
+  ChannelView,
   ColorBy,
   Filter,
+  ImageView,
   PanelState,
   Selection,
   SpaceRef,
+  SplitView,
   ViewState,
 } from "./types";

@@ -22,12 +22,56 @@ vapp_hla_context_samples <- function(status, unit_map, call) {
   sort(unique(as.character(unit_map$sample[unit_map$analysis_unit %in% units])))
 }
 
+# How far the stored typing covers the samples of the data set, and, when no
+# allele can be analysed, why (the old page's `hla_no_allele_reason`): the typed
+# samples that are samples of the data set, and the sentence for the reader.
+vapp_hla_context_coverage <- function(typing, samples, n_choices) {
+  typed <- unique(as.character(typing$sample))
+  covered <- sum(samples %in% typed)
+  reason <- NULL
+  if (n_choices == 0L) {
+    matched <- intersect(typed, samples)
+    if (!length(matched)) {
+      reason <- sprintf(
+        paste(
+          "None of the %d typed sample names match this data set's %d sample",
+          "names. Matching is exact, never guessed."
+        ),
+        length(typed),
+        length(samples)
+      )
+    } else {
+      loci <- sort(unique(as.character(typing$locus[
+        typing$sample %in% matched
+      ])))
+      reason <- if (!any(loci %in% HLA_MVP_LOCI)) {
+        sprintf(
+          paste(
+            "The matched samples are typed only at %s. This page can interpret",
+            "%s; DQ and DP are alpha/beta heterodimers and are not",
+            "independently interpretable without pairing."
+          ),
+          paste(loci, collapse = ", "),
+          paste(HLA_MVP_LOCI, collapse = ", ")
+        )
+      } else {
+        paste(
+          "The matched, interpretable alleles are carried by every sample or",
+          "by none, so no carrier contrast exists in this data set."
+        )
+      }
+    }
+  }
+  list(covered = covered, reason = reason)
+}
+
 vapp_hla_context_work <- function(dataset) {
   info <- vapp_hla_info(dataset)
   typing <- vapp_hla_stored_typing(dataset)
   samples <- as.character(info$samples)
   empty <- list(
     typing = FALSE,
+    stored = FALSE,
     source_type = NULL,
     unit = "sample",
     alleles = list()
@@ -36,6 +80,7 @@ vapp_hla_context_work <- function(dataset) {
     return(empty)
   }
   choices <- vapp_hla_allele_choices(vapp_hla_allele_summary(typing, samples))
+  coverage <- vapp_hla_context_coverage(typing, samples, nrow(choices))
   unit_map <- vapp_hla_unit_map(typing, samples)
   summary <- vapp_hla_allele_summary(typing, samples)
   alleles <- lapply(choices$allele, function(a) {
@@ -58,12 +103,17 @@ vapp_hla_context_work <- function(dataset) {
   })
   source <- unique(as.character(typing$source_type))
   list(
-    typing = TRUE,
+    typing = length(alleles) > 0L,
+    stored = TRUE,
     source_type = if (length(source) == 1L && !is.na(source)) {
       source
     } else {
       "mixed"
     },
+    sources = I(source[!is.na(source)]),
+    covered = coverage$covered,
+    n_samples = length(samples),
+    reason = coverage$reason,
     unit = unit_map$unit_type[[1L]],
     alleles = alleles
   )

@@ -154,7 +154,7 @@ function measure(root: unknown): void {
   }
 }
 
-const STATE_KEYS = ["v", "dataset", "page", "panels", "filters", "hidden", "selection", "appearance", "palette"] as const;
+const STATE_KEYS = ["v", "dataset", "page", "panels", "filters", "hidden", "selection", "appearance", "palette", "imageViews"] as const;
 const PANEL_KEYS = ["space", "colorBy", "camera"] as const;
 const APPEARANCE_KEYS = ["pointSize", "opacity", "pct", "imageOpacity"] as const;
 const ALIGN_KEYS = ["shown", "opacity", "dx", "dy", "sx", "sy", "rotation", "flipX", "flipY"] as const;
@@ -183,6 +183,8 @@ function checkShape(state: unknown): void {
   });
   obj(o["appearance"], "$.state.appearance", APPEARANCE_KEYS);
   if (o["selection"] !== null) obj(o["selection"], "$.state.selection", ["n", "data"]);
+  // the keys are the data's own (section/picture); what is in a picture's view is read by `restoreState`, field by field
+  record(o["imageViews"], "$.state.imageViews");
 }
 
 /** The part of a view that is about the clone, Trekker and per-gene panels; every field of it may be left out. */
@@ -332,6 +334,11 @@ function checkState(s: ViewState, facts: ViewFacts): void {
   within(a.opacity, "$.state.appearance.opacity", 0, 1);
   within(a.pct, "$.state.appearance.pct", 1, 100);
   within(a.imageOpacity, "$.state.appearance.imageOpacity", 0, 1);
+  for (const key of Object.keys(s.imageViews)) {
+    const [sec, img, ...more] = key.split("/");
+    const picture = facts.sections.find((f) => f.id === sec)?.images.find((i) => i === img);
+    if (picture === undefined || more.length > 0) bad(`$.state.imageViews.${key}`, "is not a picture of a section of this data set");
+  }
   for (const [column, colors] of Object.entries(s.palette)) {
     const col = facts.columns.get(column);
     if (col === undefined || col.kind !== "categorical") bad(`$.state.palette.${column}`, "is not a category of this data set");

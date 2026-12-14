@@ -43,14 +43,15 @@ const names = (f) => f.traces.map((t) => t.name);
 describe("the immune repertoire page", () => {
   test("IMR-005, IMR-014: the controls follow the data set, and Abundance draws a line per sample", async () => {
     const page = await openStats(browser, app, P);
-    const s = await figure(page, (f, x) => x.controls.receptor?.choices?.length === 2);
+    const s = await figure(page, (f, x) => x.controls.chain?.choices?.length === 5);
     assert.deepEqual(page.problems, []);
-    assert.deepEqual(s.controls.receptor.choices, ["TCR", "BCR"]);
     assert.deepEqual(s.controls.definition.choices, ["gene", "nt", "aa", "strict"]);
     assert.equal(s.controls.definition.value, "gene");
-    assert.deepEqual(s.controls.chain.choices, ["both", "TRA", "TRB"]);
+    // the statistics count every receptor together, as the old page did: no Receptor control, all chains offered
+    assert.equal(s.controls.receptor, undefined);
+    assert.deepEqual(s.controls.chain.choices, ["both", "TRA", "TRB", "IGH", "IGK"]);
     assert.equal(await page.locator("[data-tab][aria-selected=true]").getAttribute("data-tab"), "Abundance");
-    assert.deepEqual(names(s.figures.figure), ["s1", "s2"]);
+    assert.deepEqual(names(s.figures.figure), ["s1", "s2", "s3"]);
     // the gene definition puts the 60 cells of a sample into one clone
     assert.equal(s.figures.figure.traces[0].n, 1);
     await page.screenshot({ path: `${SHOTS}/immune-abundance.png` });
@@ -59,9 +60,9 @@ describe("the immune repertoire page", () => {
 
   test("IMR-005: the clone definition and the chain change the figure", async () => {
     const page = await openStats(browser, app, P);
-    await figure(page, (f, x) => x.controls.chain?.choices?.length === 3);
+    await figure(page, (f, x) => x.controls.chain?.choices?.length === 5);
     await pick(page, "definition", "aa");
-    const s = await figure(page, (f) => f.traces[0].n === 1 && names(f).length === 2);
+    const s = await figure(page, (f) => f.traces[0].n === 1 && names(f).length === 3);
     // 6 clones of 10 cells: one point on the histogram
     assert.equal(s.figures.figure.traces[0].n, 1);
     await pick(page, "chain", "TRB");
@@ -84,41 +85,42 @@ describe("the immune repertoire page", () => {
 
   test("IMR-015, IMR-016: Homeostasis stacks five classes; Isotype is the BCR sample's", async () => {
     const page = await openStats(browser, app, P);
-    await figure(page, (f, x) => x.controls.receptor?.choices?.length === 2);
+    await figure(page, (f, x) => x.controls.chain?.choices?.length === 5);
     await tab(page, "homeostasis");
     const h = await figure(page, (f) => f.traces.length === 5 && f.traces[0].type === "bar");
     assert.equal(h.controls.thresholds.value, "1e-04, 0.001, 0.01, 0.1, 1");
     await page.screenshot({ path: `${SHOTS}/immune-homeostasis.png` });
     await tab(page, "isotype");
-    const i = await figure(page, (f) => f.traces.length === 1 && f.traces[0].name === "IGHG1");
-    assert.equal(i.figures.figure.traces[0].n, 1);
+    // every isotype the old page lists has a series, drawn or not (the sample's one BCR clone is IGHG1)
+    const i = await figure(page, (f) => f.traces.length === 9 && f.traces.some((t) => t.name === "IGHG1"));
+    assert.equal(i.figures.figure.traces.find((t) => t.name === "IGHG1").n, 1);
     await page.close();
   });
 
   test("IMR-017: Diversity draws the same points twice", async () => {
     const page = await openStats(browser, app, P);
-    await figure(page, (f, x) => x.controls.receptor?.choices?.length === 2);
+    await figure(page, (f, x) => x.controls.chain?.choices?.length === 5);
     await pick(page, "definition", "aa");
     await tab(page, "diversity");
-    const a = await figure(page, (f) => f.traces.length === 3);
+    const a = await figure(page, (f) => f.traces.length === 4);
     assert.equal(a.controls.metric.value, "shannon");
-    // a box and the points of two samples: 20 runs each
-    assert.deepEqual(a.figures.figure.traces.map((t) => t.n), [1, 20, 20]);
+    // a box of the three groups and the points of three samples: 20 runs each
+    assert.deepEqual(a.figures.figure.traces.map((t) => t.n), [3, 20, 20, 20]);
     await pick(page, "metric", "inv.simpson");
-    await figure(page, (f) => f.traces.length === 3);
+    await figure(page, (f) => f.traces.length === 4);
     await pick(page, "metric", "shannon");
-    const b = await figure(page, (f) => f.traces.length === 3);
-    assert.deepEqual(b.figures.figure.traces.map((t) => t.n), [1, 20, 20]);
+    const b = await figure(page, (f) => f.traces.length === 4);
+    assert.deepEqual(b.figures.figure.traces.map((t) => t.n), [3, 20, 20, 20]);
     await page.screenshot({ path: `${SHOTS}/immune-diversity.png` });
     await page.close();
   });
 
   test("IMR-018: Paired Scatter says two groups must differ, then draws the clones", async () => {
     const page = await openStats(browser, app, P);
-    await figure(page, (f, x) => x.controls.receptor?.choices?.length === 2);
+    await figure(page, (f, x) => x.controls.chain?.choices?.length === 5);
     await pick(page, "definition", "aa");
     await tab(page, "scatter");
-    await ready(page, (s) => s.controls.scatter_y?.choices?.length === 2);
+    await ready(page, (s) => s.controls.scatter_y?.choices?.length === 3);
     await pick(page, "scatter_y", "s1");
     const msg = await ready(page, (s) => s.figures.figure?.message !== undefined && s.figures.figure.message !== "");
     assert.equal(msg.figures.figure.message, "Select two different groups.");
@@ -130,7 +132,7 @@ describe("the immune repertoire page", () => {
 
   test("IMR-020, IMR-021, IMR-022: Sharing, Compare and SizeDist", async () => {
     const page = await openStats(browser, app, P);
-    await figure(page, (f, x) => x.controls.receptor?.choices?.length === 2);
+    await figure(page, (f, x) => x.controls.chain?.choices?.length === 5);
     await pick(page, "definition", "aa");
     await pick(page, "chain", "TRB");
     await tab(page, "sharing");

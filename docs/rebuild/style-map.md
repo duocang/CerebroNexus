@@ -162,6 +162,8 @@
 | `.cnx-table`、`.cnx-paged`、`.cnx-result table.dataTable` | DataTables | C:1775–1863 |
 | `.cnx-tabs`、`.cnx-immune-tabs` | `.nav-tabs`（下划线式） | C:1735–1759、1347–1386 |
 | `.cnx-legend` | 图例一行 | CV:947–1061 |
+| `.cnx-channels`、`.cnx-channel-*`、`.cnx-scale-bar` | 显微图的通道面板与比例尺（`.cv-ome-ctl`、`.cv-ome-panel`、`.cv-ome-row`、`.cv-ome-scale`，8.8.0 `coordviews.css`） | 8.8.0 CV:1263–1420 |
+| `.cnx-split*`、`.cnx-overview*`、`.cnx-channel-stack`、`.cnx-channel-plane*`、`.cnx-channel-right` | 拆分分隔线、概览框、Z/T 滑块、右侧勾（`svg.cv-ome-split`、`.cv-mini.has-image`、`.cv-ome-stack`、`.cv-ome-plane*`、`.cv-ome-right`，8.8.0 `coordviews.css`）；偏离：Split 钮按下的颜色旧版浅蓝（`#e8f1fb`、`#9ec5e7`）改为 `--cnx-color-accent-soft`、`--cnx-color-accent-edge`（与别的开关一致）；新变量 `--cnx-split-grip`（分隔线条的宽，18px 即旧版 9px 的左右各一）、`--cnx-split-glow`、`--cnx-color-split-line`、`--cnx-color-split-edge`、`--cnx-color-frame-halo`、`--cnx-color-frame-fill`（取旧版的白线、`#374151` 圆钮边、`rgba(0,0,0,.6)` 晕边、`rgba(249,115,22,.14)` 框填充，暗色主题不另给值） | 8.8.0 CV:556–590、1327–1343 |
 | `.cnx-colorbar`、`.cnx-ramp` | `.cv-cbar`、`.cv-grad` | CV:1149–1163 |
 | `.cnx-cellcard` | `.cv-tip`、`.cv-tip-pinned`、`.cv-tip-btn` | CV:805–843 |
 | `.cnx-composition`、`.cnx-clonotypes`、`.cnx-linked-bar`、`.cnx-spatial-corner` | 画布上的浮出面板 | CV:1167–1183 |

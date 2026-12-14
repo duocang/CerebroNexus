@@ -23,18 +23,19 @@ test_that("a data set with a repertoire says so, one without says why there is n
   })
 })
 
-test_that("the receptors, chains and groups come from the data set (IMR-005)", {
+test_that("the chains and groups come from the data set, all receptors together (IMR-005)", {
   ds <- vapp_stats_sample()
   shiny::testServer(vapp_immune_server, args = immune_args(ds), {
     session$flushReact()
-    expect_equal(receptor_choices(), c("TCR", "BCR"))
-    expect_equal(unname(chain_choices()), c("both", "TRA", "TRB"))
-    session$setInputs(receptor = "BCR")
-    expect_equal(unname(chain_choices()), c("both", "IGH", "IGK"))
+    # the old page had no Receptor control on these tabs: every chain the
+    # data set has is a choice, and "All chains" counts all the rows
+    expect_equal(
+      unname(chain_choices()),
+      c("both", "TRA", "TRB", "IGH", "IGK")
+    )
     expect_equal(unname(group_choices())[1:2], c("", "cluster"))
     # a value that is not a choice is the first one
-    session$setInputs(receptor = "none", chain = "TRZ")
-    expect_equal(receptor(), "TCR")
+    session$setInputs(chain = "TRZ")
     expect_equal(chain(), "both")
     # the four clone definitions
     session$setInputs(definition = "nope")
@@ -46,20 +47,19 @@ test_that("Abundance counts the clones of each size per sample, per group on req
   ds <- vapp_stats_sample()
   shiny::testServer(vapp_immune_server, args = immune_args(ds), {
     session$setInputs(
-      receptor = "TCR",
       definition = "aa",
       chain = "both",
       tab = "abundance"
     )
     v <- view()
-    expect_equal(v$data$unit, c("s1", "s2"))
-    expect_equal(v$data$n_clones, c(6L, 6L))
+    expect_equal(v$data$unit, c("s1", "s2", "s3"))
+    expect_equal(v$data$n_clones, c(6L, 6L, 3L))
     expect_s3_class(v$figure, "plotly")
     traces <- plotly::plotly_build(v$figure)$x$data
-    expect_equal(vapply(traces, function(t) t$name, ""), c("s1", "s2"))
+    expect_equal(vapply(traces, function(t) t$name, ""), c("s1", "s2", "s3"))
     # the gene definition makes one clone of all the cells
     session$setInputs(definition = "gene")
-    expect_equal(view()$data$abundance, c(60L, 60L))
+    expect_equal(view()$data$abundance, c(60L, 60L, 60L))
     # per group
     session$setInputs(definition = "aa", group = "cell_type")
     expect_setequal(view()$data$unit, c("B cell", "Myeloid", "NK", "T cell"))
@@ -70,7 +70,6 @@ test_that("Homeostasis follows the thresholds, and nonsense gives the default (I
   ds <- vapp_stats_sample()
   shiny::testServer(vapp_immune_server, args = immune_args(ds), {
     session$setInputs(
-      receptor = "TCR",
       definition = "aa",
       tab = "homeostasis",
       thresholds = "0.1, 0.2, 0.3, 0.4, 1"
@@ -86,7 +85,7 @@ test_that("Homeostasis follows the thresholds, and nonsense gives the default (I
 test_that("Isotype is for BCR only and does not depend on the clone definition (IMR-016)", {
   ds <- vapp_stats_sample()
   shiny::testServer(vapp_immune_server, args = immune_args(ds), {
-    session$setInputs(receptor = "TCR", tab = "isotype", definition = "gene")
+    session$setInputs(tab = "isotype", definition = "gene")
     a <- view()$data
     expect_equal(a$unit, "s3")
     expect_equal(a$isotype, "IGHG1")
@@ -108,7 +107,6 @@ test_that("Paired Scatter wants two different groups, and a point is a clone (IM
   ds <- vapp_stats_sample()
   shiny::testServer(vapp_immune_server, args = immune_args(ds), {
     session$setInputs(
-      receptor = "TCR",
       definition = "aa",
       tab = "scatter",
       scatter_x = "s1",
@@ -123,18 +121,19 @@ test_that("Paired Scatter wants two different groups, and a point is a clone (IM
   })
 })
 
-test_that("Clone Sharing needs a chain; the classes add up to the clonotypes (IMR-020)", {
+test_that("Clone Sharing reads one chain, TRB for All chains; the classes add up (IMR-020)", {
   ds <- vapp_stats_sample()
   shiny::testServer(vapp_immune_server, args = immune_args(ds), {
     session$setInputs(
-      receptor = "TCR",
       tab = "sharing",
       chain = "both",
       unit = "sample"
     )
-    expect_null(view()$data)
+    # All chains: the old page took TRB when the data set has it
+    both <- view()$data
+    expect_equal(sum(both$n), 6L)
     session$setInputs(chain = "TRB")
-    expect_equal(sum(view()$data$n), 6L)
+    expect_equal(view()$data, both)
     expect_equal(
       view()$note,
       "No group selected: showing Private / Shared only."
@@ -148,7 +147,6 @@ test_that("Compare needs two groups, keeps the order asked for and the top clone
   ds <- vapp_stats_sample()
   shiny::testServer(vapp_immune_server, args = immune_args(ds), {
     session$setInputs(
-      receptor = "TCR",
       definition = "aa",
       tab = "compare",
       compare_units = "s1",
@@ -171,7 +169,6 @@ test_that("Diversity draws the same points for the same input, bootstrap runs x 
   ds <- vapp_stats_sample()
   shiny::testServer(vapp_immune_server, args = immune_args(ds), {
     session$setInputs(
-      receptor = "TCR",
       definition = "aa",
       tab = "diversity",
       metric = "shannon",
@@ -179,14 +176,14 @@ test_that("Diversity draws the same points for the same input, bootstrap runs x 
       x_axis = ""
     )
     a <- view()$data
-    expect_equal(nrow(a), 10L)
+    expect_equal(nrow(a), 15L)
     session$setInputs(n_boots = 6)
-    expect_equal(nrow(view()$data), 12L)
+    expect_equal(nrow(view()$data), 18L)
     session$setInputs(n_boots = 5)
     expect_equal(view()$data, a)
     # the number of runs is held to 3 to 100
     session$setInputs(n_boots = 1000)
-    expect_equal(nrow(view()$data), 200L)
+    expect_equal(nrow(view()$data), 300L)
   })
 })
 
@@ -194,13 +191,12 @@ test_that("SizeDist clusters the samples, or draws one sample's sizes (IMR-022)"
   ds <- vapp_stats_sample()
   shiny::testServer(vapp_immune_server, args = immune_args(ds), {
     session$setInputs(
-      receptor = "TCR",
       tab = "sizes",
       chain = "both",
       method = "average",
       threshold = 1
     )
-    expect_equal(rownames(view()$data$profile), c("s1", "s2"))
+    expect_equal(rownames(view()$data$profile), c("s1", "s2", "s3"))
     built <- plotly::plotly_build(view()$figure)
     expect_gte(length(built$x$data), 2L)
     expect_match(
@@ -214,8 +210,8 @@ test_that("SizeDist clusters the samples, or draws one sample's sizes (IMR-022)"
       "minimum clone size = 3",
       fixed = TRUE
     )
-    # one sample: a bar chart of its clone sizes
-    session$setInputs(receptor = "BCR")
+    # a chain only one sample has: a bar chart of its clone sizes
+    session$setInputs(chain = "IGH")
     one <- view()
     expect_equal(nrow(one$data$profile), 1L)
     expect_equal(plotly::plotly_build(one$figure)$x$data[[1]]$type, "bar")
@@ -225,7 +221,7 @@ test_that("SizeDist clusters the samples, or draws one sample's sizes (IMR-022)"
 test_that("the same page, asked twice for the same numbers, works them out once", {
   ds <- vapp_stats_sample()
   shiny::testServer(vapp_immune_server, args = immune_args(ds), {
-    session$setInputs(receptor = "TCR", tab = "abundance")
+    session$setInputs(tab = "abundance")
     a <- view()
     expect_identical(view(), a)
     expect_length(vapp_immune_store$rows, 1L)

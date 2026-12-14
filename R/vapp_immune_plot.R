@@ -4,23 +4,35 @@
 # Extra material page. No Shiny here; nothing is drawn until a session asks.
 
 VAPP_IMMUNE_FONT <- "Arial, Helvetica, sans-serif"
-VAPP_IMMUNE_OKABE <- c(
-  "#0072B2",
-  "#E69F00",
-  "#009E73",
-  "#D55E00",
-  "#CC79A7",
-  "#56B4E9",
-  "#F0E442",
-  "#999999"
+# The old page's palettes: "Harmonic" (hcl.colors) for groups, Set2 for the
+# lines of Abundance, the Viewer's own colours for the isotypes.
+VAPP_IMMUNE_SET2 <- c(
+  "#66C2A5",
+  "#FC8D62",
+  "#8DA0CB",
+  "#E78AC3",
+  "#A6D854",
+  "#FFD92F",
+  "#E5C494",
+  "#B3B3B3"
 )
 
-# n colors that stay apart: Okabe-Ito for a few, a qualitative ramp for more.
+# n colors that stay apart.
 vapp_immune_colors <- function(n) {
-  if (n <= length(VAPP_IMMUNE_OKABE)) {
-    VAPP_IMMUNE_OKABE[seq_len(n)]
+  grDevices::hcl.colors(max(n, 1L), "Harmonic")
+}
+
+# Set2 as the old Abundance lines had it: the first max(n, 3) colours of it,
+# stretched over the units when there are more than it has.
+vapp_immune_set2 <- function(n) {
+  palette <- VAPP_IMMUNE_SET2[seq_len(min(
+    max(n, 3L),
+    length(VAPP_IMMUNE_SET2)
+  ))]
+  if (n <= length(palette)) {
+    palette[seq_len(n)]
   } else {
-    grDevices::hcl.colors(n, "Dark 3")
+    grDevices::colorRampPalette(palette)(n)
   }
 }
 
@@ -85,7 +97,7 @@ vapp_immune_abundance_plot <- function(
     ))
   }
   units <- vapp_immune_order_units(counts$unit, order_by)
-  colors <- vapp_immune_colors(length(units))
+  colors <- vapp_immune_set2(length(units))
   curves <- if (scale) vapp_immune_density(counts, units)
   fig <- plotly::plot_ly()
   for (k in seq_along(units)) {
@@ -215,8 +227,12 @@ vapp_immune_isotype_plot <- function(iso, unit_label) {
   series <- c(VAPP_IMMUNE_ISOTYPES, "NA")
   values <- matrix(0, length(series), length(units))
   values[cbind(match(iso$isotype, series), match(iso$unit, units))] <- iso$n
-  keep <- rowSums(values) > 0
-  colors <- c(vapp_immune_colors(length(VAPP_IMMUNE_ISOTYPES)), "#cccccc")
+  # every isotype has its series and colour, also when no cell has it
+  colors <- c(ENG_PALETTE_CEREBRO[seq_along(VAPP_IMMUNE_ISOTYPES)], "#CCCCCC")
+  keep <- c(
+    rep(TRUE, length(VAPP_IMMUNE_ISOTYPES)),
+    sum(values[nrow(values), ]) > 0
+  )
   vapp_immune_stack_plot(
     values[keep, , drop = FALSE],
     units,
@@ -302,7 +318,7 @@ vapp_immune_diversity_plot <- function(table, metric, x_label, group_label) {
       hoverinfo = "text"
     )
   }
-  vapp_immune_finish(
+  fig <- vapp_immune_finish(
     fig,
     x_label,
     metric,
@@ -315,6 +331,11 @@ vapp_immune_diversity_plot <- function(table, metric, x_label, group_label) {
     ),
     legend = list(title = list(text = group_label))
   )
+  # plotly R lays a box that has x and no y down (orientation "h", whatever
+  # was asked for), so the boxes are stood up after the figure is built
+  fig <- plotly::plotly_build(fig)
+  fig$x$data[[1L]]$orientation <- "v"
+  fig
 }
 
 # Sharing: the number of clonotypes in each class, as bars with counts.
@@ -324,7 +345,7 @@ vapp_immune_sharing_labels <- function(unit_label) {
     "Private" = paste0("Private (1 ", noun, ")"),
     "Public (within-group)" = "Shared within group",
     "Public (cross-group)" = "Shared across groups",
-    "Public" = paste0("Shared (>= 2 ", noun, "s)")
+    "Public" = paste0("Shared (\u2265 2 ", noun, "s)")
   )
 }
 

@@ -3,8 +3,10 @@
 // selection is a base64 bitmap. Restoring checks every field and says which one
 // is wrong.
 import { DEFAULT_APPEARANCE } from "./ops";
+import { checkChannelView } from "./imageviews";
+import { stackFields } from "./imagestack";
 import { STATE_VERSION, StateError } from "./types";
-import type { Appearance, Camera, ColorBy, Filter, PanelState, SpaceRef, ViewState } from "./types";
+import type { Appearance, Camera, ChannelView, ColorBy, Filter, ImageView, PanelState, SpaceRef, ViewState } from "./types";
 
 function toBase64(bytes: Uint8Array): string {
   let s = "";
@@ -152,6 +154,41 @@ function appearance(x: unknown): Appearance {
   return out;
 }
 
+const CHANNEL_FIELDS = ["visible", "color", "window", "colormap", "range", "side"] as const;
+
+function channelView(x: unknown, where: string): ChannelView {
+  const o = obj(x, where);
+  for (const k of Object.keys(o)) if (!(CHANNEL_FIELDS as readonly string[]).includes(k)) bad(`${where}.${k}`, "is not a field of a channel");
+  const out: Record<string, unknown> = {};
+  for (const k of CHANNEL_FIELDS) if (o[k] !== undefined) out[k] = o[k];
+  if (out["window"] !== undefined) {
+    const w = arr(out["window"], `${where}.window`);
+    out["window"] = [num(w[0], `${where}.window[0]`), num(w[1], `${where}.window[1]`)];
+    if (w.length !== 2) bad(`${where}.window`, "must be two numbers");
+  }
+  if (out["visible"] !== undefined) bool(out["visible"], `${where}.visible`);
+  try {
+    checkChannelView(out as ChannelView, where);
+  } catch (e) {
+    if (e instanceof StateError) bad(where, e.message.slice(where.length + 1));
+    throw e;
+  }
+  return out as ChannelView;
+}
+
+const IMAGE_FIELDS = ["channels", "z", "t", "overview", "split"];
+
+function imageView(x: unknown, where: string): ImageView {
+  const o = obj(x, where);
+  for (const k of Object.keys(o)) if (!IMAGE_FIELDS.includes(k)) bad(`${where}.${k}`, "is not a field of a picture's view");
+  const channels: Record<string, ChannelView> = {};
+  for (const [k, v] of Object.entries(obj(o["channels"], `${where}.channels`))) {
+    if (!/^(0|[1-9][0-9]*)$/.test(k)) bad(`${where}.channels.${k}`, "is not a channel number");
+    channels[k] = channelView(v, `${where}.channels.${k}`);
+  }
+  return { channels, ...stackFields(o, where, bad) };
+}
+
 /** The view state a text holds, or a `StateError` that says what is wrong. */
 export function restoreState(text: string): ViewState {
   let raw: unknown;
@@ -186,6 +223,8 @@ export function restoreState(text: string): ViewState {
     new Uint8Array(words.buffer).set(bytes);
     selection = { n, words };
   }
+  const imageViews: Record<string, ImageView> = {};
+  for (const [k, v] of Object.entries(obj(o["imageViews"], "imageViews"))) imageViews[k] = imageView(v, `imageViews.${k}`);
   return {
     v: STATE_VERSION,
     dataset: str(o["dataset"], "dataset"),
@@ -196,5 +235,6 @@ export function restoreState(text: string): ViewState {
     selection,
     appearance: appearance(o["appearance"]),
     palette,
+    imageViews,
   };
 }

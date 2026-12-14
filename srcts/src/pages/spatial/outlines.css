@@ -1,0 +1,6 @@
+/* The "Cells" button of a panel (VIV-402). The old Viewer's `.cv-outline-ctl` (coordviews.css, 8.8.0): a small button in a
+   corner of the picture. */
+.cnx-outline-ctl { position: absolute; bottom: var(--cnx-space-2); left: var(--cnx-space-2); z-index: 5; max-width: calc(100% - var(--cnx-space-7) * 2); font-size: var(--cnx-font-size-small); line-height: var(--cnx-line-height-tight); color: var(--cnx-color-text); }
+.cnx-outline-btn { min-height: 0; padding: var(--cnx-space-0) var(--cnx-space-3); border: var(--cnx-line-width) solid var(--cnx-color-border); border-radius: var(--cnx-radius-xs); background: var(--cnx-color-surface); color: var(--cnx-color-muted); font: inherit; cursor: pointer; opacity: 0.9; }
+.cnx-outline-btn:hover { border-color: var(--cnx-color-accent-edge); opacity: 1; }
+.cnx-outline-note { margin: var(--cnx-space-1) 0 0; padding: var(--cnx-space-0) var(--cnx-space-2); border: var(--cnx-line-width) solid var(--cnx-color-border); border-radius: var(--cnx-radius-xs); background: var(--cnx-color-surface); color: var(--cnx-color-muted); font-size: var(--cnx-font-size-caption); }

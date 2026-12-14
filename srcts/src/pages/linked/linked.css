@@ -23,6 +23,7 @@
 .cnx-lk-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cnx-space-2) var(--cnx-space-4); color: var(--cnx-color-muted); font-size: var(--cnx-font-size-small); }
 .cnx-lk-strip > b { color: var(--cnx-color-text); }
 .cnx-lk-readout { display: flex; flex-wrap: wrap; gap: var(--cnx-space-5) var(--cnx-space-7); margin-top: var(--cnx-space-3); padding: var(--cnx-space-3) var(--cnx-space-5); border: var(--cnx-line-width) solid var(--cnx-color-border-soft); border-radius: var(--cnx-radius-md); background: var(--cnx-color-surface); }
+.cnx-lk-sub { color: var(--cnx-color-muted); font-size: var(--cnx-font-size-small); font-weight: var(--cnx-font-weight); }
 .cnx-lk-readout h3 { margin: 0 0 var(--cnx-space-1); font-size: var(--cnx-font-size-section); font-weight: var(--cnx-font-weight-heading); }
 .cnx-lk-readout table { border-collapse: collapse; font-size: var(--cnx-font-size-table); }
 .cnx-lk-readout th, .cnx-lk-readout td { padding: var(--cnx-space-1) var(--cnx-space-3); text-align: right; }
@@ -39,3 +40,6 @@
 
 /* the pickers are taller than one row of controls: the row must grow and not let them overlap what follows */
 .cnx-linked > .cnx-controls { flex: none; }
+.cnx-lk-pane .cnx-moran-badge, .cnx-lk-pane dialog { pointer-events: auto; }
+/* the insights lie under the panels, as on the old page, which scrolled: the panels keep their height */
+.cnx-linked[data-trekker="true"] .cnx-canvas-frame { min-height: var(--cnx-canvas-specialist); }

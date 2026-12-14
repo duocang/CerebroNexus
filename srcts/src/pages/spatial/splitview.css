@@ -1,0 +1,11 @@
+/* The split divider and the overview of a tiled picture (VIV-15). The old Viewer's `svg.cv-ome-split` (a white line with a
+   knob on it, drawn over the plot) and `.cv-mini.has-image` (a box in the lower right corner that takes the pointer),
+   8.8.0 coordviews.css. The divider's strip is only as wide as the grip, so the rest of the panel keeps its pointer. */
+.cnx-split { position: absolute; top: 0; z-index: 4; box-sizing: border-box; width: var(--cnx-split-grip); cursor: ew-resize; touch-action: none; }
+.cnx-split-svg { display: block; pointer-events: none; }
+.cnx-split-svg line { stroke: var(--cnx-color-split-line); stroke-width: var(--cnx-rule-width); filter: drop-shadow(var(--cnx-split-glow)); }
+.cnx-split-svg circle { fill: var(--cnx-color-split-line); stroke: var(--cnx-color-split-edge); stroke-width: var(--cnx-stroke-width); }
+.cnx-overview { position: absolute; right: var(--cnx-space-4); bottom: var(--cnx-space-4); z-index: 3; box-sizing: border-box; border: var(--cnx-line-width) solid var(--cnx-color-border); border-radius: var(--cnx-radius-xs); box-shadow: var(--cnx-shadow-2); cursor: crosshair; touch-action: none; }
+.cnx-overview-svg { display: block; pointer-events: none; }
+.cnx-overview-halo { fill: none; stroke: var(--cnx-color-frame-halo); stroke-width: calc(var(--cnx-rule-width) + var(--cnx-line-width)); }
+.cnx-overview-frame { fill: var(--cnx-color-frame-fill); stroke: var(--cnx-color-accent); stroke-width: var(--cnx-stroke-width); }

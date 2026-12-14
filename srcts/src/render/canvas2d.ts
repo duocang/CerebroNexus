@@ -10,6 +10,7 @@ import { check, drawPoints } from "./canvas2dpoints";
 import type { Ctx, PointSpace } from "./canvas2dpoints";
 import { TilePainter } from "./canvas2dtiles";
 import { TileStore } from "./canvas2dtilestore";
+import { tilesWaiting } from "./tilewaiting";
 import { newStats } from "./gl";
 import { parseColor, RenderError } from "./palette";
 import type { PanelSpec, Renderer, RendererOptions } from "./renderer";
@@ -281,7 +282,7 @@ export function createCanvas2dRenderer(canvas: HTMLCanvasElement | OffscreenCanv
       tileStore.drop(image);
       invalidateTiles(image);
     },
-    tileStats: () => tileStore.summary(),
+    tileStats: () => ({ ...tileStore.summary(), waiting: tilesWaiting(panels.values(), (id) => spaces.get(id), dpr, (image, key) => tileStore.has(image, key)) }),
     setPanel(id, spec) {
       if (spec.tiles !== undefined) tileStore.declare(spec.tiles);
       const old = panels.get(id);

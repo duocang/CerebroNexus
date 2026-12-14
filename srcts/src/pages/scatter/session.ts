@@ -65,6 +65,7 @@ export abstract class ScatterSession {
   readonly status = signal<"loading" | "ready" | "error">("loading");
   readonly error = signal<string | null>(null);
   readonly groups: string[];
+  readonly selectionFocus: boolean = false; // the selection bar has a Focus button (the Trekker page)
   readonly n: number;
   readonly base: { pointSize: number; opacity: number };
   readonly pointSize: ReadonlySignal<number>;

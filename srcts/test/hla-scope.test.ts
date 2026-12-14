@@ -16,7 +16,7 @@ import { CARRIER, cohortFilters, distribution, groupColumns, PAIR, scopeColourin
 import { MHC, ORIGIN } from "../src/pages/hla/colouring";
 import type { OkChain } from "../src/pages/hla/data";
 import { HlaLink } from "../src/pages/hla/link";
-import { ALL_CELLS, alleleLabel, allelesOf, cohortLine, parseTyping, restrict, scopeCells, specKey } from "../src/pages/hla/scope";
+import { ALL_CELLS, alleleHint, alleleLabel, allelesOf, cohortLine, parseTyping, restrict, scopeCells, specKey } from "../src/pages/hla/scope";
 import type { CellInput, HlaTyping, ScopeSpec } from "../src/pages/hla/scope";
 import { NetworkSession } from "../src/pages/hla/session";
 import type { ScatterRenderer } from "../src/pages/scatter/session";
@@ -44,7 +44,8 @@ describe("the typing R answers (HLA-012, HLA-013)", () => {
     expect(t.typing).toBe(true);
     expect(t.alleles.map((a) => a.allele)).toEqual(["HLA-A*02:01", "HLA-B*07:02", "HLA-DRB1*15:01"]);
     expect(t.alleles[1]?.carriers).toEqual(["s3"]);
-    expect(alleleLabel(t.alleles[0] as never)).toBe("HLA-A*02:01 (2 carrier / 1 non-carrier)");
+    expect(alleleLabel(t.alleles[0] as never)).toBe("HLA-A*02:01");
+    expect(alleleHint(t.alleles[0] as never)).toBe("2 carrier / 1 non-carrier");
     expect(allelesOf(t, "Class II").map((a) => a.allele)).toEqual(["HLA-DRB1*15:01"]);
   });
 
@@ -79,7 +80,7 @@ describe("the cells of a scope, counted by hand", () => {
     const r = scopeCells({ ...ALL_CELLS, kind: "allele", allele: "HLA-A*02:01" }, typing, input, units);
     expect(Array.from(r.side)).toEqual([1, 0, 1, 0, 0, 0]);
     expect(r.inScope).toBe(2);
-    expect(r.notes[0]?.text).toBe("Scope: 2 of 6 cells — carriers of HLA-A*02:01, Class I lineage only");
+    expect(r.notes[0]?.text).toBe("Scope: 2 of 6 cells — carriers of HLA-A*02:01, Class I lineage only.");
   });
 
   it("takes carriers only, and says it is not class-matched, when there is no lineage", () => {
@@ -92,7 +93,7 @@ describe("the cells of a scope, counted by hand", () => {
     const r = scopeCells({ ...ALL_CELLS, kind: "pair", pairI: "HLA-A*02:01", pairII: "HLA-DRB1*15:01" }, typing, input, units);
     // s1 carries both: its Class I cell is on the first side and its Class II cell on the second; s2's Class I is on the first; s3 carries neither's
     expect(Array.from(r.side)).toEqual([1, 2, 1, 0, 0, 0]);
-    expect(r.notes[0]?.text).toBe("Scope: 3 of 6 cells — 2 on HLA-A*02:01 (CD8), 1 on HLA-DRB1*15:01 (CD4)");
+    expect(r.notes[0]?.text).toBe("Scope: 3 of 6 cells — 2 on HLA-A*02:01 (CD8), 1 on HLA-DRB1*15:01 (CD4).");
     expect(r.notes.some((n) => n.text.includes("convergence across lineages"))).toBe(true);
   });
 
@@ -218,7 +219,7 @@ describe("the Motif Network on the fixture, by scope", () => {
     const choices = s.typingChoices();
     expect(choices?.pair).toBe(true);
     expect(choices?.classI.map((a) => a.allele)).toEqual(["HLA-A*02:01", "HLA-B*07:02"]);
-    expect(s.colourChoices().map((c) => c.value)).toEqual(["@motif", "cell_type", "@mhc", CARRIER, ORIGIN]);
+    expect(s.colourChoices().map((c) => c.value)).toEqual(["@motif", "sample", "cell_type", "@mhc", CARRIER, ORIGIN]);
     await s.setScope({ ...ALL_CELLS, kind: "allele", allele: "HLA-A*02:01" });
     await s.setScope({ ...ALL_CELLS, kind: "pair", pairI: "HLA-A*02:01", pairII: "HLA-DRB1*15:01" });
     expect(asks).toEqual(["hla_typing"]);
@@ -231,7 +232,7 @@ describe("the Motif Network on the fixture, by scope", () => {
     expect(s.status.value).toBe("ready");
     const after = s.counts.value;
     expect(after.nodes).toBeLessThan(before.nodes);
-    expect(s.notes.value[0]?.text).toMatch(/^Scope: [\d,]+ of 4,000 cells — carriers of HLA-A\*02:01, Class I lineage only$/);
+    expect(s.notes.value[0]?.text).toMatch(/^Scope: [\d,]+ of 4,000 cells — carriers of HLA-A\*02:01, Class I lineage only\.$/);
     // by hand: the cells of s1 and s2 whose cell_type is CD8
     const m = await ds.manifest();
     const input = await link.cellInput(ds, m, []);
@@ -270,7 +271,8 @@ describe("the Motif Network on the fixture, by scope", () => {
     expect(s.counts.value.nodes).toBeLessThan(all.nodes);
     await s.setScope(ALL_CELLS);
     expect(s.counts.value).toEqual(all);
-    expect(s.cohortText.value).toBeNull();
+    expect(s.cohortText.value).toMatch(/^Active cohort: 3\/3 samples; [\d,]+ unique CDR3s in the active cohort\.$/);
+    expect(s.cohortRecommended.value).toBe(false);
   });
 
   it("offers the class of a pair in place of the MHC context in the pair scope, and colours the nodes by the side they are on", async () => {
@@ -281,10 +283,10 @@ describe("the Motif Network on the fixture, by scope", () => {
     expect(values).not.toContain(MHC);
     s.setColour(PAIR);
     const items = s.report().legend()[0]?.items ?? [];
-    expect(items.every((i) => ["Class I", "Class II", "Mixed"].includes(i.label))).toBe(true);
+    expect(items.every((i) => ["HLA-A*02:01", "HLA-DRB1*15:01", "Both classes"].includes(i.label))).toBe(true);
     const colour = Object.fromEntries(items.map((i) => [i.label, i.color.toLowerCase()]));
-    if (colour["Class I"] !== undefined) expect(colour["Class I"]).toBe("#e08214");
-    if (colour["Class II"] !== undefined) expect(colour["Class II"]).toBe("#0f9b8e");
+    if (colour["HLA-A*02:01"] !== undefined) expect(colour["HLA-A*02:01"]).toBe("#e08214");
+    if (colour["HLA-DRB1*15:01"] !== undefined) expect(colour["HLA-DRB1*15:01"]).toBe("#0f9b8e");
     // back to all cells: the pair colouring is no more offered and the colour falls back
     await s.setScope(ALL_CELLS);
     expect(s.colour.value).not.toBe(PAIR);
@@ -379,7 +381,7 @@ describe("a page without R", () => {
     s.resize({ width: 600, height: 400 });
     await s.open();
     expect(s.typingChoices()).toBeNull();
-    expect(s.colourChoices().map((c) => c.value)).toEqual(["@motif", "cell_type", "@mhc", ORIGIN]);
+    expect(s.colourChoices().map((c) => c.value)).toEqual(["@motif", "sample", "cell_type", "@mhc", ORIGIN]);
     const typing: HlaTyping | null = s.link.typing.value;
     expect(typing?.typing).toBe(false);
   });
