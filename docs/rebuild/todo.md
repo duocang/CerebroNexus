@@ -1754,7 +1754,7 @@
   - 验收：用写入器造的夹具（图加旋转 30°、翻转、缩放、平移，`affine` 由 B-13b 算出）：Builder 预览（草稿是这组 `align`）与 Viewer（清单里 `affine` 已含 `align`）像素差为 0（同浏览器同 GPU 路径；做不到 0 的写明容差和依据）；草稿变化 0 个请求（调试接口计数）；没有第二套画图代码（规则检查）；FP-08 的 Sections 视图点的部分不退化
   - 机器约束：`pixelcompare` 的 e2e 要 Chrome，性能测量结束前只写不跑
 
-- [ ] **B-13i 图片列表：添加、替换、改名、删除**（M）
+- [x] **B-13i 图片列表：添加、替换、改名、删除**（M） `854711280`，单测 2/2，浏览器 1/1，规则无违规。PNG 预览复测 14187 ms，见 contracts.md。
   - 规格：`features/builder-input.md` BI-P03、BI-P05、BI-X03；`features/images-viv.md` VIV-701、708（PNG/JPEG 的部分，TIFF 的部分是 VIV-10）
   - 依赖：B-13e、B-13g、B-13h
   - 产物：新目录 `srcts/src/builder/spatial/`：`pictures.tsx`：每个 section 的图片列表（源自带的和配方里加的）；添加（选文件，菜单按扩展名分发，TIFF 项由 VIV-10 接入）；替换（保留名字、范围、对齐）；改名（同 section 内不重名、不为空）；删除（只对配方里加的，需确认；源自带图片的处理按 B-13a 缺口 6）；范围方式（像素、物理单位加每像素多少、取细胞包围盒、适配；不写等于适配）；图属于哪个 ROI（`region`，下拉取 ROI 列的取值，旧 Builder 有；TIFF 类图的区域归属界面是 FP-10 第 5 条的例外，不在这里）；"套用到所有 section"（只共享文件，各 section 的范围各算各的）；图的描述（宽、高、字节数、类型）；`srcts/src/builder/datasetpage.tsx` 里只加一处挂载（这个文件别的 B 任务也要加，只追加一行）；所有改动都是 `bld_edit`（路径在 `spatial.images`）
