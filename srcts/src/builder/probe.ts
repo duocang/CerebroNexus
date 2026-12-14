@@ -44,6 +44,12 @@ export function installProbe(model: BuilderModel, log: StatusLog, target: object
           return {
             dataset: id,
             kind: "spatial",
+            loadedPictures: sp.panelSections().flatMap(id => {
+              const section = sp.section(id);
+              if (!section) return [];
+              const image = sp.images.current(section);
+              return image && sp.images.levels(section, image).length ? [image.label] : [];
+            }),
             sections: sp.panelSections().map((p) => sp.sections.find((x) => x.id === p)?.name ?? p),
             status: sp.status.value,
             cells: sp.n,

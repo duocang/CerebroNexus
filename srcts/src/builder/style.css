@@ -185,3 +185,6 @@
 .bld-file { overflow-wrap: anywhere; font-weight: var(--cnx-font-weight-strong); }
 .bld-fact, .bld-notes { color: var(--cnx-color-muted); margin: 0; }
 .bld-declare { border: var(--cnx-line-width) solid var(--cnx-color-border-soft); border-radius: var(--cnx-radius); display: flex; flex-wrap: wrap; gap: var(--cnx-space-3); }
+
+.bld-pictures .bld-panel, .bld-pictures .bld-field { min-width: 0; overflow-wrap: anywhere; }
+.bld-pictures summary { cursor: pointer; }

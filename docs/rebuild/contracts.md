@@ -609,3 +609,9 @@
 - 本地 spatialDraft 只覆盖同一数据集 ID 和预览指纹。未编辑时取配方，按切片名和图片标签解析当前预览中的 ID。applySpatialDraft 作为 SpatialSession 的覆盖入口，沿用 SectionImages、SectionLooks、matrixAlign 和相机，不另建渲染层。旋转和纵向平移沿用 B-13b 的符号换算，保留用户的缩放和中心。清空草稿后恢复清单预设。编辑控件由 B-13j 接入。
 - tests/e2e/builder/alignment.R 用 cnxWriter 写同一组点与图。预览仅有基础仿射，另一份由 eng_spatial_align 合入水平翻转、逆时针 30°、横纵 0.8/1.1 倍、右移 2 和下移 1。切片另有 15°、纵向翻转、点大小 7 和透明度 0.5。
 - alignment.e2e.mjs 在同一 Chrome 中挂载 SpatialPreview 和 Viewer 的 SpatialSession。lib/pixelcompare.mjs 从 render.snapshot 读 800×600 DPR 1 的 RGBA。初次诊断发现带边框的预览区给了 802×602，现按内框尺寸分配。草稿改变 408,548 个像素，装配对照 480,000 像素中差异 0，最大通道差 0。编辑和还原期间浏览器请求 0，复用原会话，重置差异 0。WSL WebGL2（SwiftShader），真 GPU 未测。日志见 C:/Users/wangx/Projects/catch/rebuild/resume1214/hpixels{,2,3}.log。
+
+## B-13i 切片图片列表（2026-12-14）
+
+在工作区既有的 panels 插槽挂载 Section pictures。源图只读。新增图片使用文件选择器，文件类型由 B-13e 按扩展名和文件内容检查，TIFF 专用入口留给 VIV-10。新增后优先预览最后添加的图，同一切片多张图可切换。套用到全部时只共享文件，其他切片已有的同名图先确认再换文件，保留其各自范围、区域和对齐。新条目以适配方式独立计算。源图同名时先改名。改名和移除后，上一版预览中的旧图不能被标成源图。
+
+WSL，srcts 下运行 npx vitest run test/builderpictures.test.ts（2/2，三个切片分别为像素、每像素 0.5 单位、细胞框）。node --test ../tests/e2e/builder/picturelist.e2e.mjs 使用 small_spatialdata.zip 和真实 R 服务。按键添加 40 × 30 PNG 至 SpatialSession 当前图像的纹理就绪，含模拟选图窗口，首次 11206 ms，补充旧名称误标断言后 14187 ms。同期有其他作业，仅记录 Builder 操作用时。浏览器测试另查空名、重名、改名、换成 24 × 16 JPEG 后 dx 仍为 7、390 × 844 下图片行无横向溢出、确认移除。
