@@ -1,0 +1,72 @@
+# The Builder of add.R (it starts empty, with the queue of the engine) with workers
+# that cannot reach Enrichr (nothing listens on that port): the pathways fail at
+# once and the same way every time, and the other analyses run. For the tests of
+# the analyses, which add data sets and build. The paths typed may be anywhere
+# under the package
+# root. The system dialogs are stand-ins:
+#   - files and folders of data sets: a process that waits two seconds, like a
+#     person choosing, and prints the paths in CNX_E2E_PICK (separated by "|");
+#   - the output folder: answers CNX_E2E_OUT at once, and writes a line to the
+#     file CNX_E2E_PICKLOG each time it is asked (so a test can count them).
+# The app a build makes is started by a stand-in that only answers "ok".
+options(cerebro.builder.read_roots = c(root, dirname(scratch)))
+options(
+  cerebro.builder.picker = function(kind) {
+    if (identical(kind, "output_folder")) {
+      log <- Sys.getenv("CNX_E2E_PICKLOG")
+      if (nzchar(log)) {
+        cat("output_folder\n", file = log, append = TRUE)
+      }
+      return(list(paths = Sys.getenv("CNX_E2E_OUT")))
+    }
+    paths <- strsplit(Sys.getenv("CNX_E2E_PICK"), "|", fixed = TRUE)[[1]]
+    # a script file: quotes in a command line are not safe on Windows
+    script <- tempfile(fileext = ".R")
+    writeLines(
+      c(
+        "Sys.sleep(2)",
+        sprintf(
+          "cat(%s, sep = '\\n')",
+          paste(deparse(paths, width.cutoff = 500L), collapse = "")
+        )
+      ),
+      script
+    )
+    list(
+      command = file.path(R.home("bin"), "Rscript"),
+      args = script
+    )
+  },
+  cerebro.builder.launcher = function(dir, port, log) {
+    code <- sprintf(
+      "s <- httpuv::startServer('127.0.0.1', %dL, list(call = function(req) list(status = 200L, headers = list(`Content-Type` = 'text/plain'), body = 'ok'))); repeat httpuv::service(50)",
+      port
+    )
+    script <- tempfile(fileext = ".R")
+    writeLines(code, script)
+    processx::process$new(
+      file.path(R.home("bin"), "Rscript"),
+      script,
+      stdout = log,
+      stderr = "2>&1",
+      cleanup = TRUE,
+      windows_hide_window = TRUE
+    )
+  },
+  cerebro.builder.reveal = function(path) {
+    cat(path, "\n", file = Sys.getenv("CNX_E2E_REVEALLOG"), append = TRUE)
+  }
+)
+init <- function() NULL
+body(init) <- bquote({
+  suppressMessages(pkgload::load_all(.(root), quiet = TRUE))
+  options(cerebro.enrichr_url = "http://127.0.0.1:9")
+})
+environment(init) <- baseenv()
+bapp_app_object(
+  access_key,
+  scratch,
+  host = "127.0.0.1",
+  port = port,
+  ws = bapp_workspace(scratch = scratch, queue = list(init = init))
+)

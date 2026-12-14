@@ -41,6 +41,8 @@ BAPP_DEMO_ACTIONS <- c(
 BAPP_DEMO_REFUSED <- c(
   "add_sources",
   "attach_paths",
+  "pick_picture",
+  "set_picture",
   "pick",
   "reveal",
   "save_project",

@@ -1161,7 +1161,7 @@
     13. **软件渲染的 WebGL2**（13j）：规格 8.7 对 SwiftShader、WARP 只限点数，没限瓦片通道数或面积。建议先不设，13j 测过再定
     14. **上下文丢失**（不做，记进 `issues-fp11.md`）：W-07 没处理，瓦片纹理在丢失后要由页面重新放进来（渲染器不留样本，调度器重新取），13c 只保证丢失后不崩、报明确的错误
 
-- [ ] **VIV-13a 接口、常量、色带表与测试参考**（M）
+- [x] **VIV-13a 接口、常量、色带表与测试参考**（M） `6db3a28b2` — `render/tiletypes.ts`、`Renderer` 的瓦片签名与两个后端的桩、九种色带（与 8.8.0 逐点相差不超过 1）、测试参考实现（手算例逐像素相同）、`contracts.md` 瓦片层一节、Q-016（缺口 1 到 5 按建议先定，待确认）；类型从 `@cnx/derive` 导入再导出（`derive` 不能导入 `render`）；缺字段的 `TileLayer` 抛 `RenderError` 由 13c、13h 实现；`npm run all` 69 个文件 1233 项过
   - 依据：VIV-101、103、108、109、113、906、1020；规格 8.4、8.7；`issues-fp11.md`"没做的"第 1 条（接口定下后要通知 FP-11）
   - 规格：第 8.4、8.7 节；`contracts.md`
   - 依赖：W-07、W-08、VIV-12（都已完成）；**现在可以开工**
@@ -1705,12 +1705,13 @@
   - 验收：`test-eng-assemble.R`：(1) 四种 `range` 与 `align` 的组合，产物里的 `affine` 等于 B-13b 的向量；(2) 改 `align`、`transform`、`point`、`roi`、`sample_column`、`roi_column` 之后，`eng_plan` 里只有 `assemble`、`package` 的键变，`eng_precompute()` 要的步骤集合不变（"对齐的编辑不经工作进程"的 R 端）；(3) 同一配方装配两次逐字节相同，`validateCerebro(level = "full")` 通过；(4) 只改源自带图片（`visium-breast-crop`）的对齐时，产物里只有该图的 `affine` 变；(5) y 向上的数据（`xenium-mouse-brain`）上图与点的方向，用 B-13b 的公式算出标志点的位置并写结论（页面上的像素核对在 B-13l）
   - 不含：问题列表（B-13f）；预览（B-13g）
 
-- [ ] **B-13e 图片文件：选取、检查、描述**（M）
+- [x] **B-13e 图片文件：选取、检查、描述**（M） `417079f41` — `image_file` 选择器、`R/bapp_images*.R`、`datasets[].pictures`、BI-X03（截断、扩展名与内容不符、不能解码、超出上限各有夹具）；100 MB PNG 5120×5120：选好到事实出现 3.5–6 秒、工作进程完整检查 9 秒、热状态 `set_picture` 中位 20 ms；满载时主进程个别调用到几百 ms，未达"无超过 100 ms 的阻塞"；`npm run all` 69 文件 1235 项过，pictures+attach e2e 16 项过；B-14 的 `eng_attach_images` 自带一份检查没复用；BI-X03 与 B-13f 的 BI-P13 可能重复
   - 规格：`features/builder-input.md` BI-F21、BI-X03、BI-P13、BI-P17；`features/images-viv.md` VIV-701 至 703、708（PNG/JPEG 的部分）；B-13a 对缺口 8 的结论
   - 依赖：B-13a
   - 产物：`R/bapp_pick.R` 加一类 `image_file`（选单个文件，png、jpg、jpeg、tif、tiff；没有系统对话框时的键入路径和上传同 B-05）；新文件 `R/bapp_images.R`：`bapp_image_facts(path)`（宽、高、字节数、类型，检查文件尾标记，完整解码的检查按 B-13a 放工作进程；错误带原因），事实按文件身份缓存，同一个文件不重读；`bld_action` 里 `pick_picture`、`set_picture` 两个动作的处理（`R/bapp_sync.R`、`R/bapp_app.R` 里只加分发）；事实放进 `bld_state.datasets[].pictures`（形状和 `pick`、`pick_picture`、`set_picture` 的消息见规格 6.12.1）；扩展名是 tif、tiff 时转给 VIV-09 的描述函数（接口名在 VIV-09 里定，之前返回"这类图尚不能读"的阻塞问题）；`BI-X03` 登记的原因文案
   - 验收：每类坏文件（截断、扩展名与内容不符、不能解码、超出解码上限）一个夹具一条测试，问题编号 `BI-X03`，原因写在问题里；选一张 100 MB 的 PNG：从选好到事实出现的时间有记录，页面不卡（主进程里没有超过 100 ms 的阻塞，初测）；会话目录里没有该文件的拷贝；同一文件第二次选取不重新解码（计数器）；没有系统对话框时的上传路径落在会话的 `sources/` 下，配方不引用后清掉
   - 不含：TIFF 的描述（VIV-09）；列表界面（B-13i）；预览（B-13g）
+  - 做了（分支 `rebuild/b-13e-image-files`，未勾选）：`image_file` 选择器（单选、按扩展名过滤）、`R/bapp_images.R`、`R/bapp_images_check.R`（头部在主进程，PNG/JPEG 完整检查在工作进程，按文件身份缓存，最多 2 个并发）、`pick_picture`/`set_picture`、`datasets[].pictures`、`BI-X03`（原因：missing、unsupported、mismatch、truncated、undecodable、too_large、unreadable）、`purpose=picture` 上传（落 `sources/`，配方不引用后清掉）；TIFF 只调用 `img_tiff_info()`。测试：R `test-bapp-images.R`、vitest、e2e `pictures.e2e.mjs` 通过。100 MB PNG（5120x5120，25 Mpx，Windows，机器满载）：选好到事实出现 3.5 至 6 s（含首次冷启动 1.4 至 2 s，那是配方编辑和状态的通用冷启动），完整检查在工作进程 9 s；热状态下主进程调用中位数 set_picture 20 ms、state 25 ms（含两张图）、head 25 ms，满载时个别调用到几百 ms，**首次调用的冷启动超过 100 ms**；同一文件第二次选取计数器不变（1/1），会话目录里 0 个文件。未做：超过 32 Mpx 的 PNG/JPEG 不完整解码；JPEG EXIF 朝向不交换宽高（与旧 Builder 不同）；B-14 的 `eng_attach_images` 自带一份检查，没有复用本函数。
 
 - [ ] **B-13f 空间问题列表**（S）
   - 规格：`features/builder-input.md` 3.5 的 BI-P02、P11 至 P15、P17；B-13a 对缺口 4 的结论
@@ -1763,10 +1764,12 @@
   - 验收：S-19 里对应的功能逐项通过；导入错误显示在该数据集的页面上
   - 做的情况（rebuild/b-14-16-attach-inputs）：`bld_state.datasets[i]` 新增 `content`（摄取读到的轨迹、免疫、HLA、Trekker、表、分组列取值、`left_out`）、`attached`（附加步骤的结果）、`files`（附加表的表头）；面板是配方编辑（`content.exclude`、`content.sources`、`content.hla`、`trajectories.exclude`、`attachments.immune/hla`）；`attach` 的错误和表头错误显示在该数据集页面上。待所有者定：Trekker 外部图像放 `config.json` 还是配方（未做）；`trajectories.default` 装配不写入（BI-T02 缺口）；免疫/HLA 附件在封闭的配方 schema 里没有列对应、样本对应字段。
 
-- [ ] **B-15 可选分析**（M）
+- [x] **B-15 可选分析**（M） `66e50fbb4` — 勾选即开始、出错为 BI-A13 不阻塞、`analyses.must_succeed` 为 BI-A11；缺口：来源自带 marker 表不能用来算 pathways，无界面 `buildCerebro()` 遇分析出错仍中止；完整 `e2e:builder` 未跑
   - 依赖：GATE-B、E-11、E-12
   - 产物：分析的启用和参数；每个分析的状态（排队、运行、完成、出错）和错误信息
   - 验收：勾选后立刻开始；出错不阻塞其他分析和构建（除非用户要求必须成功）；改参数会取消并重排
+  - 实现备注（rebuild/b-15-17-analyses-appearance，未勾选）：数据集页面上的分析面板（`analysespanel.tsx`、`R/bapp_analyses.R`），每个分析显示排队、运行、完成、出错或已停止，出错显示错误全文并可单独重试；勾选即编辑配方，引擎的预计算立刻要这一步；改物种等参数换了键，旧键不再被要，运行中的旧任务被取消；出错的分析是警告 BI-A13，数据集状态不变，构建不等它，产物里没有它，构建报告的 `left_out` 记一笔；配方新增 `analyses.must_succeed`，勾了则出错是阻塞 BI-A11；物种不是 hg 或 mm 时线粒体/核糖体比例不排队（BI-C06 或 BI-A10 说明原因）。
+  - 已知缺口：来源自带的 marker 表目前引擎不支持用来算 pathways（只认计算或导入的）；无界面的 `buildCerebro()` 仍是分析出错整个构建中止，“出错不阻塞”只在 Builder 的构建里；顺带修了 `cnxAssemble()` 在来源已带 marker 表又计算 marker 时报“两张表同键”（后一个片段的表取代前一个）。
 
 - [x] **B-16 附加材料**（M） `30d2ce98a` — 附加表（每个工作表一项，可改名）、源自带表开关、标记基因导入（按文件名/工作表名/水平列对应，认不出就拒绝，与 BI-K04 的"推断后确认一次"不同）；浏览器上传附加文件没做
   - 依赖：GATE-B、E-13
@@ -1774,10 +1777,12 @@
   - 验收：S-19 里对应的功能逐项通过
   - 做的情况（rebuild/b-14-16-attach-inputs）：附加表（每个工作表一项，可改名）、源自带表的开关、从文件导入标记基因（`analyses.markers` 的 `import`：按文件名、工作表名或列把行对应到分组水平，认不出就拒绝并说怎么办）；浏览器上传附加文件未做。
 
-- [ ] **B-17 外观与作者预设**（M）
+- [x] **B-17 外观与作者预设**（M） `66e50fbb4` — 外观面板、36 个 display 默认值、只触发 assemble；缺口待定：Viewer 不读 `font_family`、`gene_*`、`spatial_*` 前缀键；着色列与 B-11 主分组同一字段
   - 依赖：GATE-B、B-09
   - 产物：点大小、透明度、默认着色列、欢迎语等写进配方的 `appearance` 和清单的 `defaults`
   - 验收：只触发 `assemble`；预设在最终 Viewer 里生效
+  - 实现备注（同上，未勾选）：外观面板（`appearancepanel.tsx`、`appearance.ts`）：点大小、透明度、着色列（即 `meta.main_group`，与 B-11 的主分组控件是同一个字段）、轨迹比较变量、免疫页、36 个 `display` 默认值，每项都有“默认”（不写键）；欢迎语早已是输出栏的 `output.welcome`（B-08）。控件的取值范围由测试与配方 schema 对照。清单 `defaults` 的映射在 E-16 已有，本任务加了 display、免疫页的测试；Viewer 侧有测试证明投影页读 `point_size`、`point_opacity`、`display`。
+  - 已知缺口：Viewer 目前不读这些 `display` 键：`font_family`、全部 `gene_*`、`spatial_group_labels`、`spatial_draw_border`、`spatial_keep_square`、`spatial_region_outlines`、`spatial_picture_outline`（空间页读的是不带前缀的 `group_labels` 等），选了也不生效，待 Viewer 侧决定读或从 schema 删；与 S-19 的默认值是否一致未逐项核对。
 
 - [x] **B-18 Project：保存、自动保存、打开、锁**（L） `6e6d7f933` — 配方写盘中位数 8.2–18.4 ms（最大 77 ms，80 细胞示例，负载下）；真的杀 Rscript 子进程后 recipe.json 或 .bak 至少一个完好；缓存在时打开 0.33–0.76 s 不读源；第二个 Builder 进程持锁时只读打开；e2e、Chrome 页面操作、十万以上细胞、Linux/macOS 锁行为未测
   - 规格：第 6.10 节

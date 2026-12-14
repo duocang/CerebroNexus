@@ -280,12 +280,18 @@ bapp_unique_name <- function(dir, name) {
   }
 }
 
-bapp_upload_reply <- function(ok, error = NULL, status = 200L, bytes = NULL) {
+bapp_upload_reply <- function(
+  ok,
+  error = NULL,
+  status = 200L,
+  bytes = NULL,
+  path = NULL
+) {
   shiny::httpResponse(
     status = status,
     content_type = "application/json",
     content = as.character(jsonlite::toJSON(
-      list(ok = ok, error = error, bytes = bytes),
+      list(ok = ok, error = error, bytes = bytes, path = path),
       auto_unbox = TRUE,
       null = "null"
     )),
@@ -351,6 +357,10 @@ bapp_upload_handler <- function(ws) {
     }
     if (!identical(q$done, "1")) {
       return(bapp_upload_reply(TRUE, bytes = offset + length(body)))
+    }
+    # `purpose=picture`: a picture of a section, not a data set
+    if (identical(q$purpose, "picture")) {
+      return(bapp_picture_upload_finish(ws, file, name))
     }
     bapp_upload_finish(ws, file, name)
   }
