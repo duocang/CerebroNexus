@@ -19,7 +19,8 @@ import { hexOf, pointColor } from "../src/pages/spatial/outlinecolors";
 import { SAMPLES } from "./helpers/store-harness";
 
 const TINY = path.join(SAMPLES, "tiny.cnx");
-const manifest = JSON.parse(readFileSync(path.join(TINY, "manifest.json"), "utf8")) as {
+const MANIFEST = path.join(TINY, "manifest.json");
+const manifest = JSON.parse(readFileSync(MANIFEST, "utf8")) as {
   spatial: { sections: Array<{ id: string; name: string; bounds: Bounds; n: number; boundaries: { n_polygons: number; n_vertices: number } | null }> };
 };
 const sec0 = manifest.spatial.sections[0] as (typeof manifest.spatial.sections)[number];
