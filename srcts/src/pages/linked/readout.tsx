@@ -42,6 +42,15 @@ function PickStatus({ session }: { session: LinkedSession }): VNode | null {
       </span>
       <button
         type="button"
+        class="cnx-selection-focus"
+        title="Zoom the panels to the picked nucleus"
+        onClick={() => session.focusSelection()}
+      >
+        <Icon name="crop-simple" />
+        Focus
+      </button>
+      <button
+        type="button"
         class="cnx-selection-clear"
         title="Clear the picked nucleus"
         onClick={() => {

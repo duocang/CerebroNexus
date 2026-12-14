@@ -41,3 +41,5 @@
 /* the pickers are taller than one row of controls: the row must grow and not let them overlap what follows */
 .cnx-linked > .cnx-controls { flex: none; }
 .cnx-lk-pane .cnx-moran-badge, .cnx-lk-pane dialog { pointer-events: auto; }
+/* the insights lie under the panels, as on the old page, which scrolled: the panels keep their height */
+.cnx-linked[data-trekker="true"] .cnx-canvas-frame { min-height: var(--cnx-canvas-specialist); }

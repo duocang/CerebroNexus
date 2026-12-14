@@ -433,7 +433,14 @@ describe("FP-06 the Trekker panel of the Linked views page against the old page"
     }
     // the niche of nothing: a click on empty space lifts the pick, the status and the inspector go
     await page.screenshot({ path: path.join(process.env.CNX_T_SHOTS ?? "C:/Users/wangx/Projects/catch/rebuild/t", "content-trekker-linked-pick.png") });
-    await page.locator('[data-pick="true"] button').click();
+    // Focus zooms the panels to the picked nucleus and a second press brings the views back
+    const span = async () => (await snapshot(page)).panels.map((p) => p.camera.x1 - p.camera.x0);
+    const before = await span();
+    await page.locator('[data-pick="true"] button.cnx-selection-focus').click();
+    await page.waitForFunction((b) => window.__cnxProbe.panels().every((p, i) => p.camera.x1 - p.camera.x0 < b[i] * 0.6), before);
+    await page.locator('[data-pick="true"] button.cnx-selection-focus').click();
+    await page.waitForFunction((b) => window.__cnxProbe.panels().every((p, i) => Math.abs(p.camera.x1 - p.camera.x0 - b[i]) < b[i] * 0.01), before);
+    await page.locator('[data-pick="true"] button.cnx-selection-clear').click();
     const after = (await snapshot(page)).controls.trekker;
     assert.equal(after.pick, null);
     assert.equal(after.inspector, null);

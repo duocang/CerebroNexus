@@ -250,7 +250,7 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
   const cap = session === null ? null : capNote(session);
 
   return (
-    <section class="cnx-projection cnx-spatial cnx-linked" data-status={status ?? "loading"}>
+    <section class="cnx-projection cnx-spatial cnx-linked" data-status={status ?? "loading"} data-trekker={session?.hasTrekker === true ? "true" : undefined}>
       <LinkedHeader
         session={session}
         settings={settings}
