@@ -123,7 +123,7 @@ eng_run_package <- function(ctx) {
 # `passphrase_file` is whether an app that asks for a login must hold the file
 # with the database's passphrase: the Builder writes it; an app made from a
 # database of the user's own has the passphrase only in the user's environment.
-eng_validate_app <- function(dir, passphrase_file = TRUE) {
+eng_validate_app <- function(dir, level = "manifest", passphrase_file = TRUE) {
   for (f in c("app.R", "config.json")) {
     if (!file.exists(file.path(dir, f))) {
       return(sprintf("%s is missing", f))
@@ -147,7 +147,7 @@ eng_validate_app <- function(dir, passphrase_file = TRUE) {
     if (!dir.exists(path)) {
       return(sprintf("the data set %s is missing", d$path))
     }
-    check <- validateCerebro(path)
+    check <- validateCerebro(path, level = level)
     if (!isTRUE(check$ok)) {
       return(sprintf("the data set %s does not pass validateCerebro()", d$path))
     }

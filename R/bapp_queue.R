@@ -573,6 +573,7 @@ bapp_task_signature <- function(tasks) {
 #' @noRd
 bapp_ws_tick <- function(ws) {
   bapp_ws_project_tick(ws)
+  bapp_demo_idle_tick(ws)
   # what the checks of the pictures found is told to the pages at once
   if (bapp_ws_pictures_tick(ws)) {
     bapp_ws_publish(ws)
