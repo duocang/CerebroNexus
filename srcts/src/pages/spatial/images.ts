@@ -31,6 +31,8 @@ export class SectionImages {
   readonly align = signal<Readonly<Record<string, ImageAlign>>>({});
   /** Every level asked for, by key, for tests and the probe. */
   readonly asked: string[] = [];
+  /** Browser-only placement over the unadjusted picture of a Builder preview. */
+  draft = new Map<string, Map<string, ImageAlign>>();
   private readonly loading = new Set<string>();
   private readonly have = new Map<string, number[]>();
   /** Whether each picture level that is on the GPU is dark, by the key the renderer has it under. */
@@ -69,7 +71,7 @@ export class SectionImages {
   }
 
   alignOf(sec: Pictured, img: Pick<Picture, "id" | "opacity">): ImageAlign {
-    return this.align.value[`${slot(sec)}/${img.id}`] ?? start(img);
+    return this.align.value[`${slot(sec)}/${img.id}`] ?? this.draft.get(pixels(sec))?.get(img.id) ?? start(img);
   }
 
   choose(section: string, image: string | null): void {

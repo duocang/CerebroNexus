@@ -2,6 +2,7 @@
 // onto the points of a section, the placement of a picture, and the session that reads a section only when it is in
 // view, draws the cells and tells the renderer.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { applySpatialDraft } from "../src/builder/spatialdraft";
 import type { Bridge } from "@cnx/bridge";
 import { Catalog } from "@cnx/dataset";
 import type { Dataset } from "@cnx/dataset";
@@ -156,6 +157,31 @@ const hits = (rel: string) => server.hits.get(`/tiny.cnx/${rel}`) ?? 0;
 const settle = () => new Promise((r) => setTimeout(r, 150));
 
 describe("the session of the Spatial page", () => {
+  it("applies a Builder draft only to its own section and restores the original on reset", async () => {
+    const { session, calls } = await opened();
+    await vi.waitFor(() => expect(calls.panels["sec:000"]?.image).toBeDefined(), { timeout: 10000 });
+    const first = session.sections.find((s) => s.id === "000");
+    if (!first?.images[0]) throw new Error("missing test image");
+    const label = first.images[0].label;
+    const before = calls.panels["sec:000"] as PanelSpec;
+    const other = session.state.value.panels[1]?.camera;
+    const reads = [...session.images.asked];
+    applySpatialDraft(session, {
+      images: [{ section: first.name, label, align: { dy: 3, rotation: 30, flip_y: true, opacity: 0.6 } }],
+      transform: { [first.name]: { rotation_degrees: 20 } },
+      point: { [first.name]: { point_size: 7, point_opacity: 0.3 } },
+      roi: { [first.name]: { R2: { point_size: 5 } } },
+    });
+    expect(session.images.draft.get(first.id)?.get(first.images[0].id)).toMatchObject({ dy: -3, rotation: -30, flipY: true });
+    expect(session.looks.draft.get(first.id)?.rois?.["R2"]?.point_size).toBe(5);
+    expect(calls.panels["sec:000"]).toMatchObject({ size: 7, opacity: 0.3, image: { opacity: 0.6 }, camera: { rotation_degrees: 20 } });
+    expect(session.state.value.panels[1]?.camera).toEqual(other);
+    applySpatialDraft(session, undefined);
+    expect(calls.panels["sec:000"]?.image).toEqual(before.image);
+    expect(calls.panels["sec:000"]?.camera).toEqual(before.camera);
+    expect(session.images.asked).toEqual(reads);
+  });
+
   it("opens as the author said (a grid here), reads the sections in view and draws each cell where its section says", async () => {
     const { session, calls } = await opened();
     await vi.waitFor(() => {

@@ -1435,7 +1435,7 @@
   - 产物：对实测超过 1 秒的计算改用 `ExtendedTask` 加 mirai
   - 验收：计算进行时另一个会话的页面切换不受影响（写下数字）
 
-- [ ] **ST-17 统计页四个既有端到端失败**（M）
+- [x] **ST-17 统计页四个既有端到端失败**（M） `0ede67726`，完整 e2e:stats 66/66，0 跳过。旧并发倒挂未复现，保留原门槛，详见 issues-st.md。
   - 依赖：ST-16
   - 产物：复现并分别定位 DIN-006、rpages 两个 marker 表用例和 tasks 的 ST-16，修正实现或错误的测试前提，在 issues-st.md 逐项记录根因和证据
   - 验收：四例逐项复测并跑完整 `npm run e2e:stats`，不得跳过或弱化断言，保留失败原始输出
@@ -1511,7 +1511,7 @@
   - 产物：`R/cnx_expr_stream.R`（必要时拆文件，R 文件 ≤1000 行）：第 1 遍把细胞块按序分给多个守护进程，每个进程写自己的切片目录；第 2 遍按进程顺序合并同一个基因切片，并让多个进程并行读各自的切片组、算统计、压缩；内存预算（`cerebro.cnx_expr_budget`，E-20）按进程数分摊；进度和取消（E-22）照旧；`cerebro.h5ad_stream_workers = 1` 时行为和现在完全相同；测试（用很小的预算强制分段）；用 `tools/perf/build/` 重测 1m 并更新 `measure-engine.md`、`measure-build.md`
   - 验收：并行与单进程的产物逐字节相同（除 `build.json`）；1m 在空闲的 Windows 机器上总用时不超过旧导出的 1.2 倍（≤825 秒，按 S-11 的方法，至少 1 次，写明次数和机器状态），峰值内存不高于旧导出的 1/5（≤3.3 GB）；取消后 5 秒内工作进程空闲；完成后把规格 10.5 这一档收紧回"不慢于 +10%"（≤756 秒）看能否达到：达到就改规格，达不到在 `measure-build.md` 写原因，预算维持 2.5 倍
 
-- [ ] **E-28 文本取值的自然排序提速**（M）
+- [x] **E-28 文本取值的自然排序提速**（M） `b24f8fb8c`，自然排序 9,565 栈中 0 命中，按 10% 条件停止。墙钟超预算，环境差异见 measure-engine.md。
   - 规格：第 4.5 节（文本列取自然序）、第 10.5 节"构建"表（整条路径与旧导出比）
   - 依赖：E-26
   - 参考：`R/cnx_writer_meta.R` 的 `cnx_natural_order`、`cnx_natural_sort`、`cnx_meta_levels`；`measure-ingest.md`（以前把逐串处理改成整列处理，每列 69 秒到 40 秒）；`measure-engine.md`（eae `Rprof`：自然排序约占 30%，约 51 秒，**这是跳过轮廓列之前的数，主要来自 `x_exterior`、`y_exterior`**）
@@ -1746,7 +1746,7 @@
   - 验收：改 `align`、`transform`、`point`、`roi` 不重做预览数据集（计数器）；换图或改 `range` 才重做，且在工作进程里（主进程里的耗时有记录）；大于 8,192 像素的图预览用的是与装配相同的减半层，`images[].affine` 在无 `align` 时与最终装配逐数相同；失败时预览位置显示原因，不是空白；FP-08 的 Sections 预览 e2e 不退化
   - 与 VIV 的边界：只管 `rgb` 图；`tiled` 图的预览会话是 VIV-09
 
-- [ ] **B-13h 预览里的图片层与对齐覆盖，及像素比对工具**（TS；M）
+- [x] **B-13h 预览里的图片层与对齐覆盖，及像素比对工具**（TS；M） `a0e6ca25b`，800×600 WebGL2 差异 0 像素、0 请求，单测 28/28，FP-08 Sections 3/3，硬规则无违规。
   - 规格：第 6.11 节；`features/images-viv.md` VIV-707；`features/spatial.md` SPT-021 至 SPT-024
   - 依赖：B-13b、B-13c、B-13g
   - 产物：`srcts/src/builder/spatialpreview.tsx`（画图片层）；`SpatialSession` 加一个覆盖入口（每个 section 与图的 `ImageAlign`、点外观、初始旋转，由 Builder 的草稿驱动；改动在 `srcts/src/pages/spatial/images.ts`、`session.ts`，不增加 `session.ts` 的行数，见 B-13c）；`srcts/src/builder/model.ts` 里的草稿状态；图用 Viewer 的 `SectionImages`、渲染器，不写新的画图代码；层的输入是 `ImageLayer`，VIV-13 的瓦片层来了这里不改；`tests/e2e/builder/lib/pixelcompare.mjs`：固定视口（800×600、DPR 1、同一浏览器）读 canvas 像素（用 `render` 的读像素接口，不用截图压缩），比 Builder 预览与 Viewer 打开同一份 `.cnx` 的同一 section，返回不同的像素数和最大通道差；VIV-10 复用它
