@@ -11,6 +11,7 @@ import type { UploadStats } from "./gl";
 import { paletteBytes, parseColor, RAMPS, rampBytes, RenderError } from "./palette";
 import type { RampName } from "./palette";
 import { OverlayDrawer } from "./overlay";
+import { TileCache } from "./tilecache";
 import { fragmentSource, imageFragment, imageVertex, vertexSource } from "./shaders";
 import type { Mode } from "./shaders";
 import type { DecodedTile, TileKey, TileLayer, TileStats } from "./tiletypes";
@@ -136,6 +137,8 @@ export interface RendererOptions {
   /** Frame scheduler; default `requestAnimationFrame`. */
   raf?: (callback: () => void) => number;
   cancelRaf?: (handle: number) => void;
+  /** Bytes of tiles the renderer keeps (default `TILE_BUDGET_BYTES`); a test sets a small one. */
+  tileBudgetBytes?: number;
 }
 
 interface Space extends SpaceInput {
@@ -228,6 +231,10 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
   const device = { name, software: SOFTWARE_RENDERER.test(name), backend: "webgl2" as const };
   const maxPoint = (gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array)[1] ?? 1;
 
+  const tiles = new TileCache(gl, stats, {
+    ...(options.tileBudgetBytes === undefined ? {} : { budgetBytes: options.tileBudgetBytes }),
+    layerOf: (id) => [...panels.values()].find((p) => p.tiles?.id === id)?.tiles,
+  });
   const overlay = new OverlayDrawer(gl, buffers, stats, maxPoint, () => dpr);
   const programs = new Map<string, ProgramInfo>();
   const spaces = new Map<string, Space>();
@@ -482,6 +489,11 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     if (dirty.size > 0) schedule();
   }
 
+  function invalidateTiles(image: string): void {
+    for (const [id, p] of panels) if (p.tiles?.id === image) dirty.add(id);
+    if (dirty.size > 0) schedule();
+  }
+
   function dropSpace(space: Space): void {
     buffers.release(space.xy);
     if (space.z !== undefined) buffers.release(space.z);
@@ -560,18 +572,18 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     hasImage(id) {
       return images.has(id);
     },
-    // the tile cache is VIV-13c's
-    putTile() {
-      throw new RenderError("tiled pictures are not drawn by the WebGL2 renderer yet (VIV-13c)");
+    putTile(image, key, tile) {
+      tiles.put(image, key, tile);
+      invalidateTiles(image);
     },
-    hasTile() {
-      return false;
+    hasTile: (image, key) => tiles.has(image, key),
+    dropTiles(image) {
+      tiles.drop(image);
+      invalidateTiles(image);
     },
-    dropTiles() {},
-    tileStats() {
-      return { images: 0, tiles: 0, bytes: 0, uploads: 0, evictions: 0, drawn: 0 };
-    },
+    tileStats: () => tiles.summary(),
     setPanel(id, spec) {
+      if (spec.tiles !== undefined) tiles.declare(spec.tiles);
       const old = panels.get(id);
       panels.set(id, spec);
       if (old !== undefined && (old.rect.x !== spec.rect.x || old.rect.y !== spec.rect.y || old.rect.width !== spec.rect.width || old.rect.height !== spec.rect.height)) wipe(old.rect);
@@ -585,6 +597,7 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       if (old !== undefined) wipe(old.rect);
       if (old?.overlay !== undefined) releaseOverlay(old.overlay);
       dirty.delete(id);
+      tiles.unpin(id);
       const slot = gpu.get(id);
       if (slot?.palette) (gl as WebGL2RenderingContext).deleteTexture(slot.palette);
       gpu.delete(id);
@@ -614,6 +627,7 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       for (const t of ramps.values()) (gl as WebGL2RenderingContext).deleteTexture(t);
       for (const i of images.values()) (gl as WebGL2RenderingContext).deleteTexture(i.texture);
       images.clear();
+      tiles.dispose();
       if (imageProgram !== null) (gl as WebGL2RenderingContext).deleteProgram(imageProgram.program);
       imageProgram = null;
       overlay.dispose();

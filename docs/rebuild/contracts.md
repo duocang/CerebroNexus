@@ -477,7 +477,7 @@
 
 ## 瓦片层（VIV-13，`srcts/src/render/tiletypes.ts`）
 
-大显微图（清单里 `kind: "tiled"` 的图片）交给渲染器的方式。`render` 只收"解码后的样本"：页面把清单和视图状态翻译成 `TileLayer`（`PanelSpec.tiles`），把 `store` 解出的瓦片用 `putTile` 放进来；选哪些瓦片、何时取、取消，是 `derive`（VIV-13b）和 `pages/spatial`（VIV-13e）的事，渲染器不取数、不留 CPU 样本。两个后端（WebGL2：VIV-13c、13d；Canvas 2D：VIV-13h）实现同一份约定，13a 里两处都是桩（`putTile` 抛 `RenderError`）。
+大显微图（清单里 `kind: "tiled"` 的图片）交给渲染器的方式。`render` 只收"解码后的样本"：页面把清单和视图状态翻译成 `TileLayer`（`PanelSpec.tiles`），把 `store` 解出的瓦片用 `putTile` 放进来；选哪些瓦片、何时取、取消，是 `derive`（VIV-13b）和 `pages/spatial`（VIV-13e）的事，渲染器不取数、不留 CPU 样本。两个后端（WebGL2：VIV-13c、13d；Canvas 2D：VIV-13h）实现同一份约定；WebGL2 的纹理缓存见本节末的"WebGL2 的瓦片缓存"（VIV-13c），Canvas 2D 里仍是桩（`putTile` 抛 `RenderError`，13h 实现）。
 
 **接口**（`Renderer`，`render/index.ts` 导出）：
 
@@ -507,4 +507,14 @@
 
 **读像素判据**（13c、13d、13f、13g、13h、13i、13j 共用）：面板固定 256 x 192 CSS 像素，DPR 1 和 2 各一遍；夹具是 `srcts/test/helpers/tile-fixture.ts` 的合成金字塔（每个像素的值有解析式，瓦片边界、层、通道、Z、T 都能分辨；边缘瓦片超出层的部分填一个不会出现在图里的值，画出来就看得见）；真实 Chrome 加 SwiftShader（沿用 `render.test.ts` 的做法，没有 Chrome 时跳过），`renderer.snapshot(rect)` 读出，与 `renderReference(…)` 逐像素比：整数缩放、不旋转的视图，每个通道的差不超过 1（0 至 255）；旋转、剪切、非整数缩放的视图，差大于 2 的像素不超过 0.5%（Canvas 2D 为 1%），且都落在瓦片边或图边的一个像素内。参考实现和两个后端都用 256 级查表（值先量化到 0 至 255 再查）。参考实现只在测试里，除 256 级色带表外与生产代码不共用代码；色带表另与 8.8.0 的 `colormapColor` 在 t 取 0、0.25、0.5、0.75、1 时逐个比（相差不超过 1，`srcts/test/colormaps.test.ts`）。
 
-**没有处理的**：上下文丢失（记在 `issues-fp11.md`）：瓦片丢失后由页面重新放进来，渲染器只保证不崩并报明确的错误（VIV-13c）。
+**WebGL2 的瓦片缓存**（VIV-13c，`srcts/src/render/tilecache.ts`，`TileCache`；`renderer.ts` 只委托）：
+
+- **纹理**：每个瓦片每个通道一个纹理，键是 `图|z|t|层|列|行|通道`；`UNPACK_ALIGNMENT` 上传时设 1。样本类型到格式：u8 R8UI、i8 R8I、u16 R16UI、i16 R16I、u32 R32UI、i32 R32I、f32 R32F（最近邻取样，整数纹理用 `usampler2D`/`isampler2D`）；`rgb` 的 u8 用 RGB8（3 个样本）和 RGBA8（4 个样本，按 0 至 1 的 `sampler2D` 读），16 位的用 RGB16UI、RGBA16UI。字节数按宽 x 高 x 每像素字节记（`TileTexture` 带 `sampler`，13d 据此选着色器）。
+- **归属**：瓦片属于图，不属于面板：同一张图在几个面板里共用，只上传一次；`removePanel` 不丢瓦片；`dropTiles(图)` 和 `dispose` 才删纹理。`putTile(…, null)` 只记"没有这块"（`hasTile` 为真，没有纹理，不占字节，不重取）。同键再放一块则替换（同一个纹理对象重新 `texImage2D`）。
+- **预算与淘汰**：预算 `TILE_BUDGET_BYTES`（`RendererOptions.tileBudgetBytes` 可改，给测试用）。放一块之后超出则按"最近一次被画"的最久未用淘汰；刚放进来的那块、被面板点名的块不淘汰，所以全被点名时可超出预算一块。面板用 `TileCache.pin(面板 id, 图, 键…)` 点名它这一帧要画的块（替换它上一次的点名，也算"被画"），13d 在画之前调，`removePanel` 取消该面板的点名。多级的图的最粗层常驻，只要所有图的最粗层字节合计不超过预算一半（Q-016 第 5 条，按最近用过的图先算）；一级的图没有更粗的层可退，不适用。
+- **图的个数**：已有瓦片的图最多 `TILE_IMAGE_LIMIT`（4）张；第 5 张图的 `putTile` 抛 `RenderError`（写明已有哪几张），已有的图不动；`dropTiles` 腾出位置后可再放。
+- **检查**：`checkTileLayer`（`render/tilelayer.ts`，两个后端共用）在 `setPanel` 收到 `tiles` 时检查字段，缺字段、`levels` 或 `channels` 为空、`min` 不小于 `max`、`rgb` 图不是只有通道 0、矩阵奇异、不透明度越界等都抛 `RenderError`，写明字段；`putTile` 检查键的范围（图已在某个面板里时按其 `levels`）、样本类型和样本数与图的 `dtype`、`rgb` 一致、瓦片宽等于该层 `tileW` 且行数不超过 `tileH`、数据长度。出错时不动已有的瓦片。
+- **探针**：`gpu()` 在渲染器收到过瓦片数据（`tileUploads` > 0）之后多出 `tileTextures`、`tileBytes`、`tileUploads`、`tileEvictions`（`Renderer.stats` 里一直有这四个字段，初值 0）；没放过瓦片时 `gpu()` 仍是 `{webgl2, software, backend, capped}`。
+- **上下文丢失**：`putTile` 在上下文丢失后抛 `RenderError`（"the WebGL2 context is lost…"），`dispose` 不抛；丢失后页面要换渲染器并重新放瓦片。
+
+**没有处理的**：上下文丢失（记在 `issues-fp11.md`）：瓦片丢失后由页面重新放进来，渲染器只保证不崩并报明确的错误（VIV-13c，见上）。

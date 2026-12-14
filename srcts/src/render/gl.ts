@@ -8,10 +8,15 @@ export interface UploadStats {
   bufferBytes: number;
   /** `texImage2D` calls: palettes and colour ramps. */
   textureUploads: number;
+  /** Tiles of a tiled picture (VIV-13c): textures held, bytes they take, tiles sent, tiles taken out to stay in the budget. */
+  tileTextures: number;
+  tileBytes: number;
+  tileUploads: number;
+  tileEvictions: number;
 }
 
 export function newStats(): UploadStats {
-  return { bufferUploads: 0, bufferBytes: 0, textureUploads: 0 };
+  return { bufferUploads: 0, bufferBytes: 0, textureUploads: 0, tileTextures: 0, tileBytes: 0, tileUploads: 0, tileEvictions: 0 };
 }
 
 export function compileProgram(gl: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram {
