@@ -68,7 +68,7 @@ eng_package_config <- function(recipe, files, fingerprints, version) {
     name = out$name %||% recipe$name,
     datasets = datasets,
     initial_dataset = out$initial_dataset %||% ids[[1L]],
-    initial_page = out$initial_page %||% "projection",
+    initial_page = eng_app_page_id(out$initial_page %||% "projection"),
     welcome = out$welcome,
     host = out$host %||% "127.0.0.1",
     port = out$port,

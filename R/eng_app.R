@@ -33,6 +33,19 @@ ENG_APP_PAGES <- c(
   about = NA_character_
 )
 
+# The page a name stands for, as the Viewer's page id. A recipe's
+# `output$initial_page` and a data set's `pages` use the manifest's names
+# (`markers`, `expression`, `hla`, ...), the Viewer its own ids
+# (`marker_genes`, `gene_expression`, `hla_tcr_motifs`, ...); both are taken,
+# and a name that is neither stays as it is for the caller to refuse.
+eng_app_page_id <- function(page) {
+  if (!eng_app_is_text(page) || page %in% names(ENG_APP_PAGES)) {
+    return(page)
+  }
+  at <- match(page, ENG_APP_PAGES)
+  if (is.na(at)) page else names(ENG_APP_PAGES)[[at]]
+}
+
 eng_app_abort <- function(...) {
   eng_abort(paste0(...), class = "eng_bad_app")
 }
@@ -159,6 +172,7 @@ eng_app_output <- function(
     eng_app_abort("`welcome_message` must be one text, or NULL")
   }
   if (!is.null(initial_page)) {
+    initial_page <- eng_app_page_id(initial_page)
     if (
       !eng_app_is_text(initial_page) || !initial_page %in% names(ENG_APP_PAGES)
     ) {
@@ -337,7 +351,8 @@ eng_app_link <- function(dirs, files, auth) {
 #'   `"gene_expression"`, `"gene_id_conversion"`, `"color_management"` or
 #'   `"about"`. It must be a page the initial data set has. The default is
 #'   `"projection"`, or `"data_info"` when the initial data set has no
-#'   projection.
+#'   projection. The names a data set's manifest gives its pages (`"markers"`,
+#'   `"expression"`, `"hla"`, ...) are taken for the same pages.
 #' @param remote_image_hosts Host names (such as `"images.example.org"`) the app
 #'   may fetch images from, for data sets whose images are web addresses. None
 #'   by default.

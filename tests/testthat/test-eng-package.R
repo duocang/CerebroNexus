@@ -277,3 +277,17 @@ test_that("names that cannot be file names are made safe, and clashes are refuse
   recipe <- list(datasets = list(list(name = "A"), list(name = "a")))
   expect_error(eng_package_names(recipe), class = "eng_bad_recipe")
 })
+
+test_that("an initial page named as the manifest names it reaches config.json as the Viewer's id", {
+  pk_skip()
+  out <- withr::local_tempdir()
+  a <- buildCerebro(
+    pk_recipe(pk_source(), out, output.initial_page = "expression"),
+    cache = withr::local_tempdir(),
+    progress = FALSE
+  )
+  expect_identical(
+    cnx_read_json(file.path(a$app, "config.json"))$initial_page,
+    "gene_expression"
+  )
+})

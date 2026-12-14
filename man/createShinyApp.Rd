@@ -66,7 +66,8 @@ on; the first by default.}
 `"gene_expression"`, `"gene_id_conversion"`, `"color_management"` or
 `"about"`. It must be a page the initial data set has. The default is
 `"projection"`, or `"data_info"` when the initial data set has no
-projection.}
+projection. The names a data set's manifest gives its pages (`"markers"`,
+`"expression"`, `"hla"`, ...) are taken for the same pages.}
 
 \item{remote_image_hosts}{Host names (such as `"images.example.org"`) the app
 may fetch images from, for data sets whose images are web addresses. None

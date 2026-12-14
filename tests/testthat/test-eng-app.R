@@ -495,3 +495,42 @@ test_that("a login that cannot be used is refused", {
   )
   expect_false(file.exists(result))
 })
+
+test_that("the names a manifest gives its pages are taken for the Viewer's page ids", {
+  # the seven pages whose two names differ
+  expect_identical(eng_app_page_id("markers"), "marker_genes")
+  expect_identical(eng_app_page_id("most_expressed"), "most_expressed_genes")
+  expect_identical(eng_app_page_id("pathways"), "enriched_pathways")
+  expect_identical(eng_app_page_id("extra"), "extra_material")
+  expect_identical(eng_app_page_id("immune"), "immune_repertoire")
+  expect_identical(eng_app_page_id("hla"), "hla_tcr_motifs")
+  expect_identical(eng_app_page_id("expression"), "gene_expression")
+  # an id, and every page the schema of a recipe allows, comes out as an id
+  expect_identical(eng_app_page_id("marker_genes"), "marker_genes")
+  schema <- cnx_read_json(system.file(
+    "cnx",
+    "recipe.schema.json",
+    package = "CerebroNexus"
+  ))
+  allowed <- schema$properties$output$properties$initial_page$enum
+  expect_gt(length(allowed), 10L)
+  expect_true(all(
+    vapply(allowed, eng_app_page_id, "") %in% names(ENG_APP_PAGES)
+  ))
+  # nothing else is made up
+  expect_identical(eng_app_page_id("nowhere"), "nowhere")
+  expect_identical(eng_app_page_id(NULL), NULL)
+
+  app <- createShinyApp(
+    app_sample(),
+    result_dir = app_result(),
+    initial_page = "markers"
+  )
+  expect_identical(
+    cnx_read_json(file.path(app, "config.json"))$initial_page,
+    "marker_genes"
+  )
+  # and the Viewer shows it: it does not fall back to Data info
+  boot <- vapp_read_config(file.path(app, "config.json"))$config
+  expect_identical(boot$initial_page, "marker_genes")
+})
