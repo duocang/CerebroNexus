@@ -17,7 +17,7 @@
     "e2e": "node scripts/limit.mjs 1800 node --test --test-timeout=240000 ../tests/e2e/projection/projection.e2e.mjs",
     "e2e:idle": "node scripts/limit.mjs 1800 node --test --test-timeout=120000 ../tests/e2e/projection/idle.e2e.mjs",
     "e2e:login": "node scripts/limit.mjs 1800 node --test --test-timeout=240000 ../tests/e2e/login/login.e2e.mjs",
-    "e2e:builder": "node scripts/limit.mjs 2880 node --test --test-timeout=480000 ../tests/e2e/builder/access.e2e.mjs ../tests/e2e/builder/workspace.e2e.mjs ../tests/e2e/builder/datasets.e2e.mjs ../tests/e2e/builder/build.e2e.mjs ../tests/e2e/builder/preview.e2e.mjs ../tests/e2e/builder/expression.e2e.mjs ../tests/e2e/builder/meta.e2e.mjs",
+    "e2e:builder": "node scripts/limit.mjs 2880 node --test --test-timeout=480000 ../tests/e2e/builder/access.e2e.mjs ../tests/e2e/builder/workspace.e2e.mjs ../tests/e2e/builder/datasets.e2e.mjs ../tests/e2e/builder/build.e2e.mjs ../tests/e2e/builder/preview.e2e.mjs ../tests/e2e/builder/expression.e2e.mjs ../tests/e2e/builder/meta.e2e.mjs ../tests/e2e/builder/attach.e2e.mjs",
     "e2e:expression": "node scripts/limit.mjs 1800 node --test --test-timeout=240000 ../tests/e2e/expression/expression.e2e.mjs ../tests/e2e/expression/cells.e2e.mjs ../tests/e2e/expression/page.e2e.mjs",
     "e2e:expression:reference": "node scripts/limit.mjs 5400 node --test --test-timeout=900000 ../tests/e2e/expression/reference.e2e.mjs",
     "e2e:specialist": "node scripts/limit.mjs 1800 node --test --test-timeout=300000 ../tests/e2e/specialist/trajectory.e2e.mjs ../tests/e2e/specialist/clonal.e2e.mjs ../tests/e2e/specialist/hla.e2e.mjs ../tests/e2e/specialist/trekker.e2e.mjs",
