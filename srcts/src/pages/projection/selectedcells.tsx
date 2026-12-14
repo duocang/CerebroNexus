@@ -6,7 +6,14 @@ import type { VNode } from "preact";
 import { useEffect, useMemo, useRef } from "preact/hooks";
 import type { Bridge } from "@cnx/bridge";
 import { Box, PopMenu, Switch } from "@cnx/ui";
-import type { ProjectionSession } from "./session";
+import type { ReadonlySignal } from "@preact/signals";
+import type { Selection } from "@cnx/state";
+import type { SelectionTable } from "./table";
+
+export interface TableSession {
+  readonly table: Pick<SelectionTable, "busy" | "choices" | "choose" | "columns" | "dataColumns" | "download" | "error" | "hide" | "load" | "look" | "menu" | "open" | "rows" | "show" | "toggle" | "version">;
+  readonly effective: ReadonlySignal<Selection | null>;
+}
 import { cellText, filterLabel, levelStyle, listRows, numberStyle, numericProfile, PAGE_SIZES, pageButtons } from "./tablemodel";
 import type { DataColumn, NumberProfile, RowFilter } from "./tablemodel";
 
@@ -46,7 +53,7 @@ export function TableInfo(): VNode {
   );
 }
 
-type View = ProjectionSession["table"]["look"];
+type View = SelectionTable["look"];
 
 function FilterBox({ column, filter, profile, set }: { column: DataColumn; filter: RowFilter | undefined; profile: NumberProfile | null; set: (f: RowFilter | null) => void }): VNode {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -148,7 +155,7 @@ function Pages({ page, pages, go }: { page: number; pages: number; go: (p: numbe
   );
 }
 
-function Grid({ session, bridge }: { session: Pick<ProjectionSession, "table">; bridge: Bridge | null }): VNode {
+function Grid({ session, bridge }: { session: Pick<TableSession, "table">; bridge: Bridge | null }): VNode {
   const t = session.table;
   const look: View = t.look;
   const columns = t.dataColumns();
@@ -314,7 +321,7 @@ function Grid({ session, bridge }: { session: Pick<ProjectionSession, "table">; 
  * button until it is opened (the old Viewer builds the table when it is opened, not at every selection); without it
  * the box is there only while the table is open.
  */
-export function SelectedCellsTable({ session, bridge, always = true }: { session: Pick<ProjectionSession, "table" | "effective">; bridge: Bridge | null; always?: boolean }): VNode | null {
+export function SelectedCellsTable({ session, bridge, always = true }: { session: TableSession; bridge: Bridge | null; always?: boolean }): VNode | null {
   const t = session.table;
   const open = t.open.value;
   // a table that is open and a selection that changes: nothing to read again, the rows come from the selection
@@ -329,12 +336,12 @@ export function SelectedCellsTable({ session, bridge, always = true }: { session
   return (
     <Box title={TABLE_TITLE} infoTitle={TABLE_INFO_TITLE} info={<TableInfo />}>
       <div class="cnx-seltable" aria-label="Selected cells">
+        <div class="cnx-seltable-switches">
+          <Switch label="Automatically format numbers:" checked={t.look.format.value} onChange={(v) => (t.look.format.value = v)} />
+          <Switch label="Highlight values with colours:" checked={t.look.highlight.value} onChange={(v) => (t.look.highlight.value = v)} />
+        </div>
         {open ? (
           <>
-            <div class="cnx-seltable-switches">
-              <Switch label="Automatically format numbers:" checked={t.look.format.value} onChange={(v) => (t.look.format.value = v)} />
-              <Switch label="Highlight values with colours:" checked={t.look.highlight.value} onChange={(v) => (t.look.highlight.value = v)} />
-            </div>
             {n === 0 ? (
               <>
                 <div class="cnx-seltable-buttons dt-buttons">

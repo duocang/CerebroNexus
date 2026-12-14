@@ -2,6 +2,7 @@
 // column, side by side, coloured by the colour column. Every panel holds all the cells of the projection and
 // skips those of the other levels, so the selection, the filters, the hidden levels and the picker are the
 // ones of the page's common machinery (`ScatterSession`). One panel for the first hundred levels at most.
+import type { LegendGroups } from "@cnx/ui";
 import { signal } from "@preact/signals";
 import type { Dataset } from "@cnx/dataset";
 import { capPanels } from "@cnx/layout";
@@ -144,6 +145,12 @@ export class ProjectionSplit extends ScatterSession {
     }
   }
 
+  private splitGroups: LegendGroups | undefined;
+
+  legendGroups(): LegendGroups | undefined {
+    return this.by.value === this.column.value ? undefined : this.splitGroups;
+  }
+
   private build(projection: string, data: SpaceData): void {
     const by = this.by.value as string;
     const split = this.groupData.get(by);
@@ -152,6 +159,10 @@ export class ProjectionSplit extends ScatterSession {
     if (split === undefined) return;
     const codes = split.column.codes as Uint8Array | Uint16Array;
     const used = usedLevels(codes, split.levels.length);
+    this.splitGroups = {
+      title: by,
+      items: used.map((k) => ({ label: split.levels[k] as string, color: split.colors[k] as string })),
+    };
     const panels: Panel[] = [];
     this.paints.clear();
     for (const k of used) {

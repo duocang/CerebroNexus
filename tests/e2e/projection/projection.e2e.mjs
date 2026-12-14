@@ -48,10 +48,32 @@ const quiet = async (page, ms = 2000) => {
 const count = (ref, column, level, rows) => rows.filter((r) => ref.columns[column].codes[r] === level).length;
 const clean = (page) => assert.deepEqual(page.problems, [], "the page raised errors");
 
+async function shot(page, name) {
+  if (process.env.CNX_E2E_SHOTS) await page.screenshot({ path: path.join(process.env.CNX_E2E_SHOTS, name + ".png"), fullPage: true });
+}
+
+test("PRJ-115 zoom reveals the overview, a click moves the camera and reset hides it", async () => {
+  const page = await open("a");
+  const map = page.locator(".cnx-point-overview");
+  assert.equal(await map.count(), 0);
+  await useTool(page, "Zoom in");
+  await map.waitFor();
+  const before = (await probe(page)).panels[0].camera;
+  await shot(page, "overview");
+  await map.click({ position: { x: 12, y: 12 } });
+  await settled(page);
+  assert.notDeepEqual((await probe(page)).panels[0].camera, before);
+  await useTool(page, "Reset view");
+  await map.waitFor({ state: "detached" });
+  clean(page);
+  await page.close();
+});
+
 describe("PRJ-C-01 what is shown when the author chose nothing", () => {
   test("first projection, main group, counts and colours of the manifest", async () => {
     const page = await open("b");
     const s = await probe(page);
+    await shot(page, "initial");
     assert.equal(s.page, "projection");
     assert.equal(s.panels[0].space, `projection:${B.proj.umap.id}`);
     assert.deepEqual(s.panels[0].colorBy, { kind: "category", column: "cluster" });
@@ -356,6 +378,7 @@ describe("PRJ-C-05 filters: the cells that pass every one, and none at all", () 
     assert.deepEqual((await probe(page)).filters.active, []);
     // the menu: All and None first, then a colour dot and a box for every level
     const menu = await menuOf(page, "sample");
+    await shot(page, "chips");
     assert.deepEqual(await menu.locator(".cnx-chip-actions button").allInnerTexts(), ["All", "None"]);
     assert.equal(await menu.locator(".cnx-chip-levels .cnx-check").count(), sample.levels.length);
     assert.equal(await menu.locator(".cnx-chip-levels .cnx-dot").count(), sample.levels.length);
@@ -437,6 +460,7 @@ describe("PRJ-C-08 the card of a cell", () => {
     const [x, y] = await pixelOf(page, 30);
     await page.mouse.move(x, y);
     await page.waitForFunction(() => window.__cnxProbe.card().stage === "hover" && window.__cnxProbe.card().title !== null);
+    await shot(page, "hover");
     let c = await card(page);
     const row = c.row;
     assert.equal(c.title, names()[row]);
@@ -448,6 +472,7 @@ describe("PRJ-C-08 the card of a cell", () => {
     const requestsBefore = (await probe(page)).requests.length;
     await page.mouse.click(x, y);
     await page.waitForFunction(() => window.__cnxProbe.card().stage === "pinned");
+    await shot(page, "pinned");
     let s = await probe(page);
     assert.deepEqual(s.selection.rows, [row]);
     // the pointer leaves for somewhere else: the pinned card stays
@@ -463,6 +488,7 @@ describe("PRJ-C-08 the card of a cell", () => {
     await page.waitForFunction(() => window.__cnxProbe.card().stage === "pinned");
     await page.locator(".cnx-cellcard button", { hasText: "Details" }).click();
     await page.waitForFunction(() => window.__cnxProbe.card().stage === "detail");
+    await shot(page, "detail");
     c = await card(page);
     assert.equal(c.details.Barcode, names()[c.row]);
     // the level of the missing values is written "NA" on the card
@@ -537,13 +563,14 @@ describe("PRJ-C-11 the table of the selected cells", () => {
       .split("\n")
       .map((line) => [...line.matchAll(/"((?:[^"]|"")*)"|([^,]+)|(?<=,)(?=,|$)/g)].map((m) => (m[1] !== undefined ? m[1].replaceAll('""', '"') : (m[2] ?? ""))));
 
-  test("the rows are the selected cells, the cells are the files' values, and the CSV from R has the same rows and columns", async () => {
+  test("the selected rows include the added column and the panel exports as PNG", async () => {
     const page = await open("a");
     await useTool(page, "Box");
     await drag(page, [0.3, 0.3], [0.6, 0.6]);
     await settled(page);
     const selected = (await probe(page)).selection;
     assert.ok(selected.n > 5);
+    await shot(page, "selection");
     await page.locator(".cnx-seltable-collapsed button", { hasText: "Show table" }).click();
     await page.waitForFunction(() => window.__cnxProbe.table().open && !window.__cnxProbe.table().loading);
     let t = await page.evaluate(() => window.__cnxProbe.table());
@@ -565,7 +592,7 @@ describe("PRJ-C-11 the table of the selected cells", () => {
     const at = t.columns.indexOf("phase");
     const cells = await page.evaluate(() => window.__cnxProbe.tableCells([0]));
     assert.equal(cells[0][at], A.columns.phase.levels[A.columns.phase.codes[rows[0]]]);
-    // the file R makes
+    // The PNG with the selection and table open.
     const [download] = await Promise.all([page.waitForEvent("download"), page.locator(".cnx-tools button[aria-label=\"Download PNG\"]").click()]);
     assert.match(download.suggestedFilename(), /^projection-umap-\d{8}-\d{6}\.png$/);
     const bytes = readFileSync(await download.path());
@@ -619,8 +646,15 @@ describe("PRJ-C-11 the table of the selected cells", () => {
     await settled(page);
     const selected = (await probe(page)).selection;
     assert.ok(selected.n > 5);
+    await shot(page, "selected");
+    const fold = page.locator(".cnx-compcard-fold");
+    await fold.click();
+    assert.equal(await fold.getAttribute("aria-expanded"), "false");
+    await shot(page, "folded");
+    await fold.click();
     await page.locator(".cnx-seltable-collapsed button", { hasText: "Show table" }).click();
     await page.waitForFunction(() => window.__cnxProbe.table().open && !window.__cnxProbe.table().loading);
+    await shot(page, "table");
     let t = await page.evaluate(() => window.__cnxProbe.table());
     assert.equal(t.nRows, selected.visibleN);
     assert.deepEqual(t.columns[0], "@cell");
@@ -693,6 +727,7 @@ describe("PRJ-C-12 the settings drawer", () => {
     await page.locator(".cnx-settings-button").click();
     const drawer = page.locator(".cnx-drawer[aria-label=Settings]");
     await drawer.waitFor();
+    await shot(page, "drawer");
     await settled(page);
     // on a wide window the picture keeps its place to the left of the drawer
     const edge = await drawer.boundingBox();
@@ -823,6 +858,7 @@ describe("PRJ-C-14 Split by, the labels of the groups, the border and square pic
     await global.check();
     await page.waitForFunction((input) => input.checked, await local.elementHandle());
     assert.equal(await local.isChecked(), true);
+    await shot(page, "split");
     await page.waitForFunction((k) => window.__cnxProbe.panels().length === k, sample.levels.length);
     await settled(page, 600);
     let s = await probe(page);

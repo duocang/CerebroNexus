@@ -41,7 +41,7 @@ import {
   zoomAt,
   zoomAt3,
 } from "@cnx/state";
-import type { Appearance, Camera, Filter, Selection, ViewState } from "@cnx/state";
+import type { Appearance, Camera, Camera2D, Filter, Selection, ViewState } from "@cnx/state";
 import { DEFAULT_TOKENS, OTHER_COLOR } from "@cnx/ui";
 import type { LegendItem, Tokens } from "@cnx/ui";
 import { CellCard } from "./card";
@@ -134,7 +134,10 @@ export class ProjectionSession {
   readonly reader: ColumnReader;
   private rank: Uint32Array;
   private drawnNow: Uint8Array | null = null;
-  private size: Size = { width: 600, height: 400 };
+  readonly viewport = signal<Size>({ width: 600, height: 400 });
+  private get size(): Size {
+    return this.viewport.peek();
+  }
   private latest = 0;
   private disposed = false;
 
@@ -253,7 +256,7 @@ export class ProjectionSession {
   }
 
   resize(size: Size): void {
-    this.size = size;
+    this.viewport.value = size;
     this.push();
   }
 
@@ -380,6 +383,10 @@ export class ProjectionSession {
   private space(): SpaceData | undefined {
     const id = this.state.value.panels[0]?.space.id;
     return id === undefined ? undefined : this.spaces.get(id);
+  }
+
+  recenter(camera: Camera2D): void {
+    if (this.camera()?.kind === "2d") this.move(camera);
   }
 
   private move(camera: Camera): void {
@@ -732,6 +739,7 @@ export class ProjectionSession {
       share: s.appearance.pct / 100,
       ...(space.trajectory?.overlay != null ? { overlay: space.trajectory.overlay } : {}),
       border: this.look.border.value,
+      dimUnselected: s.selection !== null,
     });
     this.renderer.invalidate(PANEL_ID);
     // what the legend and the status line say counts the cells that are drawn

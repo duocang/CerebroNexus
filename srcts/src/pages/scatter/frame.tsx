@@ -14,7 +14,7 @@ import { SettingsButton, ShareButton, ShareDialog } from "@cnx/ui";
 import { dataToPanel } from "@cnx/state";
 import { groupAnchors } from "../projection/labels";
 import { CompositionCard, PaneHead, PaneBar, SelectionStatus, Switch, Legend, readTokens, Section, Slider, THEME_EVENT } from "@cnx/ui";
-import type { Tokens } from "@cnx/ui";
+import type { LegendGroups, Tokens } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { CellCardView } from "../projection/cardview";
 import { Filters } from "../projection/filters";
@@ -211,6 +211,8 @@ export interface StageProps {
   toolNames?: readonly Tool[];
   /** Show the table of the selected cells under the canvas. */
   table?: boolean;
+  /** The row of the column a split page splits by, written after the legend (Projection's Split by). */
+  legendGroups?: LegendGroups | undefined;
 }
 
 /** The toolbar, the canvas with its pointer, and the cards on it. */
@@ -224,6 +226,7 @@ export function ScatterStage({
   overlay,
   toolNames = ["lasso", "box", "pan"],
   table = true,
+  legendGroups,
 }: StageProps): VNode {
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
@@ -353,6 +356,7 @@ export function ScatterStage({
             <div class="cnx-legend-row">
               <Legend
                 title={session.legendTitle.value ?? ""}
+                groups={legendGroups}
                 items={session.legend.value}
                 onToggle={(i) => session.toggleLevel(i)}
                 onIsolate={(i) => session.isolateLevel(i)}
