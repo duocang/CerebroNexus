@@ -571,7 +571,7 @@ bapp_action_pick_picture <- function(ws, message, origin) {
 }
 
 # What the dialog's answer does: the file is the picture it was asked for.
-bapp_picked_picture <- function(ws, paths, error = NULL) {
+bapp_picked_picture <- function(ws, paths, error = NULL, pick = list()) {
   target <- ws$picture_target
   ws$picture_target <- NULL
   if (!length(paths)) {

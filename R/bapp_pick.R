@@ -13,6 +13,10 @@ BAPP_PICK_PROMPTS <- c(
   dataset_files = "Choose data set files",
   dataset_folder = "Choose a SpatialData folder (.zarr)",
   output_folder = "Choose where to save the build",
+  attach_tables = "Choose table files",
+  attach_markers = "Choose marker gene tables",
+  attach_immune = "Choose an immune repertoire file",
+  attach_hla = "Choose an HLA typing file",
   project_save = "Choose a folder for the Project",
   project_open = "Choose the folder of the Project",
   relink_file = "Choose the data set file",
@@ -20,9 +24,48 @@ BAPP_PICK_PROMPTS <- c(
   image_file = "Choose a picture (PNG, JPEG or TIFF)"
 )
 
+# The dialogs that choose files, and what each offers: the name of the kind
+# of file and its extensions.
+BAPP_PICK_FILES <- list(
+  dataset_files = list(
+    label = "Data sets",
+    extensions = c("rds", "qs2", "h5ad", "h5mu", "zip")
+  ),
+  attach_tables = list(
+    label = "Tables",
+    extensions = BAPP_ATTACH_KINDS$tables$extensions
+  ),
+  attach_markers = list(
+    label = "Marker gene tables",
+    extensions = BAPP_ATTACH_KINDS$markers$extensions
+  ),
+  attach_immune = list(
+    label = "Immune repertoires",
+    extensions = BAPP_ATTACH_KINDS$immune$extensions
+  ),
+  attach_hla = list(
+    label = "HLA typing",
+    extensions = BAPP_ATTACH_KINDS$hla$extensions
+  ),
+  relink_file = list(
+    label = "Data sets",
+    extensions = c("rds", "qs2", "h5ad", "h5mu", "zip")
+  ),
+  image_file = list(
+    label = "Pictures",
+    extensions = c("png", "jpg", "jpeg", "tif", "tiff")
+  )
+)
+
 # The dialogs that choose files; the others choose a folder.
 bapp_pick_files <- function(kind) {
-  kind %in% c("dataset_files", "relink_file", "image_file")
+  kind %in%
+    c(
+      "dataset_files",
+      "relink_file",
+      "image_file",
+      paste0("attach_", names(BAPP_ATTACH_KINDS))
+    )
 }
 
 # The dialogs that take one file; the others of the files take several.
@@ -31,18 +74,9 @@ bapp_pick_single <- function(kind) {
 }
 
 # What a file dialog shows: the name of the group of files and their
-# extensions. A picture is one of the files of `BAPP_PICTURE_FORMATS`.
+# extensions.
 bapp_pick_filter <- function(kind) {
-  if (identical(kind, "image_file")) {
-    return(list(
-      label = "Pictures",
-      extensions = c("png", "jpg", "jpeg", "tif", "tiff")
-    ))
-  }
-  list(
-    label = "Data sets",
-    extensions = c("rds", "qs2", "h5ad", "h5mu", "zip")
-  )
+  BAPP_PICK_FILES[[kind]] %||% BAPP_PICK_FILES$dataset_files
 }
 
 bapp_is_wsl <- function() {
@@ -129,8 +163,8 @@ public static class CnxFolderPicker {
 bapp_pick_powershell <- function(kind) {
   prompt <- bapp_ps_quote(BAPP_PICK_PROMPTS[[kind]])
   cancel <- bapp_ps_quote(BAPP_PICK_CANCELLED)
-  filter <- bapp_pick_filter(kind)
-  extensions <- paste0("*.", filter$extensions, collapse = ";")
+  files <- BAPP_PICK_FILES[[kind]] %||% BAPP_PICK_FILES$dataset_files
+  extensions <- paste0("*.", files$extensions, collapse = ";")
   dialog <- if (bapp_pick_files(kind)) {
     c(
       "$d = New-Object System.Windows.Forms.OpenFileDialog",
@@ -139,7 +173,7 @@ bapp_pick_powershell <- function(kind) {
         "$d.Filter = ",
         bapp_ps_quote(sprintf(
           "%s (%s)|%s|All files (*.*)|*.*",
-          filter$label,
+          files$label,
           extensions,
           extensions
         ))
@@ -309,11 +343,10 @@ bapp_pick_spec <- function(
         if (files) "--getopenfilename" else "--getexistingdirectory",
         path.expand("~"),
         if (files) {
-          filter <- bapp_pick_filter(kind)
           sprintf(
             "%s (%s)",
-            filter$label,
-            paste0("*.", filter$extensions, collapse = " ")
+            bapp_pick_filter(kind)$label,
+            paste0("*.", bapp_pick_filter(kind)$extensions, collapse = " ")
           )
         },
         "--title",

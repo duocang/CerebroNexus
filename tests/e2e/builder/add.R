@@ -10,6 +10,10 @@
 #     file CNX_E2E_PICKLOG each time it is asked (so a test can count them).
 # The app a build makes is started by a stand-in that only answers "ok".
 options(cerebro.builder.read_roots = c(root, dirname(scratch)))
+# two workers whatever the machine's cores say (the default is one fewer than
+# the physical cores, at most two), so a test that counts tasks running at once
+# means the same everywhere
+options(cerebro.workers = 2L)
 options(
   cerebro.builder.picker = function(kind) {
     if (identical(kind, "output_folder")) {

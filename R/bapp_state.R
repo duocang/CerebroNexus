@@ -233,6 +233,9 @@ bapp_state_message <- function(
   preview_errors = list(),
   heads = list(),
   pictures = list(),
+  contents = list(),
+  attached = list(),
+  files = list(),
   metas = list()
 ) {
   datasets <- unname(lapply(recipe$datasets, function(d) {
@@ -250,6 +253,9 @@ bapp_state_message <- function(
       pictures = unname(pictures[[d$id]] %||% list()),
       preview = previews[[d$id]],
       preview_error = preview_errors[[d$id]],
+      content = contents[[d$id]],
+      attached = attached[[d$id]],
+      files = unname(files[[d$id]] %||% list()),
       meta = metas[[d$id]]
     )
   }))
