@@ -47,8 +47,8 @@ export function HlaGuide(): VNode {
 }
 
 /** What the Info button of the page gives to `PageHeader`: the title and the guide. */
-export function guideInfo(): { title: string; body: VNode } {
-  return { title: GUIDE_TITLE, body: <HlaGuide /> };
+export function guideInfo(): { title: string; body: VNode; closeAfterBody: boolean } {
+  return { title: GUIDE_TITLE, body: <HlaGuide />, closeAfterBody: true };
 }
 
 function InfoHtml({ html }: { html: string }): VNode {

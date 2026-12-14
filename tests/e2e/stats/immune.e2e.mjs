@@ -41,6 +41,29 @@ const figure = (page, check = () => true) =>
 const names = (f) => f.traces.map((t) => t.name);
 
 describe("the immune repertoire page", () => {
+  test("IMR-029: each available tab explains its illustration without changing the selection", async () => {
+    const page = await openStats(browser, app, P);
+    const tabs = page.locator(".cnx-immune [role=tab][data-tab]");
+    assert.equal(await tabs.count(), 9);
+    for (const t of await tabs.all()) {
+      await t.click();
+      const label = (await t.textContent()).trim();
+      const button = page.getByRole("button", { name: "Example", exact: true });
+      await button.click();
+      const dialog = page.getByRole("dialog", { name: label + " example" });
+      await dialog.waitFor();
+      assert.match(await dialog.innerText(), /Illustration only/);
+      assert.ok(await dialog.locator("svg :is(circle,rect,path)").count());
+      assert.ok((await dialog.getByRole("img").getAttribute("aria-label")).length > 20);
+      await page.screenshot({path: SHOTS + "/guide-" + label.replaceAll(" ", "-") + ".png"});
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({state: "detached"});
+      assert.equal(await t.getAttribute("aria-selected"), "true");
+    }
+    assert.deepEqual(page.problems, []);
+    await page.close();
+  });
+
   test("IMR-005, IMR-014: the controls follow the data set, and Abundance draws a line per sample", async () => {
     const page = await openStats(browser, app, P);
     const s = await figure(page, (f, x) => x.controls.chain?.choices?.length === 5);

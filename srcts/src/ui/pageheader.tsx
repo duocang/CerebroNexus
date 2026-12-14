@@ -10,7 +10,7 @@ export interface PageHeaderProps {
   title: string;
   subtitle?: string;
   /** The "Info" button of the page and the dialog it opens. */
-  info?: { title: string; body: ComponentChildren };
+  info?: { title: string; body: ComponentChildren; closeAfterBody?: boolean };
   /** Buttons on the right, before "Info". */
   actions?: ComponentChildren;
 }
@@ -30,6 +30,7 @@ export function PageHeader({ title, subtitle, info, actions }: PageHeaderProps):
           </button>
           <Dialog open={open} title={info.title} onClose={() => setOpen(false)}>
             {typeof info.body === "string" ? paragraphs(info.body) : info.body}
+            {info.closeAfterBody && <button type="button" class="cnx-guide-close" onClick={() => setOpen(false)}>Close</button>}
           </Dialog>
         </>
       )}

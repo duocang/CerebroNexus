@@ -15,8 +15,8 @@ import { availableMetrics, metricPanel } from "./metrics";
 import type { MetricColumn } from "./metrics";
 
 export const METRICS_INFO = "Compare transcripts (nUMI/nCounts), expressed genes (nGene/nFeature), and mitochondrial or ribosomal transcript percentages by group.";
-/** The old Viewer titles this box's info with the name of its first tab (expression_metrics.R:138-145); kept as it was. */
-export const METRICS_INFO_TITLE = "Number of transcripts";
+/** The explanation covers every tab of the box. */
+export const METRICS_INFO_TITLE = "Expression metrics";
 export const NO_METRICS = "Expression metric columns are not available for this data set.";
 
 /** What the probe says of the box. */
