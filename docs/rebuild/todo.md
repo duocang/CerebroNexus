@@ -1174,6 +1174,7 @@
   - 依赖：W-08、VIV-12（已完成）；**现在可以开工**，输入输出先用本文件自己的小类型，13a 合入后改用 `TileKey`
   - 产物：`srcts/src/derive/tiles.ts`（新）：`chooseTileLevel`、`visibleTiles({matrix, levels, camera, bounds, rect, yDown, dpr, maxTiles})` → `{level, tiles（由视口中心向外排）, coarse（最粗层的全部瓦片，先画）}`；含旋转、翻转、剪切时做精确相交（瓦片四角映到面板，凸多边形相交），不用外接矩形；`ancestorsOf`、`tileKey`；`srcts/src/derive/index.ts` 加导出；`srcts/test/derive-tiles.test.ts`
   - 验收：随机 500 组（仿射含旋转、翻转、剪切，相机缩放与旋转，面板大小，DPR 1 与 2，各层尺寸与瓦片大小，含条带层）的结果与逐瓦片暴力判断完全相同；不旋转时瓦片数等于直接按矩形算的数；缩小只会选更粗的层（单调）；超过 256 个时降一层且不超过 256；视口完全在图外时为空；条带层 `x` 恒为 0；输入对象冻结后不被改动；每次调用的用时记录（256 块时，推测不到 0.5 毫秒，实测后定）
+  - 备注（实现，分支 `rebuild/viv-13b-viewport`）：`derive/tiles.ts` 导出 `chooseTileLevel`、`visibleTiles`、`ancestorsOf`、`tileKey`、`tileBox`、`tileGrid`、`TilesError` 与类型 `TileLevel`、`TileRef`（`{level, x, y}`，13a 合入后换成 `TileKey`，z、t、channel 由调用方补）。规格缺口先按建议做、均待确认：设备像素（缺口 4，`dpr` 乘进选层）；选层 = 层像素最长伸展（2×2 的较大奇异值）不大于 1 个设备像素的最粗层，都不满足取第 0 层（缺口 3）；超过 `maxTiles` 逐层降到最粗层，最粗层仍超过时按离面板中心的距离截断并返回 `truncated: true`。`coarse` 是最粗层全部瓦片（中心向外排），当 `level` 已是最粗层或视口里没有瓦片时为空数组，调用方不用去重。条带层在 `TileLevel` 里写成 `tileW` = 层宽、`tileH` = `strips` × `strip_h`，所以 `x` 恒为 0，没有专门的开关。瓦片区域取到层的宽高为止（边缘瓦片被裁），只碰到面板边的瓦片不算看得见（面积为 0）
 
 - [ ] **VIV-13c WebGL2 瓦片纹理缓存**（M）
   - 依据：VIV-003（七种样本类型和 8 位彩色）、VIV-113（预算、同时画的图数）、VIV-201（按 z、t 分开保存）、VIV-904（同一图在几个面板里共用）、VIV-908（切数据集释放）；P-C14
