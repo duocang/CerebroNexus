@@ -184,6 +184,8 @@
   --cnx-output-width: 260px;
   --cnx-target-min: 36px;
   --cnx-modal-width: 900px;
+  --cnx-guide-rail: 150px;
+  --cnx-guide-min-height: 360px;
   --cnx-switch-width: 30px;
   --cnx-switch-height: 18px;
   --cnx-switch-knob: 14px;
@@ -1013,3 +1015,24 @@ div.dt-button-collection .dt-button:hover { background: var(--cnx-color-accent-s
 .cnx-result-downloads[hidden] { display: none; }
 .cnx-rpage .dataTables_length label { display: inline-flex; align-items: center; gap: var(--cnx-space-2); }
 .cnx-rpage .dataTables_length select { width: auto; }
+
+/* The guide of the HLA and TCR motifs page (HLA-040): the old Viewer's .hla-guide of help_guide.R. A rail of topics 150 px wide on the left (the selected one in the link colour, bold), the topic on the right, the boundary of the page in an amber band on top. The topic is the old markup, its colours in style attributes are the old ones; the dark theme only takes them back to the text colour, and keeps the light plate of the schematics dark-on-light. */
+.cnx-hla-guide { min-height: var(--cnx-guide-min-height); }
+.cnx-hla-guide .alert-warning { border: var(--cnx-line-width) solid var(--cnx-color-accent-line); border-radius: var(--cnx-radius-xs); background: var(--cnx-color-accent-soft); color: var(--cnx-color-accent-strong); }
+.cnx-hla-guide-banner { margin-bottom: var(--cnx-space-5); padding: var(--cnx-space-6); font-size: var(--cnx-font-size-table); }
+.cnx-hla-guide-pick { margin: 0 0 var(--cnx-space-5); color: var(--cnx-color-muted); font-size: var(--cnx-font-size-table); }
+.cnx-hla-guide-body { display: flex; align-items: flex-start; gap: var(--cnx-space-6); }
+.cnx-hla-guide-tabs { display: flex; flex: none; flex-direction: column; width: var(--cnx-guide-rail); border-right: var(--cnx-line-width) solid var(--cnx-color-border-soft); }
+.cnx-hla-guide-tabs button { min-height: 0; margin: var(--cnx-space-0) var(--cnx-space-2) var(--cnx-space-0) 0; padding: var(--cnx-space-2) var(--cnx-space-4); border: 0; border-radius: var(--cnx-radius-xs); background: transparent; color: var(--cnx-color-text); font-size: var(--cnx-font-size-table); text-align: left; }
+.cnx-hla-guide-tabs button:hover { background: var(--cnx-color-hover); }
+.cnx-hla-guide-tabs button[aria-selected="true"] { background: var(--cnx-color-hover); color: var(--cnx-color-link); font-weight: var(--cnx-font-weight-strong); }
+.cnx-hla-guide-pane { flex: 1; min-width: 0; overflow: auto; }
+.cnx-hla-guide-pane hr { margin: var(--cnx-space-5) 0; border: 0; border-top: var(--cnx-line-width) solid var(--cnx-color-border-soft); }
+.cnx-hla-guide-pane .hg-elements { margin: 0; padding-left: var(--cnx-space-7); font-size: var(--cnx-font-size-table); }
+.cnx-hla-guide-pane .hg-elements li { margin-bottom: var(--cnx-space-2); }
+:root[data-theme="dark"] .cnx-hla-guide-pane [style*="color:"] { color: inherit !important; }
+:root[data-theme="dark"] .cnx-hla-guide-pane > div:first-child { color: var(--cnx-color-on-accent); }
+:root[data-theme="dark"] .cnx-hla-guide-pane code[style] { border-color: var(--cnx-color-border) !important; background: var(--cnx-color-hover) !important; }
+.cnx-hla-info h4 { margin: var(--cnx-space-4) 0; font-size: var(--cnx-font-size-title); }
+.cnx-hla-info ul { margin: 0 0 var(--cnx-space-5); padding-left: var(--cnx-space-7); }
+.cnx-hla-info .text-muted { color: var(--cnx-color-muted); }
