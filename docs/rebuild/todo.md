@@ -800,7 +800,7 @@
   - 验收：并排截图：工具栏里的 chips 多选（空、两项、很多项）、基因字段（空、有 chips、弹出列表、悬停预览卡）、RGB 字段、带分组的下拉、点大小含 Auto；vitest（chips 选择与移除、分组选项、基因检索在上万基因下只渲染可见项、RGB 字段）；五个调用页的现有 e2e 不退化（`e2e:expression`、`e2e:spatial`、`e2e:linked`、`e2e:specialist`）；规则检查
   - 涉及文件：`srcts/src/ui/{select,multiselect,slider}.tsx`、Spatial 的点大小接线（spatial.tsx、spatialcontrols.tsx）、Trekker 的选项分组（colouring.ts）、相应测试，新增 `ui/geneselector.tsx`、`ui/rgbfields.tsx`、`ui/pointsize.tsx`、`srcts/src/pages/expression/geneselector.tsx`（只剩 re-export）、`srcts/src/pages/style.css`（"表单控件"分节）、`srcts/test/{ui,select-groups,expression}*`
 
-- [ ] **VP-05d 散点页公共框架**（M）
+- [x] **VP-05d 散点页公共框架**（M） `6dcb59322`，四页对照见 vp-shots.md；WSL 全套 1776 过、1 跳过，specialist 69 过，另补实数据 HLA 8 过，stats 的 immune、hla 15 过。scatter/session.ts 799 行。
   - 依据：A 节 C-04、C-05、C-09 至 C-11、C-15 至 C-18、C-20 至 C-22；TJ-03；IR-08、IR-11；HL-05、HL-06、HL-16；TK-07、TK-08、TK-16
   - 依赖：VP-05a、VP-05b（图例分组行、颜色条、面板标题栏）；点大小 Auto 与分组 Select 两项依赖 VP-05c
   - 已合入：Trajectory、Immune、HLA、Trekker 四页的页头与 Info（`9f1aff1cf`）；`ScatterStage` 的工具钮已有 `aria-label`；本地的 `Box`、`Gear`、`Switch` 与 `@cnx/ui` 同名部件并存（`issues-specialist-parity.md` §3 第 20 项，"按 vp05-frame 的答复保留"）
