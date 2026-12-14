@@ -10,26 +10,27 @@ buildCerebro(
   workers = 1L,
   progress = interactive(),
   accounts = NULL,
-  ran = character()
+  ran = character(),
+  validation = c("manifest", "full")
 )
 }
 \arguments{
 \item{recipe}{A recipe: a list, or the path of a recipe JSON file.}
 
 \item{cache}{A directory that keeps the results of the steps between builds,
-or `NULL` for a temporary one that is deleted at the end (then the recipe
+or \code{NULL} for a temporary one that is deleted at the end (then the recipe
 must name an output directory, or nothing is kept).}
 
 \item{workers}{The number of worker processes. Steps run one after the other
 in this process for now; the value is accepted and not used yet.
-(`output$kind` of the recipe decides what is published: `"app"` (the
-default) is a directory `<dir>/<name>/` with `app.R`, `config.json` and
-the data sets; `"datasets"` is `<dir>/<name>.cnx/`.)}
+(\code{output$kind} of the recipe decides what is published: \code{"app"} (the
+default) is a directory \verb{<dir>/<name>/} with \code{app.R}, \code{config.json} and
+the data sets; \code{"datasets"} is \verb{<dir>/<name>.cnx/}.)}
 
 \item{progress}{Print a line for every step.}
 
 \item{accounts}{The login accounts, when the recipe asks for a login
-(`output$login`): a list of `list(username=, password=)`, or a data frame
+(\code{output$login}): a list of \code{list(username=, password=)}, or a data frame
 with those columns. They are used for this call only and are written
 nowhere but into the login database of the app; with no login in the
 recipe they are not used.}
@@ -40,19 +41,25 @@ this function when they are done). This call finds them in the cache; the
 report says they were run, not that the cache had them from an earlier
 build. With the default, a step found in the cache is reported as taken
 from it.}
+
+\item{validation}{How far the data sets are checked before they are
+published: \code{"manifest"} (the default; the manifest is whole and every file
+it lists is there with its size) or \code{"full"} (also every file's MD5 sum and
+what the numbers must obey, see \code{validateCerebro()}). A public
+demonstration builds with \code{"full"}.}
 }
 \value{
-A `cerebro_build`: a list with `datasets` (for each data set `id`,
-  `name`, `fingerprint`, `path`, `n_cells`, `expression`, `files`, `bytes`,
-  and `steps`, a data frame of the steps with their key, whether the cache
-  had them and how long they took), `issues` (the problems of the recipe
-  that do not block the build), `app` (the app's directory, `NULL` when only
-  data sets were asked for), `report` (what the build made, as a list that
-  `eng_report_json()` turns into JSON: no absolute paths, no machine names,
-  no passwords) and `cache`.
+A \code{cerebro_build}: a list with \code{datasets} (for each data set \code{id},
+\code{name}, \code{fingerprint}, \code{path}, \code{n_cells}, \code{expression}, \code{files}, \code{bytes},
+and \code{steps}, a data frame of the steps with their key, whether the cache
+had them and how long they took), \code{issues} (the problems of the recipe
+that do not block the build), \code{app} (the app's directory, \code{NULL} when only
+data sets were asked for), \code{report} (what the build made, as a list that
+\code{eng_report_json()} turns into JSON: no absolute paths, no machine names,
+no passwords) and \code{cache}.
 }
 \description{
 Runs the steps of the build engine for a recipe: reads each source once,
 writes the expression matrix, the analyses the recipe asks for, and the
-CNX data set. Steps whose inputs did not change are taken from `cache`.
+CNX data set. Steps whose inputs did not change are taken from \code{cache}.
 }

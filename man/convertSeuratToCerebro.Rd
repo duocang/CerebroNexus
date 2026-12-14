@@ -2,200 +2,73 @@
 % Please edit documentation in R/convertSeuratToCerebro.R
 \name{convertSeuratToCerebro}
 \alias{convertSeuratToCerebro}
-\title{Convert Seurat Object to Cerebro Format}
+\title{Convert a Seurat object to a CNX data set}
 \usage{
 convertSeuratToCerebro(
   seurat_file,
-  result_dir,
-  assay = "RNA",
+  file,
+  assay = NULL,
   slot = "data",
-  experiment_name = "Dura Mater - All Cells",
-  organism = "Human",
-  groups = c("seurat_clusters", "orig.ident", "cell_type_final"),
-  groups_naming = NULL,
-  max_group_levels = 100,
-  nUMI = "nCount_RNA",
-  nGene = "nFeature_RNA",
-  add_all_meta_data = TRUE,
-  use_delayed_array = FALSE,
-  expression_matrix_mode = c("auto", "embedded", "h5"),
-  codec = c("qs2", "rds"),
-  spatial_images = NULL,
-  verbose = TRUE,
+  experiment_name = NULL,
+  organism = NULL,
+  groups = NULL,
+  main_group = NULL,
   cell_cycle = NULL,
-  marker_file = NULL,
-  marker_method = "Diff. Expression",
-  add_most_expressed_genes = TRUE,
-  most_expressed_genes = NULL,
-  bcr_file = NULL,
-  tcr_file = NULL,
-  h5_compression_level = 1L,
-  immune_sidecar = c("auto", "always", "never"),
-  immune_sidecar_threshold = 100000L
+  nUMI = NULL,
+  nGene = NULL,
+  add_all_meta_data = TRUE,
+  projections = NULL,
+  spatial_images = NULL,
+  spatial_coordinate_transforms = NULL,
+  verbose = TRUE
 )
 }
 \arguments{
-\item{seurat_file}{A Seurat object in memory, or a character string specifying
-its \code{.rds} file path.}
+\item{seurat_file}{A Seurat object, or the path of an \code{.rds} or \code{.qs2} file
+that holds one.}
 
-\item{result_dir}{Character string specifying the directory where the Cerebro
-output file (.crb) will be saved.}
+\item{file}{The path of the data set: a directory whose name ends in
+\code{.cnx}.}
 
-\item{assay}{Character string specifying which assay to use from the Seurat
-object; default: \code{"RNA"}.}
+\item{assay, slot}{The assay and its layer to read the expression from
+(the default assay of the object and \code{"data"} by default).}
 
-\item{slot}{Character string specifying which slot to extract expression data
-from (e.g., "data", "counts", "scale.data"); default: \code{"data"}.}
+\item{experiment_name}{The name the data set has in the Viewer; the base
+name of the file, or \code{"Dataset"}, by default.}
 
-\item{experiment_name}{Character string for the experiment name to be stored
-in the Cerebro object; default: \code{"Dura Mater - All Cells"}.}
+\item{organism}{\code{"hg"} (or \code{"Human"}), \code{"mm"} (or \code{"Mouse"}) or \code{"other"};
+by default the engine guesses it from the gene names.}
 
-\item{organism}{Character string specifying the organism (e.g., "Human",
-"Mouse"); default: \code{"Human"}.}
+\item{groups}{The metadata columns that group cells; by default the engine
+picks them.}
 
-\item{groups}{Character vector of column names in the Seurat metadata to use
-as grouping variables; default: \code{c("seurat_clusters", "orig.ident",
-"cell_type_final")}.}
+\item{main_group}{One of \code{groups}; the first one by default.}
 
-\item{groups_naming}{Named list for renaming grouping variables. Names are
-the old column names, values are the new names; default: \code{NULL}.}
+\item{cell_cycle}{The metadata column(s) with the cell-cycle phase.}
 
-\item{max_group_levels}{Numeric value specifying the maximum number of unique
-levels allowed in a grouping variable. Groups with more unique values than
-this threshold will be excluded; default: \code{100}.}
+\item{nUMI, nGene}{The metadata columns with the number of counts and of
+detected genes per cell; by default the usual names are looked for.}
 
-\item{nUMI}{Character string specifying the column name in metadata containing
-the number of UMIs per cell; default: \code{"nCount_RNA"}.}
+\item{add_all_meta_data}{\code{FALSE} keeps only \code{groups}, \code{main_group},
+\code{cell_cycle}, \code{nUMI} and \code{nGene}.}
 
-\item{nGene}{Character string specifying the column name in metadata containing
-the number of expressed genes per cell; default: \code{"nFeature_RNA"}.}
+\item{projections}{The reductions to export, by name (an empty vector for
+none); \code{NULL} takes the defaults of the engine.}
 
-\item{add_all_meta_data}{Logical indicating whether to include all metadata
-columns in the export; default: \code{TRUE}.}
+\item{spatial_images, spatial_coordinate_transforms}{See
+\code{\link[=exportFromSeurat]{exportFromSeurat()}}.}
 
-\item{use_delayed_array}{Logical indicating whether to convert expression
-data to DelayedArray format for memory efficiency; default: \code{FALSE}.
-Ignored when \code{expression_matrix_mode} is set to an external backend.}
-
-\item{expression_matrix_mode}{How to persist the expression matrix in the
-generated \code{.crb}. One of \code{"auto"} (default: \code{"h5"} for
-more than 200,000 cells, \code{"embedded"} otherwise), \code{"embedded"}
-or \code{"h5"}.
-See \code{\link{exportFromSeurat}} for details; briefly, \code{"embedded"}
-stores the matrix inside the \code{.crb}, and \code{"h5"} writes a
-TENx-format HDF5 file next to the \code{.crb} that the Viewer loads lazily,
-minimising RAM and startup time (recommended for large datasets). The
-Viewer finds the file relative to the \code{.crb}'s parent directory, so
-packaging the \code{.crb} with its sibling \code{<stem>.h5} together is
-enough for portable deployment.}
-
-\item{codec}{Serialization codec for the CRB payload. Defaults to
-\code{"qs2"}; use \code{"rds"} when direct compatibility with
-\code{readRDS()} is required.}
-
-\item{spatial_images}{Optional manifest in
-\code{spatial entry -> image label -> path} form. Spatial-entry names must
-match \code{SeuratObject::Images(seurat_file)}. Each entry may contain one
-or more arbitrarily named PNG, JPEG/JPG, or SVG files. A named character
-vector is path shorthand; a leaf may instead be
-\code{list(path = ..., bounds = c(xmin = ..., xmax = ..., ymin = ...,
-ymax = ...))}. Missing bounds are derived from the exported coordinates.
-Supplied images are embedded in the generated CRB; existing embedded images
-declared by the Seurat object are retained.}
-
-\item{verbose}{Logical indicating whether to print progress messages; default:
-\code{TRUE}.}
-
-\item{cell_cycle}{Character vector of column names in metadata containing
-cell cycle phase assignments; default: \code{NULL}.}
-
-\item{marker_file}{Character string specifying the path to a marker gene
-table file. Supported formats: .csv, .tsv, .txt, .tab; default:
-\code{NULL}.}
-
-\item{marker_method}{Character string specifying the name of the method used
-to identify marker genes (will be used as a label in Cerebro); default:
-\code{"Diff. Expression"}.}
-
-\item{add_most_expressed_genes}{Logical indicating whether to calculate the
-most expressed genes for each group; default: \code{TRUE}. The top 500
-genes of each group level are kept
-(\code{options(cerebro.most_expressed_top_n = Inf)} keeps all); the mean
-expression keeps every gene.}
-
-\item{most_expressed_genes}{Optional pre-calculated most expressed genes data.
-Can be either a data.frame (will be converted to list(unknown = ...)) or a
-list of data.frames. If list elements are unnamed, they will be assigned
-names like "unknown1", "unknown2", etc.; default: \code{NULL}.}
-
-\item{bcr_file}{Character string specifying the path to a BCR data file
-(.rds format). The data will be merged into the unified
-\code{immune_repertoire} slot of the Seurat object before export;
-default: \code{NULL}.}
-
-\item{tcr_file}{Character string specifying the path to a TCR data file
-(.rds format). The data will be merged into the unified
-\code{immune_repertoire} slot of the Seurat object before export;
-default: \code{NULL}.}
-
-\item{h5_compression_level, immune_sidecar, immune_sidecar_threshold}{Passed to
-\code{\link{exportFromSeurat}}: the gzip level of the H5 file (default 1;
-0 is uncompressed), and whether and from which size the immune repertoire is
-stored in a sibling file.}
+\item{verbose}{Print the engine's remarks about the data set.}
 }
 \value{
-This function does not return a value. It saves a Cerebro object (.crb file)
-to the specified \code{result_dir}.
+The path of the data set, invisibly.
 }
 \description{
-This function accepts a Seurat object or reads one from an RDS file,
-optionally renames grouping variables, loads marker gene tables, and exports
-the data to Cerebro format for visualization.
-}
-\details{
-The function performs the following steps:
-\enumerate{
-  \item Reads the Seurat object from \code{seurat_file}
-  \item Renames grouping columns if \code{groups_naming} is provided
-  \item Loads marker gene tables from \code{marker_file} if provided:
-    \itemize{
-      \item For Excel files with multiple sheets, each sheet becomes a
-        separate group
-      \item For single-sheet files, data is split by the first column
-    }
-  \item Exports the processed data using \code{\link{exportFromSeurat}}
-  \item Saves the result as \code{cerebro_<basename>.crb} in \code{result_dir}
-  \item Cleans up memory by removing the Seurat object and calling garbage
-    collection
-}
-
-Seurat uses the same named image collection for several platform-specific
-structures: a name can identify a Visium slice, Xenium or MERFISH field of
-view (FOV), or another Seurat v5 spatial image. It is a structural
-spatial-entry key, not necessarily a donor or sample name. An entry can carry
-multiple user-named backgrounds, or coordinates only. Seurat v4
-\code{VisiumV1} images are rejected with guidance to rebuild them as
-\code{VisiumV2} images.
-}
-\examples{
-\dontshow{if (nzchar(system.file(package = "SeuratObject"))) withAutoprint(\{ # examplesIf}
-\donttest{
-input_dir <- system.file("extdata/examples", package = "CerebroNexus")
-result_dir <- file.path(tempdir(), "output")
-convertSeuratToCerebro(
-  seurat_file = file.path(input_dir, "pbmc_seurat.rds"),
-  result_dir = result_dir,
-  assay = "RNA",
-  slot = "data",
-  experiment_name = "PBMC example",
-  organism = "Human",
-  groups = c("sample", "seurat_clusters"),
-  groups_naming = list("seurat_clusters" = "cluster")
-)
-# Creates cerebro_pbmc_seurat.crb in result_dir.
-}
-\dontshow{\}) # examplesIf}
+Like \code{\link[=exportFromSeurat]{exportFromSeurat()}}, but with the choices left to the engine unless
+given: the name, the organism, the grouping columns and the count columns
+are found from the object when not named. The object may be a file saved
+with \code{\link[=saveRDS]{saveRDS()}}; it is then read by the engine, once, from the file.
 }
 \seealso{
-\code{\link{exportFromSeurat}}
+\code{\link[=exportFromSeurat]{exportFromSeurat()}}, \code{\link[=convertSCEToCerebro]{convertSCEToCerebro()}}
 }

@@ -30,6 +30,7 @@
 #'
 #' @return The path of the data set, invisibly.
 #'
+#' @md
 #' @export
 exportFromSCE <- function(
   object,
