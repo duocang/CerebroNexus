@@ -339,7 +339,7 @@
   - 产物：`tests/testthat/helper-cnx.R`（按参数造一个小数据集）；`tests/protocol-samples/tiny.cnx/`（几百个细胞，含每一类内容，提交进仓库）
   - 验收：固定样本 `full` 级校验通过；重新生成时逐字节相同
 
-- [ ] **F-24 块大小与压缩的实测**（M）
+- [x] **F-24 块大小与压缩的实测**（M） `5248aeae7`，48/48，维持 2 MiB gzip 6，见 measure-expr-chunks.md
   - 规格：决定 2
   - 依赖：F-07、F-09、S-11
   - 产物：`docs/rebuild/measure-expr-chunks.md`：四档数据集上，块目标为 0.5、1、2、4 MiB，压缩为无、gzip 1 级、gzip 6 级时的磁盘占用、文件数、写出时间、R 端取单基因和 200 基因均值的时间
@@ -1520,7 +1520,7 @@
   - 产物：`cnx_natural_order` 不再用 `gregexpr` 加 `regmatches<-` 逐串回填（例如先按数字串的位数对齐，用一次整列的 `gsub`）；排序结果与现在**完全相同**（规格里的前导零、小数位规则）；等价性测试：随机串加边角（前导零、小数、`NA`、空串、很长的数字串、没有数字的串、同一个串重复）与现在的实现逐项相同，现在的实现作为测试里的参照拷贝；`measure-engine.md` 记前后用时
   - 验收：等价性测试通过；100 万个不同的文本取值上排序本身至少快一倍（微基准，单次也要写明机器状态）；eae 的 `ingest` 步骤前后对比（同法，至少 3 次，空闲机器）；eae 整条路径与旧导出（159.0 秒）比不慢于 +10%，不满足的写明还差在哪一步
 
-- [ ] **E-29 只改元数据后的重建：随清单大小增长的开销**（M）
+- [x] **E-29 只改元数据后的重建：随清单大小增长的开销**（M） `dda80834c`，空闲 WSL 本地盘 eae 1.853 / 1.682 / 1.654 秒，见 measure-build.md §4
   - 规格：第 10.5 节"构建"表（只改元数据后的重建）和 Builder 流程表（只改名字、颜色、默认投影后构建：不慢于现状，且与细胞数基本无关）
   - 依赖：E-26
   - 参考：`tools/perf/build/rebuild.R`（同一份配方只改数据集名，同一份缓存，第二次构建）；`measure-build.md` 第 4 节；`R/eng_steps_assemble.R`（`eng_run_assemble`）、`R/cnx_asm*.R`、`R/eng_publish.R`、`R/eng_build.R`（`eng_build_report`、`eng_report_size`）
@@ -1857,8 +1857,8 @@
   - 产物：`createShinyApp()` 成为引擎 `package` 步骤的入口（输入是已有的 `.cnx` 加输出选项）；删除已退役选项的处理代码
   - 验收：生成的 App 在干净的 R 会话里能启动；多个数据集、初始数据集、欢迎语生效；与 Builder 生成的 App 结构相同
 
-- [ ] **A-02 托管环境部署核对**（M）
-  - 备注（A01，未勾选）：只做了本机能验证的部分，见 `verify-hosting.md`；shinyapps.io、Posit Connect、Shiny Server 的真实部署一次都没做，清单在该文件末尾；顺带修了平台设 `shiny.port` 时 App 自己的端口盖过平台的问题
+- [x] **A-02 托管环境部署核对**（M） `9833a5bb1`，本地开源 Shiny Server 只读部署和重启已验证，两个云平台未测
+  - A-02 本机可用的开源 Shiny Server 已部署。只读目录、路由前缀、缓存、重启复核见 `verify-hosting.md`。shinyapps.io 与 Posit Connect 无指定部署目标，未测。
   - 依赖：A-01、S-12
   - 验收：在 S-12 里可用的每个环境上实际部署一次并打开
 

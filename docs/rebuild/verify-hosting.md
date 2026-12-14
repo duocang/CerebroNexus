@@ -2,7 +2,21 @@
 
 问题：`createShinyApp()` 生成的文件夹放到托管平台上能不能跑？平台的约束有：文件夹只读、端口由平台给、`Shiny.` 开头的路径与 Shiny 自己的路径、路径前缀路由。
 
-**结论（实测范围内）**：本机能验证的部分全部通过，并查出三个问题，都已修（见"发现的问题"）。shinyapps.io、Posit Connect、Shiny Server **一次都没有真正部署过**，"未测"清单在最后。
+**结论（实测范围内）**：本机能验证的部分全部通过，并查出三个问题，都已修（见"发现的问题"）。开源 Shiny Server 已在 WSL 上实际部署。shinyapps.io 与 Posit Connect 未测。
+
+## A-02 开源 Shiny Server 实际部署
+
+WSL Ubuntu 24.04，Shiny Server 1.5.21.1012，普通用户，监听 127.0.0.1。独立 R 库安装本次源码，createShinyApp 导出 tiny.cnx，应用目录设为只读。服务配置只作用于临时实例。未改系统目录、未向外部服务上传。S-12 列出的托管环境中，本次可在本机部署的是 Shiny Server。两项云服务没有指定的发布目标，不据此判断可用性。
+
+- Chrome 从 /demo 和 /demo/ 均进入 /demo/，HTTP 200。两轮都读取数据清单和数组，三个数据路径返回成功，清单保留 gzip 和 public, max-age=31536000, immutable。页面确认 Shiny 已连接，Projection 和 Groups 均打开。
+- app_idle_timeout 配为 5 秒。第一次等待 9 秒仅看到一份日志，不能证明进程已退出。改为 45 秒后，两次打开对应两个不同的 R 监听端口，证明可以重新启动。没有把 45 秒当作精确退出时间。
+- 初次启动 HTTP 500，原因是默认书签目录不可写，随后发现服务进程没有继承临时包库。改用单独的 bookmark_state_dir 和只供测试的应用 .Renviron，记录临时库路径。无需管理员权限。还修正了脚本的换行符。见 resume1214/realhost.log 至 realhost6.log。
+
+复测时在已安装 srcts 依赖的仓库副本运行以下命令，需要 Chrome、Node 22、Shiny Server 和 R。脚本要求全新的临时目录，不会改变系统服务。
+
+```sh
+bash tools/verify/hosting/shiny_local.sh "$(mktemp -d)"
+```
 
 ## 本机验证了什么
 
@@ -33,7 +47,6 @@
 | 三者共同 | 平台上能不能装到 CerebroNexus（它不在 CRAN；`rsconnect` 靠扫描 `app.R` 里的 `library()`/`requireNamespace()` 判断依赖，我们的 `app.R` 用的是 `requireNamespace("CerebroNexus")` 加 `CerebroNexus:::vapp_app()`，是否被识别、从哪里装，未测）；`app.R` 的版本检查在平台上的报错是否看得懂 |
 | shinyapps.io | 打包大小上限（数据集放进 `datasets/` 后的总大小）；实例内存；`cnx-data` 静态路径的响应头和缓存是否被平台代理改写（S-12 已写明未测）；websocket 空闲超时；文件夹是否只读（本机已验证只读可跑，平台的实际权限未测） |
 | Posit Connect | 路径前缀由平台代理剥掉的方式是否与本机代理一致（本机只验证了"剥掉前缀再转发"这一种）；`/content/<id>/` 之外的 `/_w_<id>/` 工作进程前缀；多进程时同一会话的登录令牌前缀（V-02）是否落在同一进程；`Content-Encoding` 和代理压缩对 10 MB 静态文件的影响；请求体大小上限（`upload_ui = TRUE` 时） |
-| Shiny Server | 本机用 Node 代理替代了它的前缀路由，真实的 Shiny Server（开源版）未测：`/<目录>/` 与不带斜杠时的跳转、静态路径、`site_dir` 的权限、`app_idle_timeout` |
 | 登录模式 | `auth = ` 的 App 在三个平台上的会话令牌前缀、注销后 `404`（本机已测，见 `verify-static-paths.md`） |
 | 上传 | `upload_ui = TRUE` 时，`R_user_dir` 缓存目录在平台上是否可写 |
 

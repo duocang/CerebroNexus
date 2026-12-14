@@ -40,6 +40,7 @@ vapp_geneid_ui <- function(id) {
           "Organism:",
           choices = VAPP_GENEID_ORGANISMS,
           selected = "mouse",
+          width = "100%",
           selectize = FALSE
         )
       ),
