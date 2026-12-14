@@ -2,54 +2,65 @@
 % Please edit documentation in R/spatialdata.R
 \name{convertSpatialDataToCerebro}
 \alias{convertSpatialDataToCerebro}
-\title{Convert a SpatialData store to a Cerebro object}
+\title{Convert a SpatialData store to a CNX data set}
 \usage{
 convertSpatialDataToCerebro(
   path,
-  result_dir,
-  table = NULL,
-  spatial_images = "auto",
+  file,
   assay = "X",
-  ...
+  experiment_name = NULL,
+  organism = NULL,
+  groups = NULL,
+  main_group = NULL,
+  cell_cycle = NULL,
+  nUMI = NULL,
+  nGene = NULL,
+  add_all_meta_data = TRUE,
+  projections = NULL,
+  verbose = TRUE
 )
 }
 \arguments{
-\item{path}{A SpatialData \code{.zarr} directory.}
+\item{path}{A SpatialData \code{.zarr} directory or \code{.zip} file.}
 
-\item{result_dir}{Directory the \code{.crb} is written to.}
+\item{file}{The path of the data set: a directory whose name ends in
+\code{.cnx}.}
 
-\item{table, spatial_images}{See \code{\link{readSpatialDataAsSCE}}.}
+\item{assay}{Which matrix of the table to read; \code{"X"} by default.}
 
-\item{assay}{Which matrix to export; default \code{"X"}.}
+\item{experiment_name}{The name the data set has in the Viewer; the base
+name of the file by default.}
 
-\item{...}{Further arguments of \code{\link{convertSCEToCerebro}} (for example
-\code{groups}, \code{organism}, \code{expression_matrix_mode}).}
+\item{organism}{\code{"hg"} (or \code{"Human"}), \code{"mm"} (or \code{"Mouse"}) or \code{"other"};
+by default the engine guesses it from the gene names.}
+
+\item{groups}{The \code{obs} columns that group cells; by default the engine
+picks them.}
+
+\item{main_group}{One of \code{groups}; the first one by default.}
+
+\item{cell_cycle}{The \code{obs} column(s) with the cell-cycle phase.}
+
+\item{nUMI, nGene}{The \code{obs} columns with the number of counts and of
+detected genes per cell; by default the usual names are looked for.}
+
+\item{add_all_meta_data}{\code{FALSE} keeps only \code{groups}, \code{main_group},
+\code{cell_cycle}, \code{nUMI} and \code{nGene} of \code{obs}.}
+
+\item{projections}{The embeddings to export, by name (an empty vector for
+none); \code{NULL} takes the defaults of the engine.}
+
+\item{verbose}{Print the engine's remarks about the data set.}
 }
 \value{
-The path of the \code{.crb}, invisibly.
+The path of the data set, invisibly.
 }
 \description{
-Reads the store with \code{\link{readSpatialDataAsSCE}} and exports it with
-\code{\link{convertSCEToCerebro}}: one spatial section per region (with its
-tissue picture, where the store has one), expression, cell data and any
-embeddings, markers and colours the table carries.
-}
-\examples{
-\dontshow{if (nzchar(system.file(package = "SingleCellExperiment")) && nzchar(system.file(package = "arrow"))) withAutoprint(\{ # examplesIf}
-\donttest{
-dir <- tempfile("cerebro-")
-dir.create(dir)
-convertSpatialDataToCerebro(
-  system.file("extdata/examples/small_spatialdata.zip", package = "CerebroNexus"),
-  result_dir = dir,
-  groups = "cell_type",
-  verbose = FALSE
-)
-list.files(dir)
-unlink(dir, recursive = TRUE)
-}
-\dontshow{\}) # examplesIf}
+One-step route from a SpatialData store (a \code{.zarr} directory or a \code{.zip} of
+one) to a \code{.cnx} data set. Like \code{\link[=exportFromSCE]{exportFromSCE()}} it is a short entry of the
+build engine: the engine reads the store (the cell-by-gene table, its
+regions as sections, and the pictures of the store), without Python.
 }
 \seealso{
-\code{\link{readSpatialDataAsSCE}}
+\code{\link[=readSpatialDataAsSCE]{readSpatialDataAsSCE()}}, \code{\link[=convertH5adToCerebro]{convertH5adToCerebro()}}
 }

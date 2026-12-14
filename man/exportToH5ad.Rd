@@ -2,79 +2,51 @@
 % Please edit documentation in R/exportToH5ad.R
 \name{exportToH5ad}
 \alias{exportToH5ad}
-\title{Export a Cerebro file to AnnData (h5ad)}
+\title{Export a CNX data set to AnnData (h5ad)}
 \usage{
 exportToH5ad(input, file, overwrite = FALSE, verbose = FALSE)
 }
 \arguments{
-\item{input}{Path to a \code{.crb} file, or a \code{Cerebro} object.}
+\item{input}{The path of a \code{.cnx} data set.}
 
 \item{file}{Output \code{.h5ad} path.}
 
 \item{overwrite}{Replace an existing \code{file}; default \code{FALSE}.}
 
-\item{verbose}{Report what was skipped.}
+\item{verbose}{Report what was left out.}
 }
 \value{
 \code{file}, invisibly.
 }
 \description{
-Writes the contents of a \code{.crb} file (or a Cerebro object) as an
-\code{.h5ad} file that anndata and scanpy open directly, closing the loop
-with \code{\link{convertH5adToCerebro}}. It is written natively with
-\pkg{rhdf5}, without Python. Together with \code{\link{readH5adAsSCE}} this
-makes \code{.crb} the hub between Seurat, SingleCellExperiment and AnnData:
-\code{exportFromSeurat()} / \code{exportFromSCE()} /
-\code{convertH5adToCerebro()} go in, \code{exportToH5ad()} comes out.
+Writes the contents of a \code{.cnx} data set as an \code{.h5ad} file that anndata and
+scanpy open directly, closing the loop with \code{\link[=convertH5adToCerebro]{convertH5adToCerebro()}}. It is
+written natively with rhdf5, without Python.
 }
 \details{
 The mapping is:
 \itemize{
-  \item the expression matrix becomes \code{X}, stored as a CSR matrix of
-    cells x genes. Cerebro keeps genes x cells, and the CSC of genes x cells
-    is the CSR of cells x genes as it is, so no data are rearranged. It is
-    whatever matrix the \code{.crb} was exported with (typically
-    log-normalised), under any backend (embedded, h5, BPCells), and is
-    loaded into memory as a sparse matrix.
-  \item cell meta data becomes \code{obs}: factors and repeated strings as
-    categoricals, logical, integer and numeric columns in their own types
-    (missing values as nullable arrays or \code{NaN}).
-  \item projections become \code{obsm}: \code{UMAP} is \code{X_umap},
-    \code{TSNE} is \code{X_tsne}, \code{PCA} is \code{X_pca}, others
-    \code{X_<name>}.
-  \item spatial coordinates and tissue images become \code{obsm["spatial"]}
-    and \code{uns["spatial"]}.
-  \item marker gene tables are stored as data frames under
-    \code{uns["cerebro"]["marker_genes"]}, which \code{\link{readH5adAsSCE}}
-    reads back.
+\item the expression becomes \code{X}, stored as a CSR matrix of cells x genes.
+The file keeps genes x cells blocks; the CSC of genes x cells is the CSR
+of cells x genes as it is, so no data are rearranged. It is loaded into
+memory as a sparse matrix.
+\item the cell metadata becomes \code{obs}: categories as categoricals (with the
+colours in \code{uns["<column>_colors"]}), the other columns in their own
+types (missing values as nullable arrays or \code{NaN}).
+\item projections become \code{obsm}: \code{UMAP} is \code{X_umap}, \code{TSNE} is \code{X_tsne},
+\code{PCA} is \code{X_pca}, others \verb{X_<name>}.
+\item spatial sections become \code{obsm["spatial"]} (\code{NaN} for cells outside
+every section) and, per section, \verb{uns["spatial"][<library>]} with its
+pictures and scale factors, so scanpy and squidpy can draw them; the spot
+diameter scanpy wants is estimated from the spot spacing.
+\item marker gene tables are stored as data frames under
+\code{uns["cerebro"]["marker_genes"]}, which \code{\link[=readH5adAsSCE]{readH5adAsSCE()}} reads back.
 }
-Missing values in a grouping variable are the explicit \code{"N/A"} level
-that Cerebro gives them on export, so they arrive in \code{obs} as that
-category rather than as \code{NaN}.
-Spatial sections become \code{obsm["spatial"]} (full-resolution pixel
-coordinates, \code{NaN} for cells outside every section) and, per section,
-\code{uns["spatial"][<library>]} with its tissue images and scale factors, so
-scanpy and squidpy can draw them; the spot diameter scanpy wants is estimated
-from the spot spacing.
-Immune receptors become scirpy's \code{obsm["airr"]} (one record per chain, as
-an awkward array; scirpy and \code{readH5adAsSCE()} read it), and the
-pseudotime of each trajectory becomes an \code{obs} column.
-HLA typing, trees, trajectory layouts and edges, enriched
-pathways and extra material have no AnnData counterpart and are not
-exported; a message names what was left out. The file is written to a
-private temporary file and moved into place only when complete.
-}
-\examples{
-\dontshow{if (nzchar(system.file(package = "rhdf5"))) withAutoprint(\{ # examplesIf}
-\donttest{
-crb <- system.file("extdata/examples/example.crb", package = "CerebroNexus")
-h5ad <- tempfile(fileext = ".h5ad")
-exportToH5ad(crb, h5ad)
-# then, in Python: adata = anndata.read_h5ad("example.h5ad")
-}
-\dontshow{\}) # examplesIf}
+Immune repertoires, trajectories, HLA typing, trees, enriched pathways and
+extra material have no AnnData counterpart here and are not exported; a
+message names what was left out. The file is written to a private temporary
+file and moved into place only when complete.
 }
 \seealso{
-\code{\link{convertH5adToCerebro}}, \code{\link{readH5adAsSCE}},
-  \code{\link{readCerebro}}
+\code{\link[=convertH5adToCerebro]{convertH5adToCerebro()}}, \code{\link[=readH5adAsSCE]{readH5adAsSCE()}}
 }

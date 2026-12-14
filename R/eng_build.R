@@ -53,6 +53,7 @@
 #'   data sets were asked for), `report` (what the build made, as a list that
 #'   `eng_report_json()` turns into JSON: no absolute paths, no machine names,
 #'   no passwords) and `cache`.
+#' @md
 #' @export
 buildCerebro <- function(
   recipe,

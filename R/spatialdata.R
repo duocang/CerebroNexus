@@ -667,6 +667,7 @@ readSpatialDataAsSCE <- function(
 #'
 #' @seealso [readSpatialDataAsSCE()], [convertH5adToCerebro()]
 #'
+#' @md
 #' @export
 convertSpatialDataToCerebro <- function(
   path,
