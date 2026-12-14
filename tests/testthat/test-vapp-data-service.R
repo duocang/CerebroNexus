@@ -197,11 +197,51 @@ test_that("an app that asks for a login says so when its passphrase is missing",
   vapp_test_login(dir)
   config <- vapp_read_config(file.path(dir, "config.json"))$config
   withr::local_envvar(CEREBRO_AUTH_PASSPHRASE = NA)
+  unlink(file.path(dir, "viewer-auth.env"))
   expect_error(
     vapp_login_passphrase(config),
     "CEREBRO_AUTH_PASSPHRASE",
     class = "vapp_login_passphrase"
   )
+})
+
+test_that("the passphrase comes from the environment, and from viewer-auth.env when the environment has none", {
+  dir <- vapp_test_app_dir()
+  login <- vapp_test_login(dir)
+  config <- vapp_read_config(file.path(dir, "config.json"))$config
+  # only the file: used
+  withr::local_envvar(CEREBRO_AUTH_PASSPHRASE = NA)
+  expect_identical(vapp_login_passphrase(config), login$passphrase)
+  # both: the process's variable wins
+  withr::local_envvar(CEREBRO_AUTH_PASSPHRASE = "from-the-environment")
+  expect_identical(vapp_login_passphrase(config), "from-the-environment")
+  # an empty variable counts as none
+  withr::local_envvar(CEREBRO_AUTH_PASSPHRASE = "")
+  expect_identical(vapp_login_passphrase(config), login$passphrase)
+  # a file with no line for this variable gives nothing
+  withr::local_envvar(CEREBRO_AUTH_PASSPHRASE = NA)
+  writeLines("OTHER_NAME=abc", file.path(dir, "viewer-auth.env"))
+  expect_error(vapp_login_passphrase(config), class = "vapp_login_passphrase")
+  # the file is for the variable the config names
+  config$login$passphrase_env <- "MY_APP_PASSPHRASE"
+  writeLines(
+    "MY_APP_PASSPHRASE=from-its-line",
+    file.path(dir, "viewer-auth.env")
+  )
+  expect_identical(vapp_login_passphrase(config), "from-its-line")
+})
+
+test_that("an app that has the passphrase only in viewer-auth.env opens its login database", {
+  dir <- vapp_test_app_dir()
+  login <- vapp_test_login(dir)
+  config <- vapp_read_config(file.path(dir, "config.json"))$config
+  withr::local_envvar(CEREBRO_AUTH_PASSPHRASE = NA)
+  users <- shinymanager::read_db_decrypt(
+    conn = vapp_login_db(config),
+    name = "credentials",
+    passphrase = vapp_login_passphrase(config)
+  )
+  expect_identical(users$user, login$user)
 })
 
 test_that("after signing in a session gets its own address, and the address is gone when the session ends", {

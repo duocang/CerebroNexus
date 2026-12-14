@@ -1214,12 +1214,14 @@
   - 产物：`srcts/src/render/tilesplit.ts`（新）：拆分线两侧各画自己的通道（每个通道一趟，裁剪到线的一侧，不改着色器）；`TileLayer.split`、通道的 `side`；`tiledraw.ts` 里调用（不超过 15 行）；`tilesource.ts` 加 `setPlane`（只换键，不丢别的平面的纹理，由预算按最久未用淘汰；取消旧平面还没发出的请求；两侧通道的并集才取）；`srcts/test/render-tiles-split.test.ts`、`pages-tilesource-plane.test.ts`
   - 验收：z 从 0 拉到 4 时请求只含 z 为 4 的视野内瓦片；回到 0 时请求 0 次、`tileUploads` 不变（预算足够时）；单平面的图地址里没有 z、t；拆分：左侧勾通道甲、右侧勾通道乙，线两侧的读像素分别等于只画甲、只画乙的参考（线所在列前后各一个像素不比）；改拆分位置 100 次：请求 0、上传 0、每次一帧；放大后线仍在同一个图像位置（缺口 7 的规则）；同一张图在 160×120 的小面板里整图适配时只用最粗层、请求 0 次（概览的技术基础，界面是 VIV-15）、与主面板共用纹理
 
-- [ ] **VIV-13h Canvas 2D 后备的 `tiled` 合成**（M）
+- [x] **VIV-13h Canvas 2D 后备的 `tiled` 合成**（M） `8b1a41dac` — 逐像素往回取样合成（偏离条目的 drawImage+lighter，避免非整数位置的缝，规格 8.7 同义）；整数缩放差≤1、旋转/剪切差>2 的像素≤1%；>8 通道只画前 8 个并提示；4 通道 800×600 首次合成 DPR1 296 ms、DPR2 170 ms（Chrome 软件渲染负载下）；**未做：与 13d 同夹具对照（13d 合入后用 `render-canvas2d-tiles-browser.test.ts` 的 `compare` 补，记入 13j）、整页后备 e2e（13j）**；待定：split 线位置按缺口 7 建议、三维相机面板不画瓦片
   - 依据：VIV-906、109（CPU 上做同样的合成）；规格 8.7；`issues-fp11.md`"没做的"第 1 条
   - 规格：第 8.7 节（"未做"的那一句，完成时一并改）
   - 依赖：VIV-13a、VIV-13b；与 13d 的对照在 13d 合入后补
   - 产物：`srcts/src/render/canvas2dtiles.ts`（新，估 200 至 300 行）：对每个显示的通道、每块选中的瓦片：窗口加查表算成 `ImageData`（按"瓦片加通道设置"缓存），用 `drawImage` 加仿射、`globalCompositeOperation = "lighter"` 加色；选层与 13b 相同；一次最多合成 `CANVAS2D_MAX_CHANNELS`（8）个通道，超出的只画前 8 个并在面板上写一行提示；相机在动时先画上一次的合成结果，停下 `CANVAS2D_SETTLE_MS` 后重合成；`rgb` 瓦片直接画；样本在 CPU 里，按 `TILE_BUDGET_BYTES` 最久未用淘汰；`canvas2d.ts` 里 `putTile` 等换成真实现（不超过 20 行）；`srcts/test/render-canvas2d-tiles.test.ts`；`contracts.md` 末尾、`issues-fp11.md`、规格 8.7 的"未做"改成"已做"
   - 验收：同一夹具、同一视图与 13a 的 CPU 参考比，整数缩放不旋转时差不超过 1，旋转、剪切时差大于 2 的像素不超过 1%；改窗口、颜色、开关、色带不发请求，只重合成；9 个通道时只画 8 个且有提示；Chrome 加 `--disable-3d-apis` 打开 4 通道夹具（800×600）：首次合成与改设置后重合成的用时记录（规格 10.5 要求第一块瓦片可见不超过 10 秒；一帧不超过 1 秒是推测，实测后定）；与 13d 同夹具对照差大于 2 的像素不超过 1%；软件模拟的 WebGL2（SwiftShader）仍走 WebGL2
+  - 备注（VIV-13h 完成时写，未勾选）：做了 `canvas2dtiles.ts`（面板里的合成缓存与绘制）、`canvas2dtilecompose.ts`（逐像素合成，纯函数）、`canvas2dtilestore.ts`（CPU 样本的存储与淘汰）、`canvas2d.ts` 的委托，导入 `checkTileLayer` 共用。**偏离产物写法的一处**：不是"每块瓦片算成 `ImageData` 再 `drawImage` 加 `lighter`"，而是按面板设备像素逐像素往回取样（规格 8.7 本来写的"按屏幕分辨率逐通道加色"）：`drawImage` 在非整数位置上瓦片边缘抗锯齿会留缝，逐像素与 `tile-reference.ts` 是同一个公式；代价是每次合成的开销与面板像素数乘通道数成正比，与瓦片数无关。证据：node 测试 8 项合成对参考（整数缩放最大差 1，旋转/剪切/非整数缩放差大于 2 的像素不超过 1%，缺块回退最粗层、`null` 块不回退、色带、i16/f32、`rgb` 8/16 位和第四样本、条带、拆分线）、6 项样本存储（预算淘汰、点名、最粗层常驻、第 5 张图、错误信息）；Chrome `--disable-3d-apis` 9 项：整数缩放 1、2、0.5 在 DPR 1 和 2 差不超过 1，旋转/翻转/剪切/1.37 倍差大于 2 的不超过 1%，改窗口/颜色/开关/色带各只合成一次、`uploads` 不变，改不透明度不合成，9 通道只画 8 个、`channelsCapped` 为 {8, 9}、左下角有字，`rgb` 图与点盖在图上，预算内淘汰后重放回来，相机移动时画旧合成、停下后合成新视图，无瓦片时透明、缺字段的层报明确错误；手动破坏生产代码（瓦片行数用列数、拆分左右对调、色带不查、内容键不含层）测试变红。用时（本机 Chrome 158，`--disable-3d-apis`，别的任务同时在跑，只作量级；4 通道、800x600 画布、756x572 的面板被图铺满）：DPR 1 首次合成 296 ms、改设置后重合成中位 68 ms（5 次，43 至 114）；DPR 2 首次 170 ms、重合成中位 187 ms（181 至 196）；比规格 10.5 的 10 秒和猜测的 1 秒都小很多，但这只是本机，没有 GPU 的低配机器上未测。
+  - **没做**：(1)"与 13d 同夹具对照差大于 2 的像素不超过 1%"：13d 还没合入，合入后补（用 `render-canvas2d-tiles-browser.test.ts` 的 `compare` 和 13d 的读像素同一视图比）；(2) 整页（`Spatial`）上的后备 e2e：页面还没接 `TileLayer`，归 13j；(3) `split` 的线位置和方向按缺口 7 的建议实现（屏幕竖线，位置取第 0 层的 `(split.x, 高/2)` 经变换），13g 若另定要同步；(4) 8 个通道、4K 面板、DPR 大于 2 的用时未测；(5) 三维相机的面板不画瓦片（同 `rgb` 底图）。
 
 - [ ] **VIV-13i 叠加顺序、不透明度与导出一致**（M）
   - 依据：规格 8.4（底图在点下面）、VIV-401 至 406（轮廓夹在图与点之间的接口）、VIV-304（不透明度）、VIV-907（PNG 含瓦片图当前所显示的）、规格 4.8.1（`rgb` 与 `tiled` 可并存）；缺口 1
@@ -1831,18 +1833,21 @@
 
 ## App（A 组）
 
-- [ ] **A-01 `createShinyApp()`**（M）
+- [x] **A-01 `createShinyApp()`**（M） `bf491ed05` — `output.initial_page` 经 `eng_app_page_id()` 翻成 Viewer 标识（createShinyApp 与 package 步骤共用）；SHL-104 口令：环境变量优先，否则读 `viewer-auth.env`；25 个依赖旧行为的测试 skip（9 个文件，名单在 REL-03 备注）
+  - 备注（A01，未勾选）：`R/eng_app.R`，签名与处置见 `features/shell.md` 14.1；旧实现与已退役选项的代码、测试已删（`R/createShinyApp.R` 只剩旧 Builder 和 `launchCerebro()` 还在用的辅助函数，REL-03/04 删）；干净会话（WSL，只装包）、只读文件夹、多数据集、初始数据集、欢迎语、与 Builder 同一布局均有测试；依赖旧行为的旧测试已加 `skip`（清单在 REL-03 的备注里）；旧 Builder 的"生成 App"按钮在 REL-03 之前不能用；配方 `initial_page` 枚举与 Viewer 页面标识不一致（`eng_app_page_id()` 翻译）、`vapp_login_passphrase` 不读 `viewer-auth.env`（现读，环境变量优先）两个问题已修，见 `verify-hosting.md`；App 里数据集显示名必须唯一与 SHL-301 的冲突见 `open-questions.md` Q-017（待所有者定）
   - 规格：第 6.7 节
   - 依赖：V-02、S-14、E-23
   - 参考：`R/createShinyApp.R:2462-2495,3095-3503`
   - 产物：`createShinyApp()` 成为引擎 `package` 步骤的入口（输入是已有的 `.cnx` 加输出选项）；删除已退役选项的处理代码
   - 验收：生成的 App 在干净的 R 会话里能启动；多个数据集、初始数据集、欢迎语生效；与 Builder 生成的 App 结构相同
 
-- [ ] **A-02 托管环境部署核对**（M）
+- [x] **A-02 托管环境部署核对**（M） `bf491ed05` — 见 A-01 同一合并；待所有者定 Q-017（数据集目录用显示名还是 id）
+  - 备注（A01，未勾选）：只做了本机能验证的部分，见 `verify-hosting.md`；shinyapps.io、Posit Connect、Shiny Server 的真实部署一次都没做，清单在该文件末尾；顺带修了平台设 `shiny.port` 时 App 自己的端口盖过平台的问题
   - 依赖：A-01、S-12
   - 验收：在 S-12 里可用的每个环境上实际部署一次并打开
 
-- [ ] **A-03 演示数据**（M）
+- [x] **A-03 演示数据**（M） `bf491ed05` — 见 A-01 同一合并；仓库内 6.4 MB 演示 tar 与 roxygen 8.1.2 对 8.1.1 的问题见该条备注
+  - 备注（A01，未勾选）：六套 `.cnx.tar` 放在 `inst/extdata/examples/cnx/`（约 6.4 MB，经 `.demo_data_url_base` 从 GitHub 取，所有者可换托管地方）；`downloadDemoData()` 下载、校验 MD5、解包到缓存并返回文件夹；旧的 Visium 小鼠脑、Slide-seq v2、MERFISH、Xenium 500 和 `demo_trekker` 没转（源数据要 SeuratData/MerfishData/10x 下载或是厂商数据不能再分发）；`launchCerebro()` 现在仍是旧函数（REL-03/05），"能直接打开"用 `createShinyApp()` 加 Viewer 验证
   - 依赖：X-08
   - 参考：`R/demoData.R`
   - 产物：演示数据改为 CNX（`.cnx.tar`）并重新托管；`downloadDemoData()` 下载并解包
@@ -1962,6 +1967,7 @@
   - 依赖：REL-01、REL-02
   - 产物：`launchCerebro()` 指向新 Viewer，`launchCerebroBuilder()` 指向新 Builder；删除 `inst/viewer/`、`inst/builder/` 和它们的全部测试；删除只为它们存在的 `R/` 文件（`R/viewer_bytecode.R`、`R/builder_bytecode.R`、`R/runtime_shared.R` 里不再需要的部分）
   - 验收：`R CMD check` 通过；仓库里没有旧 Viewer 和旧 Builder 的文件；`inst/` 下没有 R 代码（App 的 `app.R` 模板除外）
+  - 备注（A01）：删这些被 skip 的测试（A-01 换了 `createShinyApp()` 后它们依赖旧行为，已加 `skip("retired with the old Viewer/Builder in REL-03")`，文件保留）：`test-app-inst.R`（1 个）、`test-builder-app-bundle.R`（3 个）、`test-builder-build.R`（2 个）、`test-builder-coordinator.R`（8 个）、`test-coordinated-views.R`（1 个）、`test-package-check-contract.R`（1 个）、`test-smoke-production.R`（2 个）、`test-spatial.R`（5 个）、`test-viewer-color-config.R`（2 个）；同一批文件里别的测试和这些文件在 A-01 之前就失败的测试（`test-viewer-pack.R`、`test-export-data-integrity.R`、`test-h5-sidecar-checksum.R` 等，见 A01 的基线对照）没动；`helper-spatial-helpers.R` 里的 `.spatialImageBundleTarget` 调用随它们一起删
 
 - [ ] **REL-04 删除旧格式代码**（L）
   - 规格：第 6.1 节

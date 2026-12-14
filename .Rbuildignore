@@ -45,6 +45,7 @@ Rplots\.pdf$
 ^inst/extdata/examples/demo_spatial_(visium|slideseq|merfish|xenium)\.crb$
 ^inst/extdata/examples/demo_spatial_(visium_he\.png|histology\.svg)$
 ^inst/extdata/examples/spatial$
+^inst/extdata/examples/cnx/.*\.cnx\.tar$
 ^inst/extdata/examples/demo_trekker\.crb$
 ^inst/extdata/examples/demo_hla_tcr_dextramer\.crb$
 ^inst/builder/fixtures/(trekker_spatial|spatial_alignment|xenium_mouse_brain|pbmc_tcr_bcr)$

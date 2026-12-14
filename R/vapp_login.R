@@ -2,19 +2,46 @@
 # the database `eng_login_write()` made. The page and the data are not reached
 # before the user has signed in.
 
+# The passphrase of the login database: the environment variable the config
+# names, and when the process does not have it, the line `<NAME>=<value>` of
+# `viewer-auth.env` next to `config.json` (SHL-104). The process's variable wins.
 vapp_login_passphrase <- function(config) {
   env <- config$login$passphrase_env
   value <- Sys.getenv(env, unset = "")
   if (!nzchar(value)) {
+    value <- vapp_login_passphrase_file(config, env)
+  }
+  if (!nzchar(value)) {
     vapp_abort(
       sprintf(
-        "this app asks for a login, and the passphrase of its database is not in the environment variable %s (it is in viewer-auth.env next to config.json)",
-        env
+        "this app asks for a login, and the passphrase of its database is neither in the environment variable %s nor in %s next to config.json",
+        env,
+        ENG_LOGIN_ENV_FILE
       ),
       class = "vapp_login_passphrase"
     )
   }
   value
+}
+
+# The value of `<env>=` in the passphrase file, or "" when there is no usable
+# file or line.
+vapp_login_passphrase_file <- function(config, env) {
+  file <- file.path(config$root, ENG_LOGIN_ENV_FILE)
+  if (!file.exists(file) || dir.exists(file)) {
+    return("")
+  }
+  lines <- tryCatch(
+    readLines(file, warn = FALSE, encoding = "UTF-8"),
+    error = function(e) character(),
+    warning = function(w) character()
+  )
+  prefix <- paste0(env, "=")
+  lines <- lines[startsWith(lines, prefix)]
+  if (length(lines) != 1L) {
+    return("")
+  }
+  trimws(substring(lines, nchar(prefix) + 1L))
 }
 
 vapp_login_db <- function(config) {

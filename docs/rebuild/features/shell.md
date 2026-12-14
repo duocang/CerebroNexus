@@ -196,6 +196,31 @@
 
 2026-12-13（决定 28）：新增一个参数 `remote_image_hosts`（配方 `output.remote_image_hosts`；`launchCerebro()` 也接受），允许远程图像的主机名，默认空；另有 `linked_image_dirs`（配方 `output.linked_image_dirs`；`launchCerebro()` 也接受），允许读取"只记路径"的图像的目录名单，默认空。两者都不在上面 32 个旧参数里，见 `images-viv.md` 的 G、I 组（VIV-601 至 607、VIV-803、VIV-804）。
 
+### 14.1 `createShinyApp()` 的实际签名（A-01，`R/eng_app.R`）
+
+```r
+createShinyApp(
+  datasets, result_dir,
+  max_request_size = 8000, port = 8080, host = "127.0.0.1",
+  welcome_message = NULL, upload_ui = FALSE, auth = NULL,
+  dataset_labels = NULL, initial_dataset = NULL, initial_page = NULL,
+  remote_image_hosts = NULL, linked_image_dirs = NULL
+)
+```
+
+与上表的差别，各有原因：
+
+- `datasets`：命名向量或列表，值是 `.cnx` 目录或 `.cnx.tar` 文件（后者先解包进缓存）；只有一个数据集时可不命名，名字取文件名。名字是数据集身份，也是 `initial_dataset` 的取值；`config.json` 里数据集的 `id` 按顺序是 `d01`、`d02`……，`name` 是显示名（`dataset_labels` 改的就是它）。**显示名要唯一**：它成为 App 里 `datasets/<名字>.cnx` 的目录名（规格 6.7.1），所以 SHL-301 的"标签可以重复"在 App 里取消，重名报 `eng_bad_recipe`。
+- `result_dir`：必填，是 App 目录本身（`<输出目录>/<名字>` 合在一起），它最后一段就是 App 的名字，必须是各系统都接受的目录名；目标已存在且不是本包做的 App（没有 `app.R` 和有 `config` 键的 `config.json`）时拒绝覆盖，免得 `result_dir = "~/Documents"` 把别人的目录改名成 `.previous` 再删掉。
+- `welcome_message`：默认 `NULL`（Viewer 自己的句子），不再是 `"Welcome to CerebroNexus!"`，与 BOU-005 一致。
+- `max_request_size`：只在 `upload_ui = TRUE` 时写进 `config.json`（`max_upload_mb`）；封闭 App 的 6 MB 上限由 Viewer 执行。
+- `initial_page`：取 17 个页面标识（`data_info`、`marker_genes` ……，即 SHL 第 3 节的列表），并且必须是初始数据集有的页面；默认 `projection`，初始数据集没有投影时用 `data_info`。清单 `pages` 里的名字（`markers`、`most_expressed`、`pathways`、`extra`、`immune`、`hla`、`expression`，配方 `output.initial_page` 的枚举用的就是它们）也收，`eng_app_page_id()` 把它们翻成 Viewer 的页面标识（`marker_genes`、`most_expressed_genes`、`enriched_pathways`、`extra_material`、`immune_repertoire`、`hla_tcr_motifs`、`gene_expression`）；`package` 步骤写 `config.json` 时也经过它，所以 Builder 选这些页面做初始页时 Viewer 不会回到 Data info。配方的 schema 没动。
+- `auth`：形状不变（`credentials`、`passphrase_env`、`timeout_minutes`）。数据库被拷成 `auth/credentials.sqlite`，口令**不**写进任何文件，所以没有 `viewer-auth.env`（Builder 的 App 有，因为口令是 Builder 生成的）；运行 App 的机器要设同名环境变量。
+- `variable_to_compare`：不是参数。它是数据集的作者预设（清单 `defaults.variable_to_compare`），在导出或配方的 `appearance` 里设，已经建好的 `.cnx` 不能在这里改。
+- `remote_image_hosts`、`linked_image_dirs`：决定 28 的两个新参数，写进 `config.json` 同名键；没有时不写。
+- 已删除的 20 个选项没有任何处理代码，也没有"收到旧参数就报弃用"的分支：传了就是 R 的 `unused argument`。
+- 返回值：App 目录的路径（不可见）。
+
 ## 15. `Cerebro.options` 的键（旧实现的运行时配置，写在 `cerebro_config.rds`）
 
 新设计没有这个对象；生成的 App 用 `config.json`（数据集列表、初始数据集、初始页、欢迎语、界面选项），数据集相关的预设在各自的清单里。

@@ -189,7 +189,7 @@ export interface Renderer {
   /**
    * Gives the renderer the samples of one channel's tile of the picture `image` (a `TileLayer.id`), or `null` when the
    * file has no tile there (the tile then counts as held and draws nothing). A tile that is already held is replaced.
-   * The renderer keeps no CPU copy. Throws `RenderError` for a key outside the picture's levels, a sample type that is
+   * The WebGL2 renderer keeps no CPU copy (the Canvas 2D one keeps the samples by reference: it composes from them). Throws `RenderError` for a key outside the picture's levels, a sample type that is
    * not the picture's, or a fifth picture (`TILE_IMAGE_LIMIT`).
    */
   putTile(image: string, key: TileKey, tile: DecodedTile | null): void;
