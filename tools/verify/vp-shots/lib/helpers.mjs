@@ -209,3 +209,24 @@ export async function addGenes(c, genes, oldId) {
   }
   await c.page.mouse.click(5, 5).catch(() => undefined);
 }
+
+/** Either Viewer: puts the focus in a multi-select or gene field so its list opens. Old: the selectize with this id; new: the field under the label. */
+export async function openField(c, oldId, label) {
+  if (c.side === "old") {
+    await c.page.evaluate((i) => document.getElementById(i)?.selectize?.focus(), oldId);
+  } else {
+    await c.page.locator(`.cnx-chips:has(label:text("${label}")) input[role=combobox], .cnx-geneselector:has(label:text("${label}")) input[role=combobox]`).first().focus();
+  }
+  await c.sleep(700);
+}
+
+/** New Viewer: hovers the n-th row of the open gene list (the old Viewer: the n-th option of the open dropdown). */
+export async function hoverGeneRow(c, n = 2) {
+  if (c.side === "old") {
+    const o = c.page.locator(".selectize-dropdown .option").nth(n);
+    await o.hover();
+  } else {
+    await c.page.locator(".cnx-gene-list .cnx-gene").nth(n).hover();
+  }
+  await c.sleep(900);
+}
