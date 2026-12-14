@@ -124,6 +124,22 @@ steps_effects <- list(
   list(c("projections", "default"), "UMAP", "d01/assemble"),
   list(c("trajectories", "exclude"), list("slingshot/x"), "d01/assemble"),
   list(c("content", "exclude"), list("hla"), "d01/assemble"),
+  # what the data set declares of its receptors is read by `ingest` (the
+  # network) and by `attach` (the typing that is attached), so it is in both
+  # keys, and what is made from them moves with them; the expression does not
+  list(
+    c("content", "hla"),
+    list(lineage_column = "cell_type"),
+    c(
+      "d01/ingest",
+      "d01/attach",
+      "d01/groupstats:celltype",
+      "d01/analysis:most_expressed",
+      "d01/analysis:markers",
+      "d01/analysis:pathways",
+      "d01/assemble"
+    )
+  ),
   list(c("spatial", "sections"), list("s1"), "d01/assemble"),
   list(c("appearance", "point_size"), 5, "d01/assemble"),
   list(

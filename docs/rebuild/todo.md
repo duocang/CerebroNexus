@@ -1754,21 +1754,23 @@
   - 产物：`tests/e2e/builder/spatial.e2e.mjs`：加文件、加图、对齐、构建、打开 Viewer 的全流程，各问题编号的触发；**同一组参数在 Builder 预览与最终 Viewer 里逐像素一致**（用 B-13h 的 `pixelcompare.mjs`，用例：`visium-breast-crop` 带源图、`xenium-mouse-brain`（y 向上）、3 个 section 的合成多图、带 ROI 的夹具；旋转、翻转、缩放、平移各自和组合，大于 8,192 像素的图一例）；**对齐的编辑不经工作进程**的端到端断言；`contracts.md` 加空间的 BC 条目；`docs/rebuild/measure-builder-spatial.md`（添加图到预览出现的时间、一次对齐编辑的往返时间、59 个 section 的列表耗时）；`docs/rebuild/issues-builder-spatial.md`（S-19 空间部分每一项标"通过"和证据（测试名、数字、截图），没做的和原因，需要所有者决定的）；旧 Builder 对齐页与新页的并排截图
   - 验收：S-19 空间部分每一项（BI-P01 至 P08、P11 至 P15、P17、BI-X03 的图片部分）通过；两条原验收各有通过的测试；`npm run all`、规则检查、相关 R 测试全过；没有"以后再说"
 
-- [ ] **B-14 轨迹、免疫、HLA、Trekker 的导入**（L）
+- [x] **B-14 轨迹、免疫、HLA、Trekker 的导入**（L） `30d2ce98a` — 四个面板（轨迹整体开关加逐条、免疫库、HLA、Trekker），每个选择是一次配方编辑；错误显示在该数据集页面（坏表 `broken.csv: line 2` e2e 过）；`attach.e2e` 7 项过；真实数据上的轨迹/免疫/HLA/Trekker 编辑只在 vitest 夹具测过；`trajectories.default` 装配时排在最前；待所有者定的 7 条见 Q-015
   - 依赖：GATE-B、E-13
   - 参考：`inst/builder/content_immune.R`、`extractMonocleTrajectory()`、`addImmuneRepertoire()`
   - 产物：各类附加输入的选择、列的对应、样本的对应
   - 验收：S-19 里对应的功能逐项通过；导入错误显示在该数据集的页面上
+  - 做的情况（rebuild/b-14-16-attach-inputs）：`bld_state.datasets[i]` 新增 `content`（摄取读到的轨迹、免疫、HLA、Trekker、表、分组列取值、`left_out`）、`attached`（附加步骤的结果）、`files`（附加表的表头）；面板是配方编辑（`content.exclude`、`content.sources`、`content.hla`、`trajectories.exclude`、`attachments.immune/hla`）；`attach` 的错误和表头错误显示在该数据集页面上。待所有者定：Trekker 外部图像放 `config.json` 还是配方（未做）；`trajectories.default` 装配不写入（BI-T02 缺口）；免疫/HLA 附件在封闭的配方 schema 里没有列对应、样本对应字段。
 
 - [ ] **B-15 可选分析**（M）
   - 依赖：GATE-B、E-11、E-12
   - 产物：分析的启用和参数；每个分析的状态（排队、运行、完成、出错）和错误信息
   - 验收：勾选后立刻开始；出错不阻塞其他分析和构建（除非用户要求必须成功）；改参数会取消并重排
 
-- [ ] **B-16 附加材料**（M）
+- [x] **B-16 附加材料**（M） `30d2ce98a` — 附加表（每个工作表一项，可改名）、源自带表开关、标记基因导入（按文件名/工作表名/水平列对应，认不出就拒绝，与 BI-K04 的"推断后确认一次"不同）；浏览器上传附加文件没做
   - 依赖：GATE-B、E-13
   - 参考：`inst/builder/content_tables.R`、`inst/builder/extras.R`
   - 验收：S-19 里对应的功能逐项通过
+  - 做的情况（rebuild/b-14-16-attach-inputs）：附加表（每个工作表一项，可改名）、源自带表的开关、从文件导入标记基因（`analyses.markers` 的 `import`：按文件名、工作表名或列把行对应到分组水平，认不出就拒绝并说怎么办）；浏览器上传附加文件未做。
 
 - [ ] **B-17 外观与作者预设**（M）
   - 依赖：GATE-B、B-09

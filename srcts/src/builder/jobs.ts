@@ -9,6 +9,7 @@ export type { BldJob, JobState } from "@cnx/bridge";
 const STEP_LABEL: Readonly<Record<string, string>> = {
   probe: "Reading the file header",
   ingest: "Reading the content",
+  attach: "Reading the attached files",
   expression: "Writing the expression matrix",
   assemble: "Assembling the data set",
   package: "Packaging the app",
