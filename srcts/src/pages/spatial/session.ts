@@ -18,7 +18,7 @@ import type { Layout } from "@cnx/layout";
 import type { OverlayLayer, PanelSpec, Renderer } from "@cnx/render";
 import { FLAG_HIDDEN, FLAG_SELECTED } from "@cnx/render";
 import { clearSelection, initialState, newPanel, setAppearance, setCamera, setSelection } from "@cnx/state";
-import type { Appearance, ColorBy, Filter, Selection, ViewState } from "@cnx/state";
+import type { Appearance, Filter, Selection, ViewState } from "@cnx/state";
 import { DEFAULT_TOKENS } from "@cnx/ui";
 import type { LegendItem, Tokens } from "@cnx/ui";
 import { CellCard } from "../projection/card";
@@ -34,6 +34,7 @@ import { SpatialDecor } from "./decor";
 import { SessionFilters } from "./filtering";
 import { activeHidden, legendOf, pictureSpan, pointDiameter, SectionLooks } from "./looks";
 import { Memo } from "./memo";
+import { colorFor, setColored } from "./panelcolor";
 import { SectionGenes } from "./genes";
 import type { Mode } from "./genes";
 import { SectionImages } from "./images";
@@ -132,11 +133,17 @@ export class SpatialSession {
   private latest = 0;
   private disposed = false;
   private lastColumn: string | null = null;
-  private drawn = new Set<string>();
+  readonly reader: ColumnReader;
+  private panelKeys = new Set<string>();
+  private plotMask: Uint8Array | null = null;
+
+  drawn(): Uint8Array | null {
+    return this.plotMask;
+  }
 
   constructor(
     private readonly dataset: Dataset,
-    private readonly manifest: Manifest,
+    readonly manifest: Manifest,
     readonly renderer: SpatialRenderer,
     readonly picker: PickerPort | null = null,
     public tokens: Tokens = DEFAULT_TOKENS,
@@ -178,6 +185,7 @@ export class SpatialSession {
     this.decor.use(manifest.defaults?.display);
     this.pointer = new SpatialPointer(this);
     const reader = new ColumnReader(dataset, manifest);
+    this.reader = reader;
     this.table = new SelectionTable({ dataset, manifest, reader, selection: () => this.effective.value, exported: (e) => (this.lastExport.value = e) });
     this.card = new CellCard({
       dataset,
@@ -359,9 +367,9 @@ export class SpatialSession {
     const old = this.state.value.panels;
     const panels = defs.map((d) => {
       const kept = old.find((p) => p.space.kind === "section" && p.space.id === d.key);
-      if (kept !== undefined) return setColored(kept, this.colorFor(d));
+      if (kept !== undefined) return setColored(kept, colorFor(this.genes, this.lastColumn, d));
       const sec = this.loaded.get(d.view.key);
-      return newPanel({ kind: "section", id: d.key }, this.colorFor(d), sec === undefined ? undefined : this.looks.home(sec));
+      return newPanel({ kind: "section", id: d.key }, colorFor(this.genes, this.lastColumn, d), sec === undefined ? undefined : this.looks.home(sec));
     });
     this.state.value = { ...this.state.value, panels };
     this.notice.value = capPanels(defs.length, this.hasGpu(), this.showAll.value).notice;
@@ -509,17 +517,6 @@ export class SpatialSession {
   }
 
   /** What a panel is coloured by, as the view state records it. */
-  private colorFor(def: PanelDef | undefined): ColorBy {
-    const g = this.genes;
-    const expr = g.firstSpace;
-    if (g.mode.value === "gene" && g.gene.value !== null) return { kind: "gene", gene: g.gene.value, expr };
-    const c = g.channels.value;
-    if (g.mode.value === "rgb" && def?.channel != null && c[def.channel] !== null) return { kind: "gene", gene: c[def.channel] as string, expr };
-    if (g.mode.value === "rgb" && c[0] !== null && c[1] !== null && c[2] !== null) return { kind: "rgb", genes: [c[0], c[1], c[2]], expr };
-    if (g.mode.value === "groups" && this.lastColumn !== null) return { kind: "meta", column: this.lastColumn };
-    return { kind: "none" };
-  }
-
   async setMode(mode: Mode): Promise<void> {
     if (mode === this.genes.mode.value) return;
     this.genes.mode.value = mode;
@@ -730,14 +727,15 @@ export class SpatialSession {
       now.add(panelId(key));
     }
     this.tiles.end();
-    for (const old of this.drawn) if (!now.has(old)) this.renderer.removePanel(old);
-    this.drawn = now;
+    for (const old of this.panelKeys) if (!now.has(old)) this.renderer.removePanel(old);
+    this.panelKeys = now;
     this.overlays.sync(seen);
     const inView = this.memo.get("inview", [shown, ...seen], () => {
       const out = new Uint8Array(n);
       for (const sec of seen) for (let i = 0; i < sec.n; i++) out[sec.rows[i] as number] = shown[sec.rows[i] as number] as number;
       return out;
     });
+    this.plotMask = inView;
     this.shown.value = this.memo.get("count", [inView], () => countShown(inView));
     const picker = this.picker;
     for (const vk of picker === null ? [] : views) {
@@ -762,9 +760,4 @@ export class SpatialSession {
   report(): PageReport {
     return spatialReport(this);
   }
-}
-
-/** The panel with the colouring `by`, the same panel when it already has it. */
-function setColored<T extends { colorBy: ColorBy }>(panel: T, by: ColorBy): T {
-  return JSON.stringify(panel.colorBy) === JSON.stringify(by) ? panel : { ...panel, colorBy: by };
 }

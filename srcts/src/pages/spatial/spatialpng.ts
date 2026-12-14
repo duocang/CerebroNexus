@@ -3,6 +3,8 @@
 import type { ProbePngExport } from "@cnx/bridge";
 import { composeImage, cropImage, pngOf } from "@cnx/render";
 import type { ExportLabel } from "@cnx/render";
+import { RAMPS } from "@cnx/render";
+import { RAMP } from "./genes";
 import { exportStyle } from "../projection/exportpng";
 import type { SpatialSession } from "./session";
 import { viewOfPanel } from "./views";
@@ -39,7 +41,9 @@ export async function downloadPanelPng(session: SpatialSession, key: string, can
   flush();
   const content = panelContent(session, key);
   const part = cropImage(canvas, box.x * scale, box.y * scale, box.width * scale, box.height * scale);
-  const picture = composeImage(part, { legend: content.legend, labels: content.labels, note: content.note, style: exportStyle(), scale });
+  const bar = session.genes.bar.value;
+  const keys = bar === null ? [] : [{ x: 0, y: 0, label: bar.label, scale: { min: "0", max: String(Number(bar.max.toPrecision(4))), ramp: RAMPS[RAMP] } }];
+  const picture = composeImage(part, { keys, legend: content.legend, labels: content.labels, note: content.note, style: exportStyle(), scale });
   const blob = await pngOf(picture);
   const file = `spatial-${content.name.replace(/[^\w.-]+/g, "_")}-${stamp(new Date())}.png`;
   const url = URL.createObjectURL(blob);
@@ -50,5 +54,5 @@ export async function downloadPanelPng(session: SpatialSession, key: string, can
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  session.lastExport.value = { kind: "png", file, width: picture.width, height: picture.height, legend: content.legend, note: content.note, labels: content.labels.map((l) => l.text) };
+  session.lastExport.value = { kind: "png", file, width: picture.width, height: picture.height, keys: keys.map((k) => ({ label: k.label, min: k.scale.min, max: k.scale.max })), legend: content.legend, note: content.note, labels: content.labels.map((l) => l.text) };
 }

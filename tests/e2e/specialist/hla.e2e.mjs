@@ -608,3 +608,20 @@ describe("HLA-C-11 Download CSV", () => {
     await page.close();
   });
 });
+
+describe("HLA Group filters", () => {
+  test("None empties the sample cohort and All restores it", async () => {
+    const page = await open("a");
+    await openSettings(page);
+    const field = page.locator("fieldset.cnx-multiselect").filter({ has: page.locator('[aria-label="sample"]') });
+    const text = page.locator("[data-cohort-line]");
+    await field.getByRole("button", { name: "None", exact: true }).click();
+    await text.filter({ hasText: "0/2 samples" }).waitFor();
+    assert.equal(await field.locator("input:checked").count(), 0);
+    await field.getByRole("button", { name: "All", exact: true }).click();
+    await text.filter({ hasText: "2/2 samples" }).waitFor();
+    assert.equal(await field.locator("input:checked").count(), 2);
+    assert.deepEqual(page.problems, []);
+    await page.close();
+  });
+});

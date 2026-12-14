@@ -234,3 +234,40 @@ test_that("a manifest that cannot be used is the one problem", {
 test_that("a path that is not a directory is refused", {
   expect_error(validateCerebro(tempfile()), class = "cnx_not_a_dataset")
 })
+
+test_that("a fresh manifest only saves schema work, never the publication gate", {
+  p <- vd_copy()
+  key <- paste0(CNX_FINGERPRINT_PREFIX, unname(tools::md5sum(file.path(p, "manifest.json"))))
+  inventory <- new.env()
+  testthat::local_mocked_bindings(
+    cnx_schema_check = function(...) stop("duplicate schema check")
+  )
+  expect_null(eng_validate_cnx(p, "manifest", key, inventory))
+  expect_equal(inventory$files, eng_report_size(p)$files)
+  expect_equal(inventory$bytes, eng_report_size(p)$bytes)
+  for (damage in c("missing", "extra", "size", "manifest", "hash")) {
+    dest <- file.path(dirname(p), "failed.cnx")
+    expect_error(
+      eng_publish(
+        p, dest,
+        validate = function(dir) eng_validate_cnx(
+          dir, if (damage == "hash") "full" else "manifest", key, new.env()
+        ),
+        link = function(from, to) {
+          dir.create(to)
+          file.copy(list.files(from, full.names = TRUE), to, recursive = TRUE)
+          meta <- file.path(to, "meta/000.u8")
+          switch(damage,
+            missing = unlink(meta),
+            extra = file.create(file.path(to, "extra")),
+            size = writeBin(raw(1), meta),
+            manifest = cat(" ", file = file.path(to, "manifest.json"), append = TRUE),
+            hash = poke(meta, 0, bitwXor(as.integer(readBin(meta, "raw", 1)), 1L))
+          )
+        }
+      ),
+      class = "eng_write_failed"
+    )
+    expect_false(file.exists(dest))
+  }
+})

@@ -112,3 +112,64 @@ test_that("a failing worker is reported and nothing is left behind", {
   comp$submit(0, "c/000.bin.gz", as.raw(1:10))
   expect_error(comp$finish(), class = "cnx_worker_failed")
 })
+
+test_that("CSR cell partitions preserve empty genes, cell order and chunk bytes", {
+  skip_if_not_installed("rhdf5")
+  file <- tempfile(fileext = ".h5ad")
+  on.exit(unlink(file))
+  rhdf5::h5createFile(file)
+  rhdf5::h5createGroup(file, "X")
+  set.seed(87)
+  mat <- Matrix::rsparsematrix(31, 123, density = 0.21)
+  mat[5, ] <- 0
+  mat[, 59:63] <- 0
+  mat <- Matrix::drop0(mat)
+  rhdf5::h5write(mat@p, file, "X/indptr")
+  rhdf5::h5write(mat@i, file, "X/indices")
+  rhdf5::h5write(mat@x, file, "X/data")
+  src <- eng_h5_stream(
+    list(file = file, prefix = ""),
+    "X",
+    123L,
+    paste0("g", 1:31)
+  )
+  write <- function(n, bytes = 700, envir = parent.frame()) {
+    withr::local_options(
+      cerebro.cnx_expr_budget = 160,
+      cerebro.cnx_chunk_bytes = bytes,
+      cerebro.h5ad_stream_workers = n
+    )
+    x <- par_writer(123, envir)
+    x$w$add_meta("sample", rep(c("one", "two", "three"), 41), group = TRUE)
+    x$w$write_expression(src)
+    x$w$finalize()
+    par_files(x$path)
+  }
+  reference <- write(1L)
+  progress <- numeric()
+  src$report <- function(fraction) {
+    progress <<- c(progress, fraction)
+  }
+  expect_identical(reference, write(3L))
+  expect_true(all(diff(progress) >= 0))
+  expect_equal(tail(progress, 1L), 1)
+  expect_true(any(progress > 0 & progress <= 0.5))
+
+  # Every nonempty record exceeds this threshold. All chunks must be
+  # compressed by the merge workers, including the final one.
+  src$report <- NULL
+  expect_identical(write(1L, 8), write(3L, 8))
+
+  # Cancel while the partition tasks are outstanding, not before pool startup.
+  requests <- 0L
+  cancelled <- NULL
+  src$check <- function() {
+    requests <<- requests + 1L
+    if (requests > 1L) {
+      cancelled <<- proc.time()[["elapsed"]]
+      stop("cancelled by test")
+    }
+  }
+  expect_error(write(2L), "cancelled by test")
+  expect_lt(proc.time()[["elapsed"]] - cancelled, 5)
+})

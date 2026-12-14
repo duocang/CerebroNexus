@@ -339,7 +339,7 @@
   - 产物：`tests/testthat/helper-cnx.R`（按参数造一个小数据集）；`tests/protocol-samples/tiny.cnx/`（几百个细胞，含每一类内容，提交进仓库）
   - 验收：固定样本 `full` 级校验通过；重新生成时逐字节相同
 
-- [ ] **F-24 块大小与压缩的实测**（M）
+- [x] **F-24 块大小与压缩的实测**（M） `5248aeae7`，48/48，维持 2 MiB gzip 6，见 measure-expr-chunks.md
   - 规格：决定 2
   - 依赖：F-07、F-09、S-11
   - 产物：`docs/rebuild/measure-expr-chunks.md`：四档数据集上，块目标为 0.5、1、2、4 MiB，压缩为无、gzip 1 级、gzip 6 级时的磁盘占用、文件数、写出时间、R 端取单基因和 200 基因均值的时间
@@ -682,7 +682,7 @@
 - [ ] **VP-02 Viewer 视觉打磨**（M）— 被 VP-03 至 VP-06 取代：用户的新指示是"原 Viewer 的设计是基线"，不再另选视觉风格；用户的不满意清单作为 VP-04 差异清单的补充输入
   - 依赖：VP-01；GATE-A 评审里用户列出的不满意清单（作为输入）
 
-- [ ] **VP-03 样式约定改成"原设计为基线"，变量值取自原 CSS**（M） — 已合并于 `71569e15d`（样式取值、style-map.md、规格 8.8）；**未勾**：全量 vitest 和首帧、切换数据集重测排在测量空档
+- [x] **VP-03 样式约定改成"原设计为基线"，变量值取自原 CSS**（M） — 已合并于 `71569e15d`（样式取值、style-map.md、规格 8.8）；投影切换优化 `f4c196a0b`，RTX 4060 两轮切换中位数小中大分别为 68/67/77、73/63/65 ms，见 baseline-viewer.md。全量验证 `7bba71253`，npm run all 115 个文件 1,781 项通过，0 跳过。见 full43b.log。
   - 规格：第 8.8 节改写：写明"原 Viewer（`inst/viewer/`、`inst/viewer/www/*.css`）的设计是基线，新 Viewer 与它保持一致，偏离须记录原因"；删掉"取值依据：Okabe–Ito"那类自选配色的依据，改成变量值与原 CSS 的对应表
   - 范围：只读参考原 CSS（`custom.css`、`coordviews.css`、`hla_motifs.css`、`trekker.css`、AdminLTE/shinydashboard 皮肤、R 里内联的样式）；VP-01 的 53 个变量值按原 CSS 重取（颜色、字体、字号、间距、圆角、线宽、控件尺寸），原来散乱的样式整理成统一一套（变量、去重、去死样式、命名一致），整理后外观与原来一致
   - 产物：规格 8.8；`srcts/src/pages/style.css` 与 `srcts/src/ui` 各控件按变量重写；`docs/rebuild/style-map.md`（每个变量的值来自原 CSS 的哪一条规则；原设计无法保留的地方及原因）
@@ -824,6 +824,7 @@
   - 涉及文件：`srcts/src/pages/projection/*`、新增 `projection/projection.css`；`srcts/test/{projection,split,selected-cells}*`；`tests/e2e/projection/*`
 
 - [ ] **VP-05f 简单页与登录：Data info、Groups、Gene ID conversion、Colour management、About、Login**（M）
+  - 普通页已合并 `7e165c65f`，40 项浏览器和 134 项 R 断言。登录过渡与返回恢复已合并 `f71b79413`，3 项界面测试通过，仍缺完整登录套件及对照验收。
   - 依据：第 2 节 DI-01 至 DI-14、第 3 节 GR-01 至 GR-12、第 4 节 GI-01 至 GI-05、第 5 节 CM-01 至 CM-07、第 6 节 AB-01 至 AB-06、第 8 节 LG-01 至 LG-10；`issues-vp05-frame.md` 的"待截图确认清单"第 5 至 8 条、"需要用户裁定"七条；`issues-vp05-gene.md` 的登录待截图项
   - 依赖：VP-05a、VP-05b
   - 已合入：页头、Info、Switch、盒子、上传移到 Data info 顶部、选色器改成色块加 hex（`788ca9a2c`、`c0f01047e`）；登录文案、"Signing in…"、一次性授权加固（FP-07，`c7a9e19db`）
@@ -1505,6 +1506,7 @@
   - 验收：源文件读 1 遍；没有整文件哈希；同卷时产物写 1 遍；不满足的项有处理方案
 
 - [ ] **E-27 百万级 h5ad 流式构建并行**（L）
+  - 合并 `4b23b3b44`。1m 除 build.json 外 7,360 个文件逐字节相同，WSL 并行 625.7 秒、3.24 GB。见 measure-build.md，待空闲 Windows 原生核对。
   - 规格：第 10.5 节"构建"表第一行、第 6.6.3 节 `expression`
   - 依赖：E-26
   - 参考：`R/cnx_expr_stream.R`（`cnx_expr_feed_stream`：第 1 遍把细胞块按基因切成 1,024 个切片临时文件，第 2 遍按切片组读回、算统计、交给压缩）、`R/cnx_expr_parallel.R`（压缩进程池）；`measure-engine.md` 的 1m 分步骤数字（第 1 遍 1,078 秒、读源 4.4 GB、写切片 31.5 GB；第 2 遍 551 秒；落盘字节比旧导出少，慢的是 R 里处理块的时间）；`baseline-build.md`（旧 1m：687.1 秒、16.56 GB）
@@ -1520,7 +1522,7 @@
   - 产物：`cnx_natural_order` 不再用 `gregexpr` 加 `regmatches<-` 逐串回填（例如先按数字串的位数对齐，用一次整列的 `gsub`）；排序结果与现在**完全相同**（规格里的前导零、小数位规则）；等价性测试：随机串加边角（前导零、小数、`NA`、空串、很长的数字串、没有数字的串、同一个串重复）与现在的实现逐项相同，现在的实现作为测试里的参照拷贝；`measure-engine.md` 记前后用时
   - 验收：等价性测试通过；100 万个不同的文本取值上排序本身至少快一倍（微基准，单次也要写明机器状态）；eae 的 `ingest` 步骤前后对比（同法，至少 3 次，空闲机器）；eae 整条路径与旧导出（159.0 秒）比不慢于 +10%，不满足的写明还差在哪一步
 
-- [ ] **E-29 只改元数据后的重建：随清单大小增长的开销**（M）
+- [x] **E-29 只改元数据后的重建：随清单大小增长的开销**（M） `dda80834c`，空闲 WSL 本地盘 eae 1.853 / 1.682 / 1.654 秒，见 measure-build.md §4
   - 规格：第 10.5 节"构建"表（只改元数据后的重建）和 Builder 流程表（只改名字、颜色、默认投影后构建：不慢于现状，且与细胞数基本无关）
   - 依赖：E-26
   - 参考：`tools/perf/build/rebuild.R`（同一份配方只改数据集名，同一份缓存，第二次构建）；`measure-build.md` 第 4 节；`R/eng_steps_assemble.R`（`eng_run_assemble`）、`R/cnx_asm*.R`、`R/eng_publish.R`、`R/eng_build.R`（`eng_build_report`、`eng_report_size`）
@@ -1857,12 +1859,13 @@
   - 产物：`createShinyApp()` 成为引擎 `package` 步骤的入口（输入是已有的 `.cnx` 加输出选项）；删除已退役选项的处理代码
   - 验收：生成的 App 在干净的 R 会话里能启动；多个数据集、初始数据集、欢迎语生效；与 Builder 生成的 App 结构相同
 
-- [ ] **A-02 托管环境部署核对**（M）
-  - 备注（A01，未勾选）：只做了本机能验证的部分，见 `verify-hosting.md`；shinyapps.io、Posit Connect、Shiny Server 的真实部署一次都没做，清单在该文件末尾；顺带修了平台设 `shiny.port` 时 App 自己的端口盖过平台的问题
+- [x] **A-02 托管环境部署核对**（M） `9833a5bb1`，本地开源 Shiny Server 只读部署和重启已验证，两个云平台未测
+  - A-02 本机可用的开源 Shiny Server 已部署。只读目录、路由前缀、缓存、重启复核见 `verify-hosting.md`。shinyapps.io 与 Posit Connect 无指定部署目标，未测。
   - 依赖：A-01、S-12
   - 验收：在 S-12 里可用的每个环境上实际部署一次并打开
 
 - [ ] **A-03 演示数据**（M）
+  - 本机交付验证 `6f32fd6bb`。两套普通演示下载、回退、缓存修复与浏览器打开已核对，详见 verify-hosting.md。仍待正式托管与入口切换。
   - 备注（A01，未勾选）：六套 `.cnx.tar` 放在 `inst/extdata/examples/cnx/`（约 6.4 MB，经 `.demo_data_url_base` 从 GitHub 取，所有者可换托管地方）；`downloadDemoData()` 下载、校验 MD5、解包到缓存并返回文件夹；旧的 Visium 小鼠脑、Slide-seq v2、MERFISH、Xenium 500 和 `demo_trekker` 没转（源数据要 SeuratData/MerfishData/10x 下载或是厂商数据不能再分发）；`launchCerebro()` 现在仍是旧函数（REL-03/05），"能直接打开"用 `createShinyApp()` 加 Viewer 验证
   - 依赖：X-08
   - 参考：`R/demoData.R`
@@ -1942,6 +1945,7 @@
   - 验收：对应契约和 e2e 通过（有轨迹的 fixture：`tests/specialist-fixtures/`、FP-09 的数据集）；原/新并排截图；产物写进 `contracts.md`
 
 - [ ] **FP-10 对等例外清单**（S）
+  - 已补免疫图解 `f1f5ece94`、九页读图说明与计数纠正 `f259d9422`、HLA 指南 `6248e0c64`、导出设置 `6200ccc45`、关联特征筛选 `419df9702`。详见 fp10-evidence.md，未代签例外。
   - 依赖：无；**每一条都需要项目所有者在聊天里明确认可才算例外**，没有认可的按"要做"处理，转成任务
   - 现在列出的、与基线不一致的决定（来自规格或 `open-questions.md`，目前没有查到所有者的明确认可，待确认）：
     1. 旧的"显示细胞百分比"（抽样显示）随全量 GPU 绘制取消（规格 6.5.1）；闸门 A 上最大数据集的帧率不达标时再议
@@ -1955,8 +1959,8 @@
     7. 空间配方（B-13a，Q-014）：旧 Builder 的"只转点、图不动"没有单独的键，由 `transform`（点和图一起转）加 `align`（图再转回去）合成；不认可时 B-13j、B-13k 做一个按钮，格式不变
     8. 空间配方（B-13a，Q-014）：默认值不同——图片不透明度默认 1（旧 Builder 0.8）、`dx`/`dy` 不取整、点不透明度下限 0.1（旧 0）、ROI 矩形取消
   - **FP-04 至 FP-06 补齐时新增的候选**（2026-12-14，`rebuild/fp-04-06-specialist`；都没有所有者认可，**按"要做"处理，没认可前不算例外**，不替所有者定；每条的旧行为、新行为、代价、建议见各自的文档）：
-    9. Immune（`issues-fp04-immune.md` 第 4 节）：去掉统计页签的 Receptor 控件（按旧页面和 IMR-005，上一轮合入里有这个控件）；旧 Info 的长指南与 "Example" 示例图没搬；Homeostasis 按元数据列分组时，旧版给没有克隆的组画零柱，新版省略
-    10. HLA（`issues-fp05-hla.md` 第 5 节，13 条）：控制栏位置与 TS-R 页内同步通道（候选 1、2、5、8 共用，立项与否待定）；作用域图沿用全细胞版面不重新布局；Group filters 空选择语义（旧：无细胞，新：不筛选）；cohort 只能在 `initial_samples` 内选；上传分型不进 Motif Network；Split by V 构建时决定、不可切换；Network data 无页长菜单与全局搜索；Class I × II pair 的新侧数字没核（demo 无 Class II 细胞）
+    9. Immune（`issues-fp04-immune.md` 第 4 节）：去掉统计页签的 Receptor 控件（按旧页面和 IMR-005，上一轮合入里有这个控件）；旧 Info 的长指南与 "Example" 示例图没搬；Homeostasis 按元数据列分组时，已按旧版恢复没有克隆的组的零柱（合并 2ddbb454d，浏览器 9/9，正式 tcell 文件补跑见 resume1214/fpi2.log），这一项不再要求例外
+    10. HLA（`issues-fp05-hla.md` 第 5 节，13 条）：控制栏位置与 TS-R 页内同步通道（候选 1、2、5、8 共用，立项与否待定）；作用域图沿用全细胞版面不重新布局；Group filters 空选择已恢复无细胞（合并 cf7523fd3，浏览器 19/19，单测 83/83），该项移出候选；cohort 只能在 `initial_samples` 内选；上传分型不进 Motif Network；Split by V 构建时决定、不可切换；Network data 无页长菜单与全局搜索；Class I × II pair 的新侧数字没核（demo 无 Class II 细胞）
     11. Trekker（`issues-fp06-trekker.md` 第 7 节，8 条）：作者保存的图片对齐预设与 `viewport_bounds` 读不到（`trekker_image` 规格不改的后果）；Linked 页 Trekker 面板无 Alignment 滑块；不带 `bounds` 的图片居中保持宽高比（旧 Linked 页拉伸）；簇图例顺序与 Oligo/OPC 颜色；旧色条 0–255 的显示缺陷不照搬；Moran 角标位置；Linked 页默认着色列跟数据集默认
   - 产物：所有者逐条的答复写进本节和规格；不同意的转成 FP 任务
 

@@ -45,11 +45,11 @@ vapp_hla_stored_typing <- function(ds) {
   ds$table("hla_typing", NULL)
 }
 
-# The nodes of the chain's network that are drawn at its opening size, one
+# The nodes of the chain's network that are drawn at the selected minimum size, one
 # row each: the node id, its CDR3, its V gene and its motif. These are the
 # features the Associations tab can lock; they come from the network of all
 # cells, never from a network that one allele's carriers made.
-vapp_hla_catalog <- function(ds, entry) {
+vapp_hla_catalog <- function(ds, entry, minimum = NULL) {
   empty <- data.frame(
     node_id = character(),
     cdr3 = character(),
@@ -71,9 +71,15 @@ vapp_hla_catalog <- function(ds, entry) {
     colClasses = "character",
     na.strings = character()
   )
-  cluster <- ds$read(entry[["graph"]])[["cluster"]]
-  shown <- !is.na(cluster)
-  if (length(cluster) != nrow(nodes) || !any(shown)) {
+  graph <- ds$read(entry[["graph"]])
+  # Scope and cohort never restrict the association population. A changed
+  # threshold filters the full graph, preserving the original motif ids.
+  shown <- if (is.null(minimum) || isTRUE(minimum == entry[["default_min_nodes"]])) {
+    !is.na(graph[["cluster"]])
+  } else {
+    vapp_hla_view(as.integer(graph[["comp"]]), minimum, FALSE)$shown
+  }
+  if (length(shown) != nrow(nodes) || !any(shown)) {
     return(empty)
   }
   data.frame(

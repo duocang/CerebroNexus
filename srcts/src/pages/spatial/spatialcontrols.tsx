@@ -72,8 +72,8 @@ export function LayoutControls({ session }: { session: SpatialSession }): VNode 
           label="RGB display"
           value={session.genes.layout.value}
           options={[
-            { value: "merged", label: "Merged" },
-            { value: "split", label: "Split channels" },
+            { value: "merged", label: "Composite RGB" },
+            { value: "split", label: "Separate channels" },
           ]}
           onChange={(v) => session.setLayout(v === "split" ? "split" : "merged")}
         />

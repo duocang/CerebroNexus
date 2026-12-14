@@ -12,10 +12,11 @@ import { Drawer, Legend, PageHeader, PaneBar, PointSize, readTokens, Section, Se
 import type { PageProps } from "../shell/shell";
 import { CellCardView } from "../projection/cardview";
 import { Filters } from "../projection/filters";
+import { SelectedCellsPlot } from "../projection/selectedplotview";
 import { TableView } from "../projection/tableview";
 import type { Tool } from "../projection/session";
 import { SpatialSession } from "./session";
-import { Alignment } from "./alignment";
+import { Alignment, BackgroundChoices } from "./alignment";
 import { Overlays } from "./overlaycontrols";
 import { GeneOverlay, GenePanel, ModeSelect } from "./genecontrols";
 import { GroupLabels, LayoutControls, Marks, PanelBar, PanelTitles, ScopeControls, SectionPreview } from "./spatialcontrols";
@@ -176,6 +177,11 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
   const status = session?.status.value;
   const selection = state?.selection ?? null;
   const colorBy = state?.panels[0]?.colorBy;
+  const split = session?.scope.splitColumn.value;
+  const column = split ? session?.scope.group(split) : undefined;
+  const groups = column && colorBy?.kind === "meta" && colorBy.column !== split
+    ? { title: column.name, items: column.levels.map((label, i) => ({ label, color: column.colors[i]! })) }
+    : undefined;
   const colors = colorBy?.kind === "meta" ? session?.group(colorBy.column)?.colors : undefined;
   useEffect(() => {
     if (bridge === null || session === null || state === undefined) return;
@@ -316,6 +322,7 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
                 </label>
               </>
             )}
+            <BackgroundChoices session={session} />
           </>
         )}
       </div>
@@ -341,6 +348,11 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
           </Section>
           <Section title="Data" info="Show % of cells: Randomly subsamples cells or spots after the active Sample, FOV / section, ROI, and group filters. The same cells are drawn every time, and the counts of the legend follow what is drawn.">
             <Slider label="Show % of cells" min={10} max={100} step={5} value={state.appearance.pct} onChange={(v) => session.setAppearance({ pct: v })} />
+            {session.genes.mode.value === "gene" && (
+              <label class="cnx-check">
+                <input type="checkbox" checked={session.genes.topFirst.value} onChange={(e) => session.genes.setTopFirst(e.currentTarget.checked)} /> Highest expression on top
+              </label>
+            )}
             {offerAllPanels(shell) && (<label class="cnx-check">
               <input type="checkbox" checked={every} onChange={(e) => (shell.prefs.showAllPanels.value = (e.currentTarget as HTMLInputElement).checked)} /> Show all panels, even without graphics hardware
             </label>)}
@@ -348,7 +360,7 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
           <Marks session={session} />
           <Alignment session={session} />
           <Overlays session={session} />
-          <Filters session={session} />
+          <Filters session={session} infoTitle="Group filters for projection" info="Choose the group levels to display. Cells must pass every grouping filter to appear in the projection." />
         </Drawer>
       )}
       {session !== null && state !== undefined && (
@@ -375,7 +387,7 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
       )}
       {session !== null && session.legend.value.length > 0 && colorBy?.kind === "meta" && (
         <div class="cnx-legend-row">
-          <Legend title={colorBy.column} items={session.legend.value} onToggle={(i) => session.toggleLevel(i)} onIsolate={(i) => session.isolateLevel(i)} />
+          <Legend groups={groups} title={colorBy.column} items={session.legend.value} onToggle={(i) => session.toggleLevel(i)} onIsolate={(i) => session.isolateLevel(i)} />
         </div>
       )}
       <div class="cnx-canvas-frame" ref={frame}>
@@ -419,6 +431,7 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
         )}
       </div>
       {session !== null && <TableView session={session} bridge={bridge} />}
+      {session !== null && <SelectedCellsPlot session={session} />}
     </section>
   );
 }

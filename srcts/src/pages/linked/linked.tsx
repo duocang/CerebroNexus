@@ -26,6 +26,7 @@ import { downloadPng } from "./png";
 import { CohortStrip, Readout } from "./readout";
 import { LinkedSettings } from "./settings";
 import { LinkedSession } from "./session";
+import { BackgroundChoices } from "../spatial/alignment";
 import { PicturePanels } from "../spatial/tilepanel";
 import type { PictureHost } from "../spatial/tilepanel";
 import type { PanelRef } from "./space";
@@ -322,7 +323,7 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
           </button>
         </p>
       )}
-      <div class="cnx-controls">{session !== null && state !== undefined && <LinkedControls session={session} />}</div>
+      <div class="cnx-controls">{session !== null && state !== undefined && <><LinkedControls session={session} /><BackgroundChoices session={session} /></>}</div>
       {session !== null && state !== undefined && <LinkedGenes session={session} />}
       {session !== null && state !== undefined && (
         <Drawer open={settings} title="Settings" movable onClose={() => setSettings(false)}>
