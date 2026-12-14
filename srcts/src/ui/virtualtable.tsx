@@ -19,6 +19,12 @@ export interface VirtualTableProps {
   height: number;
   overscan?: number;
   onActiveRow?: (row: number) => void;
+  /** The column the rows are sorted by; with `onSort` the titles are buttons that sort by their column. */
+  sort?: { column: number; descending: boolean } | null;
+  onSort?: (column: number) => void;
+  /** The text of the filter of every column; with `onFilter` a row of filter boxes sits under the titles. */
+  filters?: readonly string[];
+  onFilter?: (column: number, text: string) => void;
 }
 
 /** `[start, end)`: the rows to draw for a scroll position. */
@@ -28,8 +34,9 @@ export function visibleRange(scrollTop: number, height: number, rowHeight: numbe
   return [Math.max(0, first - overscan), Math.min(count, last + overscan)];
 }
 
-export function VirtualTable({ label, columns, rowCount, cell, rowHeight = 24, height, overscan = 4, onActiveRow }: VirtualTableProps) {
+export function VirtualTable({ label, columns, rowCount, cell, rowHeight = 24, height, overscan = 4, onActiveRow, sort = null, onSort, filters, onFilter }: VirtualTableProps) {
   const box = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(0);
   const [active, setActive] = useState(0);
   const [start, end] = visibleRange(top, height, rowHeight, rowCount, overscan);
@@ -83,19 +90,46 @@ export function VirtualTable({ label, columns, rowCount, cell, rowHeight = 24, h
 
   return (
     <div class="cnx-table" role="grid" aria-label={label} aria-rowcount={rowCount + 1} aria-colcount={columns.length}>
-      <div role="row" aria-rowindex={1} class="cnx-head">
-        {columns.map((c, j) => (
-          <div key={c.key} role="columnheader" aria-colindex={j + 1} style={{ display: "inline-block", width: `${c.width}px` }}>
-            {c.title}
+      <div ref={head} class="cnx-head-scroll" style={{ overflow: "hidden" }}>
+        <div role="row" aria-rowindex={1} class="cnx-head" style={{ width: `${width}px` }}>
+          {columns.map((c, j) => (
+            <div
+              key={c.key}
+              role="columnheader"
+              aria-colindex={j + 1}
+              aria-sort={onSort === undefined ? undefined : sort !== null && sort.column === j ? (sort.descending ? "descending" : "ascending") : "none"}
+              style={{ display: "inline-block", width: `${c.width}px` }}
+            >
+              {onSort === undefined ? (
+                c.title
+              ) : (
+                <button type="button" class="cnx-head-sort" onClick={() => onSort(j)}>
+                  {c.title}
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+        {filters !== undefined && onFilter !== undefined && (
+          <div class="cnx-head-filters" style={{ width: `${width}px` }}>
+            {columns.map((c, j) => (
+              <div key={c.key} style={{ display: "inline-block", width: `${c.width}px` }}>
+                <input type="text" aria-label={`Filter ${c.title}`} value={filters[j] ?? ""} onInput={(e) => onFilter(j, (e.currentTarget as HTMLInputElement).value)} />
+              </div>
+            ))}
           </div>
-        ))}
+        )}
       </div>
       <div
         ref={box}
         class="cnx-body"
         tabIndex={0}
         style={{ height: `${height}px`, overflow: "auto", position: "relative" }}
-        onScroll={(e) => setTop((e.currentTarget as HTMLDivElement).scrollTop)}
+        onScroll={(e) => {
+          const el = e.currentTarget as HTMLDivElement;
+          setTop(el.scrollTop);
+          if (head.current !== null) head.current.scrollLeft = el.scrollLeft;
+        }}
         onKeyDown={onKey}
       >
         <div style={{ height: `${rowCount * rowHeight}px`, width: `${width}px`, position: "relative" }}>{rows}</div>
