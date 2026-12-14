@@ -1746,7 +1746,7 @@
   - 验收：改 `align`、`transform`、`point`、`roi` 不重做预览数据集（计数器）；换图或改 `range` 才重做，且在工作进程里（主进程里的耗时有记录）；大于 8,192 像素的图预览用的是与装配相同的减半层，`images[].affine` 在无 `align` 时与最终装配逐数相同；失败时预览位置显示原因，不是空白；FP-08 的 Sections 预览 e2e 不退化
   - 与 VIV 的边界：只管 `rgb` 图；`tiled` 图的预览会话是 VIV-09
 
-- [ ] **B-13h 预览里的图片层与对齐覆盖，及像素比对工具**（TS；M）
+- [x] **B-13h 预览里的图片层与对齐覆盖，及像素比对工具**（TS；M） `a0e6ca25b`，800×600 WebGL2 差异 0 像素、0 请求，单测 28/28，FP-08 Sections 3/3，硬规则无违规。
   - 规格：第 6.11 节；`features/images-viv.md` VIV-707；`features/spatial.md` SPT-021 至 SPT-024
   - 依赖：B-13b、B-13c、B-13g
   - 产物：`srcts/src/builder/spatialpreview.tsx`（画图片层）；`SpatialSession` 加一个覆盖入口（每个 section 与图的 `ImageAlign`、点外观、初始旋转，由 Builder 的草稿驱动；改动在 `srcts/src/pages/spatial/images.ts`、`session.ts`，不增加 `session.ts` 的行数，见 B-13c）；`srcts/src/builder/model.ts` 里的草稿状态；图用 Viewer 的 `SectionImages`、渲染器，不写新的画图代码；层的输入是 `ImageLayer`，VIV-13 的瓦片层来了这里不改；`tests/e2e/builder/lib/pixelcompare.mjs`：固定视口（800×600、DPR 1、同一浏览器）读 canvas 像素（用 `render` 的读像素接口，不用截图压缩），比 Builder 预览与 Viewer 打开同一份 `.cnx` 的同一 section，返回不同的像素数和最大通道差；VIV-10 复用它
