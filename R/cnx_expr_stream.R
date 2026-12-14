@@ -233,12 +233,34 @@ cnx_gene_slices <- function(n_genes, n_slices) {
 #' once in blocks of cells.
 #' @param budget Values the blocks and the merge groups may hold.
 #' @param scratch Directory for the slice files (made and removed here).
+#' @param groups Group codes used to compute per-gene summaries in parallel.
 #' @noRd
-cnx_expr_feed_stream <- function(chunker, src, budget, scratch, what) {
+cnx_expr_feed_stream <- function(
+  chunker,
+  src,
+  budget,
+  scratch,
+  what,
+  groups = list()
+) {
   n_genes <- src$n_genes
   n_cells <- src$n_cells
   dir.create(scratch, recursive = TRUE, showWarnings = FALSE)
   on.exit(unlink(scratch, recursive = TRUE, force = TRUE), add = TRUE)
+  if (!is.null(src$csr)) {
+    workers <- cnx_expr_workers(n_cells)
+    if (workers > 1L) {
+      return(cnx_stream_pool(
+        chunker,
+        src,
+        budget,
+        scratch,
+        what,
+        groups,
+        workers
+      ))
+    }
+  }
   watch <- cnx_expr_watch(src)
   n_slices <- min(n_genes, 1024L)
   slice_of <- cnx_gene_slices(n_genes, n_slices)

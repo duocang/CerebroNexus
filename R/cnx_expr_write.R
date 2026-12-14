@@ -93,7 +93,7 @@ cnx_expr_chunker <- function(
     invisible(NULL)
   }
 
-  add <- function(g, rows, vals) {
+  add <- function(g, rows, vals, record = NULL) {
     if (g != st$next_gene || g > n_genes) {
       cnx_abort(
         sprintf("gene %s arrived out of order", format(g)),
@@ -104,27 +104,26 @@ cnx_expr_chunker <- function(
     if (g - pend$from >= batch) {
       pend_flush(g - 1L)
     }
-    n <- length(rows)
+    n <- if (is.null(record)) length(rows) else record$n
     if (!n) {
       # (its row of `pend$gene` stays zero: no values, chunk 0, offset 0)
       return(invisible(NULL))
     }
     i <- g - pend$from + 1L
-    vmax <- if (n < n_cells) max(0, max(vals)) else max(vals)
-    vmean <- sum(vals) / n_cells
+    if (is.null(record)) {
+      record <- cnx_gene_record(rows, vals, n_cells, groups)
+    }
     for (k in seq_along(groups)) {
-      level <- groups[[k]]$codes[rows + 1L]
-      by <- rowsum(vals, level, reorder = FALSE)
-      at <- as.integer(rownames(by)) + 1L
-      pend$sum[[k]][i, at] <- by[, 1L]
-      pend$nnz[[k]][i, ] <- tabulate(level + 1L, nbins = groups[[k]]$n_levels)
+      part <- record$groups[[k]]
+      pend$sum[[k]][i, part$at] <- part$sum
+      pend$nnz[[k]][i, ] <- part$nnz
     }
     size <- 8 * n
     if (size >= target && st$used > 0) {
       seal()
     }
-    pend$gene[i, ] <- c(n, vmax, vmean, st$k, st$used)
-    st$pieces[[length(st$pieces) + 1L]] <- cnx_expr_encode_record(rows, vals)
+    pend$gene[i, ] <- c(n, record$max, record$mean, st$k, st$used)
+    st$pieces[[length(st$pieces) + 1L]] <- record$bytes
     st$used <- st$used + size
     if (st$used >= target) {
       seal()
@@ -428,7 +427,8 @@ cnx_w_write_expression <- function(st) {
           src,
           budget,
           paste0(st$tmp, ".scratch-", eid),
-          what
+          what,
+          groups
         )
       } else {
         m <- cnx_expr_from_matrix(src$read(1L, st$n_cells), what)
