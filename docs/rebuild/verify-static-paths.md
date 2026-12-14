@@ -2,7 +2,7 @@
 
 问题：规格第 7.2 节要把数据集目录注册成 httpuv 静态路径，浏览器直接取数组，websocket 上只有 JSON。这在各种部署环境下是否可用？
 
-**结论（实测范围内）**：本地（Windows R 4.6.1，Shiny 1.15.0，httpuv 1.6.17）全部可用，并查出四个必须写进实现的陷阱（见"对规格的影响"）。Shiny Server、Posit Connect、shinyapps.io **未测**。
+**结论（实测范围内）**：本地（Windows R 4.6.1，Shiny 1.15.0，httpuv 1.6.17）全部可用，并查出四个必须写进实现的陷阱（见"对规格的影响"）。S-12 当时未测托管平台。A-02 已在开源 Shiny Server 上验证实际 CNX 资源路由，见 verify-hosting.md。Posit Connect、shinyapps.io 未测。
 
 ## 测了什么
 
@@ -49,7 +49,7 @@ Rscript tools/verify/static-paths/run_browser.R [port]
 
 | 环境 | 结论 | 依据与说明 |
 |---|---|---|
-| Shiny Server（开源版） | **未测** | 文档（https://docs.posit.co/shiny-server/ ）写到：文件在应用里找不到时"the request would be sent to Shiny which would then look for this file"，并且 Shiny Server 把 Shiny 的响应"pass this response back directly to the client"——即对应用路径下的 HTTP 请求会转给应用的 R 进程，静态路径在 R 进程内的 httpuv 里，与本地同一套代码。文档没有写压缩、缓存头、请求大小、`addResourcePath` 的任何限制，所以"自定义响应头是否到达浏览器"无法从文档确认。文档提到 `http_allow_compression` 设置，但抓取的文本里没有它的说明 |
+| Shiny Server（开源版） | **A-02 实测可用**，真实应用清单和数组通过，未重做本页独立 10 MiB 夹具 | 文档（https://docs.posit.co/shiny-server/ ）写到：文件在应用里找不到时"the request would be sent to Shiny which would then look for this file"，并且 Shiny Server 把 Shiny 的响应"pass this response back directly to the client"——即对应用路径下的 HTTP 请求会转给应用的 R 进程，静态路径在 R 进程内的 httpuv 里，与本地同一套代码。文档没有写压缩、缓存头、请求大小、`addResourcePath` 的任何限制，所以"自定义响应头是否到达浏览器"无法从文档确认。文档提到 `http_allow_compression` 设置，但抓取的文本里没有它的说明 |
 | Posit Connect | **未测** | 配置参考（https://docs.posit.co/connect/admin/appendix/configuration/ ）抓到的部分没有写静态文件、压缩、请求大小的设置（抓取只覆盖前 100,000 个字符，`Applications`、`Scheduler` 两节的描述没读到）。无法确认 |
 | shinyapps.io | **未测** | 应用文档页（https://docs.posit.co/shinyapps.io/guide/applications/ ）没有写静态文件、压缩、WebSocket；只写了部署包上限（免费版和 Starter 版 1 GB）。无法确认 |
 
@@ -67,4 +67,4 @@ Rscript tools/verify/static-paths/run_browser.R [port]
    - 启动时就给路径加响应头的做法：`onStart` 里 `later::later(f, 0)`，在 `f` 里用 `getShinyOption("server")$setStaticPath(.list = …)`；`onStart` 里直接取是空的。
 3. 第 4.7 节的结论再得一次独立证据（Windows、Chrome 158，浏览器侧 `fetch`）：Range 返回完整 200。
 4. 没有 `ETag`，只有 `Last-Modified`；规格第 7.2 节写的是 `immutable` 长缓存，不依赖 `ETag`，不受影响。
-5. 第 7.4 节"静态路径在这些环境下是否可用，由 S-12 验证"：本地可用；三个托管环境未测，结论移交 A-02。
+5. 第 7.4 节"静态路径在这些环境下是否可用，由 S-12 验证"：本地可用；A-02 已补测开源 Shiny Server，两个云平台未测。
