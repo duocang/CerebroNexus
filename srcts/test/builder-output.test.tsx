@@ -7,7 +7,7 @@ import { summaryOf } from "../src/builder/outputbar";
 import { outputOf } from "../src/builder/recipe";
 import { startBuilder } from "../src/builder/start";
 import type { Started } from "../src/builder/start";
-import { FakeBuilderPort, statePayload } from "./helpers/builder-port";
+import { FakeBuilderPort, resultOf, statePayload } from "./helpers/builder-port";
 
 const flush = () => act(() => new Promise<void>((r) => setTimeout(r, 0)));
 const running: Started[] = [];
@@ -128,17 +128,17 @@ describe("the build", () => {
   });
 
   it("offers Open App as a link once the app answers, and Show folder", async () => {
-    const port = await open({ output: { dir: "D:/out", name: "x" }, result: { path: "D:/out/x", kind: "app", datasets: 2, url: null } });
+    const port = await open({ output: { dir: "D:/out", name: "x" }, result: resultOf({ datasets: 2 }) });
     // `result` is shown only when the phase is `done`
     expect(document.querySelector(".bld-result")).toBeNull();
     const payload = statePayload({ output: { dir: "D:/out", name: "x" } });
     (payload.build as Record<string, unknown>).phase = "done";
-    (payload.build as Record<string, unknown>).result = { path: "D:/out/x", kind: "app", datasets: 2, url: null };
+    (payload.build as Record<string, unknown>).result = resultOf({ datasets: 2 });
     port.receive("bld_state", payload);
     await flush();
     expect(q(".bld-result").textContent).toContain("Starting the app");
     expect(document.querySelector('[data-action="open-app"]')).toBeNull();
-    (payload.build as Record<string, unknown>).result = { path: "D:/out/x", kind: "app", datasets: 2, url: "http://127.0.0.1:4000/" };
+    (payload.build as Record<string, unknown>).result = resultOf({ datasets: 2, url: "http://127.0.0.1:4000/" });
     port.receive("bld_state", payload);
     await flush();
     const a = q<HTMLAnchorElement>('[data-action="open-app"]');

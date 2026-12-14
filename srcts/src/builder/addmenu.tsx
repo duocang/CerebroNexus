@@ -5,10 +5,16 @@
 // bar says how far the reading is; nothing here waits for it.
 import type { VNode } from "preact";
 import { useRef, useState } from "preact/hooks";
+import type { BldExample } from "@cnx/bridge";
 import type { Sending } from "./model";
 
 export interface AddMenuProps {
   connected: boolean;
+  /** The bundled examples; a click adds one as a data set. */
+  examples: readonly BldExample[];
+  onExample(id: string): void;
+  /** A public demonstration: the examples are all there is to add. */
+  demo: boolean;
   /** `false` when R gave this page no address to upload to. */
   canUpload: boolean;
   sending: readonly Sending[];
@@ -25,7 +31,25 @@ export function pathsOf(text: string): string[] {
     .filter((line) => line !== "");
 }
 
-export function AddMenu({ connected, canUpload, sending, onPick, onPaths, onUpload }: AddMenuProps): VNode {
+function Examples({ examples, connected, open, onExample }: { examples: readonly BldExample[]; connected: boolean; open: boolean; onExample(id: string): void }): VNode | null {
+  if (examples.length === 0) return null;
+  return (
+    <details class="bld-examples" data-field="examples" open={open}>
+      <summary>Examples</summary>
+      <ul>
+        {examples.map((e) => (
+          <li key={e.id}>
+            <button type="button" data-example={e.id} title={e.detail} disabled={!connected} onClick={() => onExample(e.id)}>
+              {e.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+export function AddMenu({ connected, examples, onExample, demo, canUpload, sending, onPick, onPaths, onUpload }: AddMenuProps): VNode {
   const [typed, setTyped] = useState("");
   const chooser = useRef<HTMLInputElement>(null);
   const submit = (): void => {
@@ -34,6 +58,16 @@ export function AddMenu({ connected, canUpload, sending, onPick, onPaths, onUplo
     onPaths(paths);
     setTyped("");
   };
+  if (demo) {
+    return (
+      <section class="bld-add" aria-label="Add data sets" data-mode="demo">
+        <p class="bld-hint" data-field="demo.note">
+          This is a demonstration: it works with the bundled examples only.
+        </p>
+        <Examples examples={examples} connected={connected} open={true} onExample={onExample} />
+      </section>
+    );
+  }
   return (
     <section class="bld-add" aria-label="Add data sets">
       <div class="bld-add-buttons">
@@ -76,6 +110,7 @@ export function AddMenu({ connected, canUpload, sending, onPick, onPaths, onUplo
           }}
         />
       </label>
+      <Examples examples={examples} connected={connected} open={false} onExample={onExample} />
       {sending.length > 0 && (
         <ul class="bld-sending" aria-label="Files being sent">
           {sending.map((s) => (

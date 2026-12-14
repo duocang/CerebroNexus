@@ -23,6 +23,12 @@ export interface Sending {
   size: number;
 }
 
+/** What a request for the report is for: to be put on the clipboard, or to be read on the page. */
+type ReportUse = "copy" | "view";
+
+/** How often a page that is used tells R so (a demonstration closes a session nobody uses). */
+export const ACTIVITY_EVERY_MS = 30_000;
+
 /** The clipboard, with the old way as the fallback where the page is not a secure context. */
 export async function copyToClipboard(text: string): Promise<boolean> {
   try {
@@ -63,8 +69,13 @@ export class BuilderModel {
   readonly fault = computed<string | null>(() => this.faults.value.at(-1) ?? null);
   /** Files this browser is sending to R. The transfer is the page's own (R cannot see the file until it has arrived), so this is the one list of work kept here. */
   readonly sending = signal<readonly Sending[]>([]);
-  /** What the last copy of the report came to, in words; `null` before the first. */
+  /** What the last copy of the report or of the path came to, in words; `null` before the first. */
   readonly copied = signal<string | null>(null);
+  /** The text of the report of the last build, while the page shows it; `null` otherwise. R's text, not the page's. */
+  readonly report = signal<string | null>(null);
+  /** What each request for the report is for, by the number its answer carries. */
+  private readonly reports = new Map<number, ReportUse>();
+  private lastActivity = -Infinity;
   /** The file R wrote of each data set's columns, once read, by data set (what the metadata is configured from; R's file, not a choice of the page's). */
   readonly metas = signal<Readonly<Record<string, MetaLoad & { fingerprint: string }>>>({});
   /** The column of each data set whose levels the metadata page shows. */
@@ -92,10 +103,12 @@ export class BuilderModel {
     this.connected.value = bridge.connected();
     bridge.onState((state) => {
       this.state.value = state;
+      // a report is of the build that made it
+      if (state.build.phase !== "done") this.report.value = null;
       const reply = state.reply;
       if (reply === null) return;
       // the text of the report comes back with the answer to the request for it; only that request has text
-      if (reply.text !== null) void this.copyText(reply.text).then((ok) => (this.copied.value = ok ? "Report copied." : "The report could not be copied; the browser did not allow it."));
+      if (reply.text !== null) this.takeReport(reply.rid, reply.text);
       // an answer can accept a request and still say something (some of the files were not data sets)
       this.notice.value = reply.error ?? (reply.ok ? null : "The change was not accepted.");
       if (!reply.ok) this.refusals.value += 1;
@@ -124,7 +137,53 @@ export class BuilderModel {
   /** Ask R for the report of the last build; it is copied when it arrives. */
   copyReport(): void {
     this.copied.value = null;
-    this.action("report");
+    this.askReport("copy");
+  }
+
+  /** Show the report of the last build (or hide it, when it is shown); the text is R's. */
+  viewReport(): void {
+    if (this.report.value !== null) {
+      this.report.value = null;
+      return;
+    }
+    this.askReport("view");
+  }
+
+  /** Put the path of the result on the clipboard. */
+  async copyPath(path: string): Promise<void> {
+    const ok = await this.copyText(path);
+    this.copied.value = ok ? "Path copied." : "The path could not be copied; the browser did not allow it.";
+  }
+
+  /** Add one of the bundled examples as a data set. */
+  addExample(id: string): void {
+    this.action("add_example", { id });
+  }
+
+  /** The page was used (a click, a key, a scroll): a demonstration is told, at most every 30 seconds, so that it does not close the session. */
+  noteActivity(now: number = Date.now()): void {
+    if (this.state.value?.demo == null || !this.connected.value) return;
+    if (now - this.lastActivity < ACTIVITY_EVERY_MS) return;
+    this.lastActivity = now;
+    this.action("activity");
+  }
+
+  private askReport(use: ReportUse): void {
+    try {
+      this.reports.set(this.bridge.action("report"), use);
+    } catch (e) {
+      this.notice.value = (e as Error).message;
+    }
+  }
+
+  private takeReport(rid: number | null, text: string): void {
+    const use = (rid === null ? undefined : this.reports.get(rid)) ?? "copy";
+    if (rid !== null) this.reports.delete(rid);
+    if (use === "view") {
+      this.report.value = text;
+      return;
+    }
+    void this.copyText(text).then((ok) => (this.copied.value = ok ? "Report copied." : "The report could not be copied; the browser did not allow it."));
   }
 
   /** Open a data set's page; R is told, so that the one the user looks at is read first. */

@@ -97,12 +97,26 @@ export interface BldDataset {
 export type BuildPhase = "idle" | "locating" | "waiting" | "running" | "publishing" | "done" | "failed";
 export const BUILD_PHASES: readonly BuildPhase[] = ["idle", "locating", "waiting", "running", "publishing", "done", "failed"];
 
-/** What the last build made; `url` is the app once it answers. */
+/** A warning of the recipe as the report of a build lists it (spec 6.7.3): whether the user had acknowledged it. */
+export interface BldNote {
+  code: string;
+  dataset: string | null;
+  message: string;
+  acknowledged: boolean;
+}
+
+/** What the last build made; `url` is the app once it answers. In a demonstration `path` is only the name of the result. */
 export interface BldResult {
   path: string;
   kind: "app" | "datasets";
   datasets: number;
   url: string | null;
+  /** Why the app did not come up, when it did not. */
+  app_error: string | null;
+  /** The warnings of the build, from its report. */
+  notes: BldNote[];
+  /** The files and folders of the output that are not inside a data set, from its report. */
+  files: string[];
 }
 
 /** What the build button may do: `enabled` is the only thing the button looks at. */
@@ -125,6 +139,24 @@ export interface BldUpload {
   url: string;
   /** The most R takes in one file; `null` for no limit. */
   max_bytes: number | null;
+}
+
+/** A bundled example that can be added as a data set. */
+export interface BldExample {
+  id: string;
+  label: string;
+  detail: string;
+}
+
+/** Present when R runs as a public demonstration: only the examples can be used, and `closed` says why the session ended. */
+export interface BldDemo {
+  closed: string | null;
+}
+
+/** Where the result of a demonstration is downloaded from, and what the file is called. */
+export interface BldDownload {
+  url: string;
+  name: string;
 }
 
 /** A folder that was opened as a Project before, and whether a Project is still in it. */
@@ -172,6 +204,12 @@ export interface BldState {
   build: BldBuild;
   /** `null` when this page cannot upload. */
   upload: BldUpload | null;
+  /** The bundled examples, always (a local Builder offers them too). */
+  examples: BldExample[];
+  /** `null` for a Builder that is not a demonstration. */
+  demo: BldDemo | null;
+  /** `null` until a demonstration has a result to give. */
+  download: BldDownload | null;
   /** The Project, and the list of the ones opened before; `null` for a state that says nothing of Projects. */
   project: BldProject | null;
   /** Present when this state answers a request of this page. */
@@ -317,6 +355,36 @@ function parseUpload(x: unknown): BldUpload | null {
   return { url: need(x, "url", isText, "bld_state.upload"), max_bytes: orNull(x.max_bytes, isNumber, "bld_state.upload.max_bytes") };
 }
 
+function parseExamples(x: unknown): BldExample[] {
+  const where = "bld_state.examples";
+  if (!isArray(x)) throw new BridgeError(`${where} is missing or of the wrong kind`);
+  return x.map((e, i) => {
+    if (!isObject(e)) throw new BridgeError(`${where}[${i}] is not an object`);
+    return { id: need(e, "id", isText, `${where}[${i}]`), label: need(e, "label", isText, `${where}[${i}]`), detail: need(e, "detail", isText, `${where}[${i}]`) };
+  });
+}
+
+function parseDemo(x: unknown): BldDemo | null {
+  if (x === undefined || x === null) return null;
+  if (!isObject(x)) throw new BridgeError("bld_state.demo is not an object");
+  return { closed: orNull(x.closed, isText, "bld_state.demo.closed") };
+}
+
+function parseDownload(x: unknown): BldDownload | null {
+  if (x === undefined || x === null) return null;
+  if (!isObject(x)) throw new BridgeError("bld_state.download is not an object");
+  return { url: need(x, "url", isText, "bld_state.download"), name: need(x, "name", isText, "bld_state.download") };
+}
+
+function parseNotes(x: unknown, where: string): BldNote[] {
+  if (!isArray(x)) throw new BridgeError(`${where} is missing or of the wrong kind`);
+  return x.map((n, i) => {
+    const w = `${where}[${i}]`;
+    if (!isObject(n)) throw new BridgeError(`${w} is not an object`);
+    return { code: need(n, "code", isText, w), dataset: orNull(n.dataset, isText, `${w}.dataset`), message: need(n, "message", isText, w), acknowledged: need(n, "acknowledged", isBool, w) };
+  });
+}
+
 function parseProject(x: unknown): BldProject | null {
   if (x === undefined || x === null) return null;
   if (!isObject(x)) throw new BridgeError("bld_state.project is not an object");
@@ -356,6 +424,9 @@ function parseBuild(x: Record<string, unknown>): BldBuild {
       kind,
       datasets: need(raw, "datasets", isNumber, `${where}.result`),
       url: orNull(raw.url, isText, `${where}.result.url`),
+      app_error: orNull(raw.app_error, isText, `${where}.result.app_error`),
+      notes: parseNotes(raw.notes, `${where}.result.notes`),
+      files: need(raw, "files", isTexts, `${where}.result`),
     };
   }
   return {
@@ -401,6 +472,9 @@ export function parseState(payload: unknown): BldState {
     datasets: need(payload, "datasets", isArray, "bld_state").map(parseDataset),
     build: parseBuild(build),
     upload: parseUpload(payload.upload),
+    examples: parseExamples(payload.examples),
+    demo: parseDemo(payload.demo),
+    download: parseDownload(payload.download),
     project: parseProject(payload.project),
     reply: parseReply(payload.reply),
   };
