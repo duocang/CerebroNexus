@@ -51,18 +51,20 @@ describe("Z and T planes (WebGL2)", () => {
     );
     expect(steps.uploaded).toBe(keys.length);
     const seen = new Set<string>();
+    // each plane's reference is made once; the pictures drawn on later visits are compared with the same one
+    const wants = new Map<string, Uint8Array>(planes.map(([z, t]) => [`${z},${t}`, p.reference({ ...p.layer, plane: { z, t } })]));
     for (const s of steps.out) {
       expect(s.tileUploads, `plane ${s.z},${s.t}`).toBe(steps.uploaded);
       expect(s.flushed).toBe(1);
       expect(s.frames).toBe(1);
-      const want = p.reference({ ...p.layer, plane: { z: s.z, t: s.t } });
-      expect(compare(s.pixels, want, PANEL.width).max, `plane ${s.z},${s.t}`).toBeLessThanOrEqual(1);
+      expect(compare(s.pixels, wants.get(`${s.z},${s.t}`) as Uint8Array, PANEL.width).max, `plane ${s.z},${s.t}`).toBeLessThanOrEqual(1);
       seen.add(`${s.z},${s.t}`);
     }
     expect(seen.size).toBe(4);
     // the planes really differ: the reference of plane (1, 0) is not the reference of (0, 0)
-    expect(compare(p.reference({ ...p.layer, plane: { z: 1, t: 0 } }), p.reference(), PANEL.width).over2).toBeGreaterThan(500);
-    expect(compare(p.reference({ ...p.layer, plane: { z: 0, t: 1 } }), p.reference(), PANEL.width).over2).toBeGreaterThan(500);
+    const origin = wants.get("0,0") as Uint8Array;
+    expect(compare(wants.get("1,0") as Uint8Array, origin, PANEL.width).over2).toBeGreaterThan(500);
+    expect(compare(wants.get("0,1") as Uint8Array, origin, PANEL.width).over2).toBeGreaterThan(500);
   });
 
   maybe("draws nothing for a plane none of whose tiles have arrived, not the tiles of another plane", async () => {
