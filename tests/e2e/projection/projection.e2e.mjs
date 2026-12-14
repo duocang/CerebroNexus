@@ -813,7 +813,16 @@ describe("PRJ-C-14 Split by, the labels of the groups, the border and square pic
     assert.ok(picked.n > 0);
     // a three-dimensional projection has no Split by; the first one is two-dimensional
     await choose(page, "Split by", "sample");
-    await page.locator(".cnx-controls label", { hasText: "Show all panels" }).locator("input").check();
+    const local = page.locator(".cnx-controls label", { hasText: "Show all panels" }).locator("input");
+    const global = page.locator(".cnx-preferences [data-switch='Show all panels'] input");
+    await local.check();
+    assert.equal(await global.isChecked(), true);
+    await global.uncheck();
+    await page.waitForFunction((input) => !input.checked, await local.elementHandle());
+    assert.equal(await local.isChecked(), false);
+    await global.check();
+    await page.waitForFunction((input) => input.checked, await local.elementHandle());
+    assert.equal(await local.isChecked(), true);
     await page.waitForFunction((k) => window.__cnxProbe.panels().length === k, sample.levels.length);
     await settled(page, 600);
     let s = await probe(page);
