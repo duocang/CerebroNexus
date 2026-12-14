@@ -34,13 +34,13 @@ export function suggestedGenes(moran: readonly string[], has: (gene: string) => 
 }
 
 /** What the colour menu offers, in order (TRK-005). */
-export function colourChoices(fields: readonly FieldEntry[], hasGenes: boolean, hasMeta: boolean): Array<{ value: string; label: string }> {
+export function colourChoices(fields: readonly FieldEntry[], hasGenes: boolean, hasMeta: boolean): Array<{ value: string; label: string; group: string }> {
   return [
-    { value: TYPE, label: "Cell type" },
-    { value: CLUSTER, label: "Cluster" },
-    ...(hasGenes ? [{ value: GENE, label: "Gene expression" }] : []),
-    ...(hasMeta ? [{ value: META, label: "Meta / analysis field" }] : []),
-    ...fields.map((f) => ({ value: `${FIELD}${f.id}`, label: f.label })),
+    { value: TYPE, group: "Grouping variables", label: "Cell type" },
+    { value: CLUSTER, group: "Grouping variables", label: "Cluster" },
+    ...(hasGenes ? [{ value: GENE, group: "Expression and analysis", label: "Gene expression" }] : []),
+    ...(hasMeta ? [{ value: META, group: "Expression and analysis", label: "Meta / analysis field" }] : []),
+    ...fields.map((f) => ({ value: `${FIELD}${f.id}`, group: "Positioning metrics", label: f.label })),
   ];
 }
 

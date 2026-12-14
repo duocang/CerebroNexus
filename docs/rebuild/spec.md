@@ -2282,3 +2282,7 @@ Viewer 和 Builder 是同一个项目的两条并行工作线，共用格式、�
 | `addImmuneRepertoire`、`addPercentMtRibo`、`calculatePercentGenes`、`extractMonocleTrajectory`、`getEnrichedPathways`、`getMarkerGenes`、`getMostExpressedGenes`、`performGeneSetEnrichmentAnalysis`、`hla_normalize_typing`、`convertSCEToSeurat`、`readH5adAsSCE`、`readSpatialDataAsSCE`、`downloadDemoData` | 保留（作用于源对象，与格式无关）；`downloadDemoData` 改为下载 CNX |
 | `Cerebro`（类）、`saveCerebro`、`convertCerebro`、`buildViewerPack`、`readViewerPack`、`validateViewerPack` | 删除 |
 | 新增 | `validateCerebro`、`packCerebro`、`unpackCerebro`、`buildCerebro` |
+
+### VP-05c 表单接入约定
+
+Spatial 把已有 Auto 放在 Point size 旁，开启时锁定当前倍率，关闭后继续编辑。保持 0.25–4 倍、各切片预设和缩放算法。Trekker 的 Colour by 按细胞分组、表达与分析、定位指标列出，保留选项标识和顺序。这两处接线随公共控件验收，页面其余调整归 VP-05i、VP-05n。

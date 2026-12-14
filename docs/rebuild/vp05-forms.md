@@ -21,11 +21,11 @@
 | LV-04 | 已改：Colour by 分组 "Grouping variables"、"Other categorical"、"Continuous"、"Gene expression"；不可选项写 "X — N levels, too many to colour"；去掉灰色的 hint。"Mean expression" 没做（多基因均值是 LNK-011，需 R 派生，不属于本任务）；"Gene expression" 仍是单基因。 |
 | TJ-02 | 已改：Trajectory 的 Colour by 分 "Trajectory"（State、Pseudotime）与 "Grouping variables"。Split by 不属于表单控件，归页面任务。 |
 | GE-03 | 已在 FP-13 完成（"Projections"/"Trajectories" 分组），本任务未动。 |
-| TK-05、FP-05 第 9 项 | Trekker 的 Gene 是单基因字段（`single`），占位取旧版原文。FP-05 第 9 项"带分组的图着色"：核对旧 HLA 与旧 Trekker 的 Colour by（`hla_tcr_motifs/data.R` 的 `hla_color_by_choices`、`trekker/server.R`），两处旧版都是平铺列表、没有分组，所以没有加分组；待所有者确认 todo 里"Trekker 图着色"是不是别的意思。 |
+| TK-05、FP-05 第 9 项 | Trekker 保留单基因搜索。Colour by 分 Grouping variables、Expression and analysis、Positioning metrics 三组，保留原顺序和标识。HLA 用自己的领域选项，详见 FP-05。 |
 | C-25、GE-06、SP-08 | 已改：见上，外观按旧 selectize。Spatial 的 Gene 单选，标签 "Gene"。因新架构必须不同的地方：没有 selectize，自己的 combobox + 虚拟列表。 |
-| GE-16 | 悬停预览卡的内容和位置未动；旧版下拉里悬停出的卡与新版 `PreviewCard` 的外观对照见截图 `gene_expression/gene-hover`。 |
+| GE-16 | 修复宽屏预览卡被工具栏推到窗口外的问题。宽屏紧跟输入框，窄屏贴近窗口下沿。截图脚本保留指针，并检查卡片四边均在窗口内。 |
 | C-24、GE-09、SP-09、LV-07 | RGB 字段部件已做。Expression 页和 Spatial/Linked 共用的 `GenePanel` 已换用（为了有地方出截图，改动都只是把原来内联的三个输入换成部件）；Spatial 的 "RGB layout" 下拉文案（"Composite RGB"）仍是 VP-05i 的事。 |
-| C-20 | `PointSize` 已做并有单测；各页接入 Auto 需要会话里有 Auto 状态（Spatial 的 "Groups and points" 区已有 Auto point size），归 VP-05d、VP-05i、VP-05j。标签 "Point opacity" 各页已是。量程见下。 |
+| C-20 | Spatial 的 Auto 移至滑块标题旁，开启时保留倍率、禁用调节，关闭时恢复。仍按每张切片的预设与倍率计算。Linked 的页面接入归 VP-05j。 |
 
 ## 点大小量程
 
@@ -34,7 +34,7 @@
 ## 对页面任务的需求
 
 - VP-05g：Expression 的工具栏里基因字段宽度（`.cnx-gene-box` 现为 flex 伸展，旧版约 220 px）。
-- VP-05i、VP-05j：`GeneSelector` 的 `onHover` 接预览卡（Spatial、Linked 目前没接）；Auto 点大小接 `PointSize`。
+- VP-05i、VP-05j：`GeneSelector` 的 `onHover` 接预览卡（Spatial、Linked 目前没接）；Linked 的 Auto 点大小接 `PointSize`。
 - e2e：Sections 与 Panels 的复选框现在只在字段得到焦点时才在页面里；`tests/e2e/spatial/chips.mjs` 的 `chipBox` 先聚焦各 chips 字段再找框；基因字段没有 Add / Clear 按钮了，回车取名，"None" 或芯片的 × 清除（`expression/helpers.mjs` 已改）。
 
 ## 截图（新版构建 3f775b495，旧版取自基线 cc06cf5e8）
@@ -48,13 +48,18 @@
 | 基因字段：有芯片、弹出、悬停 | `gene_expression/genes`、`genes-open`、`gene-hover`、暗色 `genes-open-dark` |
 | RGB 字段 | `gene_expression/rgb` |
 | 分组下拉 | `linked_views/colour-open` |
-| 点大小 + Auto | 页面未接，无截图，只有单测 |
+| 点大小 + Auto | 见本轮 point-auto.png，旧基线无同一夹具。 |
 
 ## 没做 / 未测
 
-- 悬停预览卡：`gene-hover` 截图里新旧两边都没出卡（截图时机），预览卡的外观未对照。
+
 - 基因弹出列表一屏 8 行（旧版约 20 行），行高与旧版相当，未加高。
-- Point size 的 Auto 未接页面（见上），只有 `ui-forms.test.tsx` 的单测。
+
 - Sections 的 `sections-all-open` 没有旧版对照图（旧基线没拍这个状态）。
-- Linked "Mean expression"（LNK-011）未做；Trekker/HLA 分组见上，待所有者确认。
-- 其余见汇报。
+- Linked 的 Mean expression 属于 LNK-011。
+
+## 2026-12-14 复核
+
+截图与日志在 C:/Users/wangx/Projects/catch/rebuild/resume1214。forms/gene_expression 下有 visium-prostate 的 genes-open、gene-hover、rgb 三组 1440×900 并排截图。旧版悬停图没有卡片，仅能对照列表。新版 A2M 卡片显示 6,236 / 6,914 个细胞，已核实四边可见。cshots/point-auto.png 取自 presets.cnx，倍率 2 关掉 Auto 后仍是 2，三块面板分别为 16、8、5 像素。
+
+WSL 的 npm run all 为 112 文件、1767 项成功、1 项跳过，check-dist 一致，硬规则无违规。e2e:spatial 12/12、e2e:expression 22/22、e2e:linked 18/18、e2e:specialist 69/69。补上预览位置校验后复跑 EXP-C-15 为 2/2。未测真 GPU 时间。
