@@ -4,7 +4,7 @@ import { axes2d } from "@cnx/state";
 import type { Axes, Bounds } from "@cnx/state";
 import { parseColor } from "./palette";
 import type { Ctx } from "./canvas2dpoints";
-import type { ImageLayer, OverlayLayer, PanelSpec } from "./renderer";
+import type { CellPass, ImageLayer, OverlayLayer, PanelSpec } from "./renderer";
 
 const TAU = 2 * Math.PI;
 
@@ -62,6 +62,33 @@ function lines(g: Ctx, v: Axes, spec: PanelSpec, cx: number, cy: number, xy: Flo
   g.stroke();
 }
 
+/** The fills (one path of all the triangles, so the seams between them show nothing) and outlines of the cells' polygons. */
+function cellPasses(g: Ctx, v: Axes, spec: PanelSpec, cx: number, cy: number, xy: Float32Array, passes: readonly CellPass[]): void {
+  const ox = spec.rect.x + spec.rect.width / 2;
+  const oy = spec.rect.y + spec.rect.height / 2;
+  for (const pass of passes) {
+    const t = pass.triangles;
+    if (t !== undefined && t.length > 0) {
+      g.beginPath();
+      for (let k = 0; k + 2 < t.length; k += 3) {
+        for (let c = 0; c < 3; c++) {
+          const a = (t[k + c] as number) * 2;
+          const dx = (xy[a] as number) - cx;
+          const dy = (xy[a + 1] as number) - cy;
+          const x = ox + v.ux * dx + v.uy * dy;
+          const y = oy - (v.vx * dx + v.vy * dy);
+          if (c === 0) g.moveTo(x, y);
+          else g.lineTo(x, y);
+        }
+        g.closePath();
+      }
+      g.fillStyle = cssColor(pass.color, pass.opacity);
+      g.fill();
+    }
+    if (pass.segments !== undefined) lines(g, v, spec, cx, cy, xy, pass.segments, pass.color, pass.opacity, pass.width ?? 1);
+  }
+}
+
 /**
  * The lines and polygons meant to lie under the points (`below`), or, with `below` false, the rest: the lines that go
  * over the points and the points of the overlay.
@@ -73,6 +100,8 @@ export function drawOverlay(g: Ctx, spec: PanelSpec, bounds: Bounds, yDown: bool
   const v = axes2d(camera, bounds, spec.rect, yDown);
   const ox = spec.rect.x + spec.rect.width / 2;
   const oy = spec.rect.y + spec.rect.height / 2;
+  const cells = layer.cells;
+  if (cells !== undefined) cellPasses(g, v, spec, camera.cx, camera.cy, cells.xy, below ? cells.under : (cells.over ?? []));
   if (below) {
     for (const p of layer.polygons ?? []) {
       if (p.xy.length < 6) continue;
