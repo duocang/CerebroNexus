@@ -13,6 +13,8 @@ import type { Renderer } from "@cnx/render";
 import type { Store } from "@cnx/store";
 import { Legend, readTokens, THEME_EVENT } from "@cnx/ui";
 import { SpatialSession } from "../pages/spatial/session";
+import { applySpatialDraft } from "./spatialdraft";
+import type { RecipeDataset } from "./recipe";
 import { applyColumn } from "./preview";
 import type { PreviewChoice } from "./preview";
 
@@ -20,6 +22,7 @@ export interface SpatialPreviewProps {
   store: Store;
   entry: DatasetEntry;
   choice: PreviewChoice;
+  spatial?: RecipeDataset["spatial"];
   /** The probe is told of the session (`null` when it goes away). */
   onSession(session: SpatialSession | null): void;
 }
@@ -27,7 +30,7 @@ export interface SpatialPreviewProps {
 /** The value of the section picker that stands for every section. */
 const ALL = "*";
 
-export function SpatialPreview({ store, entry, choice, onSession }: SpatialPreviewProps): VNode {
+export function SpatialPreview({ store, entry, choice, onSession, spatial }: SpatialPreviewProps): VNode {
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const [session, setSession] = useState<SpatialSession | null>(null);
@@ -52,9 +55,9 @@ export function SpatialPreview({ store, entry, choice, onSession }: SpatialPrevi
     let live = true;
     let made: SpatialSession | null = null;
     const fit = (): void => {
-      const r = box.getBoundingClientRect();
-      const w = Math.max(1, Math.floor(r.width));
-      const h = Math.max(1, Math.floor(r.height));
+      // The canvas fills the content inside the frame border.
+      const w = Math.max(1, box.clientWidth);
+      const h = Math.max(1, box.clientHeight);
       renderer.resize(w, h, window.devicePixelRatio || 1);
       made?.resize({ width: w, height: h });
     };
@@ -89,6 +92,10 @@ export function SpatialPreview({ store, entry, choice, onSession }: SpatialPrevi
       setSession(null);
     };
   }, [entry.base_url, entry.fingerprint, store]);
+
+  useEffect(() => {
+    if (session !== null) applySpatialDraft(session, spatial);
+  }, [session, spatial]);
 
   const colorsKey = JSON.stringify(choice.colors);
   useEffect(() => {
