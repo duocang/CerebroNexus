@@ -49,6 +49,8 @@ function makeCanvas(width: number, height: number): HTMLCanvasElement | Offscree
 
 export class TilePainter {
   private readonly made = new Map<string, Composition>();
+  /** Compositions made since the painter was made (a frame that draws a remembered one does not count). */
+  composes = 0;
 
   constructor(private readonly store: TileStore) {}
 
@@ -117,6 +119,7 @@ export class TilePainter {
     from: Map2,
     channels: readonly TileChannel[],
   ): Composition {
+    this.composes += 1;
     const { level } = visibleTiles({ matrix: layer.matrix, levels: layer.levels, camera, bounds: space.bounds, rect, yDown: space.yDown, dpr, maxTiles: MAX_TILES_PER_DRAW });
     const last = layer.levels.length - 1;
     // the tiles of the level the view needs, and under them the coarsest level, which is what is there while those come

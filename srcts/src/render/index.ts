@@ -1,6 +1,6 @@
 export { createRenderer, FLAG_HIDDEN, FLAG_SELECTED } from "./renderer";
 export { CANVAS2D_MAX_POINTS, CANVAS2D_MOVING_POINTS, CANVAS2D_SETTLE_MS, createCanvas2dRenderer } from "./canvas2d";
-export type { Canvas2dOptions, Canvas2dRenderer, Capped } from "./canvas2d";
+export type { Canvas2dOptions, Canvas2dRenderer, Capped, ChannelsCapped } from "./canvas2d";
 export { gpuReport } from "./gpureport";
 export type { GpuReport } from "./gpureport";
 export type { Coloring, ImageLayer, OverlayLayer, PanelSpec, Renderer, RendererOptions, SpaceInput } from "./renderer";

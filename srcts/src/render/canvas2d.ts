@@ -34,7 +34,7 @@ export type Capped = Record<string, { drawn: number; of: number }>;
 /** The same for the channels of a tiled picture: the panels that showed more than `CANVAS2D_MAX_CHANNELS` and drew that many. */
 export type ChannelsCapped = Record<string, { drawn: number; of: number }>;
 
-export type Canvas2dRenderer = Renderer & { readonly stats: Renderer["stats"] & { capped: Capped; channelsCapped: ChannelsCapped } };
+export type Canvas2dRenderer = Renderer & { readonly stats: Renderer["stats"] & { capped: Capped; channelsCapped: ChannelsCapped; tileComposes: number } };
 
 const sameCamera = (a: Camera, b: Camera): boolean => {
   if (a.kind === "2d" && b.kind === "2d") {
@@ -58,7 +58,7 @@ export function createCanvas2dRenderer(canvas: HTMLCanvasElement | OffscreenCanv
 
   const capped: Capped = {};
   const channelsCapped: ChannelsCapped = {};
-  const stats = Object.assign(newStats(), { frames: 0, panelDraws: 0, capped, channelsCapped });
+  const stats = Object.assign(newStats(), { frames: 0, panelDraws: 0, capped, channelsCapped, tileComposes: 0 });
   const device = { name: "Canvas 2D", software: true, backend: "canvas2d" as const };
   const spaces = new Map<string, PointSpace>();
   const panels = new Map<string, PanelSpec>();
@@ -107,6 +107,7 @@ export function createCanvas2dRenderer(canvas: HTMLCanvasElement | OffscreenCanv
       const picture = spec.image === undefined ? undefined : pictures.get(spec.image.id);
       if (spec.image !== undefined && picture !== undefined) drawPicture(g, spec, space.bounds, space.yDown, spec.image, picture, dpr);
       const tiles = painter.paint(g, id, spec, space, dpr, moving);
+      stats.tileComposes = painter.composes;
       if (tiles.channels === null) delete channelsCapped[id];
       else {
         channelsCapped[id] = tiles.channels;
