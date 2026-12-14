@@ -32,9 +32,11 @@
       }
       previousError = document.getElementById('auth-msg_auth');
       submitted = true;
+      window.addEventListener('beforeunload', showHandoff);
       setPending(true);
     });
     $document.on('shiny:disconnected.cnxLogin', function () {
+      clearHandoff();
       setPending(false);
       button.disabled = true;
     });
@@ -42,31 +44,45 @@
       if (!pending) button.disabled = false;
     });
 
+    // A provider can navigate directly or remove the form in place.
+    function showHandoff() {
+      if (submitted && !document.getElementById('cnx-login-handoff')) {
+        var bridge = document.createElement('div');
+        bridge.id = 'cnx-login-handoff';
+        bridge.className = 'cnx-login-handoff';
+        bridge.setAttribute('role', 'status');
+        var copy = document.createElement('div');
+        var brand = root.querySelector('.cnx-login-brand');
+        if (brand) copy.appendChild(brand.cloneNode(true));
+        var message = document.createElement('div');
+        message.textContent = 'Opening workspace…';
+        copy.appendChild(message);
+        bridge.appendChild(copy);
+        document.body.appendChild(bridge);
+      }
+    }
+    function clearHandoff() {
+      window.removeEventListener('beforeunload', showHandoff);
+      var bridge = document.getElementById('cnx-login-handoff');
+      if (bridge) bridge.remove();
+      submitted = false;
+    }
+    window.addEventListener('pageshow', function (event) {
+      if (!event.persisted || !submitted) return;
+      clearHandoff();
+      setPending(false);
+    });
+
     var observer = new MutationObserver(function () {
       if (!root.isConnected) {
-        // The provider removes the form before the app is shown. A neutral
-        // screen stays; nothing of the form is copied.
-        if (submitted && !document.getElementById('cnx-login-handoff')) {
-          var bridge = document.createElement('div');
-          bridge.id = 'cnx-login-handoff';
-          bridge.className = 'cnx-login-handoff';
-          bridge.setAttribute('role', 'status');
-          var copy = document.createElement('div');
-          var brand = root.querySelector('.cnx-login-brand');
-          if (brand) copy.appendChild(brand.cloneNode(true));
-          var message = document.createElement('div');
-          message.textContent = 'Opening workspace…';
-          copy.appendChild(message);
-          bridge.appendChild(copy);
-          document.body.appendChild(bridge);
-        }
+        showHandoff();
         observer.disconnect();
         $document.off('.cnxLogin');
         return;
       }
       var error = document.getElementById('auth-msg_auth');
       if (pending && error && error !== previousError) {
-        submitted = false;
+        clearHandoff();
         setPending(false);
         var field = document.getElementById('auth-user_pwd');
         if (field) field.focus();
