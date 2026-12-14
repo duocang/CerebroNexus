@@ -3,7 +3,7 @@
 // shows, never how it is built, and hands out copies, so a test cannot change
 // the page through it.
 import { BridgeError } from "./bridge";
-import type { BldJob, DatasetStatus, ValuesState } from "./bldbridge";
+import type { BldJob, BldPicture, DatasetStatus, ValuesState } from "./bldbridge";
 
 /** A problem as the contracts write it: `block` stops the build, `warn` does not. */
 export interface ProbeProblem {
@@ -23,6 +23,8 @@ export interface ProbeDataset {
   /** The names of the columns and of the projections the file's head lists; `null` until it is read. */
   columns: string[] | null;
   reductions: string[] | null;
+  /** What R says of the file of each picture of the sections, in the order of the recipe. */
+  pictures: BldPicture[];
   /** The states the data set has shown since the page opened, one after another without repeats. */
   statusHistory: DatasetStatus[];
 }

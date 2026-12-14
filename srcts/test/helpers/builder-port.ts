@@ -3,7 +3,7 @@
 import type { BldDataset, BldIssue, BldMeta, BldPreview, ShinyPort } from "@cnx/bridge";
 
 /** A data set as the tests write it: the preview is left out unless it matters. */
-export type DatasetRow = Omit<BldDataset, "preview" | "preview_error" | "values" | "columns" | "reductions" | "assays" | "detected" | "meta"> & { preview?: BldPreview | null; meta?: BldMeta | null; preview_error?: string | null; values?: BldDataset["values"]; columns?: BldDataset["columns"]; reductions?: BldDataset["reductions"]; assays?: BldDataset["assays"]; detected?: BldDataset["detected"] };
+export type DatasetRow = Omit<BldDataset, "preview" | "preview_error" | "values" | "columns" | "reductions" | "assays" | "detected" | "meta" | "pictures" | "content" | "attached" | "files"> & { content?: BldDataset["content"]; attached?: BldDataset["attached"]; files?: BldDataset["files"]; preview?: BldPreview | null; meta?: BldMeta | null; preview_error?: string | null; values?: BldDataset["values"]; columns?: BldDataset["columns"]; reductions?: BldDataset["reductions"]; assays?: BldDataset["assays"]; detected?: BldDataset["detected"]; pictures?: BldDataset["pictures"] };
 
 export class FakeBuilderPort implements ShinyPort {
   handlers = new Map<string, (p: unknown) => void>();
@@ -71,7 +71,7 @@ export function statePayload(over: Partial<{ version: number; names: string[]; d
     version: over.version ?? 0,
     recipe: recipeJson(names, over.output ?? {}, over.recipe ?? {}),
     issues,
-    datasets: (over.datasets ?? names.map((name, i) => ({ id: `d${String(i + 1).padStart(2, "0")}`, name, status: "ready" as const, detail: null, preview: null }))).map((row) => ({ values: "ready", ...row })),
+    datasets: (over.datasets ?? names.map((name, i) => ({ id: `d${String(i + 1).padStart(2, "0")}`, name, status: "ready" as const, detail: null, preview: null }))).map((row) => ({ values: "ready", pictures: [], content: null, attached: null, files: [], ...row })),
     build: { enabled: over.enabled ?? blocking === 0, blocking, warnings: over.warnings ?? 0, running: over.running ?? false, phase: over.running ? "running" : "idle", error: null, accounts: over.accounts ?? [], result: over.result ?? null },
   };
   if (over.reply !== undefined) payload.reply = over.reply;

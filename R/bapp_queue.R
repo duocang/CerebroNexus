@@ -87,6 +87,7 @@ bapp_ws_close <- function(ws) {
   for (pick in ws$picks) {
     bapp_pick_kill(pick)
   }
+  bapp_pictures_stop(ws)
   publish <- ws$build_job$publish
   if (!is.null(publish)) {
     tryCatch(mirai::stop_mirai(publish), error = function(e) NULL)
@@ -103,6 +104,7 @@ bapp_ws_close <- function(ws) {
 #' paths, so it is given the whole one, as a file.
 #' @noRd
 bapp_engine_recipe <- function(recipe, base) {
+  recipe <- bapp_picture_engine_paths(recipe, base)
   for (i in seq_along(recipe$datasets)) {
     s <- recipe$datasets[[i]]$source
     if (identical(s$kind, "upload")) {
@@ -168,6 +170,11 @@ bapp_ws_results <- function(ws, plan, id) {
 #' @noRd
 bapp_ws_staged <- function(ws) {
   out <- lapply(ws$source_state, function(state) list(source = state))
+  # an analysis that ended without a result is a problem of the list
+  problems <- bapp_analysis_problems(ws)
+  for (id in names(problems)) {
+    out[[id]]$problems <- problems[[id]]
+  }
   if (!isTRUE(ws$engine) || is.null(ws$jobs) || !length(ws$recipe$datasets)) {
     return(out)
   }
@@ -467,6 +474,7 @@ bapp_ws_refresh <- function(ws) {
     eng_jobs_release(jobs, "builder/ahead")
     ws$plan_nodes <- bapp_plan_nodes(NULL)
     ws$plan <- NULL
+    bapp_ws_forget_left_analyses(ws)
     return(invisible(FALSE))
   }
   current <- if (!is.null(ws$current) && ws$current %in% ids) {
@@ -486,6 +494,8 @@ bapp_ws_refresh <- function(ws) {
   }
   ws$plan_nodes <- bapp_plan_nodes(pre$plan)
   ws$plan <- pre$plan
+  # an analysis the recipe no longer asks for starts afresh when it does again
+  bapp_ws_forget_left_analyses(ws)
   invisible(bapp_ws_adopt(ws, pre$recipe))
 }
 
@@ -563,6 +573,10 @@ bapp_task_signature <- function(tasks) {
 #' @noRd
 bapp_ws_tick <- function(ws) {
   bapp_ws_project_tick(ws)
+  # what the checks of the pictures found is told to the pages at once
+  if (bapp_ws_pictures_tick(ws)) {
+    bapp_ws_publish(ws)
+  }
   jobs <- ws$jobs
   if (is.null(jobs) || isTRUE(ws$closed)) {
     return(invisible(FALSE))

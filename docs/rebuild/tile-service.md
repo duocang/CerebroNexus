@@ -63,3 +63,7 @@ GET <前缀>/tile/<指纹>/<sid>/<iid>?l=<层>&x=<列>&y=<行>&c=<通道,通道,
 - **本机**：`tiff` 资源和 `link` 按清单的 `index`（没有时读一次目录链并缓存）从文件里按字节范围读；每个请求都核对用到的那个文件还在（404）、字节数与清单一致（409）。`link` 的路径必须在 `linked_image_dirs` 之下（否则 403）；名单默认空。OME-Zarr 的块在 R 里解码。
 - **远程**：`R/img_remote_http.R` 是唯一发请求的地方，每个出口前先 `img_host_allowed()`；主机名单是 `config.json` 的 `remote_image_hosts`（默认空，只认主机名，不带协议、端口、路径）。目录链和 tile 索引由后台守护进程读一次（预读，应用启动时先起 3 个守护进程，会话开始时预读初始数据集的远程图；Viewer 不告诉 R 选了哪个数据集，所以其余数据集的远程图在第一个瓦片请求时读），之后每个通道一个任务取字节范围，三个守护进程各自记住读过的文件大小 300 秒；文件大小与描述时不同报 409。`options(cerebro.viewer_tile_workers = 0)` 时在本进程里读（测试用）。
 - **状态码的补充**：远程主机不在名单 403（不发请求）；连不上、没有 `Accept-Ranges`、重定向、服务器不认范围请求：502；远程图的宽高、层数、通道数与清单不符：409。
+
+## 6. 浏览器端怎么拼地址（VIV-13e，`Dataset.tileUrl()`）
+
+数据集的 `base_url`（`cnx_datasets` 消息，第 9.1 节）是 `<前缀>/<指纹>`，没有末尾斜杠；瓦片路由在它旁边：`<前缀>/tile/<指纹>/<sid>/<iid>`。`tileUrl(section, image, {level, x, y, channels, z?, t?})` 去掉 `base_url` 末尾的 `/<指纹>` 得到 `<前缀>`；`base_url` 不以指纹结尾时报 `ProtocolError`（不猜）。参数次序固定为 `l、x、y、c、z、t`，与 `tests/protocol-samples/tile/samples.json` 的查询逐字相同；`z`、`t` 只有图真有这条轴（清单 `size_z`、`size_t` 大于 1）时才写。调度器（`srcts/src/pages/spatial/tilesource.ts`）默认把一块瓦片缺的通道并成一个请求（`c=0,2,3`，一次最多 64 个，多的分成几个请求）；`batch: false` 时逐通道一个请求。

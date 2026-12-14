@@ -134,6 +134,8 @@ bapp_action_pick <- function(ws, message, origin) {
   }
   pick <- bapp_pick_start(kind)
   pick$origin <- origin
+  # what else the request said (the data set the files are for, a level...)
+  pick$params <- message[setdiff(names(message), c("rid", "action", "kind"))]
   ws$picks[["current"]] <- pick
   if (is.null(pick$process)) {
     bapp_ws_picks_tick(ws)
@@ -154,7 +156,8 @@ bapp_ws_picks_tick <- function(ws) {
     reply <- ws$pickers[[pick$kind]](
       ws,
       chosen$paths %||% character(),
-      chosen$error
+      chosen$error,
+      pick
     )
     if (is.null(reply) && !is.null(chosen$error)) {
       reply <- bapp_reply(NULL, FALSE, chosen$error)
@@ -165,7 +168,7 @@ bapp_ws_picks_tick <- function(ws) {
 }
 
 # What a dialog's answer does, by what was chosen.
-bapp_picked_datasets <- function(ws, paths, error = NULL) {
+bapp_picked_datasets <- function(ws, paths, error = NULL, pick = list()) {
   if (!length(paths)) {
     return(NULL)
   }
@@ -204,12 +207,18 @@ bapp_unique_name <- function(dir, name) {
   }
 }
 
-bapp_upload_reply <- function(ok, error = NULL, status = 200L, bytes = NULL) {
+bapp_upload_reply <- function(
+  ok,
+  error = NULL,
+  status = 200L,
+  bytes = NULL,
+  path = NULL
+) {
   shiny::httpResponse(
     status = status,
     content_type = "application/json",
     content = as.character(jsonlite::toJSON(
-      list(ok = ok, error = error, bytes = bytes),
+      list(ok = ok, error = error, bytes = bytes, path = path),
       auto_unbox = TRUE,
       null = "null"
     )),
@@ -271,6 +280,10 @@ bapp_upload_handler <- function(ws) {
     }
     if (!identical(q$done, "1")) {
       return(bapp_upload_reply(TRUE, bytes = offset + length(body)))
+    }
+    # `purpose=picture`: a picture of a section, not a data set
+    if (identical(q$purpose, "picture")) {
+      return(bapp_picture_upload_finish(ws, file, name))
     }
     bapp_upload_finish(ws, file, name)
   }

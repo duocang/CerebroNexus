@@ -346,6 +346,39 @@ test_that("a rename without a merge permutes the statistics and nothing else", {
   expect_equal(unname(a), unname(b[, 4:1]))
 })
 
+test_that("trajectories are written in the order `select` gives", {
+  d <- asm_data()
+  dir <- asm_dir()
+  frags <- asm_fragments(dir, d)
+  made <- file.path(dir, "made.cnx")
+  second <- file.path(dir, "second.frag")
+  w <- cnxWriter(second, d$cells, fragment = TRUE)
+  w$add_trajectory(
+    "paga",
+    "p2",
+    rows = 1:40,
+    xy = d$traj_xy,
+    pseudotime = seq(0, 1, length.out = 40)
+  )
+  w$finalize()
+  asm_assemble(
+    made,
+    c(frags, second),
+    select = list(trajectories = c("paga/p2", "paga/p1")),
+    defaults = NULL
+  )
+  m <- cnx_read_json(file.path(made, "manifest.json"))
+  expect_identical(
+    vapply(m$trajectories, function(e) e$name, ""),
+    c("p2", "p1")
+  )
+  expect_identical(
+    vapply(m$trajectories, function(e) e$id, ""),
+    c("000", "001")
+  )
+  expect_true(validateCerebro(made, "full")$ok)
+})
+
 test_that("pieces can be left out", {
   d <- asm_data()
   dir <- asm_dir()
@@ -763,4 +796,46 @@ test_that("a picture that cannot be put is refused before anything is written", 
     )
     expect_false(file.exists(made))
   }
+})
+
+test_that("a table a later fragment makes again replaces the earlier one's", {
+  d <- asm_data()
+  dir <- asm_dir()
+  frags <- asm_fragments(dir, d)
+  # an analysis that computes the marker genes the source already has
+  again <- file.path(dir, "again.frag")
+  w <- cnxWriter(again, d$cells, fragment = TRUE)
+  w$add_table(
+    "marker_genes",
+    list(method = "seurat", group = "cluster"),
+    data.frame(
+      group = c("1", "2"),
+      gene = c("G007", "G008"),
+      avg_log2FC = c(2, 3),
+      stringsAsFactors = FALSE
+    ),
+    metric = "avg_log2FC",
+    group_by = "cluster"
+  )
+  w$finalize()
+  genes <- function(path) {
+    cnx_open_dataset(path)$table(
+      "marker_genes",
+      list(method = "seurat", group = "cluster")
+    )$gene
+  }
+  # the later one wins, in either place of the other pieces
+  made <- file.path(dir, "later.cnx")
+  asm_assemble(made, c(frags, again))
+  m <- cnx_read_json(file.path(made, "manifest.json"))
+  expect_identical(
+    sum(vapply(m$tables, function(e) e$kind == "marker_genes", NA)),
+    1L
+  )
+  expect_identical(genes(made), c("G007", "G008"))
+  # the table of the earlier fragment is what stays when the order is the other
+  first <- file.path(dir, "first.cnx")
+  asm_assemble(first, c(again, frags))
+  expect_identical(genes(first), c("G001", "G002"))
+  expect_true(validateCerebro(made, "full")$ok)
 })
