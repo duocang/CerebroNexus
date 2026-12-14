@@ -3,7 +3,9 @@
 // the collapse tab, the notice that goes by itself, and the info button of a page that R writes.
 import { act } from "preact/test-utils";
 import { render } from "preact";
+import { useEffect } from "preact/hooks";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { canvas2dOnly } from "@cnx/render";
 import type { Signal } from "@preact/signals";
 import { Catalog } from "@cnx/dataset";
 import type { DatasetEntry } from "@cnx/protocol";
@@ -62,11 +64,38 @@ describe("the sidebar", () => {
     const { el, shell } = await mount();
     const pref = el.querySelector(".cnx-preferences") as HTMLElement;
     expect(pref.querySelector(".cnx-preferences-heading")?.textContent).toBe("Preferences");
-    expect([...pref.querySelectorAll(".cnx-switch")].map((s) => (s as HTMLElement).dataset.switch)).toEqual(["Cell tooltips", "Highest expression on top"]);
+    // "Show all panels" is for a browser without a GPU (this test's DOM has none)
+    expect([...pref.querySelectorAll(".cnx-switch")].map((s) => (s as HTMLElement).dataset.switch)).toEqual(["GPU acceleration", "Show all panels", "Cell tooltips", "Highest expression on top"]);
     expect(shell.prefs.tooltips.value).toBe(true);
     act(() => (pref.querySelector(".cnx-switch[data-switch='Cell tooltips'] input") as HTMLElement).click());
     expect(shell.prefs.tooltips.value).toBe(false);
     expect(shell.prefs.highestOnTop.value).toBe(true);
+  });
+
+  it("draws on a 2D canvas when GPU acceleration is off, and draws the open page again", async () => {
+    const catalog = new Catalog(store);
+    const shell = createShell(catalog);
+    let made = 0;
+    const Page = () => {
+      useEffect(() => {
+        made += 1;
+      }, []);
+      return <p>page</p>;
+    };
+    host = document.createElement("div");
+    document.body.append(host);
+    act(() => render(<ShellView shell={shell} title="CerebroNexus" components={{ data_info: Page }} open={() => catalog.current()} />, host as HTMLElement));
+    act(() => shell.setEntries([entry]));
+    await flush();
+    expect(made).toBe(1);
+    expect(canvas2dOnly()).toBe(false);
+    act(() => (host?.querySelector(".cnx-switch[data-switch='GPU acceleration'] input") as HTMLElement).click());
+    expect(shell.prefs.gpu.value).toBe(false);
+    expect(canvas2dOnly()).toBe(true);
+    expect(made).toBe(2);
+    act(() => (host?.querySelector(".cnx-switch[data-switch='GPU acceleration'] input") as HTMLElement).click());
+    expect(canvas2dOnly()).toBe(false);
+    expect(made).toBe(3);
   });
 
   it("folds away with the tab at its edge, and opens again", async () => {

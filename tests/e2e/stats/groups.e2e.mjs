@@ -51,6 +51,25 @@ describe("the committed sample", () => {
     await page.close();
   });
 
+  test("VP-05b: the save buttons of a chart show while the pointer is over it, with a download glyph", async () => {
+    const page = await openStats(browser, app, "groups");
+    const bar = page.locator(".cnx-chart-toolbar").first();
+    const opacity = () => bar.evaluate((el) => getComputedStyle(el).opacity);
+    await page.mouse.move(2, 2);
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(".cnx-chart-toolbar")).opacity === "0");
+    assert.equal(await opacity(), "0");
+    const box = await page.locator(".cnx-chart-plot").first().boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(".cnx-chart-toolbar")).opacity === "1");
+    assert.deepEqual(await bar.locator("button").allTextContents(), ["SVG", "PNG"]);
+    assert.equal(await bar.locator("button svg").count(), 2);
+    // a button reached from the keyboard shows the bar as well
+    await page.mouse.move(2, 2);
+    await bar.locator("button").first().focus();
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(".cnx-chart-toolbar")).opacity === "1");
+    await page.close();
+  });
+
   test("GRP-006: percent bars add up to one for each bar", async () => {
     const page = await openStats(browser, app, "groups");
     await choose(page, "Bars show", "Percent of cells");

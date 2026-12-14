@@ -64,7 +64,8 @@ eng_assemble_effective <- function(dataset, frags) {
   manifest <- list(
     n_cells = ingest$n_cells,
     meta = ingest$meta,
-    projections = ingest$projections
+    projections = ingest$projections,
+    spatial = ingest$spatial
   )
   defaults <- eng_default_dataset(
     manifest,
@@ -206,41 +207,10 @@ eng_assemble_args <- function(eff, frags) {
   } else {
     sections
   }
-  pictures <- list()
-  for (img in eff$spatial$images) {
-    if (is.null(img$file) || length(img$align)) {
-      notes <- c(
-        notes,
-        sprintf(
-          "spatial.images %s of section %s: %s is not applied by this step yet",
-          img$label,
-          img$section,
-          if (is.null(img$file)) {
-            "a picture the source has"
-          } else {
-            "align (the picture is placed without it)"
-          }
-        )
-      )
-    }
-    if (!is.null(img$file)) {
-      pictures[[length(pictures) + 1L]] <- list(
-        section = img$section,
-        label = img$label,
-        file = eng_attach_path(img$file),
-        range = img$range
-      )
-    }
-  }
-  if (
-    length(eff$spatial$transform) ||
-      length(eff$spatial$point) ||
-      length(eff$spatial$roi)
-  ) {
-    notes <- c(
-      notes,
-      "spatial.transform, point and roi are not applied by this step yet"
-    )
+  spatial <- if ("spatial" %in% content_out) {
+    list()
+  } else {
+    eng_assemble_spatial(eff, first_of, kept, bad)
   }
 
   if ("mean_expression" %in% content_out) {
@@ -354,9 +324,89 @@ eng_assemble_args <- function(eff, frags) {
         cell_cycle = if (length(cycle)) cycle[[1L]]
       ),
       sample_column = sample,
-      pictures = if (length(pictures)) pictures
+      pictures = spatial$pictures,
+      pictures_source = spatial$pictures_source,
+      presets = spatial$presets,
+      spatial = spatial$columns
     ),
     notes = notes
+  )
+}
+
+# What the recipe's `spatial` part says about the pictures, the looks and the
+# sample and ROI columns, as the arguments of `cnxAssemble()` (spec 6.5.1,
+# 6.6.8). A picture with a `file` is one the recipe adds (`pictures`); one
+# without is a picture the source has, of which only `align` is changed
+# (`pictures_source`). The opacity is part of `align` in the recipe and a
+# setting of its own in the data set. Sections and columns are named as in the
+# source, like the other choices.
+eng_assemble_spatial <- function(eff, first_of, kept, bad) {
+  sp <- eff$spatial
+  columns <- list()
+  for (what in c("sample_column", "roi_column")) {
+    v <- sp[[what]]
+    if (is.null(v)) {
+      next
+    }
+    if (!v %in% kept) {
+      bad(sprintf("spatial.%s '%s' is not a kept column", what, v))
+    }
+    if (!identical(first_of(v)$kind, "categorical")) {
+      bad(sprintf("spatial.%s '%s' is a number", what, v))
+    }
+    columns[[what]] <- v
+  }
+  pictures <- list()
+  source <- list()
+  for (img in sp$images) {
+    align <- img$align
+    opacity <- align$opacity
+    align$opacity <- NULL
+    if (is.null(img$file)) {
+      if (!is.null(img$range) || !is.null(img$region)) {
+        bad(sprintf(
+          "spatial.images '%s' of section '%s' is a picture the source has: only align can be changed",
+          img$label,
+          img$section
+        ))
+      }
+      source[[length(source) + 1L]] <- list(
+        section = img$section,
+        label = img$label,
+        align = if (length(align)) align,
+        opacity = opacity
+      )
+    } else {
+      pictures[[length(pictures) + 1L]] <- list(
+        section = img$section,
+        label = img$label,
+        file = eng_attach_path(img$file),
+        range = img$range %||% list(mode = "fit"),
+        align = if (length(align)) align,
+        region = img$region,
+        opacity = opacity
+      )
+    }
+  }
+  presets <- list()
+  for (looks in list(sp$transform, sp$point)) {
+    for (section in names(looks)) {
+      presets[[section]] <- c(presets[[section]], looks[[section]])
+    }
+  }
+  for (section in names(sp$roi)) {
+    if (length(sp$roi[[section]])) {
+      presets[[section]] <- c(
+        presets[[section]],
+        list(rois = sp$roi[[section]])
+      )
+    }
+  }
+  list(
+    pictures = if (length(pictures)) pictures,
+    pictures_source = if (length(source)) source,
+    presets = if (length(presets)) presets,
+    columns = if (length(columns)) columns
   )
 }
 
@@ -419,6 +469,45 @@ eng_assemble_levels <- function(eff, first_of, kept) {
   out
 }
 
+# What the writer says about the pictures it halved (BI-P17): a note of the
+# build report for each, naming the picture and the section by their names.
+# A picture is halved until its long side is at most 8,192 pixels (spec 4.8);
+# that is not a refusal, but the author should know the first level is smaller
+# than the file.
+eng_assemble_halved <- function(dataset_dir, build) {
+  rows <- build$image_downscaled
+  if (!length(rows)) {
+    return(character())
+  }
+  m <- cnx_read_json(file.path(dataset_dir, "manifest.json"))
+  vapply(
+    rows,
+    function(r) {
+      section <- Filter(
+        function(s) identical(s$id, r$section),
+        m$spatial$sections
+      )[[1L]]
+      picture <- Filter(
+        function(i) identical(i$id, r$picture),
+        section$images
+      )[[1L]]
+      first <- picture$levels[[1L]]
+      sprintf(
+        "picture '%s' of section '%s' is %d x %d pixels, more than a first level may have: it is halved %d time%s, to %d x %d",
+        picture$label,
+        section$name,
+        as.integer(r$source_width),
+        as.integer(r$source_height),
+        as.integer(r$halvings),
+        if (r$halvings == 1L) "" else "s",
+        as.integer(first$width),
+        as.integer(first$height)
+      )
+    },
+    ""
+  )
+}
+
 # -- the step ------------------------------------------------------------------
 
 eng_run_assemble <- function(ctx) {
@@ -442,7 +531,7 @@ eng_run_assemble <- function(ctx) {
         fragments = I(frags$steps),
         assembled_files = build$assembled_files,
         elapsed_seconds = round(proc.time()[["elapsed"]] - started, 3),
-        left_out = I(made$notes)
+        left_out = I(c(made$notes, eng_assemble_halved(path, build)))
       )),
       "\n"
     ))),

@@ -197,6 +197,40 @@ describe("CT-21 the pages in a browser that cannot make WebGL2", () => {
   });
 });
 
+describe("VP-05b the Preferences' GPU acceleration switch", () => {
+  const backend = async (page) => (await page.evaluate(() => window.__cnxProbe.gpu())).backend;
+  const lit = async (page) => (await probe(page)).panels.every((p) => p.state === "ready");
+
+  test("off draws the open page on a 2D canvas, on draws it with WebGL2 again, and the page keeps working", async () => {
+    const page = await open(gl, "page=projection&dataset=a");
+    assert.equal(await backend(page), "webgl2");
+    // the switch for the panel limit is for a browser without a GPU: whether this one has the switch, turning GPU acceleration off gives it
+    const showAll = page.locator(".cnx-switch[data-switch='Show all panels']");
+    const before = await showAll.count();
+    await page.locator(".cnx-switch[data-switch='GPU acceleration'] input").uncheck();
+    assert.equal(await showAll.count(), 1);
+    await page.waitForFunction(() => window.__cnxProbe.gpu().backend === "canvas2d");
+    await settled(page, 600);
+    assert.ok(await lit(page), "the panels are ready on the 2D canvas");
+    const img = await pixels(page);
+    let inked = 0;
+    for (let p = 0; p < img.w * img.h; p++) if (img.data[p * 4 + 3] > 0) inked++;
+    assert.ok(inked / (img.w * img.h) > 0.003, "the 2D canvas has the cells on it");
+    // a lasso still selects
+    await page.locator(".cnx-tools button[aria-label^=\"Lasso select\"]").first().click();
+    await lassoRect(page, [0.3, 0.3], [0.7, 0.7]);
+    await settled(page, 500);
+    assert.ok((await probe(page)).selection.n > 0);
+    await page.locator(".cnx-switch[data-switch='GPU acceleration'] input").check();
+    await page.waitForFunction(() => window.__cnxProbe.gpu().backend === "webgl2");
+    await settled(page, 600);
+    assert.ok(await lit(page));
+    assert.equal(await showAll.count(), before);
+    clean(page);
+    await page.close();
+  });
+});
+
 describe("CT-21 what a reader does on the Canvas 2D page", () => {
   /** The pixel of a row on the page, from its coordinates and the camera. */
   async function pixelOf(page, row) {
