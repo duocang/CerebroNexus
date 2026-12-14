@@ -50,6 +50,7 @@ import type { LinkedSpace, PanelRef } from "./space";
 import { isCloneLayout } from "./clone";
 import type { CloneLayout, ClonotypeRow } from "./clone";
 import { readClonotypes, readPanelGenes, readTypedGenes, READOUT_ROWS as ROWS, relayoutClones, selectClone } from "./clonepanel";
+import { LinkedSplit } from "./split";
 import { GenePanels } from "./genepanels";
 import type { PanelScale } from "./genepanels";
 import { LinkedTrekker } from "./trekkerpanel";
@@ -67,22 +68,8 @@ export const READOUT_ROWS = ROWS;
 
 export type LinkedRenderer = RendererPort & ImagePort & TilePort & Pick<Renderer, "removePanel"> & Partial<Pick<Renderer, "stats" | "device">>;
 
-export interface SectionInfo {
-  id: string;
-  name: string;
-  n: number;
-  images: { id: string; label: string }[];
-}
-
-/** What the last data change worked out, and the drawing reads. */
-export interface Drawn {
-  /** One byte per cell: not hidden and not filtered. */
-  mask: Uint8Array;
-  /** The same, and within the share of cells shown. */
-  shown: Uint8Array;
-  /** Shown, and in some panel that is drawn. */
-  inView: Uint8Array;
-}
+import type { Drawn, SectionInfo } from "./paneldata";
+export type { Drawn, SectionInfo } from "./paneldata";
 
 export class LinkedSession {
   readonly state = signal<ViewState>(initialState("", "linked_views"));
@@ -100,6 +87,12 @@ export class LinkedSession {
   /** How far the strip of small panels is scrolled to the left, and the grid down, in pixels. */
   readonly stripLeft = signal(0);
   scrollTop = 0;
+  readonly split = new LinkedSplit();
+  readonly hotPanel = signal<string | null>(null);
+  readonly labels = signal(false);
+  readonly border = signal(false);
+  readonly square = signal(false);
+  readonly autoSize = signal(false);
   readonly showAll = signal(false);
   /** The cell the pointer is on in one panel is marked in the others (LNK-033). */
   readonly crossHighlight = signal(true);
@@ -308,7 +301,7 @@ export class LinkedSession {
 
   /** The panels of the spaces that were chosen, with a panel for each gene where the genes have their own (LNK-012). */
   allPanels(): PanelRef[] {
-    return this.genePanels.expand(this.state.value.panels.map((p) => p.space));
+    return this.split.expand(this.genePanels.expand(this.state.value.panels.map((p) => p.space)));
   }
 
   /** The panels that are drawn: all that were chosen, less the ones left out for want of hardware. */
@@ -321,14 +314,14 @@ export class LinkedSession {
   updateNotice(): void {
     // a browser without graphics hardware is told at the top of the page, as the old Viewer does (`capNote`)
     const cap = this.hasGpu() ? capPanels(this.allPanels().length, true, this.showAll.value).notice : null;
-    this.notice.value = [this.genePanels.notice.value, cap].filter((x): x is string => x !== null).join(" ") || null;
+    this.notice.value = [this.genePanels.notice.value, this.split.notice(this.genePanels.expand(this.state.value.panels.map((p) => p.space)).length), cap].filter((x): x is string => x !== null).join(" ") || null;
   }
 
   arranged(): Arranged {
     const refs = this.shownPanels();
     const e = this.enlarged.value;
     const at = e === null ? -1 : refs.findIndex((r) => samePanel(r, e));
-    return arrange({ count: refs.length, columns: this.columns.value, enlarged: at < 0 ? null : at, size: this.size, scrollTop: this.scrollTop, stripLeft: this.stripLeft.value });
+    return arrange({ count: refs.length, square: this.square.value, columns: this.columns.value, enlarged: at < 0 ? null : at, size: this.size, scrollTop: this.scrollTop, stripLeft: this.stripLeft.value });
   }
 
   /** The panel at a canvas pixel: the space, the pixel inside the panel and its size. */
@@ -648,6 +641,7 @@ export class LinkedSession {
   dispose(): void {
     this.disposed = true;
     this.latest++;
+    this.split.prune(this);
     this.images.dispose();
     this.tiles.dispose();
   }

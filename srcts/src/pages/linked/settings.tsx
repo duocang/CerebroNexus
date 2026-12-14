@@ -1,7 +1,7 @@
 // The settings drawer of the Linked views page: appearance, data, the Trekker neighbourhood, the pictures and the filters
 // (LV-18, C-20, C-21), with the names the old Viewer gives them.
 import type { VNode } from "preact";
-import { Section, Select, Slider, Switch } from "@cnx/ui";
+import { PointSize, Section, Select, Slider, Switch } from "@cnx/ui";
 import { Filters } from "../projection/filters";
 import { Alignment } from "../spatial/alignment";
 import { CLIPS, clipLabel, isClip } from "./range";
@@ -36,7 +36,10 @@ export function LinkedSettings({ session, offerAll, onAll }: { session: LinkedSe
   return (
     <div id="cnx-linked-settings">
       <Section title="Appearance" info="How the cells are drawn: the size of a point (1 is the size the data set suggests) and how see-through it is. The same in every panel.">
-        <Slider label="Point size" min={0.25} max={4} step={0.25} value={a.pointSize} onChange={(v) => session.setAppearance({ pointSize: v })} />
+        <Switch label="Group labels" checked={session.labels.value} onChange={(on) => { session.labels.value = on; session.push(); }} />
+        <Switch label="Draw border around cells" checked={session.border.value} onChange={(on) => { session.border.value = on; session.push(); }} />
+        <Switch label="Keep plots square" checked={session.square.value} onChange={(on) => { session.square.value = on; session.load(); session.push(); }} />
+        <PointSize auto={{ on: session.autoSize.value, onChange: (on) => { session.autoSize.value = on; session.push(); } }} label="Point size" min={0.25} max={4} step={0.25} value={a.pointSize} onChange={(v) => session.setAppearance({ pointSize: v })} />
         <Slider label="Point opacity" min={0.1} max={1} step={0.05} value={a.opacity} onChange={(v) => session.setAppearance({ opacity: v })} />
       </Section>
       <Section title="Data" info="How many of the cells are drawn, and how the colour of a number or a gene is spread. The same cells are drawn every time, and the counts follow what is drawn.">

@@ -96,6 +96,7 @@ export function LinkedControls({ session }: { session: LinkedSession }): VNode {
       <Picker session={session} group="projection" label="Projection" />
       <Picker session={session} group="section" label="Sections" />
       <Picker session={session} group="other" label="Clonal and Trekker" />
+      <Select label="Split by" value={session.split.group.value?.name ?? ""} options={[{ value: "", label: "None" }, ...session.filterable.filter((c) => c.kind === "categorical").map(({ name }) => ({ label: name, value: name }))]} onChange={(v) => void session.split.choose(session, v)} />
       <Select label="Colour by" value={colourValue(session)} options={colourOptions(session)} onChange={(v) => void session.setChoice(v)} />
       <CloneLayout session={session} />
       {shown > 1 && <Select label="Columns" value={String(session.columns.value)} options={COLUMN_OPTIONS} onChange={(v) => session.setColumns(v === "auto" ? "auto" : Number(v))} />}

@@ -17,7 +17,7 @@ function pickContext(me: LinkedSession, ref: SpaceRef): { picker: PickerPort; ke
   const box = me.boxOf(ref);
   const sp = me.spaceOf(ref);
   if (me.picker === null || cam === undefined || cam.kind !== "2d" || box === undefined || box.thumb || sp === undefined || me.status.value !== "ready") return null;
-  return { picker: me.picker, key: sp.key, view: { camera: cam, size: { width: box.rect.width, height: box.rect.height } } };
+  return { picker: me.picker, key: me.split.key(sp, ref), view: { camera: cam, size: { width: box.rect.width, height: box.rect.height } } };
 }
 
 export async function lasso(me: LinkedSession, ref: SpaceRef, polygon: Float32Array): Promise<void> {
