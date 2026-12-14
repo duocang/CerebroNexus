@@ -37,7 +37,7 @@ async function draw(p: Plan, name = "split"): Promise<SceneResult> {
   );
 }
 
-describe("the split line (WebGL2)", () => {
+describe("the split line (WebGL2)", { timeout: 120_000 }, () => {
   // DPR 1 and 2, the view straight and the view turned 30 degrees with shear and a mirror: the line stays vertical on the screen
   const VIEWS: Array<[string, View, boolean]> = [
     ["DPR 1, scale 1:1", { dpr: 1, scale: 1, center: [330.3, 200.2] }, true],

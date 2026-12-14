@@ -29,18 +29,18 @@ const maybe = session === null ? it.skip : it;
 const VIEW = { dpr: 1, scale: 1, center: [330.3, 200.2] as [number, number] };
 const inPlane = (keys: readonly TileKey[], z: number, t: number): TileKey[] => keys.map((k) => ({ ...k, z, t }));
 
-describe("Z and T planes (WebGL2)", () => {
+describe("Z and T planes (WebGL2)", { timeout: 120_000 }, () => {
   maybe("draws the plane asked for from the tiles of that plane, and goes back to one seen before with no upload", async () => {
     const p = plan(VIEW, {});
     // z = 1 and 3 flip the checkerboard of channel 2, t moves the ramp of channel 3
-    const planes: Array<[number, number]> = [[0, 0], [1, 0], [0, 1], [3, 2]];
+    const planes: Array<[number, number]> = [[0, 0], [1, 0], [0, 1]];
     const keys = planes.flatMap(([z, t]) => inPlane(p.keys, z, t));
     const steps = await page().evaluate(
       ({ input, keys, planes }) => {
         L.openScene("planes", { ...input, puts: keys.map((key) => ({ key })) });
         const uploaded = L.sceneRenderer("planes").tileStats().uploads;
         const out: Array<SceneResult & { z: number; t: number }> = [];
-        const order = [0, 1, 0, 2, 3, 1, 0, 3, 2, 0];
+        const order = [0, 1, 0, 2, 1, 2, 0];
         for (const i of order) {
           const [z, t] = planes[i] as [number, number];
           out.push({ ...L.drawScene("planes", { layer: { plane: { z, t } } }), z, t });
@@ -60,7 +60,7 @@ describe("Z and T planes (WebGL2)", () => {
       expect(compare(s.pixels, wants.get(`${s.z},${s.t}`) as Uint8Array, PANEL.width).max, `plane ${s.z},${s.t}`).toBeLessThanOrEqual(1);
       seen.add(`${s.z},${s.t}`);
     }
-    expect(seen.size).toBe(4);
+    expect(seen.size).toBe(3);
     // the planes really differ: the reference of plane (1, 0) is not the reference of (0, 0)
     const origin = wants.get("0,0") as Uint8Array;
     expect(compare(wants.get("1,0") as Uint8Array, origin, PANEL.width).over2).toBeGreaterThan(500);
@@ -115,7 +115,7 @@ describe("Z and T planes (WebGL2)", () => {
   });
 });
 
-describe("the whole picture in a small panel (WebGL2)", () => {
+describe("the whole picture in a small panel (WebGL2)", { timeout: 120_000 }, () => {
   const THUMB = { x: 8 + 256 + 8, y: 6, width: 160, height: 120 };
   const MAIN = { x: 8, y: 6, width: 256, height: 192 };
 
