@@ -477,9 +477,10 @@ bapp_project_release <- function(ws) {
 
 # The previews are links into the cache that is going away.
 bapp_ws_clear_previews <- function(ws) {
+  bapp_preview_stop(ws)
   if (!is.null(ws$scratch)) {
     for (p in ws$previews) {
-      unlink(file.path(bapp_preview_root(ws), p$name), recursive = TRUE)
+      bapp_preview_drop(ws, p)
     }
   }
   ws$previews <- list()

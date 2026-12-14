@@ -78,11 +78,13 @@ describe("what the recipe says reaches the session", () => {
 });
 
 describe("where the preview is", () => {
-  const preview = { base_url: "bld-preview-abc/d01-1234.cnx", fingerprint: "k1", cells: 80, sections: 0 };
+  const preview = { base_url: "bld-preview-abc/d01-1234.cnx", fingerprint: "k1", cells: 80, sections: 0, pictures: [{ section: "S", label: "RGB", width: 4101, height: 11, halvings: 1, error: null }] };
 
   it("is told by R for a data set whose content is read, and read as the page's own address", () => {
     const s = parseState(statePayload({ datasets: [{ id: "d01", name: "PBMC", status: "configurable", detail: null, preview }], names: ["PBMC"] }));
     expect(s.datasets[0]?.preview).toEqual(preview);
+    const bad = { ...preview, pictures: [{ ...preview.pictures[0], halvings: "1" }] };
+    expect(() => parseState(statePayload({ datasets: [{ id: "d01", name: "PBMC", status: "ready", detail: null, preview: bad as never }], names: ["PBMC"] }))).toThrow(/halvings/);
     expect(() => parseState(statePayload({ datasets: [{ id: "d01", name: "PBMC", status: "ready", detail: null, preview: { base_url: "x" } as never }], names: ["PBMC"] }))).toThrow(/preview/);
   });
 
@@ -92,9 +94,10 @@ describe("where the preview is", () => {
     const store = { get: vi.fn(), stats: vi.fn(), clear: vi.fn(), close: vi.fn() } as unknown as Store;
     running.push(startBuilder({ doc: document, boot: { name: "Builder" }, port, store }));
     port.connect();
-    port.receive("bld_state", statePayload({ names: ["PBMC", "Brain"], datasets: [{ id: "d01", name: "PBMC", status: "ready", detail: null, preview }, { id: "d02", name: "Brain", status: "ready", detail: null }] }));
+    port.receive("bld_state", statePayload({ names: ["PBMC", "Brain"], datasets: [{ id: "d01", name: "PBMC", status: "ready", detail: null, preview, preview_error: "cannot read uploaded.png" }, { id: "d02", name: "Brain", status: "ready", detail: null }] }));
     await flush();
     expect(document.querySelector(".bld-preview")).not.toBeNull();
+    expect(document.querySelector('[data-field="preview.error"]')?.textContent).toContain("cannot read uploaded.png");
     await act(() => void document.querySelector<HTMLElement>('[data-dataset="d02"]')!.click());
     expect(document.querySelector(".bld-preview")).toBeNull();
   });

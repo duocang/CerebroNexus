@@ -192,6 +192,6 @@ bapp_meta_entry <- function(ws, id) {
   }
   list(
     url = paste0(ws$preview_prefix, "/", p$meta),
-    fingerprint = p$key
+    fingerprint = p$ingest_key
   )
 }
