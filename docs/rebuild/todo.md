@@ -688,7 +688,7 @@
   - 产物：规格 8.8；`srcts/src/pages/style.css` 与 `srcts/src/ui` 各控件按变量重写；`docs/rebuild/style-map.md`（每个变量的值来自原 CSS 的哪一条规则；原设计无法保留的地方及原因）
   - 验收：`npm run all` 全绿；`check-style` 仍通过；首帧和切换数据集用 `tools/perf/viewer/measure.mjs` 重测，不超过第 10.5 节预算
 
-- [ ] **VP-04 逐页对照：差异清单**（M） — 静态差异清单已合并于 `71569e15d`（visual-diff.md）；**未勾**：并排截图未做
+- [x] **VP-04 逐页对照：差异清单**（M） `1cfc333cc`，17 页共 119 组同数据同操作并排图，见 vp04-evidence.md；新版独有的 20 个状态另列
   - 依赖：VP-03
   - 范围：页面 Projection、Data info、Linked views、Groups、Gene expression、Spatial、Gene ID conversion、Colour management、About，以及选中细胞表、导出、详情卡片等公共部件；以及已做完的 P、C、G、SP、L、T、ST 各页。原 Viewer 与新 Viewer 同一数据集、同一状态并排截图
   - 产物：`docs/rebuild/visual-diff.md`：每页一张差异清单（整体布局、菜单与页面的组织、控件的位置和样子、颜色、字体、间距、图例、按钮、各页版式、术语和文案），每条标"保留原设计/因新架构必须改（写原因）"；原 Viewer 截图放 `C:\Users\wangx\Projects\catch\rebuild\vp\`
