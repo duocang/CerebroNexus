@@ -57,7 +57,7 @@
 
 ## 未测
 
-- **瓦片图在后备上的页面级**：VIV-13h 只在渲染器层有读像素测试（`render-canvas2d-tiles*.test.ts`），没有 `--disable-3d-apis` 的整页 e2e（页面还没有把瓦片层接进 `Spatial`，见 VIV-13j）；与 WebGL2 路径的逐像素对照等 VIV-13d；真实低配机器（无 GPU 的笔记本、虚拟机）的用时未测，只有本机 Chrome 的数字（`todo.md` 的 VIV-13h 备注）；DPR 大于 2、8 个通道、整屏 4K 的用时未测。
+- **瓦片图在后备上的页面级**：VIV-13h 只在渲染器层有读像素测试（`render-canvas2d-tiles*.test.ts`），没有 `--disable-3d-apis` 的整页 e2e（页面还没有把瓦片层接进 `Spatial`，见 VIV-13j）；真实低配机器（无 GPU 的笔记本、虚拟机）的用时未测，只有本机 Chrome 的数字（`todo.md` 的 VIV-13h 备注）；DPR 大于 2、8 个通道、整屏 4K 的用时未测。
 
 - **Firefox、Safari、手机浏览器**：只在 Chrome 158 和 Edge 158 上试过（`--disable-3d-apis`；Chrome 另试 `--disable-gpu --disable-software-rasterizer`，`getContext("webgl2")` 同样为 `null`，同样落到后备，画了 100×100 的场景）。Firefox 的 `webgl.disabled` 没有试（playwright-core 不带 Firefox 构建）；规格 8.7 的检测写的是 `getContext` 的返回值，不依赖浏览器，但没有在 Firefox 上跑过。
 - **页面级的点数上限和提示**：tiny 样例只有几百个细胞，页面里碰不到上限，没有 e2e；读像素测试用 `maxPoints`、`movingPoints`、`settleMs` 选项覆盖了上限、取哪些点、提示字、移动中的更小上限和停下后的补画。todo 的验收里 "点数限制和提示有 e2e" 因此只做到单元层；要做 e2e 需要一个 10 万个细胞以上的数据集（`inst` 里没有，`data/large-examples` 里有，未用）。
