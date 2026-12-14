@@ -3,7 +3,7 @@
 // sliders. The row only shows what it is given and says what the user did through `onChange`; the numbers (the slider
 // ends, how a drag keeps the low end under the high end) are `derive`'s.
 import type { VNode } from "preact";
-import { dragWindow, sliderRange, sliderStep, windowText } from "@cnx/derive";
+import { dragWindow, sliderRange, sliderStep, tickPatch, windowText } from "@cnx/derive";
 import type { ChannelDtype, ChannelSetting, ChannelStats } from "@cnx/derive";
 import { CHANNEL_COLORMAPS } from "@cnx/state";
 import type { ChannelPatch } from "@cnx/state";
@@ -14,10 +14,12 @@ export interface ChannelRowProps {
   dtype: ChannelDtype;
   /** From the coarsest level, once it has been read. */
   stats: ChannelStats | undefined;
+  /** The divider is up: the channel has a second tick, for the right of it. */
+  split?: boolean;
   onChange: (patch: ChannelPatch) => void;
 }
 
-export function ChannelRow({ channel, dtype, stats, onChange }: ChannelRowProps): VNode {
+export function ChannelRow({ channel, dtype, stats, split = false, onChange }: ChannelRowProps): VNode {
   const range = sliderRange(dtype, channel, stats);
   const step = sliderStep(dtype, range);
   const win: readonly [number, number] = [channel.min, channel.max];
@@ -28,10 +30,21 @@ export function ChannelRow({ channel, dtype, stats, onChange }: ChannelRowProps)
   return (
     <div class="cnx-channel-row" role="group" aria-label={channel.name} data-channel={channel.index}>
       <label class="cnx-channel-head">
-        <input type="checkbox" checked={channel.visible} aria-label={`Show ${channel.name}`} onChange={(e) => onChange({ visible: (e.currentTarget as HTMLInputElement).checked })} />
+        <input type="checkbox" checked={channel.left} aria-label={split ? `Show ${channel.name} on the left of the divider` : `Show ${channel.name}`} onChange={(e) => onChange(tickPatch(channel, "left", (e.currentTarget as HTMLInputElement).checked, split))} />
         <span class="cnx-channel-name" title={channel.name}>
           {channel.name}
         </span>
+        {split && (
+          <input
+            type="checkbox"
+            class="cnx-channel-right"
+            checked={channel.right}
+            title="Show on the right of the divider"
+            aria-label={`Show ${channel.name} on the right of the divider`}
+            onClick={(e) => e.stopPropagation()}
+            onChange={(e) => onChange(tickPatch(channel, "right", (e.currentTarget as HTMLInputElement).checked, split))}
+          />
+        )}
       </label>
       <input class="cnx-channel-color" type="color" value={channel.color} disabled={channel.colormap !== null} aria-label={`Colour of ${channel.name}`} onInput={(e) => onChange({ color: (e.currentTarget as HTMLInputElement).value })} />
       <ChannelHist stats={stats} window={win} color={channel.color} />
