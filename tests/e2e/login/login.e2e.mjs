@@ -9,7 +9,7 @@
 // about a minute.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { ROOT, startApp, startBrowser } from "../projection/harness.mjs";
@@ -72,7 +72,35 @@ async function submit(page, user, password) {
 
 const message = (page) => page.locator("#auth-msg_auth");
 
+const shots = process.env.CNX_E2E_SHOTS;
+async function shot(page, name) {
+  if (!shots) return;
+  mkdirSync(shots, { recursive: true });
+  await page.screenshot({ path: path.join(shots, "login-" + name + ".png"), mask: name === "handoff" ? [] : [page.locator("#auth-user_id, #auth-user_pwd")], maskColor: "#fff" });
+}
+
 describe("the sign-in form (LG-01 to LG-10, SHL-109)", () => {
+  test("LG-07: the transition screen clears on restored pages", async () => {
+    const page = await openForm();
+    // Simulate only the visual events. No form submission or navigation.
+    await page.evaluate(() => {
+      window.jQuery(document).triggerHandler({ type: "shiny:inputchanged.cnxLogin", name: "auth-go_auth", value: 1 });
+      window.dispatchEvent(new Event("beforeunload"));
+      window.dispatchEvent(new Event("beforeunload"));
+    });
+    const overlay = page.locator("#cnx-login-handoff");
+    assert.equal(await overlay.count(), 1);
+    assert.equal(await overlay.getAttribute("role"), "status");
+    assert.equal(await overlay.locator("input").count(), 0);
+    assert.match(await overlay.innerText(), /Opening workspace…/);
+    await shot(page, "handoff");
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    assert.equal(await overlay.count(), 0);
+    assert.equal(await page.locator("#auth-go_auth").isEnabled(), true);
+    assert.equal(await page.locator("#auth-go_auth").getAttribute("aria-busy"), "false");
+    await page.close();
+  });
+
   test("it is in the old Viewer's words and nothing of the app is in the page", async () => {
     const page = await openForm();
     assert.equal(await page.title(), "Sign in | e2e");
@@ -87,6 +115,7 @@ describe("the sign-in form (LG-01 to LG-10, SHL-109)", () => {
     const button = await page.locator("#auth-go_auth").evaluate((e) => ({ color: getComputedStyle(e).backgroundColor, height: e.getBoundingClientRect().height }));
     assert.equal(button.color, "rgb(255, 120, 0)");
     assert.equal(Math.round(button.height), 46);
+    await shot(page, "initial");
     assert.deepEqual(page.problems, []);
     await page.close();
   });
@@ -106,6 +135,7 @@ describe("the sign-in form (LG-01 to LG-10, SHL-109)", () => {
     await submit(page, USER, WRONG);
     await message(page).waitFor();
     assert.equal((await message(page).innerText()).trim(), INCORRECT);
+    await shot(page, "error");
     assert.equal(await page.locator("#auth-go_auth").isDisabled(), false, "the button is back");
     assert.equal(await page.locator("#auth-go_auth").getAttribute("aria-busy"), "false");
     assert.equal(await page.locator("#cnx-app").count(), 0);
@@ -131,6 +161,7 @@ describe("the sign-in form (LG-01 to LG-10, SHL-109)", () => {
     assert.equal(state.afterFirst.label, "Signing in…");
     assert.equal(state.afterFirst.status, "Signing in…");
     assert.equal(state.disabledAfterSecond, true);
+    await shot(page, "busy");
     // let the sign-in finish: closing the page first would leave the answer unread and the failure of the test before not cleared
     await page.waitForSelector("#cnx-app .cnx-shell", { timeout: 60_000 }).catch(async (e) => {
       throw new Error(`${e.message} | message: ${await message(page).innerText().catch(() => "none")} | url: ${page.url()}`);

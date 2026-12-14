@@ -1,6 +1,6 @@
 # VP-05f 普通页面
 
-本次仅集成普通页面。登录过渡改动保留在独立分支 aa367bee9，未计入验收。
+登录页沿用 aa367bee9 的界面方案。提交后离开页面时只显示品牌与 Opening workspace…，浏览器恢复页面时清掉过渡层并恢复表单。login-initial.png、login-busy.png、login-handoff.png 对应初始、提交和过渡，login-error.png 沿用此前记录。本轮 3 项界面测试通过，恢复场景模拟浏览器生命周期事件。没有重跑全部登录和 R 授权测试，完整验收待核对。
 
 ## 原问题
 
