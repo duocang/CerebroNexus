@@ -97,6 +97,79 @@ bapp_action_add_sources <- function(ws, message, origin) {
   bapp_add_reply(bapp_ws_add_paths(ws, paths, typed = TRUE))
 }
 
+# -- the bundled examples ----------------------------------------------------------------------
+
+# What the page is told of the examples it can add (spec 6.11, BI-F15). The
+# files are not named: an example is its id.
+bapp_examples_message <- function() {
+  unname(lapply(eng_examples(), function(e) {
+    list(id = e$id, label = e$label, detail = e$detail)
+  }))
+}
+
+#' Add a bundled example as a data set
+#'
+#' The data set's source is `list(kind = "example", id)`: the engine finds the
+#' file (and downloads it when it is one that is fetched on first use). The id
+#' must be one of `eng_examples()`, whatever the request says.
+#' @return `list(added, refused)`, like `bapp_ws_add_paths()`.
+#' @noRd
+bapp_ws_add_example <- function(ws, id) {
+  held <- bapp_project_guard(ws)
+  if (!is.null(held)) {
+    return(list(added = character(), refused = held))
+  }
+  made <- tryCatch(
+    {
+      eng_example_get(id)
+      recipe <- ws$recipe
+      source <- list(kind = "example", id = id)
+      new <- bapp_next_id(recipe)
+      name <- eng_default_name(
+        source,
+        taken = vapply(recipe$datasets, function(d) d$name, "")
+      )
+      list(
+        recipe = eng_recipe_edit(
+          recipe,
+          c("datasets", new),
+          list(id = new, name = name, source = source)
+        ),
+        id = new
+      )
+    },
+    error = function(e) e
+  )
+  if (inherits(made, "error")) {
+    return(list(added = character(), refused = conditionMessage(made)))
+  }
+  refused <- bapp_ws_vet(ws, made$recipe)
+  if (!is.null(refused)) {
+    return(list(added = character(), refused = refused))
+  }
+  before <- bapp_sources_of(ws$recipe)
+  ws$recipe <- made$recipe
+  ws$version <- ws$version + 1L
+  if (
+    is.null(ws$current) || !ws$current %in% names(bapp_sources_of(ws$recipe))
+  ) {
+    ws$current <- made$id
+  }
+  bapp_ws_sources(ws, before)
+  bapp_ws_refresh(ws)
+  list(added = made$id, refused = character())
+}
+
+#' `add_example`: one of the bundled examples becomes a data set
+#' @noRd
+bapp_action_add_example <- function(ws, message, origin) {
+  id <- message$id
+  if (!is.character(id) || length(id) != 1L || is.na(id)) {
+    return(list(ok = FALSE, error = "`id` is the id of an example"))
+  }
+  bapp_add_reply(bapp_ws_add_example(ws, id))
+}
+
 #' `focus`: the data set the user is looking at is the one read first
 #' @noRd
 bapp_action_focus <- function(ws, message, origin) {
@@ -230,6 +303,10 @@ bapp_upload_handler <- function(ws) {
   function(data, req) {
     if (!identical(req$REQUEST_METHOD, "POST")) {
       return(bapp_upload_reply(FALSE, "an upload is a POST", 405L))
+    }
+    # a demonstration takes nothing from a visitor (D1, D3, D4)
+    if (!is.null(ws$demo)) {
+      return(bapp_upload_reply(FALSE, BAPP_DEMO_MESSAGE, 403L))
     }
     q <- shiny::parseQueryString(req$QUERY_STRING %||% "")
     id <- q$id

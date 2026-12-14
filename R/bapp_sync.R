@@ -30,6 +30,9 @@
 #'   that is gone has been moved.
 #' @param queue Options of the queue: `workers`, `init`, `tries`, `budget`,
 #'   `estimate` (see `eng_jobs_start()`).
+#' @param demo `NULL`, or what a public demonstration keeps of a visitor
+#'   (`bapp_demo_new()`): the workspace then reads the bundled examples only
+#'   and writes only below `scratch` (`bapp_demo.R`).
 #' @noRd
 bapp_workspace <- function(
   recipe = NULL,
@@ -38,7 +41,8 @@ bapp_workspace <- function(
   heads = NULL,
   read_before = character(),
   name = "CerebroNexus",
-  queue = list()
+  queue = list(),
+  demo = NULL
 ) {
   recipe <- if (is.null(recipe)) {
     eng_recipe_empty(name)
@@ -85,6 +89,8 @@ bapp_workspace <- function(
     dataset_folder = bapp_picked_datasets
   )
   ws$uploads <- list()
+  ws$downloads <- list()
+  ws$vet <- NULL
   ws$max_upload_bytes <- getOption("cerebro.builder.max_upload_bytes", Inf)
   ws$actions <- list(
     sync = bapp_action_sync,
@@ -98,10 +104,16 @@ bapp_workspace <- function(
     add_account = bapp_action_add_account,
     remove_account = bapp_action_remove_account,
     reveal = bapp_action_reveal,
-    report = bapp_action_report
+    report = bapp_action_report,
+    add_example = bapp_action_add_example,
+    activity = bapp_action_activity
   )
   bapp_build_init(ws)
   bapp_project_init(ws)
+  ws$demo <- NULL
+  if (!is.null(demo)) {
+    bapp_demo_init(ws, demo)
+  }
   if (is.null(tasks) && !is.null(scratch)) {
     bapp_ws_attach_queue(ws, queue)
   }
@@ -187,7 +199,10 @@ bapp_ws_state <- function(ws) {
       function(id) bapp_meta_entry(ws, id)
     )
   )
-  state$project <- bapp_project_state(ws)
+  # a demonstration has no Project, and shows no folder of the server
+  state$project <- if (is.null(ws$demo)) bapp_project_state(ws)
+  state$examples <- bapp_examples_message()
+  state$demo <- if (!is.null(ws$demo)) list(closed = ws$demo$closed)
   state
 }
 
@@ -206,6 +221,7 @@ bapp_ws_unlisten <- function(ws, id) {
     rm(list = id, envir = ws$listeners)
   }
   ws$uploads[[id]] <- NULL
+  ws$downloads[[id]] <- NULL
   invisible(NULL)
 }
 
@@ -248,6 +264,7 @@ bapp_ws_publish <- function(ws, to = NULL, reply = NULL, scope = "all") {
   for (id in ids) {
     payload <- state
     payload$upload <- ws$uploads[[id]]
+    payload$download <- bapp_demo_download_info(ws, id)
     if (identical(id, to) && !is.null(reply)) {
       payload$reply <- reply
     }
@@ -339,6 +356,10 @@ bapp_ws_edit <- function(ws, text) {
   if (inherits(edited, "error")) {
     return(bapp_reply(rid, FALSE, conditionMessage(edited)))
   }
+  refused <- bapp_ws_vet(ws, edited)
+  if (!is.null(refused)) {
+    return(bapp_reply(rid, FALSE, refused))
+  }
   bapp_ws_replace(ws, edited)
   bapp_reply(rid, TRUE)
 }
@@ -387,6 +408,10 @@ bapp_ws_set <- function(ws, path, value) {
   )
   if (inherits(edited, "error")) {
     return(bapp_reply(NULL, FALSE, conditionMessage(edited)))
+  }
+  refused <- bapp_ws_vet(ws, edited)
+  if (!is.null(refused)) {
+    return(bapp_reply(NULL, FALSE, refused))
   }
   bapp_ws_replace(ws, edited)
   bapp_reply(NULL, TRUE)
@@ -482,7 +507,12 @@ bapp_sync_session <- function(ws, input, session) {
   me <- bapp_ws_listen(ws, function(type, message) {
     session$sendCustomMessage(type, message)
   })
-  bapp_ws_register_upload(ws, me, session)
+  # a demonstration takes no upload; it gives the result to download
+  if (is.null(ws$demo)) {
+    bapp_ws_register_upload(ws, me, session)
+  } else {
+    bapp_ws_register_download(ws, me, session)
+  }
   session$onSessionEnded(function() bapp_ws_unlisten(ws, me))
   shiny::observeEvent(
     input$bld_edit,

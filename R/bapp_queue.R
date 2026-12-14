@@ -563,6 +563,7 @@ bapp_task_signature <- function(tasks) {
 #' @noRd
 bapp_ws_tick <- function(ws) {
   bapp_ws_project_tick(ws)
+  bapp_demo_idle_tick(ws)
   jobs <- ws$jobs
   if (is.null(jobs) || isTRUE(ws$closed)) {
     return(invisible(FALSE))
