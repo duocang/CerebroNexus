@@ -56,6 +56,7 @@ export interface ProbePreview {
   /** The sections drawn, by name (empty for the projection). */
   sections: string[];
   loadedPictures?: string[];
+  placements?: { region: string | null; size: number; opacity: number; rotation: number }[];
   status: "loading" | "ready" | "error";
   /** Cells in the data set, and cells drawn after the filters; equal while nothing is filtered. */
   cells: number;

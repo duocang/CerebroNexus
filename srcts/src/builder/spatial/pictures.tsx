@@ -1,3 +1,4 @@
+import { Sections } from "./sections";
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { BldDataset, BldPicture } from "@cnx/bridge";
@@ -115,6 +116,7 @@ function describe(p?: BldPicture): string {
 
 export function Pictures({ model, dataset, recipe, store, base }: Props): VNode | null {
   const [source, setSource] = useState<Source | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const [failed, setFailed] = useState(false);
   const { id, name, preview } = dataset;
   const fingerprint = preview?.fingerprint;
@@ -159,10 +161,15 @@ export function Pictures({ model, dataset, recipe, store, base }: Props): VNode 
   const names = Array.from(new Set([...sections.map((s) => s.name), ...images.map((p) => p.section)]));
   if (!names.length && !failed) return null;
   return (
-    <details class="bld-panel bld-pictures">
+    <>
+    {source && <Sections source={source} recipe={recipe}
+      columns={load?.status === "ready" && load.fingerprint === dataset.meta?.fingerprint ? load.view.columns.filter(c=>c.levels).map(c=>c.name) : []}
+      errors={(model.state.value?.issues ?? []).filter(i=>i.dataset===id && i.code==="BI-P02").map(i=>i.message)}
+      edit={e=>model.edit(e)}/>}
+    <details class="bld-panel bld-pictures" onToggle={e=>setExpanded(e.currentTarget.open)}>
       <summary>Section pictures</summary>
       {failed && <p role="alert">Unable to read the section list. Check the preview.</p>}
-      {names.map((section) => {
+      {expanded && names.map((section) => {
         const own = images.filter((p) => p.section === section && p.file);
         const builtIn = (sections.find((s) => s.name === section)?.images ?? []).filter((i) => !own.some((p) => p.label === i.label));
         const labels = [...builtIn, ...own].map((p) => p.label);
@@ -248,5 +255,6 @@ export function Pictures({ model, dataset, recipe, store, base }: Props): VNode 
         );
       })}
     </details>
+    </>
   );
 }
