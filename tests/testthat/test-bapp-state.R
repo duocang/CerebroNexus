@@ -118,14 +118,36 @@ test_that("a failed task, or a cancelled step, is an error", {
     status_of(clean, task("ingest", "failed", error = "cannot read the file")),
     "failed"
   )
+  expect_equal(status_of(clean, task("ingest", "cancelled")), "failed")
+})
+
+test_that("an analysis that failed or was stopped does not make the data set an error", {
+  clean <- problems_for()
+  done <- list(task("ingest", "done"), task("expression", "done"))
+  for (state in c("failed", "cancelled")) {
+    s <- bapp_dataset_status(
+      "d01",
+      clean,
+      do.call(
+        task_table,
+        c(done, list(task("analysis:markers", state, error = "no network")))
+      )
+    )
+    expect_equal(s$status, "ready")
+    expect_null(s$detail)
+  }
+  # but the step the data set is made of still is: the analysis's failure does
+  # not hide it
   s <- bapp_dataset_status(
     "d01",
     clean,
-    task_table(task("analysis:markers", "failed", error = "no network"))
+    task_table(
+      task("ingest", "failed", error = "cannot read"),
+      task("analysis:markers", "failed", error = "no network")
+    )
   )
   expect_equal(s$status, "failed")
-  expect_equal(s$detail, "no network")
-  expect_equal(status_of(clean, task("ingest", "cancelled")), "failed")
+  expect_equal(s$detail, "cannot read")
 })
 
 test_that("a problem that blocks the build is shown once the head is read", {
