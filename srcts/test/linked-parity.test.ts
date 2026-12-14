@@ -239,7 +239,7 @@ describe("the clone and Trekker panels (LNK-C-01)", () => {
     expect(panels[1]?.nPoints).toBe(120);
     expect(panels[2]?.nPoints).toBe(60);
     expect(panels.every((p) => p.state === "ready")).toBe(true);
-    expect(session.titleOf({ kind: "trekker", id: "space" })).toBe("Trekker");
+    expect(session.titleOf({ kind: "trekker", id: "space" })).toBe("Physical (Trekker)");
     expect(session.titleOf({ kind: "clonal", id: tcr })).toBe(session.nameOf({ kind: "clonal", id: tcr }));
   });
 

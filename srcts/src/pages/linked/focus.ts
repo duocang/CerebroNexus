@@ -4,10 +4,14 @@ import type { Camera, Camera2D } from "@cnx/state";
 import type { LinkedSession } from "./session";
 import { panelKey } from "./space";
 
-/** The cameras that show the selected cells of each panel; `null` when no flat panel has one. */
+/** How far Focus zooms to a single nucleus, which has no extent of its own. */
+const PICK_ZOOM = 4;
+
+/** The cameras that show the selected cells of each panel (or the picked nucleus, when nothing is selected); `null` when no flat panel has one. */
 export function focusCameras(me: LinkedSession): Map<number, Camera2D> | null {
   const sel = me.state.value.selection;
-  if (sel === null) return null;
+  const pick = me.trekker.pick.value;
+  if (sel === null && pick === null) return null;
   const out = new Map<number, Camera2D>();
   me.state.value.panels.forEach((p, i) => {
     const sp = me.spaceOf(p.space);
@@ -21,7 +25,7 @@ export function focusCameras(me: LinkedSession): Map<number, Camera2D> | null {
     let y1 = -Infinity;
     for (let k = 0; k < sp.data.n; k++) {
       const r = sp.data.rows[k] as number;
-      if (!(((sel.words[r >>> 5] as number) >>> (r & 31)) & 1)) continue;
+      if (sel === null ? r !== pick : !(((sel.words[r >>> 5] as number) >>> (r & 31)) & 1)) continue;
       const [px, py] = dataToPanel(fitted, sp.data.bounds, size, sp.yDown, sp.data.xy[k * 2] as number, sp.data.xy[k * 2 + 1] as number);
       if (px < x0) x0 = px;
       if (px > x1) x1 = px;
@@ -30,7 +34,7 @@ export function focusCameras(me: LinkedSession): Map<number, Camera2D> | null {
     }
     if (x0 === Infinity) return;
     const [cx, cy] = panelToData(fitted, sp.data.bounds, size, sp.yDown, (x0 + x1) / 2, (y0 + y1) / 2);
-    const fit = Math.min(size.width / Math.max(x1 - x0, 1e-9), size.height / Math.max(y1 - y0, 1e-9)) * 0.9;
+    const fit = Math.min(size.width / Math.max(x1 - x0, 1e-9), size.height / Math.max(y1 - y0, 1e-9), sel === null ? PICK_ZOOM : Infinity) * 0.9;
     out.set(i, { ...cam, cx, cy, zoom: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, fit)) });
   });
   return out.size === 0 ? null : out;

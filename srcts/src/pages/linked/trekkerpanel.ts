@@ -3,12 +3,14 @@
 // nuclei that have positioning evidence. The numbers are the Trekker page's own (`pages/trekker`): the same files, the
 // same confidence, the same fade.
 import { signal } from "@preact/signals";
+import type { Signal } from "@preact/signals";
 import type { Dataset } from "@cnx/dataset";
 import type { Manifest } from "@cnx/protocol";
 import type { Coloring } from "@cnx/render";
 import type { Info } from "../trekker/data";
 import { loadConf, loadInfo } from "../trekker/data";
 import { fadedCat, fadedValues, leastConfident } from "../trekker/colouring";
+import { moransI } from "../trekker/moran";
 import type { LinkedSpace } from "./space";
 
 export const NICHE_MIN = 50;
@@ -50,13 +52,17 @@ export interface NicheReadout {
 export class LinkedTrekker {
   /** The share of the least confidently placed nuclei that are dissolved, in percent (LNK-062). */
   readonly dissolve = signal(0);
-  readonly evidence = signal(false);
+  /** The marks on the nuclei that have a picture of their evidence: on when the data set has any, as the old page opened. */
+  readonly evidence: Signal<boolean>;
   /** The radius of the neighbourhood, in the units of the tissue coordinates, which the data set gives in µm (LNK-061). */
   readonly radius = signal(NICHE_DEFAULT);
   /** The cell of the nucleus that was clicked; the neighbourhood is of this one. */
   readonly pick = signal<number | null>(null);
   readonly niche = signal<NicheReadout | null>(null);
-  readonly info = signal<Info | null>(null);
+  readonly info = signal<Info>({});
+  /** The Moran's I of what the Trekker panel is coloured by, when that is a number or a gene (TK-09). */
+  readonly moran = signal<{ label: string; value: number } | null>(null);
+  private moranKey = "";
   /** The positioning numbers of each nucleus, by name; empty before they are read or when the data set has none. */
   conf: Record<string, ArrayLike<number>> = {};
   private asked: Promise<void> | null = null;
@@ -69,6 +75,7 @@ export class LinkedTrekker {
     private readonly manifest: Manifest,
   ) {
     this.evidenceCells = Uint32Array.from((manifest.trekker?.evidence ?? []).map((e) => e.cell));
+    this.evidence = signal(this.evidenceCells.length > 0);
   }
 
   /** Reads the positioning numbers and the QC record once. */
@@ -79,6 +86,20 @@ export class LinkedTrekker {
     });
     this.asked.catch(() => (this.asked = null));
     return this.asked;
+  }
+
+  /** Scores the colouring of the nuclei, once for each colouring: `values` are the numbers on the points of the space, or `null` when the colouring is not a number. */
+  scoreMoran(sp: LinkedSpace, label: string, values: ArrayLike<number> | null, key: string): void {
+    if (values === null) {
+      this.moranKey = "";
+      if (this.moran.peek() !== null) this.moran.value = null;
+      return;
+    }
+    const k = `${sp.key}|${label}|${key}`;
+    if (k === this.moranKey) return;
+    this.moranKey = k;
+    const v = moransI(sp.data.xy, values);
+    this.moran.value = v === null ? null : { label, value: v };
   }
 
   hasConfidence(): boolean {
@@ -180,8 +201,8 @@ export class LinkedTrekker {
     return at < 0 ? -1 : this.nucleusOf(sp, at);
   }
 
-  report(): { dissolve: number; evidence: boolean; radius: number; pick: number | null; niche: { neighbours: number; column: string | null; levels: Array<{ level: string; count: number }> } | null } {
+  report(): { dissolve: number; evidence: boolean; radius: number; pick: number | null; moran: { label: string; value: number } | null; niche: { neighbours: number; column: string | null; levels: Array<{ level: string; count: number }> } | null } {
     const n = this.niche.value;
-    return { dissolve: this.dissolve.value, evidence: this.evidence.value, radius: this.radius.value, pick: this.pick.value, niche: n === null ? null : { neighbours: n.neighbours, column: n.column, levels: n.levels.map((l) => ({ level: l.label, count: l.count })) } };
+    return { dissolve: this.dissolve.value, evidence: this.evidence.value, radius: this.radius.value, pick: this.pick.value, moran: this.moran.value, niche: n === null ? null : { neighbours: n.neighbours, column: n.column, levels: n.levels.map((l) => ({ level: l.label, count: l.count })) } };
   }
 }

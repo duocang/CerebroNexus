@@ -275,9 +275,9 @@ describe("TRK-C-05 the cell inspector", () => {
     near(r.umap[1], ref.umap[k][1]);
     assert.equal(r.title, ref.type_of_first[k]);
     assert.ok(Object.keys(r.meta).includes("Myelination"));
-    assert.equal(r.positioning["Bead noise"], `${(ref.conf_first.prop_noise[k] * 100).toFixed(1)}%`);
+    assert.equal(r.positioning["bead noise"], `${Math.round(ref.conf_first.prop_noise[k] * 100)}%`);
     assert.equal(r.positioning["UMIs in the top bead cluster"], String(ref.conf_first.sb_umi_top[k]));
-    assert.equal(r.positioning["Spatial barcodes"], String(ref.conf_first.sb_total[k]));
+    assert.equal(r.positioning["spatial barcodes"], ref.conf_first.sb_total[k].toLocaleString("en-US"));
     assert.equal(await page.locator(".cnx-insights-head").getAttribute("aria-expanded"), "true");
     assert.match(await page.locator("[data-inspector]").innerText(), new RegExp(ref.barcodes_first[k]));
     assert.ok(!paths(s).some((p) => /derive/.test(p)), "no request to R");
@@ -298,14 +298,18 @@ describe("TRK-C-05 the cell inspector", () => {
     s = await snapshot(page);
     assert.equal(s.stats.trekker.inspector.row, withIt);
     assert.equal(s.stats.trekker.inspector.evidence, true);
-    assert.equal(s.stats.trekker.inspector.positioning["Positioning evidence"], "yes");
+    assert.equal(s.stats.trekker.inspector.positioning["positioning evidence"], "recorded");
     const img = page.locator(".cnx-evidence img");
     await img.waitFor();
     assert.equal(await img.evaluate((e) => e.complete && e.naturalWidth > 0), true);
-    const small = (await img.boundingBox()).width;
+    // a click opens the picture large, in a dialog with the barcode (the old "Click to enlarge")
     await page.locator(".cnx-evidence").click();
-    await page.waitForFunction(() => document.querySelector(".cnx-evidence img")?.dataset.big === "true");
-    assert.ok((await img.boundingBox()).width > small);
+    const big = page.locator("dialog[open] img.cnx-evidence-big");
+    await big.waitFor();
+    assert.equal(await big.evaluate((e) => e.complete && e.naturalWidth > 0), true);
+    assert.ok((await big.boundingBox()).width > (await img.boundingBox()).width);
+    assert.match(await page.locator("dialog[open]").innerText(), new RegExp(s.stats.trekker.inspector.barcode));
+    await page.keyboard.press("Escape");
     await page.close();
   });
 });
