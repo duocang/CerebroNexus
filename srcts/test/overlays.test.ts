@@ -19,6 +19,7 @@ import { pickWorkerFactory } from "./helpers/pick-harness";
 import { nodeWorkerFactory, SAMPLES, startServer } from "./helpers/store-harness";
 import type { Server } from "./helpers/store-harness";
 import { fakeTiles } from "./helpers/tile-port";
+import { until } from "./helpers/tiled-picture";
 
 const TINY = path.join(SAMPLES, "tiny.cnx");
 const MANIFEST = path.join(TINY, "manifest.json");
@@ -175,6 +176,7 @@ describe("the cell outlines of a section (SPT-901, VIV-16)", () => {
     const { session, panels } = await opened();
     expect(session.overlays.hasBoundaries.value).toBe(true);
     expect(session.outlines.mode.value).toBe("outline");
+    await until(() => session.outlines.drawn.get("000")?.status === "ready");
     expect(session.outlines.drawn.get("000")?.status).toBe("ready");
     expect(panels["sec:000"]?.overlay?.cells).toBeDefined();
     expect(panels["sec:001"]?.overlay).toBeUndefined();
@@ -193,7 +195,7 @@ describe("the cell outlines of a section (SPT-901, VIV-16)", () => {
     expect(session.outlines.requests).toBe(0);
     expect(panels["sec:000"]?.overlay?.cells).toBeUndefined();
     expect(session.outlines.cycle()).toBe("outline");
-    await settle();
+    await until(() => session.outlines.drawn.get("000")?.status === "ready");
     expect(session.outlines.requests).toBe(1);
     expect(hits("spatial/000/bounds.bin") - read).toBeLessThanOrEqual(1);
     expect(panels["sec:000"]?.overlay?.cells).toBeDefined();
