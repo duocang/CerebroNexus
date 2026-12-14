@@ -6,6 +6,7 @@ import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Bridge, PageReport } from "@cnx/bridge";
 import type { Dataset } from "@cnx/dataset";
+import { setCanvas2dOnly } from "@cnx/render";
 import { Icon, IconSprite } from "@cnx/ui";
 import { DatasetLoading } from "./loading";
 import { Brand, DatasetSwitcher, Menu, Preferences } from "./sidebar";
@@ -110,6 +111,9 @@ export function ShellView({ shell, title, version, logo, components, open, uploa
   const notice = shell.notice.value;
   const error = shell.error.value;
   const ds = open();
+  // GPU acceleration off: the pages that open from now on draw on a 2D canvas, and the open page is drawn again (its canvas cannot change its context)
+  const gpu = shell.prefs.gpu.value;
+  setCanvas2dOnly(!gpu);
   const info = shell.pages.value.find((p) => p.id === page);
   const loading = error === null && (ds === null || shell.loading.value);
   const name = entries.find((e) => e.key === shell.datasetKey.value)?.label ?? title;
@@ -123,7 +127,7 @@ export function ShellView({ shell, title, version, logo, components, open, uploa
     );
   } else if (!loading && ds !== null) {
     const Page = components[page];
-    body = Page !== undefined ? <Page shell={shell} dataset={ds} bridge={bridge} report={report} uploadSlot={uploadSlot ?? null} welcome={welcome} /> : <Placeholder label={info?.label ?? page} />;
+    body = Page !== undefined ? <Page key={gpu ? "gpu" : "canvas2d"} shell={shell} dataset={ds} bridge={bridge} report={report} uploadSlot={uploadSlot ?? null} welcome={welcome} /> : <Placeholder label={info?.label ?? page} />;
   }
   return (
     <div class="cnx-shell" data-collapsed={collapsed ? "true" : undefined} data-nav-away={away ? "true" : undefined}>

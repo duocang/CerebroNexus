@@ -2,7 +2,7 @@
 // Viewer's `cv-config-dialog`): the picture as an image, and the state of the
 // view as a JSON file that another session can open. A page gives only what
 // it can do; the part it has no handler for is not written.
-import type { VNode } from "preact";
+import type { ComponentChildren, VNode } from "preact";
 import { Dialog } from "./dialog";
 import { Icon } from "./icon";
 
@@ -23,9 +23,11 @@ export interface ShareDialogProps {
   onOpenJson?: () => void;
   /** What became of the last action (an error of an opened file, say). */
   status?: string;
+  /** Anything else the page shares, written after the two sections (Linked views' link to copy, say). */
+  children?: ComponentChildren;
 }
 
-export function ShareDialog({ open, onClose, onPng, onDownloadJson, onOpenJson, status }: ShareDialogProps): VNode | null {
+export function ShareDialog({ open, onClose, onPng, onDownloadJson, onOpenJson, status, children }: ShareDialogProps): VNode | null {
   return (
     <Dialog open={open} title="Share view" onClose={onClose}>
       <p class="cnx-kicker">View configuration</p>
@@ -57,6 +59,7 @@ export function ShareDialog({ open, onClose, onPng, onDownloadJson, onOpenJson, 
           </div>
         </section>
       )}
+      {children}
       {status !== undefined && status !== "" && (
         <p class="cnx-hint" role="status">
           {status}

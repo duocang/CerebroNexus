@@ -666,7 +666,7 @@ describe("Chart", () => {
     for (const spec of [bar, violin, lines, scatterOf(40), sankey]) {
       const el = mount(<Chart spec={spec} style={style} host={f.h} width={500} height={300} filename="x" />);
       expect(q(el, ".cnx-chart").getAttribute("data-kind")).toBe(spec.kind);
-      expect(el.querySelectorAll("svg")).toHaveLength(1);
+      expect(el.querySelectorAll(".cnx-chart-drawing svg")).toHaveLength(1);
       render(null, el);
       el.remove();
       host = null;

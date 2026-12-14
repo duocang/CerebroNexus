@@ -783,6 +783,7 @@
     10. `ShareDialog` 加自定内容槽（Linked 的 Copy link 要放进去，`issues-lnk-parity.md` §4）
   - 产物：以上；`vp05-shell.md`（F、NAV、CP-09、CP-20、CP-21、CP-24、C-xx 各行的处理结果）
   - 验收：并排截图：侧栏（展开、折叠、窄屏滑入）、Preferences 四个开关（含 GPU acceleration 开与关）、通知、Settings 抽屉（宽屏浮动、拖动后、窄屏模态，分节卡片）、图表悬停前后、有长图例（> 24 项）和 Split 分组行的图例；vitest（`shell-frame`、`ui`、`charts`、`idle`）与新增的颜色条、面板标题栏、分组行单测；e2e：`npm run e2e`、`e2e:idle`、`e2e:canvas2d`（新增一条：关 GPU acceleration 后 Projection 走 Canvas 2D）、图表悬停钮一条；`render/` 只改工厂入口一处，`render.test.ts`、`render-canvas2d.test.ts` 不变
+  - 完成备注（分支 `rebuild/vp-05b-shell`，2026-12-14）：各行结果与截图见 `docs/rebuild/vp05-shell.md`；Show all panels 的"同一个状态"只做了外壳一半（`shell.prefs.showAllPanels`），页内四处信号要由 VP-05e、i、j、l 换成它，说明写在该文件"需要别的子任务接的"
   - 涉及文件：`srcts/src/pages/shell/*`、`srcts/src/pages/style.css`（"外壳与展示部件"分节）、`srcts/src/ui/{legend,drawer,section,card,pageheader,icon,icons,share,panebar}`、新增 `ui/colourbar.tsx`、`ui/panehead.tsx`、`srcts/src/charts/chartview.tsx`、`srcts/src/render/` 的 `createRenderer` 入口一处；`srcts/test/{shell-frame,shell,ui,charts,idle,select-groups}*`；`tests/e2e/canvas2d/`、`tests/e2e/projection/idle.e2e.mjs`
 
 - [ ] **VP-05c 表单控件补齐**（L）
