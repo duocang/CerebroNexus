@@ -1239,7 +1239,7 @@
   - 产物：`tests/e2e/viv/tile-render.e2e.mjs` 与它的页面夹具 `tests/e2e/viv/lib/tilepage.*`（新目录，VIV-23 以后在此加文件；一页上挂真 `Renderer`、`TileSource`、`store` 和一个按 `tile-service.md` 回答的假瓦片服务，不依赖 Spatial 页）：4 通道 u16 三层、`rgb`、条带、Z 与 T 各有多个平面的夹具；`srcts/package.json` 加 `e2e:viv13` 一行；`docs/rebuild/measure-viv13.md`：Windows 真 GPU（Chrome 参数 `--use-angle=d3d11`）、SwiftShader、`--disable-3d-apis` 三种后端的数字，含缺口 10、11、13 的实测结论
   - 验收：全部场景的读像素比对通过（判据同上）；改通道设置五种（开关、颜色、范围、色带、全清）：请求 0 个、上传 0 次、一帧（`gpu` 探针与 store 的请求记录核对）；20 秒的平移缩放脚本：帧率有记录（真 GPU 上推测不低于 30，实测后定）；纹理字节不超过预算加一块；换数据集后旧请求全部取消、纹理清零；三种后端跑同一脚本都通过（Canvas 2D 只比读像素，不比帧率）；重进程的测量（大图、20 秒脚本）不在自己机器上乱跑，在汇报里列出，集中排时间段
 
-- [ ] **VIV-14 通道控件**（L）
+- [ ] **VIV-14 通道控件**（L） — 组件、derive 层、`imageViews` 状态已合入 `aa6e41607`（`npm run all` 89 文件 1503 项过，规则无违规；自动对比度与 8.8.0 `updateAuto` 在 u16/i16/f32/全0/缺块上逐个相同；读数与 R 6 个瓦片夹具逐像素相同；状态读回后三个视图逐字节相同）；**未接进 Spatial 页和 Linked views（依赖 VIV-19，`session.ts` 已 783 行，接入前要拆）**，故不勾；未测：真 Chrome 与暗色主题观感、64 通道滚动帧用时、与旧 Viewer 并排截图、xenium5k 真数据对照
   - 规格：第 8.3 节；清单 B 组
   - 依赖：VIV-13a（`TileLayer` 与通道设置的类型）、VIV-13d（改设置只改 uniform）、VIV-13e（取已解码的最粗层瓦片算自动对比度、直方图、读数）、W-05、W-06、W-11
   - 参考：旧 Viv/Avivator 的通道控件（`aa7792394`）
