@@ -1045,3 +1045,11 @@ div.dt-button-collection .dt-button:hover { background: var(--cnx-color-accent-s
 .cnx-head-filters input { width: 100%; min-width: 0; min-height: var(--cnx-button-small-height); box-sizing: border-box; }
 .cnx-evidence-note, .cnx-note-small { font-size: var(--cnx-font-size-small); margin: var(--cnx-space-2) 0; }
 .cnx-toolbar-actions { display: flex; gap: var(--cnx-space-3); align-items: end; margin-left: auto; }
+
+/* HLA Associations: the notices as the old page showed them, a warning and an information bar in solid colour */
+.cnx-hla-warning, .cnx-hla-notice { padding: var(--cnx-space-4) var(--cnx-space-5); border: 0; color: var(--cnx-color-tip-text); }
+.cnx-hla-warning { background: var(--cnx-color-warning); }
+.cnx-hla-notice { background: var(--cnx-color-link); }
+.cnx-hla-hint { margin-left: var(--cnx-space-2); color: var(--cnx-color-muted); font-weight: var(--cnx-font-weight-medium); cursor: help; }
+.cnx-hla-section h3 { color: var(--cnx-color-accent-strong); }
+.cnx-hla .shiny-options-group { display: flex; flex-direction: column; }
