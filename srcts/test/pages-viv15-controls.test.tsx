@@ -291,6 +291,22 @@ describe("the divider's strip", () => {
     expect(parseFloat(q(panel, ".cnx-split").style.left)).toBeCloseTo(target - 9, 9);
   });
 
+  it("shows a stationary line with an explanation when the image middle row runs vertically", () => {
+    const panel = document.createElement("div");
+    document.body.append(panel);
+    host = panel;
+    const drags: number[] = [];
+    act(() => render(<SplitHandle locked line={splitLine(place, 0.5)} onDrag={(px) => void drags.push(px)} />, panel));
+    const strip = q(panel, ".cnx-split");
+    expect(strip.getAttribute("aria-disabled")).toBe("true");
+    expect(strip.getAttribute("title")).toContain("Rotate");
+    expect(strip.querySelector("circle")).toBeNull();
+    expect(strip.querySelector("line")).not.toBeNull();
+    pointer(strip, "pointerdown", 128);
+    pointer(strip, "pointermove", 145);
+    expect(drags).toEqual([]);
+  });
+
   it("ignores a button that is not the main one", () => {
     const drags: number[] = [];
     const panel = document.createElement("div");

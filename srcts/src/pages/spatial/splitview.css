@@ -2,6 +2,7 @@
    knob on it, drawn over the plot) and `.cv-mini.has-image` (a box in the lower right corner that takes the pointer),
    8.8.0 coordviews.css. The divider's strip is only as wide as the grip, so the rest of the panel keeps its pointer. */
 .cnx-split { position: absolute; top: 0; z-index: 4; box-sizing: border-box; width: var(--cnx-split-grip); cursor: ew-resize; touch-action: none; }
+.cnx-split[aria-disabled="true"] { cursor: not-allowed; touch-action: auto; }
 .cnx-split-svg { display: block; pointer-events: none; }
 .cnx-split-svg line { stroke: var(--cnx-color-split-line); stroke-width: var(--cnx-rule-width); filter: drop-shadow(var(--cnx-split-glow)); }
 .cnx-split-svg circle { fill: var(--cnx-color-split-line); stroke: var(--cnx-color-split-edge); stroke-width: var(--cnx-stroke-width); }
