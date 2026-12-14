@@ -60,3 +60,11 @@ cd srcts && CNX_E2E_TMP=C:/Users/wangx/Projects/catch/rebuild/e2e npm run e2e:ho
 # R 测试
 Rscript -e 'devtools::test(filter = "eng-app-hosting")'
 ```
+
+## A-03 普通演示数据的本机交付核对
+
+在已安装 srcts 依赖、浏览器和 Shiny Server 的 WSL 仓库副本根目录运行 `bash tools/verify/hosting/demo_local.sh`。脚本会打印本次专用的临时目录。安装包、镜像、缓存和服务日志都在该目录里，退出时停止两个本机服务。
+
+从 R CMD build 生成的源包安装，确认安装目录里没有两个示例。只把包内下载地址临时指向本机镜像，走 downloadDemoData() 的下载、校验和解包。HLA & TCR 从版本目录返回 200。PBMC TCR & BCR 的版本目录刻意缺文件，404 后从 master 返回 200。再调用时请求总数仍为 3。翻转缓存中 HLA 压缩包的首字节后文件大小不变，重新调用只增加 1 个请求，校验值恢复原值。
+
+使用 createShinyApp() 生成应用并在本机 Shiny Server 上打开。浏览器分别读到 2,000 个细胞与 100 个基因、1,000 个细胞与 2,000 个基因。记录见 demo43b.log。未对外发布，未切换 launchCerebro() 入口，其他示例不在本次核对范围。
