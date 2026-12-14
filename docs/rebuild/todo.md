@@ -1089,7 +1089,7 @@
   - 验收：写出的数据集过 `validateCerebro(level = "full")`；原文件字节与数据集里的逐字节相同；`rgb` 与 `tiled` 同一 section 并存；一次读一次写（文件访问计数）；拷贝时进程内存不随文件大小增长（用一个几 GB 的稀疏文件测峰值）；`link` 的数据集在原文件被改（字节数变）后校验报 `link`；5.8 GB 的 xenium5k 图拷入的时间和字节数记在 `build.json`（给 VIV-25 的构建行用）
   - 备注（2026-12-13，rebuild/viv-writer-tiles）：写入器、流式拷贝与 MD5、`link`、通道窗口、`file_order`、fragment 装配已做完并提交（112d0cc25），测试在 Windows 与 WSL 跑过，度量见 `measure-viv05.md`。没做：`url` 分支仍是占位（"需要远程读取器"，随 VIV-11 替换）；MD5 是拷完后第二遍读（不是单遍）；R 的 LZW 解码慢（512x512 u16 噪声瓦片 3.7 秒，可后续提速）；伴随文件（companion）多文件集没测；没和 Python zarr/tifffile 对照。WSL 全量 `^(cnx|img)` 有 1 个失败：`test-cnx-tiny.R:186` expected.json 的 MD5（疑为 WSL 同步的换行差异，未查，不是本任务代码）。DESCRIPTION 的 Suggests 加了 `tiff`（只供测试），待所有者确认。
 
-- [ ] **VIV-06 配方、步骤与放置**（L）
+- [x] **VIV-06 配方、步骤与放置**（L） `7a018e7bd`。9 个 R 测试文件，1,066 条断言。固定点与剪切、两种平台矩阵方向、四种放置、缓存命中与配置往返见 measure-viv05.md。真实四通道 63,162 细胞 CNX 全校验见 build20b.log。
   - 规格：第 6.5.1、6.6.2、6.6.7、6.6.8 节；清单 D 组
   - 依赖：VIV-05、E-01、E-13、E-15、E-16
   - 参考：旧 `R/spatial_image_reference.R`、`R/spatial_image_payload.R`；`677f54961`、`2a751737c`、`b91474300`、`c67c51f1e`、`ccc56c77f`、`bcd554eed`、`db33017e3`
