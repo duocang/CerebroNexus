@@ -13,7 +13,7 @@ import { SUPERSEDED } from "@cnx/interact";
 import type { Box } from "@cnx/interact";
 import { layoutPanels } from "@cnx/layout";
 import type { Layout, LayoutSpec } from "@cnx/layout";
-import { FLAG_HIDDEN, FLAG_SELECTED, rampColor } from "@cnx/render";
+import { FLAG_HIDDEN, FLAG_SELECTED } from "@cnx/render";
 import type { Coloring, PanelSpec, Renderer } from "@cnx/render";
 import {
   clearSelection,
@@ -34,39 +34,31 @@ import {
   zoomAt,
 } from "@cnx/state";
 import type { Appearance, Camera, Camera2D, ColorBy, Filter, Selection, SpaceRef, ViewState } from "@cnx/state";
-import { DEFAULT_TOKENS, OTHER_COLOR } from "@cnx/ui";
+import { DEFAULT_TOKENS } from "@cnx/ui";
 import type { LegendItem, Tokens } from "@cnx/ui";
 import { CellCard } from "../projection/card";
 import { ColumnReader } from "../projection/columnreader";
 import { filterColumns, groupNames, loadGroup, loadNumeric } from "../projection/data";
 import type { FilterColumn, GroupData } from "../projection/data";
-import type { PickerPort, RendererPort, Size, Tool } from "../projection/session";
+import type { CompositionRow, PickerPort, RendererPort, Size, Tool } from "../projection/session";
 import { SelectionTable } from "../projection/table";
 import type { TableExtra } from "../projection/table";
 import { gatherFlags } from "../spatial/data";
 import { framing, PickerPlaces } from "./moves";
 import { compositionOf, effectiveSelection } from "./summary";
+import { pointColours, probeCoords, probeColorBy } from "./probe";
 import { scatterReport } from "./report";
-import { pointIndex } from "./types";
 import type { Decoration, Panel, Paint, PointSet } from "./types";
 
 const HOVER_RADIUS = 8;
 
 export type ScatterRenderer = RendererPort & Pick<Renderer, "removePanel">;
 
-export interface CompositionRow {
-  label: string;
-  color: string;
-  count: number;
-  percent: number;
-}
-
 export abstract class ScatterSession {
   readonly state = signal<ViewState>(initialState("", "scatter"));
   readonly status = signal<"loading" | "ready" | "error">("loading");
   readonly error = signal<string | null>(null);
   readonly groups: string[];
-  readonly selectionFocus: boolean = false; // the selection bar has a Focus button (the Trekker page)
   readonly n: number;
   readonly base: { pointSize: number; opacity: number };
   readonly pointSize: ReadonlySignal<number>;
@@ -109,6 +101,15 @@ export abstract class ScatterSession {
   protected readonly pooledCounts: boolean = false;
   /** A grey ring around every point. */
   readonly border = signal(false);
+  readonly groupLabels = signal(false);
+  readonly squarePanels = signal(false);
+  readonly automaticSize = signal(false);
+  readonly layoutVersion = signal(0);
+
+  setSquarePanels(on: boolean): void {
+    this.squarePanels.value = on;
+    this.push();
+  }
 
   constructor(
     protected readonly dataset: Dataset,
@@ -119,6 +120,13 @@ export abstract class ScatterSession {
     page = "scatter",
   ) {
     this.state.value = initialState(dataset.fingerprint, page);
+    const display = manifest.defaults?.display;
+    if (page === "trajectory" || page === "immune_repertoire") {
+      const trajectory = page === "trajectory";
+      this.border.value = (trajectory ? display?.trajectory_draw_border : display?.ir_draw_border) ?? true;
+      this.groupLabels.value = (trajectory ? display?.trajectory_group_labels : display?.ir_group_labels) ?? false;
+      this.squarePanels.value = (trajectory ? display?.trajectory_keep_square : display?.ir_keep_square) ?? false;
+    }
     this.groups = groupNames(manifest);
     this.filterable = filterColumns(manifest);
     this.n = manifest.n_cells;
@@ -224,7 +232,11 @@ export abstract class ScatterSession {
   }
 
   /** The point diameter of a panel in pixels, before the user's factor. */
-  protected sizeOf(_panel: Panel, _scale: number): number {
+  protected sizeOf(panel: Panel, _scale: number): number {
+    if (this.automaticSize.value) {
+      const box = this.layout().boxes.find((b) => this.panels.value[b.index]?.id === panel.id);
+      if (box) return Math.max(1, Math.min(20, Math.sqrt((box.rect.width * box.rect.height) / Math.max(1, panel.set.n))));
+    }
     return this.base.pointSize * this.state.value.appearance.pointSize;
   }
 
@@ -257,14 +269,19 @@ export abstract class ScatterSession {
       const same = panels.find((q) => q.id === p.id);
       if (cam !== undefined && same !== undefined && same.set.key === p.set.key) kept.set(p.id, cam);
     });
-    const next = panels.map((p, i) => newPanel(space(p, i), Array.isArray(colorBy) ? ((colorBy as readonly ColorBy[])[i] ?? { kind: "none" }) : (colorBy as ColorBy), kept.get(p.id) ?? this.homeCamera(p)));
+    const next = panels.map((p, i) =>
+      newPanel(
+        space(p, i),
+        Array.isArray(colorBy) ? ((colorBy as readonly ColorBy[])[i] ?? { kind: "none" }) : (colorBy as ColorBy),
+        kept.get(p.id) ?? this.homeCamera(p),
+      ),
+    );
     const wanted = new Set(panels.map((p) => p.set.key));
     for (const key of [...this.added]) {
       if (wanted.has(key)) continue;
       this.renderer.removeSpace(key);
       this.picker?.dropSpace(key);
       this.added.delete(key);
-      this.lastDrawn.delete(key);
     }
     for (const p of panels) this.upload(p.set);
     this.panels.value = panels;
@@ -275,7 +292,14 @@ export abstract class ScatterSession {
   protected upload(set: PointSet): void {
     if (this.added.has(set.key)) return;
     this.added.add(set.key);
-    this.renderer.addSpace(set.key, { xy: set.xy, rank: set.rank, bounds: set.bounds, yDown: set.yDown, ...(set.sizes === undefined ? {} : { sizes: set.sizes }), ...(set.xy2 === undefined ? {} : { xy2: set.xy2 }) });
+    this.renderer.addSpace(set.key, {
+      xy: set.xy,
+      rank: set.rank,
+      bounds: set.bounds,
+      yDown: set.yDown,
+      ...(set.sizes === undefined ? {} : { sizes: set.sizes }),
+      ...(set.xy2 === undefined ? {} : { xy2: set.xy2 }),
+    });
     this.picker?.setSpace({ id: set.key, xy: set.xy, z: null, rows: set.rows, total: this.n, bounds: set.bounds, yDown: set.yDown });
     this.uploads.push(set.key);
   }
@@ -295,7 +319,8 @@ export abstract class ScatterSession {
   }
 
   layout(): Layout {
-    return layoutPanels(this.layoutSpec(this.panels.value.length), this.size, { top: this.scrollTop, height: this.size.height });
+    const spec = this.layoutSpec(this.panels.value.length);
+    return layoutPanels(this.squarePanels.value ? { ...spec, aspect: 1, fit: "aspect" } : spec, this.size, { top: this.scrollTop, height: this.size.height });
   }
 
   panelBox(id: string): { x: number; y: number; width: number; height: number } | null {
@@ -311,18 +336,21 @@ export abstract class ScatterSession {
       const panel = list[b.index];
       if (panel === undefined) continue;
       const top = b.rect.y - this.scrollTop;
-      if (x >= b.rect.x && x < b.rect.x + b.rect.width && y >= top && y < top + b.rect.height) return { panel, x: x - b.rect.x, y: y - top, size: { width: b.rect.width, height: b.rect.height } };
+      if (x >= b.rect.x && x < b.rect.x + b.rect.width && y >= top && y < top + b.rect.height)
+        return { panel, x: x - b.rect.x, y: y - top, size: { width: b.rect.width, height: b.rect.height } };
     }
     return null;
   }
 
   resize(size: Size): void {
     this.size = size;
+    this.layoutVersion.value++;
     this.push();
   }
 
   scroll(top: number): void {
     this.scrollTop = top;
+    this.layoutVersion.value++;
     this.push();
   }
 
@@ -395,7 +423,8 @@ export abstract class ScatterSession {
   async addFilter(column: string): Promise<void> {
     const info = this.filterable.find((c) => c.name === column);
     if (info === undefined || this.state.value.filters.some((f) => f.column === column)) return;
-    const filter: Filter = info.kind === "categorical" ? { kind: "categorical", column, levels: info.levels.map((_, i) => i) } : { kind: "numeric", column, min: null, max: null };
+    const filter: Filter =
+      info.kind === "categorical" ? { kind: "categorical", column, levels: info.levels.map((_, i) => i) } : { kind: "numeric", column, min: null, max: null };
     await this.keep(filter);
   }
 
@@ -425,7 +454,9 @@ export abstract class ScatterSession {
 
   usePalette(palette: Readonly<Record<string, readonly string[]>>): void {
     const mine = this.state.value.palette;
-    const same = Object.keys(palette).length === Object.keys(mine).length && Object.entries(palette).every(([k, v]) => mine[k]?.length === v.length && v.every((c, i) => mine[k]?.[i] === c));
+    const same =
+      Object.keys(palette).length === Object.keys(mine).length &&
+      Object.entries(palette).every(([k, v]) => mine[k]?.length === v.length && v.every((c, i) => mine[k]?.[i] === c));
     if (same) return;
     this.state.value = { ...this.state.value, palette: Object.fromEntries(Object.entries(palette).map(([k, v]) => [k, [...v]])) };
     for (const [name, g] of this.groupData) {
@@ -518,7 +549,8 @@ export abstract class ScatterSession {
     const cam = this.cameraOf(id);
     const box = this.panelBox(id);
     const panel = this.panelOf(id);
-    if (this.picker === null || cam === null || box === null || panel === undefined || this.status.value !== "ready" || !this.added.has(panel.set.key)) return null;
+    if (this.picker === null || cam === null || box === null || panel === undefined || this.status.value !== "ready" || !this.added.has(panel.set.key))
+      return null;
     this.places.place(this.picker, panel.set, this.mixOf(panel), this.n);
     return { picker: this.picker, key: panel.set.key, view: { camera: cam, size: { width: box.width, height: box.height } } };
   }
@@ -601,6 +633,7 @@ export abstract class ScatterSession {
     const columns = this.columnsMap();
     const mask = computeMask(n, {}, s.filters, { pct: 100 }, columns, this.rank);
     const shown = s.appearance.pct === 100 ? mask : computeMask(n, {}, s.filters, s.appearance, columns, this.rank);
+    this.lastDrawn.clear();
     const now = new Set<string>();
     const list = this.panels.value;
     let lead: { panel: Panel; paint: Paint; drawn: Uint8Array } | undefined;
@@ -729,37 +762,16 @@ export abstract class ScatterSession {
   colourOf(panel: Panel, rows: readonly number[]): string[] {
     const paint = this.paintOf(panel);
     const c = this.coloringOf(paint);
-    return rows.map((r) => {
-      const i = pointIndex(panel.set, r);
-      if (i < 0) return this.tokens.pointNone;
-      if (c.kind === "cat") return c.colors[c.codes[i] as number] ?? OTHER_COLOR;
-      if (c.kind === "num") {
-        const v = c.values[i] as number;
-        return Number.isNaN(v) ? this.tokens.pointNone : rampColor(c.ramp, v, c.min, c.max);
-      }
-      if (c.kind === "rgb") {
-        const hex = (k: 0 | 1 | 2): string => Math.round(Math.min(1, Math.max(0, (c.values[k][i] as number) / Math.max(c.max[k], 1e-30))) * 255).toString(16).padStart(2, "0");
-        return `#${hex(0)}${hex(1)}${hex(2)}`;
-      }
-      return c.color ?? this.tokens.pointNone;
-    });
+    return pointColours(panel, rows, c, this.tokens.pointNone);
   }
 
   /** The point of a cell in a panel as it is on the GPU. */
   coordsOf(panel: Panel, row: number): number[] {
-    const i = pointIndex(panel.set, row);
-    if (i < 0) return [Number.NaN, Number.NaN];
-    const set = panel.set;
-    if (set.xy2 === undefined) return [set.xy[i * 2] as number, set.xy[i * 2 + 1] as number];
-    const mix = this.mixOf(panel);
-    return [0, 1].map((k) => (set.xy[i * 2 + k] as number) * (1 - mix) + (set.xy2?.[i * 2 + k] as number) * mix);
+    return probeCoords(panel, row, this.mixOf(panel));
   }
 
   colorByOf(_panel: Panel): ProbeColorBy {
-    const paint = this.paintOf(_panel);
-    if (paint.coloring?.kind === "num") return { kind: "number" };
-    if (paint.cat !== null) return { kind: "category", column: paint.cat.key };
-    return { kind: "none" };
+    return probeColorBy(this.paintOf(_panel));
   }
 
   controls(): Record<string, unknown> {

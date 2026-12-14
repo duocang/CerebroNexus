@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { after, before, describe, test } from "node:test";
-import { canvasBox, choose, f32, FIXTURES, openOn, paths, settled, snapshot, startBrowser, startMany, TINY, useTool, variant } from "./harness.mjs";
+import { frameShot, canvasBox, choose, f32, FIXTURES, openOn, paths, settled, snapshot, startBrowser, startMany, TINY, useTool, variant } from "./harness.mjs";
 
 const SHOTS = process.env.CNX_T_SHOTS ?? "C:/Users/wangx/Projects/catch/rebuild/t";
 mkdirSync(SHOTS, { recursive: true });
@@ -136,11 +136,21 @@ describe("TRJ-C-03 colouring", () => {
     assert.equal(s.panels[0].colorBy.kind, "number");
     assert.deepEqual(s.panels[0].color.range, [0, 1]);
     assert.equal(s.panels[0].color.ramp, "viridis");
+    assert.equal(await page.locator(".cnx-colorbar[aria-label^='Pseudotime:']").count(), 1);
     await choose(page, "Colour by", "sample");
     await settled(page, 400);
     s = await snapshot(page);
     assert.equal(s.panels[0].colorBy.kind, "category");
     assert.equal(s.panels[0].colorBy.column, "sample");
+    await choose(page, "Split by", "cell_type");
+    await settled(page, 400);
+    const split = await snapshot(page);
+    assert.ok(split.panels.length > 1);
+    assert.equal(await page.locator(".cnx-scatter-pane .cnx-pane-head").count(), split.panels.length);
+    await choose(page, "Split by", "None");
+    await settled(page, 400);
+    s = await snapshot(page);
+    assert.equal(s.panels.length, 1);
     assert.deepEqual(s.errors, []);
     clean(page);
     await page.close();
@@ -182,6 +192,7 @@ describe("TRJ-C-04 a selection and its table", () => {
       assert.ok(["a", "b", "c"].includes(at("state")));
     });
     await page.screenshot({ path: path.join(SHOTS, "trj-c04-table.png") });
+    await frameShot(page, path.join(SHOTS, "frame-trajectory.png"));
     await page.locator(".cnx-selection-bar button", { hasText: "Clear" }).click();
     await page.waitForFunction(() => !window.__cnxProbe.table().open || window.__cnxProbe.table().nRows === 0);
     clean(page);
@@ -241,7 +252,7 @@ describe("TRJ-C-05 the boxes under the picture", () => {
     // the size and opacity of the points follow the page's settings
     const before = (await d()).pointSize;
     await page.locator(".cnx-settings-button").click();
-    await page.locator(".cnx-slider", { has: page.locator("label", { hasText: "Point size" }) }).locator("input").fill("2");
+    await page.locator(".cnx-slider", { has: page.locator("label", { hasText: "Point size" }) }).locator("input").fill(String(before * 2));
     await page.keyboard.press("Escape");
     await page.waitForFunction((v) => window.__cnxProbe.stats().distribution.pointSize === v, before * 2);
     await page.locator(".cnx-distribution").scrollIntoViewIfNeeded();

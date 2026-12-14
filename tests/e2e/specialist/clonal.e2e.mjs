@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
-import { canvasBox, choose, closeSettings, openSettings, openOn, settled, snapshot, startBrowser, startMany, TINY, variant } from "./harness.mjs";
+import { frameShot, canvasBox, choose, closeSettings, openSettings, openOn, settled, snapshot, startBrowser, startMany, TINY, variant } from "./harness.mjs";
 
 const SHOTS = process.env.CNX_T_SHOTS ?? "C:/Users/wangx/Projects/catch/rebuild/t";
 mkdirSync(SHOTS, { recursive: true });
@@ -240,7 +240,7 @@ describe("CLN-C-07 a selection", () => {
     const page = await open("a");
     await choose(page, "Clone definition", "Nucleotide sequence");
     await settled(page, 500);
-    await page.locator(".cnx-tools button", { hasText: "Box" }).first().click();
+    await page.getByRole("button", { name: "Box select" }).first().click();
     // the legend lies over the top of the canvas: the cells are zoomed out from under it first
     for (let k = 0; k < 2; k++) await page.getByRole("button", { name: "Zoom out" }).click();
     await settled(page, 300);
@@ -263,6 +263,7 @@ describe("CLN-C-07 a selection", () => {
     for (const r of rows) assert.ok(r.selected <= r.size && r.size === ref.sizes.get(Number(r.clone.slice("Clone ".length)) - 1), JSON.stringify(r));
     assert.equal(await page.locator(".cnx-clonotypes tbody tr").count(), rows.length);
     await page.screenshot({ path: path.join(SHOTS, "cln-c07-readout.png") });
+    await frameShot(page, path.join(SHOTS, "frame-clonal.png"));
     await page.locator(".cnx-selection-bar button", { hasText: "Clear" }).click();
     await page.waitForFunction(() => window.__cnxProbe.summary().clonotypes?.length === 0 || window.__cnxProbe.summary().clonotypes === undefined);
     assert.deepEqual(page.problems, []);

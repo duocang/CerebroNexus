@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { after, before, describe, test } from "node:test";
-import { canvasBox, choose, closeSettings, FIXTURES, openOn, openSettings, settled, snapshot, startBrowser, startMany, TINY, useTool, variant } from "./harness.mjs";
+import { frameShot, canvasBox, choose, closeSettings, FIXTURES, openOn, openSettings, settled, snapshot, startBrowser, startMany, TINY, useTool, variant } from "./harness.mjs";
 
 const SHOTS = process.env.CNX_T_SHOTS ?? "C:/Users/wangx/Projects/catch/rebuild/t";
 mkdirSync(SHOTS, { recursive: true });
@@ -322,9 +322,10 @@ describe("HLA-C-07 a selection of nodes", () => {
     // the cells of the 5 nodes: every node stands for one or more cells
     assert.ok(s.selection.n >= 5);
     assert.equal(s.stats.network.selectedNodes, 5);
-    assert.match(await page.locator(".cnx-selection-bar span").first().innerText(), /^5 nodes selected$/);
+    assert.match(await page.locator(".cnx-selection-bar .cnx-selection-count").first().innerText(), /^5 nodes selected$/);
     assert.equal(await page.locator(".cnx-selection-bar button", { hasText: "Table" }).count(), 0);
     await page.screenshot({ path: path.join(SHOTS, "hla-c07-selection.png") });
+    await frameShot(page, path.join(SHOTS, "frame-hla.png"));
     await page.locator(".cnx-selection-bar button", { hasText: "Clear" }).click();
     await page.waitForFunction(() => window.__cnxProbe.selection().n === 0);
     assert.deepEqual(page.problems, []);

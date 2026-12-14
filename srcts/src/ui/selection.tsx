@@ -8,6 +8,7 @@ import { Icon } from "./icon";
 export interface SelectionStatusProps {
   /** Selected cells; 0 or fewer is no selection. */
   count: number;
+  noun?: string;
   /** Cells that are drawn, when it is worth saying ("Selected N / M cells"). */
   total?: number;
   /** Where the cells were selected, for a page of several panels. */
@@ -21,7 +22,7 @@ export interface SelectionStatusProps {
 
 const thousands = (n: number): string => n.toLocaleString("en-US");
 
-export function SelectionStatus({ count, total, where, onFocus, focusDisabled = false, onClear, children }: SelectionStatusProps): VNode {
+export function SelectionStatus({ count, noun = "cells", total, where, onFocus, focusDisabled = false, onClear, children }: SelectionStatusProps): VNode {
   const active = count > 0;
   return (
     <div class={`cnx-selection-status${active ? " cnx-selection-bar" : ""}`} data-state={active ? "active" : "empty"} role="status">
@@ -31,7 +32,7 @@ export function SelectionStatus({ count, total, where, onFocus, focusDisabled = 
           <span class="cnx-selection-text">
             <span class="cnx-kicker">Active cohort</span>
             <span class="cnx-selection-count">
-              {total === undefined ? `${thousands(count)} cells selected` : `Selected ${thousands(count)} / ${thousands(total)} cells`}
+              {total === undefined ? `${thousands(count)} ${noun} selected` : `Selected ${thousands(count)} / ${thousands(total)} ${noun}`}
               {where !== undefined && ` in ${where}`}
             </span>
           </span>
