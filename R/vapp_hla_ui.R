@@ -249,7 +249,7 @@ vapp_hla_ui <- function(id) {
       "output.has_hla === 'yes'",
       htmltools::tags$div(
         class = "cnx-immune-tabs",
-        shiny::textInput(ns("network_export"), NULL, value = ""),
+        shiny::textInput(ns("network_settings"), NULL, value = ""),
         shiny::radioButtons(
           ns("tab"),
           NULL,

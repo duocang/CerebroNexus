@@ -23,6 +23,6 @@
 
 WSL 的 mshots/all.png、allele.png、network.png、associations.png、package.png 和 qc.png 用原配方和本机已有输入重新生成的 hla-dextramer。原样本只有 HLA-A 和 HLA-B，已验证配对入口隐藏。mpairshots/pair.png 是隔离目录下的合成界面测试，在现有输入的副本上补了示例类目，只检查控件和页面，不作科学结论。未修改原数据。原版截图见 vp/old/hla_tcr_motifs。
 
-HL-08 从 Motif Network 进入 HLA Associations 时，导出设置放在第一张卡片。直接进入统计页时保留原顺序。下载仍采用独立设置，未将网络范围与导出范围视为相同。HL-10 页长可选 10、25、50、100，跨列搜索和列筛选共同决定 CSV 行集。
+HL-08 从 Motif Network 进入 HLA Associations 时，导出设置放在第一张卡片。直接进入统计页时保留原顺序。下载时复制链、最小分组大小和孤立点开关作为可编辑的初值。进入关联页时，最小分组大小仅控制全细胞图的特征目录。导出页编辑不回写网络图。HL-10 页长可选 10、25、50、100，跨列搜索和列筛选共同决定 CSV 行集。
 
 mspec2 18/18、mstats2 6/6、mfix 与 mpair2 各 1/1，mfinal 单测 83/83。mr 记录两个 R 文件及规则检查。

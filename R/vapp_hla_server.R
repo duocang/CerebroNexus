@@ -208,14 +208,16 @@ vapp_hla_server <- function(
     # A click in Motif Network hands off one snapshot. If it changes the
     # chain, wait for that select to acknowledge it before setting the size.
     export_state <- new.env(parent = emptyenv())
+    network_min <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(fingerprint(), network_min(NULL))
     apply_export <- function(request) {
       shiny::updateCheckboxInput(session, "pkg_isolated", value = request$isolated)
       shiny::updateNumericInput(session, "pkg_min", value = vapp_hla_min_nodes(request$min))
     }
     # The first visit can deliver the click before the statistics module
     # receives its data set. Wait for both, then consume the click once.
-    shiny::observeEvent(list(input$network_export, fingerprint()), {
-      text <- input$network_export
+    shiny::observeEvent(list(input$network_settings, fingerprint()), {
+      text <- input$network_settings
       if (!is.character(text) || length(text) != 1L || is.na(text) || nchar(text) > 512L) {
         return()
       }
@@ -236,12 +238,13 @@ vapp_hla_server <- function(
       if (is.na(at)) return()
       export_state$seen <- text
       request$chain <- names(ids)[[at]]
+      network_min(list(chain = request$chain, size = vapp_hla_min_nodes(request$min)))
       export_state$request <- NULL
-      if (identical(chain(), request$chain)) {
-        apply_export(request)
-      } else {
-        export_state$request <- request
+      if (!identical(chain(), request$chain)) {
+        if (isTRUE(request$download)) export_state$request <- request
         shiny::updateSelectInput(session, "chain", selected = request$chain)
+      } else if (isTRUE(request$download)) {
+        apply_export(request)
       }
     }, priority = -1)
     shiny::observeEvent(entry(), {
@@ -264,7 +267,9 @@ vapp_hla_server <- function(
     catalog <- shiny::reactive({
       shiny::req(associations(), has_typing())
       entry <- info()$chains[[shiny::req(chain())]]
-      vapp_hla_catalog(open_ds(), entry)
+      settings <- network_min()
+      minimum <- if (identical(settings$chain, chain())) settings$size
+      vapp_hla_catalog(open_ds(), entry, minimum)
     })
     feature_type <- shiny::reactive(
       vapp_pick(input$feature_type, c("motif", "node"))
