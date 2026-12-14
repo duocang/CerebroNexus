@@ -160,6 +160,22 @@ describe("the colours the user chose (SHL-601)", () => {
 });
 
 describe("switching data set", () => {
+  it("prepares the resolved page on switches only", async () => {
+    const { store } = fakeStore({ full: ["projection"], slim: ["projection"] });
+    const catalog = new Catalog(store);
+    const calls: string[] = [];
+    const shell = createShell(catalog, { initialPage: "projection", onSwitch(page, ds) {
+      expect(ds).toBe(catalog.current());
+      calls.push(page);
+    } });
+    act(() => shell.setEntries(entries));
+    await flush();
+    expect(calls).toEqual([]);
+    act(() => shell.selectDataset("slim"));
+    await flush();
+    expect(calls).toEqual(["projection"]);
+  });
+
   it("changes the list of pages in place, keeps a page that is still there, and asks nothing but manifests", async () => {
     const { store, asked } = fakeStore({ full: ALL, slim: ["projection", "expression"] });
     const catalog = new Catalog(store);

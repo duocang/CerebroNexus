@@ -4,7 +4,7 @@
 // store (spec 8.2, SHL-303).
 import { batch, computed, signal } from "@preact/signals";
 import type { ReadonlySignal, Signal } from "@preact/signals";
-import type { Catalog } from "@cnx/dataset";
+import type { Catalog, Dataset } from "@cnx/dataset";
 import type { DatasetEntry } from "@cnx/protocol";
 import { HOME_PAGE, initialDataset, resolvePage, visiblePages } from "./pages";
 import type { PageInfo, Where } from "./pages";
@@ -13,6 +13,7 @@ import type { PageInfo, Where } from "./pages";
 const LINK_PAGE = "linked_views";
 
 export interface ShellOptions {
+  onSwitch?: (page: string, dataset: Dataset) => void;
   /** The author's choice of data set and of first page. */
   initialDataset?: string | null;
   initialPage?: string;
@@ -101,6 +102,7 @@ export function createShell(catalog: Catalog, options: ShellOptions = {}): Shell
           const r = resolvePage(wanted.value, pages.value);
           // the start page is tried once, quietly; a page that a later switch takes away is said (SHL-203, SHL-206)
           if (r.notice !== undefined && !firstOpen) notice.value = r.notice;
+          if (!firstOpen) options.onSwitch?.(r.page, ds);
           firstOpen = false;
           wanted.value = r.page;
           // a link is for the page it names: if the page is not there, the link is not kept for another one

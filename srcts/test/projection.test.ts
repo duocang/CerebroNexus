@@ -16,7 +16,7 @@ import { dataToPanel, restoreState, selectedRows, serializeState } from "@cnx/st
 import { decodeSelection } from "@cnx/bridge";
 import type { Bridge, EncodedSelection } from "@cnx/bridge";
 import type { Store } from "@cnx/store";
-import { groupNames, initialChoice } from "../src/pages/projection/data";
+import { groupNames, initialChoice, warmProjection } from "../src/pages/projection/data";
 import { ProjectionSession } from "../src/pages/projection/session";
 import type { RendererPort } from "../src/pages/projection/session";
 import { pickWorkerFactory } from "./helpers/pick-harness";
@@ -60,6 +60,20 @@ function manifestOf(over: Record<string, unknown>): Manifest {
 }
 
 describe("the starting choices", () => {
+  it("only starts the author's two reads and respects a closed dataset", async () => {
+    const m = manifestOf({
+      defaults: { projection: "pca", color_by: "cell_type" },
+      projections: [{ id: "000", name: "umap", res: "other" }, { id: "001", name: "pca", res: "coords" }],
+      meta: [{ ...meta("cluster", "categorical"), res: "unused" }, { ...meta("cell_type", "categorical"), res: "codes" }],
+    });
+    const got: string[] = [];
+    const dataset = { manifest: async () => m, closed: false, array: async (name: string) => got.push(name) };
+    await warmProjection(dataset as unknown as Dataset);
+    dataset.closed = true;
+    await warmProjection(dataset as unknown as Dataset);
+    expect(got).toEqual(["coords", "codes"]);
+  });
+
   it("are the first projection and the main group when the author said nothing", () => {
     expect(initialChoice(manifestOf({}))).toEqual({ projection: "000", group: "cluster" });
   });
