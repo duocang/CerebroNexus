@@ -34,7 +34,7 @@ const q = <T extends Element>(sel: string): T => {
   return el;
 };
 const sets = (...status: DatasetStatus[]): BldDataset[] =>
-  status.map((s, i) => ({ id: `d${String(i + 1).padStart(2, "0")}`, name: `Set ${i + 1}`, status: s, detail: null, values: "ready", columns: null, reductions: null, assays: null, detected: null, preview: null, preview_error: null, meta: null, content: null, attached: null, files: [] }));
+  status.map((s, i) => ({ id: `d${String(i + 1).padStart(2, "0")}`, name: `Set ${i + 1}`, status: s, detail: null, values: "ready", columns: null, reductions: null, assays: null, detected: null, pictures: [], preview: null, preview_error: null, meta: null, content: null, attached: null, files: [] }));
 
 describe("the four areas", () => {
   it("are the data set bar, the page, the output bar and the status bar", async () => {
