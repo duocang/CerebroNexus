@@ -80,6 +80,7 @@ cnx_asm_spatial <- function(asm, select, rename, new_name) {
     want_expr <- e[["expr_name"]]
     e[["expr_name"]] <- NULL
     e["expr"] <- list(if (is.null(want_expr)) NULL else expr_new(want_expr))
+    e$source_y_axis <- NULL
     e$id <- id
     e$name <- new_name("sections", it$label)
     if (length(edits[[it$label]])) {
@@ -332,9 +333,11 @@ cnx_asm_check_regions <- function(asm, pictures, presets, columns) {
 
 # The placement of one picture, by the engine's formula (R/eng_spatial_place.R);
 # a refusal of the formula is a refusal of the assembly.
-cnx_asm_place <- function(range, w, h, box, align, halvings, name) {
+cnx_asm_place <- function(range, w, h, box, align, halvings, name, axis) {
   tryCatch(
-    eng_spatial_affine(range, w, h, box, align, halvings = halvings),
+    eng_spatial_affine(
+      range, w, h, box, align, halvings = halvings, source_y_axis = axis
+    ),
     eng_error = function(e) {
       cnx_asm_bad(
         "pictures",
@@ -419,7 +422,8 @@ cnx_asm_add_pictures <- function(asm, it, e, mine, roi_column) {
       box,
       p$align,
       halvings,
-      p$label
+      p$label,
+      it$entry$source_y_axis
     )
     affine <- placed$affine
     affine[1:4] <- affine[1:4] / 2^halvings
