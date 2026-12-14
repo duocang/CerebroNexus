@@ -11,6 +11,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
+import { chipBox } from "../spatial/chips.mjs";
 import { canvasBox, closeSettings, lassoRect, openSettings, probe, ROOT, settled, startApp, startBrowser } from "../projection/harness.mjs";
 import { addGenes, displayMode } from "../expression/helpers.mjs";
 
@@ -153,7 +154,7 @@ describe("CT-21 the pages in a browser that cannot make WebGL2", () => {
   test("Spatial: one section with the picture behind its cells, and the outlines of its cells", async () => {
     const pages = await both("page=spatial&dataset=a", 800);
     for (const page of [pages.gl, pages.flat]) {
-      const box = page.locator(".cnx-multiselect label, .cnx-multiselect .cnx-option", { hasText: "s_b" }).locator("input").first();
+      const box = await chipBox(page, "s_b");
       if (await box.isChecked()) await box.click();
       await settled(page, 800);
     }

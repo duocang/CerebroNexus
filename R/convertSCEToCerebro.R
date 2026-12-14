@@ -109,6 +109,7 @@
 #'
 #' @seealso [exportFromSCE()], [convertSeuratToCerebro()]
 #'
+#' @md
 #' @export
 convertSCEToCerebro <- function(
   sce_file,

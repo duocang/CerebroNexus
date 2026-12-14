@@ -54,9 +54,15 @@ function colourValue(session: LinkedSession): string | null {
   return session.colorColumn();
 }
 
-function colourOptions(session: LinkedSession): Option[] {
-  const out: Option[] = session.choices.map((c) => ({ value: c.value, label: c.label, hint: c.hint, ...(c.disabled === true ? { disabled: true } : {}) }));
-  if (session.genes.names.value !== null) out.push({ value: GENE_CHOICE, label: "Gene expression", hint: "one gene" }, { value: PANELS_CHOICE, label: "Separate panels", hint: "a panel for each gene" }, { value: RGB_CHOICE, label: "RGB co-expression", hint: "three genes" });
+const COLOUR_GROUPS = { group: "Grouping variables", category: "Other categorical", number: "Continuous" } as const;
+
+/** The colour menu under the headings of the old Viewer; a column with too many levels to colour says so in its name. */
+export function colourOptions(session: LinkedSession): Option[] {
+  const out: Option[] = session.choices.map((c) => ({ value: c.value, label: c.disabled === true ? `${c.label} \u2014 ${c.hint}` : c.label, group: COLOUR_GROUPS[c.kind], ...(c.disabled === true ? { disabled: true } : {}) }));
+  if (session.genes.names.value !== null) {
+    const group = "Gene expression";
+    out.push({ value: GENE_CHOICE, label: "Gene expression", group }, { value: PANELS_CHOICE, label: "Separate panels", group }, { value: RGB_CHOICE, label: "RGB co-expression", group });
+  }
   return out;
 }
 
@@ -64,7 +70,7 @@ function Picker({ session, group, label }: { session: LinkedSession; group: Grou
   const options = panelOptions(session, group);
   if (options.length === 0) return null;
   const chosen = session.state.value.panels.map((p) => p.space);
-  return <MultiSelect label={label} options={options} values={chosen.filter((r) => groupOf(r) === group).map(valueOf)} onChange={(v) => void session.setPanels(withChoice(chosen, group, v))} />;
+  return <MultiSelect chips tools={group === "other" ? undefined : "one"} placeholder="Select…" label={label} options={options} values={chosen.filter((r) => groupOf(r) === group).map(valueOf)} onChange={(v) => void session.setPanels(withChoice(chosen, group, v))} />;
 }
 
 /** "Rank stack" and "Expansion bands", as two buttons, when a clone panel is chosen (LV-10). */

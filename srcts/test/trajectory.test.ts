@@ -203,6 +203,22 @@ describe("the session of the Trajectory page on the sample", () => {
     expect(rep.legend()[0]?.items.reduce((a, i) => a + i.count, 0)).toBe(100);
   });
 
+  it("splits the trajectory by represented levels and counts each cell once", async () => {
+    const { session } = await opened();
+    await session.splitBy("cell_type", true);
+    const panels = session.panels.value;
+    expect(panels.length).toBeGreaterThan(1);
+    expect(new Set(panels.map((p) => p.label)).size).toBe(panels.length);
+    const masks = panels.map((p) => session.paintOf(p).skip);
+    for (let i = 0; i < 100; i++) expect(masks.filter((mask) => mask?.[i] === 0)).toHaveLength(1);
+    expect(session.report().statusLine()).toEqual({ shown: 100, total: 300 });
+    expect(session.report().legend()[0]?.items.reduce((sum, item) => sum + item.count, 0)).toBe(100);
+    await session.splitBy(null, false);
+    expect(session.panels.value.map((p) => p.id)).toEqual(["main"]);
+    expect([...session.lastDrawn.keys()]).toEqual(["main"]);
+    expect(session.report().errors()).toEqual([]);
+  });
+
   it("colours by state, by pseudotime and by a grouping column, and keeps the view when only the colour changes", async () => {
     const { session } = await opened();
     await session.setColor("@state");

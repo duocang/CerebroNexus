@@ -481,7 +481,7 @@ cnx_tiled_image <- function(st, sid, spec, root) {
   file <- normalizePath(file, winslash = "/", mustWork = TRUE)
   src <- cnx_tiled_reading(img_open(file))
   on.exit(src$close(), add = TRUE)
-  affine <- cnx_tiled_affine(spec$affine, src, label)
+  affine <- eng_image_placement(spec, src, label)
   dir <- sprintf("%s/%s", root, iid)
   src_dir <- paste0(dir, "/src")
   single <- src$format %in% c("ome-tiff", "tiff", "qptiff")
@@ -516,14 +516,17 @@ cnx_tiled_image <- function(st, sid, spec, root) {
     files <- src$path
   } else if (single) {
     to <- sprintf("%s/image%s", src_dir, cnx_tiled_extension(src$path))
-    copied <- cnx_copy_files(
-      st$tmp,
-      src_dir,
-      src$path,
-      basename(to)
-    )
-    seconds <- attr(copied, "seconds")
-    copy_seconds <- seconds
+    dest <- cnx_full_path(st$tmp, to)
+    if (!is.null(spec$cached_hash)) {
+      dir.create(dirname(dest), recursive = TRUE, showWarnings = FALSE)
+    }
+    if (!is.null(spec$cached_hash) && cnx_hard_link(src$path, dest)) {
+      copied <- list(bytes = file.size(dest), hash = spec$cached_hash)
+      copy_seconds <- c(copy = 0, hash = 0)
+    } else {
+      copied <- cnx_copy_files(st$tmp, src_dir, src$path, basename(to))
+      copy_seconds <- attr(copied, "seconds")
+    }
     res <- cnx_resource(
       to,
       "tiff",
@@ -555,7 +558,7 @@ cnx_tiled_image <- function(st, sid, spec, root) {
         )
       )
     }
-    copied <- cnx_copy_files(st$tmp, src_dir, from, members)
+    copied <- cnx_copy_files(st$tmp, src_dir, from, members, cached = spec$cached_members)
     copy_seconds <- attr(copied, "seconds")
     res <- cnx_describe_tree(st$tmp, src_dir, copied)
     bytes <- sum(copied$bytes)
@@ -625,7 +628,7 @@ cnx_tiled_remote <- function(st, sid, iid, spec, label, roi) {
   )
   src <- cnx_tiled_reading(img_tiff_open_remote(spec$url, hosts))
   on.exit(src$close(), add = TRUE)
-  affine <- cnx_tiled_affine(spec$affine, src, label)
+  affine <- eng_image_placement(spec, src, label)
   windows <- vector("list", length(src$channels))
   cnx_tiled_note_defaults(
     st,

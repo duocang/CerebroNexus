@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { after, before, describe, test } from "node:test";
-import { canvasBox, choose, closeSettings, FIXTURES, openOn, openSettings, settled, snapshot, startBrowser, startMany, TINY, useTool, variant } from "./harness.mjs";
+import { frameShot, canvasBox, choose, closeSettings, FIXTURES, openOn, openSettings, settled, snapshot, startBrowser, startMany, TINY, useTool, variant } from "./harness.mjs";
 
 const SHOTS = process.env.CNX_T_SHOTS ?? "C:/Users/wangx/Projects/catch/rebuild/t";
 mkdirSync(SHOTS, { recursive: true });
@@ -322,9 +322,10 @@ describe("HLA-C-07 a selection of nodes", () => {
     // the cells of the 5 nodes: every node stands for one or more cells
     assert.ok(s.selection.n >= 5);
     assert.equal(s.stats.network.selectedNodes, 5);
-    assert.match(await page.locator(".cnx-selection-bar span").first().innerText(), /^5 nodes selected$/);
+    assert.match(await page.locator(".cnx-selection-bar .cnx-selection-count").first().innerText(), /^5 nodes selected$/);
     assert.equal(await page.locator(".cnx-selection-bar button", { hasText: "Table" }).count(), 0);
     await page.screenshot({ path: path.join(SHOTS, "hla-c07-selection.png") });
+    await frameShot(page, path.join(SHOTS, "frame-hla.png"));
     await page.locator(".cnx-selection-bar button", { hasText: "Clear" }).click();
     await page.waitForFunction(() => window.__cnxProbe.selection().n === 0);
     assert.deepEqual(page.problems, []);
@@ -388,6 +389,15 @@ describe("HLA-C-08 the Network data tab", () => {
     assert.ok(s.rows.every((r) => shown.some((n) => n.cdr3 === r[1])));
     assert.equal(s.pageLength, 25);
     assert.equal(s.rows.length, 25);
+    const size = page.getByLabel("Rows per page", { exact: true });
+    await size.selectOption("10");
+    await table(page, (x) => x.rows.length === 10);
+    const search = page.getByLabel("Search network data");
+    await search.fill("no-match-0000000000");
+    await table(page, (x) => x.total === 0);
+    await search.fill("");
+    await size.selectOption("25");
+    await table(page, (x) => x.rows.length === 25);
     await page.screenshot({ path: path.join(SHOTS, "hla-c08-cells.png") });
     assert.deepEqual(page.problems, []);
     await page.close();
@@ -594,6 +604,23 @@ describe("HLA-C-11 Download CSV", () => {
     assert.equal(await page.locator("table").count(), 0);
     const [file] = await Promise.all([page.waitForEvent("download"), page.locator("[data-action=download-csv]").click()]);
     assert.equal(readFileSync(await file.path(), "utf8"), "CDR3,V,J,cells,motif cluster,cell_type,samples,sample origin\n");
+    assert.deepEqual(page.problems, []);
+    await page.close();
+  });
+});
+
+describe("HLA Group filters", () => {
+  test("None empties the sample cohort and All restores it", async () => {
+    const page = await open("a");
+    await openSettings(page);
+    const field = page.locator("fieldset.cnx-multiselect").filter({ has: page.locator('[aria-label="sample"]') });
+    const text = page.locator("[data-cohort-line]");
+    await field.getByRole("button", { name: "None", exact: true }).click();
+    await text.filter({ hasText: "0/2 samples" }).waitFor();
+    assert.equal(await field.locator("input:checked").count(), 0);
+    await field.getByRole("button", { name: "All", exact: true }).click();
+    await text.filter({ hasText: "2/2 samples" }).waitFor();
+    assert.equal(await field.locator("input:checked").count(), 2);
     assert.deepEqual(page.problems, []);
     await page.close();
   });

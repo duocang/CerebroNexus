@@ -4,7 +4,7 @@
 //
 //   CNX_E2E_TMP=<temp> node --test ../tests/e2e/stats/groups.e2e.mjs
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { startApp, startAppOn, startBrowser } from "../projection/harness.mjs";
@@ -48,6 +48,10 @@ describe("the committed sample", () => {
     assert.equal(total, app.a.manifest.n_cells);
     // the bars have a drawing on the page
     assert.ok((await page.locator(".cnx-chart .cnx-chart-drawing svg").count()) > 0);
+    if (process.env.CNX_E2E_SHOTS) {
+      mkdirSync(process.env.CNX_E2E_SHOTS, { recursive: true });
+      await page.screenshot({ path: path.join(process.env.CNX_E2E_SHOTS, "groups-bars.png") });
+    }
     await page.close();
   });
 
@@ -67,6 +71,12 @@ describe("the committed sample", () => {
     await page.mouse.move(2, 2);
     await bar.locator("button").first().focus();
     await page.waitForFunction(() => getComputedStyle(document.querySelector(".cnx-chart-toolbar")).opacity === "1");
+    if (process.env.CNX_E2E_SHOTS) {
+      mkdirSync(process.env.CNX_E2E_SHOTS, { recursive: true });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await bar.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(process.env.CNX_E2E_SHOTS, "groups-focus-390x844.png") });
+    }
     await page.close();
   });
 
@@ -87,6 +97,10 @@ describe("the committed sample", () => {
     const s = await ready(page, (x) => x.composition?.kind === "sankey");
     assert.equal(await select(page, "Bars show").count(), 0);
     assert.equal(s.composition.links.reduce((a, l) => a + l[2], 0), app.a.manifest.n_cells);
+    if (process.env.CNX_E2E_SHOTS) {
+      mkdirSync(process.env.CNX_E2E_SHOTS, { recursive: true });
+      await page.screenshot({ path: path.join(process.env.CNX_E2E_SHOTS, "groups-sankey.png") });
+    }
     await page.close();
   });
 
@@ -102,6 +116,18 @@ describe("the committed sample", () => {
     const first = await page.locator(".cnx-paged tbody tr").first().locator("td").allInnerTexts();
     assert.equal(first[0], s.table.rows[0][0]);
     assert.equal(first[1], s.table.rows[0][1].toLocaleString("en-US"));
+    if (process.env.CNX_E2E_SHOTS) {
+      mkdirSync(process.env.CNX_E2E_SHOTS, { recursive: true });
+      await page.screenshot({ path: path.join(process.env.CNX_E2E_SHOTS, "groups-table.png") });
+    }
+    const counts = page.locator(".cnx-paged th").nth(1);
+    for (const direction of ["ascending", "descending"]) {
+      await counts.locator("button").click();
+      assert.equal(await counts.getAttribute("aria-sort"), direction);
+      const values = (await page.locator(".cnx-paged tbody td:nth-child(2)").allInnerTexts()).map((x) => Number(x.replaceAll(",", "")));
+      const expected = s.table.rows.map((r) => r[1]).sort((a, b) => direction === "ascending" ? a - b : b - a);
+      assert.deepEqual(values, expected.slice(0, 15));
+    }
     await page.close();
   });
 

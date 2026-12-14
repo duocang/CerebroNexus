@@ -78,7 +78,8 @@ eng_spatial_affine0 <- function(
   h,
   box,
   base_affine = NULL,
-  halvings = 0L
+  halvings = 0L,
+  source_y_axis = "down"
 ) {
   w <- eng_place_number(w, "width", positive = TRUE)
   h <- eng_place_number(h, "height", positive = TRUE)
@@ -121,6 +122,13 @@ eng_spatial_affine0 <- function(
       }
     } else {
       eng_place_abort(sprintf("unknown range mode '%s'", mode))
+    }
+  }
+  # Map file pixels into the same y-down space as the stored cells.
+  if (is.null(base_affine) && identical(source_y_axis, "up")) {
+    m[4] <- -m[4]
+    if (mode %in% c("cell_box", "fit")) {
+      m[6] <- box[[3]] + box[[4]] - m[6]
     }
   }
   f <- 2^halvings
@@ -194,9 +202,12 @@ eng_spatial_affine <- function(
   box,
   align = NULL,
   base_affine = NULL,
-  halvings = 0L
+  halvings = 0L,
+  source_y_axis = "down"
 ) {
-  affine0 <- eng_spatial_affine0(range, w, h, box, base_affine, halvings)
+  affine0 <- eng_spatial_affine0(
+    range, w, h, box, base_affine, halvings, source_y_axis
+  )
   size <- eng_spatial_level0_size(w, h, halvings)
   list(
     affine0 = affine0,
@@ -233,9 +244,11 @@ eng_spatial_center_target <- function(affine0, w0, h0, box) {
 #' Whether the section point `(x, y)` is inside the picture: it goes back
 #' through `affine` to a pixel `(u, v)` with `0 <= u <= w0` and `0 <= v <= h0`
 #' (BI-P11). Vectorised over `x` and `y`. A picture that is flat (`affine` has
-#' no inverse) has nothing inside.
+#' no inverse) has nothing inside. `tol` is how far, in pixels, a point may be
+#' off the edge and still count (the placement is arithmetic on floats, and a
+#' point on the edge of the box that `fit` fits to must not fall out).
 #' @noRd
-eng_spatial_inside <- function(affine, w0, h0, x, y) {
+eng_spatial_inside <- function(affine, w0, h0, x, y, tol = 0) {
   affine <- eng_place_affine6(affine, "affine")
   det <- affine[[1]] * affine[[4]] - affine[[2]] * affine[[3]]
   if (det == 0) {
@@ -245,5 +258,5 @@ eng_spatial_inside <- function(affine, w0, h0, x, y) {
   dy <- y - affine[[6]]
   u <- (affine[[4]] * dx - affine[[3]] * dy) / det
   v <- (affine[[1]] * dy - affine[[2]] * dx) / det
-  u >= 0 & u <= w0 & v >= 0 & v <= h0
+  u >= -tol & u <= w0 + tol & v >= -tol & v <= h0 + tol
 }

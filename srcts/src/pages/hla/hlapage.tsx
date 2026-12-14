@@ -9,6 +9,7 @@ import { RPage } from "../stats/rpage";
 import { guideInfo } from "./guide";
 import { HlaLink } from "./link";
 import { MotifNetwork } from "./motifnetwork";
+import "./hla.css";
 import { NetworkData } from "./networktable";
 
 export const SUBTITLE = "Exploratory HLA context and association — not inferred restriction.";
@@ -43,18 +44,62 @@ export function HlaPage(props: PageProps): VNode {
   const [tab, setTab] = useState<string>(TABS[0]?.id ?? "");
   // what the tabs share lasts as long as the page and the data set are the same
   const link = useMemo(() => new HlaLink(props.bridge ?? null), [props.dataset]);
+  const [showPackage, setShowPackage] = useState(false);
+  useEffect(() => {
+    if (!showPackage || tab !== "HLA Associations") return;
+    const field = document.getElementById("hla_tcr_motifs-pkg_min");
+    if (!field) return;
+    const visible = new ResizeObserver(() => {
+      if (!field.getClientRects().length) return;
+      visible.disconnect();
+      field.focus();
+      field.closest(".cnx-hla-section")?.scrollIntoView({ block: "nearest" });
+    });
+    visible.observe(field);
+    return () => visible.disconnect();
+  }, [showPackage, tab]);
+  function sendNetworkSettings(download: boolean) {
+    const request = document.getElementById("hla_tcr_motifs-network_settings");
+    if (request instanceof HTMLInputElement && link.chain.value !== null) {
+      request.value = JSON.stringify({
+        fingerprint: props.dataset.fingerprint,
+        chain_id: link.chain.value,
+        min: link.minSize.value,
+        isolated: link.unconnected.value,
+        download,
+        click: Date.now(),
+      });
+      request.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
   const mine = TABS.find((t) => t.id === tab);
   return (
-    <section class="cnx-hla-page">
+    <section class="cnx-hla-page" data-package-first={showPackage ? "" : undefined}>
       <PageHeader title="HLA & TCR Motifs" subtitle={SUBTITLE} info={guideInfo()} />
       <div class="cnx-tabs" role="tablist" aria-label="HLA and TCR motifs">
         {TABS.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={t.id === tab} data-tab={t.id} onClick={() => setTab(t.id)}>
+          <button key={t.id} type="button" role="tab" aria-selected={t.id === tab} data-tab={t.id} onClick={() => {
+            if (t.id === "HLA Associations" && (tab === "Motif Network" || tab === "Network data")) {
+              sendNetworkSettings(false);
+            }
+            setShowPackage(false);
+            setTab(t.id);
+          }}>
             {t.id}
           </button>
         ))}
       </div>
       {mine !== undefined && mine.render(props, link)}
+      {tab === "Motif Network" && props.bridge != null && (
+        <div class="cnx-result-downloads">
+          <button type="button" onClick={() => {
+            sendNetworkSettings(true);
+            setShowPackage(true);
+            setTab("HLA Associations");
+          }}>Download analysis (tables + manifest)…</button>
+          <span class="cnx-hint">Review the export settings before downloading.</span>
+        </div>
+      )}
     </section>
   );
 }

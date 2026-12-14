@@ -80,6 +80,7 @@ describe("FP-13 Share on the Gene expression page", () => {
     await page.locator(".cnx-share-button").click();
     const text = await page.locator("dialog.cnx-dialog").innerText();
     assert.match(text, /Share view/);
+    assert.doesNotMatch(text, /JSON/);
     assert.match(text, /Download the current view as an image/);
     assert.ok(await page.locator("dialog.cnx-dialog button", { hasText: "Download PNG" }).isVisible());
     await page.keyboard.press("Escape");

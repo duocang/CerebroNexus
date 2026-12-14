@@ -148,9 +148,11 @@ describe("the controls (LV-03 to LV-13)", () => {
   it("has a picker each for the projections, the sections and the clone and Trekker spaces", async () => {
     const session = await opened();
     const el = mount(<LinkedControls session={session} />);
-    const names = all(el, "fieldset legend, fieldset > .cnx-label").map((x) => x.textContent);
+    const names = all(el, ".cnx-field-head > .cnx-label, fieldset legend").map((x) => x.textContent);
     expect(names).toEqual(expect.arrayContaining(["Projection", "Sections", "Clonal and Trekker"]));
-    // choosing the Trekker box adds the Trekker panel and the page keeps the others
+    // choosing the Trekker box (the field opens when it has the focus) adds the Trekker panel and the page keeps the others
+    const field = all(el, ".cnx-chips").find((x) => x.textContent?.includes("Clonal and Trekker")) as HTMLElement;
+    act(() => (field.querySelector("input[role=combobox]") as HTMLInputElement).focus());
     const box = all<HTMLInputElement>(el, "input[type=checkbox]").find((i) => i.closest("label")?.textContent?.includes("Trekker"));
     expect(box).toBeDefined();
     await act(async () => {
@@ -370,28 +372,31 @@ describe("the strip of the selection and the readout (LV-15, LV-17, C-17)", () =
 describe("the settings (LV-18, C-20, C-21, LNK-061, LNK-062)", () => {
   it("uses the old names, and puts the colour range in the Data part when the colour is a number", async () => {
     const session = await opened();
-    const el = mount(<LinkedSettings session={session} />);
+    const el = mount(<LinkedSettings session={session} offerAll onAll={(on) => session.setShowAll(on)} />);
     expect(el.textContent).toContain("Point opacity");
     expect(el.textContent).toContain("Show % of cells");
     expect(el.textContent).not.toContain("Colour range");
+    expect(el.textContent).toContain("Show all panels");
+    redo(<LinkedSettings session={session} offerAll={false} onAll={(on) => session.setShowAll(on)} />);
+    expect(el.textContent).not.toContain("Show all panels");
     await act(async () => {
       await session.setChoice("nUMI");
       await settle();
     });
-    redo(<LinkedSettings session={session} />);
+    redo(<LinkedSettings session={session} offerAll onAll={(on) => session.setShowAll(on)} />);
     expect(el.textContent).toContain("Colour range");
   });
 
   it("has the Trekker settings only with a Trekker panel, and they change what is drawn", async () => {
     const session = await opened();
-    const el = mount(<LinkedSettings session={session} />);
+    const el = mount(<LinkedSettings session={session} offerAll onAll={(on) => session.setShowAll(on)} />);
     expect(el.textContent).not.toContain("Dissolve least-confident");
     await act(async () => {
       await session.setPanels([{ kind: "projection", id: "000" }, { kind: "trekker", id: "space" }]);
       await settle();
       await session.trekker.ensure();
     });
-    redo(<LinkedSettings session={session} />);
+    redo(<LinkedSettings session={session} offerAll onAll={(on) => session.setShowAll(on)} />);
     expect(el.textContent).toContain("Dissolve least-confident (%)");
     expect(el.textContent).toContain("Niche radius (µm)");
     expect(el.textContent).toContain("Mark positioning evidence");

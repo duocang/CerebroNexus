@@ -72,8 +72,8 @@ export function LayoutControls({ session }: { session: SpatialSession }): VNode 
           label="RGB display"
           value={session.genes.layout.value}
           options={[
-            { value: "merged", label: "Merged" },
-            { value: "split", label: "Split channels" },
+            { value: "merged", label: "Composite RGB" },
+            { value: "split", label: "Separate channels" },
           ]}
           onChange={(v) => session.setLayout(v === "split" ? "split" : "merged")}
         />
@@ -107,9 +107,6 @@ export function Marks({ session }: { session: SpatialSession }): VNode {
       </label>
       <label class="cnx-check">
         <input type="checkbox" checked={d.square.value} onChange={flip(d.square)} /> Keep plots square
-      </label>
-      <label class="cnx-check">
-        <input type="checkbox" checked={d.autoSize.value} onChange={flip(d.autoSize)} /> Auto point size
       </label>
     </Section>
   );
@@ -202,7 +199,7 @@ export function SectionPreview({ session, thumbs }: { session: SpatialSession; t
   };
   return (
     <div class="cnx-section-preview" onMouseOver={(e) => setAt(find(e.target))} onFocusIn={(e) => setAt(find(e.target))} onMouseLeave={() => setAt(null)} onFocusOut={() => setAt(null)}>
-      <MultiSelect label="Sections" options={session.sections.map((x) => ({ value: x.id, label: x.name }))} values={session.chosen.value} onChange={(v) => void session.setSections(v)} />
+      <MultiSelect chips keepOne tools="one" placeholder="Pick one or more sections" label="Sections" options={session.sections.map((x) => ({ value: x.id, label: x.name }))} values={session.chosen.value} onChange={(v) => void session.setSections(v)} />
       {at !== null && src !== null && <img class="cnx-thumb" src={src} alt={`Cells of ${session.sections.find((s) => s.id === at)?.name ?? at}`} />}
     </div>
   );

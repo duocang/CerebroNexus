@@ -419,7 +419,7 @@ Viewer 和 Builder 的页面都为功能和性能服务，可以让步。Builder
 
 清单顶层 `spatial` 是 `{sections, sample_column, roi_column}`：后两个是声明哪一列元数据是 Sample、哪一列是 ROI（分类列，可为 `null`），由 `w$set_spatial()` 设；没有 section 时 `spatial` 为 `null`。
 
-**一个 section 的细胞是整个数据集的子集**，一个细胞可以属于多个 section。`rows` 是写入器收到的细胞名或 1 起的行号，写成 0 起、升序、无重复的 u32，坐标按行号顺序重排。`expr` 写成特征空间的名字，`finalize()` 时换成它的 `expr_id`（没给就用第一个特征空间，没有特征空间则为 `null`；名字不存在报错）。坐标必须有限（没有位置的细胞不放进 section）。`y_axis = "up"` 表示源坐标 y 向上（旧代码的 `pixels_y_negated` 就是这一类），写入时取反成 y 向下。
+**一个 section 的细胞是整个数据集的子集**，一个细胞可以属于多个 section。`rows` 是写入器收到的细胞名或 1 起的行号，写成 0 起、升序、无重复的 u32，坐标按行号顺序重排。`expr` 写成特征空间的名字，`finalize()` 时换成它的 `expr_id`（没给就用第一个特征空间，没有特征空间则为 `null`；名字不存在报错）。坐标必须有限（没有位置的细胞不放进 section）。`y_axis = "up"` 表示源坐标 y 向上（旧代码的 `pixels_y_negated` 就是这一类），写入时取反成 y 向下。暂存片段的 section 用 `source_y_axis` 记录源方向（up/down），装配后删除，最终清单只含统一坐标。
 
 **坐标系**：写入器必须把所有 section 规范成同一种坐标系：x 向右、y 向下、单位是该 section 第 0 层图片的像素（没有图片时是源数据的坐标）。现有代码里的"y 取反"等约定（`R/spatial_image_frame.R:19-47`）在写入时一次性处理掉，Viewer 里不得再有坐标翻转的逻辑。带 `tiled` 图片的 section 例外于"单位是图片像素"：点的坐标保持源坐标（Xenium、CosMx、MERSCOPE 的微米或像素），写入器不为图片改写点，由图片的 `affine` 把图片像素映到这套坐标（第 4.8.1 节）；带 `rgb` 图片的 section 仍按上面的规则。
 
@@ -541,6 +541,7 @@ f' = rb·(e - mx) + rd·(f - my) + my - dy
 - **适配**（Fit）：`range = {mode: "fit"}`，`align` 里的 `dx`、`dy`、`scale_x`、`scale_y` 删掉（旋转和翻转保留）。
 - **Center image**：只改 `dx`、`dy`，使中点落在外框中心：`dx = (x0+x1)/2 - mx`，`dy = my - (y0+y1)/2`（`dy` 向上为正）（`m` 用 `affine0` 算，缩放、旋转、翻转不动中点；上例 `cell_box` 下 `m = (500, 300)`，`dx = dy = 0`）。
 - **Reset**：删掉整个 `align`。
+- **源方向与新增图片**（B-13d）：当片段标记 y 向上时，在应用作者的 align 之前，先把新增图片的基础映射换到已取反的坐标系。pixels 和 units 保持原点，纵向比例取负。fit 和 cell_box 在已存储的外框内绕外框水平中线翻转。源自带图和显式基础仿射已在存储坐标系，不再翻转。手动 flip_y 在校正后额外翻一次，重置恢复自动校正。预览和问题列表用同一公式。
 - **细胞是否在图外**（BI-P11）：点 `(x, y)` 用 `affine` 的逆映到图片像素 `(u, v)`，`0 <= u <= w0` 且 `0 <= v <= h0` 为在图内。`affine` 的行列式 `a'·d' - b'·c'` 等于 `affine0` 的行列式乘 `scale_x·scale_y`（翻转只改符号，旋转不变），缩放被 schema 限为 > 0，所以只要 `affine0` 可逆，对齐后也可逆。
 - **与 Viewer 一致**：浏览器里的草稿（B-13h）把 `align` 交给 Viewer 的 `SectionImages`，用 `affine0`（预览数据集里的 `affine`，只含 `range`）；装配把同一个 `align` 烧进清单的 `affine`。两边的 `m` 都来自 `affine0` 和第 0 层的宽高，所以结果相同。
 
@@ -596,7 +597,7 @@ f' = rb·(e - mx) + rd·(f - my) + my - dy
 - 一个细胞在某个定义下的克隆，取它在该受体上**第一行（表的顺序，样本按列表顺序）该列非空**的那一行（IMR-009）。四种定义分别取，所以同一个细胞在不同定义下可能来自不同的行。
 - **克隆大小不存**：它是同一个编号在 `rows` 上出现的次数，浏览器数一遍即可。Clonal UMAP 的链选择不适用（IMR-005 的链只管统计页）。
 - 克隆名字（V/J 基因串、CDR3）不进数组：悬停只显示细胞名和扩增等级（IMR-013），统计页读表。
-- 每个样本一张 `immune_repertoire` 表（`key = {sample}`），内容就是传入的那张表。统计页（Abundance、Diversity、Homeostasis、Isotype、Paired Scatter、Clone Sharing、Compare、SizeDist）读这些表，在 R 里算（TODO ST-07 至 ST-09）。
+- 每个样本一张 `immune_repertoire` 表（`key = {sample}`），内容就是传入的那张表。统计页（Abundance、Diversity、Homeostasis、Isotype、Paired Scatter、Clone Sharing、Compare、SizeDist）读这些表，在 R 里算（TODO ST-07 至 ST-09）。Homeostasis 按细胞元数据分组时，保留该列实际出现且非缺失的组。若某组没有克隆，各档比例均显示为零。未使用的因子水平不单列。样本模式保持原有范围。
 - **扩增等级**是 `immune/` 的约定常量，Clonal UMAP 和 Linked views 的克隆面板共用：Single（大小 ≤ 1）`#c7dcf0`、Small（≤ 5）`#8bb8de`、Medium（≤ 20）`#5e9bc7`、Large（≤ 100）`#2f6fd6`、Hyperexpanded（> 100）`#1d4ea0`；没有受体的细胞（背景）`#D9D9D9`。R 里是 `CNX_CLONE_BINS` 和 `CNX_CLONE_OTHER_COLOR`，前端从同一份定义生成。
 - 实测：100 万行表（四个定义各 1,000 级别以内的克隆）`add_immune()` 5.5 秒（WSL，未调优）。
 
@@ -606,6 +607,7 @@ f' = rb·(e - mx) + rd·(f - my) + my - dy
 
 - **写什么**：数据里出现的每条 TCR 链（TRA、TRB、TRG、TRD，按这个顺序）各一个网络，编号 `000` 起。网络是"All cells"范围、默认过滤下的那一张：先用 `hla_choose_initial_samples` 取首批样本（能放进规模保护的全部样本，否则按独立 CDR3 数从大到小加入），在这批样本的细胞上建图。节点是唯一 CDR3（`receptor_key = "v_gene+cdr3"` 时是 V 基因加 CDR3），同长度、Hamming 距离恰为 1 的两个节点连边。布局坐标写入时算好（含孤立点，孤立点排在连通部分下方的网格上），浏览器不做物理模拟。
 - **规模保护**：单个长度箱里独立 CDR3 超过 2,500，或总数超过 20,000，不建图。该链仍有清单项，`status` 为 `guard`、`message` 是保护的原文；没有可建的节点时 `status` 为 `empty`。这两种情况没有文件。
+- HLA 网络的组筛选沿用 All 与 None 的含义。未设置的列保留所有组，明确取消全部选项的列保留零个细胞，多列按交集筛选。
 - **清单 `hla`**：`{chains, initial_samples, filters, color_levels, lineage_column, lineage_declared, tcr_selection, tcr_selection_detail, observation_unit, receptor_key, typing}`。`filters` 是每个可过滤分组列（含 `sample`）的全部取值，`color_levels` 是每个分组列的取值个数（页面据此决定哪些列可以着色，上限 24，HLA-010）。`lineage_column` 是声明的谱系列，没声明时按取值像不像 T 细胞谱系推一个，`lineage_declared` 为假（页面据此显示"inferred"警告，HLA-035）；都没有则为 `null`。`tcr_selection` 取 `association-conditioned`、`synthetic`、`antigen-selected` 或 `null`（HLA-023 的警示）。`observation_unit` 取 `cell` 或 `analysis_unit`。`typing` 表示 `tables/` 里有没有 `hla_typing` 表。
 - **每条链**：`{id, chain, status, message, n_cells, n_segments}`；`ok` 时再加 `n_nodes`、`n_edges`、`n_components`、`n_motifs`（大小不小于 2 的分量个数）、`n_shown`（默认视图里的节点数）、`default_min_nodes`（节点数大于 2,000 取 6，大于 500 取 4，否则 2，HLA-004）、`node_columns` 和三个文件：
   - `graph.bin`（packed，4 字节的数全放在一起）：`xy` f32 `[2n]`（布局，x 和 y 交错）、`count` u32 `[n]`（节点的观察数，单细胞是细胞数）、`comp` u32 `[n]`（全图连通分量编号，从 0 起）、`cluster` i32 `[n]`（默认视图里的 motif 编号，不在默认视图里为缺失）、`edges` u32 `[2m]`（节点下标对，从 0 起）。"最小 motif 大小"和"显示孤立点"两个控件在浏览器里只是对 `comp` 的大小做筛选，不用建图。
@@ -972,7 +974,7 @@ cnxAssemble(path, fragments,
 | `d.spatial.split_by`、`d.spatial.reductions` | `split_by` 是 `colData` 的一列，用来把细胞分到 section（SCE 源，`ingest` 的键里有它）；`reductions` 是把哪些降维当作空间坐标的名字数组（SCE 源，同样在 `ingest` 的键里；不给时只认 SpatialExperiment 的 `spatialCoords` 和名为 `spatial` 的降维） |
 | `d.spatial.sections` | 要带入的 section 的**名字**（`ingest` 写出的 section 名）子集，不是排除列表（`features/builder-input.md` BI-P01 原写"排除列表"，以装配为准，已改）。不给等于全部有效 section；输出里 section 的顺序是源里的顺序，数组里的顺序没有意义（B-13d 在算键之前排序）；整体不要空间内容用 `content.exclude` 的 `spatial`。**不提供** section 改名和排序（基线没有，Q-014 第 5 条）；以下所有按 section 记的键（`images[].section`、`transform`、`point`、`roi`）都用同一个名字寻址 |
 | `d.spatial.sample_column`、`d.spatial.roi_column` | 元数据的列名（必须是保留的分类列），装配时写进清单顶层 `spatial.sample_column`、`spatial.roi_column`，Viewer 的 Sample、ROI 选择只认这两个声明。**默认**（6.5.2）：`sample_column` 取 `sample`、`sample_id`、`orig.ident`，`roi_column` 取 `sample_roi`、`roi`、`roi_id`、`region_of_interest`（都不分大小写，按这个顺序取第一个存在的、没被 `meta.exclude` 排除的分类列，与旧 Viewer 的猜法相同；一个也没有就不声明）。写了就按写的；写的列不存在、被排除或不是分类列是阻塞问题（B-13f 登记，编号由它定）。只影响 `assemble` 和 `package` |
-| `d.spatial.images` | `[{section, label, file, range, align, region}]`。`section` 是 section 名，`label` 是图片名（同一 section 内不为空、不重名，BI-P12）。**`file` 是对象（`{path, identity}`，PNG、JPEG；TIFF 类由 VIV 组）**：这是配方里加的图，装配把它放到该 section 后面（`label` 不能与源自带的图重名）。**`file` 是 `null` 或不写**：指该 section 里源自带、名叫 `label` 的图（Visium 的图等），只能改它的 `align`（以及 VIV 的键），没有"隐藏源图片"的键（旧 Builder 的"Remove image"也只对上传的图有效，Q-014 第 6 条）；这类条目写了 `range` 没有意义，是 BI-P14 的编辑时拒绝。一张图用到所有 section（BI-P05）= Builder 展开成每个 section 一条，`file` 相同、`range` 和 `align` 各自记，配方不加共享键（59 个 section 时有 59 条）。VIV-06 再加 `url`、`link`、`channels`、`registration`，`region` 已在这里（见下），VIV-06 沿用，不再另加；内部键由 VIV-06 定，写进 schema 时同步本表 |
+| `d.spatial.images` | `[{section, label, file, range, align, region}]`。`section` 是 section 名，`label` 是图片名（同一 section 内不为空、不重名，BI-P12）。**`file` 是对象（`{path, identity}`，PNG、JPEG；TIFF 类由 VIV 组）**：这是配方里加的图，装配把它放到该 section 后面（`label` 不能与源自带的图重名）。**`file` 是 `null` 或不写**：指该 section 里源自带、名叫 `label` 的图（Visium 的图等），只能改它的 `align`（以及 VIV 的键），没有"隐藏源图片"的键（旧 Builder 的"Remove image"也只对上传的图有效，Q-014 第 6 条）；这类条目写了 `range` 没有意义，是 BI-P14 的编辑时拒绝。一张图用到所有 section（BI-P05）= Builder 展开成每个 section 一条，`file` 相同、`range` 和 `align` 各自记，配方不加共享键（59 个 section 时有 59 条）。大图可用 `url` 代替 file（限 output.remote_image_hosts）；`link` 布尔值仅用于本地 TIFF。`channels` 按原通道名称索引，可设 color、label、visible、min、max、colormap。`registration` 是像素到切片的六元素 affine 或 {format: xenium 或 merscope, file: {path, identity}}，与 range 互斥。矩阵文件按行存 3×3 齐次矩阵，Xenium 从图像像素映到 Xenium 像素，乘 0.2125 转为微米；MERSCOPE 从微米映到图像像素，取逆。先配准再做 align。无显式放置时在物理尺寸和像素尺寸之间按细胞范围选取。 |
 | `d.spatial.images[].range` | `{mode: "pixels"｜"units"｜"cell_box"｜"fit", per_pixel}`，`per_pixel` 只在 `units` 时有且必须有，> 0。不写等于 `{mode: "fit"}`（B-13a，旧 Builder 的默认：等比适配并居中；`cell_box` 两个方向各自铺满，会拉伸，是最后手段）。公式见 4.8.2。成像数据（Xenium）的图靠 `align`，不靠 `range` |
 | `d.spatial.images[].align` | `{dx, dy, scale_x, scale_y, rotation, flip_x, flip_y, opacity}`，全部可省，只写和默认不同的（"Reset"即删掉整个对象）。单位、默认值、顺序、公式、数值例子见 4.8.2：`dx`、`dy` 是 section 坐标单位的实数，**不取整**；`scale_x`、`scale_y` > 0，默认 1；`rotation` 度，正值在屏幕上逆时针（与 `transform.rotation_degrees` 同向、与旧 Builder 同向），`dy` 正值向上，绕图片中点；`opacity` 0 至 1，默认 1（旧 Builder 默认 0.8，不保留，Q-014 第 1 条）。点的大小和不透明度**不在这里**（旧记录里两者放在一起，新配方分开记，见 `point`） |
 | `d.spatial.images[].region` | 这张图只属于该 section 的哪个 ROI：`spatial.roi_column` 的一个取值（字符串）。不写是整个 section 的图。`rgb` 图装配时由它算出清单图片的 `roi` 外框（4.8）；`tiled` 图原样写进 `region`（4.8.1）。要有 `roi_column`，否则是阻塞问题 |
@@ -1183,7 +1185,7 @@ cnxAssemble(path, fragments,
   - `sample_column`、`roi_column`：写了的列必须是保留的分类列，否则以 `eng_bad_recipe` 失败；没写的取 6.5.2 的猜法，猜不到就沿用片段自己声明的（通常没有）。`content.exclude` 含 `spatial` 时，所有空间参数都不传。
   - 缓存：这些键只落到 `assemble` 与 `package`（`test-eng-assemble-spatial.R` 对 `eng_plan_diff` 逐键验证，`ingest`、`expression` 的键不变；`test-eng-precompute.R` 验证编辑后不起新任务）。
   - `rgb` 图的金字塔（解码、减半、各层缩小）仍在 `assemble` 的 `cnxAssemble(pictures = )` 里做，**不进 `images` 缓存步骤**（该步骤只管 `tiled`，6.6）：减半后第 0 层长边不超过 8,192，只在 `assemble` 的键变了时重做；B-13g 测一张 100 MB 的 PNG 在 `assemble` 里和预览数据集里各用多少秒，记进 `docs/rebuild/measure-builder-spatial.md`；超过 10 秒再把 `rgb` 也放进 `images` 步骤（键仍是文件身份，`assemble` 硬链接各层）。预览数据集（6.11）用同一个函数、同一个减半，在工作进程里做。
-  - **y 向上的源**（FOV、非 Visium 的 Seurat，写入时 y 取反）：用 `xenium-mouse-brain`（2,000 个细胞、1,400×909 的 DAPI 图）算了四种朝向，每种取点在图上的位置，看"每格细胞数"与"该格图像亮度"的相关（40×26 格）：`fit` 不翻转 -0.12，翻 x -0.29，翻 y **0.46**，两个都翻 0.12；`cell_box` 依次是 -0.11、-0.30、**0.52**、0.13；细胞处的平均亮度与整图平均之比，`fit`：不翻转 0.89，翻 y 1.28。**结论：取反后的点与按 `range` 放置的图上下镜像，需要 `align.flip_y = true` 才对得上**（`test-eng-assemble-spatial.R` 最后一个测试把这个结论固定下来）。装配没有自动补 `flip_y`：要不要由 Builder 对 y 向上的 section 加图时默认写 `flip_y`、或由写入器记下 section 的 y 方向，待所有者定（`open-questions.md` Q-014 第 13 条）。页面上的像素核对在 B-13l。
+  - **y 向上的源**（FOV、非 Visium 的 Seurat，写入时 y 取反）：用 `xenium-mouse-brain`（2,000 个细胞、1,400×909 的 DAPI 图）算了四种朝向，每种取点在图上的位置，看"每格细胞数"与"该格图像亮度"的相关（40×26 格）：`fit` 不翻转 -0.12，翻 x -0.29，翻 y **0.46**，两个都翻 0.12；`cell_box` 依次是 -0.11、-0.30、**0.52**、0.13；细胞处的平均亮度与整图平均之比，`fit`：不翻转 0.89，翻 y 1.28。**以上为自动换算前的对照。新增图片若直接按 `range` 放置而不换算，会与取反后的点上下镜像**（`test-eng-assemble-spatial.R` 最后一个测试把这个结论固定下来）。B-13d（429de0b37）已在装配时利用暂存片段的 `source_y_axis` 对新增图片自动换算，再应用作者的手动调整。已有放置矩阵的源图不重复翻转。Builder 与脚本共用该逻辑，作者不用为坐标方向额外勾选 `flip_y`。页面上的像素核对在 B-13l。
 还没做的，记在 `left_out`（不静默丢）：
 - `content.exclude` 的 `mean_expression`：分组统计是 Groups 页和 Expression 页读的，排除它们没有意义，记一条说明。
 - `projections.linked`：清单没有位置。
@@ -1448,11 +1450,13 @@ Project 是一个目录：
 - **自动保存**：配方每次变化后去抖 1 秒写盘。写法是先写临时文件再改名，改名前把当前文件改名为 `.bak`。配方很小，写入是毫秒级，在界面进程里同步完成。没有"未保存的修改"这个状态。
 - 没有 Project 时，Builder 照常工作：配方在内存里，缓存在会话临时目录里。"保存为 Project"就是选一个目录，写出配方，并把缓存移过去。
 - **打开 Project**：读配方 → 缓存里有各数据集的暂存资源，就立刻可以配置和构建，不读源文件；缓存缺失且源文件在，后台重新 `ingest`；缓存和源文件都不在，标为"需要重新关联源文件"。没有逐个数据集选择"复用、继续、重读、重新关联、跳过、移除"的对话框。
-- **锁**：打开时建 `.lock`。发现已有锁且对应进程还活着，就以只读方式打开并说明。进程已死的锁直接接管。
+- **锁**：打开时建 `.lock`。发现已有锁且对应进程还活着，就以只读方式打开并说明。进程已死的锁直接接管。WSL 下不同会话估算出的系统启动时刻可能有偏差。项目锁和暂存目录同时记录系统与进程的启动时刻，绝对时间不符时再比对两者的差，避免把同一个存活进程当成复用的进程号。
 - **源文件默认只引用，不拷贝**。要一个能整体搬走的目录时，用"把源文件收进项目"这个明确的操作，普通拷贝到 `sources/` 并把配方里的路径改成相对路径。
 - 取消的东西：按内容寻址的源文件仓库、配置的分文件存储、产物的代际目录、后台写入时的编辑合并、多轮完整性校验、剪枝的宽限规则、写入与拷贝常驻进程、"先构建后建 Project"的收养路径。
 
 ### 6.11 Builder 的界面流程
+
+空间问题（B-13f）：暂存步骤在 `ingest.json` 记录不能使用的 section 名称和原因，只有配方保留它时才阻塞。BI-P11 按能力清单 3.5 属阻塞项，不能通过确认绕过。其事实包含图名、图外数、总数和实际放置的仿射，容许边缘 1e-6 像素的浮点误差。区域图只计该区域内的细胞。不可读的图（BI-P13）沿用 BI-X03 单条错误和原因。减半（BI-P17）记入构建报告。
 
 下面的布局是起点。实现时发现更简单或更快的页面形态，直接改并更新本节（第 3.3 节）。不变的是本节的规则：没有门控阶段、校验持续进行、状态以服务器的配方为准。
 
@@ -1484,6 +1488,7 @@ Project 是一个目录：
 - **预览**：直接用 Viewer 的渲染模块画暂存数据集的真实数据（全部细胞，不抽样），和最终 Viewer 里看到的一致。改分组、改颜色时预览在浏览器里即时更新，不经工作进程。
 - **空间对齐**：在浏览器里用同一个渲染模块编辑，结果是配方里的一组变换参数。服务端只保存参数。
   - **预览数据集与对齐的分工（B-13a 定稿，待所有者确认）**：预览数据集是 `ingest` 片段加配方里各图（`cnxAssemble(pictures = )`，与装配同一个函数、同一个 `range`、同一个减半，在工作进程里做，不在主进程）。它的键是 `ingest` 的键加每张图的文件身份、`section`、`label`、`range`，**不含** `align`、`transform`、`point`、`roi`、`sections`、`sample_column`、`roi_column`。这些由浏览器里的草稿覆盖：`align` 交给 Viewer 的 `SectionImages`，`transform`、`point`、`roi` 作为 section 和 ROI 的初始朝向与点外观交给 `SpatialSession`（B-13h）。所以拖动、改数、点 Reset 不发请求，也不重做预览数据集；换图、换文件、改 `range` 才重做，新预览做好之前旧的继续显示，失败时预览的位置显示原因，不是空白。
+  - **B-13g**：每个数据集同时至多一个预览工作进程，工作区同时运行的预览数不超过其配置的工作进程数。完成时按当前输入键核对，过期产物直接丢弃，再按最新配方生成。元数据文件仍按 ingest 键复用。预览装配整体失败时保留同一暂存片段的上次成功预览，另用 preview_error 显示失败原因；没有旧预览则只显示原因。
   - **减半的图**：第 0 层长边超过 8,192 像素的图，预览画的是写入器减半后的第 0 层（与最终 Viewer 同一层，第 4.8 节）；`bld_state.datasets[].preview.pictures` 给出每张图在预览数据集里第 0 层的宽高和减半次数（6.12.1），页面和测试用它核对"预览与最终是同一层"。
   - 只管 `rgb` 图（PNG、JPEG）。`tiled` 图的预览会话是 VIV-09；源自带的图在 `ingest` 片段里本来就有，不重复放。大显微图 9.0 只做**最小形态**，与旧 Builder 对等（挂单个本机 TIFF），再加通道和 Z/T 轴的自动识别并显示：选一个本机 TIFF（png、jpg、jpeg、tif、tiff），读出尺寸、通道数和名字、Z 与 T 的个数、物理像素并显示，预览画的是真实瓦片（可切 Z/T，通道按文件里的颜色显示）。通道改名、颜色、对比度预设、配准、区域归属、自动朝向存预设、文件夹、Zarr、多文件、网址的添加界面，9.0 的 Builder 里不做，已记在 `docs/backlog.md` 的 B7，项目所有者已认可（2026-12-13，`todo.md` FP-10）；这些能力在配方 `spatial.images` 和 R 接口里全部可用（VIV-06、VIV-26），远程图像的读取（Viewer 端）照常做（`features/images-viv.md` 的 G 组）。
 - **可选分析**：勾选后立刻在后台开始，状态和错误显示在该数据集的页面上，不等到构建时才暴露。
@@ -1714,6 +1719,8 @@ type ViewState = {
 
 ### 8.6 由状态模型直接得到的功能
 
+Spatial 的 Cells 默认显示轮廓线。只在有分割数据、细胞在屏幕上够宽且模式未关闭时读取轮廓。用户可切换填充或关闭。Spatial 与 Linked views 每页同时绘制至多 4 张不同的大图，同一张图的多个面板共用名额。超过时状态行说明省略数，并提示减少 section 或滚动。限制只作用于当前绘制，不删数据。此为资源使用上限，尚未用真 GPU 核定性能。
+
 - 分享链接、保存视图、切回页面恢复：都是"序列化和还原视图状态"，同一段代码。
 - 联动视图：多个面板共用同一个选区和过滤对象。
 - 切换数据集：浏览器选定后直接取数出图，不等 R。
@@ -1737,6 +1744,8 @@ type ViewDocument = {
   }
 }
 ```
+
+Linked views 的新布局从当前偏好读取“显示全部面板”。保存文件与分享链接保留 `options.showAll`，恢复布局时该值优先，不改其他视图的默认偏好。
 
 读入先整体校验、再改页面，出错时页面原样不动：文件 ≤ 5 MB，嵌套 ≤ 10 层，值 ≤ 30 万个；顶层、`state`、面板、相机、过滤器、`options` 的字段只能是已知的；指纹和细胞数必须与当前数据集一致，否则明确说"这个视图属于另一批细胞"并不载入；面板、列、层级序号、过滤、隐藏、基因、底图、选区位（不得超过细胞数）都对照当前数据集检查，错误信息写出字段路径（如 `$.state.panels[1].space.id`）。条码列表要先取回细胞名才能写：名字没取回、或工作区的面板还在读时，"保存视图"按钮不可用并写明在等什么（CT-11、LNK-084）；载入时每个条码必须是数据集的细胞、不重复、且与位图是同一批细胞（CT-22）。选区超过 10 万个细胞时只存位图，不列条码（文件会超过 5 MB 的上限），保存时对用户说明。
 
@@ -1899,7 +1908,7 @@ websocket 上全部是 JSON。此外只有统计页自己的 Shiny 输入输出�
 | P-C12 | 切页面不销毁显卡缓冲 | 切回页面 |
 | P-C13 | 选区位图发给 R 前去抖 | 统计页不被拖动中的选区刷屏 |
 | P-C14 | 瓦片纹理按字节预算淘汰；每帧绘制和在途请求数有上限；最粗层先画 | 显存和缩放平移时的帧率 |
-| P-C15 | 通道合成在着色器里，开关、颜色、范围、色带都是 uniform | 改通道设置不取数、不重传 |
+| P-C15 | 通道合成在着色器里，开关和范围等用 uniform，色带可更新 256×1 查找表 | 改通道设置请求数与原图瓦片上传数（`tileUploads`）均为 0。逐次报告设置变化引起的纹理上传（`textureUploads`），不把调色表算成重传原图 |
 | P-C16 | 瓦片解码在后台线程池，JPEG 2000 只在文件里有它时才取解码器 | 主线程不卡；不用的不下载 |
 
 ### 10.5 预算
@@ -1954,7 +1963,7 @@ websocket 上全部是 JSON。此外只有统计页自己的 Shiny 输入输出�
 | 产物的完整哈希 | 3 遍 | 0 遍额外的（写完每个资源后算一遍，就是上一行的读回，没有第二遍） |
 | 大 h5ad 从选好文件到可以开始配置 | 新定义（第 6.11 节）：数据集的 `probe` 做完。**下限由两部分组成**：起一个工作进程并载入包（T_start，实测 3.5 至 6.3 秒，机器有负载）加适配器读一遍文件头（`eng_source()`、`cell_names()`、`meta()`、`embeddings()`、`layers()`，T_adapter，空闲时约 1.9 秒的 E-04 估计是 1.5 秒读 obs 和 var 加其余）；`probe` 不读矩阵，也不写元数据的值（那是 `ingest`，在可配置之后）。实测（GB-03，1m 3.78 GB，机器有其他进程在跑，所以只是参考；`catch\rebuild\gb\time_meta.R` 前后各量一次，取同一状态）：两遍的可配置时间 37.4 秒和 23.5 秒，同一时刻的 T_adapter 为 19.3 至 26.4 秒和 17.9 至 20.8 秒，只读 obs 和 var 为 7.0 至 10.5 秒和 7.2 至 7.7 秒；`probe` 步本身 31.1 秒和 19.9 秒；`ingest` 紧接着在同一个进程里再做 9.5 秒，所以旧定义（`ingest` 做完）对应 47.4 秒和 33.2 秒 | 不超过 T_start + 1.5 × T_adapter（所有者 2026-12-13 接受这个形式；T_adapter 取前后两次量的较大者；两遍实测分别是预算的 82% 和 67%）。**两个量的定义和量法**：**T_start** 是起一个工作进程并载入包的时间，即队列把 `probe` 交给工作进程到该步骤的第一行代码开始执行；量法是同一个任务的"选好文件到结果落盘"减去它的 `step.json` 记的用时（闸门 B 评审第 3 节就是这样得到 5.9 秒的），或在新进程里用装好的包量 `loadNamespace("CerebroNexus")` 加进程启动。**T_adapter** 是适配器读一遍文件头的时间：新进程、装好的包，从 `eng_source(文件)` 到 `probe()`、`cell_names()`、`meta()`、`embeddings()`、`layers()` 都返回，不读矩阵、不写任何值；量法是 `Rscript tools/perf/builder/time-adapter.R <包库> <h5ad 文件> <次数>`（每次一个新进程，输出的 `adapter_s` 就是 T_adapter，同一行的 `obs_var_s` 是只读 obs 和 var 的时间，只作记录），前后各量一组，取较大者。分子（"选好文件到可以开始配置"）用 `tools/perf/builder/measure.mjs --entry new` 的 `configurable` 标记减去替身对话框回答选文件的时刻。**条件（所有者 2026-12-13）**：GB-06 在空闲机器上（量前、量后各记一次整机 CPU 占用，写进测量文档）再量一次，比值（分子减 T_start，再除以 T_adapter）仍须在 1.5 以内，即分子不超过 T_start + 1.5 × T_adapter；超过时回来改设计，不放宽预算。对只读 obs 和 var 的比值（3.0 至 5.4 倍）只作记录：`probe` 要读全部元数据列才知道每一列的类型，比只读 obs 和 var 的索引多，这一部分的减少（只从 obs 的列属性取类型）已记入 `docs/backlog.md` 的 C1，所有者决定先不做 |
 | 配置没有变化，再点一次构建 | 重跑构建，或依赖 Project 缓存 | 5 秒内（推测） |
-| 只改名字、颜色、默认投影后构建 | 复用 H5 时 7 秒（`NEWS.md:1287-1300`） | 不慢于现状，且与细胞数基本无关（需实测） |
+| 只改名字、颜色、默认投影后构建 | 复用 H5 时 7 秒（`NEWS.md:1287-1300`） | 复用未变的步骤，改名不重读细胞矩阵。分别记录清单字节数、文件数和重跑步骤，按同一存储环境复测。10 万细胞的 7 秒预算与 eae 改名 3 秒目标分开核对（见 measure-build.md §4） |
 | 提前计算已完成时，从点构建到完成 | 无对应 | 中档数据集 10 秒内（推测） |
 | 不做任何配置，从选好文件到构建完成的总时间 | 实测（单次）：visium-prostate 101 秒、xenium-prime 70 秒、1m 1,012 秒；eae 旧 Builder 构建失败，未测 | 不慢于现状 |
 | 保存 Project | 实测（单次）：RDS 档 5.4 到 5.6 秒（要拷一份源，读写各 1.0 倍源），1m 28.8 秒（拷 3.78 GB）；以前的记录 20 到 86 秒口径不同 | 配方写盘 50 毫秒内；没有其他要等的 |
@@ -2274,3 +2283,15 @@ Viewer 和 Builder 是同一个项目的两条并行工作线，共用格式、�
 | `addImmuneRepertoire`、`addPercentMtRibo`、`calculatePercentGenes`、`extractMonocleTrajectory`、`getEnrichedPathways`、`getMarkerGenes`、`getMostExpressedGenes`、`performGeneSetEnrichmentAnalysis`、`hla_normalize_typing`、`convertSCEToSeurat`、`readH5adAsSCE`、`readSpatialDataAsSCE`、`downloadDemoData` | 保留（作用于源对象，与格式无关）；`downloadDemoData` 改为下载 CNX |
 | `Cerebro`（类）、`saveCerebro`、`convertCerebro`、`buildViewerPack`、`readViewerPack`、`validateViewerPack` | 删除 |
 | 新增 | `validateCerebro`、`packCerebro`、`unpackCerebro`、`buildCerebro` |
+
+### VP-05c 表单接入约定
+
+Spatial 把已有 Auto 放在 Point size 旁，开启时锁定当前倍率，关闭后继续编辑。保持 0.25–4 倍、各切片预设和缩放算法。Trekker 的 Colour by 按细胞分组、表达与分析、定位指标列出，保留选项标识和顺序。这两处接线随公共控件验收，页面其余调整归 VP-05i、VP-05n。
+
+### VP-05b 面板偏好
+
+外壳与 Projection、Spatial、Clonal UMAP、Linked 的手动开关共用显示全部面板偏好，随 VP-05b 接线，硬件加速可用时隐藏。工厂入口的 WebGL2 探测与实际渲染器共用软件设备判定，避免软件 WebGL2 误报硬件。Linked 恢复已保存布局时使用布局自己的值，不改全局。之后手动操作任一开关仍更新偏好。
+
+### VIV-15 拆分与概览
+
+保持 VIV-13g 的屏幕竖线，切口穿过图中线上的保存位置。若中线恰好竖直，横拖没有唯一解，隐藏拖钮并提示先转动视图，不写入新的切口。概览随图片转动，只在图片超出视野时显示，Overview 可隐藏它。All / None 同时作用于两侧，Reset 只还原通道，避免丢掉当前层面和视野。无图时的点缩略图 PRJ-115 由 Projection 接入。

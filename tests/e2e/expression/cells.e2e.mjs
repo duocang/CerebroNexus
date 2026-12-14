@@ -49,6 +49,61 @@ async function select(page, from = [0.15, 0.15], to = [0.85, 0.85]) {
   await settled(page, 500);
 }
 
+describe("Expression group panels", () => {
+  test("a box only picks the group drawn in that panel", async () => {
+    const page = await openExpression(browser, app);
+    const capture = async (name) => {
+      if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + ".png") });
+    };
+    await capture("empty");
+    await addGenes(page, "G001");
+    await capture("one");
+    await page.locator(".cnx-share-button").click();
+    await page.locator("dialog.cnx-dialog").waitFor();
+    await capture("share");
+    await page.keyboard.press("Escape");
+    await choose(page, "Split by", "sample");
+    const labels = page.locator(".cnx-panel-label");
+    await labels.nth(1).waitFor();
+    await settled(page);
+    assert.ok((await labels.first().innerText()).includes(A.columns.sample.levels[0]));
+    await capture("split");
+    const rect = await page.locator(".cnx-canvas-frame canvas").first().boundingBox();
+    const next = await labels.nth(1).boundingBox();
+    const width = (next.x - rect.x) / rect.width;
+    await select(page, [0.02, 0.02], [width - 0.02, 0.45]);
+    const sel = await probeOf(page, "selection");
+    assert.ok(sel.rows.length > 0);
+    assert.ok(sel.rows.every((r) => A.columns.sample.codes[r] === 0));
+    await choose(page, "Split by", "None");
+    await settled(page);
+    assert.equal(await labels.count(), 1);
+    await openSettings(page);
+    await page.locator(".cnx-switch", { hasText: "Draw border around cells" }).locator("input").click();
+    await capture("settings");
+    await page.keyboard.press("Escape");
+    await addGenes(page, "G002,G003");
+    await choose(page, "Display mode", "Separate panels");
+    await page.locator(".cnx-cbar[data-shared]").waitFor();
+    await capture("separate");
+    await choose(page, "Panel colours", "Distinct colours");
+    await page.locator(".cnx-mini-ramp").first().waitFor();
+    await capture("distinct");
+    await choose(page, "Display mode", "RGB co-expression");
+    await settled(page);
+    await capture("rgb");
+    await choose(page, "RGB layout", "Separate channels");
+    await settled(page);
+    await capture("channels");
+    await choose(page, "Display mode", "Separate panels");
+    await addGenes(page, "G004,G005,G006,G007,G008,G009,G010,nosuchgene");
+    await page.getByText(/Showing mean expression/).first().waitFor();
+    await capture("fallback");
+    clean(page);
+    await page.close();
+  });
+});
+
 describe("EXP-C-11 the card of a cell has its expression", () => {
   test("the value on the card is the value the cell is coloured by, one line for the mean and one for each gene", async () => {
     const page = await openExpression(browser, app);
@@ -275,9 +330,8 @@ describe("EXP-C-13 the table has the expression of the selected cells", () => {
     t.rows.forEach((r, i) => close(mean(["G001", "G002", "G003"].map((g) => Number(r[g]))), meanOf[i], 0.01, `the mean of the genes of row ${sel.rows[i]}`));
     await shot(page, "table-expression");
     // the file R makes holds the same columns and values
-    await page.locator(".cnx-table-head button", { hasText: "Download CSV" }).click();
-    await new Promise((r) => setTimeout(r, 4000));
-    const [download] = await Promise.all([page.waitForEvent("download"), page.locator(".cnx-table-head button", { hasText: "Download CSV" }).click()]);
+    await page.locator(".cnx-seltable-buttons button", { hasText: "Download" }).click();
+    const [download] = await Promise.all([page.waitForEvent("download"), page.locator(".cnx-popmenu-list button", { hasText: "CSV" }).click()]);
     const text = readFileSync(await download.path(), "utf8").trimEnd().split("\n");
     const head = text[0].split(",").map((c) => c.replaceAll('"', ""));
     assert.deepEqual(head, t.columns.map((c) => (c === "@cell" ? "barcode" : c)));
@@ -414,6 +468,12 @@ describe("EXP-C-15 the card of a gene of the list", () => {
     assert.equal(card.n, A.n);
     assert.ok(card.nonzero > 0 && card.nonzero <= A.n);
     assert.equal(card.bins.reduce((a, b) => a + b, 0), card.nonzero);
+    const preview = page.locator(".cnx-gene-preview");
+    await preview.waitFor({ state: "visible" });
+    assert.ok(await preview.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
+    }), "The entire preview fits in the viewport");
     await shot(page, "gene-preview");
     // nothing of the view moved: the same genes, colouring, draws and no derived values asked for
     assert.deepEqual(s.controls.genes, ["G001"]);

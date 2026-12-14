@@ -85,6 +85,27 @@ describe("the numbers of the Motif Network are the old page's", { skip }, () => 
     }
   });
 
+  test("the guide closes from the bottom and can reopen on the same tab", async () => {
+    const page = await open();
+    const info = page.locator(".cnx-page-info");
+    const dialog = page.getByRole("dialog", { name: "HLA & TCR Motifs — guide" });
+    await info.click();
+    await dialog.locator("[data-topic]").last().click();
+    const close = dialog.locator(".cnx-guide-close");
+    await close.scrollIntoViewIfNeeded();
+    if (process.env.CNX_E2E_SHOTS) {
+      await page.screenshot({path: path.join(process.env.CNX_E2E_SHOTS, "guide-close.png")});
+    }
+    await close.click();
+    await dialog.waitFor({state: "detached"});
+    await info.click();
+    await dialog.waitFor();
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({state: "detached"});
+    assert.deepEqual(page.problems, []);
+    await page.close();
+  });
+
   test("every chain, minimum motif size and 'Show unconnected': nodes, edges and motifs", async () => {
     const page = await open();
     for (const chain of ["TRA", "TRB"]) {
@@ -241,9 +262,10 @@ describe("the numbers of HLA Associations and Data & QC are the old page's", { s
       for (const f of r.features) {
         await page.locator(`input[name="${P}-feature_type"][value="${f.type}"]`).check({ force: true });
         const first = f.members[0].cdr3;
-        const s = await ready(page, (x, w) => x.controls.chain.value === w.chain && x.controls.feature_type.value === w.type && x.controls.feature?.choices?.some((c) => c === w.id || c.endsWith(w.cdr3)), { chain, type: f.type, id: f.id, cdr3: first });
+        const s = await ready(page, (x, w) => x.controls.chain.value === w.chain && x.controls.feature_type.value === w.type && x.controls.feature?.choices?.some((c) => c === w.id || (w.type === "node" && c.endsWith(w.cdr3))), { chain, type: f.type, id: f.id, cdr3: first });
         const choices = s.controls.feature.choices;
-        const id = choices.includes(f.id) ? f.id : choices.find((c) => c.endsWith(first));
+        // A motif's first member can still be present in the previous node menu.
+        const id = f.type === "motif" || choices.includes(f.id) ? f.id : choices.find((c) => c.endsWith(first));
         await pick(page, "feature", id);
         for (const allele of Object.keys(f.overlap)) {
           const want = f.overlap[allele];
@@ -251,7 +273,16 @@ describe("the numbers of HLA Associations and Data & QC are the old page's", { s
           const rows = want.units.map((u) => [u.analysis_unit, u.unit_type, u.hla_status, String(u.feature_present), String(u.n_cells), String(u.n_feature_cells), String(u.n_unique_clonotypes), String(u.n_feature_clonotypes), String(u.unique_clonotype_fraction), String(u.cell_fraction)]);
           const summary = want.summary.map((u) => [u.status, String(u.units), String(u.with_feature), u.prevalence]);
           const label = `${chain} ${f.type} ${f.id} ${allele}`;
-          const got = await ready(page, (x, w) => x.controls.allele.value === w.a && x.controls.feature.value === w.f && JSON.stringify(x.tables.breadth?.rows) === JSON.stringify(w.rows), { a: allele, f: id, rows }).catch(() => rstats(page));
+          // The two outputs can arrive in separate updates. Check both for this selection.
+          const got = await ready(
+            page,
+            (x, w) => x.controls.allele.value === w.a && x.controls.feature.value === w.f &&
+              JSON.stringify(x.tables.breadth?.rows) === JSON.stringify(w.rows) &&
+              JSON.stringify(x.tables.summary?.rows) === JSON.stringify(w.summary),
+            { a: allele, f: id, rows, summary },
+          ).catch(() => rstats(page));
+          assert.equal(got.controls.allele.value, allele, label);
+          assert.equal(got.controls.feature.value, id, label);
           assert.deepEqual(got.tables.breadth.rows, rows, `${label}: per-unit breadth`);
           assert.deepEqual(got.tables.summary.rows, summary, `${label}: overlap summary`);
         }
@@ -284,4 +315,68 @@ describe("the numbers of HLA Associations and Data & QC are the old page's", { s
     assert.deepEqual(page.problems, []);
     await page.close();
   });
+});
+
+test("HL-01 to HL-16 network scopes, export entry and result tabs", { skip }, async () => {
+  const page = await open();
+  const shot = async (name) => {
+    if (process.env.CNX_T_SHOTS) await page.screenshot({ path: path.join(process.env.CNX_T_SHOTS, name + ".png") });
+  };
+  try {
+    await settled(page, 500);
+    await shot("all");
+    const scopes = [["One HLA allele", "allele"]];
+    // Only offer the paired view when both classes are present.
+    if (process.env.CNX_HLA_PAIR === "1") scopes.push(["Class I x Class II pair", "pair"]);
+    else {
+      await page.locator(".cnx-select", { has: page.locator(".cnx-label", { hasText: "Network scope:" }) }).locator("button").click();
+      assert.equal(await page.locator("[role=option]", { hasText: "Class I x Class II pair" }).count(), 0);
+      await page.keyboard.press("Escape");
+    }
+    for (const [label, scope] of scopes) {
+      await choose(page, "Network scope:", label);
+      await page.waitForFunction((s) => window.__cnxProbe.controls().scope === s, scope);
+      await settled(page, 400);
+      await shot(scope);
+    }
+    await choose(page, "Network scope:", "All cells");
+    await TAB(page, "Network data");
+    await page.waitForFunction(() => window.__cnxProbe.stats().ready === true);
+    await shot("network");
+    await TAB(page, "Motif Network");
+    await chainOf(page, "TRA");
+    await setView(page, 5, true);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: /Download analysis/ }).click();
+    await ready(page, (x) => x.tables.breadth !== undefined);
+    await page.locator("#hla_tcr_motifs-pkg_min").waitFor();
+    const size = page.locator("#hla_tcr_motifs-pkg_min");
+    await page.waitForFunction(() => document.activeElement?.id === "hla_tcr_motifs-pkg_min");
+    await page.waitForFunction(() =>
+      document.getElementById("hla_tcr_motifs-chain")?.value === "TRA" &&
+      document.getElementById("hla_tcr_motifs-pkg_min")?.value === "5" &&
+      document.getElementById("hla_tcr_motifs-pkg_isolated")?.checked);
+    const box = await size.boundingBox();
+    assert.ok(box && box.y >= 0 && box.y + box.height <= page.viewportSize().height);
+    await shot("package");
+    // Editing the package is local to the export. A fresh click restores
+    // the network settings even when the network itself did not change.
+    await size.fill("7");
+    await size.blur();
+    await page.locator("#hla_tcr_motifs-pkg_isolated").uncheck();
+    await TAB(page, "Motif Network");
+    await page.waitForFunction(() => window.__cnxProbe.controls().minSize === 5);
+    assert.equal((await view(page)).unconnected, true);
+    await page.getByRole("button", { name: /Download analysis/ }).click();
+    await page.waitForFunction(() => document.getElementById("hla_tcr_motifs-pkg_min")?.value === "5" &&
+      document.getElementById("hla_tcr_motifs-pkg_isolated")?.checked);
+    await TAB(page, "HLA Associations");
+    await page.locator("[data-tab='HLA Associations']").scrollIntoViewIfNeeded();
+    await shot("associations");
+    await TAB(page, "Data & QC");
+    await ready(page, (x) => x.tables.coverage !== undefined);
+    await shot("qc");
+  } finally {
+    await page.close();
+  }
 });

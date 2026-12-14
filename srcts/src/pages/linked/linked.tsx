@@ -1,6 +1,7 @@
 // The Linked views page (LNK-001 to LNK-006, LNK-011 to LNK-014, LNK-032 to
 // LNK-044): panels that are projections or sections on one canvas, one
 // colouring, one set of filters and one selection that all of them show.
+import { offerAllPanels } from "../shell/panelpref";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { VNode } from "preact";
 import { browserPickWorker, createPicker } from "@cnx/interact";
@@ -82,6 +83,8 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
     void dataset.manifest().then(async (m) => {
       if (!live) return;
       made = new LinkedSession(dataset, m, renderer, picker, readTokens(), bridge);
+      // A saved layout, when present, restores its own value after open.
+      made.showAll.value = shell.prefs.showAllPanels.value;
       made.usePalette(shell.palette.value);
       fit();
       setSession(made);
@@ -121,6 +124,13 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
   }, [dataset]);
 
   // the cards and the order of the points are the reader's preferences, which every page follows
+  const every = shell.prefs.showAllPanels.value;
+  const previous = useRef(every);
+  useEffect(() => {
+    // A view loaded from disk has its own setting. Only a new preference overrides it.
+    if (previous.current !== every && session !== null && session.showAll.value !== every) session.setShowAll(every);
+    previous.current = every;
+  }, [session, every]);
   const tooltips = shell.prefs.tooltips.value;
   const onTop = shell.prefs.highestOnTop.value;
   useEffect(() => session?.setTooltips(tooltips), [session, tooltips]);
@@ -309,7 +319,10 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
       {session !== null && state !== undefined && <LinkedGenes session={session} />}
       {session !== null && state !== undefined && (
         <Drawer open={settings} title="Settings" movable onClose={() => setSettings(false)}>
-          <LinkedSettings session={session} />
+          <LinkedSettings session={session} offerAll={offerAllPanels(shell)} onAll={(on) => {
+            shell.prefs.showAllPanels.value = on;
+            session.setShowAll(on);
+          }} />
         </Drawer>
       )}
       {session !== null && state !== undefined && (

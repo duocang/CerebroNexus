@@ -2,7 +2,7 @@
 % Please edit documentation in R/exportFromSCE.R
 \name{exportFromSCE}
 \alias{exportFromSCE}
-\title{Export SingleCellExperiment (SCE) object to Cerebro.}
+\title{Export a SingleCellExperiment object to a CNX data set}
 \usage{
 exportFromSCE(
   object,
@@ -15,11 +15,6 @@ exportFromSCE(
   nUMI = "nUMI",
   nGene = "nGene",
   add_all_meta_data = TRUE,
-  use_delayed_array = FALSE,
-  expression_matrix_mode = c("auto", "embedded", "h5"),
-  codec = c("qs2", "rds"),
-  viewer_binary = c("auto", "always", "never"),
-  viewer_binary_threshold = 100000L,
   verbose = FALSE,
   main_group = NULL,
   projections = NULL,
@@ -28,136 +23,48 @@ exportFromSCE(
 )
 }
 \arguments{
-\item{object}{\code{SingleCellExperiment} (\code{SCE}) object.}
+\item{object}{A SingleCellExperiment object.}
 
-\item{assay}{Assay to pull expression values from; defaults to
-\code{logcounts}. It is recommended to use sparse data (such as
-log-transformed or raw counts) instead of dense data (such as the 'scaled'
-slot) to avoid performance bottlenecks in the Cerebro interface.}
+\item{assay}{The assay of the main experiment to read the expression
+values from (\code{"logcounts"} by default).}
 
-\item{file}{Where to save the output.}
+\item{file}{The path of the data set: a directory whose name ends in
+\code{.cnx}.}
 
-\item{experiment_name}{Experiment name.}
+\item{experiment_name}{The name the data set has in the Viewer.}
 
-\item{organism}{Organism, e.g. \code{hg} (human), \code{mm} (mouse), etc.}
+\item{organism}{\code{"hg"}, \code{"mm"} or \code{"other"}.}
 
-\item{groups}{Names of grouping variables in meta data
-(\code{SingleCellExperiment::colData(object)}), e.g. \code{c("sample","cluster")}; at least one
-must be provided; defaults to \code{NULL}.}
+\item{groups}{The \code{colData} columns that group cells. At least one.}
 
-\item{cell_cycle}{Names of columns in meta data (\code{SingleCellExperiment::colData(object)}) that#
-contain cell cycle information, e.g. \code{c("Phase")}; defaults to
-\code{NULL}.}
+\item{cell_cycle}{The \code{colData} column(s) with the cell-cycle phase.}
 
-\item{nUMI}{Column in \code{SingleCellExperiment::colData(object)} that contains information about
-number of transcripts per cell; defaults to \code{nUMI}. \code{NULL} leaves
-it out.}
+\item{nUMI, nGene}{The \code{colData} columns with the number of counts and of
+detected genes per cell (see \code{\link[=exportFromSeurat]{exportFromSeurat()}}).}
 
-\item{nGene}{Column in \code{SingleCellExperiment::colData(object)} that contains information about
-number of expressed genes per cell; defaults to \code{nGene}. \code{NULL}
-leaves it out.}
+\item{add_all_meta_data}{\code{FALSE} keeps only \code{groups}, \code{main_group},
+\code{cell_cycle}, \code{nUMI} and \code{nGene} of the cell data.}
 
-\item{add_all_meta_data}{If set to \code{TRUE}, all further meta data columns
-will be extracted as well. From 1,000 cells, a column that repeats the cell
-barcodes, or a text column of 16 MB or more with more than 2,000 distinct
-values and more than one per ten cells (such as serialized polygons), is
-left out, with a message naming it; a text column with at most 2,000
-distinct values and at most one per ten cells, none of them empty, is stored
-as a factor.}
+\item{verbose}{Print the engine's remarks about the data set.}
 
-\item{use_delayed_array}{When set to \code{TRUE}, the expression matrix will
-be stored as an \code{RleMatrix} (see \code{DelayedArray} package). This can
-be useful for very large data sets, as the matrix won't be loaded into memory
-and instead values will be read from the disk directly, at the cost of
-performance. Note that it is necessary to install the \code{DelayedArray}
-package. If set to \code{FALSE} (default), the expression matrix will be
-copied from the input object as is. It is recommended to use a sparse format,
-such as \code{dgCMatrix} from the \code{Matrix} package. Ignored when
-\code{expression_matrix_mode} is set to an external backend.}
+\item{main_group}{One of \code{groups}; the first one by default.}
 
-\item{expression_matrix_mode}{How to persist the expression matrix. One of
-\code{"auto"} (default: \code{"h5"} for more than 200,000 cells,
-\code{"embedded"} otherwise), \code{"embedded"} or \code{"h5"}; identical to
-\code{\link{exportFromSeurat}}. The \code{"h5"} backend writes a sibling
-\code{<stem>.h5} file next to the \code{.crb}, and \code{file} must then
-end in \code{.crb}.}
+\item{projections}{The reduced dimensions to export, by name (an empty
+vector for none); \code{NULL} takes the defaults of the engine.}
 
-\item{codec}{Serialization codec for the CRB payload. Defaults to
-\code{"qs2"}; use \code{"rds"} when direct compatibility with
-\code{readRDS()} is required.}
+\item{spatial_reductions}{The names of the reduced dimensions that are
+spatial coordinates (besides the coordinates of a SpatialExperiment and a
+reduction called \code{"spatial"}).}
 
-\item{viewer_binary}{Build the derived Viewer Pack \code{"auto"}matically
-for large datasets, \code{"always"}, or \code{"never"}.}
-
-\item{viewer_binary_threshold}{Dataset-level cell threshold used by
-\code{viewer_binary = "auto"}.}
-
-\item{verbose}{Set this to \code{TRUE} if you want additional log messages;
-defaults to \code{FALSE}.}
-
-\item{main_group}{Optional entry of \code{groups} to use as the main group.}
-
-\item{projections}{Optional character vector naming the
-\code{reducedDims(object)} to export. By default every non-PCA reduction
-with 2 or 3 dimensions is exported; the other non-PCA reductions are named
-in a message and left out. Without such a reduction, the non-PCA reductions
-are exported as they are, with a warning (PCA only when it is the sole
-reduction).}
-
-\item{spatial_reductions}{Optional character vector naming the
-\code{reducedDims(object)} that hold spatial point coordinates (cells x >= 2).
-By default a reduction named \code{spatial} (any case) is used, which is how
-AnnData \code{obsm["spatial"]} arrives; they fill the Spatial tab.}
-
-\item{spatial_split_by}{Optional \code{colData} column. When given, the
-spatial coordinates are divided by its values into one section per level
-(e.g. the tissue sections of a MERFISH or multi-slice Visium data set that
-share one coordinate frame), selectable in the Spatial tab.}
+\item{spatial_split_by}{A \code{colData} column that tells the sections apart.}
 }
 \value{
-No data returned.
+The path of the data set, invisibly.
 }
 \description{
-This function allows to export a \code{SingleCellExperiment} (\code{SCE})
-object to visualize in Cerebro.
-}
-\details{
-The export is written by the same format-independent core as
-\code{\link{exportFromSeurat}}: the CRB and any sidecar are built in a
-private stage and published together, and \code{object@metadata} entries
-(trees, markers, pathways, immune repertoire, HLA typing, extra material, ...)
-are read with the same keys as \code{object@misc} on the Seurat side.
-Two entries are specific to this route. \code{metadata(object)$group_colors}, a
-list named by grouping variable of named colour vectors (level to
-\code{"#RRGGBB"}), becomes the groups' default colours in the Viewer.
-\code{metadata(object)$spatial_images}, a list named by library of images
-(each \code{list(histology_image = <base64 data URI>,
-histology_image_bounds = c(xmin, xmax, ymin, ymax))}), is drawn behind the
-spatial coordinates: the single library's images go to the single spatial
-entry, and with \code{spatial_split_by} each section takes the images of the
-library named like its level. Both are filled in by
-\code{\link{readH5adAsSCE}} from scanpy's \code{uns}, which also sets
-\code{metadata(object)$spatial_coordinate_frame} to
-\code{"pixels_y_negated"} when the spots are Visium pixels read as
-\code{(pxl_col, -pxl_row)}; the frame is recorded with the spatial data so
-\code{\link{exportToH5ad}} can write the pixel rows back.
-}
-\examples{
-\dontshow{if (nzchar(system.file(package = "SingleCellExperiment"))) withAutoprint(\{ # examplesIf}
-\donttest{
-pbmc <- readRDS(system.file("extdata/examples/pbmc_SCE.rds",
-  package = "CerebroNexus"))
-exportFromSCE(
-  object = pbmc,
-  file = file.path(tempdir(), 'pbmc_SCE.crb'),
-  experiment_name = 'PBMC',
-  organism = 'hg',
-  groups = c('sample','cluster'),
-  nUMI = 'nUMI',
-  nGene = 'nGene',
-  use_delayed_array = FALSE,
-  verbose = TRUE
-)
-}
-\dontshow{\}) # examplesIf}
+Writes the data set of a SingleCellExperiment (or SpatialExperiment) as a
+\code{.cnx} directory, which the Viewer opens. Like \code{\link[=exportFromSeurat]{exportFromSeurat()}}, it is a
+short entry of the build engine: it checks its arguments, makes the recipe
+of one data set whose source is \code{object}, and has the engine build it in
+this process.
 }

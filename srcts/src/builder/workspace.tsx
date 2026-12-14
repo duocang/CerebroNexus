@@ -20,6 +20,7 @@ import type { BuilderModel } from "./model";
 import { OutputBar } from "./outputbar";
 import { Preview } from "./preview";
 import type { PreviewChoice } from "./preview";
+import { Pictures } from "./spatial/pictures";
 import { SpatialPreview } from "./spatialpreview";
 import { ProjectBar } from "./projectbar";
 import { SourceActions } from "./sourceactions";
@@ -46,8 +47,10 @@ function goTo(model: BuilderModel, issue: BldIssue, doc: Document): void {
 }
 
 /** The two views of a data set that has sections: the projection, and the sections themselves. */
-function PreviewPane({ model, store, entry, choice, sections }: { model: BuilderModel; store: Store; entry: DatasetEntry; choice: PreviewChoice; sections: number }): VNode {
+function PreviewPane({ model, store, entry, choice, sections, spatial }: { spatial: RecipeDataset["spatial"]; model: BuilderModel; store: Store; entry: DatasetEntry; choice: PreviewChoice; sections: number }): VNode {
   const [view, setView] = useState<"projection" | "spatial">("projection");
+  const draft = model.spatialDraft.value;
+  const settings = draft?.id === entry.key && draft.fingerprint === entry.fingerprint ? draft.value : spatial;
   return (
     <div class="bld-preview-pane">
       {sections > 0 && (
@@ -60,7 +63,7 @@ function PreviewPane({ model, store, entry, choice, sections }: { model: Builder
         </div>
       )}
       {view === "spatial" && sections > 0 ? (
-        <SpatialPreview store={store} entry={entry} choice={choice} onSession={(s) => (model.previewingSpatial.value = s)} />
+        <SpatialPreview key={JSON.stringify([entry.fingerprint, spatial?.sample_column, spatial?.roi_column, spatial?.sections])} model={model} saved={spatial} spatial={settings} store={store} entry={entry} choice={choice} onSession={(s) => (model.previewingSpatial.value = s)} />
       ) : (
         <Preview store={store} entry={entry} choice={choice} onSession={(s) => (model.previewing.value = s)} />
       )}
@@ -69,13 +72,14 @@ function PreviewPane({ model, store, entry, choice, sections }: { model: Builder
 }
 
 /** The panels of the content and of the attached files of the open data set. */
-function panelsOf(model: BuilderModel, dataset: BldDataset | undefined, recipe: RecipeDataset | undefined): VNode | null {
+function panelsOf(store: Store | undefined, doc: Document | null, model: BuilderModel, dataset: BldDataset | undefined, recipe: RecipeDataset | undefined): VNode | null {
   if (dataset === undefined || recipe === undefined) return null;
   const props = { dataset, recipe, jobs: model.jobs.value, connected: model.connected.value, refusals: model.refusals.value, onEdit: (edit: Edit) => model.edit(edit), onAction: (name: string, params: Record<string, unknown>) => model.action(name, params) };
   return (
     <div key={dataset.id}>
       <ContentPanels {...props} />
       <AttachPanels {...props} />
+      {store && doc && (dataset.preview?.sections || dataset.pictures.length) ? <Pictures model={model} dataset={dataset} recipe={recipe} store={store} base={doc.baseURI} /> : null}
     </div>
   );
 }
@@ -91,7 +95,7 @@ function previewOf(model: BuilderModel, store: Store | undefined, dataset: BldDa
   const colors = column === null ? null : view === null || mine === null ? (recipe.meta?.colors?.[column] ?? null) : previewColors(view, mine, column);
   const entry = { key: dataset.id, label: dataset.name, fingerprint: dataset.preview.fingerprint, base_url: new URL(dataset.preview.base_url, doc.baseURI).href };
   const choice = { projection: recipe.projections?.default ?? null, column, colors };
-  return <PreviewPane key={dataset.id} model={model} store={store} entry={entry} choice={choice} sections={dataset.preview.sections} />;
+  return <PreviewPane spatial={recipe.spatial} key={dataset.id} model={model} store={store} entry={entry} choice={choice} sections={dataset.preview.sections} />;
 }
 
 /** What can be done about the open data set's source file. */
@@ -167,7 +171,7 @@ export function Workspace({ model, title, store }: WorkspaceProps): VNode {
         meta={metaOf(model, store, state.datasets.find((d) => d.id === current), current === null ? undefined : datasetOf(state.recipe, current), connected, doc)}
         preview={previewOf(model, store, state.datasets.find((d) => d.id === current), current === null ? undefined : datasetOf(state.recipe, current), doc)}
         sourceActions={sourceActionsOf(model, state.project, state.datasets.find((d) => d.id === current), current === null ? undefined : datasetOf(state.recipe, current), connected)}
-        panels={panelsOf(model, state.datasets.find((d) => d.id === current), current === null ? undefined : datasetOf(state.recipe, current))}
+        panels={panelsOf(store, doc, model, state.datasets.find((d) => d.id === current), current === null ? undefined : datasetOf(state.recipe, current))}
         onRename={(id, name) => model.edit(editDatasetName(id, name))}
         onEdit={(edit) => model.edit(edit)}
         onCancel={(id) => model.action("cancel", { dataset: id })}

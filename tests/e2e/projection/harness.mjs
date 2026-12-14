@@ -185,7 +185,7 @@ export async function closeSettings(page) {
 export async function setSlider(page, label, value) {
   const was = (await page.locator(".cnx-drawer[aria-label=Settings]").count()) > 0;
   await openSettings(page);
-  await page.locator(".cnx-slider", { has: page.locator("label", { hasText: label }) }).locator("input").fill(String(value));
+  await page.locator(".cnx-slider", { has: page.locator("label", { hasText: label }) }).locator("input[type=range]").fill(String(value));
   if (!was) await closeSettings(page);
 }
 
@@ -198,7 +198,7 @@ export async function canvasBox(page) {
 
 const TOOL_NAMES = { Lasso: "Lasso select", Box: "Box select", Pan: "Pan", Rotate: "Rotate" };
 export async function useTool(page, name) {
-  await page.locator(`.cnx-tools button[aria-label^="${TOOL_NAMES[name] ?? name}"]`).first().click();
+  await page.locator(`.cnx-tools button[aria-label^="${TOOL_NAMES[name] ?? name}"]:visible`).first().click();
 }
 
 /** Drags the current tool from one point of the canvas to another, as fractions of its size. */

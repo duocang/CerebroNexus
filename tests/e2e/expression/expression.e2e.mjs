@@ -158,7 +158,7 @@ describe("EXP-C-10 another gene", () => {
     const draws = before.panels[0].drawCount;
     const t0 = Date.now();
     await page.locator("#cnx-gene-input").fill("G001");
-    await page.locator(".cnx-gene-entry button", { hasText: "Add" }).click();
+    await page.locator("#cnx-gene-input").press("Enter");
     let drawn = -1;
     for (;;) {
       const s = await state(page);

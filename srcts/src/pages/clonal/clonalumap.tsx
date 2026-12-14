@@ -1,10 +1,11 @@
 // The Clonal UMAP tab of the Immune repertoire page (IMR-007 to IMR-013): the cells of a projection coloured by how
 // expanded their clone is. It stands alone so that the page that holds the other tabs can mount it as it is.
+import { offerAllPanels } from "../shell/panelpref";
 import type { VNode } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { Drawer, Select } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
-import { AppearanceSection, FilterSection, ScatterStage, useScatter } from "../scatter/frame";
+import { AppearanceSection, FilterSection, ScatterActions, ScatterStage, useScatter } from "../scatter/frame";
 import { DEFINITIONS } from "./data";
 import type { Definition } from "./data";
 import { ClonalSession } from "./session";
@@ -42,11 +43,15 @@ function Readout({ session }: { session: ClonalSession }): VNode | null {
 
 export function ClonalUmap(props: PageProps): VNode {
   const { bridge } = props;
-  const { canvas, frame, session, failure } = useScatter<ClonalSession>(
+  const { canvas, frame, session, failure, flush } = useScatter<ClonalSession>(
     props,
     (m, renderer, picker, tokens) => new ClonalSession(props.dataset, m, renderer, picker, tokens),
     (s) => s.open(),
   );
+  const every = props.shell.prefs.showAllPanels.value;
+  useEffect(() => {
+    if (session !== null) void session.setEveryPanel(every);
+  }, [session, every]);
   const [settings, setSettings] = useState(false);
   const status = session?.status.value;
   const split = session?.split.value ?? null;
@@ -55,16 +60,41 @@ export function ClonalUmap(props: PageProps): VNode {
       <div class="cnx-controls">
         {session !== null && !session.empty && (
           <>
-            {session.receptors.length > 1 && <Select label="Receptor" value={session.receptor.value} options={session.receptors.map((r) => ({ value: r.id, label: r.receptor }))} onChange={(v) => void session.setReceptor(v)} />}
-            <Select label="Projection" value={session.projection.value} options={session.projections.map((p) => ({ value: p.id, label: p.name }))} onChange={(v) => void session.setProjection(v)} />
-            <Select label="Clone definition" value={session.definition.value} options={DEFINITIONS.map((d) => ({ value: d.value, label: d.label }))} onChange={(v) => void session.setDefinition(v as Definition)} />
-            <Select label="Split by" value={split ?? ""} options={[{ value: "", label: "None" }, ...session.groups.map((g) => ({ value: g, label: g }))]} onChange={(v) => void session.setSplit(v === "" ? null : v)} />
+            {session.receptors.length > 1 && (
+              <Select
+                label="Receptor"
+                value={session.receptor.value}
+                options={session.receptors.map((r) => ({ value: r.id, label: r.receptor }))}
+                onChange={(v) => void session.setReceptor(v)}
+              />
+            )}
+            <Select
+              label="Projection"
+              value={session.projection.value}
+              options={session.projections.map((p) => ({ value: p.id, label: p.name }))}
+              onChange={(v) => void session.setProjection(v)}
+            />
+            <Select
+              label="Clone call:"
+              value={session.definition.value}
+              options={DEFINITIONS.map((d) => ({ value: d.value, label: d.label }))}
+              onChange={(v) => void session.setDefinition(v as Definition)}
+            />
+            <Select
+              label="Split by"
+              value={split ?? ""}
+              options={[{ value: "", label: "None" }, ...session.groups.map((g) => ({ value: g, label: g }))]}
+              onChange={(v) => void session.setSplit(v === "" ? null : v)}
+            />
             <label class="cnx-check">
-              <input type="checkbox" checked={session.background.value} onChange={(e) => void session.setBackground((e.currentTarget as HTMLInputElement).checked)} /> Show all cells (grey background)
+              <input
+                type="checkbox"
+                checked={session.background.value}
+                onChange={(e) => void session.setBackground((e.currentTarget as HTMLInputElement).checked)}
+              />{" "}
+              Show all cells (grey background)
             </label>
-            <button type="button" class="cnx-settings-button" aria-haspopup="dialog" onClick={() => setSettings(true)}>
-              Settings
-            </button>
+            <ScatterActions settings={settings} open={() => setSettings(true)} canvas={canvas} flush={flush} name="clonal" />
           </>
         )}
       </div>
@@ -77,12 +107,26 @@ export function ClonalUmap(props: PageProps): VNode {
         <Drawer open={settings} title="Settings" movable onClose={() => setSettings(false)}>
           <AppearanceSection session={session} name="Immune repertoire" />
           <FilterSection session={session} />
-          <label class="cnx-check">
-            <input type="checkbox" checked={session.everyPanel.value} onChange={(e) => void session.setEveryPanel((e.currentTarget as HTMLInputElement).checked)} /> Show all panels, even without graphics hardware
-          </label>
+          {offerAllPanels(props.shell) && (
+            <label class="cnx-check">
+              <input
+                type="checkbox"
+                checked={every}
+                onChange={(e) => (props.shell.prefs.showAllPanels.value = (e.currentTarget as HTMLInputElement).checked)}
+              />{" "}
+              Show all panels, even without graphics hardware
+            </label>
+          )}
         </Drawer>
       )}
-      <ScatterStage session={session !== null && session.empty ? null : session} canvas={canvas} frame={frame} failure={failure} bridge={bridge} overlay={session === null ? null : <Readout session={session} />} />
+      <ScatterStage
+        session={session !== null && session.empty ? null : session}
+        canvas={canvas}
+        frame={frame}
+        failure={failure}
+        bridge={bridge}
+        overlay={session === null ? null : <Readout session={session} />}
+      />
     </section>
   );
 }

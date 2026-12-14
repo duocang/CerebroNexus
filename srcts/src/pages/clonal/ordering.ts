@@ -1,5 +1,5 @@
-// Putting the groups of the Immune repertoire page in order by hand (IMR-006). R writes a list of the groups
-// (`ul.cnx-order-list`, one `li` with `data-value` for each) and a hidden text; this script makes the items
+// Putting the groups of the Immune repertoire page in order by hand (IMR-006). R updates a static select.
+// Its options are displayed as movable items. This script makes the items
 // movable (dragging, or Alt with the arrow keys) and keeps the order in the text as a JSON array, which R reads. It
 // works on the document, so that the list R draws again is movable at once.
 
@@ -33,6 +33,28 @@ function place(list: HTMLElement, item: HTMLElement, index: number): void {
 
 /** Makes the lists of the document movable. Returns what takes it away again. */
 export function installOrdering(doc: Document = document): () => void {
+  const observers: MutationObserver[] = [];
+  for (const list of doc.querySelectorAll<HTMLElement>(LIST)) {
+    const box = list.closest("details");
+    const choices = box?.querySelector("select");
+    if (!box || !choices) continue;
+    const draw = (): void => {
+      const items = Array.from(choices.options, (option) => {
+        const item = doc.createElement("li");
+        item.draggable = true;
+        item.tabIndex = 0;
+        item.dataset.value = option.value;
+        item.textContent = option.textContent;
+        return item;
+      });
+      list.replaceChildren(...items);
+      box.hidden = items.length < 2;
+    };
+    if (!list.childElementCount) draw();
+    const observer = new MutationObserver(draw);
+    observer.observe(choices, { childList: true });
+    observers.push(observer);
+  }
   let held: HTMLElement | null = null;
   const listOf = (e: Event): HTMLElement | null => (e.target instanceof Element ? e.target.closest<HTMLElement>(LIST) : null);
   const itemOf = (e: Event): HTMLElement | null => (e.target instanceof Element ? e.target.closest<HTMLElement>(`${LIST} > li`) : null);
@@ -89,6 +111,7 @@ export function installOrdering(doc: Document = document): () => void {
   ];
   for (const [name, handler] of events) doc.addEventListener(name, handler);
   return () => {
+    for (const observer of observers) observer.disconnect();
     for (const [name, handler] of events) doc.removeEventListener(name, handler);
   };
 }

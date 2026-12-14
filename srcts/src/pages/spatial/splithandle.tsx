@@ -16,11 +16,12 @@ export const KNOB_RADIUS = 9;
 export interface SplitHandleProps {
   /** Where the line is in the panel; `null` while there is no divider on screen. */
   line: SplitLine | null;
+  locked?: boolean;
   /** The pointer is at `px` CSS pixels from the panel's left edge while the user drags the line. */
   onDrag: (px: number) => void;
 }
 
-export function SplitHandle({ line, onDrag }: SplitHandleProps): VNode | null {
+export function SplitHandle({ line, onDrag, locked = false }: SplitHandleProps): VNode | null {
   const strip = useRef<HTMLDivElement>(null);
   // where in the strip the pointer took hold, so that the line does not jump to the pointer
   const grab = useRef<number | null>(null);
@@ -33,23 +34,25 @@ export function SplitHandle({ line, onDrag }: SplitHandleProps): VNode | null {
       role="separator"
       aria-orientation="vertical"
       aria-label="Split divider"
+      aria-disabled={locked}
+      title={locked ? "Rotate the view to move the divider." : undefined}
       style={{ left: `${line.x - SPLIT_GRIP}px`, height: `${line.height}px` }}
       onPointerDown={(e) => {
-        if (e.button !== 0) return;
+        if (locked || e.button !== 0) return;
         e.preventDefault();
         e.stopPropagation();
         strip.current?.setPointerCapture(e.pointerId);
         grab.current = panelX(e) - line.x;
       }}
       onPointerMove={(e) => {
-        if (grab.current !== null) onDrag(panelX(e) - grab.current);
+        if (!locked && grab.current !== null) onDrag(panelX(e) - grab.current);
       }}
       onPointerUp={() => void (grab.current = null)}
       onPointerCancel={() => void (grab.current = null)}
     >
       <svg class="cnx-split-svg" width={SPLIT_GRIP * 2} height={line.height} aria-hidden="true">
         <line x1={SPLIT_GRIP} x2={SPLIT_GRIP} y1={0} y2={line.height} />
-        <circle cx={SPLIT_GRIP} cy={line.y} r={KNOB_RADIUS} />
+        {!locked && <circle cx={SPLIT_GRIP} cy={line.y} r={KNOB_RADIUS} />}
       </svg>
     </div>
   );

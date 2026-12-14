@@ -107,6 +107,13 @@ bapp_scratch_root <- function() {
   getOption("cerebro.builder.scratch_root", dirname(tempdir()))
 }
 
+# On WSL, two R sessions may disagree on the wall-clock time of the
+# same boot. ps adds this estimate to a process's time since boot.
+bapp_boot_time <- function() {
+  if (!requireNamespace("ps", quietly = TRUE)) return(NA_real_)
+  tryCatch(as.numeric(ps::ps_boot_time()), error = function(e) NA_real_)
+}
+
 bapp_process_started <- function(pid = Sys.getpid()) {
   if (!requireNamespace("ps", quietly = TRUE)) {
     return(NA_real_)
@@ -141,7 +148,7 @@ bapp_scratch_create <- function(
     stop("cannot make the folder of this run: ", dir, call. = FALSE)
   }
   jsonlite::write_json(
-    list(pid = Sys.getpid(), started = bapp_process_started()),
+    list(pid = Sys.getpid(), started = bapp_process_started(), boot = bapp_boot_time()),
     file.path(dir, "owner.json"),
     auto_unbox = TRUE,
     na = "null"
@@ -162,6 +169,10 @@ bapp_scratch_alive <- function(dir) {
   if (is.null(owner) || !is.numeric(owner$pid)) {
     return(TRUE)
   }
+  bapp_owner_alive(owner)
+}
+
+bapp_owner_alive <- function(owner) {
   if (!requireNamespace("ps", quietly = TRUE)) {
     return(TRUE)
   }
@@ -180,8 +191,13 @@ bapp_scratch_alive <- function(dir) {
     as.numeric(ps::ps_create_time(handle)),
     error = function(e) NA_real_
   )
-  !(is.numeric(started) && !is.na(started) && !is.na(now)) ||
-    abs(started - now) < 2
+  if (!is.numeric(started) || is.na(started) || is.na(now)) return(TRUE)
+  if (abs(started - now) < 2) return(TRUE)
+  # A clock correction moves the boot and start times together. A reused
+  # PID has a different start offset, even if the wall clock moved.
+  boot <- bapp_boot_time()
+  is.numeric(owner$boot) && is.finite(owner$boot) && is.finite(boot) &&
+    abs((started - owner$boot) - (now - boot)) < 0.01
 }
 
 #' Remove the folders of runs that are gone

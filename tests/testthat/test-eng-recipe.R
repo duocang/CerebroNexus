@@ -493,7 +493,10 @@ test_that("the spatial keys are the ones spec 6.5.1 names, and no others", {
   )
   expect_identical(
     names(d$spatial_image$properties),
-    c("section", "label", "file", "range", "align", "region")
+    c(
+      "section", "label", "file", "range", "align", "region",
+      "url", "link", "channels", "registration"
+    )
   )
   expect_identical(
     names(d$image_align$properties),
@@ -755,4 +758,18 @@ test_that("the numeric examples of spec 4.8.2 follow from its formula", {
   # a positive rotation turns the right edge of the picture up on the screen
   # (smaller y), a positive `dy` moves the picture up, a positive `dx` right
   expect_equal(px(400, 100), c(510, -205))
+})
+
+test_that("a picture placement edit addresses one existing image by zero-based index", {
+  r <- eng_recipe_canon(recipe_full())
+  path <- c("datasets", r$datasets[[1]]$id, "spatial", "images", "0", "align")
+  next_r <- eng_recipe_edit(r, path, list(dx = 17))
+  expect_identical(next_r$datasets[[1]]$spatial$images[[1]]$align, list(dx = 17))
+  expect_identical(next_r$datasets[[1]]$spatial$images[-1], r$datasets[[1]]$spatial$images[-1])
+  reset <- eng_recipe_edit(next_r, path, NULL)
+  expect_false("align" %in% names(reset$datasets[[1]]$spatial$images[[1]]))
+  for (bad in c("-1", "3", "0.5", "00", "x")) {
+    path[[5]] <- bad
+    expect_error(eng_recipe_edit(r, path, list(dx = 2)), class = "eng_bad_edit")
+  }
 })

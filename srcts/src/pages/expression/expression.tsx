@@ -7,15 +7,16 @@ import { browserPickWorker, createPicker } from "@cnx/interact";
 import type { Picker } from "@cnx/interact";
 import { createRenderer, RAMPS } from "@cnx/render";
 import type { Renderer } from "@cnx/render";
-import { Box, PageHeader, PaneBar, readTokens, SelectionStatus, SettingsButton, ShareButton, ShareDialog, THEME_EVENT } from "@cnx/ui";
+import { ColourBar, PaneHead, Switch, PageHeader, PaneBar, readTokens, SelectionStatus, SettingsButton, ShareButton, ShareDialog, THEME_EVENT } from "@cnx/ui";
 import type { PaneTool } from "@cnx/ui";
 import { CellCardView } from "../projection/cardview";
 import type { Tool } from "../projection/session";
-import { TableView } from "../projection/tableview";
+import { SelectedCellsTable } from "../projection/selectedcells";
+import { offerAllPanels } from "../shell/panelpref";
 import type { PageProps } from "../shell/shell";
 import { ExpressionToolbar } from "./controls";
 import { downloadExpressionPng } from "./exportpng";
-import { DETAILS_TITLE, DetailsInfo, PAGE_SUBTITLE, PAGE_TITLE, PageInfo } from "./info";
+import { DETAILS_TITLE, PAGE_SUBTITLE, PAGE_TITLE, PageInfo } from "./info";
 import { ExpressionSettings } from "./settings";
 import { ExpressionSession, RAMP } from "./session";
 import { SummaryView } from "./summaryview";
@@ -32,8 +33,6 @@ interface Drag {
 
 const TOOL_LABEL: Record<Tool, string> = { lasso: "Lasso select", box: "Box select", pan: "Pan · or shift-drag", rotate: "Rotate · 3-D embedding" };
 
-const gradient = `linear-gradient(to right, ${RAMPS[RAMP].join(", ")})`;
-const shown = (v: number): string => String(Number(v.toPrecision(4)));
 
 export function ExpressionPage({ shell, dataset, bridge, report }: PageProps): VNode {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -98,6 +97,14 @@ export function ExpressionPage({ shell, dataset, bridge, report }: PageProps): V
   useEffect(() => session?.usePalette(chosen), [session, chosen]);
 
   // the Preferences switch "Highest expression on top" sets the page's own switch while the page is open
+  const every = shell.prefs.showAllPanels.value;
+  const software = offerAllPanels(shell);
+  useEffect(() => {
+    if (!session || (session.every === every && session.software === software)) return;
+    session.every = every;
+    session.software = software;
+    if (session.splitBy.value) void session.render();
+  }, [session, every, software]);
   const topPref = shell.prefs.highestOnTop.value;
   useEffect(() => {
     if (session !== null && session.topFirst.value !== topPref) void session.setTopFirst(topPref);
@@ -107,6 +114,8 @@ export function ExpressionPage({ shell, dataset, bridge, report }: PageProps): V
   const names = s?.names.value ?? null;
   const threeD = s?.threeD ?? false;
   const drawn = s?.drawn.value ?? [];
+  const multiple = s?.displayMode.value === "separate" && drawn.length > 1 && drawn[0]?.genes.length === 1;
+  const distinct = multiple && s?.scale.value === "own";
 
   const selection = s?.state.value.selection ?? null;
   // tell the statistics pages what is selected (spec 9.1); the bridge waits and sends the newest
@@ -225,6 +234,15 @@ export function ExpressionPage({ shell, dataset, bridge, report }: PageProps): V
           </div>
         </>
       )}
+      {software && s?.splitBy.value && <Switch label="Show all panels" checked={every} onChange={(on) => (shell.prefs.showAllPanels.value = on)} />}
+      {s && !s.rgbOn.value && !distinct && drawn[0] && drawn[0].genes.length > 0 && <ColourBar shared={multiple} label={multiple ? "Shared expression range" : (drawn[0].genes.length === 1 ? drawn[0].genes[0] : drawn[0].label) + " (log-normalised)"} min={0} max={drawn[0].range[1]} ramp={RAMPS[RAMP]} digits="significant" />}
+      {s?.rgbOn.value && <div class="cnx-cbar">Each channel is scaled independently to its gene’s expression range.</div>}
+      {s && s.legendGroups.value.length > 0 && (
+        <div class="cnx-legend-groups" aria-label={s.splitBy.value + " groups"}>
+          <h4>{s.splitBy.value}:</h4>
+          {s.legendGroups.value.map(({ label, color }) => <span key={label} class="cnx-legend-group"><span class="cnx-dot" style={{ background: color }} aria-hidden="true" />{label}</span>)}
+        </div>
+      )}
       <div class="cnx-canvas-frame" ref={frame}>
         <canvas ref={canvas} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => s?.card.leave()} />
         <svg class="cnx-overlay" aria-hidden="true">
@@ -233,14 +251,7 @@ export function ExpressionPage({ shell, dataset, bridge, report }: PageProps): V
         </svg>
         {drawn.map((p) => (
           <div key={p.label + p.rect.x + p.rect.y} class="cnx-panel-label" style={{ left: `${p.rect.x}px`, top: `${p.rect.y}px` }}>
-            {p.label === "" ? "No gene chosen" : p.label}
-            {p.genes.length > 0 && p.range[1] > 0 && (
-              <span class="cnx-colorbar" aria-label={`Colour scale ${shown(p.range[0])} to ${shown(p.range[1])}`}>
-                <span>{shown(p.range[0])}</span>
-                <span class="cnx-ramp" style={{ background: s?.rgbOn.value ? "none" : gradient }} />
-                <span>{shown(p.range[1])}</span>
-              </span>
-            )}
+            <PaneHead title={p.label || "No gene chosen"} {...(distinct ? { ramp: RAMPS[RAMP], extra: <span>0–{Number(p.range[1].toPrecision(4))}</span> } : {})} />
           </div>
         ))}
         {s !== null && <PaneBar tools={paneTools} />}
@@ -253,9 +264,7 @@ export function ExpressionPage({ shell, dataset, bridge, report }: PageProps): V
         )}
       </div>
       {s !== null && s.table.open.value && selection !== null && (
-        <Box title={DETAILS_TITLE} info={<DetailsInfo />}>
-          <TableView session={s} bridge={bridge} />
-        </Box>
+        <SelectedCellsTable title={DETAILS_TITLE} session={s} bridge={bridge} />
       )}
       {s !== null && <SummaryView summary={s.summary} />}
     </section>

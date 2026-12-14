@@ -149,7 +149,7 @@ export async function rig(opts: RigOptions): Promise<Rig> {
   const session = new SpatialSession(ds, manifest, port, picker);
   session.resize(opts.size ?? { width: 600, height: 400 });
   await session.open();
-  const xy = (await ds.array((manifest.spatial.sections[0] as { xy: never }).xy)) as Float32Array;
+  const xy = (await ds.array(manifest.spatial.sections[0]!.xy)) as Float32Array;
   if (opts.hold !== true && opts.pictures.length > 0) await until(() => made.urls.length > 0);
   await settle();
   return { ds, session, panels, spaces, tiles, made, manifest, xy };

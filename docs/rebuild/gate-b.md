@@ -317,3 +317,28 @@
    - **做了什么（第 5 条）**：`parseDataset` 里 `values` 改成必须有（`need(...)`），缺了抛 `BridgeError`（`bld_state.datasets[i].values is missing or of the wrong kind`），代码注释写明原因（R 对每个数据集、每个状态都带 `values`，缺只可能是别的版本或 bug，不兜底）；`BuilderModel.fault`（最后一条协议错误）显示在页面上：状态还没到时在"Waiting for R"下面，有状态时在状态条里，都是 `.bld-error` 的 `<p role="alert" data-field="fault">`，没有新颜色；测试：`builder-bridge.test.ts`（缺 `values` 报错、作为 fault 送出、不当状态）、`builder.test.tsx`（错误显示在界面上的三种情形），`helpers/builder-port.ts` 的 `statePayload` 给每个数据集行补默认 `values: "ready"`。规格 6.12.1、`contracts.md` BC-19。
 4. **会话空闲保留默认 10 秒，选项 `cerebro.session_grace` 保持可配置。** 已在规格 6.9.2 与 `cerebro.workers`、`cerebro.memory_budget` 并列写明（这个包没有单独的面向用户的选项说明页）；测试 `tests/testthat/test-eng-jobs-session.R` 新增两个：默认 10、设选项后生效；按选项值判断扫描时结束与否（用假会话记录，不起进程，不靠时机）。整个文件在 Windows R 里通过。提交 `966cac60b`。
 6. **取消竞态的确定性测试。** 原来的 `test-bapp-build.R` 里"a build that is cancelled"允许构建太快没取消到，不算覆盖。新增 `tests/testthat/test-bapp-build-look.R`：手工造队列（上游 `expression` 已取消，下游 `assemble` 随后 failed），断言 `bapp_build_look()` 报"the build was cancelled"；另有无取消时报原失败、只有取消、仍在进行三个对照。撤掉 `R/bapp_build.R` 里先看取消的那段后，第一个测试失败（实际 "assemble failed: a step it needs did not finish"），恢复后 6 条断言全部通过。提交 `361facffa`。
+
+## GB-06 补记（2026-12-14，WSL）
+
+在合入 B-13f 后的集成快照（R 代码至 3868b40ae）运行新代码测试，R 4.6.1，TESTTHAT_CPUS=6，OPENBLAS_NUM_THREADS=1，OMP_NUM_THREADS=1。未读取旧测试。命令如下。
+
+~~~r
+testthat::test_local(
+  filter = "^(bapp-|cnx-|eng-|img-|vapp-|v2-|content-data$|convert-(h5ad|others)$|export-(sce|seurat)$)",
+  reporter = "summary"
+)
+~~~
+
+128 个文件全部返回结果。首跑 7 个文件共 8 条失败或错误，另有 7 项跳过。下表为分项复测，未在最后一次合并后再跑整套。日志在 Projects/catch/rebuild/resume1214，首跑为 rfull.log。
+
+| 文件 | 首跑和处理 | 复测日志 |
+| --- | --- | --- |
+| bapp-project | 只读标志 FALSE、提示 NULL。不同 R 会话对同一进程和系统启动时刻的估计同时偏移。e332cf496 增加相对时间核对，真实进程占用、进程退出接管、模拟时钟偏差通过 | gbclock、gbowner |
+| bapp-add | 180 秒内两项仍为 configurable。e332cf496 将四源测试等待上限放到 600 秒，保留四项 ready 和并发上限 2 的断言，42 条通过 | gbadd2 |
+| cnx-io | 额外内存 356.7 MiB 超过 267.0。e332cf496 周期回收已写切片，单测通过，复测 201.3 MiB，输出 200000000 字节 | gbcnx2、gbfinal |
+| cnx-tiny | Windows 生成的参考 JSON 以 CRLF 结尾。e332cf496 固定 UTF-8 和 LF，保留 MD5 逐字节断言 | gbcnx2 |
+| eng-examples | 测试把 full 传给 left_out，生产调用已按名字传 validation。e332cf496 修正测试调用，61 条通过 | gbowner |
+| eng-issues | 千列检查 71.1 ms 超过 50 ms，原门槛单跑 23.0 ms。满载仍有超时风险 | gbfinal |
+| v2-module-stat-pages | 应有 2 个 HTML 输出，实际 3 个。4f96283f9 改为静态排序控件，原断言通过，含免疫页共 144 条，浏览器 9/9 | immr、ime |
+
+跳过项为 Xenium Prime 5K 形态图 1 项、tcell 免疫数据 5 项和显式启用的多客户端瓦片延时 1 项。未据此推断真 GPU 性能。

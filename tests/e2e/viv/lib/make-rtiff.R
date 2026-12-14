@@ -24,7 +24,9 @@ w$dataset("rtiff")
 w$add_section(
   "s",
   rows = seq_len(20L),
-  xy = cbind(seq_len(20L), seq_len(20L)),
+  xy = if ("spatial" %in% args) {
+    cbind(seq(0, size[[1]], length.out = 20), seq(0, size[[2]], length.out = 20))
+  } else cbind(seq_len(20L), seq_len(20L)),
   images = list(list(file = tif, label = "rtiff"))
 )
 w$finalize()

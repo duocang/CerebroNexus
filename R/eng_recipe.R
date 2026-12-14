@@ -114,12 +114,70 @@ eng_recipe_check <- function(recipe) {
       )
     )
   }
+  out <- c(out, eng_recipe_spatial_problems(recipe[["datasets"]], recipe$output$remote_image_hosts))
   output <- recipe[["output"]]
   if (isTRUE(output[["login"]]) && identical(output[["kind"]], "datasets")) {
     out <- c(
       out,
       "output.login: a login needs an app; data sets alone have none"
     )
+  }
+  out
+}
+
+# What a schema cannot say about the spatial choices, and the recipe alone
+# decides (`BI-P14`, `BI-P15`): a section named twice in `spatial.sections`, and
+# a picture the source has (no `file`) that is given a `range` or a `region`:
+# only its alignment can be changed. What needs the data (a section that is not
+# in the file, a column that is not there) is `eng_issues()`.
+eng_recipe_spatial_problems <- function(datasets, hosts = NULL) {
+  out <- character()
+  for (d in datasets) {
+    sp <- d[["spatial"]]
+    sections <- unlist(sp[["sections"]])
+    if (anyDuplicated(sections)) {
+      out <- c(
+        out,
+        sprintf(
+          "datasets.%s.spatial.sections: the section '%s' is named twice",
+          d[["id"]],
+          sections[duplicated(sections)][[1L]]
+        )
+      )
+    }
+    for (img in sp[["images"]]) {
+      if (!is.null(img$url)) {
+        if (!is.null(img$file) || isTRUE(img$link)) {
+          out <- c(out, "spatial.images: url cannot be combined with file or link")
+        }
+        if (grepl("^https?://[^/]*@", img$url, ignore.case = TRUE)) {
+          out <- c(out, "spatial.images [image_url]: credentials in an image URL are not allowed")
+        } else if (!img_host_allowed(img$url, unlist(hosts))) {
+          out <- c(out, "spatial.images [image_host]: invalid URL or host outside remote_image_hosts")
+        }
+      }
+      if (!is.null(img$registration) && !is.null(img$range)) {
+        out <- c(out, "spatial.images: choose either registration or range")
+      }
+      if (is.null(img$file) && is.null(img$url) &&
+          any(c("registration", "channels", "link") %in% names(img))) {
+        out <- c(out, "spatial.images: source pictures take only alignment")
+      }
+      if (
+        is.null(img[["file"]]) && is.null(img$url) &&
+          (!is.null(img[["range"]]) || !is.null(img[["region"]]))
+      ) {
+        out <- c(
+          out,
+          sprintf(
+            "datasets.%s.spatial.images: the picture '%s' of section '%s' is one the source has; only its alignment can be changed, not its range or region",
+            d[["id"]],
+            img[["label"]],
+            img[["section"]]
+          )
+        )
+      }
+    }
   }
   out
 }
@@ -381,7 +439,20 @@ eng_edit_datasets <- function(recipe, path, value) {
         class = "eng_bad_edit"
       )
     }
-    sets[[at]] <- eng_edit_in(sets[[at]], path[-(1:2)], value)
+    # Builder addresses an existing picture by its zero-based array index.
+    if (length(path) == 6L && identical(path[3:4], c("spatial", "images")) &&
+        path[[6L]] == "align") {
+      images <- sets[[at]]$spatial$images
+      index <- suppressWarnings(as.numeric(path[[5L]]))
+      if (!grepl("^(0|[1-9][0-9]*)$", path[[5L]]) || !is.finite(index) ||
+          index >= length(images)) {
+        eng_abort("no such section picture", class = "eng_bad_edit")
+      }
+      images[[index + 1L]]$align <- value
+      sets[[at]]$spatial$images <- images
+    } else {
+      sets[[at]] <- eng_edit_in(sets[[at]], path[-(1:2)], value)
+    }
   }
   recipe[["datasets"]] <- sets
   recipe

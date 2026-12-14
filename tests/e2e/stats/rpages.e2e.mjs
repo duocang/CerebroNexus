@@ -88,6 +88,17 @@ describe("the committed sample", () => {
     const page = await openStats(browser, app, "marker_genes");
     await ready(page, (x) => x.table !== null);
     const colored = await page.locator(".dataTables_scrollBody table.dataTable tbody tr").first().locator("td").nth(2).evaluate((e) => getComputedStyle(e).backgroundColor);
+    const numeric = page.locator(".dataTables_scrollBody tbody tr td:nth-child(3)").first();
+    const background = () => numeric.evaluate((e) => getComputedStyle(e).backgroundColor);
+    assert.notEqual(colored, "rgba(0, 0, 0, 0)");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.waitForFunction(() => document.documentElement.dataset.theme === "dark", null, { timeout: 5000 });
+    const dark = await background();
+    assert.notEqual(dark, colored);
+    assert.notEqual(dark, "rgba(0, 0, 0, 0)");
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.waitForFunction(() => document.documentElement.dataset.theme !== "dark", null, { timeout: 5000 });
+    assert.equal(await background(), colored);
     await check(page, "marker_genes-format", false);
     const s = await ready(page, (x) => x.format === false && x.table?.rows[0]?.[2] === "2");
     assert.equal(s.table.rows[0][2], "2");
@@ -206,7 +217,19 @@ for (const name of names) {
       const app = await startAppOn(path.join(folder, `${name}.cnx`));
       try {
         const page = await openStats(browser, app, "marker_genes");
-        let s = await ready(page, (x) => x.table !== null);
+        // An empty reference means the page is absent (SHL-206). The
+        // fallback probe has no table property at all.
+        if (Object.keys(ref).length === 0) {
+          const manifest = JSON.parse(readFileSync(path.join(folder, name + ".cnx", "manifest.json"), "utf8"));
+          assert.equal(manifest.tables.some((t) => t.kind === "marker_genes"), false);
+          assert.equal(manifest.pages.includes("markers"), false);
+          assert.equal(await page.evaluate(() => window.__cnxProbe.page()), "data_info");
+          assert.equal(await page.locator('[data-page="marker_genes"], [data-page-link="marker_genes"]').count(), 0);
+          assert.deepEqual(page.problems, []);
+          await page.close();
+          return;
+        }
+        let s = await ready(page, (x) => x.kind === "marker_genes" && x.table != null);
         const methods = s.first.choices.map((c) => c.value);
         let compared = 0;
         await check(page, "marker_genes-show_all", true);

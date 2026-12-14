@@ -67,6 +67,8 @@ upload_ui?: boolean
 max_upload_mb?: number
 login?: boolean
 login_timeout_minutes?: number
+remote_image_hosts?: string[]
+linked_image_dirs?: string[]
 }
 }
 export interface Dataset {
@@ -258,6 +260,22 @@ file?: (null | File)
 range?: ImageRange
 align?: ImageAlign
 region?: string
+url?: string
+link?: boolean
+channels?: {
+[k: string]: {
+color?: string
+label?: string
+visible?: boolean
+min?: number
+max?: number
+colormap?: string
+}
+}
+registration?: ([number, number, number, number, number, number] | {
+format: ("xenium" | "merscope")
+file: File
+})
 }
 export interface File {
 path: string

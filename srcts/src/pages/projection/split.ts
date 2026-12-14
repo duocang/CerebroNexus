@@ -2,6 +2,7 @@
 // column, side by side, coloured by the colour column. Every panel holds all the cells of the projection and
 // skips those of the other levels, so the selection, the filters, the hidden levels and the picker are the
 // ones of the page's common machinery (`ScatterSession`). One panel for the first hundred levels at most.
+import type { LegendGroups } from "@cnx/ui";
 import { signal } from "@preact/signals";
 import type { Dataset } from "@cnx/dataset";
 import { capPanels } from "@cnx/layout";
@@ -144,6 +145,12 @@ export class ProjectionSplit extends ScatterSession {
     }
   }
 
+  private readonly splitGroups = signal<LegendGroups | undefined>(undefined);
+
+  legendGroups(): LegendGroups | undefined {
+    return this.by.value === this.column.value ? undefined : this.splitGroups.value;
+  }
+
   private build(projection: string, data: SpaceData): void {
     const by = this.by.value as string;
     const split = this.groupData.get(by);
@@ -151,12 +158,11 @@ export class ProjectionSplit extends ScatterSession {
     const group = colour === null ? undefined : this.groupData.get(colour);
     if (split === undefined) return;
     const codes = split.column.codes as Uint8Array | Uint16Array;
-    const per = new Uint32Array(split.levels.length);
-    for (let i = 0; i < this.n; i++) {
-      const c = codes[i] as number;
-      if (c < per.length) per[c] = (per[c] as number) + 1;
-    }
-    const used = split.levels.map((_, k) => k).filter((k) => (per[k] as number) > 0);
+    const used = usedLevels(codes, split.levels.length);
+    this.splitGroups.value = {
+      title: by,
+      items: used.map((k) => ({ label: split.levels[k] as string, color: split.colors[k] as string })),
+    };
     const panels: Panel[] = [];
     this.paints.clear();
     for (const k of used) {
@@ -165,7 +171,13 @@ export class ProjectionSplit extends ScatterSession {
       const skip = new Uint8Array(this.n);
       for (let i = 0; i < this.n; i++) if (codes[i] !== k) skip[i] = 1;
       panels.push({ id, set, label: split.levels[k] as string });
-      this.paints.set(id, { cat: group === undefined || colour === null ? null : { key: colour, title: colour, codes: group.column.codes as Uint8Array | Uint16Array, levels: group.levels, colors: group.colors }, skip });
+      this.paints.set(id, {
+        cat:
+          group === undefined || colour === null
+            ? null
+            : { key: colour, title: colour, codes: group.column.codes as Uint8Array | Uint16Array, levels: group.levels, colors: group.colors },
+        skip,
+      });
     }
     const cap = capPanels(panels.length, this.hasGpu(), this.everyPanel.value);
     const shown = panels.slice(0, cap.shown);
@@ -178,7 +190,14 @@ export class ProjectionSplit extends ScatterSession {
   protected override readonly pooledCounts = true;
 
   protected override layoutSpec(count: number): LayoutSpec {
-    return { mode: count <= 1 ? "single" : "grid", count, columns: this.columns.value, aspect: 1, fit: count <= 1 || !this.square.value ? "container" : "aspect", minWidth: 200 };
+    return {
+      mode: count <= 1 ? "single" : "grid",
+      count,
+      columns: this.columns.value,
+      aspect: 1,
+      fit: count <= 1 || !this.square.value ? "container" : "aspect",
+      minWidth: 200,
+    };
   }
 
   /** Zooming or moving one panel does the same to all of them while Sync zoom is on. */
@@ -211,4 +230,14 @@ export class ProjectionSplit extends ScatterSession {
       notice: this.notice.value,
     };
   }
+}
+
+/** Levels present in this point set, in the order of the source column. */
+export function usedLevels(codes: ArrayLike<number>, levels: number): number[] {
+  const present = new Uint8Array(levels);
+  for (let i = 0; i < codes.length; i++) {
+    const code = codes[i] as number;
+    if (code < levels) present[code] = 1;
+  }
+  return Array.from(present.keys()).filter((i) => present[i] === 1);
 }

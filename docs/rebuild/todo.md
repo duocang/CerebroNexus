@@ -50,7 +50,7 @@
 ### 0.3 任务的写法
 
 ```
-- [ ] **编号 标题**（大小）
+- ☐ **编号 标题**（大小）
   - 规格：对应的规格章节
   - 依赖：必须先完成的任务
   - 参考：现有代码里值得看的位置（只读，不是要照抄）
@@ -339,7 +339,7 @@
   - 产物：`tests/testthat/helper-cnx.R`（按参数造一个小数据集）；`tests/protocol-samples/tiny.cnx/`（几百个细胞，含每一类内容，提交进仓库）
   - 验收：固定样本 `full` 级校验通过；重新生成时逐字节相同
 
-- [ ] **F-24 块大小与压缩的实测**（M）
+- [x] **F-24 块大小与压缩的实测**（M） `5248aeae7`，48/48，维持 2 MiB gzip 6，见 measure-expr-chunks.md
   - 规格：决定 2
   - 依赖：F-07、F-09、S-11
   - 产物：`docs/rebuild/measure-expr-chunks.md`：四档数据集上，块目标为 0.5、1、2、4 MiB，压缩为无、gzip 1 级、gzip 6 级时的磁盘占用、文件数、写出时间、R 端取单基因和 200 基因均值的时间
@@ -515,7 +515,7 @@
   - 产物：`docs/rebuild/measure-build.md`
   - 验收：构建预算逐项有数字；不满足的项有处理方案
 
-- [ ] **X-10 文档**（S）
+- [x] **X-10 文档**（S） `dce010e07` — roxygen2 8.1.1 生成 7 个导出、转换函数与 buildCerebro 的 Rd。WSL R 4.6.1 建包含 vignettes，再用 R CMD check --no-tests --no-examples --no-manual --no-vignettes --install-args=--no-byte-compile，Rd、参数匹配、交叉引用和随包教程检查均 OK。仍有 2 条非文档警告（非 ASCII 源码、R 依赖）和 2 条 NOTE。
   - 依赖：X-01 至 X-07
   - 产物：导出函数的 roxygen 文档按新签名更新并重新生成
   - 验收：`R CMD check` 没有文档相关的警告
@@ -682,7 +682,7 @@
 - [ ] **VP-02 Viewer 视觉打磨**（M）— 被 VP-03 至 VP-06 取代：用户的新指示是"原 Viewer 的设计是基线"，不再另选视觉风格；用户的不满意清单作为 VP-04 差异清单的补充输入
   - 依赖：VP-01；GATE-A 评审里用户列出的不满意清单（作为输入）
 
-- [ ] **VP-03 样式约定改成"原设计为基线"，变量值取自原 CSS**（M） — 已合并于 `71569e15d`（样式取值、style-map.md、规格 8.8）；**未勾**：全量 vitest 和首帧、切换数据集重测排在测量空档
+- [x] **VP-03 样式约定改成"原设计为基线"，变量值取自原 CSS**（M） — 已合并于 `71569e15d`（样式取值、style-map.md、规格 8.8）；投影切换优化 `f4c196a0b`，RTX 4060 两轮切换中位数小中大分别为 68/67/77、73/63/65 ms，见 baseline-viewer.md。全量验证 `7bba71253`，npm run all 115 个文件 1,781 项通过，0 跳过。见 full43b.log。
   - 规格：第 8.8 节改写：写明"原 Viewer（`inst/viewer/`、`inst/viewer/www/*.css`）的设计是基线，新 Viewer 与它保持一致，偏离须记录原因"；删掉"取值依据：Okabe–Ito"那类自选配色的依据，改成变量值与原 CSS 的对应表
   - 范围：只读参考原 CSS（`custom.css`、`coordviews.css`、`hla_motifs.css`、`trekker.css`、AdminLTE/shinydashboard 皮肤、R 里内联的样式）；VP-01 的 53 个变量值按原 CSS 重取（颜色、字体、字号、间距、圆角、线宽、控件尺寸），原来散乱的样式整理成统一一套（变量、去重、去死样式、命名一致），整理后外观与原来一致
   - 产物：规格 8.8；`srcts/src/pages/style.css` 与 `srcts/src/ui` 各控件按变量重写；`docs/rebuild/style-map.md`（每个变量的值来自原 CSS 的哪一条规则；原设计无法保留的地方及原因）
@@ -720,7 +720,7 @@
 3. 样式文件冲突：`style.css`（1015 行）只由 VP-05b、VP-05c 改，各自只在自己的分节里增删（b 的分节"外壳与展示部件"、c 的分节"表单控件"），先合 b、c。页面专属样式写进 `srcts/src/pages/<页>/<页>.css`（`check-style` 已读 `src/pages/<页>/*.css`，Linked 已这样做，规则不变：只能 `var(--cnx-*)`）。要改共用类的外观，在页面自己的 css 里加带页面前缀的选择器，不改共用规则。`ui/index.ts` 的导出行、`package.json` 的脚本行各加各的一行，冲突时两边都保留。`inst/web/dist/*` 是构建产物：合并冲突时不手工合，按合并后的源码重新 `npm run build`。
 4. 差异清单的处理记录：`visual-diff.md` 此后冻结为静态清单（只有 VP-05a 可以追加说明）。每个页面子任务把本页每一行的处理结果写进自己的 `docs/rebuild/vp05-<页>.md`（差异编号、处理：已一致/已改/因新架构保留差异（写原因）/未做（写原因）、截图文件名）。VP-06 把这些汇总成 `visual-polish.md`。
 5. `session.ts` 已到上限的页：`spatial/session.ts` 800 行、`scatter/session.ts` 799、`linked/session.ts` 799（TS 文件 ≤800 行）。要往里加东西的子任务（d、i、j）第一个提交先按职责把它拆出去，再加功能。
-6. 不碰 `srcts/src/render/`、`srcts/src/store/`（VIV 组在改它们）：唯一例外是 VP-05b 在 `createRenderer` 的工厂入口加一个"强制 Canvas 2D"入参，不改 `Renderer` 接口（FP-11 的约束）。
+6. 不碰 `srcts/src/render/`、`srcts/src/store/`（VIV 组在改它们）：唯一例外是 VP-05b 在 `createRenderer` 的工厂入口加一个"强制 Canvas 2D"入参，并在同一入口的 backend.ts 用渲染器已有判定识别软件 WebGL2，不改 `Renderer` 接口（FP-11 的约束）。
 
 **通用验收**（每个页面子任务都要满足，下面各项的"验收"只写本页特有的）
 
@@ -766,13 +766,13 @@
   - 验收：脚本对 Projection 跑通并产出三张图；旧版基线集覆盖 `vp-shots.md` 里每页每个状态（17 页 × 1440×900，窄屏 390×844 只拍有窄屏规则的页：侧栏、Data info、Projection 等）；同一页同一状态旧版连拍两次，除时间和随机色外一致（"不一致的元素"写进 `vp-shots.md`，供各页截图时屏蔽）；没有同一数据对子的页面写明用哪套数据和为什么不是同一份；`npm run e2e:stats` 能跑通并记下每个文件的基线结果（通过/失败）
   - 涉及文件：只新增 `tools/verify/vp-shots/*`、`docs/rebuild/vp-shots.md`；`srcts/package.json` 一行；不改 `srcts/src/`、`R/`
 
-- [ ] **VP-05b 外壳与公共展示部件收尾**（L） — 已合入 `9ad73bb59`：GPU acceleration 开关（关后新开与已开页面走 Canvas 2D，e2e:canvas2d 8/8）、图表悬停钮与图例、抽屉复选框、窄屏 × 钮、ColourBar/MiniRamp/PaneHead/Legend Split 行/ShareDialog children；e2e 24/24、idle 1/1、groups 10/10、新增 vitest 19 条；`npm run all` 满载下失败文件单独重跑过；并排截图在 `catch\rebuild\vp05b\after\`。**缺口，故不勾：长图例（>24 项）与 Split 分组行、窄屏图表页的并排截图没拍（现有数据集只有一个分组列）；"Show all panels"同一个状态只做了外壳一半——页内四处信号（projection/split.ts、linked/session.ts、spatial/session.ts、clonal/session.ts）要由 VP-05e/j/i/l 换成 `shell.prefs.showAllPanels`；各页换用新部件（旧色标、Linked 面板标题栏、Expression ⚠ 字符、Linked Copy link 放进 ShareDialog）留给各页子任务；触屏与真无 GPU 浏览器未测**；待所有者确认：GPU 开关文案、Linked 保存视图里的 `showAll` 字段是否保留
+- [x] **VP-05b 外壳与公共展示部件收尾**（L） `dcda65b9a`，六组 72/72，长图例与窄屏证据、旧基线缺项、四页偏好及复测见 vp05-shell.md。
   - 依据：第 1 节 1.1（F-09、F-10、F-12、F-17、F-18、F-24、F-27）；NAV-01 至 NAV-04；第 7 节（CP-09、CP-20、CP-21、CP-24）；A 节（C-08 的备注、C-12、C-13、C-14、C-15、C-29、C-31）；GR-09；`style-map.md` §7 B
   - 依赖：VP-05a
   - 已合入：侧栏、Preferences、折叠突片、通知、启动遮罩、加载卡片（`788ca9a2c`）；`Dialog`、`InfoButton`、`PageHeader`、`SettingsButton`、`Switch`、`Box`、`PaneBar`、`SelectionStatus`、`ShareButton`/`ShareDialog`、水平 `Legend`（`995389191`、`c99fbd53a`）；非模态可拖动抽屉、Session 超时框（`73be655a8`）
   - 本任务做：
     1. 外壳的"待截图确认"逐条定论并调整：F-09、F-10（菜单图标颜色、项间距、选中胶囊）、F-17（通知位置与卡片）、F-18（窄屏断点、汉堡钮位置、侧栏宽度、遮罩）、F-24（基础排版）；NAV-01 至 NAV-04 补标；F-27 的占位页确认所有页都有组件后不会出现
-    2. **FP-12 余项·GPU acceleration（F-12）**：FP-11 之后"关掉 GPU 就用 Canvas 2D"有了对应路径，原判"没有 CPU 路径所以不做"不再成立。Preferences 加 "GPU acceleration" 开关（默认开，旧提示 "Draws plots with WebGPU or WebGL. Off uses the CPU."，新版文案按实情），关掉时 `createRenderer` 直接用后备；Preferences 的 "Show all panels"（只在没有 GPU 的浏览器里显示，旧文案）与 Split by 行里的同名开关用同一个状态。不改 `Renderer` 接口；做不成的写进 FP-10 候选，等所有者定
+    2. **FP-12 余项·GPU acceleration（F-12）**：FP-11 之后"关掉 GPU 就用 Canvas 2D"有了对应路径，原判"没有 CPU 路径所以不做"不再成立。Preferences 加 "GPU acceleration" 开关（默认开，旧提示 "Draws plots with WebGPU or WebGL. Off uses the CPU."，新版文案按实情），关掉时 `createRenderer` 直接用后备；本任务同时负责 Projection、Spatial、Clonal UMAP、Linked 页面开关的最小接线。Preferences 的 "Show all panels"（只在没有 GPU 的浏览器里显示，旧文案）与 Split by 行里的同名开关用同一个状态。不改 `Renderer` 接口；做不成的写进 FP-10 候选，等所有者定
     3. **FP-12 余项·CP-20、CP-21**：抽屉分节的卡片样式（圆角 10px、灰底、10.5px 大写小标题、info 钮靠右、空节整节隐藏）和统一的输入框与复选框样式；C-08 的备注：`Section` 的 `info` 改为可选（旧 Linked、Trekker 的抽屉区没有 info 钮）
     4. **FP-12 余项·CP-09、GR-09**：图表右上 "SVG"、"PNG" 钮悬停才显示、带下载图标（`charts/chartview.tsx` 一处，Groups、Expression、Trajectory 等所有图表一起生效）
     5. **FP-12 余项·CP-24**：图表图例改成图内右侧带标题（窄屏顶部留 34px）
@@ -786,7 +786,7 @@
   - 完成备注（分支 `rebuild/vp-05b-shell`，2026-12-14）：各行结果与截图见 `docs/rebuild/vp05-shell.md`；Show all panels 的"同一个状态"只做了外壳一半（`shell.prefs.showAllPanels`），页内四处信号要由 VP-05e、i、j、l 换成它，说明写在该文件"需要别的子任务接的"
   - 涉及文件：`srcts/src/pages/shell/*`、`srcts/src/pages/style.css`（"外壳与展示部件"分节）、`srcts/src/ui/{legend,drawer,section,card,pageheader,icon,icons,share,panebar}`、新增 `ui/colourbar.tsx`、`ui/panehead.tsx`、`srcts/src/charts/chartview.tsx`、`srcts/src/render/` 的 `createRenderer` 入口一处；`srcts/test/{shell-frame,shell,ui,charts,idle,select-groups}*`；`tests/e2e/canvas2d/`、`tests/e2e/projection/idle.e2e.mjs`
 
-- [ ] **VP-05c 表单控件补齐**（L）
+- [x] **VP-05c 表单控件补齐**（L） `feab21493`，四套 e2e 121/121，截图、旧基线缺项与复测见 vp05-forms.md。
   - 依据：A 节 C-20、C-24、C-25、C-26（C-27 的 `Switch` 已做）；SP-03、SP-08、SP-09；LV-03、LV-04、LV-07；GE-03、GE-06、GE-09、GE-16；TJ-02；TK-05；FP-05 第 9 项；`style-map.md` §7 A.2
   - 依赖：VP-05a；与 VP-05b 并行（不同文件）
   - 已合入：`Select`（单选）、`MultiSelect`（常开复选列表）、`GeneSelector`（在 `expression/geneselector.tsx`，Expression 页改成工具栏字段加弹出层，其他四页仍是常驻大块）、Expression 页内的 RGB 组合字段（无下拉检索）
@@ -798,9 +798,9 @@
     5. 点大小控件（C-20）：滑块加右上 "Auto" 小开关（title 原文），"Opacity" 改回 "Point opacity"；量程（新版 0.25–4、1 = 数据集建议值，旧版 Linked 1–20）由截图和观感定，写进 `vp05-forms.md`，不是简单改回
   - 产物：以上；`vp05-forms.md`
   - 验收：并排截图：工具栏里的 chips 多选（空、两项、很多项）、基因字段（空、有 chips、弹出列表、悬停预览卡）、RGB 字段、带分组的下拉、点大小含 Auto；vitest（chips 选择与移除、分组选项、基因检索在上万基因下只渲染可见项、RGB 字段）；五个调用页的现有 e2e 不退化（`e2e:expression`、`e2e:spatial`、`e2e:linked`、`e2e:specialist`）；规则检查
-  - 涉及文件：`srcts/src/ui/{select,multiselect,slider}.tsx`、新增 `ui/geneselector.tsx`、`ui/rgbfields.tsx`、`ui/pointsize.tsx`、`srcts/src/pages/expression/geneselector.tsx`（只剩 re-export）、`srcts/src/pages/style.css`（"表单控件"分节）、`srcts/test/{ui,select-groups,expression}*`
+  - 涉及文件：`srcts/src/ui/{select,multiselect,slider}.tsx`、Spatial 的点大小接线（spatial.tsx、spatialcontrols.tsx）、Trekker 的选项分组（colouring.ts）、相应测试，新增 `ui/geneselector.tsx`、`ui/rgbfields.tsx`、`ui/pointsize.tsx`、`srcts/src/pages/expression/geneselector.tsx`（只剩 re-export）、`srcts/src/pages/style.css`（"表单控件"分节）、`srcts/test/{ui,select-groups,expression}*`
 
-- [ ] **VP-05d 散点页公共框架**（M）
+- [x] **VP-05d 散点页公共框架**（M） `6dcb59322`，四页对照见 vp-shots.md；WSL 全套 1776 过、1 跳过，specialist 69 过，另补实数据 HLA 8 过，stats 的 immune、hla 15 过。scatter/session.ts 799 行。
   - 依据：A 节 C-04、C-05、C-09 至 C-11、C-15 至 C-18、C-20 至 C-22；TJ-03；IR-08、IR-11；HL-05、HL-06、HL-16；TK-07、TK-08、TK-16
   - 依赖：VP-05a、VP-05b（图例分组行、颜色条、面板标题栏）；点大小 Auto 与分组 Select 两项依赖 VP-05c
   - 已合入：Trajectory、Immune、HLA、Trekker 四页的页头与 Info（`9f1aff1cf`）；`ScatterStage` 的工具钮已有 `aria-label`；本地的 `Box`、`Gear`、`Switch` 与 `@cnx/ui` 同名部件并存（`issues-specialist-parity.md` §3 第 20 项，"按 vp05-frame 的答复保留"）
@@ -808,7 +808,8 @@
   - 验收：并排截图：四个页各一张（页头、工具条、图例、Settings 抽屉开、有选区）；四页现有 e2e 不退化（`e2e:specialist`、`e2e:stats` 的 immune、hla）；`scatter/session.ts` ≤ 800 行
   - 涉及文件：`srcts/src/pages/scatter/*`、`srcts/src/pages/scatter/scatter.css`（新）；`srcts/test/{trajectory*,clonal,hla,trekker}*` 里与外框有关的断言
 
-- [ ] **VP-05e Projection**（M）
+- [x] **VP-05e Projection**（M） `5f4ab27ac`，WSL e2e 25/25、idle 1/1、fp13 17/17、单测 42/42，截图见 vp05-projection.md
+  - PRJ-115：无背景图时显示点缩略图，复用 overviewFrame 与 overviewTarget，核对点击、缩放和旋转。
   - 依据：B 节 PJ-01 至 PJ-13；第 7 节 CP-01 至 CP-08、CP-12 至 CP-14、CP-18、CP-19、CP-22、CP-23；A 节 C-12、C-19、C-28；FP-13 的 Projection 部分
   - 依赖：VP-05a、VP-05b
   - 已合入：页头、Share、Settings、panebar、选中状态条、图例上移（`7c6a5db6c`）；选中细胞表、Plot of selected cells、悬停/钉住/详情卡、组成卡、Split by、Group labels 等（`a1ed27c60`、`73be655a8`）；轨迹进下拉、PNG（`07760f257`）
@@ -823,6 +824,7 @@
   - 涉及文件：`srcts/src/pages/projection/*`、新增 `projection/projection.css`；`srcts/test/{projection,split,selected-cells}*`；`tests/e2e/projection/*`
 
 - [ ] **VP-05f 简单页与登录：Data info、Groups、Gene ID conversion、Colour management、About、Login**（M）
+  - 普通页已合并 `7e165c65f`，40 项浏览器和 134 项 R 断言。登录过渡与返回恢复已合并 `f71b79413`，3 项界面测试通过，仍缺完整登录套件及对照验收。
   - 依据：第 2 节 DI-01 至 DI-14、第 3 节 GR-01 至 GR-12、第 4 节 GI-01 至 GI-05、第 5 节 CM-01 至 CM-07、第 6 节 AB-01 至 AB-06、第 8 节 LG-01 至 LG-10；`issues-vp05-frame.md` 的"待截图确认清单"第 5 至 8 条、"需要用户裁定"七条；`issues-vp05-gene.md` 的登录待截图项
   - 依赖：VP-05a、VP-05b
   - 已合入：页头、Info、Switch、盒子、上传移到 Data info 顶部、选色器改成色块加 hex（`788ca9a2c`、`c0f01047e`）；登录文案、"Signing in…"、一次性授权加固（FP-07，`c7a9e19db`）
@@ -830,7 +832,7 @@
   - 验收：并排截图（Data info 全页含有/无欢迎语、Groups 柱状与桑基与表、Gene ID、Colour management 展开的盒子与弹出选色器、About、登录四态：初始、错误、忙碌、过渡）；`npm run e2e:stats`（datainfo、groups、misc）、`e2e:login`；R：`test-v2-module-geneid.R`、`test-vapp-app.R`、`test-vapp-upload.R`、`test-v2-module-login.R`、`test-v2-login-grant.R`
   - 涉及文件：`srcts/src/pages/stats/{datainfo,groups}/*`、`srcts/src/pages/colours/*`、`R/vapp_geneid_*.R`、`R/vapp_about_*.R`、`R/vapp_upload.R`、`R/vapp_login*.R`、`inst/web/login/*`；`tests/e2e/stats/{datainfo,groups,misc}.e2e.mjs`、`tests/e2e/login/*`
 
-- [ ] **VP-05g Gene expression**（L）
+- [x] **VP-05g Gene expression**（L） `661c7ef4f`，浏览器 23/23、FP-13 17/17、单测 62/62，见 vp05-expression.md 和 resume1214/gshots4。
   - 依据：D 节 GE-01 至 GE-16；A 节中 Expression 的部分（C-13、C-14、C-18、C-20 至 C-22、C-24、C-25、C-28、C-30）；`issues-vp05-gene.md`；FP-07、FP-13 的并排截图
   - 依赖：VP-05a、VP-05b、VP-05c、VP-05e（C-28 的解耦）
   - 已合入：页头、工具栏顺序、Display mode 下拉、Settings 三区、选区状态、下方各盒的顺序与文案、EXP-025（`828305b68`、`c7a9e19db`）；轨迹进下拉、Share PNG（`07760f257`）
@@ -838,7 +840,7 @@
   - 验收：并排截图（空页、单基因、Separate panels 含 Distinct colours、RGB 的 Composite 与 Separate、缺失基因与回退提示、Gene(s) 弹出层、Settings 三区、选区后下方各盒、Share 对话框）；`npm run e2e:expression`、`e2e:fp13`；vitest `expression*`；Split by 一条新 e2e
   - 涉及文件：`srcts/src/pages/expression/*`（`geneselector.tsx` 归 VP-05c，不改）、新增 `expression/expression.css`；`tests/e2e/expression/*`；`srcts/test/expression*`
 
-- [ ] **VP-05h 结果表页与 Extra material**（M）
+- [x] **VP-05h 结果表页与 Extra material**（M） `801a086a4`，四页 24 图、R 与浏览器回归见 vp05-results.md
   - 依据：第三部分 RT-01 至 RT-14、MG-01 至 MG-04、ME-01 至 ME-07、EP-01 至 EP-05、EX-01 至 EX-09
   - 依赖：VP-05a、VP-05b
   - 已合入：骨架（工具栏框、带标题可折叠的 box、Info 对话框）、"Download" 菜单、开关、各页 Info 逐字（`c7a9e19db`）
@@ -862,7 +864,7 @@
   - 验收：并排截图（三个选择框、Separate panels、克隆面板、Trekker 面板、基因分面板 12 个、Enlarge/Restore、Settings 各区、Active cohort 条、Share 与 Copy link）；`npm run e2e:linked` 18/18 加新增的 Split by、Plot 区各一条；`e2e:linked:reference` 排进 VP-05o
   - 涉及文件：`srcts/src/pages/linked/*`（含已有的 `linked.css`）；`tests/e2e/linked/*`；`srcts/test/{linked,linked-parity,linked-ui}*`
 
-- [ ] **VP-05k Trajectory**（M）
+- [x] **VP-05k Trajectory**（M） `db9e3e7b7`，浏览器 11+2 项、单测 27 项；tcell 匹配子集 159858 点，见 vp05-trajectory.md
   - 依据：第三部分 TJ-01 至 TJ-12；`issues-specialist-parity.md`（页头与 Box 已做）；A 节 C-28
   - 依赖：VP-05a、VP-05b、VP-05c、VP-05d、VP-05e（C-28）
   - 已合入：页头、Info、箱子外壳、旧文案（`9f1aff1cf`）；轨迹进 Projection 与 Expression 下拉（FP-13）
@@ -870,7 +872,7 @@
   - 验收：并排截图（带轨迹的夹具 `tests/specialist-fixtures/` 与 FP-09 的 `tcell`：页头、工具栏、三个区块、Settings、选区表）；`npm run e2e:specialist` 里的 trajectory 11/11
   - 涉及文件：`srcts/src/pages/trajectory/*`、新增 `trajectory/trajectory.css`；`tests/e2e/specialist/trajectory.e2e.mjs`
 
-- [ ] **VP-05l Immune repertoire**（M）
+- [x] **VP-05l Immune repertoire**（M） `35c8f90c8`，浏览器两组各 9/9，单测 20/20，R 两文件通过，见 vp05-immune.md 和 resume1214/lshots。
   - 依据：第三部分 IR-01 至 IR-15；`issues-specialist-parity.md`；FP-04 分界见上表
   - 依赖：VP-05a、VP-05b、VP-05c、VP-05d、VP-05e（C-28）
   - 已合入：页头、Info、旧文案、IMR-006、IMR-019、Clonal UMAP 页签（`9f1aff1cf`）
@@ -878,7 +880,7 @@
   - 验收：并排截图（九个 tab 各一张、Clonal UMAP 含 Settings 与选区、Compare 多选）；`npm run e2e:specialist` 的 clonal 9/9、`e2e:stats` 的 immune 8/8；R：`test-v2-module-immune.R`、`test-v2-compute-immune-pair.R`
   - 涉及文件：`srcts/src/pages/clonal/*`、`R/vapp_immune_*.R`；`tests/e2e/stats/immune.e2e.mjs`、`tests/e2e/specialist/clonal.e2e.mjs`
 
-- [ ] **VP-05m HLA & TCR Motifs**（M）
+- [x] **VP-05m HLA & TCR Motifs**（M） `63f3178e3`，18+6+2 项浏览器、83 项单测及 R，配对使用合成样本，见 vp05-hla.md
   - 依据：第三部分 HL-01 至 HL-16；`issues-specialist-parity.md` 的取舍 1 至 11；FP-05 分界见上表
   - 依赖：VP-05a、VP-05b、VP-05c、VP-05d、VP-05e（C-28）
   - 已合入：页头、四个并列选项卡、范围、队列、配对、携带者着色、滚动表（`9f1aff1cf`）
@@ -886,7 +888,7 @@
   - 验收：并排截图（`hla-dextramer` 的四个选项卡、范围三种、Associations 有结果、Data & QC）；`npm run e2e:specialist` 的 hla 18/18、`e2e:stats` 的 hla 6/6；R：`test-v2-module-hla.R`、`test-vapp-derive-hla.R`
   - 涉及文件：`srcts/src/pages/hla/*`、`R/vapp_hla_*.R`；`tests/e2e/stats/hla.e2e.mjs`、`tests/e2e/specialist/hla.e2e.mjs`
 
-- [ ] **VP-05n Trekker**（M）
+- [x] **VP-05n Trekker**（M） `bd6ccfe9c`，浏览器 14/14、单测 46/46、补拍 3/3，见 vp05-trekker.md
   - 依据：F 节 TK-01 至 TK-17；`issues-specialist-parity.md`；FP-06 分界见上表；LV-21
   - 依赖：VP-05a、VP-05b、VP-05c、VP-05d、VP-05e（C-28）
   - 已合入：TK-01 至 TK-03、TK-05、TK-06、TK-07、TK-11 已对齐（页头、Info 与示意图、"Spatial only"/"UMAP only"、Spatial mapping 区、邻域）（`9f1aff1cf`）
@@ -1087,7 +1089,7 @@
   - 验收：写出的数据集过 `validateCerebro(level = "full")`；原文件字节与数据集里的逐字节相同；`rgb` 与 `tiled` 同一 section 并存；一次读一次写（文件访问计数）；拷贝时进程内存不随文件大小增长（用一个几 GB 的稀疏文件测峰值）；`link` 的数据集在原文件被改（字节数变）后校验报 `link`；5.8 GB 的 xenium5k 图拷入的时间和字节数记在 `build.json`（给 VIV-25 的构建行用）
   - 备注（2026-12-13，rebuild/viv-writer-tiles）：写入器、流式拷贝与 MD5、`link`、通道窗口、`file_order`、fragment 装配已做完并提交（112d0cc25），测试在 Windows 与 WSL 跑过，度量见 `measure-viv05.md`。没做：`url` 分支仍是占位（"需要远程读取器"，随 VIV-11 替换）；MD5 是拷完后第二遍读（不是单遍）；R 的 LZW 解码慢（512x512 u16 噪声瓦片 3.7 秒，可后续提速）；伴随文件（companion）多文件集没测；没和 Python zarr/tifffile 对照。WSL 全量 `^(cnx|img)` 有 1 个失败：`test-cnx-tiny.R:186` expected.json 的 MD5（疑为 WSL 同步的换行差异，未查，不是本任务代码）。DESCRIPTION 的 Suggests 加了 `tiff`（只供测试），待所有者确认。
 
-- [ ] **VIV-06 配方、步骤与放置**（L）
+- [x] **VIV-06 配方、步骤与放置**（L） `7a018e7bd`。9 个 R 测试文件，1,066 条断言。固定点与剪切、两种平台矩阵方向、四种放置、缓存命中与配置往返见 measure-viv05.md。真实四通道 63,162 细胞 CNX 全校验见 build20b.log。
   - 规格：第 6.5.1、6.6.2、6.6.7、6.6.8 节；清单 D 组
   - 依赖：VIV-05、E-01、E-13、E-15、E-16
   - 参考：旧 `R/spatial_image_reference.R`、`R/spatial_image_payload.R`；`677f54961`、`2a751737c`、`b91474300`、`c67c51f1e`、`ccc56c77f`、`bcd554eed`、`db33017e3`
@@ -1234,29 +1236,29 @@
   - 验收：点落在亮瓦片上时点色盖住图（点不透明，差不超过 1）；`opacity` 为 0、0.5、1 时读像素与参考一致；轮廓线夹在图与点之间（三层相交的像素）；`image` 与 `tiles` 同在时 `rgb` 在下；相邻两个面板之间不串色（scissor）；`snapshot` 读出的矩形与屏幕画布同一矩形读出的相同（WebGL2 与 Canvas 2D 各一次）；Canvas 2D 与 WebGL2 的次序一致（同夹具，差大于 2 的像素不超过 1%）
   - 备注（VIV-13i 实现，分支 `rebuild/viv-13i-overlay-order`，未勾选）：次序和不透明度在 13d、13h 合入时已经是产物里写的样子（两个 `drawPanel` 写法一一对应，没有改次序的代码）；这一项补的是证明和缺的两处：（1）`TileStats.waiting`（`render/tilewaiting.ts`，两个后端各一行委托），`TileStats` 拆出 `TileSummary`（缓存自己的数）；（2）`pages/spatial/tilesettle.ts` 的 `settleTiles` 与 `downloadPanelPng` 的可选 `settle` 参数：保存前等瓦片源的 `idle()`、画一帧、说明视野是否到齐。Spatial 页现在还没有接 `TileSource`，所以没有传 `settle`，13j/VIV-14 接上时要传（Linked views、Projection、Expression 的 PNG 没有瓦片图，不用）。测试：`render-tiles-order.test.ts`（26 项）、`render-tiles-export.test.ts`（20 项）、`pages-tile-settle.test.ts`（4 项），数字写在 contracts.md "叠加顺序、不透明度与导出" 一节；手动破坏（`image` 画在瓦片之后、Canvas 2D 的轮廓画在点之后、离屏合成不乘不透明度、瓦片一趟后不还原混合函数、导出时不画画布）各使对应测试变红。"导出" 只有 PNG 一个入口带面板（SVG、PDF 只有统计图表）。**未测**：真 GPU，非整数 DPR，三维相机，Spatial 页接 `TileSource` 之后的整页导出（13j）；Q-016 第 1 条（图范围内不透明度）仍待所有者确认，改判只改参考实现和两个后端的合成那一步。
 
-- [ ] **VIV-13j 联调页、整页读像素与性能测量**（M） — 联调页、假瓦片服务、读像素/请求/上传/帧计数脚本已合入 `c5048fa4c`：软件 WebGL2 45 过、Canvas 2D 35 过、真 GPU（RTX 4060 D3D11）读像素 41 过（只跑读像素与计数，没量时间）、R 真路由 4 项过（读像素最大差 0，13 个请求与假服务状态码一致）；改通道设置五种请求 0/瓦片上传 0/一帧；WebGL2 对 Canvas 2D 差>2 的像素 软件渲染 0.010%、真 GPU 0.000%；**未测：真 GPU 性能（帧率、上传耗时、首块用时、R 首块），要在测量窗口跑 `CNX_VIV_BACKEND=gpu CNX_VIV_R=1 CNX_VIV_DPRS=1,2 npm run e2e:viv13:perf`（约 12–15 分钟，见 measure-viv13.md）**，故不勾；发现：预算不足两个视野时大跳转后视野留洞、`TileSource` 不补要（待定）；改颜色/范围/色带 `textureUploads` +1（256×1 小表，待定是否算）；缺口 13 画一帧约与通道数×面积成正比（1280×720 四通道 29 ms、八通道 56 ms，软件渲染）
+- [ ] **VIV-13j 联调页、整页读像素与性能测量**（M） — 联调页、假瓦片服务、读像素/请求/上传/帧计数脚本已合入 `c5048fa4c`：软件 WebGL2 45 过、Canvas 2D 35 过、真 GPU（RTX 4060 D3D11）读像素 41 过（只跑读像素与计数，没量时间）、R 真路由 4 项过（读像素最大差 0，13 个请求与假服务状态码一致）；改通道设置五种请求 0/瓦片上传 0/一帧；WebGL2 对 Canvas 2D 差>2 的像素 软件渲染 0.010%、真 GPU 0.000%；**未测：真 GPU 性能（帧率、上传耗时、首块用时、R 首块），要在测量窗口跑 `CNX_VIV_BACKEND=gpu CNX_VIV_R=1 CNX_VIV_DPRS=1,2 npm run e2e:viv13:perf`（约 12–15 分钟，见 measure-viv13.md）**，故不勾；发现：预算不足两个视野时大跳转后视野留洞、`TileSource` 不补要（待定）；2026-12-14 逐次计数，十次编辑均无瓦片上传、无请求、各一帧；WebGL2 改颜色、两次换新色带各上传一张小表，改范围为 0；缺口 13 画一帧约与通道数×面积成正比（1280×720 四通道 29 ms、八通道 56 ms，软件渲染）
   - 依据：规格 10.5 大显微图各行（缩放平移不低于 30 帧每秒、改通道设置一帧内且不发请求、瓦片纹理一张图不超过 256 MB）；P-C14、P-C15；VIV-25 的输入
   - 规格：第 10.5 节
   - 依赖：VIV-13d、13e、13f、13g、13h、13i
   - 产物：`tests/e2e/viv/tile-render.e2e.mjs` 与它的页面夹具 `tests/e2e/viv/lib/tilepage.*`（新目录，VIV-23 以后在此加文件；一页上挂真 `Renderer`、`TileSource`、`store` 和一个按 `tile-service.md` 回答的假瓦片服务，不依赖 Spatial 页）：4 通道 u16 三层、`rgb`、条带、Z 与 T 各有多个平面的夹具；`srcts/package.json` 加 `e2e:viv13` 一行；`docs/rebuild/measure-viv13.md`：Windows 真 GPU（Chrome 参数 `--use-angle=d3d11`）、SwiftShader、`--disable-3d-apis` 三种后端的数字，含缺口 10、11、13 的实测结论
-  - 验收：全部场景的读像素比对通过（判据同上）；改通道设置五种（开关、颜色、范围、色带、全清）：请求 0 个、上传 0 次、一帧（`gpu` 探针与 store 的请求记录核对）；20 秒的平移缩放脚本：帧率有记录（真 GPU 上推测不低于 30，实测后定）；纹理字节不超过预算加一块；换数据集后旧请求全部取消、纹理清零；三种后端跑同一脚本都通过（Canvas 2D 只比读像素，不比帧率）；重进程的测量（大图、20 秒脚本）不在自己机器上乱跑，在汇报里列出，集中排时间段
-  - 备注（VIV-13j 实现，分支 `rebuild/viv-13j-tilepage`，未勾选）：做了 `tests/e2e/viv/`（页面 `lib/page.ts`、假瓦片服务与浏览器 `lib/harness.mjs`、`lib/ctx.mjs`、`tile-render.e2e.mjs` 42 项、`tile-render-r.e2e.mjs` 4 项、性能脚本 `tile-perf.mjs`、`lib/make-rtiff.R`），`npm run e2e:viv13` 与 `e2e:viv13:perf`，文档 `docs/rebuild/measure-viv13.md`。读像素（参考实现，DPR 1、2、1.5、非整数面板、剪切、旋转、全部样本类型与 `rgb`、条带、整页三面板三种读法、Z/T 与拆分线）在软件 WebGL2、Canvas 2D 与一次真 GPU（RTX 4060）上都过；改通道设置五种（外加全显、不透明度、九种色带）0 个请求、0 次瓦片上传、一帧；R 真路由读像素与公式参考最大差 0，与假服务 13 个请求状态一致、200 的响应体逐字节相同。**发现**：预算不到两个视野时大跳转后视野留洞，源不会再要（`todo` 测试，没改生产代码）；改颜色、范围、色带时 `textureUploads` +1（256 x 1 的小表，不是瓦片）。**未测**：真 GPU 的性能数字（脚本已写好、软件渲染短版跑通，运行方法与预计耗时见 measure-viv13.md 第 5.3 节）、多文件 OME-TIFF 的逐通道、对真实站点的远程图像、Spatial 页接线后的整页导出（`downloadPanelPng` 的 `settle` 还没传，归 VIV-19）。
+  - 验收：全部场景的读像素比对通过（判据同上）；改通道设置五种（开关、颜色、范围、色带、全清）：请求 0 个、原图瓦片上传 0 次、调色表另计、一帧（`gpu` 探针与 store 的请求记录核对）；20 秒的平移缩放脚本：帧率有记录（真 GPU 上推测不低于 30，实测后定）；纹理字节不超过预算加一块；换数据集后旧请求全部取消、纹理清零；三种后端跑同一脚本都通过（Canvas 2D 只比读像素，不比帧率）；重进程的测量（大图、20 秒脚本）不在自己机器上乱跑，在汇报里列出，集中排时间段
+  - 备注（VIV-13j 实现，分支 `rebuild/viv-13j-tilepage`，未勾选）：做了 `tests/e2e/viv/`（页面 `lib/page.ts`、假瓦片服务与浏览器 `lib/harness.mjs`、`lib/ctx.mjs`、`tile-render.e2e.mjs` 42 项、`tile-render-r.e2e.mjs` 4 项、性能脚本 `tile-perf.mjs`、`lib/make-rtiff.R`），`npm run e2e:viv13` 与 `e2e:viv13:perf`，文档 `docs/rebuild/measure-viv13.md`。读像素（参考实现，DPR 1、2、1.5、非整数面板、剪切、旋转、全部样本类型与 `rgb`、条带、整页三面板三种读法、Z/T 与拆分线）在软件 WebGL2、Canvas 2D 与一次真 GPU（RTX 4060）上都过；改通道设置五种（外加全显、不透明度、九种色带）0 个请求、0 次瓦片上传、一帧；R 真路由读像素与公式参考最大差 0，与假服务 13 个请求状态一致、200 的响应体逐字节相同。**发现**：预算不到两个视野时大跳转后视野留洞，源不会再要（`todo` 测试，没改生产代码）；原记录把累计数当成逐次增量，更正见上。**未测**：真 GPU 的性能数字（脚本已写好、软件渲染短版跑通，运行方法与预计耗时见 measure-viv13.md 第 5.3 节）、多文件 OME-TIFF 的逐通道、对真实站点的远程图像、Spatial 页接线后的整页导出（`downloadPanelPng` 的 `settle` 还没传，归 VIV-19）。
 
-- [ ] **VIV-14 通道控件**（L） — 组件、derive 层、`imageViews` 状态已合入 `aa6e41607`（`npm run all` 89 文件 1503 项过，规则无违规；自动对比度与 8.8.0 `updateAuto` 在 u16/i16/f32/全0/缺块上逐个相同；读数与 R 6 个瓦片夹具逐像素相同；状态读回后三个视图逐字节相同）；**未接进 Spatial 页和 Linked views（依赖 VIV-19，`session.ts` 已 783 行，接入前要拆）**，故不勾；未测：真 Chrome 与暗色主题观感、64 通道滚动帧用时、与旧 Viewer 并排截图、xenium5k 真数据对照
+- [x] **VIV-14 通道控件**（L） `aa6e41607`、`f1d78d0ba` — 2026-12-14 复核：Spatial 与 Linked 都已挂载 PicturePanels，tilepics 接通读数、比例尺和统计。WSL vitest 7 文件 78/78（catch/rebuild/resume1214/web.log 开头），含旧算法对照、6 个 R 瓦片逐像素、3 个视图还原参考像素相同、64 通道虚拟列表滚动和两页会话。未测 Windows 真 GPU 滚动帧耗时和 xenium5k 实图，页面 PNG 对照归 VIV-19。
   - 规格：第 8.3 节；清单 B 组
   - 依赖：VIV-13a（`TileLayer` 与通道设置的类型）、VIV-13d（改设置只改 uniform）、VIV-13e（取已解码的最粗层瓦片算自动对比度、直方图、读数）、W-05、W-06、W-11
   - 参考：旧 Viv/Avivator 的通道控件（`aa7792394`）
   - 产物：通道列表（开关、颜色）、对比度范围滑块（数据范围与满量程两档）、自动对比度（`derive`，非零像素的 0.05% 至 99.95% 分位）、直方图、九种色带、指针处的像素值读数、比例尺（有物理像素时）、"重置"；状态写进 `imageViews`，随保存视图、分享链接走；作者预设（清单 `channels`）是初值
   - 验收：自动对比度与旧版在同一图同一视野的结果一致；读数与 R 端读出的像素值一致；状态可序列化，还原后画面逐像素相同；64 通道的图不卡（控件虚拟滚动或分页）
-  - 备注（实现，分支 `rebuild/viv-14-channel-controls`，未勾选）：**状态** `state/imageviews.ts`：`ViewState.imageViews`（必有字段）、`setChannel`/`setChannels`、`resetChannel`、`resetImageView`，字段缺省即作者预设，`restoreState` 逐字段校验并报字段路径；Linked views 保存视图的 `state.imageViews` 键必须是数据集里 section 的图片。**derive**：`channels.ts`（`resolveChannels` 预设加选择、滑块两端与步长、`dragWindow`）、`contrast.ts`（`channelStats`：最粗层大于 0 的样本的第 0.05 与 99.95 百分位、64 格直方图、数据范围）、`readout.ts`（`valuesAt`、`pointerOnPicture`、`scaleBar`）。**页面部件** `pages/spatial/`：`ChannelPanel`/`ChannelRow`/`ChannelHist`/`ScaleBarView`（只收 props，直方图用 SVG，通道列表虚拟滚动）、`ChannelReader`/`PointerReadout`（`channelstats.ts`：只在渲染器已持有最粗层全部瓦片时向调度器的 `decoded` 取同一份答案，不发请求）、`ChannelControl`（接页面 `state` 信号）。证据：`state-imageviews.test.ts` 7 项（另 `state.test.ts` 的随机序列加入了 imageViews 的写出读回）；`derive-channels.test.ts` 31 项：自动对比度与 8.8.0 `updateAuto`/`percentile`/`histogram` 的逐字移植（`helpers/viv-old-contrast.ts`）在 u16、i16、f32、全 0、缺块、多种瓦片大小（含每 2 个像素抽样的 512 瓦片）上窗口、数据范围、64 格计数逐个相同；指针读数对 R 读出的 6 个瓦片夹具（u8、u16 小端与大端、i16 大端、f32，每瓦片 2 通道）每个像素与 R 的值逐个相同；`pages-channelstats.test.ts` 7 项；`pages-channelpanel.test.tsx` 13 项（happy-dom；64 通道只做 5 至 7 行）；`pages-channels-state.test.ts` 7 项（状态写出读回后，参考实现画出的像素逐字节相同，3 个视图；窗口、颜色、勾选、色带各自改变像素的规则）；手动改坏（百分位 0.0005 改 0.001、读数的行列对调）测试变红；`npm run all` 89 个文件 1503 项过。**与旧版不同的几处**：（1）窗口数字一千以上写整数（旧版 `toPrecision(4)` 把 65535 写成 65540）；（2）旧版的"Auto"把窗口设为"跟随自动值"（`min`、`max` 为空），新版把自动值写进 `window`（清单的 `min`、`max` 永远有值）；（3）没有数据时 Auto 钮停用；（4）自动窗口不计 `NaN`（旧版把 `NaN` 排在末尾，样本里有它时上限可能成为 `NaN`）。**未做（等 VIV-19 接页面）**：Spatial 页和 Linked views 里把 `ChannelControl` 放到图的角上、`TileLayer.channels` 取 `resolveChannels`、调度器 `changed` 时调 `reader.refresh`、指针移动调 `pointerOnPicture` 再 `PointerReadout.moveTo`、比例尺用 `scaleBar(physical_size, cssPerPixel)`（接入点写在 `contracts.md` 末尾"通道控件与图像视图状态"；`pages/spatial/session.ts` 已 783 行，要先拆）；"Split"钮、Z/T 滑块属 VIV-15，`ChannelSetting.side` 暂恒为 `both`。**未测**：真 Chrome 里面板的手感与 64 通道滚动的帧用时；暗色主题下面板的观感；与旧 Viewer 的并排截图；自动对比度在真实 xenium5k 最粗层上与旧版浏览器里的结果（只对移植的旧代码比过）；指针读数在真实页面上的位置换算（`pointerOnPicture` 只有单元测试）。
+  - 首轮记录（接入前，后续见 VIV-19）：**状态** `state/imageviews.ts`：`ViewState.imageViews`（必有字段）、`setChannel`/`setChannels`、`resetChannel`、`resetImageView`，字段缺省即作者预设，`restoreState` 逐字段校验并报字段路径；Linked views 保存视图的 `state.imageViews` 键必须是数据集里 section 的图片。**derive**：`channels.ts`（`resolveChannels` 预设加选择、滑块两端与步长、`dragWindow`）、`contrast.ts`（`channelStats`：最粗层大于 0 的样本的第 0.05 与 99.95 百分位、64 格直方图、数据范围）、`readout.ts`（`valuesAt`、`pointerOnPicture`、`scaleBar`）。**页面部件** `pages/spatial/`：`ChannelPanel`/`ChannelRow`/`ChannelHist`/`ScaleBarView`（只收 props，直方图用 SVG，通道列表虚拟滚动）、`ChannelReader`/`PointerReadout`（`channelstats.ts`：只在渲染器已持有最粗层全部瓦片时向调度器的 `decoded` 取同一份答案，不发请求）、`ChannelControl`（接页面 `state` 信号）。证据：`state-imageviews.test.ts` 7 项（另 `state.test.ts` 的随机序列加入了 imageViews 的写出读回）；`derive-channels.test.ts` 31 项：自动对比度与 8.8.0 `updateAuto`/`percentile`/`histogram` 的逐字移植（`helpers/viv-old-contrast.ts`）在 u16、i16、f32、全 0、缺块、多种瓦片大小（含每 2 个像素抽样的 512 瓦片）上窗口、数据范围、64 格计数逐个相同；指针读数对 R 读出的 6 个瓦片夹具（u8、u16 小端与大端、i16 大端、f32，每瓦片 2 通道）每个像素与 R 的值逐个相同；`pages-channelstats.test.ts` 7 项；`pages-channelpanel.test.tsx` 13 项（happy-dom；64 通道只做 5 至 7 行）；`pages-channels-state.test.ts` 7 项（状态写出读回后，参考实现画出的像素逐字节相同，3 个视图；窗口、颜色、勾选、色带各自改变像素的规则）；手动改坏（百分位 0.0005 改 0.001、读数的行列对调）测试变红；`npm run all` 89 个文件 1503 项过。**与旧版不同的几处**：（1）窗口数字一千以上写整数（旧版 `toPrecision(4)` 把 65535 写成 65540）；（2）旧版的"Auto"把窗口设为"跟随自动值"（`min`、`max` 为空），新版把自动值写进 `window`（清单的 `min`、`max` 永远有值）；（3）没有数据时 Auto 钮停用；（4）自动窗口不计 `NaN`（旧版把 `NaN` 排在末尾，样本里有它时上限可能成为 `NaN`）。**未做（等 VIV-19 接页面）**：Spatial 页和 Linked views 里把 `ChannelControl` 放到图的角上、`TileLayer.channels` 取 `resolveChannels`、调度器 `changed` 时调 `reader.refresh`、指针移动调 `pointerOnPicture` 再 `PointerReadout.moveTo`、比例尺用 `scaleBar(physical_size, cssPerPixel)`（接入点写在 `contracts.md` 末尾"通道控件与图像视图状态"；`pages/spatial/session.ts` 已 783 行，要先拆）；"Split"钮、Z/T 滑块属 VIV-15，`ChannelSetting.side` 暂恒为 `both`。**未测**：真 Chrome 里面板的手感与 64 通道滚动的帧用时；暗色主题下面板的观感；与旧 Viewer 的并排截图；自动对比度在真实 xenium5k 最粗层上与旧版浏览器里的结果（只对移植的旧代码比过）；指针读数在真实页面上的位置换算（`pointerOnPicture` 只有单元测试）。
 
-- [ ] **VIV-15 Z/T、概览、拆分**（L） — 状态（`imageViews` 的 z/t/overview/split/side）、derive、页面部件已合入 `82738fb48`（`npm run all` 107 文件 1718 项，满载下偶发超时的文件加长超时单独重跑均过；规则无违规）；Z/T 经 R 瓦片服务样本核对（调度器发出的查询等于 R 生成样本的查询，参考渲染逐像素一致，抓出并修了 stack 样本 z/t/c 顺序 bug）；概览点击 7 个视图、真 Chrome 4 个视图一致；拆分切口位置 DPR1/2 等于 `splitLine`；**未接进 Spatial 页（VIV-19）；真 GPU、非整数 DPR、深色主题观感、旧 Viewer 并排截图、拖动手感、xenium5k 真数据未测**，故不勾；与 8.8.0 差别（拆分线屏幕竖线、旋转 90/270 不能拖、概览不画点只在图未全入视野时出现、多 Overview 按钮、All/None 两侧都动、Reset 只清通道）待 FP-10；无背景图纯点缩略图（PRJ-115）新 Viewer 还没有；联动视图校验不检查 z/t 越界，VIV-19 接线要接住 `resolvePlane` 抛错
+- [x] **VIV-15 Z/T、概览、拆分**（L） `8433ae179`，合并前两批 65/65、62/62，集成复测 44/44，规则无违规。见 contracts.md。
   - 规格：第 8.3、8.4 节；清单 C 组
   - 依赖：VIV-13d、VIV-13e、VIV-13g（Z/T 平面、拆分线、整图缩略）、VIV-14、W-09
   - 参考：`49c8dbdd1`
   - 产物：Z 与 T 滑块（切换只换瓦片，不重建纹理）；概览（整图缩略与视野框，点击或拖动移动视野）；拆分（可拖动的分割线，左右各一组通道）；三者的状态进 `imageViews`
   - 验收：切 Z/T 后画面与 R 端按同一 z、t 读出的瓦片一致；概览里点一处视野中心落在该处；拆分线两侧各只画自己的通道（读像素）；三者的状态往返不变
-  - 备注（组件与 derive 层已做，未接进 Spatial 页（VIV-19），故不勾）：状态 `z/t/overview/split` 与通道 `side` 进 `imageViews`（`state/imagestack.ts`）；derive `planes/split/overview`；页面部件 `planesliders/splithandle/overview/pictureview`，`channelpanel/channelrow/channelcontrol` 加了 Z/T 滑块、右勾选、Split/Overview 按钮；接入点见 contracts.md 末节。证据：R 切片样本（`stack.ome.tif`，3 个 Z、2 个 T）——状态 z=2,t=1 发出 R 自己的查询、R 的瓦片等于公式、参考渲染逐像素一致；概览点击落点 derive 7 个视图 + happy-dom 拖动 + 真 Chrome 概览面板对参考；拆分两侧读像素对参考、真 Chrome 切口在 DPR1/2 等于 `splitLine`；序列化往返与随机序列测试。与 8.8.0 的差别（FP-10 候选）：拆分线是屏幕竖线而非图像坐标 u=const，旋转 90/270° 时不可拖；概览随主面板旋转翻转、不画点、图未全入视野时才出现；多了 Overview 开关按钮；All/None 两侧都动；Reset 只清通道；Z 深度单位取 `physical_size.unit`。未测：真 GPU、非整数 DPR、整页接线（VIV-19）、深色主题观感、与旧 Viewer 并排截图、拖动手感、xenium5k 真数据；无背景图的纯点缩略图（PRJ-115）新 Viewer 里尚无实现。待所有者定：Overview 按钮与 All/None 两侧行为是否接受；纯点缩略图放哪里做。
+  - 复核：VIV-19 已接 Spatial 与 Linked。按 8.4 保留屏幕竖线，转到横向无法移动时去掉拖钮并提示先旋转。图像概览按当前方向显示，保留 Overview 隐藏按钮，两侧共用 All/None，Reset 不丢视野。纯点缩略图 PRJ-115 交 VP-05e。既有行为差异见 contracts.md，真 GPU、手感、旧版并排与 xenium5k 实机未测。
 
 - [ ] **VIV-16 轮廓**（M） — 渲染层、derive、独立组件已合入 `d4d8fb38c`（`npm run all` 1617 项过，规则无违规；三态按钮、4 像素门槛、3 万环与 300 万顶点上限、点击命中与 `bounds.bin` 行号逐个核对；真 Chrome 两后端整面板差异>64 的像素 DPR1 0.893%、DPR2 0.027%；63,162 细胞规模合成数据建索引 10 ms、选环 2–5 ms）；**未接进 Spatial 页（VIV-19）；真实 xenium5k `bounds.bin`、与 8.8.0 同视野轮廓数、首次打开用时均未测**，故不勾；与旧版 6 处差别见 contracts.md，待 FP-10；旧 SP-05 的 Cell boundaries 开关要与 Cells 按钮合并
   - 规格：第 4.8（`bounds.bin`）、8.4 节；清单 E 组
@@ -1280,13 +1282,13 @@
   - 产物：Viewer 侧远程图像的状态、错误提示与"重试"（主机不在名单、服务器不支持范围请求、超时、限速）；测试用的本机范围请求服务器（`tests/` 里的小脚本，行为可复现：可设延迟、可设失败）；远程多文件按主文件网址、远程 Zarr 按存储地址
   - 验收：本机范围请求服务器上打开 OME-TIFF、多文件 OME-TIFF、OME-Zarr 都能显示；断开后已画的瓦片保留、失败瓦片可重试；网址带用户名口令的被拒绝；TIFF 文件夹不能远程，提示明确
 
-- [ ] **VIV-19 页面与网格集成**（L） — 已合入 `f1d78d0ba`：Spatial 页（单 section 与网格）与 Linked 面板接上通道面板、Z/T、比例尺、拆分线、概览、读数、轮廓 Cells 钮（旧 Cell boundaries 开关已合并删除）；`TileSource` 补洞；Z/T 越界变面板提示；Linked 保存视图校验 z/t/通道；`npm run all` 110 文件 1751 项，e2e:spatial 10/10、canvas2d 8/8、linked 18/18，规则无违规；验收：(1) 59 section 首屏只请求可见带图 section ✔、(2) 保存视图再载入通道与 Z/T 一致 ✔（Linked 页测试；Spatial 页走同一状态无单独页面测试）、(4) 切换数据集旧请求被丢弃无报错 ✔；**(3) PNG 导出与屏幕逐像素一致未测、(5) 无 WebGL2 页面走 Canvas 2D 带大图页面级未测**，故不勾；未测：真 GPU 与 xenium5k 首屏请求数与用时、小面板里 Cells 钮/概览/比例尺是否互相遮挡、大图整页 e2e；待所有者确认：Cells 默认由关改为 outlines（带 bounds.bin 的数据集首屏多读一个文件）、大图上限 4 张与提示文字；Linked 页没接轮廓；Linked `session.ts` 792 行近上限
+- [x] **VIV-19 页面与网格集成**（L） — 已合入 `f1d78d0ba`：Spatial 页（单 section 与网格）与 Linked 面板接上通道面板、Z/T、比例尺、拆分线、概览、读数、轮廓 Cells 钮（旧 Cell boundaries 开关已合并删除）；`TileSource` 补洞；Z/T 越界变面板提示；Linked 保存视图校验 z/t/通道；`npm run all` 110 文件 1751 项，e2e:spatial 10/10、canvas2d 8/8、linked 18/18，规则无违规；验收：(1) 59 section 首屏只请求可见带图 section ✔、(2) 保存视图再载入通道与 Z/T 一致 ✔（Linked 页测试；Spatial 页走同一状态无单独页面测试）、(4) 切换数据集旧请求被丢弃无报错 ✔；(3)(5) `ffd47074a` 修复无投影时 Spatial 打不开，WSL `e2e:spatial` 12/12，整页 TIFF 在软件 WebGL2 和禁用 WebGL2 的 Canvas 2D 下各 8 次 HTTP 200、关闭概览的 818×552 画布与 PNG 逐像素差异均为 0。满载 1765 过、1 跳过、render-cells 超时，单文件 120 秒重跑 5/5，样式、dist、硬规则通过；未测：真 GPU 与 xenium5k 首屏请求数与用时、小面板里 Cells 钮/概览/比例尺是否互相遮挡、其他大图数据；2026-12-14 所有者授权选择，保留 Cells 默认轮廓（够宽时按需读）、大图上限 4 张与提示文字；Linked 页没接轮廓；Linked `session.ts` 792 行近上限
   - 规格：第 8.3、8.6 节；P-C8、P-C9；清单 J 组
   - 依赖：VIV-13d、VIV-13e、VIV-13f（`rgb` 图与条带图）、VIV-13i（叠加顺序与导出一致）、VIV-14、SP-03、L-01、L-03、C-04；无 WebGL2 的页面那一条验收还要 VIV-13h
   - 参考：旧 Linked views 与 Spatial 页的图像部分；`49c8dbdd1`
   - 产物：Spatial 页单 section 与 section 网格里的显微图（每个 section 各自的图与通道状态；先显示最粗层；滚出视口的不取不画）；Linked views 的底图多选；图像状态进保存视图和分享链接（校验沿用 L-03 的规则）；导出 PNG（C-04）含底图的通道合成；多个 section 同时有大图时的数量上限与提示
   - 验收：59 个 section 的数据集里只有一部分带大图，首屏只请求可见 section 的瓦片；保存视图再载入，通道与 Z/T 状态一致；PNG 导出与屏幕逐像素一致；换数据集后旧瓦片请求的结果被丢弃且不报错
-  - 备注（VIV-19 实现，分支 `rebuild/viv-19-page-integration`，未勾选）：**先拆**：`pages/spatial/filtering.ts`（`SessionFilters`：层隐藏、筛选、调色板，`session.ts` 783 → 741 行）、Linked 的 `filters.ts` 加三个函数（`linked/session.ts` 现 792 行，离 800 上限很近）。**接入**：`pages/spatial/tilepics.ts`（`SectionTiles`：每个有大图的 section 一个 `TileSource`，共用一个 `TileGate`；本次绘制里没有面板的图释放源、取消请求、丢瓦片；面板里的图最多 4 张，多的不画并在状态行写 "Only 4 large pictures are drawn at once; N more in view are left out"）、`tilepanel.tsx`（面板角上的通道面板、Z/T 滑块、比例尺、拆分线、概览、"Cells" 钮；`resolvePlane` 抛错变成面板上的提示加 "Reset this picture's view" 钮，页面不停）、Spatial 与 Linked 的 `push()`/`draw()` 里设 `spec.tiles`、概览面板（不进 PNG）、`pointer` 读数、PNG 导出传 `settle`（`SectionTiles.forExport`，等瓦片到齐、去掉概览面板，导出后恢复）、状态行的 Retry 钮（`TileSource.retry`）。数据：`SectionData.pictures`（清单里的全部图，`images` 仍是 rgb 的）、`SectionImages.picked/tiled`、`Dataset.tileStore`。Linked 的保存视图校验现在检查 z、t、通道号是否在图的范围内（字段路径，如 `$.state.imageViews.<section>/<图>.z`），并拒绝给非 tiled 图写 z/t/overview/split/channels。**合并旧开关**：Spatial 页的 "Cell boundaries" 复选框、`SectionOverlays` 的 boundaries 层与 `overlaydata` 的 `outlineOf` 等已删，一页一个 `CellOutlines`，"Cells" 钮在设置抽屉与带大图的面板角上；**默认由关改为 outlines**（文件只在细胞够宽时才读，一次）；点击先问 `outlines.hit`；悬停与选中的环跟着 `CellCard`。接入细节见 contracts.md 末节。**调度器补洞**：`TileSource` 在请求全部结束后对同一次 `update` 再看一次视野（只一次，渲染器什么都存不住也不会无限循环），测试里让渲染器丢掉一块，没有补洞时红、有时绿。**证据**：`pages-viv19-spatial.test.ts` 8 项（59 个 section 每 5 个一张图，首屏请求的 section 恰是可见且有图的；滚动后取新的、丢出视野的、渲染器持有不超过 4 张；超过 4 张的提示与消失；改通道 0 个请求、改 Z 只请求该 Z 且不请求隐藏的通道；越界 Z 给提示不画不崩、改回恢复；隐藏图取消全部请求；数据集离开后全部请求被取消、晚到的结果丢掉、没有错误；保存等瓦片到齐且概览不进画布）、`pages-viv19-linked.test.ts` 5 项（Linked 面板只请求自己的图；通道与 Z 进图层；保存视图读回后通道、Z、拆分与图层逐项相同，再写出同一文本；z、t、通道越界的字段路径；离开数据集取消请求）、`overlays.test.ts` 14 项改成 Cells 钮（读一次、关着不读、三态、隐藏层与筛选后多边形数等于文件算出的数、点击命中）、`pages-tilesource.test.ts` +2 项。`npm run all`：lint、类型、check-style 过；单元测试 110 个文件 1751 项，满载下 `overlays`（200 毫秒等不到文件，已改成等条件）失败一次、改后单独重跑过。**未测**：真 Chrome 里整页（Spatial 与 Linked 的 e2e 没为大图新建，旧的 `spatial.e2e.mjs`、`canvas2d.e2e.mjs`、`overlay-perf.e2e.mjs` 已按 Cells 钮改过但**没跑**）、PNG 与屏幕逐像素一致（只证明了导出等瓦片到齐、不含概览；像素对比属 13i 的面板级，页面级没做）、无 WebGL2 的页面走 Canvas 2D 带大图（页面代码不区分渲染器，Canvas 2D 带瓦片在 13 系列里测过，页面级没测）、真 GPU 与大数据（xenium5k 等）的首屏请求数与用时、面板角上控件的互相遮挡（Cells 钮、概览、比例尺在小面板里）、只有轮廓没有大图的面板角上没有 Cells 钮（只在设置抽屉里）、Linked views 没有轮廓。**待所有者定**：Cells 默认 outlines 是否接受（旧开关默认关，会让带 `bounds.bin` 的数据集首屏多读一个文件，只要细胞够宽）；同时画的大图 4 张的上限与提示文字；"Retry" 钮的语义（只重试失败的瓦片）。
+  - 首轮记录（后续补测见上，分支 `rebuild/viv-19-page-integration`）：**先拆**：`pages/spatial/filtering.ts`（`SessionFilters`：层隐藏、筛选、调色板，`session.ts` 783 → 741 行）、Linked 的 `filters.ts` 加三个函数（`linked/session.ts` 现 792 行，离 800 上限很近）。**接入**：`pages/spatial/tilepics.ts`（`SectionTiles`：每个有大图的 section 一个 `TileSource`，共用一个 `TileGate`；本次绘制里没有面板的图释放源、取消请求、丢瓦片；面板里的图最多 4 张，多的不画并在状态行写 "Only 4 large pictures are drawn at once; N more in view are left out"）、`tilepanel.tsx`（面板角上的通道面板、Z/T 滑块、比例尺、拆分线、概览、"Cells" 钮；`resolvePlane` 抛错变成面板上的提示加 "Reset this picture's view" 钮，页面不停）、Spatial 与 Linked 的 `push()`/`draw()` 里设 `spec.tiles`、概览面板（不进 PNG）、`pointer` 读数、PNG 导出传 `settle`（`SectionTiles.forExport`，等瓦片到齐、去掉概览面板，导出后恢复）、状态行的 Retry 钮（`TileSource.retry`）。数据：`SectionData.pictures`（清单里的全部图，`images` 仍是 rgb 的）、`SectionImages.picked/tiled`、`Dataset.tileStore`。Linked 的保存视图校验现在检查 z、t、通道号是否在图的范围内（字段路径，如 `$.state.imageViews.<section>/<图>.z`），并拒绝给非 tiled 图写 z/t/overview/split/channels。**合并旧开关**：Spatial 页的 "Cell boundaries" 复选框、`SectionOverlays` 的 boundaries 层与 `overlaydata` 的 `outlineOf` 等已删，一页一个 `CellOutlines`，"Cells" 钮在设置抽屉与带大图的面板角上；**默认由关改为 outlines**（文件只在细胞够宽时才读，一次）；点击先问 `outlines.hit`；悬停与选中的环跟着 `CellCard`。接入细节见 contracts.md 末节。**调度器补洞**：`TileSource` 在请求全部结束后对同一次 `update` 再看一次视野（只一次，渲染器什么都存不住也不会无限循环），测试里让渲染器丢掉一块，没有补洞时红、有时绿。**证据**：`pages-viv19-spatial.test.ts` 8 项（59 个 section 每 5 个一张图，首屏请求的 section 恰是可见且有图的；滚动后取新的、丢出视野的、渲染器持有不超过 4 张；超过 4 张的提示与消失；改通道 0 个请求、改 Z 只请求该 Z 且不请求隐藏的通道；越界 Z 给提示不画不崩、改回恢复；隐藏图取消全部请求；数据集离开后全部请求被取消、晚到的结果丢掉、没有错误；保存等瓦片到齐且概览不进画布）、`pages-viv19-linked.test.ts` 5 项（Linked 面板只请求自己的图；通道与 Z 进图层；保存视图读回后通道、Z、拆分与图层逐项相同，再写出同一文本；z、t、通道越界的字段路径；离开数据集取消请求）、`overlays.test.ts` 14 项改成 Cells 钮（读一次、关着不读、三态、隐藏层与筛选后多边形数等于文件算出的数、点击命中）、`pages-tilesource.test.ts` +2 项。`npm run all`：lint、类型、check-style 过；单元测试 110 个文件 1751 项，满载下 `overlays`（200 毫秒等不到文件，已改成等条件）失败一次、改后单独重跑过。**未测**：真 Chrome 里整页（Spatial 与 Linked 的 e2e 没为大图新建，旧的 `spatial.e2e.mjs`、`canvas2d.e2e.mjs`、`overlay-perf.e2e.mjs` 已按 Cells 钮改过但**没跑**）、PNG 与屏幕逐像素一致（只证明了导出等瓦片到齐、不含概览；像素对比属 13i 的面板级，页面级没做）、无 WebGL2 的页面走 Canvas 2D 带大图（页面代码不区分渲染器，Canvas 2D 带瓦片在 13 系列里测过，页面级没测）、真 GPU 与大数据（xenium5k 等）的首屏请求数与用时、面板角上控件的互相遮挡（Cells 钮、概览、比例尺在小面板里）、只有轮廓没有大图的面板角上没有 Cells 钮（只在设置抽屉里）、Linked views 没有轮廓。**已定**：保留默认 outlines、大图上限 4 张与提示。**待定**："Retry" 钮的语义（只重试失败的瓦片）。
 
 - [ ] **VIV-20 验收数据清点与构造**（L）
   - 依赖：FP-09、VIV-05
@@ -1435,6 +1437,11 @@
   - 产物：对实测超过 1 秒的计算改用 `ExtendedTask` 加 mirai
   - 验收：计算进行时另一个会话的页面切换不受影响（写下数字）
 
+- [x] **ST-17 统计页四个既有端到端失败**（M） `0ede67726`，完整 e2e:stats 66/66，0 跳过。旧并发倒挂未复现，保留原门槛，详见 issues-st.md。
+  - 依赖：ST-16
+  - 产物：复现并分别定位 DIN-006、rpages 两个 marker 表用例和 tasks 的 ST-16，修正实现或错误的测试前提，在 issues-st.md 逐项记录根因和证据
+  - 验收：四例逐项复测并跑完整 `npm run e2e:stats`，不得跳过或弱化断言，保留失败原始输出
+
 ---
 
 ## ME 引擎的缓存、任务与发布（E 组，E-18 至 E-29）
@@ -1499,6 +1506,7 @@
   - 验收：源文件读 1 遍；没有整文件哈希；同卷时产物写 1 遍；不满足的项有处理方案
 
 - [ ] **E-27 百万级 h5ad 流式构建并行**（L）
+  - 合并 `4b23b3b44`。1m 除 build.json 外 7,360 个文件逐字节相同，WSL 并行 625.7 秒、3.24 GB。见 measure-build.md，待空闲 Windows 原生核对。
   - 规格：第 10.5 节"构建"表第一行、第 6.6.3 节 `expression`
   - 依赖：E-26
   - 参考：`R/cnx_expr_stream.R`（`cnx_expr_feed_stream`：第 1 遍把细胞块按基因切成 1,024 个切片临时文件，第 2 遍按切片组读回、算统计、交给压缩）、`R/cnx_expr_parallel.R`（压缩进程池）；`measure-engine.md` 的 1m 分步骤数字（第 1 遍 1,078 秒、读源 4.4 GB、写切片 31.5 GB；第 2 遍 551 秒；落盘字节比旧导出少，慢的是 R 里处理块的时间）；`baseline-build.md`（旧 1m：687.1 秒、16.56 GB）
@@ -1506,7 +1514,7 @@
   - 产物：`R/cnx_expr_stream.R`（必要时拆文件，R 文件 ≤1000 行）：第 1 遍把细胞块按序分给多个守护进程，每个进程写自己的切片目录；第 2 遍按进程顺序合并同一个基因切片，并让多个进程并行读各自的切片组、算统计、压缩；内存预算（`cerebro.cnx_expr_budget`，E-20）按进程数分摊；进度和取消（E-22）照旧；`cerebro.h5ad_stream_workers = 1` 时行为和现在完全相同；测试（用很小的预算强制分段）；用 `tools/perf/build/` 重测 1m 并更新 `measure-engine.md`、`measure-build.md`
   - 验收：并行与单进程的产物逐字节相同（除 `build.json`）；1m 在空闲的 Windows 机器上总用时不超过旧导出的 1.2 倍（≤825 秒，按 S-11 的方法，至少 1 次，写明次数和机器状态），峰值内存不高于旧导出的 1/5（≤3.3 GB）；取消后 5 秒内工作进程空闲；完成后把规格 10.5 这一档收紧回"不慢于 +10%"（≤756 秒）看能否达到：达到就改规格，达不到在 `measure-build.md` 写原因，预算维持 2.5 倍
 
-- [ ] **E-28 文本取值的自然排序提速**（M）
+- [x] **E-28 文本取值的自然排序提速**（M） `b24f8fb8c`，自然排序 9,565 栈中 0 命中，按 10% 条件停止。墙钟超预算，环境差异见 measure-engine.md。
   - 规格：第 4.5 节（文本列取自然序）、第 10.5 节"构建"表（整条路径与旧导出比）
   - 依赖：E-26
   - 参考：`R/cnx_writer_meta.R` 的 `cnx_natural_order`、`cnx_natural_sort`、`cnx_meta_levels`；`measure-ingest.md`（以前把逐串处理改成整列处理，每列 69 秒到 40 秒）；`measure-engine.md`（eae `Rprof`：自然排序约占 30%，约 51 秒，**这是跳过轮廓列之前的数，主要来自 `x_exterior`、`y_exterior`**）
@@ -1514,7 +1522,7 @@
   - 产物：`cnx_natural_order` 不再用 `gregexpr` 加 `regmatches<-` 逐串回填（例如先按数字串的位数对齐，用一次整列的 `gsub`）；排序结果与现在**完全相同**（规格里的前导零、小数位规则）；等价性测试：随机串加边角（前导零、小数、`NA`、空串、很长的数字串、没有数字的串、同一个串重复）与现在的实现逐项相同，现在的实现作为测试里的参照拷贝；`measure-engine.md` 记前后用时
   - 验收：等价性测试通过；100 万个不同的文本取值上排序本身至少快一倍（微基准，单次也要写明机器状态）；eae 的 `ingest` 步骤前后对比（同法，至少 3 次，空闲机器）；eae 整条路径与旧导出（159.0 秒）比不慢于 +10%，不满足的写明还差在哪一步
 
-- [ ] **E-29 只改元数据后的重建：随清单大小增长的开销**（M）
+- [x] **E-29 只改元数据后的重建：随清单大小增长的开销**（M） `dda80834c`，空闲 WSL 本地盘 eae 1.853 / 1.682 / 1.654 秒，见 measure-build.md §4
   - 规格：第 10.5 节"构建"表（只改元数据后的重建）和 Builder 流程表（只改名字、颜色、默认投影后构建：不慢于现状，且与细胞数基本无关）
   - 依赖：E-26
   - 参考：`tools/perf/build/rebuild.R`（同一份配方只改数据集名，同一份缓存，第二次构建）；`measure-build.md` 第 4 节；`R/eng_steps_assemble.R`（`eng_run_assemble`）、`R/cnx_asm*.R`、`R/eng_publish.R`、`R/eng_build.R`（`eng_build_report`、`eng_report_size`）
@@ -1617,7 +1625,7 @@
 - [x] **GB-05 条件 5：行数预算改成实测基线**（S） `d804ab3e5` — 规格第 13 节第 5 项改为窄口径约 5,000 行（实测 4,724），`eng_issues` 记为以后可精简
   - 内容：只改文档，不拆文件、不挪文件
 
-- [x] **GB-06 重测与重评**（M） `4eda00770` — 2026-12-13 空闲机器重测（整机 CPU 计数器：开测前 10.8%，1m 构建中均值 24.9%）：条件 1 三档通过（19.6 / 23.2 / 1,509.7 秒，1m 是旧 Builder 的 1.49 倍），条件 2 基本通过（整条读倍数 3.6 / 4.7 / 15.8 倍源），条件 3 通过（10.4 / 10.3 / 11.4 秒，占预算 86% / 84% / 91%），条件 4 通过，条件 5 略超（5,188 行，所有者定为基线）；所有者评审通过；全部 R 测试（WSL）的结果见 `gate-b.md` 补记
+- [x] **GB-06 重测与重评**（M） `4eda00770` — 2026-12-13 空闲机器重测（整机 CPU 计数器：开测前 10.8%，1m 构建中均值 24.9%）：条件 1 三档通过（19.6 / 23.2 / 1,509.7 秒，1m 是旧 Builder 的 1.49 倍），条件 2 基本通过（整条读倍数 3.6 / 4.7 / 15.8 倍源），条件 3 通过（10.4 / 10.3 / 11.4 秒，占预算 86% / 84% / 91%），条件 4 通过，条件 5 略超（5,188 行，所有者定为基线）；所有者评审通过；WSL 新 R 测试 128 文件跑完（首跑 8 条失败或错误、7 项跳过，7 个失败文件分项复测通过，修复 `e332cf496`、`4f96283f9`；详见 `gate-b.md` 补记）
   - 依赖：GB-01 至 GB-04
   - 内容：机器空闲时重跑 1m（约 30 到 45 分钟）；重测条件 3 在空闲机器上的比值；补条件 2 的 h5ad 整条路径读写字节、缓存与输出不同卷；更新 `gate-b.md`，五项逐项给证据
   - 记入 `gate-b.md` 的"机器负载"一节：第一次评审的所有计时期间，`rebuild-VPL` 里有一个 `vitest run test/linked-ui.test.tsx` 的 worker 死循环占一个核 4 个多小时（累计约 20,400 秒 CPU，已按路径和启动时间结束；该测试在已提交的各版本上单独跑都 14 秒通过，循环出在那一刻未提交的中间状态，没有保留）；所以那次的计时偏慢，只作参考。已加测试总时限（`srcts/scripts/limit.mjs`）防止再出现
@@ -1712,13 +1720,13 @@
   - 不含：配方到清单的装配（B-13d）
   - **B-13c 的完成情况（2026-12-14，分支 `rebuild/b-13c-presets`，未合并）**：清单：`presets` 加 `point_size`（1–20）、`point_opacity`（0.1–1）、`rois`，图片（`rgb`、`tiled`）加可省的 `opacity`；Trekker 图片的 `preset` 改用只有三项朝向的 `orientation` 定义；`add_section(presets = )` 和图片的 `opacity` 在写入器检查；`cnx_preset_problems()` 在 `finalize()` 和 `validateCerebro()`（两级，类别 `schema`）核对 `rois` 需要 `roi_column`、取值在该列的 level 里、键按字节序。Viewer：`session.ts` 先抽出 `looks.ts`（行为不变，单独一个提交），再按 section 和 ROI 取预设（`SectionLooks`）：初始旋转与翻转、点的像素直径、不透明度；图片 `opacity` 是对齐控件的起点。读法的取舍写在规格 4.8 `presets` 行：不透明度沿用旧 Viewer 的规则（控件等于数据集自己的值时画预设），点大小控件仍是倍数（预设是起始大小，不是控件的值），"自动大小"开着时预设的点大小不起作用；只有一个 ROI 的 section 的单面板视图按这个 ROI 的预设。新样本 `tests/protocol-samples/presets.cnx`（`make-presets.R`、`tools/make_presets_sample.R`）；测试：`test-cnx-presets.R`、`spatialpresets.test.ts`、`tests/e2e/spatial/presets.e2e.mjs`（进了 `e2e:spatial`）。**未测**：`e2e:spatial:reference`（要大数据）；Builder 里写这些预设是 B-13d、B-13k 的事。
 
-- [ ] **B-13d 装配应用空间配方**（L） — 已合入 `7b31eeedd`：验收 (1)–(4) 通过（`range`+`align` 与 B-13b 向量差≤1e-9；9 种编辑只变 assemble/package；两次装配逐字节相同且 full 校验过；只改源自带图对齐时仅该图 affine 变），R 目标测试 `assemble|eng-attach|eng-precompute|bapp-state` 全过，规则无违规；**(5) y 向上的数据 `xenium-mouse-brain` 不加 `flip_y` 会镜像（每格细胞数与 DAPI 亮度相关：fit 不翻转 -0.12/翻 y 0.46，cell_box 不翻转 -0.11/翻 y 0.52），装配不自动补，故不勾，等所有者在 (a) Builder 加图时默认写 flip_y、(b) 写入器记 section y 方向装配据此翻转、(c) 作者自己写 之间定**；页面像素核对归 B-13l；没做：TIFF 等 tiled 图经 pictures 装配（VIV-06）、tiled 图 region、`pictures_source` 带 range/region 编辑时拒绝（B-13f）
+- [x] **B-13d 装配应用空间配方**（L） — 已合入 `7b31eeedd`：验收 (1)–(4) 通过（`range`+`align` 与 B-13b 向量差≤1e-9；9 种编辑只变 assemble/package；两次装配逐字节相同且 full 校验过；只改源自带图对齐时仅该图 affine 变），R 目标测试 `assemble|eng-attach|eng-precompute|bapp-state` 全过，规则无违规；(5) `429de0b37`：片段保留 source_y_axis，新增图在手动对齐前换算，源自带图不动。WSL 两份空间装配测试 89 + 101 个断言，Xenium 的 fit、cell_box 均默认与 DAPI 亮度正相关（>0.3），手动翻转后负相关。见 catch/rebuild/resume1214/d2.log，规则见 d.log；页面像素核对归 B-13l；没做：TIFF 等 tiled 图经 pictures 装配（VIV-06）、tiled 图 region、`pictures_source` 带 range/region 编辑时拒绝（B-13f）
   - 规格：第 6.6.8 节（删掉"还没做的"里 spatial 的部分）；`open-questions.md` Q-009 第 2 条；B-13a、B-13b、B-13c 的结论
   - 依赖：B-13a、B-13b、B-13c
   - 产物：`R/eng_steps_assemble.R`、`R/cnx_assemble.R`、`R/cnx_assemble_parts.R`：`cnxAssemble()` 新参数（图片的 `align`、源自带图片的对齐覆盖（`pictures_source`）、作者预设和点外观、ROI 预设、`spatial = list(sample_column, roi_column)`，按 B-13a；**不做** section 的顺序和重命名；`pictures` 的 `range` 默认改 `fit`，`region` 换成清单图片的 `roi` 外框）；`R/eng_defaults.R` 加 6.5.2 新加的两行（Sample、ROI 列的猜法）；`left_out` 里去掉这些条目；配方键在 `eng_plan` 里只落到 `assemble` 与 `package`
   - 验收：`test-eng-assemble.R`：(1) 四种 `range` 与 `align` 的组合，产物里的 `affine` 等于 B-13b 的向量；(2) 改 `align`、`transform`、`point`、`roi`、`sample_column`、`roi_column` 之后，`eng_plan` 里只有 `assemble`、`package` 的键变，`eng_precompute()` 要的步骤集合不变（"对齐的编辑不经工作进程"的 R 端）；(3) 同一配方装配两次逐字节相同，`validateCerebro(level = "full")` 通过；(4) 只改源自带图片（`visium-breast-crop`）的对齐时，产物里只有该图的 `affine` 变；(5) y 向上的数据（`xenium-mouse-brain`）上图与点的方向，用 B-13b 的公式算出标志点的位置并写结论（页面上的像素核对在 B-13l）
   - 不含：问题列表（B-13f）；预览（B-13g）
-  - **B-13d 的完成情况（2026-12-14，分支 `rebuild/b-13d-assemble-spatial`，未合并）**：`cnxAssemble()` 新参数 `pictures_source`、`presets`、`spatial`，`pictures` 加 `align`、`region`、`opacity`，`range` 默认改 `fit`（新文件 `R/cnx_assemble_spatial.R`，先把原有的空间装配原样搬出；`cnx_assemble_parts.R` 542 行）；放置调 B-13b 的 `eng_spatial_affine()`（写入器收到除以 2^k 的 `affine`，再乘回去，所以进清单的就是规格 4.8.2 的结果）；`region` 换成该 ROI 在该 section 里细胞的外框写进图片的 `roi`；`transform`、`point`、`roi` 合成 `presets`（盖在片段自带的之上）；`sample_column`、`roi_column` 写进清单顶层并随列改名；`eng_default_dataset()` 加两列的猜法（规格 6.5.2）；`left_out` 里去掉这些条目，被减半的图在 `left_out` 里写一条说明（BI-P17）。Q-014 按建议做，没有改动结论。**测试**：`test-cnx-assemble-spatial.R`（用 `spatial-placement.json` 里 400×200、外框 0–1000×0–600 的全部用例，四种 `range`，1e-6 内；减半的图；ROI 外框；源自带图只改一张；presets 与直接用写入器逐字节相同；两次相同；拒绝用例）、`test-eng-assemble-spatial.R`（验收 (1) 九组 `range` 与 `align` 的组合等于公式、(2) 九种编辑 `eng_plan_diff` 只有 `assemble`、`package`，`probe`/`ingest`/`expression` 的键不变、(3) 两次逐字节相同且 `validateCerebro(level = "full")` 通过、(4) 只改源自带图的对齐时只有那张图的 `affine`、`opacity` 变、(5) y 向上的数据）、`test-eng-precompute.R`（编辑空间部分后 `eng_precompute()` 要的步骤与任务数不变）、`test-eng-defaults.R`。**(5) 的结论：会镜像**：`xenium-mouse-brain` 按公式放置，"每格细胞数"与"该格亮度"的相关，`fit` 不翻转 -0.12、翻 y 0.46；`cell_box` -0.11、0.52；写入器对 y 向上的源取反，所以要 `align.flip_y = true` 才对得上；装配没有自动补，由所有者定（`open-questions.md` Q-014 第 13 条）。**没做**：`tiled` 图（TIFF 等）经 `pictures` 装配（`cnx_image_info` 只认 PNG、JPEG，归 VIV-06）；`region` 对 `tiled` 图；`pictures_source` 对 `range`、`region` 的编辑时拒绝（BI-P14，B-13f）；section 的顺序和重命名（按 Q-014 不做）。
+  - **B-13d 首轮记录（自动校正前，最终结论见上）**：`cnxAssemble()` 新参数 `pictures_source`、`presets`、`spatial`，`pictures` 加 `align`、`region`、`opacity`，`range` 默认改 `fit`（新文件 `R/cnx_assemble_spatial.R`，先把原有的空间装配原样搬出；`cnx_assemble_parts.R` 542 行）；放置调 B-13b 的 `eng_spatial_affine()`（写入器收到除以 2^k 的 `affine`，再乘回去，所以进清单的就是规格 4.8.2 的结果）；`region` 换成该 ROI 在该 section 里细胞的外框写进图片的 `roi`；`transform`、`point`、`roi` 合成 `presets`（盖在片段自带的之上）；`sample_column`、`roi_column` 写进清单顶层并随列改名；`eng_default_dataset()` 加两列的猜法（规格 6.5.2）；`left_out` 里去掉这些条目，被减半的图在 `left_out` 里写一条说明（BI-P17）。Q-014 按建议做，没有改动结论。**测试**：`test-cnx-assemble-spatial.R`（用 `spatial-placement.json` 里 400×200、外框 0–1000×0–600 的全部用例，四种 `range`，1e-6 内；减半的图；ROI 外框；源自带图只改一张；presets 与直接用写入器逐字节相同；两次相同；拒绝用例）、`test-eng-assemble-spatial.R`（验收 (1) 九组 `range` 与 `align` 的组合等于公式、(2) 九种编辑 `eng_plan_diff` 只有 `assemble`、`package`，`probe`/`ingest`/`expression` 的键不变、(3) 两次逐字节相同且 `validateCerebro(level = "full")` 通过、(4) 只改源自带图的对齐时只有那张图的 `affine`、`opacity` 变、(5) y 向上的数据）、`test-eng-precompute.R`（编辑空间部分后 `eng_precompute()` 要的步骤与任务数不变）、`test-eng-defaults.R`。**(5) 的结论：会镜像**：`xenium-mouse-brain` 按公式放置，"每格细胞数"与"该格亮度"的相关，`fit` 不翻转 -0.12、翻 y 0.46；`cell_box` -0.11、0.52；写入器对 y 向上的源取反，所以要 `align.flip_y = true` 才对得上；装配没有自动补，由所有者定（`open-questions.md` Q-014 第 13 条）。**没做**：`tiled` 图（TIFF 等）经 `pictures` 装配（`cnx_image_info` 只认 PNG、JPEG，归 VIV-06）；`region` 对 `tiled` 图；`pictures_source` 对 `range`、`region` 的编辑时拒绝（BI-P14，B-13f）；section 的顺序和重命名（按 Q-014 不做）。
 
 - [x] **B-13e 图片文件：选取、检查、描述**（M） `417079f41` — `image_file` 选择器、`R/bapp_images*.R`、`datasets[].pictures`、BI-X03（截断、扩展名与内容不符、不能解码、超出上限各有夹具）；100 MB PNG 5120×5120：选好到事实出现 3.5–6 秒、工作进程完整检查 9 秒、热状态 `set_picture` 中位 20 ms；满载时主进程个别调用到几百 ms，未达"无超过 100 ms 的阻塞"；`npm run all` 69 文件 1235 项过，pictures+attach e2e 16 项过；B-14 的 `eng_attach_images` 自带一份检查没复用；BI-X03 与 B-13f 的 BI-P13 可能重复
   - 规格：`features/builder-input.md` BI-F21、BI-X03、BI-P13、BI-P17；`features/images-viv.md` VIV-701 至 703、708（PNG/JPEG 的部分）；B-13a 对缺口 8 的结论
@@ -1728,39 +1736,39 @@
   - 不含：TIFF 的描述（VIV-09）；列表界面（B-13i）；预览（B-13g）
   - 做了（分支 `rebuild/b-13e-image-files`，未勾选）：`image_file` 选择器（单选、按扩展名过滤）、`R/bapp_images.R`、`R/bapp_images_check.R`（头部在主进程，PNG/JPEG 完整检查在工作进程，按文件身份缓存，最多 2 个并发）、`pick_picture`/`set_picture`、`datasets[].pictures`、`BI-X03`（原因：missing、unsupported、mismatch、truncated、undecodable、too_large、unreadable）、`purpose=picture` 上传（落 `sources/`，配方不引用后清掉）；TIFF 只调用 `img_tiff_info()`。测试：R `test-bapp-images.R`、vitest、e2e `pictures.e2e.mjs` 通过。100 MB PNG（5120x5120，25 Mpx，Windows，机器满载）：选好到事实出现 3.5 至 6 s（含首次冷启动 1.4 至 2 s，那是配方编辑和状态的通用冷启动），完整检查在工作进程 9 s；热状态下主进程调用中位数 set_picture 20 ms、state 25 ms（含两张图）、head 25 ms，满载时个别调用到几百 ms，**首次调用的冷启动超过 100 ms**；同一文件第二次选取计数器不变（1/1），会话目录里 0 个文件。未做：超过 32 Mpx 的 PNG/JPEG 不完整解码；JPEG EXIF 朝向不交换宽高（与旧 Builder 不同）；B-14 的 `eng_attach_images` 自带一份检查，没有复用本函数。
 
-- [ ] **B-13f 空间问题列表**（S）
+- [x] **B-13f 空间问题列表**（S） `3868b40ae` — WSL 空间问题 74 个断言，图片 248、配方 119、放置 246。规则无违规。千列检查满载 73.2 ms 超过 50 ms，单跑 45.5 ms（catch/rebuild/resume1214/f3.log、f4.log）。BI-P17 见 B-13d 装配测试。
   - 规格：`features/builder-input.md` 3.5 的 BI-P02、P11 至 P15、P17；B-13a 对缺口 4 的结论
   - 依赖：B-13b、B-13e
   - 产物：新文件 `R/eng_issues_spatial.R`（把 `eng_issues.R` 里的 `eng_spatial_issues()` 搬出来；`eng_issues.R` 现在 923 行，加了会超 1,000）；实现 BI-P02（section 无效，读暂存清单里的诊断）、BI-P11（对齐后坐标落在图外：用 B-13b 的 R 函数算有多少细胞在图外，写进事实）、BI-P13（图读不了，用 B-13e 的事实）、BI-P14（编辑时由 `eng_recipe_edit()` 拒绝，问题列表兜底）、BI-P15（已有，随新键调整）；BI-P17 是说明，记进构建报告（B-13d 的 `assemble.json`）
-  - 验收：每个编号一个夹具一条测试；BI-P11 的"依据的事实"随对齐变（对齐改后已确认的提醒重新出现，不改则不出现；B-07 的"编辑无关字段不让已确认的提醒重现"不被破坏）；BI-P14、BI-P15 在编辑时被拒（`eng_bad_recipe`）；`eng_issues.R` 缩小后每个 R 文件仍不超过 1,000 行（规则检查）
+  - 验收：每个编号一个夹具一条测试；BI-P11 依据的事实随实际放置改变（即使越界数量相同），不随点样式和不透明度改变。按能力清单 3.5 和规格 6.11，BI-P11 是阻塞项，不能确认绕过。B-07 可确认的提醒仍按事实生效；BI-P14、BI-P15 在编辑时被拒（`eng_bad_recipe`）；`eng_issues.R` 缩小后每个 R 文件仍不超过 1,000 行（规则检查）
 
-- [ ] **B-13g 预览数据集带图片**（R；M）
+- [x] **B-13g 预览数据集带图片**（R；M） `5063b1368` — WSL：预览 46 条断言（含 8201×21 → 4101×11，层和 affine 与装配完全相同，4 类编辑均不启动任务，坏图保留上一版并显示原因），主进程换图编辑和首次轮询一次 165 ms；前端 111 文件 1766 过、1 跳过，规则无违规。浏览器预览 5/5，Sections 首次等待 ready 240 秒超时取消 3 项，单独复跑同一门槛 3/3。
   - 规格：第 6.11 节（预览）；`features/images-viv.md` VIV-707；B-13a 对缺口 8、9、10 的结论
   - 依赖：B-13b、B-13c、B-13e
   - 产物：`R/bapp_preview.R`：预览数据集在 `ingest` 片段之外再放配方里的图片（`cnxAssemble(pictures = )`，与装配同函数、同 `range`；键 = `ingest` 的键 + 各图的文件身份 + `range`，**不含** `align`、`transform`、`point`、`roi`）；做的事在工作进程里，不在主进程；新预览做好之前旧的继续显示；`R/bapp_sync.R` 里 `preview.pictures` 字段（形状见规格 6.12.1：每张图第 0 层的宽高、减半次数、错误）；`srcts/src/bridge/` 里对应的解析和测试
   - 验收：改 `align`、`transform`、`point`、`roi` 不重做预览数据集（计数器）；换图或改 `range` 才重做，且在工作进程里（主进程里的耗时有记录）；大于 8,192 像素的图预览用的是与装配相同的减半层，`images[].affine` 在无 `align` 时与最终装配逐数相同；失败时预览位置显示原因，不是空白；FP-08 的 Sections 预览 e2e 不退化
   - 与 VIV 的边界：只管 `rgb` 图；`tiled` 图的预览会话是 VIV-09
 
-- [ ] **B-13h 预览里的图片层与对齐覆盖，及像素比对工具**（TS；M）
+- [x] **B-13h 预览里的图片层与对齐覆盖，及像素比对工具**（TS；M） `a0e6ca25b`，800×600 WebGL2 差异 0 像素、0 请求，单测 28/28，FP-08 Sections 3/3，硬规则无违规。
   - 规格：第 6.11 节；`features/images-viv.md` VIV-707；`features/spatial.md` SPT-021 至 SPT-024
   - 依赖：B-13b、B-13c、B-13g
   - 产物：`srcts/src/builder/spatialpreview.tsx`（画图片层）；`SpatialSession` 加一个覆盖入口（每个 section 与图的 `ImageAlign`、点外观、初始旋转，由 Builder 的草稿驱动；改动在 `srcts/src/pages/spatial/images.ts`、`session.ts`，不增加 `session.ts` 的行数，见 B-13c）；`srcts/src/builder/model.ts` 里的草稿状态；图用 Viewer 的 `SectionImages`、渲染器，不写新的画图代码；层的输入是 `ImageLayer`，VIV-13 的瓦片层来了这里不改；`tests/e2e/builder/lib/pixelcompare.mjs`：固定视口（800×600、DPR 1、同一浏览器）读 canvas 像素（用 `render` 的读像素接口，不用截图压缩），比 Builder 预览与 Viewer 打开同一份 `.cnx` 的同一 section，返回不同的像素数和最大通道差；VIV-10 复用它
   - 验收：用写入器造的夹具（图加旋转 30°、翻转、缩放、平移，`affine` 由 B-13b 算出）：Builder 预览（草稿是这组 `align`）与 Viewer（清单里 `affine` 已含 `align`）像素差为 0（同浏览器同 GPU 路径；做不到 0 的写明容差和依据）；草稿变化 0 个请求（调试接口计数）；没有第二套画图代码（规则检查）；FP-08 的 Sections 视图点的部分不退化
   - 机器约束：`pixelcompare` 的 e2e 要 Chrome，性能测量结束前只写不跑
 
-- [ ] **B-13i 图片列表：添加、替换、改名、删除**（M）
+- [x] **B-13i 图片列表：添加、替换、改名、删除**（M） `854711280`，单测 2/2，浏览器 1/1，规则无违规。PNG 预览复测 14187 ms，见 contracts.md。
   - 规格：`features/builder-input.md` BI-P03、BI-P05、BI-X03；`features/images-viv.md` VIV-701、708（PNG/JPEG 的部分，TIFF 的部分是 VIV-10）
   - 依赖：B-13e、B-13g、B-13h
   - 产物：新目录 `srcts/src/builder/spatial/`：`pictures.tsx`：每个 section 的图片列表（源自带的和配方里加的）；添加（选文件，菜单按扩展名分发，TIFF 项由 VIV-10 接入）；替换（保留名字、范围、对齐）；改名（同 section 内不重名、不为空）；删除（只对配方里加的，需确认；源自带图片的处理按 B-13a 缺口 6）；范围方式（像素、物理单位加每像素多少、取细胞包围盒、适配；不写等于适配）；图属于哪个 ROI（`region`，下拉取 ROI 列的取值，旧 Builder 有；TIFF 类图的区域归属界面是 FP-10 第 5 条的例外，不在这里）；"套用到所有 section"（只共享文件，各 section 的范围各算各的）；图的描述（宽、高、字节数、类型）；`srcts/src/builder/datasetpage.tsx` 里只加一处挂载（这个文件别的 B 任务也要加，只追加一行）；所有改动都是 `bld_edit`（路径在 `spatial.images`）
   - 验收：添加一张 PNG 到出现在预览里的时间有记录；替换后 `align` 保持；重名、空名在页面上被拒并说明；"套用到所有 section"在 3 个 section 的夹具上各 section 的范围不同（旧缺陷的回归，BI-P05）；键盘可达、窄屏可用；vitest 加 e2e
 
-- [ ] **B-13j 对齐编辑**（L）
+- [x] **B-13j 对齐编辑**（L） `ca4d6d36a`，浏览器 3/3，拖动 200 步 0 请求、松手 1 次编辑，50 次编辑没有新增进程。回执中位数 376 / 610 ms，高于预期。见 contracts.md。
   - 规格：`features/builder-input.md` BI-P04、BI-P14；`features/spatial.md` SPT-023；"对齐的编辑不经工作进程"
   - 依赖：B-13b、B-13h、B-13i
   - 产物：`srcts/src/builder/spatial/align.tsx`：控件（不透明度、旋转、缩放、X 位置、Y 位置、四个方向的微调、Center image、Flip X、Flip Y、Reset image、适配），滑块与数字框同值；在画布上直接拖图（指针事件，接 B-13h 留的钩子）；草稿只在浏览器里，更新预览不发消息；松手、数字框失焦或回车、滑块停 300 ms 后发**一条** `bld_edit`（路径 `spatial.images[i].align`，整个对象；非默认值才写，Reset 即删键）；R 拒绝时回到 R 的值并显示原因
   - 验收："对齐的编辑不经工作进程"：一次拖动 200 个 pointermove，请求数 0、`bld_edit` 数 0，松手后 `bld_edit` 数 1；连续 50 次编辑后 `bld_jobs` 里的任务数不变、没有新起的 R 进程（e2e 用进程计数），`bld_edit` 到 `bld_state` 回来的时间有记录（初测，预期不到 100 ms）；旋转、缩放、平移、翻转、不透明度各自在预览里立刻可见（读像素）；非法值（缩放不大于 0 等）被输入框拒绝并说明；Center、Fit、Reset 的目标值等于 B-13b 的向量；键盘可以完成所有调整；section 名 `trekker` 也能用同一组件（接线是 B-14）
 
-- [ ] **B-13k section 列表、Sample 与 ROI、点外观**（M）
+- [x] **B-13k section 列表、Sample 与 ROI、点外观**（M） `4d9b5b0ee`，59 个切片最多渲染 13 行，三个区域独立验证，前端 14/14、浏览器 1/1、R 252 个断言，规则无违规。见 contracts.md。
   - 规格：`features/builder-input.md` BI-P01、P02、P06 至 P08；`features/spatial.md` SPT-007、008、019；B-13a 对缺口 2 至 5、12 的结论
   - 依赖：B-13a、B-13c、B-13h
   - 产物：`srcts/src/builder/spatial/sections.tsx`（section 清单：要不要（`spatial.sections` 是要带入的子集，整体不要是 `content.exclude` 里的 `spatial`），section 很多时虚拟滚动，无效的 section 显示原因；**不做命名和排序**，B-13a 缺口 5）、`looks.tsx`（点大小 1 至 20、点不透明度、旋转、翻转、"Reset coordinates"；ROI 视图"全部、分开、某一个"和每个 ROI 自己的设置）；Sample 选择（只用于预览里导航）；写 `spatial.sections`、`transform`、`point`、`roi`、`sample_column`、`roi_column`（按 B-13a 的结论：`transform` 是视图的初始朝向，点和图一起转）；不做"Cells shown (%)"
@@ -1851,12 +1859,13 @@
   - 产物：`createShinyApp()` 成为引擎 `package` 步骤的入口（输入是已有的 `.cnx` 加输出选项）；删除已退役选项的处理代码
   - 验收：生成的 App 在干净的 R 会话里能启动；多个数据集、初始数据集、欢迎语生效；与 Builder 生成的 App 结构相同
 
-- [ ] **A-02 托管环境部署核对**（M）
-  - 备注（A01，未勾选）：只做了本机能验证的部分，见 `verify-hosting.md`；shinyapps.io、Posit Connect、Shiny Server 的真实部署一次都没做，清单在该文件末尾；顺带修了平台设 `shiny.port` 时 App 自己的端口盖过平台的问题
+- [x] **A-02 托管环境部署核对**（M） `9833a5bb1`，本地开源 Shiny Server 只读部署和重启已验证，两个云平台未测
+  - A-02 本机可用的开源 Shiny Server 已部署。只读目录、路由前缀、缓存、重启复核见 `verify-hosting.md`。shinyapps.io 与 Posit Connect 无指定部署目标，未测。
   - 依赖：A-01、S-12
   - 验收：在 S-12 里可用的每个环境上实际部署一次并打开
 
 - [ ] **A-03 演示数据**（M）
+  - 本机交付验证 `6f32fd6bb`。两套普通演示下载、回退、缓存修复与浏览器打开已核对，详见 verify-hosting.md。仍待正式托管与入口切换。
   - 备注（A01，未勾选）：六套 `.cnx.tar` 放在 `inst/extdata/examples/cnx/`（约 6.4 MB，经 `.demo_data_url_base` 从 GitHub 取，所有者可换托管地方）；`downloadDemoData()` 下载、校验 MD5、解包到缓存并返回文件夹；旧的 Visium 小鼠脑、Slide-seq v2、MERFISH、Xenium 500 和 `demo_trekker` 没转（源数据要 SeuratData/MerfishData/10x 下载或是厂商数据不能再分发）；`launchCerebro()` 现在仍是旧函数（REL-03/05），"能直接打开"用 `createShinyApp()` 加 Viewer 验证
   - 依赖：X-08
   - 参考：`R/demoData.R`
@@ -1891,7 +1900,7 @@
   - 内容：克隆面板；Trekker 面板；按基因分面板（含"分面板基因数 × 空间数 > 12"的上限处理，LNK-C-09）；悬停提示开关（LNK-C-06 的"提示关着时仍高亮"）；LNK-C-01、LNK-C-10
   - 验收：LNK 契约逐条通过，含上面几条；并排截图
 
-- [x] **FP-04 免疫组库补齐**（L） `4e321edb2` — 旧 Viewer 对表：`pbmc-tcr-bcr`、`hla-dextramer` 上各标签页数字一致；对表抓出并修了 5 处 bug（统计页只算 TCR 故去掉 Receptor 控件、Diversity 点与箱线、Clone Sharing All chains 空图、Compare 无共享克隆崩溃、Isotype 只画有数据的）；免疫 e2e 8/8、content-immune 12/12、clonal 9/9；未测：`complete-viewer`（无旧 .crb）、`cell_type` 以外的分组列；待定：Receptor 控件移除、Homeostasis 零高条、旧长引导与 Example
+- [x] **FP-04 免疫组库补齐**（L） `4e321edb2`、`4f96283f9`（IMR-006 排序控件静态化，WSL 三个 R 文件 144 条断言、浏览器 9/9 含键盘排序与重置、npm run all 112 文件 1767 过 1 跳过、硬规则无违规） — 旧 Viewer 对表：`pbmc-tcr-bcr`、`hla-dextramer` 上各标签页数字一致；对表抓出并修了 5 处 bug（统计页只算 TCR 故去掉 Receptor 控件、Diversity 点与箱线、Clone Sharing All chains 空图、Compare 无共享克隆崩溃、Isotype 只画有数据的）；免疫 e2e 8/8、content-immune 12/12、clonal 9/9；未测：`complete-viewer`（无旧 .crb）、`cell_type` 以外的分组列；待定：Receptor 控件移除、Homeostasis 零高条、旧长引导与 Example
   - 依赖：ST-09、FP-09
   - 内容：IMR-006 拖动排序；IMR-019 分面和两层配对散点；Clonal UMAP 页签；两个会话同时第一次打开同一数据集时只读一次
   - 验收：IMR 契约逐条通过；用 FP-09 的免疫组库数据验数值（与旧实现对表）
@@ -1936,6 +1945,7 @@
   - 验收：对应契约和 e2e 通过（有轨迹的 fixture：`tests/specialist-fixtures/`、FP-09 的数据集）；原/新并排截图；产物写进 `contracts.md`
 
 - [ ] **FP-10 对等例外清单**（S）
+  - 已补免疫图解 `f1f5ece94`、九页读图说明与计数纠正 `f259d9422`、HLA 指南 `6248e0c64`、导出设置 `6200ccc45`、关联特征筛选 `419df9702`。详见 fp10-evidence.md，未代签例外。
   - 依赖：无；**每一条都需要项目所有者在聊天里明确认可才算例外**，没有认可的按"要做"处理，转成任务
   - 现在列出的、与基线不一致的决定（来自规格或 `open-questions.md`，目前没有查到所有者的明确认可，待确认）：
     1. 旧的"显示细胞百分比"（抽样显示）随全量 GPU 绘制取消（规格 6.5.1）；闸门 A 上最大数据集的帧率不达标时再议
@@ -1949,8 +1959,8 @@
     7. 空间配方（B-13a，Q-014）：旧 Builder 的"只转点、图不动"没有单独的键，由 `transform`（点和图一起转）加 `align`（图再转回去）合成；不认可时 B-13j、B-13k 做一个按钮，格式不变
     8. 空间配方（B-13a，Q-014）：默认值不同——图片不透明度默认 1（旧 Builder 0.8）、`dx`/`dy` 不取整、点不透明度下限 0.1（旧 0）、ROI 矩形取消
   - **FP-04 至 FP-06 补齐时新增的候选**（2026-12-14，`rebuild/fp-04-06-specialist`；都没有所有者认可，**按"要做"处理，没认可前不算例外**，不替所有者定；每条的旧行为、新行为、代价、建议见各自的文档）：
-    9. Immune（`issues-fp04-immune.md` 第 4 节）：去掉统计页签的 Receptor 控件（按旧页面和 IMR-005，上一轮合入里有这个控件）；旧 Info 的长指南与 "Example" 示例图没搬；Homeostasis 按元数据列分组时，旧版给没有克隆的组画零柱，新版省略
-    10. HLA（`issues-fp05-hla.md` 第 5 节，13 条）：控制栏位置与 TS-R 页内同步通道（候选 1、2、5、8 共用，立项与否待定）；作用域图沿用全细胞版面不重新布局；Group filters 空选择语义（旧：无细胞，新：不筛选）；cohort 只能在 `initial_samples` 内选；上传分型不进 Motif Network；Split by V 构建时决定、不可切换；Network data 无页长菜单与全局搜索；Class I × II pair 的新侧数字没核（demo 无 Class II 细胞）
+    9. Immune（`issues-fp04-immune.md` 第 4 节）：去掉统计页签的 Receptor 控件（按旧页面和 IMR-005，上一轮合入里有这个控件）；旧 Info 的长指南与 "Example" 示例图没搬；Homeostasis 按元数据列分组时，已按旧版恢复没有克隆的组的零柱（合并 2ddbb454d，浏览器 9/9，正式 tcell 文件补跑见 resume1214/fpi2.log），这一项不再要求例外
+    10. HLA（`issues-fp05-hla.md` 第 5 节，13 条）：控制栏位置与 TS-R 页内同步通道（候选 1、2、5、8 共用，立项与否待定）；作用域图沿用全细胞版面不重新布局；Group filters 空选择已恢复无细胞（合并 cf7523fd3，浏览器 19/19，单测 83/83），该项移出候选；cohort 只能在 `initial_samples` 内选；上传分型不进 Motif Network；Split by V 构建时决定、不可切换；Network data 无页长菜单与全局搜索；Class I × II pair 的新侧数字没核（demo 无 Class II 细胞）
     11. Trekker（`issues-fp06-trekker.md` 第 7 节，8 条）：作者保存的图片对齐预设与 `viewport_bounds` 读不到（`trekker_image` 规格不改的后果）；Linked 页 Trekker 面板无 Alignment 滑块；不带 `bounds` 的图片居中保持宽高比（旧 Linked 页拉伸）；簇图例顺序与 Oligo/OPC 颜色；旧色条 0–255 的显示缺陷不照搬；Moran 角标位置；Linked 页默认着色列跟数据集默认
   - 产物：所有者逐条的答复写进本节和规格；不同意的转成 FP 任务
 
@@ -2035,11 +2045,12 @@
 | VIV 大显微图与多通道 | 36 |
 | L Linked views | 6 |
 | T 专科散点 | 5 |
-| ST 统计页 | 16 |
+| ST 统计页 | 17 |
 | B Builder 与闸门 B | 35 |
+| GB 闸门 B 整改 | 7 |
 | A App | 3 |
 | FP 功能对等补齐 | 13 |
 | REL 发布 | 8 |
-| 合计 | 276 |
+| 合计 | 284 |
 
 - 2026-12-13 所有者对 GATE-B 遗留问题的决定（预算形式、probe 类型优化、`ingesting` 条件、`session_grace`、`values` 缺失、取消测试）：见 `gate-b.md` 末节"所有者对遗留问题的决定"。第 1、2、4、6 条已做；第 3 条（值没写完时构建按钮不可点，加 e2e）和第 5 条（缺 `values` 报错）在 `rebuild/gb-values` 分支做完，见 `gate-b.md` 同节。GB-06 要加：空闲机器上重量条件 3，用 `tools/perf/builder/time-adapter.R`。

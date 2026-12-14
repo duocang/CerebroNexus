@@ -26,7 +26,7 @@
 |---|---|---|
 | F-09 | 已一致 | 17 个图标和颜色并排核对一致（`projection/empty-1440x900.side.png`、`groups/full-1440x900.side.png`）。 |
 | F-10 | 已一致 | 项间距 28.5 px 一致，选中是琥珀胶囊，悬停底同。 |
-| F-12 | 已改 | GPU acceleration 开关做了（开/关见 `projection/gpu-off-1440x900.side.png`）。文案按实情："Draws plots with WebGL2. Off draws them on a 2D canvas, which is slower and leaves out points on a big plot."（旧文案 "WebGPU or WebGL … the CPU" 与实现不符）。"Show all panels" 开关只做了外壳一半，见下"需要别的子任务接"。 |
+| F-12 | 已改 | GPU acceleration 开关做了（开/关见 `projection/gpu-off-1440x900.side.png`）。文案按实情："Uses WebGL2 to draw plots. Turn off to use a 2D canvas. Large plots may then show only a sample of the points."（旧文案 "WebGPU or WebGL … the CPU" 与实现不符）。"Show all panels" 开关与四个页面共用偏好。 |
 | F-17 | 已一致 | 位置右下 24 px、宽 340、圆角 10、内边距 14/16、文案逐字（`projection/notice-1440x900.new.png`，旧版没有按地址指定数据集的办法，只拍了新版，旧值取自 `custom.css:1938-1950` 对数）。 |
 | F-18 | 已改（部分） | 断点 767、汉堡钮左上、侧栏宽 `min(84vw,320px)`、滑入、滚动隐藏之前已一致；本任务改了 × 钮（描边方钮）和遮罩色（`projection/nav-390x844.side.png`）。窄屏页内布局（页头换行位置、工具条折行）是 Projection 页的，归 VP-05e。 |
 | F-24 | 已一致 | 字体栈、14 px/1.5、标题 650 并排无可见差异（各并排图）。 |
@@ -47,7 +47,7 @@
 
 ## 需要别的子任务接的
 
-- **Show all panels 的同一个状态（F-12）**：外壳里有 `shell.prefs.showAllPanels`，但四处页内状态还是各自的信号：`projection/split.ts` 的 `everyPanel`、`linked/session.ts` 与 `spatial/session.ts` 的 `showAll`、`clonal/session.ts` 的 `everyPanel`，以及各自设置里的开关。这些文件分属 VP-05e、i、j、l，本任务不动。要接的做法：页内把本地信号换成 `shell.prefs.showAllPanels`（页面拿得到 `shell`），页内的开关（Split by 行里的）绑同一个信号，并且只在 `!gpuAvailable() || !shell.prefs.gpu.value` 时显示。Linked 的保存视图里 `showAll` 字段要决定是否保留。
+- **Show all panels**。手动修改外壳或页面控件均更新偏好。Linked 恢复已保存的布局时保留该布局的显示数量。新建布局沿用全局偏好。
 - GPU acceleration 关掉时，页面会重建（外壳给页面组件换了 `key`）：页内未保存的状态（选区、相机）丢失；Linked 的 `keepView` 不受影响，别的页没有。这是 Canvas 2D 与 WebGL 不能共用同一个 canvas 元素的结果。
 - GPU 开关不保存，刷新页面后恢复为开（旧版也是 Shiny 输入，刷新后恢复）。
 
@@ -58,7 +58,11 @@
 - 抽屉在触屏上的拖动、图表悬停钮在触屏上常显（`@media (pointer: coarse)`）未测。
 - 图表的颜色块在深色主题下的对比度只看了 Projection 页的深色图（`projection/dark-1440x900.new.png`），图表页的深色未拍。
 
-## 需要所有者决定
+## 2026-12-14 公共部件复核
 
-- 旧文案 "Draws plots with WebGPU or WebGL. Off uses the CPU." 改成了与实现相符的写法（上表 F-12），同意与否。
-- FP-10 对等例外候选：无新增。
+- F-12 文案采用 WebGL2 和 2D canvas 的实际含义。关掉加速时大图可能只画部分点，用户能据此判断要不要关。未测的速度不写进帮助。Linked 对恢复保存布局的处理见上。
+- C-12 用 30 个类别和 30 个分组的独立部件复现，折叠后整个分组行被 66 像素上限裁掉。现在只限制类别列表，分组行保留前 24 项和 +6 more。tools/verify/vp-shots/legend.mjs 核对 1440、390 像素宽度下的折叠和展开，检查分组行能命中。两种宽度可反复折叠。页面接入职责保持原分工。
+- 截图在 C:/Users/wangx/Projects/catch/rebuild/resume1214/bshots。side-legend-* 对比 4e5c85049 与修复后的相同部件夹具，旧 Viewer 没有同一夹具。groups-focus-390x844.png 是 Groups 页键盘聚焦 SVG 时的窄屏截图，图标和分组图例均可见。对应浏览器用例 1/1。触屏与真无 GPU 设备未测。
+
+- 初次接线的类型检查提示四处测试缺少新属性。随后 Projection 等待开关超时，软件 WebGL2 接受了带性能限制的上下文请求，但实际上仍限制面板数。工厂探测改用渲染器同一判定，测试显式覆盖开关显示与隐藏，原输出见 bpref.log。开关双向同步复跑 1/1。
+- WSL 最终 npm run all 为 112 文件、1767 成功、1 跳过，硬规则无违规。Projection 24/24、idle 1/1、Canvas 2D 8/8、Spatial 12/12、Linked 18/18、Clonal UMAP 9/9。合并 B-13h 后重建 dist，4 文件 67/67，像素回归 1/1。日志见 ball2.log、brules2.log、bpref2.log、be2e*.log、bclonal.log、bmerged.log。

@@ -2,154 +2,83 @@
 % Please edit documentation in R/convertH5adToCerebro.R
 \name{convertH5adToCerebro}
 \alias{convertH5adToCerebro}
-\title{Convert an AnnData (h5ad) file to a Cerebro file}
+\title{Convert an AnnData (h5ad) file to a CNX data set}
 \usage{
 convertH5adToCerebro(
   h5ad_file,
-  result_dir,
+  file,
   assay = "X",
-  use_raw = FALSE,
   modality = NULL,
-  gene_names = NULL,
-  airr = "auto",
-  airr_sample = NULL,
-  extra_modalities = NULL,
   experiment_name = NULL,
-  organism = "Human",
+  organism = NULL,
   groups = NULL,
-  groups_naming = NULL,
-  max_group_levels = 100,
+  main_group = NULL,
+  cell_cycle = NULL,
   nUMI = NULL,
   nGene = NULL,
   add_all_meta_data = TRUE,
-  use_delayed_array = FALSE,
-  expression_matrix_mode = c("auto", "embedded", "h5"),
-  codec = c("qs2", "rds"),
-  viewer_binary = c("auto", "always", "never"),
-  viewer_binary_threshold = 100000L,
-  verbose = TRUE,
-  cell_cycle = NULL,
-  main_group = NULL,
   projections = NULL,
-  marker_file = NULL,
-  marker_method = "Diff. Expression",
-  add_most_expressed_genes = TRUE,
-  most_expressed_genes = NULL,
   spatial_split_by = NULL,
-  spatial_images = "auto"
+  verbose = TRUE
 )
 }
 \arguments{
-\item{h5ad_file}{Path to a \code{.h5ad} file (any anndata version, including
-the pre-0.7 layout), or to a MuData \code{.h5mu} file together with
-\code{modality}.}
+\item{h5ad_file}{The path of a \code{.h5ad} file, or of a \code{.h5mu} file together
+with \code{modality}.}
 
-\item{result_dir}{Directory the \code{.crb} is written to (created if
-missing). The file is named \code{cerebro_<basename>.crb}.}
+\item{file}{The path of the data set: a directory whose name ends in
+\code{.cnx}.}
 
-\item{assay}{Which matrix to export: \code{"X"} (default) or the name of an
-entry of \code{layers}, e.g. \code{"counts"}. With \code{use_raw = TRUE}
-the matrix is \code{raw/X} and this must stay \code{"X"}.}
+\item{assay}{Which matrix to read: \code{"X"} (default) or the name of an entry
+of \code{layers}, e.g. \code{"counts"}.}
 
-\item{use_raw}{Use \code{raw/X} (and \code{raw/var}) as the expression
-matrix; see \code{\link{readH5adAsSCE}}.}
+\item{modality}{For a MuData file, the modality to convert (e.g. \code{"gex"}).}
 
-\item{modality}{For a MuData file, the modality to convert (e.g.
-\code{"gex"}); see \code{\link{readH5adAsSCE}}.}
+\item{experiment_name}{The name the data set has in the Viewer; the base
+name of the file by default.}
 
-\item{gene_names}{\code{var} column to use as gene names (default: the index,
-or a symbol column when the index is Ensembl IDs); see
-\code{\link{readH5adAsSCE}}.}
+\item{organism}{\code{"hg"} (or \code{"Human"}), \code{"mm"} (or \code{"Mouse"}) or \code{"other"};
+by default the engine guesses it from the gene names.}
 
-\item{airr}{Immune receptor (TCR/BCR) data to import: \code{"auto"}
-(default) uses the MuData modality named \code{airr}, or
-\code{obsm["airr"]} of a plain h5ad, if the file has one, and imports
-nothing otherwise. Give a name to use another modality (or \code{obsm}
-entry), or \code{FALSE} to skip receptor data. See
-\code{\link{readH5adAsSCE}}.}
+\item{groups}{The \code{obs} columns that group cells; by default the engine
+picks them.}
 
-\item{airr_sample}{\code{obs} column naming the sample of each cell, which
-keys the immune repertoire. By default \code{orig.ident}, \code{sample},
-\code{Sample} or \code{sample_id} is used if present, else one sample.}
+\item{main_group}{One of \code{groups}; the first one by default.}
 
-\item{extra_modalities}{For an \code{.h5mu} file, other modalities to add to
-the expression data as extra features, for example \code{"prot"}. Their
-features are named \code{<modality>:<feature>}. See
-\code{\link{convertSCEToCerebro}}, argument \code{extra_features}.}
+\item{cell_cycle}{The \code{obs} column(s) with the cell-cycle phase.}
 
-\item{experiment_name, organism, groups_naming, max_group_levels, add_all_meta_data, use_delayed_array, expression_matrix_mode, codec, viewer_binary, viewer_binary_threshold, verbose, cell_cycle, main_group, projections, add_most_expressed_genes, most_expressed_genes}{As in \code{\link{convertSCEToCerebro}}. \code{experiment_name} defaults to
-the file's base name.}
+\item{nUMI, nGene}{The \code{obs} columns with the number of counts and of
+detected genes per cell; by default the usual names are looked for.}
 
-\item{groups}{Character vector of \code{obs} columns to use as grouping
-variables. Required; an error lists the usable columns when omitted.}
+\item{add_all_meta_data}{\code{FALSE} keeps only \code{groups}, \code{main_group},
+\code{cell_cycle}, \code{nUMI} and \code{nGene} of \code{obs}.}
 
-\item{nUMI, nGene}{\code{obs} columns holding transcripts and expressed genes
-per cell. By default the usual scanpy/Seurat names are looked for
-(\code{total_counts}, \code{n_counts}, \code{nCount_RNA}, \code{nUMI} and
-\code{n_genes_by_counts}, \code{n_genes}, \code{nFeature_RNA},
-\code{nGene}); when none exists the values are computed from the
-\code{counts} layer (or from \code{assay}).}
+\item{projections}{The embeddings to export, by name (an empty vector for
+none); \code{NULL} takes the defaults of the engine.}
 
-\item{marker_file, marker_method}{Optional marker table, as in
-\code{\link{convertSCEToCerebro}}. When given, it replaces the marker
-results taken from scanpy.}
+\item{spatial_split_by}{An \code{obs} column that divides \code{obsm["spatial"]} into
+one section per level (e.g. the tissue sections of a MERFISH data set).}
 
-\item{spatial_split_by}{\code{obs} column dividing \code{obsm["spatial"]} into
-one section per level (e.g. the tissue sections of a MERFISH data set); see
-\code{\link{exportFromSCE}}.}
-
-\item{spatial_images}{Which Visium tissue images to embed (\code{"auto"},
-a vector of labels, or \code{FALSE}); see \code{\link{readH5adAsSCE}}.}
+\item{verbose}{Print the engine's remarks about the data set.}
 }
 \value{
-The path of the written \code{.crb}, invisibly.
+The path of the data set, invisibly.
 }
 \description{
-One-step route from a \code{.h5ad} file, the container of the Python scverse
-ecosystem (AnnData, scanpy), to a \code{.crb} file that
-\code{\link{createShinyApp}} can serve. The file is read natively from HDF5
-with \code{\link{readH5adAsSCE}}, so neither Python nor
-\pkg{zellkonverter} is needed, and the resulting
-\code{SingleCellExperiment} goes through \code{\link{convertSCEToCerebro}},
-so every option of that route applies here too.
-}
-\details{
-Category colours (\code{uns["<column>_colors"]}) are kept as the groups' default
-colours in the Viewer. Visium tissue images are embedded and drawn behind the
-spots; when a file has the images of several libraries (\code{obs["library_id"]})
-each library becomes one section with its own image. Each image is placed by
-its scale factor alone. The Viewer's Spatial plot has the y axis pointing up
-while pixel rows count down, so the spots are kept as
-\code{(pxl_col, -pxl_row)} (see \code{\link{readH5adAsSCE}}): image and
-spots line up without any flip or manual alignment, and the section is
-shown the way up scanpy draws it. \code{\link{exportToH5ad}} writes the
-pixel rows back.
+One-step route from a \code{.h5ad} file (or a \code{.h5mu} file with \code{modality}), the
+container of the Python scverse ecosystem, to a \code{.cnx} data set the Viewer
+opens. Like \code{\link[=exportFromSeurat]{exportFromSeurat()}} it is a short entry of the build engine:
+it checks its arguments, makes the recipe of one data set whose source is
+the file, and has the engine build it in this process. The file is read
+natively from HDF5, so neither Python nor zellkonverter is needed, and a
+file too large for memory is read in pieces.
 
-scanpy's \code{rank_genes_groups} results, if present, are exported as
-marker genes. Embeddings in \code{obsm} (\code{X_umap}, \code{X_tsne},
-\code{X_pca}, ...) become the projections as on the other routes (see
-\code{projections} in \code{\link{exportFromSCE}}): PCA is dropped when a
-non-PCA embedding exists, and embeddings without 2 or 3 dimensions are left
-out, with a message, when another has them. Receptor chains written by scirpy
-(\code{obsm["airr"]}) fill the Immune repertoire page.
-}
-\examples{
-\dontshow{if (nzchar(system.file(package = "rhdf5")) && nzchar(system.file(package = "SingleCellExperiment"))) withAutoprint(\{ # examplesIf}
-\donttest{
-h5ad <- tempfile(fileext = ".h5ad")
-exportToH5ad(
-  system.file("extdata/examples/example.crb", package = "CerebroNexus"),
-  h5ad
-)
-convertH5adToCerebro(
-  h5ad_file = h5ad,
-  result_dir = file.path(tempdir(), "output"),
-  groups = c("seurat_clusters", "sample"),
-  expression_matrix_mode = "h5"
-)
-}
-\dontshow{\}) # examplesIf}
+What the file brings is used as it is: the embeddings of \code{obsm}, the
+category colours of \code{uns}, the marker results of scanpy's
+\code{rank_genes_groups}, receptor chains written by scirpy (\code{obsm["airr"]}),
+the trajectories of \code{uns}, and the spatial coordinates with the tissue
+pictures of Visium libraries (one section for each library).
 }
 \seealso{
-\code{\link{readH5adAsSCE}}, \code{\link{convertSCEToCerebro}}
+\code{\link[=readH5adAsSCE]{readH5adAsSCE()}}, \code{\link[=exportFromSCE]{exportFromSCE()}}, \code{\link[=exportToH5ad]{exportToH5ad()}}
 }

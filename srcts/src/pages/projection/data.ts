@@ -79,9 +79,29 @@ export function initialChoice(m: Manifest): { projection: string; group: string 
   const wanted = m.defaults?.projection;
   const projection = (projections.find((p) => p.name === wanted) ?? projections[0])?.id;
   if (projection === undefined) throw new ProtocolError("this data set has no projection");
+  return { projection, group: initialGroup(m) };
+}
+
+/** Start the two default reads while the first canvas is being mounted. Dataset
+ * coalesces pending requests and cancels them when the data set is closed.
+ * The regular session still owns decoding, report state and error display. */
+export async function warmProjection(ds: Dataset): Promise<void> {
+  const m = await ds.manifest();
+  if (ds.closed || !m.projections.length) return;
+  const { projection, group } = initialChoice(m);
+  const coords = m.projections.find((p) => p.id === projection);
+  const column = m.meta.find((c) => c.name === group);
+  await Promise.all([
+    coords && ds.array(coords.res),
+    column?.kind === "categorical" && ds.array(column.res),
+  ]);
+}
+
+/** A spatial data set can have sections without a projection. */
+export function initialGroup(m: Manifest): string | null {
   const groups = groupNames(m);
   const pick = [m.defaults?.color_by, m.groups.main_group, "cell_type"].find((c): c is string => typeof c === "string" && groups.includes(c));
-  return { projection, group: pick ?? groups[0] ?? null };
+  return pick ?? groups[0] ?? null;
 }
 
 /** The coordinates of a projection: `xy` as pairs, and `z` for a 3D one. */

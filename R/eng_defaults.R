@@ -496,7 +496,67 @@ eng_staged_from_cache <- function(dataset, ingest, probe, expression = NULL) {
       entry$genes$codec
     )
   }
-  list(manifest = manifest, layers = layers, features = features)
+  list(
+    manifest = manifest,
+    layers = layers,
+    features = features,
+    invalid_sections = eng_staged_invalid_sections(ingest),
+    points = eng_staged_points(ingest, manifest),
+    roi = eng_staged_roi(ingest, manifest)
+  )
+}
+
+# The sections the `ingest` step could not use, as it wrote them in
+# `ingest.json` (`eng_ingest_section_flaw()`): a list of `list(section, reason,
+# detail)`. An `ingest` result from before the step said so has none.
+eng_staged_invalid_sections <- function(ingest) {
+  file <- file.path(ingest, "ingest.json")
+  if (!file.exists(file)) {
+    return(list())
+  }
+  cnx_read_json(file)$invalid_sections %||% list()
+}
+
+# Read the same row indices and category codes as assembly, only for ROI pictures.
+eng_staged_roi <- function(ingest, manifest) {
+  frag <- list(dir = file.path(ingest, "fragment"))
+  read <- function(r) {
+    cnx_read_array(file.path(frag$dir, r$path), r$dtype, unlist(r$shape), r$codec)
+  }
+  function(section, column, value) {
+    for (m in manifest$meta) {
+      if (!identical(m$name, column) || !identical(m$kind, "categorical")) next
+      at <- match(value, cnx_asm_levels(frag, m))
+      if (is.na(at)) return(integer())
+      return(which(read(m$res)[read(section$rows) + 1L] == at - 1L))
+    }
+    NULL
+  }
+}
+
+# A function that gives the points of a section of the staging, by the
+# section's name or id, as a matrix of x and y (stored coordinates). A section
+# is read from its file when it is first asked for and kept after that; a
+# section that is not there gives `NULL`.
+eng_staged_points <- function(ingest, manifest) {
+  kept <- new.env(parent = emptyenv())
+  function(section) {
+    for (s in manifest$spatial$sections) {
+      if (!section %in% c(s$id, s$name)) {
+        next
+      }
+      if (is.null(kept[[s$id]])) {
+        kept[[s$id]] <- cnx_read_array(
+          file.path(ingest, "fragment", s$xy$path),
+          s$xy$dtype,
+          unlist(s$xy$shape),
+          s$xy$codec %||% "none"
+        )
+      }
+      return(kept[[s$id]])
+    }
+    NULL
+  }
 }
 
 #' What a data set's defaults are made from (`eng_staged_from_cache()`), and

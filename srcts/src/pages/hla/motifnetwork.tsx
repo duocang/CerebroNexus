@@ -170,16 +170,16 @@ export function MotifNetwork(props: PageProps & { link?: HlaLink }): VNode {
               <p class="cnx-hint">{NO_FILTERS}</p>
             ) : (
               filters.map(([column, levels]) => {
-                const chosen = spec.cohort[column] ?? [];
+                const chosen = spec.cohort[column] ?? levels;
                 return (
                   <MultiSelect
                     key={column}
                     label={column}
                     options={levels.map((l) => ({ value: l, label: l }))}
-                    values={chosen.length === 0 ? levels : chosen}
+                    values={chosen}
                     onChange={(values) => {
                       const cohort = { ...spec.cohort };
-                      if (values.length === 0 || values.length >= levels.length) delete cohort[column];
+                      if (values.length >= levels.length) delete cohort[column];
                       else cohort[column] = values;
                       set({ cohort });
                     }}

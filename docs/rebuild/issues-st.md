@@ -130,3 +130,14 @@ todo 对 ST 组的产物约定是 `R/vapp_<页>_{ui,server,compute}.R` 加两个
 - **R 侧的几处：** `zip` 包在 Suggests，下载时 `rlang::check_installed("zip")`，没装会提示安装；没有免疫表时 `n_analysis_units` 回到清单的 `hla$filters$sample`；R 页签的链选择框不再只在有分型时出现（无分型的数据集也可以下载网络表）；R 的两个包控件的标签带 "of the package" / "in the package"，是因为页面里 R 页签和图的控件同时在 DOM 里，同名标签会让按标签取元素的测试取到两个。
 - **未做：** 单个等位基因/配对范围的网络表，队列筛选，会话里上传的分型随 zip 的 manifest 通道（只有 stored 通道有测试；上传的 `hla_input_channel` 单元测试里覆盖，e2e 没有）；Network data 的虚拟滚动（表是分页的，每页 25 行）；图片/截图导出。
 - **未测：** 暗色主题下 Network data 的外观；真实的 HLA 数据（11 个真实样例都没有 `hla/`，只有 tiny 样例和合成夹具）；超过 2.5 万行的表的速度（没测，不下速度结论）；R 的单元测试只在 Windows 的 R 4.6.1 上跑过（`wt.sh`），WSL 上没跑；托管环境；Network data 的 e2e 只在 Windows 的 Chrome 上跑。
+
+## ST-17 统计页的四个基线失败（2026-12-14）
+
+原记录在 vp-shots.md 末尾。复现及回归日志在 C:/Users/wangx/Projects/catch/rebuild/resume1214，均为 WSL。没有改生产数据、数值参考或性能门槛。
+
+1. DIN-006。stbase.log 的顺序差来自测试仍按旧位置列页面。保持 13 项的独立期望，并与侧栏可见项逐项对照，仍实际点击跳转。
+2. visium-prostate 的 marker 表。stempty.log 复现 Cannot read properties of undefined (reading 'choices')。参考表集为空，清单无 marker 页，请求该页时按 SHL-206 回到 Data info。原条件 undefined !== null 提前放行。现核对清单、落点、侧栏与探索按钮、浏览器错误。
+3. xenium-prime 同样没有 marker 表，独立复现同一错误并核对回退。非空样本必须先到正确页面且有表，再执行原有全部断言。stfour.log 5/5，包括 ms 8 表、eae 3 表，stmarkers.log 为 11 套样本。两个无表场景也在完整统计套件内。
+4. ST-16。原失败为 workers: 12.84 s against 8.37 s。断言比较整个进程从启动到第三会话打开后的最长忙段，原日志没有标明发生在读表、初始化还是第三次打开，且固定写着有并发负载。无法从旧记录证明负载是唯一原因。保留完整进程及第二会话的全部断言，增加并发区间单独记录、未知负载标记，并让首个会话出错时立即报告。原脚本单跑及改动后整套均未复现倒挂。stall.log 与 shots/tasks-timing.json 中第二个会话在两个后台进程时切换了 18 次，零后台进程时 7 次。本项只验证 R 会话并发，未测 Windows Viewer 速度。时间比较仍可能受机器负载影响。
+
+完整 npm run e2e:stats（CNX_E2E_CNX 指向 large-examples/cnx，CNX_E2E_IMMUNE 指向 immune187.cnx，不限样本）为 33 套、66/66，0 跳过。原始失败保留在 stbase.log、stempty.log 和前次基线。

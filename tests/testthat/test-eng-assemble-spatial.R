@@ -133,10 +133,14 @@ test_that("the pictures the recipe adds are placed by range and align, as the fo
   for (k in seq_along(want)) {
     w <- want[[k]]
     align <- w$align[setdiff(names(w$align), "opacity")]
-    expected <- eng_spatial_affine(w$range, 40, 30, box, align)$affine
+    # The h5ad adapter exposes these spots in a y-up frame. The writer
+    # stores their negated y, so the file pixels follow that convention too.
+    expected <- eng_spatial_affine(
+      w$range, 40, 30, box, align, source_y_axis = "up"
+    )$affine
     img <- got[[1L + k]]
     expect_identical(img$label, sprintf("added%d", k))
-    expect_equal(num(img$affine), expected, tolerance = 1e-9, info = k)
+    expect_equal(num(img$affine), expected, tolerance = 1e-9, info = as.character(k))
     expect_equal(img$opacity %||% NA_real_, w$align$opacity %||% NA_real_)
   }
   # the other section and the picture the source brought are what they were
@@ -383,7 +387,7 @@ test_that("the recipe's refusals name the picture, the section and the column", 
 # agrees with the cells: the cells are nuclei, the picture is a nuclear stain,
 # so where there are more cells the picture is brighter. The formula is the
 # one of the placement (spec 4.8.2); the page's pixels are B-13l's.
-test_that("a picture put on points whose y was up is mirrored unless flip_y is given", {
+test_that("a picture put on points whose y was up is oriented automatically", {
   esp_skip()
   skip_if_not_installed("Seurat")
   dir <- test_path(
@@ -465,11 +469,11 @@ test_that("a picture put on points whose y was up is mirrored unless flip_y is g
   names(agreement) <- vapply(section$entry$images, function(p) p$label, "")
   for (range in c("fit", "cell_box")) {
     at <- function(fx, fy) agreement[[sprintf("%s-%s-%s", range, fx, fy)]]
-    # only the picture turned upside down agrees with the cells
-    expect_gt(at(FALSE, TRUE), 0.3)
-    expect_lt(at(FALSE, FALSE), 0)
-    expect_lt(at(TRUE, FALSE), 0)
-    expect_lt(at(TRUE, TRUE), at(FALSE, TRUE))
+    # The unedited picture agrees best. A manual flip undoes the correction.
+    expect_gt(at(FALSE, FALSE), 0.3)
+    expect_lt(at(FALSE, TRUE), 0)
+    expect_lt(at(TRUE, TRUE), 0)
+    expect_lt(at(TRUE, FALSE), at(FALSE, FALSE))
   }
 })
 
@@ -497,4 +501,31 @@ test_that("a picture halved to fit is a note of the build report, not a refusal 
   expect_match(info$left_out[[1L]], "8201 x 21 pixels")
   expect_match(info$left_out[[1L]], "halved 1 time, to 4101 x 11")
   expect_true(validateCerebro(built$path, "full")$ok)
+})
+
+test_that("a tiled image is cached independently of its display choices", {
+  esp_skip()
+  path <- withr::local_tempfile(fileext = ".ome.tif")
+  write_test_tiff(path, names = c("DAPI", "CD3", "CD8"))
+  img <- list(
+    section = "section1", label = "scan",
+    file = list(path = path, identity = eng_identity(path)),
+    channels = list(DAPI = list(color = "#abcdef")),
+    registration = as.list(c(1, 0, 0.3, 1, 2, 4))
+  )
+  recipe <- esp_recipe(esp_source(), spatial.images = list(img))
+  cnx_copy_counter_reset()
+  a <- esp_build(recipe)
+  expect_true(validateCerebro(a$path, "full")$ok)
+  expect_equal(cnx_copy_counter$opened, 1)
+  img$label <- "changed"
+  img$channels$DAPI$color <- "#123456"
+  b <- esp_build(esp_edit(recipe, spatial.images = list(img)), a$cache)
+  expect_equal(cnx_copy_counter$opened, 1)
+  expect_identical(a$res[["d01/images"]]$dir, b$res[["d01/images"]]$dir)
+  expect_true(validateCerebro(b$path, "full")$ok)
+  added <- b$manifest$spatial$sections[[1]]$images[[2]]
+  expect_equal(added$label, "changed")
+  expect_equal(added$channels[[1]]$color, "#123456")
+  expect_equal(as.numeric(unlist(added$affine)), unlist(img$registration))
 })

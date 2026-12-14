@@ -27,7 +27,7 @@ Diversity 的 bootstrap 抽样两边随机种子不同，所以比的是点数�
 
 按 `seurat_clusters` 分组**不能**对表：旧 `.crb` 与新内容数据集的聚类结果不是同一份（旧 0 至 8 缺 6，新 0 至 4 和 6），是元数据的差别，不是页面的差别；`cell_type` 在两边一致才用它对表。
 
-**没对齐的一处**：Homeostasis 按元数据列分组时，旧版给"没有任何克隆的组"（如 `Monocytes`，细胞在表里但克隆是 NA）画一根全零的柱；新版只从克隆表的行取组，没有那一根柱。有克隆的组数值相同。补它需要把整列元数据的水平带进来，没做。**未测**：其余分组列、Order groups 手工顺序、`complete-viewer`。
+**首轮没对齐的一处，后续已补**：Homeostasis 按元数据列分组时，旧版给"没有任何克隆的组"（如 `Monocytes`，细胞在表里但克隆是 NA）画一根全零的柱；新版只从克隆表的行取组，没有那一根柱。有克隆的组数值相同。后续在 vapp_immune_view 里补入实际观测到但没有克隆记录的组，零柱不参与其他组的归一化。测试 test-v2-module-immune.R 同时核对空组、未使用水平、缺失值和样本模式。**未测**：其余分组列、Order groups 手工顺序、`complete-viewer`。
 
 两个会话同时第一次打开同一数据集只读一次：testthat（`test-v2-immune-read-once.R`，三个用例）和一次真实运行：把 `vapp_task_run` 的每次调用写进服务日志（`catch/rebuild/fps/serve-trace.R`），两个 Chrome 会话同时打开 `hla-dextramer` 的 Immune 页，再开第三个：日志里 `vapp_immune_job_rows` 只有 1 行，三个会话都画出了图。
 
@@ -61,7 +61,7 @@ Diversity 的 bootstrap 抽样两边随机种子不同，所以比的是点数�
 
 1. **去掉统计页签的 Receptor 控件**：按旧页面和契约 IMR-005 做的，上一轮合入（`9f1aff1cf`）里有这个控件。需所有者认可。
 2. **旧 Info 里的长指南和 "Example" 示例图**（IR-02，旧版 515 行指南）：没搬；VP-05l 已写"所有者定，未裁定保持简短 Info"。
-3. **Homeostasis 分组时没有克隆的组的零柱**（见第 1 节）：做得到，没做；要不要做请定。
+3. **Homeostasis 分组时没有克隆的组的零柱**（见第 1 节）：已恢复零柱，移出例外候选。
 4. 旧页面的选区工作区（Selection workspace）、Share：是 FP-12 的框架，由 VP-05l 接入。
 
 ## 5. 怎么复现

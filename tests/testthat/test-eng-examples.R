@@ -108,6 +108,6 @@ test_that("a demonstration builds with the full check and a local Builder with t
       stop("stop here")
     }
   )
-  bapp_publish_run(list(), tempdir(), NULL, character(), "full")
+  bapp_publish_run(list(), tempdir(), NULL, character(), validation = "full")
   expect_equal(seen, "full")
 })

@@ -7,8 +7,10 @@ import { useEffect, useState } from "preact/hooks";
 import { PageHeader } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { HelpText } from "../scatter/helptext";
+import { StatsControls } from "./statscontrols";
 import { RPage } from "../stats/rpage";
 import { ClonalUmap } from "./clonalumap";
+import { Example } from "./example";
 import { TAB_HELP } from "./immunehelp";
 import { installOrdering } from "./ordering";
 
@@ -48,7 +50,7 @@ function ImmuneStats({ rid, ...props }: PageProps & { rid: string }): VNode {
     radio.checked = true;
     radio.dispatchEvent(new Event("change", { bubbles: true }));
   }, [rid]);
-  return <RPage page="immune_repertoire" {...props} />;
+  return <><StatsControls tab={rid} /><RPage page="immune_repertoire" {...props} /></>;
 }
 
 const helpOf = (id: string) => TAB_HELP.find((h) => h.id === id);
@@ -109,9 +111,9 @@ export function ImmunePage(props: PageProps): VNode {
         </div>
       )}
       {help !== undefined && (
-        <p class="cnx-tab-help" data-tab-help={tab}>
-          {help.summary}
-        </p>
+        <div class="cnx-tab-help" data-tab-help={tab}>
+          {help.summary} <Example key={help.id} help={help} />
+        </div>
       )}
       {chosen !== null && chosen.length === 0 && <p class="cnx-hint">{NO_IMMUNE}</p>}
       {mine !== undefined && mine.render(props)}

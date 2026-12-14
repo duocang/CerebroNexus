@@ -21,6 +21,7 @@ import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { after, before, describe, test } from "node:test";
 import { createRequire } from "node:module";
+import { chipBox } from "./chips.mjs";
 import { closeSettings, openSettings, ROOT, settled, startAppOn } from "../projection/harness.mjs";
 
 const require = createRequire(path.join(ROOT, "srcts", "package.json"));
@@ -117,12 +118,12 @@ for (const name of names) {
         // the section with the most outlines, alone
         if (sections.length > 1) {
           const want = sections.find((s) => s.id === target.id);
-          const box = (n) => page.locator(".cnx-multiselect label", { hasText: new RegExp(`^\\s*${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`) }).locator("input").first();
-          if (!(await box(want.name).isChecked())) await box(want.name).click();
+          const box = (n) => chipBox(page, new RegExp(`^\\s*${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`));
+          if (!(await (await box(want.name)).isChecked())) await (await box(want.name)).click();
           for (const id of (await state(page)).controls.sections) {
             if (id === target.id) continue;
             const o = sections.find((s) => s.id === id);
-            if (await box(o.name).isChecked()) await box(o.name).click();
+            if (await (await box(o.name)).isChecked()) await (await box(o.name)).click();
           }
           await settled(page, 800);
         }

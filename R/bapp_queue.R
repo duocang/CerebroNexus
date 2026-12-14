@@ -87,6 +87,7 @@ bapp_ws_close <- function(ws) {
   for (pick in ws$picks) {
     bapp_pick_kill(pick)
   }
+  bapp_preview_stop(ws)
   bapp_pictures_stop(ws)
   publish <- ws$build_job$publish
   if (!is.null(publish)) {
@@ -590,7 +591,11 @@ bapp_ws_tick <- function(ws) {
     bapp_ws_note_read(ws)
     bapp_ws_refresh(ws)
     ws$signature <- bapp_task_signature(eng_jobs_status(jobs))
-    bapp_ws_previews(ws)
+  }
+  if (changed || ws$preview_dirty || bapp_preview_finished(ws)) {
+    changed <- bapp_ws_previews(ws) || changed
+  }
+  if (changed) {
     bapp_ws_publish(ws)
   }
   bapp_ws_publish_progress(ws, force = changed)

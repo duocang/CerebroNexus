@@ -80,6 +80,7 @@ cnx_asm_spatial <- function(asm, select, rename, new_name) {
     want_expr <- e[["expr_name"]]
     e[["expr_name"]] <- NULL
     e["expr"] <- list(if (is.null(want_expr)) NULL else expr_new(want_expr))
+    e$source_y_axis <- NULL
     e$id <- id
     e$name <- new_name("sections", it$label)
     if (length(edits[[it$label]])) {
@@ -217,7 +218,7 @@ cnx_asm_pictures <- function(pictures, labels) {
   out <- list()
   for (p in pictures) {
     bad <- function(why) cnx_asm_bad("pictures", why)
-    if (!is.list(p) || !is.character(p$section) || !is.character(p$file)) {
+    if (!is.list(p) || !is.character(p$section) || (!is.character(p$file) && !is.character(p$url))) {
       bad("each is list(section, label, file, range, align, region, opacity)")
     }
     if (!p$section %in% labels) {
@@ -226,7 +227,7 @@ cnx_asm_pictures <- function(pictures, labels) {
     if (!is.character(p$label) || length(p$label) != 1L || !nzchar(p$label)) {
       bad("a picture needs a label")
     }
-    if (!file.exists(p$file)) {
+    if (is.null(p$url) && !file.exists(p$file)) {
       bad(sprintf("%s is not there", p$file))
     }
     mode <- p$range$mode %||% "fit"
@@ -332,9 +333,11 @@ cnx_asm_check_regions <- function(asm, pictures, presets, columns) {
 
 # The placement of one picture, by the engine's formula (R/eng_spatial_place.R);
 # a refusal of the formula is a refusal of the assembly.
-cnx_asm_place <- function(range, w, h, box, align, halvings, name) {
+cnx_asm_place <- function(range, w, h, box, align, halvings, name, axis) {
   tryCatch(
-    eng_spatial_affine(range, w, h, box, align, halvings = halvings),
+    eng_spatial_affine(
+      range, w, h, box, align, halvings = halvings, source_y_axis = axis
+    ),
     eng_error = function(e) {
       cnx_asm_bad(
         "pictures",
@@ -410,6 +413,21 @@ cnx_asm_add_pictures <- function(asm, it, e, mine, roi_column) {
         class = "cnx_bad_assemble"
       )
     }
+    if (cnx_image_is_tiled(p)) {
+      p$roi <- if (!is.null(p$region)) {
+        cnx_asm_roi_box(asm, it, roi_column, p$region, p$label)
+      }
+      p$placement <- list(
+        box = p$roi %||% box, axis = it$entry$source_y_axis,
+        range = p$range, align = p$align, registration = p$registration
+      )
+      e$images <- c(e$images, list(cnx_section_image(st, e$id, p)))
+      next
+    }
+    cnx_check_rgb_spec(p[c("channels", "link", "url")], p$label)
+    if (!is.null(p$registration)) {
+      cnx_asm_bad("pictures", "registration requires a tiled picture")
+    }
     info <- cnx_image_info(p$file)
     halvings <- eng_spatial_halvings(info$width, info$height)
     placed <- cnx_asm_place(
@@ -419,7 +437,8 @@ cnx_asm_add_pictures <- function(asm, it, e, mine, roi_column) {
       box,
       p$align,
       halvings,
-      p$label
+      p$label,
+      it$entry$source_y_axis
     )
     affine <- placed$affine
     affine[1:4] <- affine[1:4] / 2^halvings

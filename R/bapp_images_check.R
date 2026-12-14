@@ -32,6 +32,8 @@ BAPP_PICTURE_REASONS <- c(
   "truncated",
   "undecodable",
   "too_large",
+  "image_too_coarse",
+  "image_mismatch",
   "unreadable"
 )
 
@@ -247,6 +249,7 @@ bapp_image_jpeg_frame <- function(con, size) {
 #'   detail)`.
 #' @noRd
 bapp_image_head <- function(path, limit = bapp_image_pixel_limit()) {
+  if (!file.exists(path)) path <- trimws(path)
   named <- bapp_image_format(path)
   if (is.na(named)) {
     return(list(
@@ -581,6 +584,12 @@ bapp_image_worker <- function() {
 bapp_image_tiff_run <- function(path) {
   tryCatch(
     list(info = img_tiff_info(path)),
+    image_too_coarse = function(e) {
+      list(reason = "image_too_coarse", detail = conditionMessage(e))
+    },
+    image_mismatch = function(e) {
+      list(reason = "image_mismatch", detail = conditionMessage(e))
+    },
     error = function(e) {
       list(reason = "undecodable", detail = conditionMessage(e))
     }
@@ -604,6 +613,8 @@ bapp_picture_text <- function(path, reason, detail) {
   name <- basename(trimws(path))
   what <- switch(
     reason,
+    image_too_coarse = "has no small overview level",
+    image_mismatch = "has incompatible dimensions or sample types",
     missing = "is not there",
     unsupported = "is not a picture file the Builder uses (PNG, JPEG or TIFF)",
     mismatch = "is not the kind of file its name says",

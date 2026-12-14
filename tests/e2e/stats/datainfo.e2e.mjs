@@ -4,7 +4,7 @@
 //
 //   CNX_E2E_TMP=<temp> node --test ../tests/e2e/stats/datainfo.e2e.mjs
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { startApp, startAppOn, startBrowser } from "../projection/harness.mjs";
@@ -47,7 +47,27 @@ describe("the committed sample", () => {
     const first = page.locator(".cnx-share-row").first();
     assert.equal(await first.locator(".cnx-share-label").innerText(), want[0][0]);
     assert.match(await first.locator(".cnx-share-value").innerText(), new RegExp(`^${want[0][1]}\\s`));
+    if (process.env.CNX_E2E_SHOTS) {
+      mkdirSync(process.env.CNX_E2E_SHOTS, { recursive: true });
+      await page.screenshot({ path: path.join(process.env.CNX_E2E_SHOTS, "data-info.png"), fullPage: true });
+    }
     await page.close();
+  });
+
+  test("the author welcome appears above the overview without replacing it", async () => {
+    const custom = await startApp({ welcome: "<p>Welcome to <strong>Alpha</strong></p>" });
+    try {
+      const page = await openStats(browser, custom, "data_info");
+      assert.equal(await page.locator(".cnx-welcome strong").innerText(), "Alpha");
+      assert.equal((await stats(page)).name, "tiny");
+      if (process.env.CNX_E2E_SHOTS) {
+        mkdirSync(process.env.CNX_E2E_SHOTS, { recursive: true });
+        await page.screenshot({ path: path.join(process.env.CNX_E2E_SHOTS, "data-info-welcome.png"), fullPage: true });
+      }
+      await page.close();
+    } finally {
+      await custom.stop();
+    }
   });
 
   test("DIN-004: choosing another group changes the bars", async () => {
@@ -65,7 +85,10 @@ describe("the committed sample", () => {
     const s = await stats(page);
     const links = s.explore.map((l) => l.page);
     // every data page the sample has, in the order of the sidebar
-    assert.deepEqual(links, ["projection", "linked_views", "groups", "gene_expression", "spatial", "trekker", "trajectory", "immune_repertoire", "hla_tcr_motifs", "marker_genes", "most_expressed_genes", "enriched_pathways", "extra_material"]);
+    const expected = ["projection", "linked_views", "groups", "marker_genes", "most_expressed_genes", "enriched_pathways", "extra_material", "immune_repertoire", "trajectory", "spatial", "trekker", "hla_tcr_motifs", "gene_expression"];
+    const sidebar = await page.locator("#cnx-sidebar [data-page]").evaluateAll((buttons) => buttons.map((b) => b.dataset.page));
+    assert.deepEqual(links, expected);
+    assert.deepEqual(links, sidebar.filter((id) => expected.includes(id)));
     await page.locator("[data-page-link=groups]").click();
     await page.waitForFunction(() => window.__cnxProbe.page() === "groups");
     assert.equal(new URL(page.url()).searchParams.get("page"), "groups");
@@ -83,9 +106,18 @@ describe("the committed sample", () => {
     const page = await openStats(browser, app, "data_info");
     const before = await page.locator(".cnx-share-fill").first().evaluate((e) => getComputedStyle(e).backgroundColor);
     await page.locator("[data-page=color_management]").click();
+    const sample = page.locator(".cnx-colour-column", { hasText: "sample" }).first();
+    await sample.locator(".cnx-color-button").first().waitFor();
+    if (process.env.CNX_E2E_SHOTS) {
+      mkdirSync(process.env.CNX_E2E_SHOTS, { recursive: true });
+      await page.screenshot({ path: path.join(process.env.CNX_E2E_SHOTS, "colour-management.png") });
+    }
     // the box is open already; a colour is changed in the pop-up of its button
     await page.locator(".cnx-colour-column", { hasText: "sample" }).first().locator(".cnx-color-button").first().click();
     const input = page.locator(".cnx-colour-column", { hasText: "sample" }).first().locator(".cnx-color-pop input[type=text]").first();
+    if (process.env.CNX_E2E_SHOTS) {
+      await page.screenshot({ path: path.join(process.env.CNX_E2E_SHOTS, "picker.png") });
+    }
     await input.fill("#112233");
     await input.press("Enter");
     await page.locator("[data-page=data_info]").click();

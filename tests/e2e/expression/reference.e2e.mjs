@@ -101,6 +101,7 @@ for (const name of names) {
           for (let ch = 0; ch < 3; ch++) assert.ok(Math.abs(c[ch] - w[ch]) <= 4, `mean of 10 at row ${r}: ${col[k]} against [${w}]`);
         });
         // back to nine genes: no further request
+        await page.locator("#cnx-gene-input").focus();
         await page.locator(`.cnx-chosen button[aria-label="Remove ${present[9]}"]`).click();
         await settled(page, 500);
         s = await state(page);

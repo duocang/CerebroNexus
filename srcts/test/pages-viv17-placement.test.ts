@@ -46,7 +46,7 @@ function boxOf(xy: Float32Array, from = 0, to = xy.length / 2): [number, number,
   return [x0, x1, y0, y1];
 }
 /** The picture's pixels placed over a box of the section, both ways stretched (the recipe's `cell_box`). */
-const over = (b: [number, number, number, number], w = W, h = H): Affine => [(b[1] - b[0]) / w, 0, 0, (b[3] - b[2]) / h, b[0], b[2]];
+const over = (b: [number, number, number, number], w = W, h = H): TiledPicture["affine"] => [(b[1] - b[0]) / w, 0, 0, (b[3] - b[2]) / h, b[0], b[2]];
 
 /** What the page gave the renderer for the only panel: the layer, and where a point of the section lands in it (CSS pixels). */
 function panelOf(r: Rig, id?: string): { spec: PanelSpec; layer: TileLayer; at: (x: number, y: number) => [number, number] } {
@@ -82,7 +82,7 @@ function tilesOf(f: SampleAt, pic: TiledPicture): TileLookup {
 
 describe("a picture with a shear", () => {
   // the picture's matrix: its pixels are taller than wide and lean, so b and c are not zero
-  const SHEAR: Affine = [0.06, 0.012, 0.02, 0.1, 5, -62];
+  const SHEAR: TiledPicture["affine"] = [0.06, 0.012, 0.02, 0.1, 5, -62];
   const pic = picture("sh", { affine: SHEAR });
   /** The marker: the pixel of the picture that lies under cell `k` by the matrix, a white block of 24 pixels about it. */
   async function marked() {
@@ -309,7 +309,7 @@ describe("a picture nobody has aligned", () => {
     // more tiles come (another plane's would, a bigger view's do): the picture is not looked at again
     const sec = r.session.section(mainPanels(r)[0]?.[0].slice(4) as string);
     r.session.images.reset(sec as NonNullable<typeof sec>);
-    r.session.retryTiles?.();
+    r.session.tiles.retry();
     r.session.push();
     await settle();
     expect(r.session.images.touched(SECTION, pic)).toBe(false);

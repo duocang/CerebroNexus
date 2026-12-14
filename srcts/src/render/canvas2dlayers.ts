@@ -53,8 +53,21 @@ function lines(g: Ctx, v: Axes, spec: PanelSpec, cx: number, cy: number, xy: Flo
     const ay = (xy[a + 1] as number) - cy;
     const bx = (xy[b] as number) - cx;
     const by = (xy[b + 1] as number) - cy;
-    g.moveTo(ox + v.ux * ax + v.uy * ay, oy - (v.vx * ax + v.vy * ay));
-    g.lineTo(ox + v.ux * bx + v.uy * by, oy - (v.vx * bx + v.vy * by));
+    const x = ox + v.ux * ax + v.uy * ay;
+    const y = oy - (v.vx * ax + v.vy * ay);
+    const x2 = ox + v.ux * bx + v.uy * by;
+    const y2 = oy - (v.vx * bx + v.vy * by);
+    // Chrome can rasterize a clipped stroke differently after another panel.
+    // A single axis-aligned butt stroke is exactly a rectangle. Keep multiple
+    // segments in one path so translucent joins are only painted once.
+    if (segments.length === 2 && (x === x2 || y === y2)) {
+      g.fillStyle = cssColor(color, opacity);
+      if (y === y2) g.fillRect(x, y - width / 2, x2 - x, width);
+      else g.fillRect(x - width / 2, y, width, y2 - y);
+      return;
+    }
+    g.moveTo(x, y);
+    g.lineTo(x2, y2);
   }
   g.strokeStyle = cssColor(color, opacity);
   g.lineWidth = width;

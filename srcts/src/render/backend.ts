@@ -1,6 +1,8 @@
 // Which drawing code the pages ask for (the Preferences' GPU acceleration switch) and whether this browser has a GPU
 // at all. `createRenderer` reads the first when a page does not say; a page that is open keeps the renderer it has,
 // so the shell draws the page again after the switch is turned.
+import { rendererName, SOFTWARE_RENDERER } from "./gl";
+
 let flat = false;
 let probed: boolean | null = null;
 
@@ -19,8 +21,13 @@ export function gpuAvailable(): boolean {
   try {
     const canvas = document.createElement("canvas");
     const gl = canvas.getContext("webgl2", { failIfMajorPerformanceCaveat: true });
-    probed = gl !== null;
-    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    // A software implementation may honour a WebGL2 request even with the caveat flag.
+    // Use the very same device classification that sets the panel cap.
+    try {
+      probed = gl !== null && !SOFTWARE_RENDERER.test(rendererName(gl));
+    } finally {
+      gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    }
   } catch {
     probed = false;
   }

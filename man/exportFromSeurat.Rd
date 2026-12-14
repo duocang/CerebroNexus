@@ -2,7 +2,7 @@
 % Please edit documentation in R/exportFromSeurat.R
 \name{exportFromSeurat}
 \alias{exportFromSeurat}
-\title{Export Seurat object to Cerebro.}
+\title{Export a Seurat object to a CNX data set}
 \usage{
 exportFromSeurat(
   object,
@@ -17,238 +17,81 @@ exportFromSeurat(
   nUMI = "nUMI",
   nGene = "nGene",
   add_all_meta_data = TRUE,
-  use_delayed_array = FALSE,
-  expression_matrix_mode = c("auto", "embedded", "h5"),
-  h5_compression_level = 1L,
-  codec = c("qs2", "rds"),
-  viewer_binary = c("auto", "always", "never"),
-  viewer_binary_threshold = 100000L,
   spatial_images = NULL,
   verbose = FALSE,
-  immune_sidecar = c("auto", "always", "never"),
-  immune_sidecar_threshold = 100000L,
-  .expression_resolution = NULL,
-  .finalize_export = NULL,
-  .on_progress = NULL,
   projections = NULL,
   spatial_coordinate_transforms = NULL
 )
 }
 \arguments{
-\item{object}{Seurat object.}
+\item{object}{A Seurat object.}
 
-\item{assay}{Assay to pull expression values from; defaults to \code{RNA}.}
+\item{assay}{The assay to read the expression values from. Defaults to
+\code{"RNA"}.}
 
-\item{slot}{Slot to pull expression values from; defaults to \code{data}. It
-is recommended to use sparse data (such as log-transformed or raw counts)
-instead of dense data (such as the \code{scaled} slot) to avoid performance
-bottlenecks in the Cerebro interface.}
+\item{slot}{The layer of the assay to read (\code{"data"} by default; sparse,
+log-transformed values are the best choice).}
 
-\item{file}{Where to save the output. External backends require a
-\code{.crb} filename and store the matrix under a sibling name derived
-from the stem.}
+\item{file}{The path of the data set: a directory whose name ends in
+\code{.cnx}. An existing data set there is replaced once the new one is
+complete.}
 
-\item{experiment_name}{Experiment name.}
+\item{experiment_name}{The name the data set has in the Viewer.}
 
-\item{organism}{Organism, e.g. \code{hg} (human), \code{mm} (mouse), etc.}
+\item{organism}{\code{"hg"}, \code{"mm"} or \code{"other"}.}
 
-\item{groups}{Names of grouping variables in meta data
-(\code{object@meta.data}), e.g. \code{c("sample","cluster")}; at least one
-must be provided; defaults to \code{NULL}.}
+\item{groups}{The metadata columns that group cells (clusters, samples).
+At least one.}
 
-\item{main_group}{The primary grouping variable to use for display in Cerebro;
-must be one of the grouping variables specified in \code{groups}; defaults to
-\code{NULL}.}
+\item{main_group}{One of \code{groups}, the one the Viewer shows first. The
+first of \code{groups} by default.}
 
-\item{cell_cycle}{Names of columns in meta data
-(\code{object@meta.data}) that contain cell cycle information, e.g.
-\code{c("Phase")}; defaults to \code{NULL}.}
+\item{cell_cycle}{The metadata column(s) that hold the cell-cycle phase.}
 
-\item{nUMI}{Column in \code{object@meta.data} that contains information about
-number of transcripts per cell; defaults to \code{nUMI}. \code{NULL} leaves
-it out.}
+\item{nUMI, nGene}{The metadata columns with the number of counts and of
+detected genes per cell. A column that is not there is only an error
+when it was asked for; with the default names the engine looks for the
+usual ones (\verb{nCount_<assay>}, \verb{nFeature_<assay>}, ...).}
 
-\item{nGene}{Column in \code{object@meta.data} that contains information
-about number of expressed genes per cell; defaults to \code{nGene}.
-\code{NULL} leaves it out.}
+\item{add_all_meta_data}{\code{FALSE} keeps only \code{groups}, \code{main_group},
+\code{cell_cycle}, \code{nUMI} and \code{nGene} of the metadata.}
 
-\item{add_all_meta_data}{If set to \code{TRUE}, all further meta data columns
-will be extracted as well. From 1,000 cells, a column that repeats the cell
-barcodes, or a text column of 16 MB or more with more than 2,000 distinct
-values and more than one per ten cells (such as serialized polygons), is
-left out, with a message naming it; a text column with at most 2,000
-distinct values and at most one per ten cells, none of them empty, is stored
-as a factor.}
+\item{spatial_images}{A named list of picture files, by section name (a
+file path, or \code{list(path = )}).}
 
-\item{use_delayed_array}{When set to \code{TRUE}, the expression matrix will
-be stored as an \code{RleMatrix} (see \code{DelayedArray} package). This can
-be useful for very large data sets, as the matrix won't be loaded into memory
-and instead values will be read from the disk directly, at the cost of
-performance. Note that it is necessary to install the \code{DelayedArray}
-package. If set to \code{FALSE} (default), the expression matrix will be
-copied from the input object as is. It is recommended to use a sparse format,
-such as \code{dgCMatrix} from the \code{Matrix} package. Ignored when
-\code{expression_matrix_mode} is set to an external backend.}
+\item{verbose}{Print the engine's remarks about the data set.}
 
-\item{expression_matrix_mode}{How to persist the expression matrix. One of
-\code{"auto"} (default), \code{"embedded"} or \code{"h5"}.
-\itemize{
-  \item \code{"auto"} is \code{"h5"} for more than 200,000 cells and
-  \code{"embedded"} otherwise (the option \code{cerebro.h5_cell_threshold}
-  sets the number). A large matrix inside the \code{.crb} is read whole into
-  memory at every start of the Viewer; from the H5 file it reads only the
-  genes it shows. The \code{"h5"} mode needs \code{file} to end in
-  \code{.crb} and the \pkg{HDF5Array} package.
-  \item \code{"embedded"} stores the matrix inside the \code{.crb} file.
-  \item \code{"h5"} writes the matrix, laid out as
-  \code{HDF5Array::writeTENxMatrix()} writes it,
-  to a TENx-format sparse HDF5 file next to the \code{.crb} (sibling
-  \code{<stem>.h5}) and tags the backend with that file name. The
-  file holds a single \code{/expression} group with \code{data},
-  \code{indices}, \code{indptr}, \code{shape}, \code{genes}, and
-  \code{barcodes} datasets. The matrix is stored cells x genes (TENx
-  column-favoured, optimised for per-gene reads); the Viewer reads it back as
-  a lazy \code{HDF5Array::TENxMatrix} seed and transposes it lazily to
-  Cerebro's internal genes x cells layout via \code{DelayedArray::t()}
-  (free). The in-memory \code{dgCMatrix} is never materialised on attach, so
-  RAM stays close to the \code{.crb} metadata size. The \code{.crb} is thin:
-  the cell names are kept once, in the H5 file, and the \code{.crb} records
-  their order and a checksum. The gzip level is set by
-  \code{h5_compression_level}; the default (1) gives a file several times
-  smaller than level 0 (no compression), which builds and reads faster.
-  Requires the \pkg{HDF5Array} package.
-}
-The CRB and any sidecar are built and validated in a private sibling stage.
-On POSIX systems, new stages and external matrices are owner-only; replacing
-a CRB preserves its existing mode. An existing sidecar is replaced only when
-the current CRB identifies that exact path as its backend; backend changes
-remove the previous owned sidecar after the new CRB is committed. Stop all
-readers before replacing an existing export, because a reader can otherwise
-observe the two-path replacement between steps.
-Ordinary R errors trigger best-effort restoration. Process termination and
-concurrent writers remain outside this multi-path transaction guarantee.
-Only POSIX mode bits are set or preserved; ownership, ACLs, extended
-attributes, and security labels remain the deployment system's
-responsibility on every platform.}
+\item{projections}{The reductions to export, by name (an empty vector for
+none). \code{NULL} takes the defaults of the engine: every reduction with two
+or three dimensions except PCA.}
 
-\item{h5_compression_level}{Gzip compression level, from 0 to 9, of the
-H5 file written when \code{expression_matrix_mode = "h5"}; ignored by the
-other modes. The default 1 gives a file within 3 % of the size at level 6
-(3.95 and 4.06 GiB for 500,000 mouse brain cells) and writes it about 40 %
-faster (222 s instead of 361 s); the file is about 3 times smaller than one
-written without compression (level 0: 11.4 GiB), which is also what the
-Viewer's checksum of the file, copying it and keeping it in the operating
-system's file cache cost. Level 0 writes the data without compression: it
-builds faster and reads a single gene about a third faster, for a larger
-file. Before 8.4.6 the default was 0.}
-
-\item{codec}{Serialization codec for the CRB payload. Defaults to
-\code{"qs2"}; use \code{"rds"} when direct compatibility with
-\code{readRDS()} is required.}
-
-\item{viewer_binary}{Build the derived Viewer Pack \code{"auto"}matically
-for large datasets, \code{"always"}, or \code{"never"}.}
-
-\item{viewer_binary_threshold}{Dataset-level cell threshold used by
-\code{viewer_binary = "auto"}.}
-
-\item{spatial_images}{Optional named list mapping Seurat image names to named
-image paths or descriptors of the form \code{list(path = ..., bounds = ...)}.
-Supported file extensions are png, jpg, jpeg, and svg. Missing bounds are
-derived from the exported x/y coordinate range. An object whose
-\code{@images} hold a Seurat v4 \code{VisiumV1} image is rejected;
-rebuild it as \code{VisiumV2} with \code{Seurat::Load10X_Spatial()}. A
-\code{VisiumV2} slice is exported with its spots as (column, minus row) of
-the full-resolution picture, and with the picture it holds placed by the
-scale factor that fits its spots, unless pictures are given here.}
-
-\item{verbose}{Set this to \code{TRUE} if you want additional log messages;
-defaults to \code{FALSE}.}
-
-\item{immune_sidecar}{Store the immune repertoire in a sibling file
-\code{<stem>.immune.qs2} (\code{.rds} with \code{codec = "rds"}) instead of
-inside the \code{.crb}. \code{"auto"} does so for \code{"h5"} exports whose
-repertoire has at least \code{immune_sidecar_threshold} rows; \code{"always"}
-and \code{"never"} override that. The sidecar must travel with the
-\code{.crb}.}
-
-\item{immune_sidecar_threshold}{Number of repertoire rows (cells with
-receptor data) used by \code{immune_sidecar = "auto"}.}
-
-\item{.expression_resolution}{Internal handoff used by
-\code{convertSeuratToCerebro()} to reuse a matrix that has already been
-resolved and validated. Users should leave this as \code{NULL}.}
-
-\item{.finalize_export}{Internal hook used by the Builder: a function called
-with the Cerebro object just before it is written, so the object can be
-completed without reading the written file back. Users should leave this
-as \code{NULL}.}
-
-\item{.on_progress}{Internal hook used by the Builder: a function called
-with the name of each part of the export as it starts, so a long export
-can report how far it has got. Users should leave this as \code{NULL}.}
-
-\item{projections}{Optional ordered names of dimensional reductions to
-export. When supplied, every named reduction is exported in that order,
-including PCA beside other projections. An empty vector exports none (an
-object without reductions, such as an unclustered spatial section). The
-default \code{NULL} exports every non-PCA reduction with 2 or 3
-dimensions; the other non-PCA reductions are named in a message and left
-out. Without such a reduction, the non-PCA reductions are exported as they
-are, with a warning (PCA only when it is the sole reduction).}
-
-\item{spatial_coordinate_transforms}{Optional named list of coordinate
-transforms keyed by exact Seurat spatial FOV/image name. Each entry may
-specify \code{rotation_degrees} and positive uniform \code{scale}; the
-pivot is the coordinate bounds center. The transform is applied once to
-the exported spatial coordinates and its normalized provenance is stored
-in the corresponding CRB spatial record. \code{NULL} preserves
-coordinates exactly as extracted from Seurat.}
+\item{spatial_coordinate_transforms}{A named list by section name, each
+\code{list(rotation_degrees =, scale =)}, applied to the spatial coordinates.}
 }
 \value{
-No data returned.
+The path of the data set, invisibly.
 }
 \description{
-This function allows to export a Seurat object to visualize in Cerebro.
+Writes the data set of a Seurat object as a \code{.cnx} directory, which the
+Viewer opens. This is a short entry of the build engine: it checks its
+arguments, makes the recipe of one data set whose source is \code{object}, and
+has the engine build it in this process (no cache directory, nothing left
+behind but the data set). The same data set can be built from a recipe file
+with \code{\link[=buildCerebro]{buildCerebro()}}.
 }
-\section{Immune Repertoire}{
-
-If \code{object@misc$immune_repertoire} contains a named list of
-data.frames (one per sample, with \code{barcode}, \code{CTgene},
-\code{CTnt}, \code{CTaa}, and \code{CTstrict}), it will be automatically
-exported into the Cerebro object via \code{addImmuneRepertoire()}. When that
-slot is empty, receptors kept apart in \code{object@misc$tcr_data} and
-\code{object@misc$bcr_data} are merged into it.
-}
-
-\section{HLA typing}{
-
-If \code{object@misc$hla_typing} holds an HLA genotype table -- a canonical
-long \code{data.frame}, a wide \code{sample} + \code{HLA-*_1/_2}
-\code{data.frame}, or a named list (sample -> allele vector) -- it is
-exported via \code{addHLATyping()}, parallel to the immune repertoire. The
-provenance in \code{object@misc$hla_typing_source_type} (one of
-\code{"genotyped"}, \code{"imputed"}, \code{"synthetic"}, \code{"unknown"};
-default \code{"unknown"}) is carried through, so a predicted or fabricated
-genotype is never mistaken for a directly typed one.
-}
-
 \examples{
 \dontshow{if (nzchar(system.file(package = "Seurat"))) withAutoprint(\{ # examplesIf}
 \donttest{
-## Reading the Seurat object loads SeuratObject, which takes a few seconds.
 pbmc <- readRDS(system.file("extdata/examples/pbmc_seurat.rds",
   package = "CerebroNexus"))
 exportFromSeurat(
   object = pbmc,
-  file = file.path(tempdir(), 'pbmc_Seurat.crb'),
-  experiment_name = 'PBMC',
-  organism = 'hg',
-  groups = c('sample','seurat_clusters'),
-  nUMI = 'nCount_RNA',
-  nGene = 'nFeature_RNA',
-  use_delayed_array = FALSE,
-  verbose = TRUE
+  file = file.path(tempdir(), "pbmc.cnx"),
+  experiment_name = "PBMC",
+  organism = "hg",
+  groups = c("sample", "seurat_clusters"),
+  nUMI = "nCount_RNA",
+  nGene = "nFeature_RNA"
 )
 }
 \dontshow{\}) # examplesIf}

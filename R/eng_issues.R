@@ -344,7 +344,7 @@ eng_dataset_issues <- function(d, st) {
     eng_organism_issues(id, eff),
     eng_meta_issues(id, d, eff, manifest),
     eng_projection_issues(id, eff, manifest),
-    eng_spatial_issues(id, eff, manifest),
+    eng_spatial_issues(id, eff, st),
     eng_analysis_issues(id, eff, st),
     eng_marker_issues(id, eff, manifest, st)
   )
@@ -714,89 +714,6 @@ eng_projection_issues <- function(id, eff, manifest) {
       sprintf("the linked projection '%s' is not one that is kept", lost[[1L]]),
       paste(lost, collapse = ",")
     )
-  }
-  rows
-}
-
-# -- spatial -------------------------------------------------------------------
-
-eng_spatial_issues <- function(id, eff, manifest) {
-  sp <- eff$spatial
-  if (!length(sp) || "spatial" %in% unlist(eff$content$exclude)) {
-    return(list())
-  }
-  rows <- list()
-  add <- function(code, field, message, fact = "") {
-    rows[[length(rows) + 1L]] <<- eng_issue(code, id, field, message, fact)
-  }
-  have <- unlist(lapply(manifest$spatial$sections, function(s) {
-    c(s$id, s$name)
-  }))
-  known <- if (length(unlist(sp$sections))) unlist(sp$sections) else have
-  refs <- c(
-    stats::setNames(
-      lapply(sp$images, function(i) i$section),
-      rep("spatial.images", length(sp$images))
-    ),
-    stats::setNames(
-      as.list(names(sp$transform)),
-      rep("spatial.transform", length(sp$transform))
-    ),
-    stats::setNames(
-      as.list(names(sp$point)),
-      rep("spatial.point", length(sp$point))
-    ),
-    stats::setNames(as.list(names(sp$roi)), rep("spatial.roi", length(sp$roi)))
-  )
-  asked <- unlist(sp$sections)
-  for (s in setdiff(asked, have)) {
-    if (length(have)) {
-      add(
-        "BI-P15",
-        "spatial.sections",
-        sprintf("the file has no section '%s'", s),
-        paste0("section:", s)
-      )
-    }
-  }
-  if (length(have)) {
-    for (k in seq_along(refs)) {
-      s <- refs[[k]]
-      if (!s %in% known) {
-        add(
-          "BI-P15",
-          names(refs)[[k]],
-          sprintf("'%s' is not a section that is kept", s),
-          paste0("section:", s)
-        )
-      }
-    }
-  }
-  if (length(sp$images)) {
-    section <- vapply(sp$images, function(i) i$section, "")
-    label <- trimws(vapply(sp$images, function(i) i$label, ""))
-    key <- paste(section, label, sep = "\r")
-    if (any(!nzchar(label))) {
-      add(
-        "BI-P12",
-        "spatial.images",
-        "an image has no label",
-        "empty"
-      )
-    }
-    for (k in unique(key[duplicated(key)])) {
-      at <- which(key == k)[[1L]]
-      add(
-        "BI-P12",
-        "spatial.images",
-        sprintf(
-          "two images of section '%s' are both called '%s'",
-          section[[at]],
-          label[[at]]
-        ),
-        paste(section[[at]], label[[at]], sep = "/")
-      )
-    }
   }
   rows
 }
