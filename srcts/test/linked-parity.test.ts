@@ -456,6 +456,7 @@ describe("the saved view with the new panels", () => {
     a.session.trekker.radius.value = 175;
     await settle();
     a.session.enlarge({ kind: "trekker", id: "space", gene: genes[1] as string });
+    a.session.setShowAll(true);
     const text = viewText(viewOf(a.session), true);
     expect(JSON.parse(text).options.spaces).toEqual({
       cloneLayout: "bands",
@@ -464,7 +465,9 @@ describe("the saved view with the new panels", () => {
       trekker: { dissolve: 30, evidence: true, radius: 175, pick: null },
     });
     const b = await opened(a.session.fingerprint);
+    expect(b.session.showAll.value).toBe(false);
     await loadView(b.session, text);
+    expect(b.session.showAll.value).toBe(true);
     await settle();
     expect(b.session.cloneLayout.value).toBe("bands");
     expect(b.session.genePanels.on.value).toBe(true);
