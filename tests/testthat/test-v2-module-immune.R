@@ -73,6 +73,28 @@ test_that("Abundance counts the clones of each size per sample, per group on req
   })
 })
 
+test_that("Homeostasis keeps observed groups without receptor records", {
+  ds <- list(meta = function(name) {
+    expect_identical(name, "cell_type")
+    factor(c("A", "A", "B", NA), levels = c("A", "B", "unused"))
+  })
+  x <- data.frame(sample = c("s1", "s1"), CTaa = c("x", "y"))
+  p <- list(
+    definition = "aa",
+    chain = "both",
+    has = "s1",
+    group = "cell_type",
+    group_values = c("A", "A")
+  )
+  m <- vapp_immune_view("homeostasis", ds, x, p)$data
+  expect_identical(rownames(m), c("A", "B"))
+  expect_equal(sum(m["A", ]), 1)
+  expect_true(all(m["B", ] == 0))
+  p$group <- "sample"
+  p$group_values <- x$sample
+  expect_identical(rownames(vapp_immune_view("homeostasis", ds, x, p)$data), "s1")
+})
+
 test_that("Homeostasis follows the thresholds, and nonsense gives the default (IMR-015)", {
   ds <- vapp_stats_sample()
   shiny::testServer(vapp_immune_server, args = immune_args(ds), {
