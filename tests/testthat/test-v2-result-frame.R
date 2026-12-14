@@ -181,3 +181,10 @@ test_that("the cell barcodes are in a monospace face", {
     fixed = TRUE
   )
 })
+
+test_that("group colours keep readable ink on both light and dark backgrounds", {
+  expect_equal(
+    vapp_result_ink(c(a = "#FFC312", b = "#101020", c = "#FFFFFF")),
+    c("#000000", "#FFFFFF", "#000000")
+  )
+})

@@ -11,7 +11,7 @@ import type { Selection } from "@cnx/state";
 import type { SelectionTable } from "./table";
 
 export interface TableSession {
-  readonly table: Pick<SelectionTable, "busy" | "choices" | "choose" | "columns" | "dataColumns" | "download" | "error" | "hide" | "load" | "look" | "menu" | "open" | "rows" | "show" | "toggle" | "version">;
+  readonly table: Pick<SelectionTable, "busy" | "choices" | "choose" | "columns" | "dataColumns" | "download" | "error" | "hide" | "load" | "look" | "open" | "rows" | "show" | "version">;
   readonly effective: ReadonlySignal<Selection | null>;
 }
 import { cellText, filterLabel, levelStyle, listRows, numberStyle, numericProfile, PAGE_SIZES, pageButtons } from "./tablemodel";

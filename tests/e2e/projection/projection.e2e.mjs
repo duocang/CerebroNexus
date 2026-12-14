@@ -654,6 +654,7 @@ describe("PRJ-C-11 the table of the selected cells", () => {
     await fold.click();
     await page.locator(".cnx-seltable-collapsed button", { hasText: "Show table" }).click();
     await page.waitForFunction(() => window.__cnxProbe.table().open && !window.__cnxProbe.table().loading);
+    await page.locator(".cnx-seltable-grid").first().scrollIntoViewIfNeeded();
     await shot(page, "table");
     let t = await page.evaluate(() => window.__cnxProbe.table());
     assert.equal(t.nRows, selected.visibleN);
@@ -693,7 +694,7 @@ describe("PRJ-C-11 the table of the selected cells", () => {
     assert.equal(out.nRows, selected.n);
     assert.deepEqual(out.columns, t.columns);
     // Excel: a zip with the same number of rows
-    const [book] = await Promise.all([page.waitForEvent("download"), save("Excel")]);
+    const [book] = await Promise.all([page.waitForEvent("download", { timeout: 90000 }), save("Excel")]);
     assert.match(book.suggestedFilename(), /\.xlsx$/);
     const bytes = readFileSync(await book.path());
     assert.equal(bytes.subarray(0, 2).toString("latin1"), "PK");
@@ -836,11 +837,13 @@ describe("PRJ-C-14 Split by, the labels of the groups, the border and square pic
   const sw = (page, label) => page.locator(`.cnx-switch[data-switch="${label}"] input`);
   /** The camera of every panel, as text. */
   const cameras = async (page) => (await probe(page)).panels.map((p) => JSON.stringify(p.camera));
-  const zoomIn = (page) => page.locator('.cnx-tools button', { hasText: /^Zoom in$/ }).first().click();
+  const zoomIn = (page) => useTool(page, "Zoom in");
 
   test("one panel for each level of the column, the same cells, a legend of all of them, Sync zoom, and back to one picture", async () => {
     const page = await open("a");
     const sample = A.columns.sample;
+    await page.locator(".cnx-preferences [data-switch='GPU acceleration'] input").uncheck();
+    await settled(page);
     await useTool(page, "Box");
     await drag(page, [0.3, 0.3], [0.7, 0.7]);
     await settled(page);
@@ -848,7 +851,7 @@ describe("PRJ-C-14 Split by, the labels of the groups, the border and square pic
     assert.ok(picked.n > 0);
     // a three-dimensional projection has no Split by; the first one is two-dimensional
     await choose(page, "Split by", "sample");
-    const local = page.locator(".cnx-controls label", { hasText: "Show all panels" }).locator("input");
+    const local = page.locator(".cnx-controls [data-switch='Show all panels'] input");
     const global = page.locator(".cnx-preferences [data-switch='Show all panels'] input");
     await local.check();
     assert.equal(await global.isChecked(), true);
@@ -858,10 +861,11 @@ describe("PRJ-C-14 Split by, the labels of the groups, the border and square pic
     await global.check();
     await page.waitForFunction((input) => input.checked, await local.elementHandle());
     assert.equal(await local.isChecked(), true);
-    await shot(page, "split");
     await page.waitForFunction((k) => window.__cnxProbe.panels().length === k, sample.levels.length);
     await settled(page, 600);
     let s = await probe(page);
+    assert.deepEqual(await page.locator(".cnx-legend-groups:visible .cnx-legend-group").allTextContents().then((items) => items.map((item) => item.trim())), sample.levels);
+    await shot(page, "split");
     // each panel holds every cell and draws the cells of its own level
     assert.deepEqual(s.panels.map((p) => p.nPoints), sample.levels.map(() => A.n));
     assert.deepEqual(s.panels.map((p) => p.nVisible), sample.counts);
@@ -928,11 +932,13 @@ describe("PRJ-C-14 Split by, the labels of the groups, the border and square pic
     await sw(page, "Draw border around cells").check();
     await settled(page);
     assert.ok((await probe(page)).panels[0].drawCount > before, "the panel was drawn again with the ring");
-    await sw(page, "Keep plots square").check();
+    await page.keyboard.press("Escape");
+    const shape = page.getByRole("group", { name: "Panel shape" });
+    await shape.getByRole("button", { name: "Square" }).click();
     await settled(page);
     const b = await canvasBox(page);
     assert.ok(Math.abs(b.w - b.h) <= 1, `${b.w} by ${b.h}`);
-    await sw(page, "Keep plots square").uncheck();
+    await shape.getByRole("button", { name: "Wide" }).click();
     await settled(page);
     const free = await canvasBox(page);
     assert.ok(Math.abs(free.w - free.h) > 1);

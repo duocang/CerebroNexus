@@ -839,7 +839,7 @@
   - 验收：并排截图（空页、单基因、Separate panels 含 Distinct colours、RGB 的 Composite 与 Separate、缺失基因与回退提示、Gene(s) 弹出层、Settings 三区、选区后下方各盒、Share 对话框）；`npm run e2e:expression`、`e2e:fp13`；vitest `expression*`；Split by 一条新 e2e
   - 涉及文件：`srcts/src/pages/expression/*`（`geneselector.tsx` 归 VP-05c，不改）、新增 `expression/expression.css`；`tests/e2e/expression/*`；`srcts/test/expression*`
 
-- [ ] **VP-05h 结果表页与 Extra material**（M）
+- [x] **VP-05h 结果表页与 Extra material**（M） `801a086a4`，四页 24 图、R 与浏览器回归见 vp05-results.md
   - 依据：第三部分 RT-01 至 RT-14、MG-01 至 MG-04、ME-01 至 ME-07、EP-01 至 EP-05、EX-01 至 EX-09
   - 依赖：VP-05a、VP-05b
   - 已合入：骨架（工具栏框、带标题可折叠的 box、Info 对话框）、"Download" 菜单、开关、各页 Info 逐字（`c7a9e19db`）

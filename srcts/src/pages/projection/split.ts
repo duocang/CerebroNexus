@@ -145,10 +145,10 @@ export class ProjectionSplit extends ScatterSession {
     }
   }
 
-  private splitGroups: LegendGroups | undefined;
+  private readonly splitGroups = signal<LegendGroups | undefined>(undefined);
 
   legendGroups(): LegendGroups | undefined {
-    return this.by.value === this.column.value ? undefined : this.splitGroups;
+    return this.by.value === this.column.value ? undefined : this.splitGroups.value;
   }
 
   private build(projection: string, data: SpaceData): void {
@@ -159,7 +159,7 @@ export class ProjectionSplit extends ScatterSession {
     if (split === undefined) return;
     const codes = split.column.codes as Uint8Array | Uint16Array;
     const used = usedLevels(codes, split.levels.length);
-    this.splitGroups = {
+    this.splitGroups.value = {
       title: by,
       items: used.map((k) => ({ label: split.levels[k] as string, color: split.colors[k] as string })),
     };
