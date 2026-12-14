@@ -1690,12 +1690,13 @@
   - 不含：界面；装配（B-13d）
   - **B-13b 的完成情况（2026-12-14）**：`srcts/src/derive/placement.ts`（`initialAffine`、`alignedAffine`、`placement`、`matrixAlign`/`recipeAlign`（符号换算只在这里）、`alignMatrix`（`imageMatrix` 现在调它，公式未动）、`fitTarget`、`centerTarget`、`resetTarget`、`insidePicture`、`halvings`/`firstLevelSize`）；`R/eng_spatial_place.R`（`eng_spatial_affine()` 与同名的分步函数）；向量放 `tests/protocol-samples/spatial-placement.json`（按任务指示，不是条目里写的 `tests/reference/`），由 `tools/reference/spatial_placement.R` 用 3×3 矩阵连乘独立算出（不是展开的六数公式），47 个用例加 8 组减半、4 组居中、`inside` 点；测试 `srcts/test/placement.test.ts`、`tests/testthat/test-eng-spatial-place.R`。减半后 `base_affine` 同样前四个数乘 2^k（规格 4.8.2 对 `affine0` 的统一写法）。不含：界面、装配、`base_affine` 的来源（VIV-06）
 
-- [ ] **B-13c 清单的作者预设与 Viewer 的读取**（M）
+- [x] **B-13c 清单的作者预设与 Viewer 的读取**（M） `ebb5544d4` — 清单 `presets` 加 `point_size`、`point_opacity`、`rois`，图片加 `opacity`；写入器与 `validateCerebro` 检查；Viewer 按 section 和 ROI 读取；`session.ts` 先拆出 `looks.ts`（783 行）；`e2e:spatial` 10 项过；tiny 样本三个状态的画布截图哈希与改前相同；`e2e:spatial:reference` 未测；点大小控件仍是倍数，"控件值等于预设"对点大小不成立（待所有者看）
   - 规格：第 4.8 节（`presets`）；`features/spatial.md` SPT-001、SPT-019；B-13a 对缺口 2 至 4 的结论
   - 依赖：B-13a
   - 产物：`inst/cnx/manifest.schema.json`（`presets` 加 `point_size`、`point_opacity`、`rois`，图片加可省的 `opacity`，见规格 4.8；`opacity` 不写等于 1，所以现有 `.cnx` 夹具不用重写）、写入器（`R/cnx_spatial.R` 和 `add_section(presets = )`）、`validateCerebro()` 对新键的检查、`docs/rebuild/cnx-format.md`、`srcts/src/protocol/manifest.gen.ts`；Viewer：`srcts/src/pages/spatial/data.ts` 和 `session.ts` 里点大小、点不透明度、初始旋转按 section 和 ROI 取作者预设（先于页面默认，用户在页面里改了仍覆盖，"重置"回预设）。`session.ts` 已是 800 行：先把"按 section 取外观"相关的几个函数抽到新文件（如 `looks.ts`），不得让 `session.ts` 变长
   - 验收：用写入器造带预设的夹具，打开后该 section 或 ROI 的点大小、不透明度、初始旋转等于预设（SPT-019 的验收线索）；没有预设的现有数据集显示逐像素不变（`e2e:spatial` 的读像素比对不变）；schema 通过与不通过的样例各一组；`validateCerebro(level = "full")` 对新键有测试
   - 不含：配方到清单的装配（B-13d）
+  - **B-13c 的完成情况（2026-12-14，分支 `rebuild/b-13c-presets`，未合并）**：清单：`presets` 加 `point_size`（1–20）、`point_opacity`（0.1–1）、`rois`，图片（`rgb`、`tiled`）加可省的 `opacity`；Trekker 图片的 `preset` 改用只有三项朝向的 `orientation` 定义；`add_section(presets = )` 和图片的 `opacity` 在写入器检查；`cnx_preset_problems()` 在 `finalize()` 和 `validateCerebro()`（两级，类别 `schema`）核对 `rois` 需要 `roi_column`、取值在该列的 level 里、键按字节序。Viewer：`session.ts` 先抽出 `looks.ts`（行为不变，单独一个提交），再按 section 和 ROI 取预设（`SectionLooks`）：初始旋转与翻转、点的像素直径、不透明度；图片 `opacity` 是对齐控件的起点。读法的取舍写在规格 4.8 `presets` 行：不透明度沿用旧 Viewer 的规则（控件等于数据集自己的值时画预设），点大小控件仍是倍数（预设是起始大小，不是控件的值），"自动大小"开着时预设的点大小不起作用；只有一个 ROI 的 section 的单面板视图按这个 ROI 的预设。新样本 `tests/protocol-samples/presets.cnx`（`make-presets.R`、`tools/make_presets_sample.R`）；测试：`test-cnx-presets.R`、`spatialpresets.test.ts`、`tests/e2e/spatial/presets.e2e.mjs`（进了 `e2e:spatial`）。**未测**：`e2e:spatial:reference`（要大数据）；Builder 里写这些预设是 B-13d、B-13k 的事。
 
 - [ ] **B-13d 装配应用空间配方**（L）
   - 规格：第 6.6.8 节（删掉"还没做的"里 spatial 的部分）；`open-questions.md` Q-009 第 2 条；B-13a、B-13b、B-13c 的结论

@@ -842,7 +842,10 @@ validateCerebro <- function(path, level = c("manifest", "full")) {
   if (!is.null(manifest)) {
     schema_problems <- cnx_schema_check(manifest)
     if (!length(schema_problems)) {
-      schema_problems <- cnx_tiled_problems(manifest)
+      schema_problems <- c(
+        cnx_tiled_problems(manifest),
+        cnx_preset_problems(manifest)
+      )
     }
     for (msg in schema_problems) {
       acc$add("manifest.json", "schema", msg)
