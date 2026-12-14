@@ -5,13 +5,15 @@ import { signal } from "@preact/signals";
 import type { Dataset } from "@cnx/dataset";
 import { pictureIsDark } from "@cnx/render";
 import type { ImageLayer, Renderer } from "@cnx/render";
-import { chooseLevel, imageMatrix, NO_ALIGN } from "./data";
-import type { ImageAlign, SectionData, SectionImage } from "./data";
+import { chooseLevel, imageMatrix, isRgbImage, NO_ALIGN } from "./data";
+import type { ImageAlign, Picture, SectionData, SectionImage } from "./data";
+import { isTiledImage } from "./tilesource";
+import type { TiledPicture } from "./tilesource";
 
 export type ImagePort = Pick<Renderer, "addImage" | "hasImage" | "removeImage">;
 
 /** What the pictures need of what they are behind: its name and its pictures (a section, or the nuclei of a Trekker data set). */
-export type Pictured = Pick<SectionData, "id" | "images"> & { pictureKey?: string; base?: string };
+export type Pictured = Pick<SectionData, "id" | "images"> & { pictures?: Picture[]; pictureKey?: string; base?: string };
 
 /** What a section's picture choice and alignment are kept under: a view of a section may share its section's. */
 const slot = (sec: Pictured): string => sec.pictureKey ?? sec.id;
@@ -19,7 +21,7 @@ const slot = (sec: Pictured): string => sec.pictureKey ?? sec.id;
 const pixels = (sec: Pictured): string => sec.base ?? sec.id;
 
 /** A picture's alignment before the user touches it: none, but for the opacity the author gave it. */
-const start = (img: SectionImage): ImageAlign => (img.opacity === undefined ? NO_ALIGN : { ...NO_ALIGN, opacity: img.opacity });
+const start = (img: Pick<Picture, "opacity">): ImageAlign => (img.opacity === undefined ? NO_ALIGN : { ...NO_ALIGN, opacity: img.opacity });
 
 /** The picture a section shows: an id of its images, or `null` for none. Unset means the first it has. */
 export class SectionImages {
@@ -46,14 +48,27 @@ export class SectionImages {
     this.disposed = true;
   }
 
-  /** The picture of a section that is on show, or `null`. */
-  current(sec: Pictured): SectionImage | null {
+  /** The picture of a section that is on show, of either kind, or `null`. The first the section lists when the choice is unset. */
+  picked(sec: Pictured): Picture | null {
     const c = this.choice.value[slot(sec)];
     if (c === null) return null;
-    return sec.images.find((i) => i.id === (c ?? sec.images[0]?.id)) ?? null;
+    const all = sec.pictures ?? sec.images;
+    return all.find((i) => i.id === (c ?? all[0]?.id)) ?? null;
   }
 
-  alignOf(sec: Pictured, img: SectionImage): ImageAlign {
+  /** The picture that is on show when it is a small one (PNG, JPEG) this class draws itself, or `null`. */
+  current(sec: Pictured): SectionImage | null {
+    const p = this.picked(sec);
+    return p !== null && isRgbImage(p) ? p : null;
+  }
+
+  /** The picture that is on show when it is a large tiled one (the tile pipeline draws it), or `null`. */
+  tiled(sec: Pictured): TiledPicture | null {
+    const p = this.picked(sec);
+    return p !== null && isTiledImage(p) ? p : null;
+  }
+
+  alignOf(sec: Pictured, img: Pick<Picture, "id" | "opacity">): ImageAlign {
     return this.align.value[`${slot(sec)}/${img.id}`] ?? start(img);
   }
 
@@ -63,7 +78,7 @@ export class SectionImages {
   }
 
   setAlign(sec: Pictured, patch: Partial<ImageAlign>): void {
-    const img = this.current(sec);
+    const img = this.picked(sec);
     if (img === null) return;
     const key = `${slot(sec)}/${img.id}`;
     this.align.value = { ...this.align.value, [key]: { ...(this.align.value[key] ?? start(img)), ...patch } };
@@ -72,7 +87,7 @@ export class SectionImages {
 
   /** Back to the placement the author gave (SPT-024). */
   reset(sec: Pictured): void {
-    const img = this.current(sec);
+    const img = this.picked(sec);
     if (img === null) return;
     const rest = { ...this.align.value };
     delete rest[`${slot(sec)}/${img.id}`];

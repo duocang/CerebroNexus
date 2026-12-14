@@ -20,6 +20,7 @@ import { words } from "../src/pages/spatial/moran";
 import { pickWorkerFactory } from "./helpers/pick-harness";
 import { nodeWorkerFactory, startServer } from "./helpers/store-harness";
 import type { Server } from "./helpers/store-harness";
+import { fakeTiles } from "./helpers/tile-port";
 
 const image = (affine: number[], widths: number[]): SectionImage =>
   ({
@@ -129,6 +130,7 @@ function fakeRenderer(): { port: SpatialRenderer; calls: Calls } {
     addImage: (id) => void calls.images.push(id),
     hasImage: (id) => calls.images.includes(id),
     removeImage: () => undefined,
+    ...fakeTiles(),
   };
   return { port, calls };
 }

@@ -1,0 +1,7 @@
+/* What a page lays over the panel of a large picture (VIV-19). The box is exactly the panel; it lets the pointer through
+   except on the controls, so that the panel under it keeps panning and selecting. */
+.cnx-tile-ui { position: absolute; z-index: var(--cnx-layer-float); overflow: hidden; pointer-events: none; }
+.cnx-tile-ui > .cnx-channels, .cnx-tile-ui > .cnx-split, .cnx-tile-ui > .cnx-overview, .cnx-tile-ui > .cnx-outline-ctl, .cnx-tile-ui > .cnx-tile-problem { pointer-events: auto; }
+.cnx-tile-problem { position: absolute; top: var(--cnx-space-2); left: var(--cnx-space-2); z-index: 5; max-width: calc(100% - var(--cnx-space-7)); margin: 0; padding: var(--cnx-space-1) var(--cnx-space-3); border: var(--cnx-line-width) solid var(--cnx-color-border); border-radius: var(--cnx-radius-xs); background: var(--cnx-color-surface); color: var(--cnx-color-text); font-size: var(--cnx-font-size-small); }
+/* the Cells button sits above the scale bar, both in the lower left corner */
+.cnx-tile-ui > .cnx-outline-ctl { bottom: calc(var(--cnx-space-4) + var(--cnx-space-7) + var(--cnx-space-6)); }

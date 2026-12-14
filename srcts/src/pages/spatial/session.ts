@@ -28,7 +28,7 @@ import type { FilterColumn, GroupData } from "../projection/data";
 import { SelectionTable } from "../projection/table";
 import type { PickerPort, RendererPort, Size, Tool } from "../projection/session";
 import { spatialReport } from "./report";
-import { gatherCodes, gatherFlags, isRgbImage, loadSection, panelId, pointOf, sectionsOf } from "./data";
+import { gatherCodes, gatherFlags, loadSection, panelId, pointOf, sectionsOf } from "./data";
 import type { SectionData } from "./data";
 import { SpatialDecor } from "./decor";
 import { SessionFilters } from "./filtering";
@@ -38,6 +38,8 @@ import { SectionGenes } from "./genes";
 import type { Mode } from "./genes";
 import { SectionImages } from "./images";
 import type { ImagePort } from "./images";
+import { SectionTiles } from "./tilepics";
+import type { TilePort } from "./tilepics";
 import { MoranShown } from "./moran";
 import { SectionOverlays } from "./overlays";
 import { SpatialPointer } from "./pointer";
@@ -48,7 +50,7 @@ import { imagesForRoi, isEmbedding, viewOfPanel } from "./views";
 import type { PanelDef, ViewDef } from "./views";
 import { loadEmbedding, makeDefs } from "./panels";
 
-export type SpatialRenderer = RendererPort & ImagePort & Pick<Renderer, "removePanel"> & Partial<Pick<Renderer, "stats" | "device">>;
+export type SpatialRenderer = RendererPort & ImagePort & TilePort & Pick<Renderer, "removePanel"> & Partial<Pick<Renderer, "stats" | "device">>;
 
 export interface SectionInfo {
   id: string;
@@ -85,6 +87,8 @@ export class SpatialSession {
   readonly effective = signal<Selection | null>(null);
   readonly table: SelectionTable;
   readonly images: SectionImages;
+  /** The large tiled pictures on the panels in view: their layers, requests, controls and overview (VIV-19). */
+  readonly tiles: SectionTiles;
   readonly overlays: SectionOverlays;
   readonly genes: SectionGenes;
   /** Which part of a section the single view shows: a sample, a ROI, a split. */
@@ -131,7 +135,7 @@ export class SpatialSession {
     public tokens: Tokens = DEFAULT_TOKENS,
     bridge: Bridge | null = null,
   ) {
-    this.sections = sectionsOf(manifest).map((s) => ({ id: s.id, name: s.name, n: s.n, images: s.images.filter(isRgbImage).map((i) => ({ id: i.id, label: i.label })) }));
+    this.sections = sectionsOf(manifest).map((s) => ({ id: s.id, name: s.name, n: s.n, images: s.images.map((i) => ({ id: i.id, label: i.label })) }));
     this.projections = manifest.projections.filter((p) => p.dims === 2).map((p) => ({ id: p.id, name: p.name }));
     this.groups = groupNames(manifest);
     this.filterable = filterColumns(manifest);
@@ -142,6 +146,7 @@ export class SpatialSession {
     this.filtering = new SessionFilters(this, dataset, manifest);
     this.pointSize = computed(() => this.state.value.appearance.pointSize);
     this.images = new SectionImages(dataset, renderer, () => this.push());
+    this.tiles = new SectionTiles(dataset, renderer, this.images, { live: () => !this.gone(), dpr: () => (typeof window === "undefined" ? 1 : window.devicePixelRatio || 1) });
     const failed = (e: unknown): void => {
       this.status.value = "error";
       this.error.value = e instanceof Error ? e.message : String(e);
@@ -476,7 +481,7 @@ export class SpatialSession {
     const base = await this.baseOf(view.section);
     if (view.sample === null && view.roi === null && view.split === null) return base;
     const roiAware = this.scope.rois.value.length > 0;
-    const sec = this.scope.cut(base, view, (roi, middle) => (roiAware && roi !== null ? imagesForRoi(base.images, middle) : base.images));
+    const sec = this.scope.cut(base, view, (roi, middle) => (roiAware && roi !== null ? imagesForRoi(base.pictures, middle) : base.pictures));
     return sec;
   }
 
@@ -558,6 +563,7 @@ export class SpatialSession {
     this.disposed = true;
     this.latest++;
     this.images.dispose();
+    this.tiles.dispose();
     this.overlays.dispose();
   }
 
@@ -588,7 +594,11 @@ export class SpatialSession {
     if (r !== null) this.select(r);
   }
 
-  hoverAt = (x: number, y: number): Promise<void> => this.pointer.hoverAt(x, y);
+  hoverAt = (x: number, y: number): Promise<void> => {
+    const at = this.panelAt(x, y);
+    this.tiles.pointer(at === null ? null : panelId(at.id), at?.x ?? 0, at?.y ?? 0);
+    return this.pointer.hoverAt(x, y);
+  };
   clickAt = (x: number, y: number): Promise<void> => this.pointer.clickAt(x, y);
 
   clearSelection(): void {
@@ -649,6 +659,7 @@ export class SpatialSession {
     let firstSec: SectionData | undefined;
     const single = this.chosen.value.length === 1;
     const signature = `${JSON.stringify(s.hidden[group?.name ?? ""] ?? [])}|${JSON.stringify(s.filters)}|${s.appearance.pct}`;
+    this.tiles.begin();
     for (const b of this.layout().boxes) {
       const key = keys[b.index];
       const def = key === undefined ? undefined : this.defOf(key);
@@ -673,6 +684,8 @@ export class SpatialSession {
       const spec: PanelSpec = { space, rect, camera: panel.camera, coloring, size: px, opacity: this.looks.opacity(def.view, sec), share: s.appearance.pct / 100 };
       const layer = this.images.layer(sec, pictureSpan(sec, scale));
       if (layer !== undefined) spec.image = layer;
+      const tiles = panel.camera.kind === "2d" ? this.tiles.forPanel(panelId(key), sec, rect, panel.camera, s.imageViews) : undefined;
+      if (tiles !== undefined) spec.tiles = tiles;
       const lines = this.overlays.layer(sec, shown, this.tokens);
       const polygons = single && def.channel === null ? this.decor.polygons(sec, group, shown, signature) : undefined;
       if (lines !== undefined || polygons !== undefined) {
@@ -684,8 +697,10 @@ export class SpatialSession {
       if (rim !== undefined) spec.rim = rim;
       this.renderer.setPanel(panelId(key), spec);
       this.renderer.invalidate(panelId(key));
+      if (tiles !== undefined) this.tiles.overview(panelId(key), spec, this.tokens.surface);
       now.add(panelId(key));
     }
+    this.tiles.end();
     for (const old of this.drawn) if (!now.has(old)) this.renderer.removePanel(old);
     this.drawn = now;
     this.overlays.sync(seen);

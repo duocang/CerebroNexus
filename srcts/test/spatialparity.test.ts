@@ -8,6 +8,7 @@ import { createPicker } from "@cnx/interact";
 import type { Picker } from "@cnx/interact";
 import { createStore } from "@cnx/store";
 import type { Store } from "@cnx/store";
+import type { SectionImage } from "../src/pages/spatial/data";
 import { SpatialDecor } from "../src/pages/spatial/decor";
 import { convexHull, levelHulls, levelMiddles, ringOf } from "../src/pages/spatial/hulls";
 import { SpatialSession } from "../src/pages/spatial/session";
@@ -17,6 +18,7 @@ import { channelOfPanel, embeddingKey, extentOf, imagesForRoi, isEmbedding, leve
 import { pickWorkerFactory } from "./helpers/pick-harness";
 import { nodeWorkerFactory, startServer } from "./helpers/store-harness";
 import type { Server } from "./helpers/store-harness";
+import { fakeTiles } from "./helpers/tile-port";
 
 describe("the keys of the views", () => {
   it("name a view by what it keeps, and a panel by its view and channel", () => {
@@ -49,7 +51,7 @@ describe("the keys of the views", () => {
   });
 
   it("take the pictures of a ROI, and only those without a ROI when there is none", () => {
-    const img = (id: string, roi: [number, number, number, number] | null) => ({ id, roi }) as unknown as Parameters<typeof imagesForRoi>[0][number];
+    const img = (id: string, roi: [number, number, number, number] | null) => ({ id, roi }) as unknown as SectionImage;
     const all = [img("a", [0, 10, 0, 10]), img("b", [20, 30, 0, 10]), img("c", null)];
     expect(imagesForRoi(all, [5, 5]).map((i) => i.id)).toEqual(["a", "c"]);
     expect(imagesForRoi(all, [25, 5]).map((i) => i.id)).toEqual(["b", "c"]);
@@ -178,6 +180,7 @@ async function opened(): Promise<{ session: SpatialSession; calls: Calls }> {
     addImage: (id) => void images.push(id),
     hasImage: (id) => images.includes(id),
     removeImage: () => undefined,
+    ...fakeTiles(),
   };
   const catalog = new Catalog(store);
   catalog.setEntries([{ key: "tiny", label: "Tiny", fingerprint: "cnx1-aaaa", base_url: `${server.url}/tiny.cnx` }]);

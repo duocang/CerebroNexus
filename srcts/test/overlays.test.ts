@@ -18,6 +18,7 @@ import type { SpatialRenderer } from "../src/pages/spatial/session";
 import { pickWorkerFactory } from "./helpers/pick-harness";
 import { nodeWorkerFactory, SAMPLES, startServer } from "./helpers/store-harness";
 import type { Server } from "./helpers/store-harness";
+import { fakeTiles } from "./helpers/tile-port";
 
 const TINY = path.join(SAMPLES, "tiny.cnx");
 const MANIFEST = path.join(TINY, "manifest.json");
@@ -136,6 +137,7 @@ async function opened(): Promise<{ session: SpatialSession; panels: Record<strin
     addImage: (id) => void images.add(id),
     hasImage: (id) => images.has(id),
     removeImage: () => undefined,
+    ...fakeTiles(),
   };
   const picker = createPicker(pickers.create());
   open.push(picker);
