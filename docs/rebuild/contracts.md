@@ -547,4 +547,4 @@
 - **通道上限**：显示的通道多于 `CANVAS2D_MAX_CHANNELS`（8）时只画前 8 个，面板左下角写 "Showing 8 of N channels (no WebGL2)"（也在 PNG 里），`stats.channelsCapped[面板]` 为 `{drawn, of}`；`rgb` 图只有 1 个通道。
 - **合成的缓存与相机移动**：每个面板记着上一次的合成（设备像素大小的画布）、合成时的视图和内容（层的字段去掉 `opacity`，加该图瓦片的变动次数）。同内容同视图的帧直接画它（只改 `opacity` 在此列），`stats.tileComposes` 不增；相机在 `CANVAS2D_SETTLE_MS` 内动过时，把它按新旧视图的差移位缩放地画出来（不合成），面板停下后重画一次并重合成；面板大小变了、没有旧的合成时仍当场合成。
 - **探针**：`Renderer.stats`（后备）多 `channelsCapped` 和 `tileComposes`；`gpu()` 的形状不变。
-- **读像素的判据与测试**：`srcts/test/render-canvas2d-tiles.test.ts`（node，合成函数与 `tile-reference.ts` 逐像素比，8 项，另 6 项是样本存储）和 `render-canvas2d-tiles-browser.test.ts`（Chrome 加 `--disable-3d-apis`，渲染器的 `snapshot` 与参考比，DPR 1 和 2，9 项）。与 WebGL2 路径同夹具的对照（差大于 2 的像素不超过 1%）等 VIV-13d 合入后补。
+- **读像素的判据与测试**：`srcts/test/render-canvas2d-tiles.test.ts`（node，合成函数与 `tile-reference.ts` 逐像素比，8 项，另 6 项是样本存储）和 `render-canvas2d-tiles-browser.test.ts`（Chrome 加 `--disable-3d-apis`，渲染器的 `snapshot` 与参考比，DPR 1 和 2，9 项）。与 WebGL2 路径（13d，软件 WebGL2）同页同夹具的对照在 `render-canvas2d-tiles-vs-webgl2.test.ts`（4 项）：整数缩放两者逐字节相同，旋转、翻转、剪切、非整数缩放差大于 2 的像素占 0.027% 至 0.260%，不超过 1%。
