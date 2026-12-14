@@ -4,7 +4,7 @@
 // and R can read.
 import { PointOverview } from "./pointoverview";
 import { offerAllPanels } from "../shell/panelpref";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { createPicker } from "@cnx/interact";
 import { browserPickWorker } from "@cnx/interact";
 import type { Picker } from "@cnx/interact";
@@ -23,6 +23,7 @@ import type { PaneTool } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { LockedField, PanelShape } from "./panelshape";
 import "./projection.css";
+import { warmProjection } from "./data";
 import { ProjectionSession } from "./session";
 import { spaceOptions } from "./trajectoryspace";
 import type { Tool } from "./session";
@@ -85,6 +86,10 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
   const [by, setBy] = useState<string | null>(null);
   const [split, setSplit] = useState<ProjectionSplit | null>(null);
   const handoff = useRef<Handoff | null>(null);
+
+  useLayoutEffect(() => {
+    void warmProjection(dataset).catch(() => undefined);
+  }, [dataset]);
 
   useEffect(() => {
     const el = canvas.current;
