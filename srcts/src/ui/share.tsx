@@ -35,7 +35,7 @@ export function ShareDialog({ open, onClose, onPng, onDownloadJson, onOpenJson, 
           <p class="cnx-kicker">View configuration</p>
           <p>Download this display state and its selected cell barcodes as JSON, then open it in another compatible CerebroNexus session. Source data stays on this device.</p>
         </>
-      )
+      )}
       {onPng !== undefined && (
         <section class="cnx-share-section" aria-label="Image">
           <h3>Image</h3>
