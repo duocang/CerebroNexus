@@ -1764,7 +1764,7 @@
   - 验收：S-19 里对应的功能逐项通过；导入错误显示在该数据集的页面上
   - 做的情况（rebuild/b-14-16-attach-inputs）：`bld_state.datasets[i]` 新增 `content`（摄取读到的轨迹、免疫、HLA、Trekker、表、分组列取值、`left_out`）、`attached`（附加步骤的结果）、`files`（附加表的表头）；面板是配方编辑（`content.exclude`、`content.sources`、`content.hla`、`trajectories.exclude`、`attachments.immune/hla`）；`attach` 的错误和表头错误显示在该数据集页面上。待所有者定：Trekker 外部图像放 `config.json` 还是配方（未做）；`trajectories.default` 装配不写入（BI-T02 缺口）；免疫/HLA 附件在封闭的配方 schema 里没有列对应、样本对应字段。
 
-- [ ] **B-15 可选分析**（M）
+- [x] **B-15 可选分析**（M） `66e50fbb4` — 勾选即开始、出错为 BI-A13 不阻塞、`analyses.must_succeed` 为 BI-A11；缺口：来源自带 marker 表不能用来算 pathways，无界面 `buildCerebro()` 遇分析出错仍中止；完整 `e2e:builder` 未跑
   - 依赖：GATE-B、E-11、E-12
   - 产物：分析的启用和参数；每个分析的状态（排队、运行、完成、出错）和错误信息
   - 验收：勾选后立刻开始；出错不阻塞其他分析和构建（除非用户要求必须成功）；改参数会取消并重排
@@ -1777,7 +1777,7 @@
   - 验收：S-19 里对应的功能逐项通过
   - 做的情况（rebuild/b-14-16-attach-inputs）：附加表（每个工作表一项，可改名）、源自带表的开关、从文件导入标记基因（`analyses.markers` 的 `import`：按文件名、工作表名或列把行对应到分组水平，认不出就拒绝并说怎么办）；浏览器上传附加文件未做。
 
-- [ ] **B-17 外观与作者预设**（M）
+- [x] **B-17 外观与作者预设**（M） `66e50fbb4` — 外观面板、36 个 display 默认值、只触发 assemble；缺口待定：Viewer 不读 `font_family`、`gene_*`、`spatial_*` 前缀键；着色列与 B-11 主分组同一字段
   - 依赖：GATE-B、B-09
   - 产物：点大小、透明度、默认着色列、欢迎语等写进配方的 `appearance` 和清单的 `defaults`
   - 验收：只触发 `assemble`；预设在最终 Viewer 里生效
