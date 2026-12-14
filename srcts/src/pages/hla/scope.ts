@@ -89,7 +89,7 @@ export interface ScopeSpec {
   allele: string | null;
   pairI: string | null;
   pairII: string | null;
-  /** The levels kept in each grouping column; a column that is not here, or has no level here, keeps all. */
+  /** The levels kept in each grouping column; an omitted column keeps all, an explicit empty list keeps none. */
   cohort: Readonly<Record<string, readonly string[]>>;
 }
 
@@ -97,7 +97,6 @@ export const ALL_CELLS: ScopeSpec = { kind: "all", allele: null, pairI: null, pa
 
 export function specKey(s: ScopeSpec): string {
   const cohort = Object.keys(s.cohort)
-    .filter((k) => (s.cohort[k] as readonly string[]).length > 0)
     .sort()
     .map((k) => [k, [...(s.cohort[k] as readonly string[])].sort()]);
   return JSON.stringify([s.kind, s.kind === "allele" ? s.allele : null, s.kind === "pair" ? [s.pairI, s.pairII] : null, cohort]);
@@ -153,7 +152,7 @@ export function inCohort(spec: ScopeSpec, input: CellInput): Uint8Array {
   const keep = new Uint8Array(input.n).fill(1);
   for (const [name, wanted] of Object.entries(spec.cohort)) {
     const cat = input.columns.get(name) ?? (name === "sample" ? (input.sample ?? undefined) : undefined);
-    if (cat === undefined || wanted.length === 0 || wanted.length >= cat.levels.length) continue;
+    if (cat === undefined || wanted.length >= cat.levels.length) continue;
     const ok = new Uint8Array(cat.levels.length);
     cat.levels.forEach((l, k) => {
       if (wanted.includes(l)) ok[k] = 1;

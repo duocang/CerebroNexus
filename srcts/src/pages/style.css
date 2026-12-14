@@ -188,6 +188,7 @@
   --cnx-measure: 85ch;
   --cnx-about-width: 820px;
   --cnx-about-logo-width: 340px;
+  --cnx-about-mobile-width: 200px;
   --cnx-about-icon-width: 1.5em;
   --cnx-about-pink: #e8527a;
   --cnx-about-purple: #8a5cc2;
@@ -755,6 +756,15 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--cnx-color-acce
 .cnx-result-choose, .cnx-result-controls { display: flex; flex-wrap: wrap; gap: var(--cnx-space-3) var(--cnx-space-4); align-items: flex-end; }
 .cnx-result-choose { min-height: var(--cnx-toolbar-min); box-sizing: border-box; padding: var(--cnx-space-3) var(--cnx-space-5) var(--cnx-space-1); border: var(--cnx-line-width) solid var(--cnx-color-border-soft); border-radius: var(--cnx-radius-md); background: var(--cnx-color-surface); }
 .cnx-result .shiny-input-container { margin: 0; }
+.cnx-geneid .cnx-result-choose { border: 0; }
+.cnx-geneid select, .cnx-geneid .cnx-card > div { box-sizing: border-box; max-width: 100%; }
+.cnx-geneid select { width: 100%; }
+.cnx-geneid .dataTables_wrapper .dt-buttons { display: flex; flex-wrap: wrap; float: none; }
+.cnx-geneid .dataTables_wrapper button.dt-button { margin: 0; background: var(--cnx-color-surface); color: var(--cnx-color-text); border-color: var(--cnx-color-border); }
+.cnx-geneid .dataTables_wrapper button.dt-button:hover { background: var(--cnx-color-hover); }
+.cnx-geneid .dataTables_wrapper .dataTables_filter input { border-radius: var(--cnx-radius); max-width: 100%; box-sizing: border-box; }
+.cnx-geneid table.dataTable thead th { text-align: left; }
+.cnx-geneid table.dataTable tbody td { padding: var(--cnx-space-4) var(--cnx-space-5); }
 .cnx-result label { display: block; margin-bottom: var(--cnx-space-1); font-weight: var(--cnx-font-weight-strong); }
 .cnx-result .checkbox label { display: inline-flex; gap: var(--cnx-space-3); align-items: center; font-weight: var(--cnx-font-weight-medium); }
 .cnx-result select { min-width: var(--cnx-control-min); max-width: 100%; }
@@ -785,6 +795,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--cnx-color-acce
 .cnx-about { display: block; max-width: var(--cnx-about-width); }
 .cnx-about-logo { float: right; width: var(--cnx-about-logo-width); max-width: 35%; margin: var(--cnx-space-5) calc(var(--cnx-space-7) + var(--cnx-space-3)) var(--cnx-space-6) calc(var(--cnx-space-7) + var(--cnx-space-5)); }
 .cnx-about-logo svg { width: 100%; height: auto; }
+@media (max-width: 767px) {
+  .cnx-about-logo { float: none; display: block; width: var(--cnx-about-mobile-width); max-width: 60%; margin: var(--cnx-space-5) auto var(--cnx-space-6); }
+}
 .cnx-about-section h3 { margin: var(--cnx-space-5) 0 var(--cnx-space-1); font-size: var(--cnx-font-size); font-weight: var(--cnx-font-weight-bold); }
 .cnx-about ul { margin: 0; }
 .cnx-hla-subtitle { margin: 0; color: var(--cnx-color-muted); font-size: var(--cnx-font-size-table); }
@@ -969,6 +982,7 @@ div.dt-button-collection .dt-button:hover { background: var(--cnx-color-accent-s
 .cnx-gear-menu { position: absolute; top: 100%; left: 0; z-index: var(--cnx-layer-menu); display: flex; flex-direction: column; gap: var(--cnx-space-3); min-width: calc(var(--cnx-control-min) * 2); margin-top: var(--cnx-space-1); padding: var(--cnx-space-5); border: var(--cnx-line-width) solid var(--cnx-color-border); border-radius: var(--cnx-radius-md); background: var(--cnx-color-surface); box-shadow: var(--cnx-shadow-3); }
 
 /* the immune repertoire page: the sentence under the tabs, the row of tabs R sets, the list of groups to put in order (IMR-004, IMR-006) */
+.cnx-immune .cnx-immune-example { color: var(--cnx-color-link); border-color: currentColor; }
 .cnx-tab-help { margin: var(--cnx-space-3) 0; color: var(--cnx-color-muted); font-size: var(--cnx-font-size-table); }
 .cnx-order { margin: var(--cnx-space-2) 0; }
 .cnx-order summary { cursor: pointer; color: var(--cnx-color-muted); font-size: var(--cnx-font-size-table); }

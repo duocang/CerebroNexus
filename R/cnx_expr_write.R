@@ -77,7 +77,42 @@ cnx_expr_chunker <- function(
     compressor <- cnx_expr_compressor(root, 1L)
   }
 
+  # Partition using the same two seal conditions as add(). Each worker
+  # may write only chunks contained entirely within its gene range.
+  plan <- function(counts) {
+    compressor$serial()
+    ids <- rep.int(NA_integer_, length(counts))
+    k <- 0L
+    used <- 0
+    for (i in which(counts > 0)) {
+      size <- 8 * counts[i]
+      if (size >= target && used > 0) {
+        k <- k + 1L
+        used <- 0
+      }
+      ids[i] <- k
+      used <- used + size
+      if (used >= target) {
+        k <- k + 1L
+        used <- 0
+      }
+    }
+    by_chunk <- split(which(counts > 0), ids[counts > 0])
+    list(
+      genes = by_chunk,
+      paths = file.path(normalizePath(root), cnx_chunk_path(eid, seq_along(by_chunk) - 1L))
+    )
+  }
+
   seal <- function() {
+    if (!is.null(st$written)) {
+      stopifnot(!length(st$pieces), st$written$k == st$k, st$written$size == st$used)
+      compressor$register(st$k, st$written$info)
+      st$written <- NULL
+      st$k <- st$k + 1L
+      st$used <- 0
+      return(invisible(NULL))
+    }
     if (!length(st$pieces)) {
       return(invisible(NULL))
     }
@@ -93,7 +128,7 @@ cnx_expr_chunker <- function(
     invisible(NULL)
   }
 
-  add <- function(g, rows, vals) {
+  add <- function(g, rows, vals, record = NULL) {
     if (g != st$next_gene || g > n_genes) {
       cnx_abort(
         sprintf("gene %s arrived out of order", format(g)),
@@ -104,27 +139,27 @@ cnx_expr_chunker <- function(
     if (g - pend$from >= batch) {
       pend_flush(g - 1L)
     }
-    n <- length(rows)
+    n <- if (is.null(record)) length(rows) else record$n
     if (!n) {
       # (its row of `pend$gene` stays zero: no values, chunk 0, offset 0)
       return(invisible(NULL))
     }
     i <- g - pend$from + 1L
-    vmax <- if (n < n_cells) max(0, max(vals)) else max(vals)
-    vmean <- sum(vals) / n_cells
+    if (is.null(record)) {
+      record <- cnx_gene_record(rows, vals, n_cells, groups)
+    }
     for (k in seq_along(groups)) {
-      level <- groups[[k]]$codes[rows + 1L]
-      by <- rowsum(vals, level, reorder = FALSE)
-      at <- as.integer(rownames(by)) + 1L
-      pend$sum[[k]][i, at] <- by[, 1L]
-      pend$nnz[[k]][i, ] <- tabulate(level + 1L, nbins = groups[[k]]$n_levels)
+      part <- record$groups[[k]]
+      pend$sum[[k]][i, part$at] <- part$sum
+      pend$nnz[[k]][i, ] <- part$nnz
     }
     size <- 8 * n
     if (size >= target && st$used > 0) {
       seal()
     }
-    pend$gene[i, ] <- c(n, vmax, vmean, st$k, st$used)
-    st$pieces[[length(st$pieces) + 1L]] <- cnx_expr_encode_record(rows, vals)
+    pend$gene[i, ] <- c(n, record$max, record$mean, st$k, st$used)
+    if (!is.null(record$written)) st$written <- record$written
+    if (!is.null(record$bytes)) st$pieces[[length(st$pieces) + 1L]] <- record$bytes
     st$used <- st$used + size
     if (st$used >= target) {
       seal()
@@ -160,7 +195,7 @@ cnx_expr_chunker <- function(
     )
   }
 
-  list(add = add, finish = finish)
+  list(add = add, finish = finish, plan = plan)
 }
 
 # The matrix (cells already in the writer's order) as a gene-major sparse
@@ -428,7 +463,8 @@ cnx_w_write_expression <- function(st) {
           src,
           budget,
           paste0(st$tmp, ".scratch-", eid),
-          what
+          what,
+          groups
         )
       } else {
         m <- cnx_expr_from_matrix(src$read(1L, st$n_cells), what)

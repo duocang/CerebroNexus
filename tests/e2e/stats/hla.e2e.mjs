@@ -34,6 +34,24 @@ const tab = (page, id) => page.locator(`[data-tab="${TAB_NAME[id]}"]`).click();
 const rows = (s, name) => s.tables[name]?.rows ?? [];
 
 describe("the HLA & TCR motifs page", () => {
+  test("HLA-025: Associations follows the network minimum without editing package controls", async () => {
+    const page = await openStats(browser, app, P);
+    await ready(page, (s) => s.controls.feature?.choices?.length === 2);
+    await page.locator('[data-tab="Motif Network"]').click();
+    await page.waitForFunction(() => window.__cnxProbe.controls().chain === "TRB");
+    await page.locator(".cnx-settings-button").click();
+    const slider = page.locator(".cnx-slider", { has: page.locator("label", { hasText: "Minimum motif size" }) }).locator("input");
+    await slider.fill("3");
+    await page.waitForFunction(() => window.__cnxProbe.controls().minSize === 3);
+    await page.keyboard.press("Escape");
+    await page.locator('[data-tab="HLA Associations"]').click();
+    const narrowed = await ready(page, (s) => s.controls.feature?.choices?.length === 1);
+    assert.deepEqual(narrowed.controls.feature.choices, ["M13_3"]);
+    assert.equal(String(narrowed.controls.pkg_min.value), "2");
+    assert.deepEqual(page.problems, []);
+    await page.close();
+  });
+
   test("HLA-001, HLA-035: the subtitle, the warning for the way the receptors were chosen, the tabs", async () => {
     const page = await openStats(browser, app, P);
     const s = await ready(page, (x) => x.controls.chain?.choices?.length === 2 && x.tables.summary !== undefined);

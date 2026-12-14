@@ -16,7 +16,7 @@ import { SelectedCellsPlot } from "../projection/selectedplotview";
 import { TableView } from "../projection/tableview";
 import type { Tool } from "../projection/session";
 import { SpatialSession } from "./session";
-import { Alignment } from "./alignment";
+import { Alignment, BackgroundChoices } from "./alignment";
 import { Overlays } from "./overlaycontrols";
 import { GeneOverlay, GenePanel, ModeSelect } from "./genecontrols";
 import { GroupLabels, LayoutControls, Marks, PanelBar, PanelTitles, ScopeControls, SectionPreview } from "./spatialcontrols";
@@ -322,6 +322,7 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
                 </label>
               </>
             )}
+            <BackgroundChoices session={session} />
           </>
         )}
       </div>

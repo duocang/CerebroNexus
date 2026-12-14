@@ -49,12 +49,18 @@ describe("Gene ID conversion", () => {
     assert.deepEqual(page.problems, []);
     assert.deepEqual(s.tables.table.columns, ["gencode", "ensembl", "havana", "symbol", "type"]);
     assert.equal(s.tables.table.total, 53379);
-    assert.equal(s.tables.table.pageLength, 50);
+    const grid = page.locator('[id="gene_id_conversion-table"]');
+    assert.equal(await grid.locator(".dataTables_length, .dt-length").count(), 0);
+    assert.equal(await grid.locator("tbody tr").count(), 50);
     assert.equal(s.tables.table.filters, false);
     assert.equal(s.controls.organism.value, "mouse");
     const buttons = await page.locator('[id="gene_id_conversion-table"] .dt-buttons button').allInnerTexts();
     assert.deepEqual(buttons, ["Copy", "Excel", "CSV", "Print"]);
     assert.equal(await page.locator('[id="gene_id_conversion-table"] .dataTables_filter input').count(), 1);
+    const box = await page.locator(".cnx-geneid .cnx-card").boundingBox();
+    const search = await grid.locator(".dataTables_filter input").boundingBox();
+    assert.ok(search.x + search.width <= box.x + box.width + 1);
+    await page.screenshot({ path: `${SHOTS}/gene-id-mouse.png` });
     await page.locator('[id="gene_id_conversion-organism"]').selectOption("human");
     const h = await ready(page, (x) => x.tables.table?.total === 58288);
     assert.equal(h.tables.table.total, 58288);
@@ -89,6 +95,14 @@ describe("About", () => {
     }
     assert.equal(await page.locator('.cnx-about-logo[aria-label="CerebroNexus logo"]').count(), 1);
     await page.screenshot({ path: `${SHOTS}/about.png` });
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      const logo = await page.locator(".cnx-about-logo").boundingBox();
+      const panel = await page.locator(".cnx-about").boundingBox();
+      assert.ok(Math.abs(logo.width - Math.min(200, 0.6 * panel.width)) < 1);
+      assert.ok(Math.abs(logo.x + logo.width / 2 - panel.x - panel.width / 2) < 1);
+      await page.screenshot({ path: `${SHOTS}/about-${width}.png` });
+    }
     await page.close();
   });
 });

@@ -50,6 +50,7 @@ async function chooseSections(page, names) {
     const box = await sectionBox(page, name);
     if ((await box.isChecked()) !== on) await box.click();
   }
+  await page.keyboard.press("Escape");
   await settled(page, 600);
 }
 
@@ -289,9 +290,8 @@ describe("SPT-C-05 pictures", () => {
   test("none asks for nothing, a chosen one is asked for once, one picture at most for a section", async () => {
     const page = await open();
     await chooseSections(page, [["s_b", false]]);
-    await openSettings(page);
     const pick = async (option) => {
-      await page.locator(".cnx-select", { has: page.locator(".cnx-label", { hasText: "Picture" }) }).first().locator("button").click();
+      await page.locator(".cnx-select", { has: page.locator(".cnx-label", { hasText: "Background image" }) }).first().locator("button").click();
       await page.locator("[role=option]", { hasText: option }).first().click();
       await settled(page, 500);
     };
@@ -313,7 +313,6 @@ describe("SPT-C-05 pictures", () => {
     s = await state(page);
     assert.equal(images(s).length, n1);
     assert.ok(s.panels.every((p) => p.image === undefined || typeof p.image.id === "string"));
-    await closeSettings(page);
     clean(page);
     await page.close();
   });
@@ -334,6 +333,17 @@ describe("SPT-C-06 alignment", () => {
     assert.equal(t.rot, 30);
     assert.equal(s.requests.length, n0, "no request for a change of placement");
     await openSettings(page);
+    await page.getByText("Copy alignment as preset", { exact: true }).click();
+    const preset = JSON.parse(await page.locator("details[open] pre").innerText());
+    assert.equal(preset.align.rotation, -30);
+    assert.equal(preset.align.scale_x, 1.5);
+    await page.getByLabel("Lock aspect ratio").check();
+    const scale = page.getByRole("spinbutton", { name: "Scale X value" });
+    await scale.fill("3");
+    await scale.press("Tab");
+    await settled(page, 300);
+    assert.equal((await state(page)).panels[0].image.transform.sy, 2);
+    await capture(page, "alignment");
     await page.locator("button", { hasText: "Reset to the preset" }).click();
     s = await state(page);
     assert.deepEqual(s.panels[0].image.transform, { opacity: 1, dx: 0, dy: 0, sx: 1, sy: 1, rot: 0, flipX: false, flipY: false });
