@@ -2,7 +2,7 @@
 
 问题：`createShinyApp()` 生成的文件夹放到托管平台上能不能跑？平台的约束有：文件夹只读、端口由平台给、`Shiny.` 开头的路径与 Shiny 自己的路径、路径前缀路由。
 
-**结论（实测范围内）**：本机能验证的部分全部通过，并查出一个必须修的问题（平台设了 `shiny.port` 时，App 自己 `config.json` 里的端口会盖过平台的，已修，见下）。shinyapps.io、Posit Connect、Shiny Server **一次都没有真正部署过**，"未测"清单在最后。
+**结论（实测范围内）**：本机能验证的部分全部通过，并查出三个问题，都已修（见"发现的问题"）。shinyapps.io、Posit Connect、Shiny Server **一次都没有真正部署过**，"未测"清单在最后。
 
 ## 本机验证了什么
 
@@ -23,8 +23,8 @@
 ## 发现的问题
 
 1. **已修**：平台设了 `shiny.port` 时 App 自己的端口盖过平台的（`R/vapp_app.R` 的 `vapp_listen_options()`）。
-2. **未修，属 Builder/配方**：配方 `output.initial_page` 的枚举（`inst/cnx/recipe.schema.json`）用清单 `pages` 里的名字（`markers`、`most_expressed`、`pathways`、`extra`、`immune`、`hla`、`expression`），Viewer 认的是页面标识（`marker_genes`、`gene_expression` 等）。Builder 选了这七个页面做初始页时，Viewer 会回到 Data info。`createShinyApp()` 按 Viewer 的 17 个页面标识检查，所以直接调用没有这个问题。
-3. **未修，属 V-02/E-24**：`vapp_login_passphrase()` 只读环境变量，不读 `viewer-auth.env`（SHL-104 写的是环境变量优先、文件兜底）。`createShinyApp()` 的 App 不带这个文件（口令不由本函数生成），Builder 的 App 带。
+2. **已修**：配方 `output.initial_page` 的枚举用清单 `pages` 里的名字（`markers`、`most_expressed`、`pathways`、`extra`、`immune`、`hla`、`expression`），Viewer 认的是页面标识（`marker_genes` 等），Builder 选了这七个页面做初始页时 Viewer 会回到 Data info。现在 `eng_app_page_id()`（`R/eng_app.R`）把名字翻成标识，`createShinyApp()` 和 `package` 步骤写 `config.json` 时都经过它；schema 没动。测试：`test-eng-app.R`、`test-eng-package.R`。
+3. **已修**：`vapp_login_passphrase()` 只读环境变量，不读 `viewer-auth.env`；现在按 SHL-104：进程的环境变量优先，没有（或为空）时读 App 目录里 `viewer-auth.env` 中 `<变量名>=` 那一行。测试：`test-vapp-data-service.R`。
 
 ## 未测清单（需要真实平台账号）
 
