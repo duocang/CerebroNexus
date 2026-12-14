@@ -116,7 +116,7 @@ eng_run_package <- function(ctx) {
 
 # The problem with an app directory, or `NULL`: the files are there, every data
 # set it names is a valid data set with the fingerprint the config gives.
-eng_validate_app <- function(dir) {
+eng_validate_app <- function(dir, level = "manifest") {
   for (f in c("app.R", "config.json")) {
     if (!file.exists(file.path(dir, f))) {
       return(sprintf("%s is missing", f))
@@ -137,7 +137,7 @@ eng_validate_app <- function(dir) {
     if (!dir.exists(path)) {
       return(sprintf("the data set %s is missing", d$path))
     }
-    check <- validateCerebro(path)
+    check <- validateCerebro(path, level = level)
     if (!isTRUE(check$ok)) {
       return(sprintf("the data set %s does not pass validateCerebro()", d$path))
     }
