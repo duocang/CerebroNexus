@@ -3,7 +3,7 @@ export { CANVAS2D_MAX_POINTS, CANVAS2D_MOVING_POINTS, CANVAS2D_SETTLE_MS, create
 export type { Canvas2dOptions, Canvas2dRenderer, Capped, ChannelsCapped } from "./canvas2d";
 export { gpuReport } from "./gpureport";
 export type { GpuReport } from "./gpureport";
-export type { Coloring, ImageLayer, OverlayLayer, PanelSpec, Renderer, RendererOptions, SpaceInput } from "./renderer";
+export type { CellPass, Coloring, ImageLayer, OverlayLayer, PanelSpec, Renderer, RendererOptions, SpaceInput } from "./renderer";
 export { PALETTE_WIDTH, paletteBytes, parseColor, RAMPS, rampBytes, rampColor, RenderError } from "./palette";
 export type { RampName } from "./palette";
 export { fitCamera, fitScale, FIT_MARGIN, toPanelPixel, viewMatrix, viewMatrix3 } from "./view";
