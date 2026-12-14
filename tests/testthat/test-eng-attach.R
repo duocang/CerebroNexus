@@ -347,6 +347,28 @@ test_that("what the recipe declares of the receptors goes with an attached reper
   expect_true(validateCerebro(x$path, "full")$ok)
 })
 
+test_that("the grouping columns the recipe declares are the network's filters and colourings (FP-05)", {
+  skip_if_not_installed("igraph")
+  skip_if_not_installed("stringdist")
+  dir <- withr::local_tempdir()
+  rep_file <- file.path(dir, "ir.rds")
+  saveRDS(immune_repertoire(), rep_file)
+  hla_file <- file.path(dir, "hla.rds")
+  saveRDS(list(s1 = c("HLA-A*02:01", "HLA-B*07:02")), hla_file)
+  ctx <- attach_ctx(list(
+    meta = list(groups = list("g")),
+    attachments = list(
+      immune = list(list(file = file_ref(rep_file))),
+      hla = list(list(file = file_ref(hla_file)))
+    )
+  ))
+  x <- attach_result(ctx)
+  # the fragment has no groups of its own: they come from the recipe
+  expect_true("g" %in% names(x$manifest$hla$filters))
+  expect_true("g" %in% names(x$manifest$hla$color_levels))
+  expect_true(validateCerebro(x$path, "full")$ok)
+})
+
 test_that("an HLA typing alone is kept as a table, in any of its file forms", {
   dir <- withr::local_tempdir()
   csv <- file.path(dir, "typing.csv")

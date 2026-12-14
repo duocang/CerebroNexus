@@ -1,13 +1,13 @@
 // What the panels are called, and whether the data set has the space a panel is of.
 import type { SpaceRef } from "@cnx/state";
 import type { LinkedSession } from "./session";
-import { TREKKER_NAME, TREKKER_SPACE } from "./space";
+import { TREKKER_SPACE } from "./space";
 import type { PanelRef } from "./space";
 
 /** The name of a space as the panel is titled. */
 export function nameOf(me: LinkedSession, ref: SpaceRef): string {
   if (ref.kind === "clonal") return me.receptors.find((r) => r.id === ref.id)?.name ?? ref.id;
-  if (ref.kind === "trekker") return TREKKER_NAME;
+  if (ref.kind === "trekker") return "Physical (Trekker)";
   return ref.kind === "projection" ? (me.projections.find((p) => p.id === ref.id)?.name ?? ref.id) : (me.sections.find((s) => s.id === ref.id)?.name ?? ref.id);
 }
 

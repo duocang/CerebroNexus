@@ -77,6 +77,7 @@ export async function clickAt(me: LinkedSession, x: number, y: number): Promise<
     // a nucleus that is clicked is asked about, not selected: its neighbourhood is shown until a selection is made
     me.trekker.pick.value = row < 0 ? null : row;
     me.push();
+    void me.insights.show(row < 0 ? null : row);
     if (row < 0) me.card.close();
     else if (b !== undefined) await me.card.pin(row, b.rect.x + p.x, b.rect.y + p.y);
     return;

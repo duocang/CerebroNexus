@@ -250,7 +250,14 @@ eng_attach_immune <- function(w, entries, cells) {
   samples
 }
 
-eng_attach_hla <- function(w, entries, repertoire, declared = NULL, ds = NULL) {
+eng_attach_hla <- function(
+  w,
+  entries,
+  repertoire,
+  declared = NULL,
+  ds = NULL,
+  groups = NULL
+) {
   if (!length(entries)) {
     return(invisible(NULL))
   }
@@ -276,9 +283,17 @@ eng_attach_hla <- function(w, entries, repertoire, declared = NULL, ds = NULL) {
     error = function(e) eng_bad_attachment(path, conditionMessage(e))
   )
   if (length(repertoire)) {
+    # the grouping columns go with the lineage column: the page colours the
+    # network by them (the writer here is a fragment, so it has no groups)
+    groups <- groups %||% ds$manifest[["groups"]][["columns"]]
+    groups <- if (length(groups)) as.character(unlist(groups)) else character()
     args <- eng_hla_declared(declared, function() {
-      ds$meta_table(declared$lineage_column)
+      columns <- unique(c(declared$lineage_column, groups))
+      if (length(columns)) ds$meta_table(columns)
     })
+    if (!is.null(args$metadata)) {
+      args$groups <- groups
+    }
     do.call(w$add_hla, c(list(repertoire, typing = typing), args))
   } else {
     w$add_table("hla_typing", NULL, typing)
@@ -335,7 +350,14 @@ eng_run_attach <- function(ctx) {
   markers <- eng_attach_markers(w, dataset$analyses$markers, ds, notes)
   notes <- markers$notes
   repertoire <- eng_attach_immune(w, attachments$immune, ds$cell_names())
-  eng_attach_hla(w, attachments$hla, repertoire, dataset$content$hla, ds)
+  eng_attach_hla(
+    w,
+    attachments$hla,
+    repertoire,
+    dataset$content$hla,
+    ds,
+    dataset$meta$groups
+  )
   images <- eng_attach_images(attachments$images)
   w$finalize()
   ok <- TRUE

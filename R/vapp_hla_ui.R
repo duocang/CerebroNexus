@@ -14,15 +14,26 @@ VAPP_HLA_TABS <- list(
   list(id = "data_qc", label = "Data & QC")
 )
 
+# A label with the small circled i the old page put after it: the hint is the
+# text of the title the pointer shows.
+vapp_hla_label <- function(text, hint) {
+  htmltools::tags$span(
+    text,
+    htmltools::tags$span(class = "cnx-hla-hint", title = hint, "\u24d8")
+  )
+}
+
 vapp_hla_ui <- function(id) {
   ns <- shiny::NS(id)
   panel <- function(condition, ...) {
     shiny::conditionalPanel(condition, ..., ns = ns)
   }
-  section <- function(title, ...) {
+  section <- function(title, ..., hint = NULL) {
     htmltools::tags$div(
       class = "cnx-hla-section",
-      htmltools::tags$h3(title),
+      htmltools::tags$h3(
+        if (is.null(hint)) title else vapp_hla_label(title, hint)
+      ),
       ...
     )
   }
@@ -63,30 +74,44 @@ vapp_hla_ui <- function(id) {
         class = "cnx-hla-notice",
         htmltools::tags$b("Descriptive overlap only. "),
         paste(
-          "The locked motif or CDR3 comes from the network of all cells.",
-          "Counts are by donor when every sample has one donor, else by",
-          "sample. No p-value or restriction claim is produced."
+          "The selected node/motif is locked to the Hamming-1 graph over ALL",
+          "cells, whatever the network scope. Counts are donor-level only with",
+          "complete donor mapping, otherwise sample-level. No p-value or",
+          "restriction claim is produced."
         )
       ),
       htmltools::tags$div(
         class = "cnx-result-choose",
         shiny::selectInput(
           ns("allele"),
-          "HLA allele",
+          "HLA allele:",
           choices = character(),
           selectize = FALSE
         ),
         shiny::radioButtons(
           ns("feature_type"),
-          "Feature type",
+          vapp_hla_label(
+            "Feature type:",
+            paste(
+              "What the HLA comparison is run on: a whole motif family (a group",
+              "of near-identical CDR3s that cluster together), or one single",
+              "CDR3 sequence on its own."
+            )
+          ),
           choices = c("Motif component" = "motif", "CDR3 node" = "node"),
           selected = "motif",
-          inline = TRUE
+          inline = FALSE
         ),
         shiny::textInput(ns("search"), "Search the features", value = ""),
         shiny::selectInput(
           ns("feature"),
-          "Locked feature",
+          vapp_hla_label(
+            "Locked feature:",
+            paste(
+              "The one motif family or CDR3 that the tables below compare",
+              "between carriers and non-carriers of the chosen HLA allele."
+            )
+          ),
           choices = character(),
           selectize = FALSE
         )
@@ -94,7 +119,11 @@ vapp_hla_ui <- function(id) {
       note("feature_note"),
       section(
         "Observed overlap summary",
-        table("summary")
+        table("summary"),
+        hint = paste(
+          "Carriers vs non-carriers of the selected allele, and the share of",
+          "each group whose repertoire contains the locked feature."
+        )
       ),
       section(
         shiny::textOutput(ns("breadth_title"), inline = TRUE),

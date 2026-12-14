@@ -194,7 +194,7 @@ export function linkedReport(me: LinkedSession): PageReport {
       tooltips: me.tooltips.value,
       cloneLayout: me.cloneLayout.value,
       genePanels: { on: me.genePanels.on.value, genes: [...me.genePanels.genes.value], scale: me.genePanels.scale.value, notice: me.genePanels.notice.value },
-      trekker: me.trekker.report(),
+      trekker: { ...me.trekker.report(), insights: { open: me.insights.inspector.open.value, tab: me.insights.inspector.tab.value }, inspector: me.insights.inspector.report() },
       readout: me.readout.value === null ? null : { withClone: me.readout.value.withClone, rows: me.readout.value.rows.map((r) => ({ rank: r.rank, selected: r.selected, size: r.size })) },
       focused: me.focused.value,
       crossHighlight: me.crossHighlight.value,

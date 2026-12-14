@@ -159,11 +159,9 @@ vapp_immune_diversity <- function(
     group = rep(unname(name_of), lengths(values)),
     value = unlist(values, use.names = FALSE),
     metric = metric,
-    x.axis = if (is.null(x_of)) {
-      rep("", sum(lengths(values)))
-    } else {
-      rep(unname(x_of), lengths(values))
-    },
+    # without an x-axis column the groups are the x levels, as clonalDiversity
+    # draws them
+    x.axis = rep(unname(if (is.null(x_of)) name_of else x_of), lengths(values)),
     stringsAsFactors = FALSE
   )
 }

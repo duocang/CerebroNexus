@@ -101,6 +101,11 @@ export async function loadLinkedSpace(ds: Dataset, m: Manifest, ref: SpaceRef, r
 
 /** The name a clone panel has in the menu and above the panel. */
 export const cloneName = (receptor: string): string => `Clonal (${receptor})`;
+/** The panels a data set opens on: the projection and the tissue, which is the first section, or the Trekker nuclei when there is none (as the old page). */
+export function openingRefs(projection: string, section: string | null, trekker: boolean): SpaceRef[] {
+  const tissue: SpaceRef[] = section !== null ? [{ kind: "section", id: section }] : trekker ? [{ kind: "trekker", id: TREKKER_SPACE }] : [];
+  return [{ kind: "projection", id: projection }, ...tissue];
+}
 export const TREKKER_NAME = "Trekker";
 
 /** The cells that have a receptor, laid out by the size of their clone (LNK-051). The key has the layout, so that a new layout is a new space. */
