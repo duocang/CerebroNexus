@@ -74,8 +74,20 @@ const open = async (id) => {
 };
 /** How far down the canvas the legend reaches, in pixels. */
 const LEGEND_CLEAR = 60;
-const slider = (page, label, value) => page.locator(".cnx-slider", { has: page.locator("label", { hasText: label }) }).locator("input").fill(String(value));
-const readout = (page) => page.locator("[data-readout]").innerText();
+// the smallest motif size, the readout and "Show unconnected CDR3s" are in the Analysis section of the settings drawer; it
+// stays open (it does not take the page) until a test closes it to work on the picture
+const slider = async (page, label, value) => {
+  await openSettings(page);
+  await page.locator(".cnx-slider", { has: page.locator("label", { hasText: label }) }).locator("input").fill(String(value));
+};
+const readout = async (page) => {
+  await openSettings(page);
+  return page.locator("[data-readout]").innerText();
+};
+const unconnected = async (page) => {
+  await openSettings(page);
+  return page.getByLabel("Show unconnected CDR3s");
+};
 /** The node table of a chain, as columns. */
 function nodes(id, chain) {
   const c = app.datasets.find((d) => d.id === id).manifest.hla.chains.find((x) => x.chain === chain);
@@ -119,7 +131,7 @@ describe("HLA-C-02 the chains", () => {
     assert.equal(s.panels[0].nPoints, 1);
     assert.equal(s.panels[0].nVisible, 0);
     assert.match(s.controls.message, /^No CDR3 motif clusters at Hamming distance 1/);
-    await page.getByLabel("Show unconnected CDR3s").check();
+    await (await unconnected(page)).check();
     await settled(page, 300);
     assert.equal((await snapshot(page)).panels[0].nVisible, 1);
     assert.deepEqual(s.errors, []);
@@ -152,7 +164,7 @@ describe("HLA-C-03 the smallest motif size and the unconnected nodes", () => {
     const before = s.requests.length;
     for (const v of ref.views.filter((x) => [2, 3, 4, 6, 10].includes(x.min))) {
       await slider(page, "Minimum motif size", v.min);
-      const box = page.getByLabel("Show unconnected CDR3s");
+      const box = await unconnected(page);
       if ((await box.isChecked()) !== v.unconnected) await box.setChecked(v.unconnected);
       await page.waitForFunction((w) => window.__cnxProbe.controls().minSize === w.min && window.__cnxProbe.controls().showUnconnected === w.unconnected && window.__cnxProbe.panels()[0].nVisible === w.nodes, v);
       s = await snapshot(page);
@@ -174,12 +186,12 @@ describe("HLA-C-03 the smallest motif size and the unconnected nodes", () => {
     await slider(page, "Minimum motif size", 2);
     await page.waitForFunction(() => window.__cnxProbe.controls().minSize === 2);
     const without = (await snapshot(page)).panels[0].nVisible;
-    await page.getByLabel("Show unconnected CDR3s").check();
+    await (await unconnected(page)).check();
     await page.waitForFunction((n) => window.__cnxProbe.panels()[0].nVisible > n, without);
     const withIt = (await snapshot(page)).panels[0].nVisible;
     assert.equal(withIt - without, at(2, true).nodes - at(2, false).nodes);
     assert.equal(withIt - without, (await snapshot(page)).stats.network.unconnected);
-    await page.getByLabel("Show unconnected CDR3s").uncheck();
+    await (await unconnected(page)).uncheck();
     await slider(page, "Minimum motif size", 10);
     await page.waitForFunction((n) => window.__cnxProbe.panels()[0].nVisible === n, at(10, false).nodes);
     const s = await snapshot(page);
@@ -200,7 +212,7 @@ describe("HLA-C-04 colour and the legend", () => {
     assert.equal(s.controls.colourBy, "Motif cluster");
     assert.ok(s.stats.network.motifs > 12);
     assert.equal(s.legend.length === 0 || s.legend[0].items.length === 0, true, "no legend in Auto with many motifs");
-    assert.match(await page.locator("[data-note=hla]").innerText(), /The legend is hidden: motif numbers are arbitrary and there are more than 12 motifs/);
+    assert.match(await page.locator("[data-note=hla]").innerText(), /The legend is hidden: \d+ motifs, and motif numbers are arbitrary, so past 12 swatches it maps to nothing/);
     await choose(page, "Colour by", "MHC context");
     await page.waitForFunction(() => window.__cnxProbe.controls().colourBy === "MHC context" && window.__cnxProbe.legend()[0]?.items.length > 0);
     s = await snapshot(page);
@@ -403,7 +415,7 @@ describe("HLA-C-09 the rows follow the Motif Network", () => {
     for (const v of ref.views.filter((x) => [3, 6, 10].includes(x.min))) {
       await toTab(page, "Motif Network");
       await slider(page, "Minimum motif size", v.min);
-      const box = page.getByLabel("Show unconnected CDR3s");
+      const box = await unconnected(page);
       if ((await box.isChecked()) !== v.unconnected) await box.setChecked(v.unconnected);
       await page.waitForFunction((w) => window.__cnxProbe.controls().minSize === w.min && window.__cnxProbe.panels()[0].nVisible === w.nodes, v);
       await toTab(page, TAB);
@@ -427,6 +439,7 @@ describe("HLA-C-09 the rows follow the Motif Network", () => {
     const page = await open("m");
     await slider(page, "Minimum motif size", 6);
     await page.waitForFunction(() => window.__cnxProbe.controls().minSize === 6);
+    await closeSettings(page);
     const all = (await snapshot(page)).panels[0].nVisible;
     await useTool(page, "Box");
     const b = await canvasBox(page);

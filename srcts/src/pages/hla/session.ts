@@ -568,6 +568,7 @@ export class NetworkSession extends ScatterSession {
         message: this.message.value,
         scope: this.link.scope.value.kind,
         cellsInScope: this.scoped?.cells?.inScope ?? null,
+        cellsInCohort: cohortCount(this.scoped?.cohortCells ?? null),
         nPoints: set === null ? 0 : set.n,
         shown: view === null ? 0 : view.nodes,
         lead: lead === undefined ? null : lead.id,
@@ -602,4 +603,12 @@ export class NetworkSession extends ScatterSession {
       groupLabels: display?.group_labels ?? false,
     };
   }
+}
+
+/** How many cells the cohort filters leave; `null` when no filter is set. */
+function cohortCount(mask: Uint8Array | null): number | null {
+  if (mask === null) return null;
+  let n = 0;
+  for (let i = 0; i < mask.length; i++) n += mask[i] === 0 ? 0 : 1;
+  return n;
 }
