@@ -78,7 +78,7 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
     };
     void dataset.manifest().then(async (m) => {
       if (!live) return;
-      made = new LinkedSession(dataset, m, renderer, picker, readTokens());
+      made = new LinkedSession(dataset, m, renderer, picker, readTokens(), bridge);
       made.usePalette(shell.palette.value);
       fit();
       setSession(made);

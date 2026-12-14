@@ -536,4 +536,23 @@ describe("FP-06 the picture of the app, on the tissue pictures of the four-tissu
     await page.screenshot({ path: path.join(process.env.CNX_T_SHOTS ?? "C:/Users/wangx/Projects/catch/rebuild/t", "content-trekker-image-fit.png") });
     await page.close();
   });
+
+  test("the Trekker panel of the Linked views page has the same picture, upright, on the same bounds", async () => {
+    const app = apps.bounds;
+    const { width: W, height: H } = jpegSize(path.join(app.tmp, "tissue_01_he.jpg"));
+    const page = await openOn(browser, app, "page=linked_views&dataset=t", { width: 1440, height: 900 });
+    await page.waitForFunction(() => window.__cnxProbe?.panels().length > 1);
+    await settled(page, 3000);
+    const s = await snapshot(page);
+    const k = s.panels.findIndex((p) => p.space === "trekker:space");
+    const rect = s.controls.rects[k];
+    const cam = s.panels[k].camera;
+    const frame = await page.locator(".cnx-canvas-frame canvas").boundingBox();
+    const at = (x, y) => [frame.x + rect.x + ((x - cam.x0) / (cam.x1 - cam.x0)) * rect.width, frame.y + rect.y + ((cam.y1 - y) / (cam.y1 - cam.y0)) * rect.height];
+    const place = (u, v) => at(ext[0] + (u / W) * (ext[1] - ext[0]), ext[3] - (v / H) * (ext[3] - ext[2]));
+    const holes = [[0.35 * W, 0.44 * H], [0.64 * W, 0.61 * H]];
+    const lit = await brightness(page, [...holes.map(([u, v]) => place(u, v)), ...holes.map(([u, v]) => place(u, H - v))]);
+    assert.ok(lit[0] > lit[2] + 15 && lit[1] > lit[3] + 15, `holes ${lit.slice(0, 2)} against ${lit.slice(2)}`);
+    await page.close();
+  });
 });

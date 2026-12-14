@@ -9,7 +9,7 @@ import type { Dataset } from "@cnx/dataset";
 import { randomRank } from "@cnx/derive";
 import type { Column, Columns, NumericColumn } from "@cnx/derive";
 import type { Manifest } from "@cnx/protocol";
-import type { PageReport, ProbeExport } from "@cnx/bridge";
+import type { Bridge, PageReport, ProbeExport } from "@cnx/bridge";
 import type { Box } from "@cnx/interact";
 import { capPanels } from "@cnx/layout";
 import type { Coloring, PanelSpec, Renderer } from "@cnx/render";
@@ -54,6 +54,7 @@ import { GenePanels } from "./genepanels";
 import type { PanelScale } from "./genepanels";
 import { LinkedTrekker } from "./trekkerpanel";
 import { LinkedInsights } from "./trekkerinsights";
+import { trekkerPictures } from "./trekkerpicture";
 import { clickAt, box, hoverAt, lasso, leave } from "./pointer";
 import { panPixels, resetView, rotatePixels, zoom } from "./moves";
 import { activeHidden, coloringOf, derive, draw, highlightIn, usePalette } from "./paint";
@@ -182,6 +183,7 @@ export class LinkedSession {
     readonly renderer: LinkedRenderer,
     readonly picker: PickerPort | null = null,
     public tokens: Tokens = DEFAULT_TOKENS,
+    private readonly bridge: Pick<Bridge, "derive"> | null = null,
   ) {
     this.projections = manifest.projections.map((p) => ({ id: p.id, name: p.name, dims: p.dims }));
     this.sections = sectionsOf(manifest).map((s) => ({ id: s.id, name: s.name, n: s.n, images: s.images.filter(isRgbImage).map((i) => ({ id: i.id, label: i.label })) }));
@@ -446,7 +448,14 @@ export class LinkedSession {
             this.loaded.set(key, sp);
             this.register(sp);
             this.startView(sp);
-            if (sp.ref.kind === "trekker") void this.insights.ensure().then(() => this.push(), (e: unknown) => this.fail(e));
+            if (sp.ref.kind === "trekker") {
+              void this.insights.ensure().then(() => this.push(), (e: unknown) => this.fail(e));
+              void trekkerPictures(sp, this.manifest, this.dataset.fingerprint, this.bridge).then((images) => {
+                if (images.length === 0 || this.disposed || this.dataset.closed) return;
+                sp.data.images = images;
+                this.push();
+              });
+            }
             this.push();
           },
           (e: unknown) => {

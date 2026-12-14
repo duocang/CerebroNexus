@@ -250,7 +250,7 @@ export function draw(me: LinkedSession): void {
       share: s.appearance.pct / 100,
       dimUnselected: s.selection !== null,
     };
-    if (sp.ref.kind === "section" && cam.kind === "2d" && !b.thumb) {
+    if ((sp.ref.kind === "section" || sp.ref.kind === "trekker") && cam.kind === "2d" && !b.thumb) {
       const first = sp.data.images[0];
       const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
       const across = first === undefined ? 0 : first.levels[0].width * Math.hypot(first.affine[0], first.affine[1]) * scale * dpr;
