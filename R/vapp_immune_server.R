@@ -44,22 +44,11 @@ vapp_immune_server <- function(id, dataset, selection, palette) {
     )
     all_rows <- loader$rows
 
-    # --- the choices follow the data set
-    receptor_choices <- shiny::reactive(names(info()$receptors))
-    shiny::observeEvent(receptor_choices(), {
-      choices <- receptor_choices()
-      shiny::updateSelectInput(
-        session,
-        "receptor",
-        choices = choices,
-        selected = vapp_first_choice(choices) %||% character()
-      )
-    })
-    receptor <- shiny::reactive(vapp_pick(input$receptor, receptor_choices()))
-
+    # --- the choices follow the data set. The statistics count the rows of
+    # every receptor together, as the old page did: "All chains" is all of
+    # them, and each chain the data set has can be picked (IMR-005).
     chain_choices <- shiny::reactive({
-      r <- shiny::req(receptor())
-      chains <- info()$receptors[[r]]$chains
+      chains <- unique(unlist(lapply(info()$receptors, function(r) r$chains)))
       c("All chains" = "both", stats::setNames(chains, chains))
     })
     shiny::observeEvent(chain_choices(), {
@@ -116,10 +105,7 @@ vapp_immune_server <- function(id, dataset, selection, palette) {
     )
 
     # --- what the controls count
-    x <- shiny::reactive({
-      rows <- shiny::req(all_rows())
-      rows[!is.na(rows$receptor) & rows$receptor == receptor(), , drop = FALSE]
-    })
+    x <- shiny::reactive(shiny::req(all_rows()))
     definition <- shiny::reactive(
       vapp_pick(input$definition, names(VAPP_IMMUNE_DEFINITIONS))
     )
@@ -221,7 +207,6 @@ vapp_immune_server <- function(id, dataset, selection, palette) {
       list(
         fingerprint(),
         tab(),
-        receptor(),
         definition(),
         chain(),
         group(),
@@ -419,13 +404,17 @@ vapp_immune_view_diversity <- function(ds, x, p) {
 }
 
 vapp_immune_view_sharing <- function(ds, x, p) {
+  # a clonotype is V, J and CDR3 of one chain: with "All chains" the old page
+  # took TRB, else the first chain the data set has
   if (identical(p$chain, "both")) {
-    return(list(
-      data = NULL,
-      figure = vapp_immune_message(
-        "Choose a chain: a clonotype is V, J and CDR3 of one chain."
-      )
-    ))
+    chains <- vapp_immune_chains_of(x)
+    if (!length(chains)) {
+      return(list(
+        data = NULL,
+        figure = vapp_immune_message("No chain can be read from these rows.")
+      ))
+    }
+    p$chain <- if ("TRB" %in% chains) "TRB" else chains[[1L]]
   }
   unit <- if (identical(p$unit, "sample")) {
     x$sample
