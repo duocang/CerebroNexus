@@ -205,12 +205,58 @@ vapp_hla_server <- function(
     # --- the analysis package (ST-12): the smallest motif size opens at the
     # one the data set chose for the chain, and follows the chain
     entry <- shiny::reactive(info()$chains[[shiny::req(chain())]])
+    # A click in Motif Network hands off one snapshot. If it changes the
+    # chain, wait for that select to acknowledge it before setting the size.
+    export_state <- new.env(parent = emptyenv())
+    apply_export <- function(request) {
+      shiny::updateCheckboxInput(session, "pkg_isolated", value = request$isolated)
+      shiny::updateNumericInput(session, "pkg_min", value = vapp_hla_min_nodes(request$min))
+    }
+    # The first visit can deliver the click before the statistics module
+    # receives its data set. Wait for both, then consume the click once.
+    shiny::observeEvent(list(input$network_export, fingerprint()), {
+      text <- input$network_export
+      if (!is.character(text) || length(text) != 1L || is.na(text) || nchar(text) > 512L) {
+        return()
+      }
+      if (!nzchar(text) || identical(export_state$seen, text)) return()
+      request <- tryCatch(jsonlite::parse_json(text), error = function(e) NULL)
+      if (!is.list(request) ||
+          !identical(request$fingerprint, fingerprint()) ||
+          !is.character(request$chain_id) || length(request$chain_id) != 1L ||
+          !is.numeric(request$min) || length(request$min) != 1L ||
+          !is.finite(request$min) || !is.logical(request$isolated) ||
+          length(request$isolated) != 1L || is.na(request$isolated)) {
+        return()
+      }
+      # The browser identifies a chain by its manifest id, the R select
+      # uses its display name. Resolve it only inside this data set.
+      ids <- vapply(info()$chains, function(ch) ch[["id"]], "")
+      at <- match(request$chain_id, ids)
+      if (is.na(at)) return()
+      export_state$seen <- text
+      request$chain <- names(ids)[[at]]
+      export_state$request <- NULL
+      if (identical(chain(), request$chain)) {
+        apply_export(request)
+      } else {
+        export_state$request <- request
+        shiny::updateSelectInput(session, "chain", selected = request$chain)
+      }
+    }, priority = -1)
     shiny::observeEvent(entry(), {
-      shiny::updateNumericInput(
-        session,
-        "pkg_min",
-        value = vapp_hla_min_nodes(entry()[["default_min_nodes"]])
-      )
+      request <- export_state$request
+      export_state$request <- NULL
+      if (!is.null(request) && identical(request$fingerprint, fingerprint()) &&
+          identical(request$chain, chain())) {
+        apply_export(request)
+      } else {
+        shiny::updateNumericInput(
+          session,
+          "pkg_min",
+          value = vapp_hla_min_nodes(entry()[["default_min_nodes"]])
+        )
+      }
     })
 
     # --- the features of the network of the chain, from the network of all cells
