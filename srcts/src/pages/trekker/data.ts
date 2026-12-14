@@ -115,7 +115,7 @@ export async function loadConf(ds: Dataset, m: Manifest): Promise<Record<string,
 export interface Info {
   meta?: Record<string, unknown> | null;
   qc?: Record<string, unknown> | null;
-  moran?: Array<{ gene: string; I: number }> | null;
+  moran?: Array<{ rank?: number; gene: string; I: number }> | null;
   provenance?: Array<{ label: string; value: unknown }> | null;
 }
 

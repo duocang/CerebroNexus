@@ -30,6 +30,7 @@ import type { Info, TrekkerData } from "./data";
 import { EXTERNAL_ID, externalImage, parseExternal } from "./external";
 import type { ExternalPicture } from "./external";
 import { Inspector } from "./inspector";
+import { moransI } from "./moran";
 import { CloneIndex, neighbourhood, NICHE } from "./neighbours";
 import type { CloneRow, Neighbourhood } from "./neighbours";
 
@@ -67,6 +68,8 @@ export class TrekkerSession extends ScatterSession {
   readonly names = signal<GeneNames | null>(null);
   /** The range and the name of the continuous colouring in view, for the colour bar. */
   readonly bar = signal<{ label: string; min: number; max: number } | null>(null);
+  /** The Moran's I of the continuous colouring on the tissue and the name of what is coloured, or `null` when it is not worked out. */
+  readonly moran = signal<{ label: string; value: number } | null>(null);
   /** The picture the app's settings give instead of the data set's own, once R has answered; `null` when there is none. */
   readonly external = signal<ExternalPicture | null>(null);
   readonly images: SectionImages;
@@ -461,7 +464,23 @@ export class TrekkerSession extends ScatterSession {
     }
     if (values === undefined || range === undefined) return { cat: null };
     this.barOf(label, range);
+    this.moranOf(label, values);
     return { cat: null, coloring: { kind: "num", values, ramp: RAMP, min: range[0], max: range[1] } };
+  }
+
+  private readonly moranMemo = new WeakMap<Float32Array, number | null>();
+
+  /** The Moran's I of `values` on the tissue, kept per array; it is shown when the colouring is next drawn. */
+  private moranOf(label: string, values: Float32Array): void {
+    const d = this.data;
+    if (d === null) return;
+    let v = this.moranMemo.get(values);
+    if (v === undefined) {
+      v = moransI(d.xy, values);
+      this.moranMemo.set(values, v);
+    }
+    const now = this.moran.peek();
+    if (v === null ? now !== null : now === null || now.label !== label || now.value !== v) queueMicrotask(() => (this.moran.value = v === null ? null : { label, value: v }));
   }
 
   private barOf(label: string, range: [number, number]): void {
@@ -471,6 +490,7 @@ export class TrekkerSession extends ScatterSession {
 
   protected override after(_panel: Panel | undefined, paint: Paint | undefined): void {
     if (paint?.coloring?.kind !== "num" && this.bar.peek() !== null) this.bar.value = null;
+    if (paint?.coloring?.kind !== "num" && this.moran.peek() !== null) this.moran.value = null;
     this.refreshReport();
   }
 
@@ -493,6 +513,7 @@ export class TrekkerSession extends ScatterSession {
       dissolved: mask === null ? 0 : mask.reduce((a, b) => a + b, 0),
       evidence: { on: this.evidenceOn.value, nuclei: this.evidenceOf.length },
       moran: (this.info.value.moran ?? []).length,
+      moranBadge: this.moran.value,
       inspector: this.inspector.report(),
       insights: { open: this.inspector.open.value, tab: this.inspector.tab.value },
       uploads: [...this.uploads],
@@ -679,6 +700,12 @@ export class TrekkerSession extends ScatterSession {
         return img === null ? null : { id: img.id, label: img.label, external: img.id === EXTERNAL_ID, shown: al.shown, opacity: al.opacity };
       })(),
     };
+  }
+
+  /** The name of the picture behind the nuclei, for the provenance lines; `null` for none. */
+  pictureName(): string | null {
+    const first = this.pictured.images[0] as { label?: string } | undefined;
+    return first === undefined ? null : (first.label ?? "picture");
   }
 
   /** The nuclei picture, for the settings drawer; `null` when the data set has none. */

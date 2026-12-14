@@ -1,0 +1,20 @@
+/* the parts of the Trekker page that the old page has and the shared page frame has not (TK-09, TK-10, TK-12, TK-14) */
+.cnx-insights-head { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: var(--cnx-space-5); text-align: left; }
+.cnx-insights-text { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: var(--cnx-space-0) var(--cnx-space-3); }
+.cnx-insights-kicker { grid-row: 1; grid-column: 1; color: var(--cnx-color-accent-strong); font-size: var(--cnx-font-size-caption); font-weight: var(--cnx-font-weight-heading); text-transform: uppercase; letter-spacing: 0.04em; }
+.cnx-insights-head strong { grid-row: 1; grid-column: 2; }
+.cnx-insights-sub { grid-row: 2; grid-column: 2; color: var(--cnx-color-muted); font-size: var(--cnx-font-size-small); font-weight: normal; }
+.cnx-chevron { transform: rotate(90deg); transition: transform var(--cnx-duration) ease; flex: none; }
+.cnx-insights[data-open="true"] .cnx-chevron { transform: rotate(-90deg); }
+@media (prefers-reduced-motion: reduce) { .cnx-chevron { transition: none; } }
+.cnx-insights-empty { border: var(--cnx-line-width) dashed var(--cnx-color-border); border-radius: var(--cnx-radius-md); padding: var(--cnx-space-7); text-align: center; }
+.cnx-barcode { margin: 0 0 var(--cnx-space-2); color: var(--cnx-color-muted); font-size: var(--cnx-font-size-small); font-family: monospace; }
+.cnx-qc-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--cnx-list-max), 1fr)); gap: var(--cnx-space-7); }
+.cnx-qc-sub { margin: 0 0 var(--cnx-space-3); font-size: var(--cnx-font-size); }
+.cnx-muted { color: var(--cnx-color-muted); }
+.cnx-evidence-cell { margin: 0 0 var(--cnx-space-3); font-family: monospace; color: var(--cnx-color-muted); }
+.cnx-evidence-big { display: block; max-width: 100%; }
+.cnx-evidence-dot { display: inline-block; width: var(--cnx-space-4); height: var(--cnx-space-4); margin-right: var(--cnx-space-2); border-radius: var(--cnx-radius-round); background: var(--cnx-color-text); vertical-align: middle; }
+.cnx-panel-info { position: absolute; z-index: var(--cnx-layer-float); transform: translateX(-100%); min-height: 0; padding: var(--cnx-space-1) var(--cnx-space-3); border-radius: var(--cnx-radius-xs); background: var(--cnx-color-float); color: var(--cnx-color-muted); }
+.cnx-moran-badge { position: absolute; z-index: var(--cnx-layer-float); transform: translateY(-100%); min-height: 0; padding: var(--cnx-space-1) var(--cnx-space-5); border-radius: var(--cnx-radius-round); background: var(--cnx-color-accent-soft); border-color: var(--cnx-color-accent-edge); color: var(--cnx-color-accent-strong); font-size: var(--cnx-font-size-small); }
+.cnx-moran-value { font-size: var(--cnx-font-size-display); font-weight: var(--cnx-font-weight-heading); margin: 0 0 var(--cnx-space-3); }

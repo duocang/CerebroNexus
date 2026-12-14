@@ -2,9 +2,29 @@
 // inspector, the data and QC numbers, and the Moran's I table. A tab that has nothing to show says so.
 import type { VNode } from "preact";
 import { useState } from "preact/hooks";
-import type { InsightTab } from "./inspector";
+import type { ReadonlySignal } from "@preact/signals";
+import { Dialog, Icon } from "@cnx/ui";
+import type { Info } from "./data";
+import type { InsightTab, InspectorRecord } from "./inspector";
 import { moranRows, positionRows, provenanceRows, rangeNote, salvageNote, statCards } from "./insights";
-import type { TrekkerSession } from "./session";
+
+/** What the insights need of the page that holds them: the Trekker page and the Linked views page both are one. */
+export interface InsightsHost {
+  readonly inspector: {
+    readonly open: ReadonlySignal<boolean>;
+    readonly tab: ReadonlySignal<InsightTab>;
+    readonly record: ReadonlySignal<InspectorRecord | null>;
+    toggle(): void;
+    openTab(tab: InsightTab): void;
+  };
+  readonly info: ReadonlySignal<Info>;
+  examples(): Array<{ class: string; n: number | null; url: string }>;
+  hasGenes(): boolean;
+  setGene(gene: string | null): Promise<void>;
+  /** The name of the tissue picture behind the nuclei, or `null` for none. */
+  pictureName(): string | null;
+}
+type TrekkerSession = InsightsHost;
 
 const TABS: ReadonlyArray<{ id: InsightTab; label: string }> = [
   { id: "cell", label: "Cell inspector" },
@@ -15,37 +35,11 @@ const TABS: ReadonlyArray<{ id: InsightTab; label: string }> = [
 function CellTab({ session }: { session: TrekkerSession }): VNode {
   const [big, setBig] = useState(false);
   const r = session.inspector.record.value;
-  if (r === null) return <p class="cnx-hint">Click a nucleus in any linked cell view to inspect its identity, physical neighbourhood and positioning evidence.</p>;
-  const at = (v: number): string => String(Number(v.toPrecision(6)));
+  if (r === null) return <p class="cnx-hint cnx-insights-empty">Click a nucleus in any linked cell view to inspect its identity, physical neighbourhood and positioning evidence.</p>;
   return (
     <div class="cnx-inspector" data-inspector>
       <h4>{r.title}</h4>
-      <dl>
-        <dt>Barcode</dt>
-        <dd>{r.barcode}</dd>
-        <dt>Position</dt>
-        <dd>
-          {at(r.tissue[0])}, {at(r.tissue[1])}
-        </dd>
-        <dt>UMAP</dt>
-        <dd>
-          {at(r.umap[0])}, {at(r.umap[1])}
-        </dd>
-      </dl>
-      <h5>Positioning</h5>
-      <dl>
-        {r.positioning.map(([k, v]) => (
-          <>
-            <dt key={`${k}-k`}>{k}</dt>
-            <dd key={`${k}-v`}>{v}</dd>
-          </>
-        ))}
-      </dl>
-      {r.evidence !== null && (
-        <button type="button" class="cnx-evidence" aria-label="Positioning evidence, click to enlarge" aria-pressed={big} onClick={() => setBig(!big)}>
-          <img src={r.evidence} alt="Positioning evidence" data-big={big} />
-        </button>
-      )}
+      <p class="cnx-barcode">{r.barcode}</p>
       {r.clones.length > 0 && (
         <>
           <h5>Clonotype</h5>
@@ -61,24 +55,57 @@ function CellTab({ session }: { session: TrekkerSession }): VNode {
           </dl>
         </>
       )}
-      {r.neighbourhood !== null && (
+      <h5>Position</h5>
+      <dl>
+        <dt>Spatial</dt>
+        <dd>{r.position[0]}</dd>
+        <dt>UMAP</dt>
+        <dd>{r.position[1]}</dd>
+      </dl>
+      <h5>Positioning</h5>
+      <dl>
+        {r.positioning.map(([k, v]) => (
+          <>
+            <dt key={`${k}-k`}>{k}</dt>
+            <dd key={`${k}-v`}>{v}</dd>
+          </>
+        ))}
+      </dl>
+      {r.evidence !== null && (
         <>
-          <h5>Neighbourhood</h5>
-          <p class="cnx-hint" data-neighbourhood-total>
-            {r.neighbourhood.total.toLocaleString("en-US")} nuclei within {r.neighbourhood.radius} µm, this one included
-          </p>
-          <ul class="cnx-niche" data-neighbourhood>
-            {r.neighbourhood.rows.map((n) => (
-              <li key={n.label} data-label={n.label}>
-                <span>{n.label}</span>
-                <span class="cnx-niche-bar" style={{ width: `${(n.share * 100).toFixed(1)}%` }} />
-                <span>{n.n.toLocaleString("en-US")}</span>
-              </li>
-            ))}
-          </ul>
+          <h5>Positioning evidence</h5>
+          <button type="button" class="cnx-evidence" aria-label="Enlarge positioning evidence" aria-haspopup="dialog" onClick={() => setBig(true)}>
+            <img src={r.evidence} alt={`Positioning evidence for ${r.barcode}`} />
+          </button>
+          <p class="cnx-hint">Why this nucleus was placed here. Click to enlarge.</p>
+          <Dialog open={big} title="Positioning evidence" onClose={() => setBig(false)}>
+            <p class="cnx-evidence-cell">{r.barcode}</p>
+            <img class="cnx-evidence-big" src={r.evidence} alt="Positioning evidence" />
+          </Dialog>
         </>
       )}
-      <h5>Metadata</h5>
+      {r.neighbourhood !== null && (
+        <>
+          <h5>Niche of picked nucleus</h5>
+          <p class="cnx-hint" data-neighbourhood-total>
+            {r.neighbourhood.total.toLocaleString("en-US")} neighbours within {r.neighbourhood.radius} µm · by cell type
+          </p>
+          {r.neighbourhood.total === 0 ? (
+            <p class="cnx-hint">No other nuclei within this radius — increase the niche radius.</p>
+          ) : (
+            <ul class="cnx-niche" data-neighbourhood>
+              {r.neighbourhood.rows.map((n) => (
+                <li key={n.label} data-label={n.label}>
+                  <span>{n.label}</span>
+                  <span class="cnx-niche-bar" style={{ width: `${(n.share * 100).toFixed(1)}%` }} />
+                  <span>{n.n.toLocaleString("en-US")}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+      <h5>Meta data</h5>
       <dl>
         {r.meta.map(([k, v]) => (
           <>
@@ -97,7 +124,7 @@ function QcTab({ session }: { session: TrekkerSession }): VNode {
   const rows = positionRows(info.qc);
   const salvage = salvageNote(info.qc);
   const range = rangeNote(info.qc);
-  const prov = provenanceRows(info);
+  const prov = provenanceRows(info, session.pictureName());
   const examples = session.examples();
   if (cards === null && rows === null && prov === null && examples.length === 0) return <p class="cnx-hint">The data set has no QC record.</p>;
   return (
@@ -113,39 +140,55 @@ function QcTab({ session }: { session: TrekkerSession }): VNode {
           ))}
         </div>
       )}
-      {rows !== null && (
-        <table class="cnx-qc-table" data-table="positions">
-          <thead>
-            <tr>
-              <th>Locations</th>
-              <th>Nuclei</th>
-              <th>Share</th>
-              <th>Handling</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.label}>
-                <td>{r.label}</td>
-                <td>{r.n.toLocaleString("en-US")}</td>
-                <td>{r.percent}</td>
-                <td>{r.handling}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      {salvage !== null && <p class="cnx-note">{salvage}</p>}
-      {range !== null && <p class="cnx-note">{range}</p>}
-      {prov !== null && (
-        <dl class="cnx-provenance" data-table="provenance">
-          {prov.map(([k, v]) => (
-            <>
-              <dt key={`${k}-k`}>{k}</dt>
-              <dd key={`${k}-v`}>{v}</dd>
-            </>
-          ))}
-        </dl>
+      {(rows !== null || prov !== null) && (
+        <div class="cnx-qc-cols">
+          {(rows !== null || salvage !== null) && (
+            <div>
+              <h4 class="cnx-qc-sub">Positioning class distribution</h4>
+              {rows !== null && (
+                <table class="cnx-qc-table" data-table="positions">
+                  <thead>
+                    <tr>
+                      <th>Spatial locations</th>
+                      <th>Nuclei</th>
+                      <th>Share</th>
+                      <th>Handling</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r) => (
+                      <tr key={r.label}>
+                        <td>{r.label}</td>
+                        <td>{r.n.toLocaleString("en-US")}</td>
+                        <td>{r.percent}</td>
+                        <td>{r.handling}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              {salvage !== null && <p class="cnx-note" data-note="salvage">{salvage}</p>}
+            </div>
+          )}
+          {(prov !== null || range !== null) && (
+            <div>
+              <h4 class="cnx-qc-sub">Provenance</h4>
+              {prov !== null && (
+                <dl class="cnx-provenance" data-table="provenance">
+                  {prov.map(([k, v]) => (
+                    <>
+                      <dt key={`${k}-k`}>{k}</dt>
+                      <dd key={`${k}-v`} class={v === null ? "cnx-muted" : undefined}>
+                        {v === null ? "not provided" : v}
+                      </dd>
+                    </>
+                  ))}
+                </dl>
+              )}
+              {range !== null && <p class="cnx-note" data-note="range">{range}</p>}
+            </div>
+          )}
+        </div>
       )}
       {examples.length > 0 && (
         <div class="cnx-examples" data-table="examples">
@@ -204,7 +247,12 @@ export function Insights({ session }: { session: TrekkerSession }): VNode {
   return (
     <section class="cnx-insights" data-open={open}>
       <button type="button" class="cnx-insights-head" aria-expanded={open} onClick={() => session.inspector.toggle()}>
-        Trekker insights
+        <span class="cnx-insights-text">
+          <span class="cnx-insights-kicker">Trekker</span>
+          <strong>Trekker insights</strong>
+          <span class="cnx-insights-sub">Cell inspector, positioning quality and spatial autocorrelation</span>
+        </span>
+        <Icon name="chevron-right" class="cnx-chevron" />
       </button>
       {open && (
         <>
