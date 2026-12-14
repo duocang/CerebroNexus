@@ -4,7 +4,7 @@
 import { useState } from "preact/hooks";
 import type { VNode } from "preact";
 import { RAMPS } from "@cnx/render";
-import { Dialog, Icon, RgbFields, Select } from "@cnx/ui";
+import { ColourBar, Dialog, Icon, RgbFields, Select } from "@cnx/ui";
 import { GeneSelector } from "../expression/geneselector";
 import { RAMP } from "./genes";
 import type { Mode } from "./genes";
@@ -15,8 +15,6 @@ const MODES: { value: Mode; label: string }[] = [
   { value: "gene", label: "Gene expression" },
   { value: "rgb", label: "RGB co-expression" },
 ];
-const gradient = `linear-gradient(to right, ${RAMPS[RAMP].join(", ")})`;
-const shown = (v: number): string => String(Number(v.toPrecision(4)));
 
 /** The display mode, when the data set has expression to colour by. */
 export function ModeSelect({ session }: { session: Pick<SpatialSession, "genes" | "setMode"> }): VNode | null {
@@ -44,9 +42,6 @@ export function GenePanel({ session }: { session: Pick<SpatialSession, "genes"> 
           onToggle={(x) => g.pickGene(x === g.gene.value ? null : x)}
           onClear={() => g.pickGene(null)}
         />
-        <label class="cnx-check">
-          <input type="checkbox" checked={g.topFirst.value} onChange={(e) => g.setTopFirst((e.currentTarget as HTMLInputElement).checked)} /> Highest expression on top
-        </label>
       </>
     );
   }
@@ -71,12 +66,7 @@ export function GeneOverlay({ session }: { session: SpatialSession }): VNode | n
   return (
     <div class="cnx-spatial-corner">
       {bar !== null && (
-        <span class="cnx-colorbar" aria-label={`${bar.label}: colour scale 0 to ${shown(bar.max)}`}>
-          <span>{bar.label}</span>
-          <span>0</span>
-          <span class="cnx-ramp" style={{ background: gradient }} />
-          <span>{shown(bar.max)}</span>
-        </span>
+        <ColourBar label={bar.label} min={0} max={bar.max} ramp={RAMPS[RAMP]} digits="significant" />
       )}
       {moran !== null && (
         <span class="cnx-moran">
