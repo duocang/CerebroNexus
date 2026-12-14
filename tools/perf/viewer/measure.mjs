@@ -295,6 +295,15 @@ async function session(run) {
         ? () => [...document.querySelectorAll(".cnx-select .cnx-label")].some((l) => l.textContent === "Colour by")
         : () => document.getElementById("overview_projection_point_color")?.selectize !== undefined && document.getElementById("crb_file_selector")?.selectize !== undefined;
     await page.waitForFunction(controls, null, { timeout: 120_000, polling: 50 });
+    if (kind === "new" && process.argv.includes("--projection-switch")) {
+      // VP-03: isolate navigation from the colour and visibility controls.
+      for (const [op, which] of [["switch_dataset", "Other"], ["switch_back", "Main"]]) {
+        await step(op, () => page.evaluate(NEW.choose, { label: "Dataset", which }));
+        const selected = await page.evaluate(() => [...document.querySelectorAll(".cnx-select")].find((s) => s.querySelector(".cnx-label")?.textContent === "Dataset")?.querySelector("button")?.textContent);
+        if (!selected?.includes(which)) throw new Error("Dataset switch did not reach " + which);
+      }
+      return { rows, gpu };
+    }
     if (kind === "new") {
       await step("colour_by", () => page.evaluate(NEW.choose, { label: "Colour by", which: "next" }));
       // hide one level of the legend (the first), show it again, and set the share of the cells shown to 50 % and back
@@ -309,8 +318,8 @@ async function session(run) {
         }, v);
       await step("share_50", share(50));
       await step("share_100", share(100));
-      await step("switch_dataset", () => page.evaluate(NEW.choose, { label: "Data set", which: "Other" }));
-      await step("switch_back", () => page.evaluate(NEW.choose, { label: "Data set", which: "Main" }));
+      await step("switch_dataset", () => page.evaluate(NEW.choose, { label: "Dataset", which: "Other" }));
+      await step("switch_back", () => page.evaluate(NEW.choose, { label: "Dataset", which: "Main" }));
       await page.evaluate(NEW.page, { id: "data_info" });
       await settle();
       if (process.argv.includes("--profile")) {
