@@ -2,8 +2,9 @@
 // points, points, the overlay over them), drawn by the WebGL2 renderer, by the Canvas 2D renderer, or by both, and read
 // back (VIV-13i). Everything a test of the order of the layers, of the opacity, of panels next to each other and of the
 // picture saved for a file needs is here; the numbers a pixel must have are worked out in the test, not here.
+import { visibleTiles } from "@cnx/derive";
 import { composeImage, cropImage, createCanvas2dRenderer, createRenderer, pngOf } from "@cnx/render";
-import type { OverlayLayer, PanelSpec, Renderer, TileLayer } from "@cnx/render";
+import type { OverlayLayer, PanelSpec, Renderer, TileKey, TileLayer } from "@cnx/render";
 import type { Camera2D } from "@cnx/state";
 import { fourChannelU16 } from "../helpers/tile-fixture";
 
@@ -39,6 +40,8 @@ export interface OrderInput {
   /** The points of the space, x, y interleaved. */
   space: number[];
   panels: OrderPanel[];
+  /** Do not give the renderer any tile (a test then gives them one at a time). */
+  withheld?: boolean;
 }
 
 export const ORDER_BOUNDS: [[number, number], [number, number]] = [[0, 600], [0, 400]];
@@ -99,7 +102,7 @@ export function openOrder(input: OrderInput): Opened {
     specs.set(p.id, spec);
     renderer.setPanel(p.id, spec);
   }
-  if (input.panels.some((p) => p.tiles !== undefined)) {
+  if (input.withheld !== true && input.panels.some((p) => p.tiles !== undefined)) {
     for (let level = 0; level < fixture.layer.levels.length; level++) for (const key of fixture.keys(level)) renderer.putTile(fixture.layer.id, key, fixture.tile(key));
   }
   return { renderer, canvas, input, specs, fixture };
@@ -331,4 +334,44 @@ export async function exportPanel(input: OrderInput, id: string, background: [nu
   o.renderer.dispose();
   o.canvas.remove();
   return { cropped, png, width: bitmap.width, height: bitmap.height, inked };
+}
+
+/** How many tiles the views of `tileStats()` wait for, at the start, as tiles are given, and with the channels or panels changed. */
+export function waitingSeries(input: OrderInput): Record<string, number> {
+  const o = openOrder({ ...input, withheld: true });
+  const r = o.renderer;
+  const id = (o.specs.get(input.panels[0]?.id as string) as PanelSpec).tiles?.id as string;
+  const spec = o.specs.get(input.panels[0]?.id as string) as PanelSpec;
+  const layer = spec.tiles as TileLayer;
+  const shown = visibleTiles({ matrix: layer.matrix, levels: layer.levels, camera: spec.camera as Camera2D, bounds: ORDER_BOUNDS, rect: spec.rect, yDown: true, dpr: input.dpr, maxTiles: 256 });
+  const keys: TileKey[] = shown.tiles.flatMap((t) => layer.channels.map((c) => ({ ...t, z: 0, t: 0, channel: c.index })));
+  const out: Record<string, number> = { keys: keys.length, shown: shown.tiles.length, levels: layer.levels.length, level: shown.level };
+  out.initial = r.tileStats().waiting;
+  // a second panel of the same view waits for the same tiles
+  r.setPanel("second", { ...spec, rect: { ...spec.rect, x: spec.rect.x + 1 } });
+  out.twoPanels = r.tileStats().waiting;
+  r.removePanel("second");
+  r.setPanel(input.panels[0]?.id as string, { ...spec, tiles: { ...layer, channels: layer.channels.map((c, i) => ({ ...c, visible: i === 0 })) } });
+  out.oneChannel = r.tileStats().waiting;
+  r.setPanel(input.panels[0]?.id as string, { ...spec, tiles: { ...layer, channels: layer.channels.map((c) => ({ ...c, visible: false })) } });
+  out.noChannel = r.tileStats().waiting;
+  r.setPanel(input.panels[0]?.id as string, spec);
+  // a tile of a level the view does not need does not count, and a tile the file has not does
+  const unneeded = o.fixture.keys(layer.levels.length - 1).find((k) => !keys.some((q) => q.level === k.level && q.x === k.x && q.y === k.y && q.channel === k.channel));
+  if (unneeded !== undefined && shown.level !== layer.levels.length - 1) r.putTile(id, unneeded, o.fixture.tile(unneeded));
+  out.afterOtherLevel = r.tileStats().waiting;
+  r.putTile(id, keys[0] as TileKey, null);
+  out.afterOneAbsent = r.tileStats().waiting;
+  let k = 1;
+  out.afterHalf = 0;
+  for (; k < keys.length; k++) {
+    r.putTile(id, keys[k] as TileKey, o.fixture.tile(keys[k] as TileKey));
+    if (k === Math.floor(keys.length / 2)) out.afterHalf = r.tileStats().waiting;
+  }
+  out.final = r.tileStats().waiting;
+  r.dropTiles(id);
+  out.afterDrop = r.tileStats().waiting;
+  r.dispose();
+  o.canvas.remove();
+  return out;
 }
