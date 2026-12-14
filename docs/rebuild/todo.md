@@ -1858,7 +1858,7 @@
   - 验收：生成的 App 在干净的 R 会话里能启动；多个数据集、初始数据集、欢迎语生效；与 Builder 生成的 App 结构相同
 
 - [ ] **A-02 托管环境部署核对**（M）
-  - 备注（A01，未勾选）：只做了本机能验证的部分，见 `verify-hosting.md`；shinyapps.io、Posit Connect、Shiny Server 的真实部署一次都没做，清单在该文件末尾；顺带修了平台设 `shiny.port` 时 App 自己的端口盖过平台的问题
+  - A-02 本机可用的开源 Shiny Server 已部署。只读目录、路由前缀、缓存、重启复核见 `verify-hosting.md`。shinyapps.io 与 Posit Connect 无指定部署目标，未测。
   - 依赖：A-01、S-12
   - 验收：在 S-12 里可用的每个环境上实际部署一次并打开
 
