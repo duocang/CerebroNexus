@@ -682,7 +682,7 @@
 - [ ] **VP-02 Viewer 视觉打磨**（M）— 被 VP-03 至 VP-06 取代：用户的新指示是"原 Viewer 的设计是基线"，不再另选视觉风格；用户的不满意清单作为 VP-04 差异清单的补充输入
   - 依赖：VP-01；GATE-A 评审里用户列出的不满意清单（作为输入）
 
-- [ ] **VP-03 样式约定改成"原设计为基线"，变量值取自原 CSS**（M） — 已合并于 `71569e15d`（样式取值、style-map.md、规格 8.8）；**未勾**：全量 vitest 和首帧、切换数据集重测排在测量空档
+- [ ] **VP-03 样式约定改成"原设计为基线"，变量值取自原 CSS**（M） — 已合并于 `71569e15d`（样式取值、style-map.md、规格 8.8）；投影切换优化 `f4c196a0b`，RTX 4060 两轮切换中位数小中大分别为 68/67/77、73/63/65 ms，见 baseline-viewer.md。**未勾**：全量 npm run all 含暂缓的空间测试。
   - 规格：第 8.8 节改写：写明"原 Viewer（`inst/viewer/`、`inst/viewer/www/*.css`）的设计是基线，新 Viewer 与它保持一致，偏离须记录原因"；删掉"取值依据：Okabe–Ito"那类自选配色的依据，改成变量值与原 CSS 的对应表
   - 范围：只读参考原 CSS（`custom.css`、`coordviews.css`、`hla_motifs.css`、`trekker.css`、AdminLTE/shinydashboard 皮肤、R 里内联的样式）；VP-01 的 53 个变量值按原 CSS 重取（颜色、字体、字号、间距、圆角、线宽、控件尺寸），原来散乱的样式整理成统一一套（变量、去重、去死样式、命名一致），整理后外观与原来一致
   - 产物：规格 8.8；`srcts/src/pages/style.css` 与 `srcts/src/ui` 各控件按变量重写；`docs/rebuild/style-map.md`（每个变量的值来自原 CSS 的哪一条规则；原设计无法保留的地方及原因）
@@ -824,6 +824,7 @@
   - 涉及文件：`srcts/src/pages/projection/*`、新增 `projection/projection.css`；`srcts/test/{projection,split,selected-cells}*`；`tests/e2e/projection/*`
 
 - [ ] **VP-05f 简单页与登录：Data info、Groups、Gene ID conversion、Colour management、About、Login**（M）
+  - 普通页已合并 `7e165c65f`，40 项浏览器和 134 项 R 断言。登录部分仍独立，未勾。
   - 依据：第 2 节 DI-01 至 DI-14、第 3 节 GR-01 至 GR-12、第 4 节 GI-01 至 GI-05、第 5 节 CM-01 至 CM-07、第 6 节 AB-01 至 AB-06、第 8 节 LG-01 至 LG-10；`issues-vp05-frame.md` 的"待截图确认清单"第 5 至 8 条、"需要用户裁定"七条；`issues-vp05-gene.md` 的登录待截图项
   - 依赖：VP-05a、VP-05b
   - 已合入：页头、Info、Switch、盒子、上传移到 Data info 顶部、选色器改成色块加 hex（`788ca9a2c`、`c0f01047e`）；登录文案、"Signing in…"、一次性授权加固（FP-07，`c7a9e19db`）
@@ -1942,6 +1943,7 @@
   - 验收：对应契约和 e2e 通过（有轨迹的 fixture：`tests/specialist-fixtures/`、FP-09 的数据集）；原/新并排截图；产物写进 `contracts.md`
 
 - [ ] **FP-10 对等例外清单**（S）
+  - 已补免疫图解 `f1f5ece94`、HLA 指南 `6248e0c64`、导出设置 `6200ccc45`、关联特征筛选 `419df9702`。详见 fp10-evidence.md，未代签例外。
   - 依赖：无；**每一条都需要项目所有者在聊天里明确认可才算例外**，没有认可的按"要做"处理，转成任务
   - 现在列出的、与基线不一致的决定（来自规格或 `open-questions.md`，目前没有查到所有者的明确认可，待确认）：
     1. 旧的"显示细胞百分比"（抽样显示）随全量 GPU 绘制取消（规格 6.5.1）；闸门 A 上最大数据集的帧率不达标时再议
