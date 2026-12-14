@@ -172,6 +172,9 @@ describe("Split by (PJ-05)", () => {
   it("makes a panel for each level, each skipping the cells of the others", async () => {
     const { split, calls } = await splitBy("sample");
     const levels = split.levelsOf("sample");
+    expect(split.legendGroups()?.title).toBe("sample");
+    expect(split.legendGroups()?.items.map((item) => item.label)).toEqual(levels);
+    expect(split.legendGroups()?.items.every((item) => item.color.length > 0)).toBe(true);
     expect(split.panels.value).toHaveLength(levels.length);
     const skipped = split.panels.value.map((p) => (calls.flags[p.set.key] ?? new Uint8Array()).length);
     expect(skipped.every((n) => n === split.n)).toBe(true);

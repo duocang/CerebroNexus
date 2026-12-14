@@ -48,13 +48,20 @@ vapp_extra_groups <- function(entries) {
   has <- grepl(VAPP_EXTRA_SEPARATOR, tables$name, fixed = TRUE)
   cut <- regexpr(VAPP_EXTRA_SEPARATOR, tables$name, fixed = TRUE)
   sep <- nchar(VAPP_EXTRA_SEPARATOR)
+  workbooks <- substr(tables$name, 1L, cut - 1L)
+  own <- VAPP_EXTRA_OWN_GROUP
+  if (own %in% workbooks[has]) {
+    base <- paste0(own, " (embedded)")
+    own <- base
+    suffix <- 2L
+    while (own %in% workbooks[has]) {
+      own <- paste(base, suffix)
+      suffix <- suffix + 1L
+    }
+  }
   data.frame(
     name = tables$name,
-    group = ifelse(
-      has,
-      substr(tables$name, 1L, cut - 1L),
-      VAPP_EXTRA_OWN_GROUP
-    ),
+    group = ifelse(has, workbooks, own),
     label = ifelse(
       has,
       substr(tables$name, cut + sep, .Machine$integer.max),

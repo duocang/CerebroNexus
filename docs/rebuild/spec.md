@@ -597,7 +597,7 @@ f' = rb·(e - mx) + rd·(f - my) + my - dy
 - 一个细胞在某个定义下的克隆，取它在该受体上**第一行（表的顺序，样本按列表顺序）该列非空**的那一行（IMR-009）。四种定义分别取，所以同一个细胞在不同定义下可能来自不同的行。
 - **克隆大小不存**：它是同一个编号在 `rows` 上出现的次数，浏览器数一遍即可。Clonal UMAP 的链选择不适用（IMR-005 的链只管统计页）。
 - 克隆名字（V/J 基因串、CDR3）不进数组：悬停只显示细胞名和扩增等级（IMR-013），统计页读表。
-- 每个样本一张 `immune_repertoire` 表（`key = {sample}`），内容就是传入的那张表。统计页（Abundance、Diversity、Homeostasis、Isotype、Paired Scatter、Clone Sharing、Compare、SizeDist）读这些表，在 R 里算（TODO ST-07 至 ST-09）。
+- 每个样本一张 `immune_repertoire` 表（`key = {sample}`），内容就是传入的那张表。统计页（Abundance、Diversity、Homeostasis、Isotype、Paired Scatter、Clone Sharing、Compare、SizeDist）读这些表，在 R 里算（TODO ST-07 至 ST-09）。Homeostasis 按细胞元数据分组时，保留该列实际出现且非缺失的组。若某组没有克隆，各档比例均显示为零。未使用的因子水平不单列。样本模式保持原有范围。
 - **扩增等级**是 `immune/` 的约定常量，Clonal UMAP 和 Linked views 的克隆面板共用：Single（大小 ≤ 1）`#c7dcf0`、Small（≤ 5）`#8bb8de`、Medium（≤ 20）`#5e9bc7`、Large（≤ 100）`#2f6fd6`、Hyperexpanded（> 100）`#1d4ea0`；没有受体的细胞（背景）`#D9D9D9`。R 里是 `CNX_CLONE_BINS` 和 `CNX_CLONE_OTHER_COLOR`，前端从同一份定义生成。
 - 实测：100 万行表（四个定义各 1,000 级别以内的克隆）`add_immune()` 5.5 秒（WSL，未调优）。
 
@@ -607,6 +607,7 @@ f' = rb·(e - mx) + rd·(f - my) + my - dy
 
 - **写什么**：数据里出现的每条 TCR 链（TRA、TRB、TRG、TRD，按这个顺序）各一个网络，编号 `000` 起。网络是"All cells"范围、默认过滤下的那一张：先用 `hla_choose_initial_samples` 取首批样本（能放进规模保护的全部样本，否则按独立 CDR3 数从大到小加入），在这批样本的细胞上建图。节点是唯一 CDR3（`receptor_key = "v_gene+cdr3"` 时是 V 基因加 CDR3），同长度、Hamming 距离恰为 1 的两个节点连边。布局坐标写入时算好（含孤立点，孤立点排在连通部分下方的网格上），浏览器不做物理模拟。
 - **规模保护**：单个长度箱里独立 CDR3 超过 2,500，或总数超过 20,000，不建图。该链仍有清单项，`status` 为 `guard`、`message` 是保护的原文；没有可建的节点时 `status` 为 `empty`。这两种情况没有文件。
+- HLA 网络的组筛选沿用 All 与 None 的含义。未设置的列保留所有组，明确取消全部选项的列保留零个细胞，多列按交集筛选。
 - **清单 `hla`**：`{chains, initial_samples, filters, color_levels, lineage_column, lineage_declared, tcr_selection, tcr_selection_detail, observation_unit, receptor_key, typing}`。`filters` 是每个可过滤分组列（含 `sample`）的全部取值，`color_levels` 是每个分组列的取值个数（页面据此决定哪些列可以着色，上限 24，HLA-010）。`lineage_column` 是声明的谱系列，没声明时按取值像不像 T 细胞谱系推一个，`lineage_declared` 为假（页面据此显示"inferred"警告，HLA-035）；都没有则为 `null`。`tcr_selection` 取 `association-conditioned`、`synthetic`、`antigen-selected` 或 `null`（HLA-023 的警示）。`observation_unit` 取 `cell` 或 `analysis_unit`。`typing` 表示 `tables/` 里有没有 `hla_typing` 表。
 - **每条链**：`{id, chain, status, message, n_cells, n_segments}`；`ok` 时再加 `n_nodes`、`n_edges`、`n_components`、`n_motifs`（大小不小于 2 的分量个数）、`n_shown`（默认视图里的节点数）、`default_min_nodes`（节点数大于 2,000 取 6，大于 500 取 4，否则 2，HLA-004）、`node_columns` 和三个文件：
   - `graph.bin`（packed，4 字节的数全放在一起）：`xy` f32 `[2n]`（布局，x 和 y 交错）、`count` u32 `[n]`（节点的观察数，单细胞是细胞数）、`comp` u32 `[n]`（全图连通分量编号，从 0 起）、`cluster` i32 `[n]`（默认视图里的 motif 编号，不在默认视图里为缺失）、`edges` u32 `[2m]`（节点下标对，从 0 起）。"最小 motif 大小"和"显示孤立点"两个控件在浏览器里只是对 `comp` 的大小做筛选，不用建图。
@@ -1184,7 +1185,7 @@ cnxAssemble(path, fragments,
   - `sample_column`、`roi_column`：写了的列必须是保留的分类列，否则以 `eng_bad_recipe` 失败；没写的取 6.5.2 的猜法，猜不到就沿用片段自己声明的（通常没有）。`content.exclude` 含 `spatial` 时，所有空间参数都不传。
   - 缓存：这些键只落到 `assemble` 与 `package`（`test-eng-assemble-spatial.R` 对 `eng_plan_diff` 逐键验证，`ingest`、`expression` 的键不变；`test-eng-precompute.R` 验证编辑后不起新任务）。
   - `rgb` 图的金字塔（解码、减半、各层缩小）仍在 `assemble` 的 `cnxAssemble(pictures = )` 里做，**不进 `images` 缓存步骤**（该步骤只管 `tiled`，6.6）：减半后第 0 层长边不超过 8,192，只在 `assemble` 的键变了时重做；B-13g 测一张 100 MB 的 PNG 在 `assemble` 里和预览数据集里各用多少秒，记进 `docs/rebuild/measure-builder-spatial.md`；超过 10 秒再把 `rgb` 也放进 `images` 步骤（键仍是文件身份，`assemble` 硬链接各层）。预览数据集（6.11）用同一个函数、同一个减半，在工作进程里做。
-  - **y 向上的源**（FOV、非 Visium 的 Seurat，写入时 y 取反）：用 `xenium-mouse-brain`（2,000 个细胞、1,400×909 的 DAPI 图）算了四种朝向，每种取点在图上的位置，看"每格细胞数"与"该格图像亮度"的相关（40×26 格）：`fit` 不翻转 -0.12，翻 x -0.29，翻 y **0.46**，两个都翻 0.12；`cell_box` 依次是 -0.11、-0.30、**0.52**、0.13；细胞处的平均亮度与整图平均之比，`fit`：不翻转 0.89，翻 y 1.28。**结论：取反后的点与按 `range` 放置的图上下镜像，需要 `align.flip_y = true` 才对得上**（`test-eng-assemble-spatial.R` 最后一个测试把这个结论固定下来）。装配没有自动补 `flip_y`：要不要由 Builder 对 y 向上的 section 加图时默认写 `flip_y`、或由写入器记下 section 的 y 方向，待所有者定（`open-questions.md` Q-014 第 13 条）。页面上的像素核对在 B-13l。
+  - **y 向上的源**（FOV、非 Visium 的 Seurat，写入时 y 取反）：用 `xenium-mouse-brain`（2,000 个细胞、1,400×909 的 DAPI 图）算了四种朝向，每种取点在图上的位置，看"每格细胞数"与"该格图像亮度"的相关（40×26 格）：`fit` 不翻转 -0.12，翻 x -0.29，翻 y **0.46**，两个都翻 0.12；`cell_box` 依次是 -0.11、-0.30、**0.52**、0.13；细胞处的平均亮度与整图平均之比，`fit`：不翻转 0.89，翻 y 1.28。**以上为自动换算前的对照。新增图片若直接按 `range` 放置而不换算，会与取反后的点上下镜像**（`test-eng-assemble-spatial.R` 最后一个测试把这个结论固定下来）。B-13d（429de0b37）已在装配时利用暂存片段的 `source_y_axis` 对新增图片自动换算，再应用作者的手动调整。已有放置矩阵的源图不重复翻转。Builder 与脚本共用该逻辑，作者不用为坐标方向额外勾选 `flip_y`。页面上的像素核对在 B-13l。
 还没做的，记在 `left_out`（不静默丢）：
 - `content.exclude` 的 `mean_expression`：分组统计是 Groups 页和 Expression 页读的，排除它们没有意义，记一条说明。
 - `projections.linked`：清单没有位置。
@@ -1962,7 +1963,7 @@ websocket 上全部是 JSON。此外只有统计页自己的 Shiny 输入输出�
 | 产物的完整哈希 | 3 遍 | 0 遍额外的（写完每个资源后算一遍，就是上一行的读回，没有第二遍） |
 | 大 h5ad 从选好文件到可以开始配置 | 新定义（第 6.11 节）：数据集的 `probe` 做完。**下限由两部分组成**：起一个工作进程并载入包（T_start，实测 3.5 至 6.3 秒，机器有负载）加适配器读一遍文件头（`eng_source()`、`cell_names()`、`meta()`、`embeddings()`、`layers()`，T_adapter，空闲时约 1.9 秒的 E-04 估计是 1.5 秒读 obs 和 var 加其余）；`probe` 不读矩阵，也不写元数据的值（那是 `ingest`，在可配置之后）。实测（GB-03，1m 3.78 GB，机器有其他进程在跑，所以只是参考；`catch\rebuild\gb\time_meta.R` 前后各量一次，取同一状态）：两遍的可配置时间 37.4 秒和 23.5 秒，同一时刻的 T_adapter 为 19.3 至 26.4 秒和 17.9 至 20.8 秒，只读 obs 和 var 为 7.0 至 10.5 秒和 7.2 至 7.7 秒；`probe` 步本身 31.1 秒和 19.9 秒；`ingest` 紧接着在同一个进程里再做 9.5 秒，所以旧定义（`ingest` 做完）对应 47.4 秒和 33.2 秒 | 不超过 T_start + 1.5 × T_adapter（所有者 2026-12-13 接受这个形式；T_adapter 取前后两次量的较大者；两遍实测分别是预算的 82% 和 67%）。**两个量的定义和量法**：**T_start** 是起一个工作进程并载入包的时间，即队列把 `probe` 交给工作进程到该步骤的第一行代码开始执行；量法是同一个任务的"选好文件到结果落盘"减去它的 `step.json` 记的用时（闸门 B 评审第 3 节就是这样得到 5.9 秒的），或在新进程里用装好的包量 `loadNamespace("CerebroNexus")` 加进程启动。**T_adapter** 是适配器读一遍文件头的时间：新进程、装好的包，从 `eng_source(文件)` 到 `probe()`、`cell_names()`、`meta()`、`embeddings()`、`layers()` 都返回，不读矩阵、不写任何值；量法是 `Rscript tools/perf/builder/time-adapter.R <包库> <h5ad 文件> <次数>`（每次一个新进程，输出的 `adapter_s` 就是 T_adapter，同一行的 `obs_var_s` 是只读 obs 和 var 的时间，只作记录），前后各量一组，取较大者。分子（"选好文件到可以开始配置"）用 `tools/perf/builder/measure.mjs --entry new` 的 `configurable` 标记减去替身对话框回答选文件的时刻。**条件（所有者 2026-12-13）**：GB-06 在空闲机器上（量前、量后各记一次整机 CPU 占用，写进测量文档）再量一次，比值（分子减 T_start，再除以 T_adapter）仍须在 1.5 以内，即分子不超过 T_start + 1.5 × T_adapter；超过时回来改设计，不放宽预算。对只读 obs 和 var 的比值（3.0 至 5.4 倍）只作记录：`probe` 要读全部元数据列才知道每一列的类型，比只读 obs 和 var 的索引多，这一部分的减少（只从 obs 的列属性取类型）已记入 `docs/backlog.md` 的 C1，所有者决定先不做 |
 | 配置没有变化，再点一次构建 | 重跑构建，或依赖 Project 缓存 | 5 秒内（推测） |
-| 只改名字、颜色、默认投影后构建 | 复用 H5 时 7 秒（`NEWS.md:1287-1300`） | 不慢于现状，且与细胞数基本无关（需实测） |
+| 只改名字、颜色、默认投影后构建 | 复用 H5 时 7 秒（`NEWS.md:1287-1300`） | 复用未变的步骤，改名不重读细胞矩阵。分别记录清单字节数、文件数和重跑步骤，按同一存储环境复测。10 万细胞的 7 秒预算与 eae 改名 3 秒目标分开核对（见 measure-build.md §4） |
 | 提前计算已完成时，从点构建到完成 | 无对应 | 中档数据集 10 秒内（推测） |
 | 不做任何配置，从选好文件到构建完成的总时间 | 实测（单次）：visium-prostate 101 秒、xenium-prime 70 秒、1m 1,012 秒；eae 旧 Builder 构建失败，未测 | 不慢于现状 |
 | 保存 Project | 实测（单次）：RDS 档 5.4 到 5.6 秒（要拷一份源，读写各 1.0 倍源），1m 28.8 秒（拷 3.78 GB）；以前的记录 20 到 86 秒口径不同 | 配方写盘 50 毫秒内；没有其他要等的 |

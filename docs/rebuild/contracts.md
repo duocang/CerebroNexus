@@ -627,3 +627,12 @@ WSL，测试在 srcts 下用 node --test 运行 ../tests/e2e/builder/aligncontro
 Spatial sections 用源顺序显示可选切片，报告 BI-P02 的原因。去掉最后一个切片关闭空间内容。直接选择 Include all sections 时删除子集键。Sample 和 ROI 列写入配方。预览切换样本或区域只影响浏览器，点大小、不透明度和角度按当前设置对象保存。软件渲染默认只画两个面板，提示已显示的数量，Show all panels 可展开其余区域。
 
 WSL，Vitest 的 buildersections.test.tsx 和 spatialpresets.test.ts 共 14/14。59 个切片的列表滚到底时可达第 59 个，起始与末尾均不超过 13 行。Viewer 预设优先级用 B-13c 的 presets.cnx。testthat 的 eng-recipe、cnx-presets 共 252 个断言。真实 Builder 的 sectionlooks.e2e.mjs 先设定和移除 Sample 列，再指定 ROI 列并分开预览。A/B/C 三个区域分别读回点大小 6/12/18、不透明度 0.3/0.6/0.9、角度 25/50/75 度。九次修改对应九次编辑，后台任务保持 3 项，每 50 ms 检查进程树未见新 R 进程。首测下拉框缺少明确的可访问名称。随后软件渲染下第三面板受限，补充数量提示与展开开关后复测通过。
+
+## 选中细胞表与 Plot
+
+VP-05e 的单幅与分面图使用同一组部件。接入页负责维护选区和列读取，部件不切换数据集、不改变相机。
+
+- SelectedCellsTable 接收 TableSession。effective 是只读的有效选区，table 提供可见行号、列、排序与显示状态、按需读取和下载。表关闭时只显示选区摘要，打开后才读取列。清空选区移除表。下载通过所在页传入的 bridge 完成。
+- SelectedCellsPlot 接收 PlotSession，必需 manifest、reader、effective 和 shown。可传 drawn() 限定可见行，用 colorColumn() 获取当前着色列。调用方负责保持行号和清单对应同一份数据。
+- CompositionCard 只接收 rows、selected、total 和 column。分面列与着色列不同时，图例分组只列实际有点的层级，按清单顺序显示。
+- PRJ-115 二维点图直接将坐标边界交给 overviewOf、overviewFrame、overviewTarget。缩略图最多采样 4096 点，视野框和点击用完整坐标范围。三维相机继续使用原有旋转控件。

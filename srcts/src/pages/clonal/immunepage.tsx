@@ -7,6 +7,7 @@ import { useEffect, useState } from "preact/hooks";
 import { PageHeader } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { HelpText } from "../scatter/helptext";
+import { StatsControls } from "./statscontrols";
 import { RPage } from "../stats/rpage";
 import { ClonalUmap } from "./clonalumap";
 import { TAB_HELP } from "./immunehelp";
@@ -48,7 +49,7 @@ function ImmuneStats({ rid, ...props }: PageProps & { rid: string }): VNode {
     radio.checked = true;
     radio.dispatchEvent(new Event("change", { bubbles: true }));
   }, [rid]);
-  return <RPage page="immune_repertoire" {...props} />;
+  return <><StatsControls tab={rid} /><RPage page="immune_repertoire" {...props} /></>;
 }
 
 const helpOf = (id: string) => TAB_HELP.find((h) => h.id === id);

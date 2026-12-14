@@ -1,0 +1,3 @@
+.cnx-scatter-pane { position: absolute; overflow: hidden; pointer-events: none; }
+.cnx-scatter-pane .cnx-panebar { pointer-events: auto; }
+.cnx-scatter-pane .cnx-panel-label { top: var(--cnx-space-1); left: var(--cnx-space-1); }

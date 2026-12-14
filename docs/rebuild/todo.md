@@ -339,7 +339,7 @@
   - 产物：`tests/testthat/helper-cnx.R`（按参数造一个小数据集）；`tests/protocol-samples/tiny.cnx/`（几百个细胞，含每一类内容，提交进仓库）
   - 验收：固定样本 `full` 级校验通过；重新生成时逐字节相同
 
-- [ ] **F-24 块大小与压缩的实测**（M）
+- [x] **F-24 块大小与压缩的实测**（M） `5248aeae7`，48/48，维持 2 MiB gzip 6，见 measure-expr-chunks.md
   - 规格：决定 2
   - 依赖：F-07、F-09、S-11
   - 产物：`docs/rebuild/measure-expr-chunks.md`：四档数据集上，块目标为 0.5、1、2、4 MiB，压缩为无、gzip 1 级、gzip 6 级时的磁盘占用、文件数、写出时间、R 端取单基因和 200 基因均值的时间
@@ -800,7 +800,7 @@
   - 验收：并排截图：工具栏里的 chips 多选（空、两项、很多项）、基因字段（空、有 chips、弹出列表、悬停预览卡）、RGB 字段、带分组的下拉、点大小含 Auto；vitest（chips 选择与移除、分组选项、基因检索在上万基因下只渲染可见项、RGB 字段）；五个调用页的现有 e2e 不退化（`e2e:expression`、`e2e:spatial`、`e2e:linked`、`e2e:specialist`）；规则检查
   - 涉及文件：`srcts/src/ui/{select,multiselect,slider}.tsx`、Spatial 的点大小接线（spatial.tsx、spatialcontrols.tsx）、Trekker 的选项分组（colouring.ts）、相应测试，新增 `ui/geneselector.tsx`、`ui/rgbfields.tsx`、`ui/pointsize.tsx`、`srcts/src/pages/expression/geneselector.tsx`（只剩 re-export）、`srcts/src/pages/style.css`（"表单控件"分节）、`srcts/test/{ui,select-groups,expression}*`
 
-- [ ] **VP-05d 散点页公共框架**（M）
+- [x] **VP-05d 散点页公共框架**（M） `6dcb59322`，四页对照见 vp-shots.md；WSL 全套 1776 过、1 跳过，specialist 69 过，另补实数据 HLA 8 过，stats 的 immune、hla 15 过。scatter/session.ts 799 行。
   - 依据：A 节 C-04、C-05、C-09 至 C-11、C-15 至 C-18、C-20 至 C-22；TJ-03；IR-08、IR-11；HL-05、HL-06、HL-16；TK-07、TK-08、TK-16
   - 依赖：VP-05a、VP-05b（图例分组行、颜色条、面板标题栏）；点大小 Auto 与分组 Select 两项依赖 VP-05c
   - 已合入：Trajectory、Immune、HLA、Trekker 四页的页头与 Info（`9f1aff1cf`）；`ScatterStage` 的工具钮已有 `aria-label`；本地的 `Box`、`Gear`、`Switch` 与 `@cnx/ui` 同名部件并存（`issues-specialist-parity.md` §3 第 20 项，"按 vp05-frame 的答复保留"）
@@ -808,7 +808,7 @@
   - 验收：并排截图：四个页各一张（页头、工具条、图例、Settings 抽屉开、有选区）；四页现有 e2e 不退化（`e2e:specialist`、`e2e:stats` 的 immune、hla）；`scatter/session.ts` ≤ 800 行
   - 涉及文件：`srcts/src/pages/scatter/*`、`srcts/src/pages/scatter/scatter.css`（新）；`srcts/test/{trajectory*,clonal,hla,trekker}*` 里与外框有关的断言
 
-- [ ] **VP-05e Projection**（M）
+- [x] **VP-05e Projection**（M） `5f4ab27ac`，WSL e2e 25/25、idle 1/1、fp13 17/17、单测 42/42，截图见 vp05-projection.md
   - PRJ-115：无背景图时显示点缩略图，复用 overviewFrame 与 overviewTarget，核对点击、缩放和旋转。
   - 依据：B 节 PJ-01 至 PJ-13；第 7 节 CP-01 至 CP-08、CP-12 至 CP-14、CP-18、CP-19、CP-22、CP-23；A 节 C-12、C-19、C-28；FP-13 的 Projection 部分
   - 依赖：VP-05a、VP-05b
@@ -831,7 +831,7 @@
   - 验收：并排截图（Data info 全页含有/无欢迎语、Groups 柱状与桑基与表、Gene ID、Colour management 展开的盒子与弹出选色器、About、登录四态：初始、错误、忙碌、过渡）；`npm run e2e:stats`（datainfo、groups、misc）、`e2e:login`；R：`test-v2-module-geneid.R`、`test-vapp-app.R`、`test-vapp-upload.R`、`test-v2-module-login.R`、`test-v2-login-grant.R`
   - 涉及文件：`srcts/src/pages/stats/{datainfo,groups}/*`、`srcts/src/pages/colours/*`、`R/vapp_geneid_*.R`、`R/vapp_about_*.R`、`R/vapp_upload.R`、`R/vapp_login*.R`、`inst/web/login/*`；`tests/e2e/stats/{datainfo,groups,misc}.e2e.mjs`、`tests/e2e/login/*`
 
-- [ ] **VP-05g Gene expression**（L）
+- [x] **VP-05g Gene expression**（L） `661c7ef4f`，浏览器 23/23、FP-13 17/17、单测 62/62，见 vp05-expression.md 和 resume1214/gshots4。
   - 依据：D 节 GE-01 至 GE-16；A 节中 Expression 的部分（C-13、C-14、C-18、C-20 至 C-22、C-24、C-25、C-28、C-30）；`issues-vp05-gene.md`；FP-07、FP-13 的并排截图
   - 依赖：VP-05a、VP-05b、VP-05c、VP-05e（C-28 的解耦）
   - 已合入：页头、工具栏顺序、Display mode 下拉、Settings 三区、选区状态、下方各盒的顺序与文案、EXP-025（`828305b68`、`c7a9e19db`）；轨迹进下拉、Share PNG（`07760f257`）
@@ -839,7 +839,7 @@
   - 验收：并排截图（空页、单基因、Separate panels 含 Distinct colours、RGB 的 Composite 与 Separate、缺失基因与回退提示、Gene(s) 弹出层、Settings 三区、选区后下方各盒、Share 对话框）；`npm run e2e:expression`、`e2e:fp13`；vitest `expression*`；Split by 一条新 e2e
   - 涉及文件：`srcts/src/pages/expression/*`（`geneselector.tsx` 归 VP-05c，不改）、新增 `expression/expression.css`；`tests/e2e/expression/*`；`srcts/test/expression*`
 
-- [ ] **VP-05h 结果表页与 Extra material**（M）
+- [x] **VP-05h 结果表页与 Extra material**（M） `801a086a4`，四页 24 图、R 与浏览器回归见 vp05-results.md
   - 依据：第三部分 RT-01 至 RT-14、MG-01 至 MG-04、ME-01 至 ME-07、EP-01 至 EP-05、EX-01 至 EX-09
   - 依赖：VP-05a、VP-05b
   - 已合入：骨架（工具栏框、带标题可折叠的 box、Info 对话框）、"Download" 菜单、开关、各页 Info 逐字（`c7a9e19db`）
@@ -863,7 +863,7 @@
   - 验收：并排截图（三个选择框、Separate panels、克隆面板、Trekker 面板、基因分面板 12 个、Enlarge/Restore、Settings 各区、Active cohort 条、Share 与 Copy link）；`npm run e2e:linked` 18/18 加新增的 Split by、Plot 区各一条；`e2e:linked:reference` 排进 VP-05o
   - 涉及文件：`srcts/src/pages/linked/*`（含已有的 `linked.css`）；`tests/e2e/linked/*`；`srcts/test/{linked,linked-parity,linked-ui}*`
 
-- [ ] **VP-05k Trajectory**（M）
+- [x] **VP-05k Trajectory**（M） `db9e3e7b7`，浏览器 11+2 项、单测 27 项；tcell 匹配子集 159858 点，见 vp05-trajectory.md
   - 依据：第三部分 TJ-01 至 TJ-12；`issues-specialist-parity.md`（页头与 Box 已做）；A 节 C-28
   - 依赖：VP-05a、VP-05b、VP-05c、VP-05d、VP-05e（C-28）
   - 已合入：页头、Info、箱子外壳、旧文案（`9f1aff1cf`）；轨迹进 Projection 与 Expression 下拉（FP-13）
@@ -871,7 +871,7 @@
   - 验收：并排截图（带轨迹的夹具 `tests/specialist-fixtures/` 与 FP-09 的 `tcell`：页头、工具栏、三个区块、Settings、选区表）；`npm run e2e:specialist` 里的 trajectory 11/11
   - 涉及文件：`srcts/src/pages/trajectory/*`、新增 `trajectory/trajectory.css`；`tests/e2e/specialist/trajectory.e2e.mjs`
 
-- [ ] **VP-05l Immune repertoire**（M）
+- [x] **VP-05l Immune repertoire**（M） `35c8f90c8`，浏览器两组各 9/9，单测 20/20，R 两文件通过，见 vp05-immune.md 和 resume1214/lshots。
   - 依据：第三部分 IR-01 至 IR-15；`issues-specialist-parity.md`；FP-04 分界见上表
   - 依赖：VP-05a、VP-05b、VP-05c、VP-05d、VP-05e（C-28）
   - 已合入：页头、Info、旧文案、IMR-006、IMR-019、Clonal UMAP 页签（`9f1aff1cf`）
@@ -879,7 +879,7 @@
   - 验收：并排截图（九个 tab 各一张、Clonal UMAP 含 Settings 与选区、Compare 多选）；`npm run e2e:specialist` 的 clonal 9/9、`e2e:stats` 的 immune 8/8；R：`test-v2-module-immune.R`、`test-v2-compute-immune-pair.R`
   - 涉及文件：`srcts/src/pages/clonal/*`、`R/vapp_immune_*.R`；`tests/e2e/stats/immune.e2e.mjs`、`tests/e2e/specialist/clonal.e2e.mjs`
 
-- [ ] **VP-05m HLA & TCR Motifs**（M）
+- [x] **VP-05m HLA & TCR Motifs**（M） `63f3178e3`，18+6+2 项浏览器、83 项单测及 R，配对使用合成样本，见 vp05-hla.md
   - 依据：第三部分 HL-01 至 HL-16；`issues-specialist-parity.md` 的取舍 1 至 11；FP-05 分界见上表
   - 依赖：VP-05a、VP-05b、VP-05c、VP-05d、VP-05e（C-28）
   - 已合入：页头、四个并列选项卡、范围、队列、配对、携带者着色、滚动表（`9f1aff1cf`）
@@ -887,7 +887,7 @@
   - 验收：并排截图（`hla-dextramer` 的四个选项卡、范围三种、Associations 有结果、Data & QC）；`npm run e2e:specialist` 的 hla 18/18、`e2e:stats` 的 hla 6/6；R：`test-v2-module-hla.R`、`test-vapp-derive-hla.R`
   - 涉及文件：`srcts/src/pages/hla/*`、`R/vapp_hla_*.R`；`tests/e2e/stats/hla.e2e.mjs`、`tests/e2e/specialist/hla.e2e.mjs`
 
-- [ ] **VP-05n Trekker**（M）
+- [x] **VP-05n Trekker**（M） `bd6ccfe9c`，浏览器 14/14、单测 46/46、补拍 3/3，见 vp05-trekker.md
   - 依据：F 节 TK-01 至 TK-17；`issues-specialist-parity.md`；FP-06 分界见上表；LV-21
   - 依赖：VP-05a、VP-05b、VP-05c、VP-05d、VP-05e（C-28）
   - 已合入：TK-01 至 TK-03、TK-05、TK-06、TK-07、TK-11 已对齐（页头、Info 与示意图、"Spatial only"/"UMAP only"、Spatial mapping 区、邻域）（`9f1aff1cf`）
@@ -1520,7 +1520,7 @@
   - 产物：`cnx_natural_order` 不再用 `gregexpr` 加 `regmatches<-` 逐串回填（例如先按数字串的位数对齐，用一次整列的 `gsub`）；排序结果与现在**完全相同**（规格里的前导零、小数位规则）；等价性测试：随机串加边角（前导零、小数、`NA`、空串、很长的数字串、没有数字的串、同一个串重复）与现在的实现逐项相同，现在的实现作为测试里的参照拷贝；`measure-engine.md` 记前后用时
   - 验收：等价性测试通过；100 万个不同的文本取值上排序本身至少快一倍（微基准，单次也要写明机器状态）；eae 的 `ingest` 步骤前后对比（同法，至少 3 次，空闲机器）；eae 整条路径与旧导出（159.0 秒）比不慢于 +10%，不满足的写明还差在哪一步
 
-- [ ] **E-29 只改元数据后的重建：随清单大小增长的开销**（M）
+- [x] **E-29 只改元数据后的重建：随清单大小增长的开销**（M） `dda80834c`，空闲 WSL 本地盘 eae 1.853 / 1.682 / 1.654 秒，见 measure-build.md §4
   - 规格：第 10.5 节"构建"表（只改元数据后的重建）和 Builder 流程表（只改名字、颜色、默认投影后构建：不慢于现状，且与细胞数基本无关）
   - 依赖：E-26
   - 参考：`tools/perf/build/rebuild.R`（同一份配方只改数据集名，同一份缓存，第二次构建）；`measure-build.md` 第 4 节；`R/eng_steps_assemble.R`（`eng_run_assemble`）、`R/cnx_asm*.R`、`R/eng_publish.R`、`R/eng_build.R`（`eng_build_report`、`eng_report_size`）
@@ -1955,8 +1955,8 @@
     7. 空间配方（B-13a，Q-014）：旧 Builder 的"只转点、图不动"没有单独的键，由 `transform`（点和图一起转）加 `align`（图再转回去）合成；不认可时 B-13j、B-13k 做一个按钮，格式不变
     8. 空间配方（B-13a，Q-014）：默认值不同——图片不透明度默认 1（旧 Builder 0.8）、`dx`/`dy` 不取整、点不透明度下限 0.1（旧 0）、ROI 矩形取消
   - **FP-04 至 FP-06 补齐时新增的候选**（2026-12-14，`rebuild/fp-04-06-specialist`；都没有所有者认可，**按"要做"处理，没认可前不算例外**，不替所有者定；每条的旧行为、新行为、代价、建议见各自的文档）：
-    9. Immune（`issues-fp04-immune.md` 第 4 节）：去掉统计页签的 Receptor 控件（按旧页面和 IMR-005，上一轮合入里有这个控件）；旧 Info 的长指南与 "Example" 示例图没搬；Homeostasis 按元数据列分组时，旧版给没有克隆的组画零柱，新版省略
-    10. HLA（`issues-fp05-hla.md` 第 5 节，13 条）：控制栏位置与 TS-R 页内同步通道（候选 1、2、5、8 共用，立项与否待定）；作用域图沿用全细胞版面不重新布局；Group filters 空选择语义（旧：无细胞，新：不筛选）；cohort 只能在 `initial_samples` 内选；上传分型不进 Motif Network；Split by V 构建时决定、不可切换；Network data 无页长菜单与全局搜索；Class I × II pair 的新侧数字没核（demo 无 Class II 细胞）
+    9. Immune（`issues-fp04-immune.md` 第 4 节）：去掉统计页签的 Receptor 控件（按旧页面和 IMR-005，上一轮合入里有这个控件）；旧 Info 的长指南与 "Example" 示例图没搬；Homeostasis 按元数据列分组时，已按旧版恢复没有克隆的组的零柱（合并 2ddbb454d，浏览器 9/9，正式 tcell 文件补跑见 resume1214/fpi2.log），这一项不再要求例外
+    10. HLA（`issues-fp05-hla.md` 第 5 节，13 条）：控制栏位置与 TS-R 页内同步通道（候选 1、2、5、8 共用，立项与否待定）；作用域图沿用全细胞版面不重新布局；Group filters 空选择已恢复无细胞（合并 cf7523fd3，浏览器 19/19，单测 83/83），该项移出候选；cohort 只能在 `initial_samples` 内选；上传分型不进 Motif Network；Split by V 构建时决定、不可切换；Network data 无页长菜单与全局搜索；Class I × II pair 的新侧数字没核（demo 无 Class II 细胞）
     11. Trekker（`issues-fp06-trekker.md` 第 7 节，8 条）：作者保存的图片对齐预设与 `viewport_bounds` 读不到（`trekker_image` 规格不改的后果）；Linked 页 Trekker 面板无 Alignment 滑块；不带 `bounds` 的图片居中保持宽高比（旧 Linked 页拉伸）；簇图例顺序与 Oligo/OPC 颜色；旧色条 0–255 的显示缺陷不照搬；Moran 角标位置；Linked 页默认着色列跟数据集默认
   - 产物：所有者逐条的答复写进本节和规格；不同意的转成 FP 任务
 

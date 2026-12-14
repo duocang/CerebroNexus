@@ -30,7 +30,9 @@ const light = block(":root");
 const dark = block(':root[data-theme="dark"]');
 const withoutRoot = (text) => text.replace(/:root(\[[^\]]*\])?\s*\{[^}]*\}/g, "");
 const rules = withoutRoot(css).replace(/@media[^{]*\{/g, "{") + "\n" + withoutRoot(builderCss).replace(/@media[^{]*\{/g, "{") + "\n" + withoutRoot(pageCss).replace(/@media[^{]*\{/g, "{");
-const used = new Set([...rules.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1]));
+// DT builds inline cell styles in R. Check their theme references as well.
+const resultStyles = await readFile(path.resolve(import.meta.dirname, "../../R/vapp_result_table.R"), "utf8");
+const used = new Set([...(rules + "\n" + resultStyles).matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1]));
 const read = new Set([...Object.values(TOKEN_VARIABLES), ...Object.values(CHART_VARIABLES), OTHER_COLOR.slice(4, -1)]);
 
 const problems = [];

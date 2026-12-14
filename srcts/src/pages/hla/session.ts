@@ -196,7 +196,7 @@ export class NetworkSession extends ScatterSession {
   private cohortSize(): { chosen: number; of: number } {
     const of = this.manifest.hla?.filters.sample?.length ?? 0;
     const picked = this.link.scope.peek().cohort.sample;
-    return { chosen: picked === undefined || picked.length === 0 ? of : picked.length, of };
+    return { chosen: picked?.length ?? of, of };
   }
 
   /** Whether the cohort is the writer's recommended subset and not all samples. */
@@ -204,7 +204,7 @@ export class NetworkSession extends ScatterSession {
     const { chosen, of } = this.cohortSize();
     const picked = this.link.scope.peek().cohort.sample;
     const initial = this.manifest.hla?.initial_samples ?? [];
-    return chosen < of && picked !== undefined && picked.length === initial.length && picked.every((s) => initial.includes(s));
+    return chosen > 0 && chosen < of && picked !== undefined && picked.length === initial.length && picked.every((s) => initial.includes(s));
   }
 
   /** The line under the cohort controls: the samples chosen and the distinct CDR3s of the cohort. */

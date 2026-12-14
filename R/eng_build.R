@@ -188,7 +188,8 @@ buildCerebro <- function(
       recipe$datasets[[i]],
       plan,
       all_results,
-      facts[[ids[[i]]]]
+      facts[[ids[[i]]]],
+      defer_size = !app && !is.null(output$dir)
     )
   })
   names(out) <- ids
@@ -386,7 +387,7 @@ eng_build_inputs <- function(recipe, staged) {
   out
 }
 
-eng_build_report <- function(dataset, plan, done, facts) {
+eng_build_report <- function(dataset, plan, done, facts, defer_size = FALSE) {
   id <- dataset$id
   mine <- Filter(function(r) startsWith(r$id, paste0(id, "/")), done)
   steps <- data.frame(
@@ -406,7 +407,7 @@ eng_build_report <- function(dataset, plan, done, facts) {
   dir <- done[[paste0(id, "/assemble")]]$dir
   info <- cnx_read_json(file.path(dir, "assemble.json"))
   manifest <- cnx_read_json(file.path(dir, "dataset.cnx", "manifest.json"))
-  size <- eng_report_size(file.path(dir, "dataset.cnx"))
+  size <- if (!defer_size) eng_report_size(file.path(dir, "dataset.cnx"))
   # what the `ingest` step left out of the source, and why
   left_out <- cnx_read_json(
     file.path(done[[paste0(id, "/ingest")]]$dir, "ingest.json")
@@ -491,11 +492,18 @@ eng_build_publish <- function(reports, output, validation = "manifest") {
   }
   dir.create(output$dir, recursive = TRUE, showWarnings = FALSE)
   for (i in seq_along(reports)) {
+    inventory <- new.env(parent = emptyenv())
+    steps <- reports[[i]]$steps
+    fresh <- if (identical(unname(steps$reused[steps$step == "assemble"]), FALSE)) {
+      reports[[i]]$fingerprint
+    }
     eng_publish(
       reports[[i]]$path,
       targets[[i]],
-      validate = function(dir) eng_validate_cnx(dir, validation)
+      validate = function(dir) eng_validate_cnx(dir, validation, fresh, inventory)
     )
+    reports[[i]]$files <- inventory$files
+    reports[[i]]$bytes <- inventory$bytes
     reports[[i]]$path <- normalizePath(targets[[i]], winslash = "/")
   }
   reports

@@ -1,0 +1,57 @@
+/* The Projection page as the old one is laid out: "Panel shape" at the right of the heading, a toolbar card that holds the
+   controls, Share and Settings and the selection line, one picture card with the name of the projection over the canvas
+   whose tools show on hover, and the boxes of the selected cells under it. Only variables of style.css; check-style
+   reads this file too. The same rules would serve the other pages that draw a single picture. */
+
+/* the heading: Info, then Panel shape (the heading's buttons come before Info in the markup) */
+.cnx-projection .cnx-page-heading .cnx-panel-shape { order: 1; }
+.cnx-panel-shape { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--cnx-space-3); max-width: 100%; color: var(--cnx-color-muted); font-size: var(--cnx-font-size-small); }
+.cnx-panel-shape-label { font-weight: var(--cnx-font-weight-medium); white-space: nowrap; }
+.cnx-panel-shape-segments { display: inline-flex; gap: var(--cnx-space-0); padding: var(--cnx-space-0); border: var(--cnx-line-width) solid var(--cnx-color-border); border-radius: var(--cnx-radius); background: var(--cnx-color-surface); }
+.cnx-panel-shape-segments button { display: inline-flex; align-items: center; justify-content: center; gap: var(--cnx-space-2); min-height: calc(var(--cnx-control-height) - var(--cnx-space-2)); padding: var(--cnx-space-1) var(--cnx-space-3); border: var(--cnx-line-width) solid transparent; border-radius: var(--cnx-radius-xs); background: transparent; color: var(--cnx-color-muted); font: inherit; font-weight: var(--cnx-font-weight-medium); line-height: var(--cnx-line-height-tight); white-space: nowrap; cursor: pointer; }
+.cnx-panel-shape-segments button:hover { color: var(--cnx-color-accent-strong); background: transparent; }
+.cnx-panel-shape-segments button[aria-pressed="true"] { border-color: var(--cnx-color-accent-line); background: var(--cnx-color-accent-soft); color: var(--cnx-color-accent-strong); }
+.cnx-panel-shape-icon { display: inline-block; flex: none; box-sizing: border-box; width: var(--cnx-icon-size); height: calc(var(--cnx-icon-size) * 10 / 14); border: var(--cnx-stroke-width) solid currentColor; border-radius: var(--cnx-space-0); }
+.cnx-panel-shape-icon.cnx-square { width: calc(var(--cnx-icon-size) * 12 / 14); height: calc(var(--cnx-icon-size) * 12 / 14); }
+
+/* the toolbar card: the controls, Share and Settings on the right, and under a rule the selection line (it takes the card's room, the card does not grow when something is selected) */
+.cnx-projection .cnx-controls { align-items: flex-end; }
+.cnx-controls-primary { display: flex; flex: 1 1 var(--cnx-panel-min); flex-wrap: wrap; align-items: flex-end; gap: var(--cnx-space-3) var(--cnx-space-4); min-width: 0; }
+.cnx-projection .cnx-controls .cnx-selection-status,
+.cnx-projection .cnx-controls .cnx-selection-status[data-state="active"] { flex: 1 0 100%; box-sizing: border-box; min-height: var(--cnx-control-height); margin: 0; padding: var(--cnx-space-1) 0; border: 0; border-top: var(--cnx-line-width) solid var(--cnx-color-border-soft); border-radius: 0; background: transparent; }
+.cnx-projection .cnx-controls .cnx-selection-text { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: var(--cnx-space-1) var(--cnx-space-3); margin-right: 0; }
+.cnx-projection .cnx-controls .cnx-selection-status[data-state="active"] .cnx-selection-count { font-weight: var(--cnx-font-weight-strong); }
+.cnx-projection .cnx-controls .cnx-selection-focus { margin-left: auto; }
+.cnx-selection-profile { display: inline-flex; align-items: center; padding: 0 var(--cnx-space-3); border: var(--cnx-line-width) solid var(--cnx-color-accent-edge); border-radius: var(--cnx-radius-lg); background: var(--cnx-color-accent-soft); color: var(--cnx-color-accent-strong); font-size: var(--cnx-font-size-caption); font-weight: var(--cnx-font-weight-strong); white-space: nowrap; }
+.cnx-projection .cnx-selection-clear { color: var(--cnx-color-danger); }
+.cnx-projection .cnx-selection-clear .cnx-icon { color: var(--cnx-color-danger); }
+
+/* a drop-down that has one choice, already chosen: greyed, a lock, "only one" */
+.cnx-locked .cnx-select-button, .cnx-locked .cnx-select-button:disabled { opacity: 1; display: flex; align-items: center; gap: var(--cnx-space-3); background: var(--cnx-color-hover); border-color: var(--cnx-color-border); color: var(--cnx-color-muted); cursor: not-allowed; }
+.cnx-locked .cnx-select-button:hover { background: var(--cnx-color-hover); border-color: var(--cnx-color-border); }
+.cnx-locked .cnx-select-button::after { content: none; }
+.cnx-locked small { font-size: var(--cnx-font-size-caption); }
+.cnx-locked .cnx-icon { margin-left: auto; }
+
+/* the picture card: the name of the projection over the canvas; it keeps its height, the boxes of the selection go under it and the page scrolls */
+.cnx-projection .cnx-pane { position: relative; display: flex; flex: none; flex-direction: column; box-sizing: border-box; min-width: 0; height: max(var(--cnx-canvas-min), calc(100vh - var(--cnx-projection-chrome))); padding: var(--cnx-space-3); gap: var(--cnx-space-3); background: var(--cnx-color-canvas); border: var(--cnx-line-width) solid var(--cnx-color-border-soft); border-radius: var(--cnx-radius-lg); box-shadow: var(--cnx-shadow-1); }
+.cnx-projection .cnx-pane[data-square] { height: auto; }
+.cnx-projection .cnx-pane .cnx-pane-head { padding: 0 var(--cnx-space-1); }
+.cnx-projection .cnx-pane .cnx-pane-title { font-size: var(--cnx-font-size-table); }
+.cnx-projection .cnx-pane .cnx-canvas-frame { flex: 1; min-height: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.cnx-projection .cnx-pane .cnx-canvas-frame[data-square] { flex: none; }
+
+/* the tools of the picture: a column of small buttons down its right edge, there while the pointer is over the card */
+.cnx-projection .cnx-pane .cnx-panebar { top: var(--cnx-space-2); right: var(--cnx-space-2); flex-flow: column nowrap; align-items: stretch; gap: var(--cnx-space-1); padding: 0; border: 0; background: transparent; opacity: var(--cnx-panebar-rest); pointer-events: auto; }
+.cnx-projection .cnx-pane:hover .cnx-panebar,
+.cnx-projection .cnx-pane .cnx-panebar:focus-within { opacity: 1; pointer-events: auto; }
+.cnx-projection .cnx-pane .cnx-panebar button { min-width: calc(var(--cnx-control-height) - var(--cnx-space-3)); min-height: calc(var(--cnx-control-height) - var(--cnx-space-5)); height: calc(var(--cnx-control-height) - var(--cnx-space-5)); padding: 0; border: var(--cnx-line-width) solid var(--cnx-color-border); border-radius: var(--cnx-radius-xs); background: var(--cnx-color-surface); color: var(--cnx-color-muted); }
+.cnx-projection .cnx-pane .cnx-panebar button:hover { background: var(--cnx-color-hover); color: var(--cnx-color-text); }
+.cnx-projection .cnx-pane .cnx-panebar button[aria-pressed="true"] { border-color: var(--cnx-color-accent-line); background: var(--cnx-color-accent-soft); color: var(--cnx-color-accent-strong); }
+@media (pointer: coarse) {
+  .cnx-projection .cnx-pane .cnx-panebar { opacity: 1; pointer-events: auto; }
+}
+
+.cnx-point-overview { position: absolute; right: var(--cnx-space-4); bottom: var(--cnx-space-4); z-index: 3; background: var(--cnx-color-canvas); border: var(--cnx-line-width) solid var(--cnx-color-border); cursor: crosshair; touch-action: none; }
+.cnx-point-overview path { stroke: currentColor; fill: none; }
+.cnx-point-overview polygon { stroke: var(--cnx-color-accent); fill: var(--cnx-color-frame-fill); stroke-width: var(--cnx-stroke-width); }
