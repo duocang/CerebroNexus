@@ -4,7 +4,7 @@
 // and R can read.
 import { PointOverview } from "./pointoverview";
 import { offerAllPanels } from "../shell/panelpref";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { createPicker } from "@cnx/interact";
 import { browserPickWorker } from "@cnx/interact";
 import type { Picker } from "@cnx/interact";
@@ -86,7 +86,9 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
   const [split, setSplit] = useState<ProjectionSplit | null>(null);
   const handoff = useRef<Handoff | null>(null);
 
-  useEffect(() => {
+  // Begin canvas setup as soon as the ref is attached. During a switch
+  // the default data reads are already in flight.
+  useLayoutEffect(() => {
     const el = canvas.current;
     const box = frame.current;
     if (el === null || box === null) return;
