@@ -4,7 +4,7 @@ const both = (fn) => ({ old: fn, new: fn });
 
 export default {
   page: "groups",
-  dataset: "visium-prostate",
+  dataset: "pbmc-tcr-bcr",
   states: {
     empty: { desc: "the page as it opens: composition bars" },
     full: { desc: "the whole page in full height (both boxes)", full: true, old: async () => {}, new: async () => {} },

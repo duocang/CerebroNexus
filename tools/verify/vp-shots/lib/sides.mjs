@@ -1,5 +1,6 @@
 // What differs between the two Viewers when a page is opened: the address, how a page is chosen, and how to tell that
 // the data set is loaded. Everything else (states, pictures) is the same code.
+import { NotOffered } from "./notoffered.mjs";
 
 /** The tab names of the old Viewer (inst/viewer/ui_page.R), by the page ids of the new one (srcts/src/pages/shell/pages.ts). */
 export const OLD_TABS = {
@@ -37,7 +38,7 @@ export async function openOld(c, url) {
     const a = document.querySelector(`ul.sidebar-menu a[data-value="${t}"]`);
     return a !== null && a.getClientRects().length > 0 && getComputedStyle(a.closest("li")).display !== "none";
   }, tab);
-  if (!offered) throw new Error(`the old Viewer does not offer ${pageId} for this data set`);
+  if (!offered) throw new NotOffered(`the old Viewer does not offer ${pageId} for this data set`);
   await page.evaluate((t) => document.querySelector(`ul.sidebar-menu a[data-value="${t}"]`).click(), tab);
   await page.waitForSelector(`#shiny-tab-${tab}.active`, { timeout: 30_000 });
 }
@@ -48,5 +49,5 @@ export async function openNew(c, url) {
   await page.goto(`${url}?page=${pageId}&dataset=main`, { waitUntil: "load" });
   await page.waitForFunction(() => window.__cnxProbe !== undefined && document.querySelector("#cnx-main") !== null, null, { timeout: 120_000 });
   const got = await page.evaluate(() => window.__cnxProbe.page());
-  if (got !== pageId) throw new Error(`the new Viewer shows ${got} instead of ${pageId} (the data set does not offer it)`);
+  if (got !== pageId) throw new NotOffered(`the new Viewer shows ${got} instead of ${pageId} (the data set does not offer it)`);
 }

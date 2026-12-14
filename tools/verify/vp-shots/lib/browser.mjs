@@ -27,13 +27,13 @@ const md5 = (buf) => createHash("md5").update(buf).digest("hex");
  * Waits until two pictures taken `interval` ms apart are the same, `need` times in a row: spinners, loading cards and
  * drawing in progress all change the picture, so a picture that holds still is a finished one.
  */
-export async function waitStable(page, { timeout = 90_000, interval = 450, need = 3, busyCheck = false } = {}) {
+export async function waitStable(page, { timeout = 90_000, interval = 450, need = 3, busyCheck = false, busyCap = timeout } = {}) {
   const t0 = Date.now();
   let last = null;
   let same = 0;
   for (;;) {
     // the old Viewer is busy while the server computes (and its controls arrive after the plot): that is not stable
-    const busy = busyCheck && (await page.evaluate(() => document.documentElement.classList.contains("shiny-busy") || [...document.querySelectorAll(".tab-pane.active[id^=shiny-tab-] .recalculating")].some((e) => e.getBoundingClientRect().height > 4)).catch(() => false));
+    const busy = busyCheck && Date.now() - t0 < busyCap && (await page.evaluate(() => document.documentElement.classList.contains("shiny-busy") || [...document.querySelectorAll(".tab-pane.active[id^=shiny-tab-] .recalculating")].some((e) => e.getBoundingClientRect().height > 4)).catch(() => false));
     const buf = await page.screenshot({ caret: "hide" });
     const h = md5(buf);
     same = h === last && !busy ? same + 1 : 0;
@@ -66,7 +66,7 @@ export async function takeShot(browser, shot) {
   page.on("console", (m) => {
     if (m.type() === "error") notes.push(`console: ${m.text()}`);
   });
-  const c = { page, side, vp, theme, pageId, dataset: shot.dataset, notes, sleep, settle: (o) => waitStable(page, { busyCheck: side === "old", ...o }) };
+  const c = { page, side, vp, theme, pageId, dataset: shot.dataset, notes, sleep, settle: (o) => waitStable(page, side === "old" ? { busyCheck: true, ...o } : { busyCheck: true, busyCap: 15_000, ...o }) };
   const t0 = Date.now();
   const lap = (what) => process.env.VP_DEBUG && console.log(`    [${side} ${pageId}] ${what} at ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   try {

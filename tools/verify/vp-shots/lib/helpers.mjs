@@ -1,5 +1,6 @@
 // What the state files of states/ share: finding the plot, drawing on it, and operating the controls of each Viewer.
 // Every function takes the context `c` of a shot (`c.page` is the Playwright page, `c.side` is "old" or "new").
+import { NotOffered } from "./notoffered.mjs";
 
 /** The tab pane of the page that is open (old) or the main area (new). */
 export const mainSel = (c) => (c.side === "old" ? ".tab-pane.active[id^=shiny-tab-]" : "#cnx-main");
@@ -161,21 +162,24 @@ export async function scrollMain(c, to = 1) {
 /** Opens the "Info" dialog of the page. */
 export async function openInfo(c, oldId) {
   if (c.side === "old") await c.page.locator(`#${oldId}`).click();
-  else await c.page.locator(".cnx-page-info").first().click();
+  else await c.page.locator(".cnx-page-info, .cnx-info-button").first().click();
   await c.sleep(900);
 }
 
 /** Opens the Share dialog of the page. */
 export async function openShare(c) {
   if (c.side === "old") await c.page.locator(".tab-pane.active[id^=shiny-tab-] .cerebro-toolbar-share").first().click();
-  else await c.page.locator(".cnx-share-button").first().click();
+  else {
+    if ((await c.page.locator(".cnx-share-button").count()) === 0) throw new NotOffered("the new page has no Share button");
+    await c.page.locator(".cnx-share-button").first().click();
+  }
   await c.sleep(900);
 }
 
 /** Opens the narrow screen's navigation (the sidebar slides in). */
 export async function openNav(c) {
   if (c.side === "old") await c.page.locator("a.sidebar-toggle").click();
-  else await c.page.locator("button", { hasText: "Menu" }).first().click();
+  else await c.page.locator("button.cnx-nav-toggle").click();
   await c.sleep(900);
 }
 

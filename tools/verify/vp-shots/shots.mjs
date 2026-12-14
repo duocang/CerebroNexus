@@ -9,6 +9,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { launchBrowser, ROOT, takeShot } from "./lib/browser.mjs";
+import { NotOffered } from "./lib/notoffered.mjs";
 import { composeSideBySide, diffPngs } from "./lib/compose.mjs";
 import { labelOf, newCnx, oldCrb } from "./lib/datasets.mjs";
 import { startNew, startOld } from "./lib/proc.mjs";
@@ -108,6 +109,7 @@ async function take(server, which, s) {
     try {
       return await takeShot(browser, { side: which, server, dataset: s.dataset, pageId: s.page, vp, theme, state: s.st });
     } catch (e) {
+      if (e instanceof NotOffered) throw e;
       last = e;
       console.log(`  ${which} ${s.id}: attempt ${attempt} failed: ${String(e.message).split("\n")[0]}`);
     }
@@ -148,29 +150,57 @@ try {
               if (!existsSync(f)) notes.push(`no baseline picture ${f}`);
               else oldPng = readFileSync(f);
             } else {
-              const r = await take(oldServer, "old", s);
-              oldPng = r.png;
-              notes.push(...r.notes.map((n) => `old ${n}`));
-              if (twice) {
-                const r2 = await take(oldServer, "old", s);
-                const d = await diffPngs(browser, r.png, r2.png);
-                console.log(`  ${s.id} old twice: ${(d.different * 100).toFixed(3)} % differ${d.cells.length > 0 ? `, cells ${d.cells.slice(0, 12).map((c) => c.at).join(" ")}` : ""}`);
-                notes.push(`twice: ${(d.different * 100).toFixed(3)} % differ at ${d.cells.map((c) => c.at).join(" ")}`);
+              try {
+                const r = await take(oldServer, "old", s);
+                oldPng = r.png;
+                notes.push(...r.notes.map((n) => `old ${n}`));
+                if (twice) {
+                  const r2 = await take(oldServer, "old", s);
+                  const d = await diffPngs(browser, r.png, r2.png);
+                  console.log(
+                    `  ${s.id} old twice: ${(d.different * 100).toFixed(3)} % differ${
+                      d.cells.length > 0
+                        ? `, cells ${d.cells
+                            .slice(0, 12)
+                            .map((c) => c.at)
+                            .join(" ")}`
+                        : ""
+                    }`,
+                  );
+                  notes.push(`twice: ${(d.different * 100).toFixed(3)} % differ at ${d.cells.map((c) => c.at).join(" ")}`);
+                }
+                write(baselineMode ? fileFor(s, "baseline") : fileFor(s, "old"), oldPng);
+              } catch (e) {
+                if (!(e instanceof NotOffered)) throw e;
+                notes.push(`old not offered: ${e.message}`);
               }
-              write(baselineMode ? fileFor(s, "baseline") : fileFor(s, "old"), oldPng);
             }
           }
           if (wantNew) {
-            const r = await take(newServer, "new", s);
-            newPng = r.png;
-            notes.push(...r.notes.map((n) => `new ${n}`));
-            if (twice) {
-              const r2 = await take(newServer, "new", s);
-              const d = await diffPngs(browser, r.png, r2.png);
-              console.log(`  ${s.id} new twice: ${(d.different * 100).toFixed(3)} % differ${d.cells.length > 0 ? `, cells ${d.cells.slice(0, 12).map((c) => c.at).join(" ")}` : ""}`);
-              notes.push(`twice: ${(d.different * 100).toFixed(3)} % differ at ${d.cells.map((c) => c.at).join(" ")}`);
+            try {
+              const r = await take(newServer, "new", s);
+              newPng = r.png;
+              notes.push(...r.notes.map((n) => `new ${n}`));
+              if (twice) {
+                const r2 = await take(newServer, "new", s);
+                const d = await diffPngs(browser, r.png, r2.png);
+                console.log(
+                  `  ${s.id} new twice: ${(d.different * 100).toFixed(3)} % differ${
+                    d.cells.length > 0
+                      ? `, cells ${d.cells
+                          .slice(0, 12)
+                          .map((c) => c.at)
+                          .join(" ")}`
+                      : ""
+                  }`,
+                );
+                notes.push(`twice: ${(d.different * 100).toFixed(3)} % differ at ${d.cells.map((c) => c.at).join(" ")}`);
+              }
+              write(fileFor(s, "new"), newPng);
+            } catch (e) {
+              if (!(e instanceof NotOffered)) throw e;
+              notes.push(`new not offered: ${e.message}`);
             }
-            write(fileFor(s, "new"), newPng);
           }
           if (oldPng !== null && newPng !== null) write(fileFor(s, "side"), await composeSideBySide(browser, oldPng, newPng, { oldCaption: `${captions.old}  ${s.id}`, newCaption: `${captions.new}  ${s.id}` }));
           record(s, "ok", notes);
