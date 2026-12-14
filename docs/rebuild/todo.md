@@ -1191,7 +1191,7 @@
   - 产物：`srcts/src/render/tileshaders.ts`、`srcts/src/render/tiledraw.ts`（新）：每个显示的通道画一趟：顶点着色器把瓦片的四边形按"层像素 → 第 0 层 → `matrix` → 相机"变换（含剪切），片元着色器按样本类型用 `usampler2D`、`isampler2D`、`sampler2D` 加 `texelFetch` 最近邻取样，图和层的边缘裁掉（右边和下边的窄瓦片），对比度窗口 `(v−min)/(max−min)` 钳位，256 级查表纹理（通道色或色带，来自 13a 的表），`blendFunc(ONE, ONE)` 加色；次序是最粗层的全部瓦片、再选中层的瓦片；`opacity`；设备像素；查表纹理按"颜色或色带"缓存；改 `visible`、`color`、`min`、`max`、`colormap` 只改 uniform 或查表，不上传瓦片；`renderer.ts` 的 `drawPanel` 里加一处 `drawTiles(...)`（放在 `drawImage` 之后、`overlay.draw(…below)` 之前，不超过 25 行），画完还原 blend 状态；`drawImage` 搬到 `render/imagelayer.ts`；`stats.tilesDrawn`；`srcts/test/render-tiles.test.ts`
   - 验收：4 通道 u16 夹具（至少 2 层、6 块以上、含边缘窄瓦片）在 DPR 1 与 2、缩放 1:1 与 2:1、旋转 0 与 30 度、含剪切（`b` 不为 0）的视图下读像素，逐项符合上面的判据；七种样本类型各取窗口两端与中点的像素；九种色带各取 t 为 0、0.5、1 的像素；改 `visible`、`color`、`min`、`max`、`colormap` 之后 `tileUploads` 不变、`flush` 恰好一帧、读像素与参考一致；选中层缺一块时该处仍显示最粗层的颜色（先粗后细）；超过 `MAX_TILES_PER_DRAW` 时抛 `RenderError`；原有 `render.test.ts` 不变地通过；4 通道、约 30 块的一次 `flush` 的 CPU 用时记录（推测不到 4 毫秒，实测后定）
 
-- [ ] **VIV-13e 瓦片调度器（取数、在途上限、取消）**（L）
+- [x] **VIV-13e 瓦片调度器（取数、在途上限、取消）**（L） `63359ae60` — 在途上限 6 全页共用（272 块一次要，peak 6）、取消与迟到响应、`Dataset.tileUrl()` 与 samples.json 逐字一致；默认一块缺的通道并成一个请求（偏离条目的逐通道，待 13j 量过再定）；`update` 多一个 `matrix` 字段；对 R 真服务器和浏览器首块用时未测（留给 13j）
   - 依据：VIV-001、102（只在第一次打开某通道时取）、201、203（只有真有 z、t 的图才带）、904、908（切数据集时取消）、1019（读不出来时留下原因）、1020（在途最多 6 个，一次最多 64 个通道）；P-C14、P-C8；规格 8.3（迟到的响应无害，不得有序号、令牌和"是否过期"的判断）
   - 规格：第 8.3、8.5 节；`tile-service.md`
   - 依赖：VIV-13a、VIV-13b、VIV-11（已合并 `eb7f58c26`，未勾选，只差 +10% 的证明，不挡这一项）、VIV-12
