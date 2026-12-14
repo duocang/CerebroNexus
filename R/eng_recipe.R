@@ -422,7 +422,20 @@ eng_edit_datasets <- function(recipe, path, value) {
         class = "eng_bad_edit"
       )
     }
-    sets[[at]] <- eng_edit_in(sets[[at]], path[-(1:2)], value)
+    # Builder addresses an existing picture by its zero-based array index.
+    if (length(path) == 6L && identical(path[3:4], c("spatial", "images")) &&
+        path[[6L]] == "align") {
+      images <- sets[[at]]$spatial$images
+      index <- suppressWarnings(as.numeric(path[[5L]]))
+      if (!grepl("^(0|[1-9][0-9]*)$", path[[5L]]) || !is.finite(index) ||
+          index >= length(images)) {
+        eng_abort("no such section picture", class = "eng_bad_edit")
+      }
+      images[[index + 1L]]$align <- value
+      sets[[at]]$spatial$images <- images
+    } else {
+      sets[[at]] <- eng_edit_in(sets[[at]], path[-(1:2)], value)
+    }
   }
   recipe[["datasets"]] <- sets
   recipe

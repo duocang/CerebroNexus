@@ -87,7 +87,7 @@ export class BuilderModel {
   /** The spatial session of the preview, when the preview is drawn as the sections; the Viewer's own object. */
   readonly previewingSpatial = signal<SpatialSession | null>(null);
   /** A local spatial edit is scoped to the preview it was made against. */
-  readonly spatialDraft = signal<{ id: string; fingerprint: string; value: NonNullable<RecipeDataset["spatial"]> } | null>(null);
+  readonly spatialDraft = signal<{ rid?: number; id: string; fingerprint: string; value: NonNullable<RecipeDataset["spatial"]> } | null>(null);
 
   /** The data set whose page is open. */
   readonly current = computed<string | null>(() => {
@@ -109,6 +109,7 @@ export class BuilderModel {
       if (state.build.phase !== "done") this.report.value = null;
       const reply = state.reply;
       if (reply === null) return;
+      if (this.spatialDraft.value?.rid === reply.rid) this.spatialDraft.value = null;
       // the text of the report comes back with the answer to the request for it; only that request has text
       if (reply.text !== null) this.takeReport(reply.rid, reply.text);
       // an answer can accept a request and still say something (some of the files were not data sets)
@@ -129,6 +130,20 @@ export class BuilderModel {
   /** Ask R to change the recipe. */
   edit(edit: Edit): void {
     this.send(() => this.bridge.edit(edit.path, edit.value));
+  }
+
+  /** Keep the local placement visible until its own reply, even for rapid edits. */
+  commitSpatial(edit: Edit): void {
+    const draft = this.spatialDraft.value;
+    if (!draft) return;
+    try {
+      const rid = this.bridge.edit(edit.path, edit.value);
+      this.spatialDraft.value = { ...draft, rid };
+    } catch (e) {
+      this.spatialDraft.value = null;
+      this.refusals.value += 1;
+      this.notice.value = (e as Error).message;
+    }
   }
 
   /** Ask R to do something. */
