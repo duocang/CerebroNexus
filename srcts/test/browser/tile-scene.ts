@@ -1,7 +1,7 @@
 // Runs inside the browser page, and in Node for the reference side: a panel that shows a tiled picture, and what a test
 // does to it (VIV-13d). A scene is opened once (a renderer, one space, one panel, the tiles `puts` names), drawn, then
 // changed (the layer, the camera, more tiles) and drawn again; each draw gives back the pixels and the counters.
-import { fourChannelU16, floatPicture, signedPicture, stripPicture } from "../helpers/tile-fixture";
+import { fourChannelU16, floatPicture, rgbPicture, rgbStripPicture, signedPicture, stripPicture } from "../helpers/tile-fixture";
 import type { TileFixture } from "../helpers/tile-fixture";
 import { createRenderer } from "@cnx/render";
 import type { DecodedTile, PanelSpec, Renderer, RendererOptions, TileDtype, TileKey, TileLayer, TileSamples, TileStats } from "@cnx/render";
@@ -19,7 +19,7 @@ export interface Ramp {
   channels?: number;
 }
 
-export type Source = { fixture: "u16x4" | "i16" | "f32" | "strips" } | { ramp: Ramp };
+export type Source = { fixture: "u16x4" | "i16" | "f32" | "strips" | "rgb-u8-3" | "rgb-u8-4" | "rgb-u16-3" | "rgb-u16-4" | "rgb-strips" } | { ramp: Ramp };
 
 /** A picture whose samples are `lo` at the left edge and `hi` at the right edge, tiles 64 wide. */
 function rampSource(r: Ramp): TileFixture {
@@ -78,6 +78,11 @@ export function sourceOf(source: Source): TileFixture {
     case "i16": return signedPicture();
     case "f32": return floatPicture();
     case "strips": return stripPicture();
+    case "rgb-u8-3": return rgbPicture("u8", 3);
+    case "rgb-u8-4": return rgbPicture("u8", 4);
+    case "rgb-u16-3": return rgbPicture("u16", 3);
+    case "rgb-u16-4": return rgbPicture("u16", 4);
+    case "rgb-strips": return rgbStripPicture();
   }
 }
 

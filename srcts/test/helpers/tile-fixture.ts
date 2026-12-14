@@ -221,3 +221,31 @@ export function stripPicture(): TileFixture {
     pad: () => 65535,
   });
 }
+
+/**
+ * A colour picture kept as strips of one row each (VIV-13f), 8-bit and 3 samples: 200 x 600 at level 0, put together
+ * into virtual tiles of 256 rows, so the third has 88 rows and is stored with only those; level 1 is 100 x 300 in tiles
+ * of 256 rows, so its second has 44. Red ramps along x, green along y, blue is a 25-pixel checkerboard.
+ */
+export function rgbStripPicture(): TileFixture {
+  return build({
+    id: "rgb-strips",
+    dtype: "u8",
+    samples: 3,
+    rgb: true,
+    width: 200,
+    height: 600,
+    levels: [
+      { width: 200, height: 600, tileW: 200, tileH: 256 },
+      { width: 100, height: 300, tileW: 100, tileH: 256 },
+    ],
+    channels: [channel(0, "#ffffff", 0, 255)],
+    stripped: true,
+    value(_c, s, x0, y0) {
+      if (s === 0) return Math.round((x0 * 255) / 199);
+      if (s === 1) return Math.round((y0 * 255) / 599);
+      return (Math.floor(x0 / 25) + Math.floor(y0 / 25)) % 2 === 1 ? 255 : 40;
+    },
+    pad: (s) => (s === 1 ? 0 : 255),
+  });
+}

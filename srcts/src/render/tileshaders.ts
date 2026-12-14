@@ -34,12 +34,12 @@ void main() {
 `;
 
 /** Which tile pixel a fragment is, or nothing: the check shared by the colour and the depth-only programs. */
-const INSIDE = `
+export const INSIDE = `
   if (any(lessThan(vLocal, vec2(0.0))) || any(greaterThanEqual(vLocal, uSize))) discard;
   ivec2 p = ivec2(vLocal);
 `;
 
-const FRAGMENT_HEAD = `#version 300 es
+export const FRAGMENT_HEAD = `#version 300 es
 precision highp float;
 precision highp int;
 precision highp usampler2D;

@@ -21,6 +21,8 @@ import { colormapBytes, fadeBytes } from "./colormaps";
 import type { PanelSpec } from "./renderer";
 import type { TileCache, TileSampler, TileTexture } from "./tilecache";
 import { composeFragment, composeVertex, tileDepthFragment, tileFragment, tileVertex } from "./tileshaders";
+import { rgbFragment, rgbSamplerOf } from "./tilergb";
+import type { RgbSampler } from "./tilergb";
 import { sideCode, SPLIT_UNIFORMS, splitEdge } from "./tilesplit";
 import { MAX_TILES_PER_DRAW } from "./tiletypes";
 import type { TileChannel, TileKey, TileLayer } from "./tiletypes";
@@ -56,6 +58,10 @@ export interface DeviceRect {
 
 const TILE_UNIFORMS = ["uView", "uModel", "uOrigin", "uSize", "uScale", "uDepth", "uTile", "uLut", "uWindow", ...SPLIT_UNIFORMS];
 
+/** The fragment program of a tile program kind. */
+const fragmentOf = (kind: TileSampler | `rgb:${RgbSampler}` | "depth"): string =>
+  kind === "depth" ? tileDepthFragment() : kind.startsWith("rgb:") ? rgbFragment(kind.slice(4) as RgbSampler) : tileFragment(kind as TileSampler);
+
 const hex = (color: string): [number, number, number] => {
   const c = parseColor(color);
   return [c[0], c[1], c[2]];
@@ -79,7 +85,8 @@ export class TileDrawer {
     const layer = spec.tiles;
     const camera = spec.camera;
     if (layer === undefined || camera.kind !== "2d") return;
-    const channels = layer.channels.filter((c) => c.visible);
+    // a colour picture is one picture: its channel settings (visible, window, colour, scale) are not read
+    const channels = layer.rgb ? layer.channels.slice(0, 1) : layer.channels.filter((c) => c.visible);
     const shown = visibleTiles({ matrix: layer.matrix, levels: layer.levels, camera, bounds, rect: spec.rect, yDown, dpr, maxTiles: MAX_TILES_PER_DRAW });
     if (shown.truncated) {
       throw new RenderError(`tile layer "${layer.id}": more than ${MAX_TILES_PER_DRAW} tiles show even at the coarsest of its ${layer.levels.length} level(s)`);
@@ -88,8 +95,7 @@ export class TileDrawer {
     const wanted = [...shown.tiles, ...shown.coarse];
     this.cache.pin(id, layer.id, channels.flatMap((ch) => wanted.map((ref) => keyOf(ref, ch.index))));
     this.cache.drawn = 0;
-    // an `rgb` picture has no window or colour scale: VIV-13f draws it
-    if (layer.rgb || channels.length === 0 || wanted.length === 0) return;
+    if (channels.length === 0 || wanted.length === 0) return;
 
     const g = this.gl;
     const direct = layer.opacity === 1 && spec.image === undefined && (spec.background === undefined || parseColor(spec.background)[3] === 0);
@@ -113,8 +119,8 @@ export class TileDrawer {
       const edge = splitEdge(layer, view, device.x, device.width, target !== null);
       for (const ch of channels) {
         g.clear(g.DEPTH_BUFFER_BIT);
-        const lutKey = this.lutOf(ch);
-        used.add(lutKey);
+        const lutKey = layer.rgb ? null : this.lutOf(ch);
+        if (lutKey !== null) used.add(lutKey);
         const groups: Array<{ refs: readonly TileRef[]; depth: number }> = [
           { refs: shown.tiles, depth: DEPTH_FINE },
           { refs: shown.coarse, depth: DEPTH_COARSE },
@@ -130,8 +136,8 @@ export class TileDrawer {
           }
           if (real.length > 0) {
             const first = real[0] as { tex: TileTexture };
-            const p = this.program(first.tex.sampler);
-            this.begin(p, layer, view, ch, lutKey, edge);
+            const p = this.program(layer.rgb ? `rgb:${rgbSamplerOf(first.tex.sampler)}` : first.tex.sampler);
+            this.begin(p, layer, view, layer.rgb ? null : ch, lutKey, edge);
             for (const { ref, tex } of real) {
               this.quad(p, layer, ref, group.depth, tex.width, tex.height);
               g.activeTexture(g.TEXTURE0);
@@ -177,12 +183,12 @@ export class TileDrawer {
     this.dropTarget();
   }
 
-  /** The program for a sampler type; `"depth"` writes depth only, `"compose"` lays the off-screen picture on the panel. */
-  private program(kind: TileSampler | "depth" | "compose"): Program {
+  /** The program for a sampler type; `"rgb:..."` draws a colour picture, `"depth"` writes depth only, `"compose"` lays the off-screen picture on the panel. */
+  private program(kind: TileSampler | `rgb:${RgbSampler}` | "depth" | "compose"): Program {
     const have = this.programs.get(kind);
     if (have !== undefined) return have;
     const g = this.gl;
-    const program = kind === "compose" ? compileProgram(g, composeVertex(), composeFragment()) : compileProgram(g, tileVertex(), kind === "depth" ? tileDepthFragment() : tileFragment(kind));
+    const program = kind === "compose" ? compileProgram(g, composeVertex(), composeFragment()) : compileProgram(g, tileVertex(), fragmentOf(kind));
     const loc: Program["loc"] = {};
     for (const u of kind === "compose" ? ["uSource", "uOrigin", "uOpacity"] : TILE_UNIFORMS) loc[u] = g.getUniformLocation(program, u);
     const made = { program, loc };
@@ -197,11 +203,11 @@ export class TileDrawer {
     g.uniformMatrix3fv(p.loc.uView ?? null, false, view);
     const [a, b, c, d, e, f] = layer.matrix;
     g.uniformMatrix3fv(p.loc.uModel ?? null, false, new Float32Array([a, b, 0, c, d, 0, e, f, 1]));
+    g.uniform1i(p.loc.uTile ?? null, 0);
     if (ch === null || lutKey === null) return;
     g.uniform2f(p.loc.uWindow ?? null, ch.min, ch.max);
     g.uniform1f(p.loc.uSplitX ?? null, edge ?? 0);
     g.uniform1i(p.loc.uSide ?? null, sideCode(edge, ch));
-    g.uniform1i(p.loc.uTile ?? null, 0);
     g.uniform1i(p.loc.uLut ?? null, 1);
     g.activeTexture(g.TEXTURE1);
     g.bindTexture(g.TEXTURE_2D, this.luts.get(lutKey) as WebGLTexture);

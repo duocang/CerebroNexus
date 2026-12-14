@@ -526,7 +526,7 @@
 - **不透明度与底色**（Q-016 第 1 条，待确认）：面板背景透明、不透明度为 1、没有 `image` 时，通道直接加进清空的面板；否则（有底色、有底图、`opacity` 小于 1）先加进一张面板大小的离屏纹理（带深度缓冲，随面板大小重建），再按 `opacity` 以预乘 alpha 盖到面板上。结果与参考实现一致：图范围内每个像素不透明，没有瓦片的地方不动。
 - **每帧点名**：每次画之前 `TileCache.pin(面板 id, 图, 键…)` 点名这一帧要画的所有（可见通道 x 选中层加最粗层）瓦片。
 - **计数**：`stats.tilesDrawn`（累计，一块瓦片的一个通道算一次）、`tileStats().drawn`（该面板最近一次画的次数）。
-- **`rgb` 图**：`TileDrawer.draw` 在 `layer.rgb` 时只点名、不画（VIV-13f 在 `draw` 里加分派：一趟、不查窗口、`sampler` 为 `float` 或 `uint` 的 RGB8、RGBA8、RGB16UI、RGBA16UI 瓦片）。`split` 见下面"拆分线"一节（VIV-13g）。
+- **`rgb` 图**（VIV-13f，`render/tilergb.ts`）：`TileDrawer.draw` 在 `layer.rgb` 时只取 `channels[0]`（`visible`、`min`、`max`、`color`、`colormap`、`side` 一律不读，改它们既不报错也不改画面），只画一趟，不查窗口和色带表；片元着色器按 `TileTexture.sampler` 选：`float`（RGB8、RGBA8，直接取 0 至 1 的前三个样本）或 `uint`（RGB16UI、RGBA16UI，`round(v 255 / 65535)` 再除以 255）；第四个样本不读，输出 alpha 为 1（缺口 8 按建议）。四边形、深度（先细后粗，文件里没有的块只写深度）、边缘和条带层按存储行数裁剪、不透明度和底色的离屏路径都与单通道图是同一套。`rgb` 图只有一个通道、不读 `side`，所以 `split` 对它没有作用（拆分线只切单通道的图，见"拆分线与 Z/T 平面"一节）。
 - **未处理**：上下文丢失后的重画由页面重放瓦片（同上）；真 GPU 上的用时和软件 WebGL2 对 `R32F`、整数纹理 `texelFetch` 的差异未测。
 
 **没有处理的**：上下文丢失（记在 `issues-fp11.md`）：瓦片丢失后由页面重新放进来，渲染器只保证不崩并报明确的错误（VIV-13c，见上）。
