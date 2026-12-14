@@ -278,3 +278,5 @@ node tools/verify/vp-shots/shots.mjs --side old --twice --states empty --out <�
 | Trekker | dbefore/before-trekker.png | dshots/frame-trekker.png | 两个面板各自的工具、共同的选区和图例 |
 
 改动后的截图由 `tests/e2e/specialist/harness.mjs` 的 `frameShot` 生成。设置 `CNX_T_SHOTS` 指向目标目录后运行四页测试即可。WSL 只验证行为和页面布局。
+
+完整对照见 [VP-04 截图索引](vp04-evidence.md)。中断后可用 --datasets 加逗号分隔的数据集名续拍。每次使用单独的临时目录。
