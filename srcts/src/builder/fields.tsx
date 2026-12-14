@@ -79,7 +79,18 @@ export interface CheckFieldProps {
 export function CheckField({ field, label, checked, disabled, onCommit }: CheckFieldProps): VNode {
   return (
     <label class="bld-check">
-      <input type="checkbox" data-field={field} checked={checked} disabled={disabled} onChange={(e) => onCommit((e.currentTarget as HTMLInputElement).checked)} />
+      <input
+        type="checkbox"
+        data-field={field}
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => {
+          const box = e.currentTarget as HTMLInputElement;
+          onCommit(box.checked);
+          // the box shows what R holds: it turns over when R's state says so, and stays as it was when R refuses
+          box.checked = checked;
+        }}
+      />
       <span>{label}</span>
     </label>
   );

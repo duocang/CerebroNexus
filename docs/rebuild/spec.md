@@ -967,6 +967,7 @@ cnxAssemble(path, fragments,
 | `d.content.{exclude, sources}` | `exclude` 是不要的专科内容类别（`marker_genes`、`most_expressed_genes`、`mean_expression`、`enriched_pathways`、`trajectory`、`gene_lists`、`extra_material`、`immune_repertoire`、`hla`、`hla_tcr_motifs`、`spatial`、`trekker`），没列的全带入；`sources.immune_repertoire`、`sources.hla_tcr_motifs` 在有多个来源时记用户的选择（`unified_misc`、`metadata`、`legacy_bcr`、`legacy_tcr`、`attachment`）。旧 Review 阶段的"处置"（preserved、generated、converted、attached、filtered、stored_only）整体取消：带入或不带入只有 `exclude` 一种说法，"生成"和"导入"由 `analyses`、`attachments` 表达，"只存不显示"取消；输出栏的只读摘要由配方加暂存清单现算 |
 | `d.analyses.markers` | `{"mode": "none"｜"compute"｜"import", "file": 附件引用}`；`file` 仅 `import` 时有 |
 | `d.analyses.{percent_mt_ribo, most_expressed, pathways}` | 布尔 |
+| `d.analyses.must_succeed` | 布尔，默认不写。写了 `true` 时这个数据集的分析出错会阻塞构建（BI-A11）；不写时分析出错只是警告（BI-A13），构建照常进行，出错的分析在产物里缺席，并在构建报告的 `left_out` 里记一笔 |
 | `d.expression.nomenclature` | 基因按名字还是编号 |
 | `d.spatial.split_by`、`d.spatial.reductions` | `split_by` 是 `colData` 的一列，用来把细胞分到 section（SCE 源，`ingest` 的键里有它）；`reductions` 是把哪些降维当作空间坐标的名字数组（SCE 源，同样在 `ingest` 的键里；不给时只认 SpatialExperiment 的 `spatialCoords` 和名为 `spatial` 的降维） |
 | `d.spatial.sections` | 要带入的 section 的**名字**（`ingest` 写出的 section 名）子集，不是排除列表（`features/builder-input.md` BI-P01 原写"排除列表"，以装配为准，已改）。不给等于全部有效 section；输出里 section 的顺序是源里的顺序，数组里的顺序没有意义（B-13d 在算键之前排序）；整体不要空间内容用 `content.exclude` 的 `spatial`。**不提供** section 改名和排序（基线没有，Q-014 第 5 条）；以下所有按 section 记的键（`images[].section`、`transform`、`point`、`roi`）都用同一个名字寻址 |
@@ -1510,7 +1511,7 @@ Project 是一个目录：
     - 读不出的图（`error` 不为 `null`）进问题列表：`BI-X03`、阻塞、`dataset` 是数据集、`field` 是 `spatial.images`、`fact` 是原因码（`missing`、`unsupported`、`mismatch`、`truncated`、`undecodable`、`too_large`、`unreadable`，文案见 `features/builder-input.md` 的 BI-X03）；数据集的 `content.exclude` 含 `spatial` 时没有。`set_picture` 对不存在的文件、文件夹、读取范围之外的键入路径、缺数据集或 section、label 是回绝（`reply.ok` 为假，配方不变），读不出的内容仍写进配方。
     - 没有系统对话框时的上传：同一个上传地址，查询里加 `purpose=picture`，R 把它放进会话（或 Project）的 `sources/<名>`（重名加序号），**不**建数据集，答复 `{ok, bytes, path: "sources/<名>"}`，页面再用这个 `path` 发 `set_picture`；`bridge.upload(file, onProgress, "picture")` 返回这个 `path`。配方不再引用它之后（`bapp_pictures_sweep()`，每次定时器检查）就删；一直没被引用的 15 分钟后删。
 - 被取消的步骤由工作区记住（队列在没人要时会忘掉任务），数据集显示 `failed`，详情写"……被取消了"，`retry` 把它清掉后重新请求；取消一个数据集会同时停掉它还没开始的后续步骤（`probe` 取消后不会再开 `ingest`）。
-- 数据集状态由服务器按"问题列表加任务"算（`bapp_dataset_status()`），先后顺序：任务失败或被取消 → `failed`；源文件挪走了 → `relink`；源文件本身有阻塞问题 → `blocked`；`probe` 和 `ingest` 都未完成时按 `probe` 是否在跑 `probing`，其余 `queued`（没有任务也是 `queued`）；之后源文件有未确认的变化 → `changed`；有阻塞问题 → `blocked`；`expression` 未完成 → `configurable`；否则 `ready`。
+- 数据集状态由服务器按"问题列表加任务"算（`bapp_dataset_status()`），先后顺序：任务失败或被取消（`analysis:*` 步骤除外，分析的失败和取消记在分析自己的状态和问题列表上，不让数据集变成 `failed`）→ `failed`；源文件挪走了 → `relink`；源文件本身有阻塞问题 → `blocked`；`probe` 和 `ingest` 都未完成时按 `probe` 是否在跑 `probing`，其余 `queued`（没有任务也是 `queued`）；之后源文件有未确认的变化 → `changed`；有阻塞问题 → `blocked`；`expression` 未完成 → `configurable`；否则 `ready`。
 
 ### 6.13 信任模型
 
