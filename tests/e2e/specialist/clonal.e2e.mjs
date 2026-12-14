@@ -104,6 +104,10 @@ describe("CLN-C-01 the page", () => {
     assert.deepEqual(s.errors, []);
     assert.deepEqual(page.problems, []);
     await page.screenshot({ path: path.join(SHOTS, "cln-c01-open.png") });
+    await page.locator(".cnx-settings-button").click();
+    await page.locator(".cnx-drawer").waitFor();
+    await page.screenshot({ path: path.join(SHOTS, "cln-settings.png") });
+    await page.keyboard.press("Escape");
     await page.close();
   });
 });
@@ -126,7 +130,7 @@ describe("CLN-C-03 the clone definition", () => {
     const page = await open("a");
     for (const [label, d] of [["Amino acid sequence", "aa"], ["Nucleotide sequence", "nt"], ["Strict (genes and nucleotides)", "strict"], ["Gene (V and J genes)", "gene"]]) {
       const before = (await snapshot(page)).requests.length;
-      await choose(page, "Clone definition", label);
+      await choose(page, "Clone call:", label);
       await settled(page, 500);
       const s = await snapshot(page);
       assert.equal(s.controls.definition, d);
@@ -149,7 +153,7 @@ describe("CLN-C-03 the clone definition", () => {
 describe("CLN-C-04 split by a grouping column", () => {
   test("two panels of all cells and one for every group, titled with the cells that have a receptor; hiding a level takes its cells from the expansion panels only", async () => {
     const page = await open("a");
-    await choose(page, "Clone definition", "Nucleotide sequence");
+    await choose(page, "Clone call:", "Nucleotide sequence");
     await choose(page, "Split by", "sample");
     await settled(page, 500);
     let s = await snapshot(page);
@@ -238,7 +242,7 @@ describe("CLN-C-05 the card of a cell", () => {
 describe("CLN-C-07 a selection", () => {
   test("holds only cells with a receptor, and the readout names at most eight clones, the one with most selected cells first", async () => {
     const page = await open("a");
-    await choose(page, "Clone definition", "Nucleotide sequence");
+    await choose(page, "Clone call:", "Nucleotide sequence");
     await settled(page, 500);
     await page.getByRole("button", { name: "Box select" }).first().click();
     // the legend lies over the top of the canvas: the cells are zoomed out from under it first
