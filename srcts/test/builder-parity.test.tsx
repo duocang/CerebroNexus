@@ -8,7 +8,7 @@ import { parseState } from "@cnx/bridge";
 import type { Store } from "@cnx/store";
 import { startBuilder } from "../src/builder/start";
 import type { Started } from "../src/builder/start";
-import { FakeBuilderPort, issue, statePayload } from "./helpers/builder-port";
+import { FakeBuilderPort, issue, resultOf, statePayload } from "./helpers/builder-port";
 
 const flush = () => act(() => new Promise<void>((r) => setTimeout(r, 0)));
 const running: Started[] = [];
@@ -78,7 +78,7 @@ describe("the copy of the report", () => {
   const done = (port: FakeBuilderPort, reply?: unknown) => {
     const payload = statePayload({ output: { dir: "D:/out", name: "x" }, ...(reply === undefined ? {} : { reply }) });
     (payload.build as Record<string, unknown>).phase = "done";
-    (payload.build as Record<string, unknown>).result = { path: "D:/out/x", kind: "app", datasets: 2, url: null };
+    (payload.build as Record<string, unknown>).result = resultOf({ datasets: 2 });
     port.receive("bld_state", payload);
   };
 
