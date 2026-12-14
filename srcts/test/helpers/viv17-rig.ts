@@ -118,7 +118,7 @@ export async function rig(opts: RigOptions): Promise<Rig> {
   made.held = opts.hold === true;
   Object.defineProperty(ds, "tileStore", { value: made });
   ds.tileUrl = (section, image, q) => `http://tiles/${section}/${image}?l=${q.level}&x=${q.x}&y=${q.y}&c=${q.channels.join(",")}${q.z === undefined ? "" : `&z=${q.z}`}${q.t === undefined ? "" : `&t=${q.t}`}`;
-  const manifest = await ds.manifest();
+  const manifest = structuredClone(await ds.manifest());
   const sections = manifest.spatial?.sections;
   if (sections?.[1] === undefined) throw new Error("the sample has no second section");
   const second = sections[1];

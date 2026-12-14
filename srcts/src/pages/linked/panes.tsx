@@ -2,17 +2,50 @@
 // title with the cells it has, the Enlarge / Restore button, the bar of tools that comes up when the pointer is on the panel,
 // and the names of the axes of a clone panel.
 import type { VNode } from "preact";
-import { Icon, PaneBar } from "@cnx/ui";
+import { Icon, PaneBar, PaneHead } from "@cnx/ui";
 import type { PaneTool } from "@cnx/ui";
+import { useMemo } from "preact/hooks";
+import { levelMiddles } from "../spatial/hulls";
 import { dataToPanel } from "@cnx/state";
 import { INFO_TITLE, MoranBadge } from "../trekker/badges";
 import type { Arranged } from "./arrange";
 import { DISTINCT_RAMPS } from "./genepanels";
 import type { LinkedSession } from "./session";
-import { samePanel } from "./space";
+import { samePanel, panelKey } from "./space";
 import type { PanelRef } from "./space";
 
 /** The labels of the axes of a clone panel: the two titles, and where each band of the expansion layout lies on the panel now. */
+function GroupNames({ session, pref, width, height }: { session: LinkedSession; pref: PanelRef; width: number; height: number }): VNode | null {
+  const sp = session.spaceOf(pref);
+  const cam = session.cameraOf(pref);
+  const column = session.categoryColumn();
+  const group = column === null ? undefined : session.group(column);
+  const split = session.split.group.value;
+  const shown = session.drawn?.shown;
+  const centres = useMemo(() => {
+    if (!sp || !group || !shown || cam?.kind !== "2d") return [];
+    const { rows, xy, bounds } = sp.data;
+    const points = new Float32Array(rows.length * 2);
+    const codes = new Uint32Array(rows.length);
+    let n = 0;
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i]!;
+      if (!shown[row] || (pref.level !== undefined && split?.column.codes[row] !== pref.level)) continue;
+      const code = group.column.codes[row]!;
+      if (code >= group.levels.length) continue;
+      points[n * 2] = xy[i * 2]!;
+      points[n * 2 + 1] = xy[i * 2 + 1]!;
+      codes[n++] = code;
+    }
+    return levelMiddles(points.subarray(0, n * 2), codes, group.levels.length, bounds);
+  }, [sp, group, shown, split, pref.level, cam?.kind]);
+  if (!sp || !group || cam?.kind !== "2d") return null;
+  return <>{centres.map((m) => {
+    const [x, y] = dataToPanel(cam, sp.data.bounds, { width, height }, sp.yDown, m.x, m.y);
+    return <span key={m.level} class="cnx-group-label" style={{ left: x, top: y }}>{group.levels[m.level]}</span>;
+  })}</>;
+}
+
 function CloneAxes({ session, pref, width, height }: { session: LinkedSession; pref: PanelRef; width: number; height: number }): VNode | null {
   const sp = session.spaceOf(pref);
   const cam = session.cameraOf(pref);
@@ -54,7 +87,7 @@ function Tools({ session, pref }: { session: LinkedSession; pref: PanelRef }): V
 }
 
 /** The heads and the tools of the panels that are in view. */
-export function Panes({ session, layout, refs }: { session: LinkedSession; layout: Arranged; refs: readonly PanelRef[] }): VNode {
+export function Panes({ session, layout, refs, onPng }: { onPng?: (ref: PanelRef) => void; session: LinkedSession; layout: Arranged; refs: readonly PanelRef[] }): VNode {
   const enlarged = session.enlarged.value;
   const colours = session.genePanels;
   return (
@@ -67,11 +100,14 @@ export function Panes({ session, layout, refs }: { session: LinkedSession; layou
         const ramp = pref.gene !== undefined && colours.scale.value === "distinct" ? DISTINCT_RAMPS[Math.max(0, colours.genes.value.indexOf(pref.gene)) % DISTINCT_RAMPS.length] : undefined;
         const { x, y, width, height } = b.rect;
         return (
-          <div key={`${pref.kind}:${pref.id}:${pref.gene ?? ""}`} class="cnx-lk-pane" data-thumb={b.thumb ? "true" : "false"} style={{ left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` }}>
+          <div key={panelKey(pref)} class="cnx-lk-pane" data-hot={session.hotPanel.value === panelKey(pref)} data-thumb={b.thumb ? "true" : "false"} style={{ left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` }}>
             <div class="cnx-lk-pane-head">
-              <span class="cnx-lk-pane-title">{session.titleOf(pref)}</span>
-              {sp !== undefined && <span class="cnx-lk-pane-count"> · {sp.data.n.toLocaleString("en-US")} cells</span>}
-              {ramp !== undefined && <span class="cnx-lk-pane-scale" style={{ background: `linear-gradient(to right, ${ramp.join(", ")})` }} aria-hidden="true" />}
+              <PaneHead class="cnx-lk-pane-title" title={session.titleOf(pref)}
+                {...(sp && pref.level === undefined ? { count: sp.data.n } : {})}
+                {...(ramp ? { ramp } : {})}
+                badge={b.thumb ? null : ({ projection: "Projection", section: "Spatial", clonal: "Clonal", trekker: "Trekker", network: "Network", trajectory: "Trajectory" })[pref.kind]}
+              />
+              {!b.thumb && onPng && <button type="button" class="cnx-lk-save" title="Save this panel as a PNG file" onClick={() => onPng(pref)}>PNG</button>}
               {!b.thumb && pref.kind === "trekker" && (
                 <button
                   type="button"
@@ -94,6 +130,7 @@ export function Panes({ session, layout, refs }: { session: LinkedSession; layou
               )}
             </div>
             {!b.thumb && pref.kind === "trekker" && session.trekker.moran.value !== null && <MoranBadge moran={session.trekker.moran.value} where="Trekker" left={8} top={height - 8} />}
+            {!b.thumb && session.labels.value && <GroupNames session={session} pref={pref} width={width} height={height} />}
             {!b.thumb && <Tools session={session} pref={pref} />}
             {!b.thumb && <CloneAxes session={session} pref={pref} width={width} height={height} />}
           </div>

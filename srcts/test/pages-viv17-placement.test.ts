@@ -99,7 +99,7 @@ describe("a picture with a shear", () => {
     if (k === undefined) throw new Error("no cell lies well inside the picture");
     const cell: [number, number] = [probe.xy[k * 2] as number, probe.xy[k * 2 + 1] as number];
     const inv = invert(SHEAR as RefAffine);
-    const mark: [number, number] = [Math.round(inv[0] * cell[0] + inv[2] * cell[1] + inv[4]), Math.round(inv[1] * cell[0] + inv[3] * cell[1] + inv[5])];
+    const mark: [number, number] = [inv[0] * cell[0] + inv[2] * cell[1] + inv[4], inv[1] * cell[0] + inv[3] * cell[1] + inv[5]];
     const sample: SampleAt = (lv, x, y) => {
       const f = lv === 0 ? 1 : 2;
       return Math.abs(x * f + (f - 1) / 2 - mark[0]) <= 12 && Math.abs(y * f + (f - 1) / 2 - mark[1]) <= 12 ? 1000 : 0;
@@ -118,7 +118,7 @@ describe("a picture with a shear", () => {
     expect(pixelOf(px, width, Math.floor(cx), Math.floor(cy))).toEqual([255, 255, 255, 255]);
     // the marker is where the matrix says, and a place 60 CSS pixels away from it, still on the picture, is dark
     const [mx, my] = [SHEAR[0] * mark[0] + SHEAR[2] * mark[1] + SHEAR[4], SHEAR[1] * mark[0] + SHEAR[3] * mark[1] + SHEAR[5]];
-    expect(Math.hypot(mx - cell[0], my - cell[1])).toBeLessThan(0.03);
+    expect(Math.hypot(mx - cell[0], my - cell[1])).toBeLessThan(1e-10);
     const away = pixelOf(px, width, Math.floor(cx) - 60 < 0 ? Math.floor(cx) + 60 : Math.floor(cx) - 60, Math.floor(cy));
     expect(away[0]).not.toBe(255);
   });
@@ -147,8 +147,10 @@ describe("a picture with a shear", () => {
     expect(A[0] * A[2] + A[1] * A[3]).toBeCloseTo(0, 12);
     expect(Math.hypot(A[0], A[1])).toBeCloseTo(1.2, 12);
     expect(Math.hypot(A[2], A[3])).toBeCloseTo(0.8, 12);
-    // the picture's own shear survives: where its first row of pixels ends is still carried by `b` of the matrix
-    expect(Math.sign(L[1] * L[2])).toBe(Math.sign(0)); // placeholder replaced below
+    // Undo the user's rotation and scale: both off-diagonal entries must survive.
+    const theta = 25 * Math.PI / 180;
+    expect((-Math.sin(theta) * L[0] + Math.cos(theta) * L[1]) / 0.8).toBeCloseTo(b, 12);
+    expect((Math.cos(theta) * L[2] + Math.sin(theta) * L[3]) / 1.2).toBeCloseTo(c, 12);
     // the marker moved with the picture: it is white where the aligned matrix puts it
     const px = reference(p, tilesOf(sample, pic));
     const width = Math.round(p.spec.rect.width);
@@ -320,12 +322,12 @@ describe("a picture nobody has aligned", () => {
 describe("the choice, once for each picture", () => {
   const pic = picture("u");
   /** A picture 1024 x 512 with a bright block in its top left, in the tiles the coarsest level (512 x 256, two tiles) holds. */
-  const tileOf = (_k: TileKey): DecodedTile => ({ width: 256, height: 256, samples: 1, data: Uint16Array.from({ length: 256 * 256 }, (_, i) => (i % 256 < 100 && Math.floor(i / 256) < 100 ? 1000 : 0)) });
+  const tileOf = (k: TileKey): DecodedTile => ({ width: 256, height: 256, samples: 1, data: Uint16Array.from({ length: 256 * 256 }, (_, i) => (k.x === 0 && i % 256 < 100 && Math.floor(i / 256) < 100 ? 1000 : 0)) });
   const layerOf = (): TileLayer => ({ id: "x", matrix: [1, 0, 0, 1, 0, 0], opacity: 1, width: W, height: H, dtype: "u16", rgb: false, levels: [{ width: W, height: H, tileW: 256, tileH: 256 }, { width: 512, height: 256, tileW: 256, tileH: 256 }], channels: [{ index: 0, visible: true, color: "#fff", min: 0, max: 1000, colormap: null, side: "both" }], plane: { z: 0, t: 0 } });
   /** Cells that lie under the bottom of the picture: it is upside down. */
   const cells = (): number[] => {
     const out: number[] = [];
-    for (let k = 0; k < 400; k++) out.push(((k * 37) % 101) * 3.7, 512 - ((k * 53) % 103) * 3.7);
+    for (let k = 0; k < 400; k++) out.push(((k * 37) % 101) * 1.9, 511 - ((k * 53) % 103) * 1.9);
     return out;
   };
   function make(over: Partial<OrientCandidate> = {}, touched = false) {

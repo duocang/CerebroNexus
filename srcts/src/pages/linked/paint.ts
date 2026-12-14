@@ -79,8 +79,10 @@ export function derive(me: LinkedSession): void {
   const shown = s.appearance.pct === 100 ? mask : computeMask(n, activeHidden(me, s), s.filters, s.appearance, columns, me.rank);
   const present = new Uint8Array(n);
   const words = s.selection === null ? null : s.selection.words;
-  const seen = me.inView();
+  const seen = [...new Set(me.inView())];
+  me.split.apply(me, present, mask, shown, words);
   for (const sp of seen) {
+    if (me.split.group.value) continue;
     for (let i = 0; i < sp.data.n; i++) present[sp.data.rows[i] as number] = 1;
     me.renderer.setFlags(sp.key, gatherFlags(mask, words, sp.data.rows, FLAG_HIDDEN, FLAG_SELECTED));
     me.renderer.setOrder(sp.key, me.genePanels.on.value ? null : me.genes.order(sp.data));
@@ -89,7 +91,7 @@ export function derive(me: LinkedSession): void {
   for (let i = 0; i < n; i++) inView[i] = shown[i] === 1 && present[i] === 1 ? 1 : 0;
   me.drawn = { mask, shown, inView };
   me.shown.value = countShown(inView);
-  if (me.picker !== null) {
+  if (me.picker !== null && !me.split.group.value) {
     for (const sp of seen) {
       const skip = new Uint8Array(sp.data.n);
       for (let i = 0; i < sp.data.n; i++) skip[i] = shown[sp.data.rows[i] as number] === 1 ? 0 : 1;
@@ -242,11 +244,12 @@ export function draw(me: LinkedSession): void {
     const size = me.base.pointSize * s.appearance.pointSize * (b.thumb ? 0.5 : 1);
     const scale = cam.kind === "2d" ? fitScale(sp.data.bounds, rect) * cam.zoom : 1;
     const spec: PanelSpec = {
-      space: sp.key,
+      space: me.split.key(sp, ref),
+      border: me.border.value,
       rect,
       camera: cam,
       coloring: coloringOf(me, sp, s, ref.gene),
-      size: sp.identity ? Math.max(1, size) : Math.max(MIN_POINT, sp.data.pointSize * scale * s.appearance.pointSize),
+      size: me.autoSize.value ? (sp.identity ? Math.max(1, me.base.pointSize) : Math.max(MIN_POINT, sp.data.pointSize * scale)) : sp.identity ? Math.max(1, size) : Math.max(MIN_POINT, sp.data.pointSize * scale * s.appearance.pointSize),
       opacity: s.appearance.opacity,
       share: s.appearance.pct / 100,
       dimUnselected: s.selection !== null,

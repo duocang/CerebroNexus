@@ -14,6 +14,7 @@ import type { Store } from "@cnx/store";
 import { selectedRows } from "@cnx/state";
 import { arrange, GAP, STRIP } from "../src/pages/linked/arrange";
 import { clipLabel, rangeOfRecord, rangeOfSorted } from "../src/pages/linked/range";
+import { exportLegend } from "../src/pages/linked/png";
 import { LinkedSession } from "../src/pages/linked/session";
 import { parseView, viewText } from "../src/pages/linked/view";
 import type { ViewFacts } from "../src/pages/linked/view";
@@ -174,6 +175,21 @@ const settle = () => new Promise((r) => setTimeout(r, 200));
 const requests = (): number => [...server.hits.values()].reduce((a, b) => a + b, 0);
 
 describe("the session of the Linked views page", () => {
+  it("counts only the sample of a cropped projection in its PNG legend", async () => {
+    const { session } = await opened();
+    await vi.waitFor(() => {
+      expect(session.report().panels().map((p) => p.state)).toEqual(["ready", "ready"]);
+    }, { timeout: 5000 });
+    session.setShowAll(true);
+    await session.split.choose(session, "sample");
+    const refs = session.shownPanels();
+    expect(refs).toHaveLength(6);
+    const total = (index?: number) => exportLegend(session, index === undefined ? undefined : refs[index])?.items.reduce((sum, item) => sum + item.count, 0);
+    expect(total(0)).toBe(100);
+    expect(total(2)).toBe(100);
+    expect(total()).toBe(300);
+  });
+
   it("opens on the author's projection and the first section, side by side, coloured alike", async () => {
     const { session } = await opened();
     // The session opens before the two independent panel loads have settled.

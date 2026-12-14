@@ -95,7 +95,7 @@ function probePanels(me: LinkedSession): ProbePanel[] {
     if (sp !== undefined && shown !== null) {
       for (let i = 0; i < sp.data.n; i++) {
         const r = sp.data.rows[i] as number;
-        if (shown[r] === 1) {
+        if (shown[r] === 1 && (ref.level === undefined || me.split.group.value?.column.codes[r] === ref.level)) {
           nVisible++;
           if (words !== null && (((words[r >>> 5] as number) >>> (r & 31)) & 1) === 1) nSelected++;
         }

@@ -636,3 +636,24 @@ describe("CT-13 a data set switch resets the page", () => {
     await page.close();
   });
 });
+
+test("LV-09: the toolbar switches the section image without changing a projection", async () => {
+  const page = await open();
+  const pick = page.getByRole("combobox", { name: "Background image", exact: true });
+  await pick.click();
+  await page.getByRole("option", { name: "None", exact: true }).click();
+  await settled(page, 400);
+  const hidden = await state(page);
+  assert.equal(hidden.panels.find(p => p.space === "section:000").image, undefined);
+  await pick.click();
+  await page.getByRole("option", { name: "mask", exact: true }).click();
+  await settled(page, 600);
+  const shown = await state(page);
+  assert.equal(shown.panels.find(p => p.space === "section:000").image.id, "001");
+  assert.deepEqual(shown.panels[0].camera, hidden.panels[0].camera);
+  await openSettings(page);
+  await page.getByLabel("Lock aspect ratio").check();
+  await page.screenshot({path: path.join(SHOTS, "linked-alignment.png")});
+  clean(page);
+  await page.close();
+});
