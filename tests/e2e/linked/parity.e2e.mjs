@@ -110,6 +110,65 @@ describe("LNK-C-01 the clone and Trekker panels", () => {
   });
 });
 
+describe("Linked views split and selection plot", () => {
+  test("sample and gene panels share the twelve-panel limit", async () => {
+    const page = await open();
+    await showAll(page);
+    await choose(page, "Split by", "sample");
+    await settled(page);
+    const panels = (await state(page)).panels;
+    assert.equal(panels.length, 6);
+    assert.equal(panels[0].nVisible, reference(app.a).columns.sample.counts[0]);
+    await page.locator(".cnx-settings-button").click();
+    for (const setting of ["Group labels", "Draw border around cells", "Keep plots square"]) {
+      await page.locator(`.cnx-drawer .cnx-switch[data-switch='${setting}'] input`).check();
+    }
+    await shot(page, "appearance");
+    await page.keyboard.press("Escape");
+    await page.locator(".cnx-lk-pane .cnx-group-label").first().waitFor();
+    await shot(page, "sample");
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByTitle("Save this panel as a PNG file").first().click()]);
+    assert.match(download.suggestedFilename(), /^linked-panel-.*[.]png$/);
+    await download.saveAs(path.join(SHOTS, "panel.png"));
+    await choose(page, "Colour by", "Separate panels");
+    for (const gene of ["G001", "G002", "G003"]) {
+      await page.locator("#cnx-linked-genes").fill(gene);
+      await page.locator("#cnx-linked-genes").press("Enter");
+      await settled(page);
+    }
+    assert.equal((await state(page)).panels.length, 12);
+    await page.getByText(/Showing the first 12/).first().waitFor();
+    await shot(page, "split-genes");
+    clean(page);
+    await page.close();
+  });
+  test("a split selection and the variable plot use cells of that sample", async () => {
+    const page = await open();
+    await choose(page, "Split by", "sample");
+    await settled(page);
+    const b = await canvasBox(page);
+    let s = await state(page);
+    const r = s.controls.rects[0];
+    await page.locator(".cnx-panebar [aria-label='Box select']").first().click();
+    await page.mouse.move(b.x + r.x + r.width * 0.1, b.y + r.y + r.height * 0.1);
+    await page.mouse.down();
+    await page.mouse.move(b.x + r.x + r.width * 0.9, b.y + r.y + r.height * 0.9, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForFunction(() => window.__cnxProbe.selection().n > 0);
+    await settled(page, 500);
+    s = await state(page);
+    const codes = reference(app.a).columns.sample.codes;
+    assert.ok(s.selection.rows.every((row) => codes[row] === 0));
+    const plot = page.locator(".cnx-seltable-plot");
+    await plot.scrollIntoViewIfNeeded();
+    await choose(page, "Variable to compare", "nUMI");
+    await plot.locator(".cnx-loading").waitFor({ state: "hidden" });
+    await shot(page, "selection-plot");
+    clean(page);
+    await page.close();
+  });
+});
+
 describe("LNK-C-09 a panel for each gene", () => {
   test("genes x spaces panels, twelve at most with a notice, and the colours shared or distinct", async () => {
     const page = await open();

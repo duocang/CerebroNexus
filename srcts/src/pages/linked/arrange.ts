@@ -35,6 +35,7 @@ export interface Arranged {
 
 export interface ArrangeSpec {
   count: number;
+  square?: boolean;
   columns: number | "auto";
   /** The place of the enlarged panel in the list, or `null` for the overview. */
   enlarged: number | null;
@@ -65,7 +66,7 @@ export function arrange(spec: ArrangeSpec): Arranged {
     return { boxes, columns: 1, contentHeight: size.height, stripWidth: k * (STRIP + GAP) - GAP };
   }
   const top = spec.scrollTop ?? 0;
-  const fill = count <= FILL_UP_TO;
+  const fill = !spec.square && count <= FILL_UP_TO;
   const l = layoutPanels(
     { mode: count === 1 ? "single" : "grid", count, columns: spec.columns, aspect: 1, fit: fill ? "container" : "aspect", minWidth: MIN_PANEL_WIDTH },
     size,

@@ -12,6 +12,7 @@ import type { SpaceRef } from "@cnx/state";
 import { Drawer, Legend, readTokens, THEME_EVENT } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { CellCardView } from "../projection/cardview";
+import { SelectedCellsPlot } from "../projection/selectedplotview";
 import { TableView } from "../projection/tableview";
 import "./linked.css";
 import { LinkedControls, LinkedGenes } from "./controls";
@@ -27,6 +28,7 @@ import { LinkedSettings } from "./settings";
 import { LinkedSession } from "./session";
 import { PicturePanels } from "../spatial/tilepanel";
 import type { PictureHost } from "../spatial/tilepanel";
+import type { PanelRef } from "./space";
 import { panelKey } from "./space";
 import { openLink } from "./link";
 import { viewText } from "./view";
@@ -186,6 +188,8 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
     if (session === null) return;
     const [cx, cy] = at(e);
     if (d === null) {
+      const panel = session.panelAt(cx, cy);
+      session.hotPanel.value = panel ? panelKey(panel.ref) : null;
       void session.hoverAt(cx, cy);
       return;
     }
@@ -258,6 +262,19 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
 
   const layout = session?.arranged();
   const refs = session?.shownPanels() ?? [];
+  async function savePng(panel?: PanelRef) {
+    const el = canvas.current;
+    if (!session || !el) return;
+    try {
+      const saved = await downloadPng(el, flush.current, window.devicePixelRatio || 1, () => session.tiles.forExport(), panel ? "linked-panel" : "linked-views", session, panel);
+      session.viewNote.value = { kind: "info", text: `Saved ${saved.file}.` };
+    } catch (error) {
+      session.viewNote.value = { kind: "error", text: String(error) };
+    } finally {
+      session.tiles.afterExport();
+      session.push();
+    }
+  }
   const host = useMemo<PictureHost | null>(
     () =>
       session === null
@@ -292,17 +309,7 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
               session={session}
               shell={shell}
               gate={gate}
-              onPng={async () => {
-                const el = canvas.current;
-                if (el === null) return;
-                // the overviews are left off the canvas while the picture is taken, and come back with the next draw
-                try {
-                  session.viewNote.value = { kind: "info", text: `Saved ${(await downloadPng(el, flush.current, window.devicePixelRatio || 1, () => session.tiles.forExport())).file}.` };
-                } finally {
-                  session.tiles.afterExport();
-                  session.push();
-                }
-              }}
+              onPng={() => savePng()}
             />
           ) : null
         }
@@ -334,7 +341,7 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
         </div>
       )}
       {session !== null && colorBy?.kind === "meta" && session.legend.value.length > 0 && (
-        <Legend title={colorBy.column} items={session.legend.value} onToggle={(i) => session.toggleLevel(i)} onIsolate={(i) => session.isolateLevel(i)} />
+        <Legend groups={session.split.group.value?.name === colorBy.column ? undefined : session.split.legend()} title={colorBy.column} items={session.legend.value} onToggle={(i) => session.toggleLevel(i)} onIsolate={(i) => session.isolateLevel(i)} />
       )}
       {session !== null && session.hasTrekker && session.trekker.evidence.value && session.trekker.hasEvidence() && session.state.value.panels.some((p) => p.space.kind === "trekker") && (
         <p class="cnx-note cnx-evidence-key" data-note="evidence">
@@ -344,12 +351,12 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
       )}
       {session !== null && <LinkedColourBar session={session} />}
       <div class="cnx-canvas-frame" ref={frame}>
-        <canvas ref={canvas} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => session?.leave()} />
+        <canvas ref={canvas} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => { if (session) { session.hotPanel.value = null; session.leave(); } }} />
         <svg class="cnx-overlay" aria-hidden="true">
           {lasso !== null && <polygon points={lasso} />}
           {rubber !== null && <rect x={rubber.x} y={rubber.y} width={rubber.w} height={rubber.h} />}
         </svg>
-        {session !== null && layout !== undefined && <Panes session={session} layout={layout} refs={refs} />}
+        {session !== null && layout !== undefined && <Panes onPng={savePng} session={session} layout={layout} refs={refs} />}
         {host !== null && <PicturePanels host={host} />}
         {session !== null && selection !== null && session.composition.value.length > 0 && (
           <div class="cnx-composition" aria-label="Selection composition" style={session.enlarged.value === null ? undefined : { bottom: `${STRIP + GAP + 2 * GAP}px` }}>
@@ -380,6 +387,10 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
       {session !== null && <Readout session={session} />}
       {session !== null && session.hasTrekker && <Insights session={session.insights} />}
       {session !== null && <TableView session={session} bridge={bridge} />}
+      {session !== null && <SelectedCellsPlot session={{
+        manifest: session.manifest, reader: session.reader, effective: session.effective, shown: session.shown,
+        drawn: () => session.drawn?.inView ?? null, colorColumn: () => colorBy?.kind === "meta" ? colorBy.column : null,
+      }} />}
     </section>
   );
 }

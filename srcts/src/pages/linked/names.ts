@@ -13,7 +13,8 @@ export function nameOf(me: LinkedSession, ref: SpaceRef): string {
 
 /** What a panel is titled: the gene first, when each gene has a panel. */
 export function titleOf(me: LinkedSession, ref: PanelRef): string {
-  return ref.gene === undefined ? nameOf(me, ref) : `${ref.gene} · ${nameOf(me, ref)}`;
+  const level = ref.level === undefined ? undefined : me.split.group.value?.levels[ref.level];
+  return [level, ref.gene, nameOf(me, ref)].filter(Boolean).join(" · ");
 }
 
 /** What a browser without graphics hardware is told: only some of the panels are drawn, and "Show all" draws the rest. */

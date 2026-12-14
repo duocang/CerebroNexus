@@ -16,7 +16,7 @@ import { layoutClones } from "./clone";
 import type { CloneAxes, CloneLayout, CloneLayoutResult } from "./clone";
 
 /** What a panel is: a space, and for the panels of a gene panel colouring, the gene it shows (LNK-012). */
-export type PanelRef = SpaceRef & { gene?: string };
+export type PanelRef = SpaceRef & { gene?: string; level?: number };
 
 const SHORT: Record<string, string> = { projection: "proj", section: "sec", clonal: "clone", trekker: "trk" };
 const short = (ref: SpaceRef): string => SHORT[ref.kind] ?? ref.kind;
@@ -27,12 +27,12 @@ export function spaceKey(fingerprint: string, ref: SpaceRef): string {
 }
 
 /** The id of a panel on the renderer. */
-export const panelKey = (ref: PanelRef): string => `lk:${short(ref)}:${ref.id}${ref.gene === undefined ? "" : `:g:${ref.gene}`}`;
+export const panelKey = (ref: PanelRef): string => `lk:${short(ref)}:${ref.id}${ref.level === undefined ? "" : `:level:${ref.level}`}${ref.gene === undefined ? "" : `:g:${ref.gene}`}`;
 
 export const sameSpace = (a: SpaceRef, b: SpaceRef): boolean => a.kind === b.kind && a.id === b.id;
 
 /** The same space and, for a gene panel, the same gene. */
-export const samePanel = (a: PanelRef, b: PanelRef): boolean => sameSpace(a, b) && a.gene === b.gene;
+export const samePanel = (a: PanelRef, b: PanelRef): boolean => sameSpace(a, b) && a.gene === b.gene && a.level === b.level;
 
 /** The space of a panel, without the gene. */
 export const spaceOfPanel = (ref: PanelRef): SpaceRef => ({ kind: ref.kind, id: ref.id }) as SpaceRef;
