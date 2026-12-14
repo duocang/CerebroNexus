@@ -400,6 +400,9 @@ cnx_w_add_section <- function(st) {
         molecules = molecule_entry,
         presets = presets
       )
+      if (st$fragment) {
+        entry$source_y_axis <- y_axis
+      }
       sp <- st$parts$spatial %||% list(sections = list())
       sp$sections[[length(sp$sections) + 1L]] <- entry
       st$parts$spatial <- sp
