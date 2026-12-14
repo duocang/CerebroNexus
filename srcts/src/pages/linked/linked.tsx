@@ -82,6 +82,8 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
     void dataset.manifest().then(async (m) => {
       if (!live) return;
       made = new LinkedSession(dataset, m, renderer, picker, readTokens(), bridge);
+      // A saved layout, when present, restores its own value after open.
+      made.showAll.value = shell.prefs.showAllPanels.value;
       made.usePalette(shell.palette.value);
       fit();
       setSession(made);

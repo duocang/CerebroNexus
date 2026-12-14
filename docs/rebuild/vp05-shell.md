@@ -47,7 +47,7 @@
 
 ## 需要别的子任务接的
 
-- **Show all panels 的同一个状态（F-12）**：外壳里有 `shell.prefs.showAllPanels`，但四处页内状态还是各自的信号：`projection/split.ts` 的 `everyPanel`、`linked/session.ts` 与 `spatial/session.ts` 的 `showAll`、`clonal/session.ts` 的 `everyPanel`，以及各自设置里的开关。这些文件分属 VP-05e、i、j、l，本任务不动。要接的做法：页内把本地信号换成 `shell.prefs.showAllPanels`（页面拿得到 `shell`），页内的开关（Split by 行里的）绑同一个信号，并且只在 `!gpuAvailable() || !shell.prefs.gpu.value` 时显示。Linked 的保存视图里 `showAll` 字段要决定是否保留。
+- **Show all panels 的同一个状态（F-12）**：外壳里有 `shell.prefs.showAllPanels`，但四处页内状态还是各自的信号：`projection/split.ts` 的 `everyPanel`、`linked/session.ts` 与 `spatial/session.ts` 的 `showAll`、`clonal/session.ts` 的 `everyPanel`，以及各自设置里的开关。这些文件分属 VP-05e、i、j、l，本任务不动。要接的做法：页内把本地信号换成 `shell.prefs.showAllPanels`（页面拿得到 `shell`），页内的开关（Split by 行里的）绑同一个信号，并且只在 `!gpuAvailable() || !shell.prefs.gpu.value` 时显示。2026-12-14 已决定保留 Linked 的 `showAll`。新建布局读取外壳偏好，已保存的布局按保存值恢复；后续同步开关时不得用外壳默认值覆盖恢复值。
 - GPU acceleration 关掉时，页面会重建（外壳给页面组件换了 `key`）：页内未保存的状态（选区、相机）丢失；Linked 的 `keepView` 不受影响，别的页没有。这是 Canvas 2D 与 WebGL 不能共用同一个 canvas 元素的结果。
 - GPU 开关不保存，刷新页面后恢复为开（旧版也是 Shiny 输入，刷新后恢复）。
 
