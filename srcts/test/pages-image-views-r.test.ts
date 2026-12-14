@@ -32,7 +32,8 @@ interface Sample {
   tile_h: number;
   values: (number[] | null)[];
 }
-const samples = (JSON.parse(readFileSync(path.join(DIR, "samples.json"), "utf8")) as { cases: Sample[] }).cases.filter((s) => s.image === "stack");
+const LIST = path.join(DIR, "samples.json");
+const samples = (JSON.parse(readFileSync(LIST, "utf8")) as { cases: Sample[] }).cases.filter((s) => s.image === "stack");
 
 const FP = `cnx1-${"a".repeat(32)}`;
 const KEY = imageViewKey("s001", "i001");
