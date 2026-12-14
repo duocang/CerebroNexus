@@ -73,6 +73,11 @@ test_that("without a folder the build asks for one, once, and a second build doe
   expect_equal(result$datasets, 1L)
   expect_true(file.exists(file.path(result$path, "app.R")))
   expect_true(file.exists(file.path(result$path, "config.json")))
+  # the details of the build are the report's: the files of the app that are
+  # not inside a data set, and the warnings of the recipe
+  expect_true(all(c("app.R", "config.json") %in% unlist(result$files)))
+  expect_true(is.list(result$notes))
+  expect_null(result$app_error)
   expect_false(state$build$running)
   expect_true(state$build$enabled)
   # the app comes up and the page is given its address

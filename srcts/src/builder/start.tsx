@@ -49,13 +49,19 @@ export function startBuilder({ doc, boot, port, probeTarget, store, log: request
   // a source file may have been rewritten while the user was elsewhere: R looks again when the page is back, and says nothing when nothing changed
   const view = doc.defaultView;
   const lookAgain = (): void => {
-    if (model.state.value !== null && model.connected.value) model.action("recheck_sources");
+    // a demonstration reads no source file of the visitor's
+    if (model.state.value !== null && model.state.value.demo === null && model.connected.value) model.action("recheck_sources");
   };
   view?.addEventListener("focus", lookAgain);
+  // a demonstration closes a session that nobody uses: say that someone does
+  const active = (): void => model.noteActivity();
+  const used = ["click", "keydown", "scroll"] as const;
+  for (const name of used) doc.addEventListener(name, active, { capture: true, passive: true });
   return {
     model,
     stop() {
       view?.removeEventListener("focus", lookAgain);
+      for (const name of used) doc.removeEventListener(name, active, { capture: true });
       stopLog();
       stopReady();
       render(null, root);
