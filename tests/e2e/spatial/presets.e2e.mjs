@@ -44,7 +44,7 @@ async function showAll(page) {
 const controls = (page) => page.evaluate(() => window.__cnxProbe.controls());
 const sliderValue = async (page, label) => {
   await openSettings(page);
-  const v = await page.locator(".cnx-slider", { has: page.locator("label", { hasText: label }) }).locator("input").inputValue();
+  const v = await page.locator(".cnx-slider", { has: page.locator("label", { hasText: label }) }).locator("input[type=range]").inputValue();
   await closeSettings(page);
   return Number(v);
 };
@@ -80,6 +80,21 @@ describe("SPT-019 the presets of a section", () => {
     assert.deepEqual(Object.values(c.looks).map((l) => l.opacity), [0.4, 0.8, 0.8]);
     // the size control is a factor of each panel's own size
     await setSlider(page, "Point size", 2);
+    await openSettings(page);
+    const field = page.locator(".cnx-slider", { hasText: "Point size" });
+    const auto = field.getByRole("switch", { name: "Auto", exact: true });
+    const slider = field.getByRole("slider");
+    await auto.check();
+    await page.waitForFunction(() => document.querySelector(".cnx-slider input[type=range]:disabled"));
+    assert.equal(await slider.isDisabled(), true);
+    if (process.env.CNX_E2E_SHOTS) {
+      await field.screenshot({ path: path.join(process.env.CNX_E2E_SHOTS, "point-auto.png") });
+    }
+    await auto.uncheck();
+    await slider.waitFor();
+    assert.equal(await slider.isEnabled(), true);
+    assert.equal(await slider.inputValue(), "2");
+    await closeSettings(page);
     c = await controls(page);
     assert.deepEqual(Object.values(c.looks).map((l) => l.pixels), [16, 8, 5]);
     assert.deepEqual(page.problems, []);

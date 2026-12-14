@@ -786,7 +786,7 @@
   - 完成备注（分支 `rebuild/vp-05b-shell`，2026-12-14）：各行结果与截图见 `docs/rebuild/vp05-shell.md`；Show all panels 的"同一个状态"只做了外壳一半（`shell.prefs.showAllPanels`），页内四处信号要由 VP-05e、i、j、l 换成它，说明写在该文件"需要别的子任务接的"
   - 涉及文件：`srcts/src/pages/shell/*`、`srcts/src/pages/style.css`（"外壳与展示部件"分节）、`srcts/src/ui/{legend,drawer,section,card,pageheader,icon,icons,share,panebar}`、新增 `ui/colourbar.tsx`、`ui/panehead.tsx`、`srcts/src/charts/chartview.tsx`、`srcts/src/render/` 的 `createRenderer` 入口一处；`srcts/test/{shell-frame,shell,ui,charts,idle,select-groups}*`；`tests/e2e/canvas2d/`、`tests/e2e/projection/idle.e2e.mjs`
 
-- [ ] **VP-05c 表单控件补齐**（L）
+- [x] **VP-05c 表单控件补齐**（L） `feab21493`，四套 e2e 121/121，截图、旧基线缺项与复测见 vp05-forms.md。
   - 依据：A 节 C-20、C-24、C-25、C-26（C-27 的 `Switch` 已做）；SP-03、SP-08、SP-09；LV-03、LV-04、LV-07；GE-03、GE-06、GE-09、GE-16；TJ-02；TK-05；FP-05 第 9 项；`style-map.md` §7 A.2
   - 依赖：VP-05a；与 VP-05b 并行（不同文件）
   - 已合入：`Select`（单选）、`MultiSelect`（常开复选列表）、`GeneSelector`（在 `expression/geneselector.tsx`，Expression 页改成工具栏字段加弹出层，其他四页仍是常驻大块）、Expression 页内的 RGB 组合字段（无下拉检索）
@@ -798,7 +798,7 @@
     5. 点大小控件（C-20）：滑块加右上 "Auto" 小开关（title 原文），"Opacity" 改回 "Point opacity"；量程（新版 0.25–4、1 = 数据集建议值，旧版 Linked 1–20）由截图和观感定，写进 `vp05-forms.md`，不是简单改回
   - 产物：以上；`vp05-forms.md`
   - 验收：并排截图：工具栏里的 chips 多选（空、两项、很多项）、基因字段（空、有 chips、弹出列表、悬停预览卡）、RGB 字段、带分组的下拉、点大小含 Auto；vitest（chips 选择与移除、分组选项、基因检索在上万基因下只渲染可见项、RGB 字段）；五个调用页的现有 e2e 不退化（`e2e:expression`、`e2e:spatial`、`e2e:linked`、`e2e:specialist`）；规则检查
-  - 涉及文件：`srcts/src/ui/{select,multiselect,slider}.tsx`、新增 `ui/geneselector.tsx`、`ui/rgbfields.tsx`、`ui/pointsize.tsx`、`srcts/src/pages/expression/geneselector.tsx`（只剩 re-export）、`srcts/src/pages/style.css`（"表单控件"分节）、`srcts/test/{ui,select-groups,expression}*`
+  - 涉及文件：`srcts/src/ui/{select,multiselect,slider}.tsx`、Spatial 的点大小接线（spatial.tsx、spatialcontrols.tsx）、Trekker 的选项分组（colouring.ts）、相应测试，新增 `ui/geneselector.tsx`、`ui/rgbfields.tsx`、`ui/pointsize.tsx`、`srcts/src/pages/expression/geneselector.tsx`（只剩 re-export）、`srcts/src/pages/style.css`（"表单控件"分节）、`srcts/test/{ui,select-groups,expression}*`
 
 - [ ] **VP-05d 散点页公共框架**（M）
   - 依据：A 节 C-04、C-05、C-09 至 C-11、C-15 至 C-18、C-20 至 C-22；TJ-03；IR-08、IR-11；HL-05、HL-06、HL-16；TK-07、TK-08、TK-16

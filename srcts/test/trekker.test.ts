@@ -356,6 +356,10 @@ describe("the transition moves the nuclei by one number (TRK-004, TRK-C-03)", ()
 describe("the colourings (TRK-005, TRK-007 to TRK-009, TRK-C-04)", () => {
   it("offers the three fixed choices, the metadata when there is a numeric column, and each field by its label", async () => {
     const { session: s } = await opened();
+    expect(s.colourOptions().map((c) => ("group" in c ? c.group : undefined))).toEqual([
+      "Grouping variables", "Grouping variables", "Expression and analysis", "Expression and analysis",
+      "Positioning metrics", "Positioning metrics", "Positioning metrics",
+    ]);
     const labels = s.colourOptions().map((c) => c.label);
     expect(labels).toEqual(["Cell type", "Cluster", "Gene expression", "Meta / analysis field", "Spatial purity", "Cross-space concordance", "Position confidence"]);
     expect(s.metas.names.slice().sort()).toEqual([...ref.meta_numeric].sort());

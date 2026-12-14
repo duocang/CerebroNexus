@@ -602,6 +602,11 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--cnx-color-acce
 .cnx-expression .cnx-canvas-frame { min-height: var(--cnx-canvas-tall); }
 .cnx-gene-box { position: relative; max-width: var(--cnx-dialog-width); }
 .cnx-gene-preview { position: absolute; top: 0; left: calc(100% + var(--cnx-space-3)); z-index: var(--cnx-layer-float); box-sizing: border-box; width: var(--cnx-preview-width); display: flex; flex-direction: column; gap: var(--cnx-space-1); background: var(--cnx-color-surface); border: var(--cnx-line-width) solid var(--cnx-color-border-soft); border-radius: var(--cnx-radius-md); box-shadow: var(--cnx-shadow-2); padding: var(--cnx-space-3) var(--cnx-space-4); font-size: var(--cnx-font-size-small); pointer-events: none; }
+/* Keep the preview beside the field itself, even when the toolbar fills a wide row. */
+.cnx-expression-toolbar .cnx-gene-preview { left: calc(var(--cnx-dialog-width) + var(--cnx-space-3)); }
+@media (max-width: 1260px) {
+  .cnx-expression-toolbar .cnx-gene-preview { position: fixed; top: auto; bottom: var(--cnx-space-4); left: auto; right: var(--cnx-space-4); max-width: calc(100% - 2 * var(--cnx-space-4)); }
+}
 .cnx-gene-preview-facts { display: flex; flex-direction: column; color: var(--cnx-color-muted); }
 .cnx-summary { display: flex; flex-direction: column; gap: var(--cnx-space-5); margin-top: var(--cnx-space-5); }
 .cnx-summary-chart { position: relative; }
