@@ -33,6 +33,7 @@ export function initialState(dataset: string, page: string, panels: PanelState[]
     selection: null,
     appearance: { ...DEFAULT_APPEARANCE },
     palette: {},
+    imageViews: {},
   };
 }
 
