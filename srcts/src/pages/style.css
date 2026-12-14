@@ -534,11 +534,11 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--cnx-color-acce
 /* 表单控件 (VP-05c): the chips field, the gene fields, the channels, the tools in a label's row, the Auto switch of the point size */
 .cnx-field-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--cnx-space-3); margin-bottom: var(--cnx-space-1); }
 .cnx-field-head .cnx-label { margin-bottom: 0; }
-.cnx-tools { display: inline-flex; align-items: center; gap: var(--cnx-space-0); font-weight: var(--cnx-font-weight); white-space: nowrap; }
-.cnx-count { margin-right: var(--cnx-space-1); color: var(--cnx-color-muted); font-size: var(--cnx-font-size-small); font-variant-numeric: tabular-nums; }
-.cnx-tools button { min-height: 0; padding: 0 var(--cnx-space-2); border: 0; border-radius: var(--cnx-radius-xs); background: transparent; color: var(--cnx-color-accent-strong); font-size: var(--cnx-font-size-table); line-height: var(--cnx-space-7); cursor: pointer; }
-.cnx-tools button:hover:not(:disabled) { background: var(--cnx-color-accent-soft); }
-.cnx-tools button:disabled { color: var(--cnx-color-muted); opacity: var(--cnx-opacity-off); cursor: default; }
+.cnx-field-tools { display: inline-flex; align-items: center; gap: var(--cnx-space-0); font-weight: var(--cnx-font-weight); white-space: nowrap; }
+.cnx-field-count { margin-right: var(--cnx-space-1); color: var(--cnx-color-muted); font-size: var(--cnx-font-size-small); font-variant-numeric: tabular-nums; }
+.cnx-field-tools button { min-height: 0; padding: 0 var(--cnx-space-2); border: 0; border-radius: var(--cnx-radius-xs); background: transparent; color: var(--cnx-color-accent-strong); font-size: var(--cnx-font-size-table); line-height: var(--cnx-space-7); cursor: pointer; }
+.cnx-field-tools button:hover:not(:disabled) { background: var(--cnx-color-accent-soft); }
+.cnx-field-tools button:disabled { color: var(--cnx-color-muted); opacity: var(--cnx-opacity-off); cursor: default; }
 .cnx-geneselector, .cnx-chips, .cnx-genefield { position: relative; display: flex; flex-direction: column; min-width: var(--cnx-control-min); }
 .cnx-geneselector { min-width: calc(var(--cnx-control-min) * 1.5); max-width: var(--cnx-dialog-width); }
 .cnx-field { position: relative; box-sizing: border-box; display: flex; align-items: center; gap: var(--cnx-space-1); min-height: var(--cnx-control-height); padding: var(--cnx-space-0) var(--cnx-control-pad-x) var(--cnx-space-0) var(--cnx-space-3); border: var(--cnx-line-width) solid var(--cnx-color-border); border-radius: var(--cnx-radius); background: var(--cnx-color-surface); cursor: text; transition: border-color var(--cnx-duration) var(--cnx-ease), box-shadow var(--cnx-duration) var(--cnx-ease); }
@@ -547,10 +547,11 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--cnx-color-acce
 .cnx-field input[type="text"], .cnx-field input[type="text"]:hover, .cnx-field input[type="text"]:focus { flex: 1 1 var(--cnx-space-7); min-width: var(--cnx-space-7); min-height: 0; padding: var(--cnx-space-1) var(--cnx-space-0); border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .cnx-field-chips, .cnx-chosen { display: flex; flex-wrap: wrap; gap: var(--cnx-space-1); list-style: none; margin: 0; padding: 0; }
 .cnx-field-chips { flex: none; flex-wrap: nowrap; max-width: 70%; }
-.cnx-chip { display: inline-flex; align-items: center; gap: var(--cnx-space-1); border: var(--cnx-line-width) solid var(--cnx-color-accent-tint); border-radius: var(--cnx-radius-xs); padding: 0 var(--cnx-space-0) 0 var(--cnx-space-3); background: var(--cnx-color-accent-soft); color: var(--cnx-color-accent-strong); font-size: var(--cnx-font-size-table); line-height: var(--cnx-space-7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cnx-chip button { min-height: 0; border: 0; border-radius: var(--cnx-radius-xs); background: transparent; padding: 0 var(--cnx-space-1); color: inherit; font-weight: var(--cnx-font-weight-strong); cursor: pointer; }
-.cnx-chip button:hover { background: var(--cnx-color-accent-tint); }
+.cnx-tag { display: inline-flex; align-items: center; gap: var(--cnx-space-1); border: var(--cnx-line-width) solid var(--cnx-color-accent-tint); border-radius: var(--cnx-radius-xs); padding: 0 var(--cnx-space-0) 0 var(--cnx-space-3); background: var(--cnx-color-accent-soft); color: var(--cnx-color-accent-strong); font-size: var(--cnx-font-size-table); line-height: var(--cnx-space-7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cnx-tag button { min-height: 0; border: 0; border-radius: var(--cnx-radius-xs); background: transparent; padding: 0 var(--cnx-space-1); color: inherit; font-weight: var(--cnx-font-weight-strong); cursor: pointer; }
+.cnx-tag button:hover { background: var(--cnx-color-accent-tint); }
 .cnx-more { flex: none; min-height: 0; padding: 0 var(--cnx-space-3); border: 0; border-radius: var(--cnx-radius-lg); background: var(--cnx-color-accent-tint); color: var(--cnx-color-accent-strong); font-size: var(--cnx-font-size-caption); font-weight: var(--cnx-font-weight-strong); line-height: var(--cnx-space-7); font-variant-numeric: tabular-nums; cursor: pointer; }
+.cnx-hold { visibility: hidden; }
 .cnx-more:hover { background: var(--cnx-color-accent-line); }
 .cnx-field-clear { flex: none; min-height: 0; border: 0; background: transparent; padding: 0 var(--cnx-space-1); color: var(--cnx-color-muted); cursor: pointer; }
 .cnx-field-clear:hover { color: var(--cnx-color-accent-strong); }

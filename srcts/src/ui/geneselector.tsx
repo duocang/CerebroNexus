@@ -39,8 +39,8 @@ export function GeneSelector({ names, chosen, missing, onText, onToggle, onClear
         {label}
       </label>
       {!single && chosen.length > 1 && (
-        <span class="cnx-tools">
-          <span class="cnx-count">{chosen.length} chosen</span>
+        <span class="cnx-field-tools">
+          <span class="cnx-field-count">{chosen.length} chosen</span>
           <button type="button" onClick={onClear}>
             None
           </button>
@@ -112,10 +112,11 @@ function ManyGenes({ head, absent, compact, names, chosen, onText, onToggle, onH
     >
       {head}
       <div class={open ? "cnx-gene-entry cnx-field cnx-open" : "cnx-gene-entry cnx-field"} onMouseDown={(e) => e.target === e.currentTarget && (e.preventDefault(), input.current?.focus())}>
+        {chosen.length > 0 && open && several && <Held label={chosen[0] as string} count={chosen.length} />}
         {chosen.length > 0 && !(open && several) && (
           <ul class="cnx-field-chips" aria-label={several ? "First chosen gene" : "Chosen genes"}>
             {chosen.slice(0, 1).map((g) => (
-              <li key={g} class="cnx-chip">
+              <li key={g} class="cnx-tag">
                 {g}
                 <button type="button" aria-label={`Remove ${g}`} onMouseDown={(e) => e.preventDefault()} onClick={() => onToggle(g)}>
                   ×
@@ -177,7 +178,7 @@ function ManyGenes({ head, absent, compact, names, chosen, onText, onToggle, onH
               <div class="cnx-chosen-head">Chosen ({chosen.length})</div>
               <ul class="cnx-chosen" aria-label="Chosen genes">
                 {chosen.map((g) => (
-                  <li key={g} class="cnx-chip">
+                  <li key={g} class="cnx-tag">
                     {g}
                     <button type="button" aria-label={`Remove ${g}`} onMouseDown={(e) => e.preventDefault()} onClick={() => onToggle(g)}>
                       ×
@@ -192,5 +193,22 @@ function ManyGenes({ head, absent, compact, names, chosen, onText, onToggle, onH
         </div>
       )}
     </div>
+  );
+}
+
+/** While the list is open the chips are in the list: this keeps the field as wide as it was, so the controls beside it do not move. */
+export function Held({ label, count }: { label: string; count: number }): VNode {
+  return (
+    <>
+      <ul class="cnx-field-chips cnx-hold" aria-hidden="true">
+        <li class="cnx-tag">
+          {label}
+          <span>×</span>
+        </li>
+      </ul>
+      <span class="cnx-more cnx-hold" aria-hidden="true">
+        {count}+
+      </span>
+    </>
   );
 }

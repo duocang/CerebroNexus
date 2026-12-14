@@ -59,14 +59,15 @@ describe("MultiSelect as chips (C-26)", () => {
     expect(q<HTMLInputElement>(root, "input").placeholder).toBe("Pick one or more sections");
     expect(root.querySelector(".cnx-chips-popup")).toBeNull();
     again(<MultiSelect chips label="Sections" options={SECTIONS} values={["a", "c", "d"]} onChange={onChange} />);
-    expect(qa(root, ".cnx-field-chips .cnx-chip").map((c) => c.textContent)).toEqual(["Section A×"]);
+    expect(qa(root, ".cnx-field-chips .cnx-tag").map((c) => c.textContent)).toEqual(["Section A×"]);
     expect(q(root, ".cnx-more").textContent).toBe("3+");
     focus(root);
     // open: the chosen ones as a list of their own (all of them, each with a cross), the options as check boxes
     expect(q(root, ".cnx-chosen-head").textContent).toBe("Chosen (3)");
-    expect(qa(root, ".cnx-chosen .cnx-chip").map((c) => c.textContent)).toEqual(["Section A×", "Section C×", "Section D×"]);
+    expect(qa(root, ".cnx-chosen .cnx-tag").map((c) => c.textContent)).toEqual(["Section A×", "Section C×", "Section D×"]);
     expect(qa<HTMLInputElement>(root, ".cnx-chips-list input").map((b) => b.checked)).toEqual([true, false, true, true]);
-    expect(root.querySelector(".cnx-more")).toBeNull();
+    expect(root.querySelector(".cnx-more:not(.cnx-hold)")).toBeNull();
+    expect(root.querySelector(".cnx-hold")).not.toBeNull();
   });
 
   it("chooses with the boxes, removes with the cross and with Backspace, and filters by what is typed", () => {
@@ -88,7 +89,7 @@ describe("MultiSelect as chips (C-26)", () => {
   it("keeps one when it must: no cross and no box to clear on the last chip", () => {
     const onChange = vi.fn();
     const root = mount(<MultiSelect chips keepOne label="Sections" options={SECTIONS} values={["b"]} onChange={onChange} />);
-    expect(root.querySelector(".cnx-chip button")).toBeNull();
+    expect(root.querySelector(".cnx-tag button")).toBeNull();
     expect(q(root, ".cnx-field").getAttribute("title")).toBe("At least one is needed");
     focus(root);
     expect(qa<HTMLInputElement>(root, ".cnx-chips-list input").map((b) => b.disabled)).toEqual([false, true, false, false]);
@@ -99,14 +100,14 @@ describe("MultiSelect as chips (C-26)", () => {
   it("says N of M in the label's row, with All and One (or None), and honours the maximum", () => {
     const onChange = vi.fn();
     const root = mount(<MultiSelect chips tools="one" label="Sections" options={SECTIONS} values={["b", "c"]} onChange={onChange} />);
-    expect(q(root, ".cnx-count").textContent).toBe("2 of 4");
-    const [all, one] = qa<HTMLButtonElement>(root, ".cnx-tools button");
+    expect(q(root, ".cnx-field-count").textContent).toBe("2 of 4");
+    const [all, one] = qa<HTMLButtonElement>(root, ".cnx-field-tools button");
     click(all as Element);
     expect(onChange).toHaveBeenLastCalledWith(["a", "b", "c", "d"]);
     click(one as Element);
     expect(onChange).toHaveBeenLastCalledWith(["b"]);
     again(<MultiSelect chips tools="none" max={2} label="Sections" options={SECTIONS} values={["b", "c"]} onChange={onChange} />);
-    const [all2, none] = qa<HTMLButtonElement>(root, ".cnx-tools button");
+    const [all2, none] = qa<HTMLButtonElement>(root, ".cnx-field-tools button");
     expect(all2?.disabled).toBe(true);
     click(none as Element);
     expect(onChange).toHaveBeenLastCalledWith([]);
@@ -170,9 +171,9 @@ describe("GeneSelector (C-25)", () => {
   it("takes names typed and sent with Enter, picks from the list with the mouse and the arrows, and says N chosen with None", () => {
     const p = props();
     const root = mount(<GeneSelector names={genes(50)} chosen={["G00001", "G00002"]} {...p} label="Gene(s)" />);
-    expect(q(root, ".cnx-count").textContent).toBe("2 chosen");
+    expect(q(root, ".cnx-field-count").textContent).toBe("2 chosen");
     expect(q(root, ".cnx-more").textContent).toBe("2+");
-    click(q(root, ".cnx-tools button"));
+    click(q(root, ".cnx-field-tools button"));
     expect(p.onClear).toHaveBeenCalledTimes(1);
     focus(root);
     const input = q<HTMLInputElement>(root, "input");

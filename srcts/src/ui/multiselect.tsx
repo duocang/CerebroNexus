@@ -4,6 +4,7 @@
 // the field has the focus and starts with all the chosen ones.
 import type { VNode } from "preact";
 import { useId, useRef, useState } from "preact/hooks";
+import { Held } from "./geneselector";
 import { nextEnabled } from "./select";
 import type { Option } from "./select";
 
@@ -114,7 +115,7 @@ function ChipsSelect({ label, options, values, onChange, max, placeholder = "Sel
     } else if (!full) onChange([...values, value]);
   };
   const chip = (v: string): VNode => (
-    <li key={v} class="cnx-chip" onMouseEnter={() => onHover?.(v)} onMouseLeave={() => onHover?.(null)}>
+    <li key={v} class="cnx-tag" onMouseEnter={() => onHover?.(v)} onMouseLeave={() => onHover?.(null)}>
       {labelOf(v)}
       {!last && (
         <button type="button" aria-label={`Remove ${labelOf(v)}`} onMouseDown={(e) => e.preventDefault()} onClick={() => toggle(v)}>
@@ -158,8 +159,8 @@ function ChipsSelect({ label, options, values, onChange, max, placeholder = "Sel
           {label}
         </label>
         {tools !== undefined && total > 1 && (
-          <span class="cnx-tools">
-            <span class="cnx-count">
+          <span class="cnx-field-tools">
+            <span class="cnx-field-count">
               {values.length} of {total}
             </span>
             <button type="button" disabled={values.length >= total || full} onClick={() => onChange(allValues(options, max))}>
@@ -178,6 +179,7 @@ function ChipsSelect({ label, options, values, onChange, max, placeholder = "Sel
         )}
       </div>
       <div class="cnx-field" title={last ? "At least one is needed" : undefined} onMouseDown={(e) => e.target === e.currentTarget && (e.preventDefault(), input.current?.focus())}>
+        {values.length > 0 && open && several && <Held label={labelOf(values[0] as string)} count={values.length} />}
         {values.length > 0 && !(open && several) && <ul class="cnx-field-chips">{chip(values[0] as string)}</ul>}
         <input
           ref={input}

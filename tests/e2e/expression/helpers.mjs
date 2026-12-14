@@ -18,14 +18,16 @@ export async function openExpression(browser, app, dataset = "a") {
 export async function addGenes(page, text, quiet = 600) {
   await page.locator("#cnx-gene-input").fill(text);
   await page.locator("#cnx-gene-input").press("Enter");
+  // like selectize, the field keeps its list open after a name is taken; leave it so that the pop-up does not cover the plot
+  await page.locator("#cnx-gene-input").press("Escape");
   await settled(page, quiet);
 }
 
 /** Takes every gene away: "None" in the label's row (shown from two genes), or the cross of the one chip. */
 export async function clearGenes(page, quiet = 600) {
-  const none = page.locator(".cnx-geneselector .cnx-tools button", { hasText: "None" });
+  const none = page.locator(".cnx-geneselector .cnx-field-tools button", { hasText: "None" });
   if ((await none.count()) > 0) await none.click();
-  else await page.locator(".cnx-geneselector .cnx-field-chips .cnx-chip button").click();
+  else await page.locator(".cnx-geneselector .cnx-field-chips .cnx-tag button").click();
   await settled(page, quiet);
 }
 

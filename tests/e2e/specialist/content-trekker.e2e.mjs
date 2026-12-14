@@ -404,14 +404,14 @@ describe("FP-06 the Trekker panel of the Linked views page against the old page"
     await page.locator(".cnx-moran-badge").click();
     assert.match(await text(page, "dialog[open]"), /Spatial pattern/);
     await page.keyboard.press("Escape");
-    await colour(page, "cluster group");
+    await colour(page, /^\s*cluster\s*$/);
     assert.equal(await page.locator(".cnx-moran-badge").count(), 0);
     await page.close();
   });
 
   test("a click on a nucleus: the status, the niche by the colouring and the inspector are the old page's, for each of the eight nuclei", async () => {
     const page = await openLinked();
-    await colour(page, "cluster group");
+    await colour(page, /^\s*cluster\s*$/);
     for (const n of ref.nuclei) {
       await pickNucleus(page, n.n);
       await page.waitForFunction((r) => window.__cnxProbe.controls().trekker.inspector?.row === r && window.__cnxProbe.controls().trekker.niche !== null, rows[n.n - 1]);

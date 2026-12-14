@@ -34,6 +34,7 @@ export default {
       }),
     },
     "genes-open": { desc: "three genes chosen, the field has the focus: the chosen ones and the list of genes", ...both(async (c) => { await gene(THREE)(c); await openField(c, "expression_genes_input", "Gene(s)"); }) },
+    "genes-open-dark": { desc: "the open gene field in the dark theme (new Viewer only)", dark: true, new: async (c) => { await gene(THREE)(c); await openField(c, "expression_genes_input", "Gene(s)"); } },
     "gene-hover": { desc: "the pointer over a gene of the open list: the preview card", ...both(async (c) => { await gene(ONE)(c); await openField(c, "expression_genes_input", "Gene(s)"); await hoverGeneRow(c, 2); }) },
     rgb: {
       desc: "Display mode RGB co-expression: the three channel fields",
