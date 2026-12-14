@@ -133,10 +133,10 @@ test_that("CSR cell partitions preserve empty genes, cell order and chunk bytes"
     123L,
     paste0("g", 1:31)
   )
-  write <- function(n, envir = parent.frame()) {
+  write <- function(n, bytes = 700, envir = parent.frame()) {
     withr::local_options(
       cerebro.cnx_expr_budget = 160,
-      cerebro.cnx_chunk_bytes = 700,
+      cerebro.cnx_chunk_bytes = bytes,
       cerebro.h5ad_stream_workers = n
     )
     x <- par_writer(123, envir)
@@ -154,6 +154,11 @@ test_that("CSR cell partitions preserve empty genes, cell order and chunk bytes"
   expect_true(all(diff(progress) >= 0))
   expect_equal(tail(progress, 1L), 1)
   expect_true(any(progress > 0 & progress <= 0.5))
+
+  # Every nonempty record exceeds this threshold. All chunks must be
+  # compressed by the merge workers, including the final one.
+  src$report <- NULL
+  expect_identical(write(1L, 8), write(3L, 8))
 
   # Cancel while the partition tasks are outstanding, not before pool startup.
   requests <- 0L

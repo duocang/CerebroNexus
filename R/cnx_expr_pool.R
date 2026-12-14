@@ -61,13 +61,21 @@ cnx_stream_merge <- function(job, plan) {
   rm(parts)
   ord <- order(gene, method = "radix")
   ends <- c(0, cumsum(tabulate(gene + 2L - job$from, nbins = job$n)))
-  lapply(seq_len(job$n), function(i) {
+  records <- lapply(seq_len(job$n), function(i) {
     if (ends[i] == ends[i + 1L]) {
       return(list(n = 0L))
     }
     at <- ord[(ends[i] + 1L):ends[i + 1L]]
     cnx_gene_record(cell[at], vals[at], plan$source$n_obs, plan$groups)
   })
+  for (k in job$chunks) {
+    pos <- plan$chunks$genes[[k]] - job$from + 1L
+    bytes <- unlist(lapply(records[pos], function(x) x$bytes), use.names = FALSE)
+    info <- cnx_gz_task(list(file = plan$chunks$paths[k], bytes = bytes))
+    for (i in pos) records[[i]]$bytes <- NULL
+    records[[pos[1L]]]$written <- list(k = k - 1L, size = length(bytes), info = info)
+  }
+  records
 }
 
 cnx_stream_pool <- function(
@@ -81,12 +89,15 @@ cnx_stream_pool <- function(
 ) {
   watch <- cnx_expr_watch(src)
   watch$check()
-  target <- max(1, floor(budget / (4 * workers)))
+  # Limit aggregate heap usage while the CSR readers and their sparse
+  # blocks coexist. Smaller user budgets still win.
+  workers <- min(workers, 3L)
+  target <- max(1, min(3.5 * 2^20, floor(budget / (4 * workers))))
   if (is.function(src$check)) {
     target <- min(target, CNX_EXPR_WATCHED_BLOCK)
   }
   n <- src$n_genes
-  slices <- cnx_gene_slices(n, min(n, 1024L))
+  slices <- cnx_gene_slices(n, min(n, 512L))
   first <- c(1L, which(diff(slices) > 0) + 1L, n + 1L)
   dirs <- file.path(normalizePath(scratch), seq_len(workers))
   for (dir in dirs) {
@@ -116,6 +127,7 @@ cnx_stream_pool <- function(
   helpers <- c(
     src$csr_helpers,
     list(
+      cnx_gz_task = cnx_gz_task,
       partition = cnx_stream_partition,
       merge_slices = cnx_stream_merge,
       cnx_expr_block = cnx_expr_block,
@@ -167,11 +179,36 @@ cnx_stream_pool <- function(
     counts <- counts + collect(tasks[[i]])
     watch$report(0.5 * i / workers)
   }
+  # Release the CSR reader, Matrix namespace and partition heaps before
+  # starting compression. The merge only needs slice paths and cell counts.
+  tasks <- list()
+  mirai::daemons(0, .compute = profile)
+  watch$check()
+  chunks <- chunker$plan(counts)
+  starts <- vapply(chunks$genes, function(g) g[1L], 1L)
+  ends <- vapply(chunks$genes, function(g) g[length(g)], 1L)
+  mirai::daemons(workers, dispatcher = TRUE, .compute = profile)
+  mirai::everywhere(
+    {
+      .libPaths(paths)
+      list2env(helpers, envir = globalenv())
+      NULL
+    },
+    helpers = helpers,
+    plan = list(
+      chunks = chunks,
+      source = list(n_obs = src$csr$n_obs),
+      groups = groups,
+      files = files
+    ),
+    paths = .libPaths(),
+    .compute = profile
+  )
   totals <- vapply(split(counts, slices), sum, 0)
   next_slice <- 1L
   while (next_slice <= length(totals) || length(pending)) {
     watch$check()
-    while (next_slice <= length(totals) && length(pending) < workers) {
+    while (next_slice <= length(totals) && length(pending) < 2L * workers) {
       s <- next_slice
       held <- totals[s]
       e <- s
@@ -181,6 +218,7 @@ cnx_stream_pool <- function(
       }
       next_slice <- e + 1L
       job <- list(slices = s:e, from = first[s], n = first[e + 1L] - first[s])
+      job$chunks <- which(starts >= job$from & ends < job$from + job$n)
       task <- mirai::mirai(
         merge_slices(job, plan),
         job = job,
@@ -194,6 +232,7 @@ cnx_stream_pool <- function(
     for (i in seq_along(records)) {
       chunker$add(entry$job$from + i - 1L, NULL, NULL, records[[i]])
     }
+    rm(records)
     unlink(files[, entry$job$slices], force = TRUE)
     watch$report(0.5 + 0.5 * max(entry$job$slices) / length(totals))
   }

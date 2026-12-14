@@ -77,7 +77,42 @@ cnx_expr_chunker <- function(
     compressor <- cnx_expr_compressor(root, 1L)
   }
 
+  # Partition using the same two seal conditions as add(). Each worker
+  # may write only chunks contained entirely within its gene range.
+  plan <- function(counts) {
+    compressor$serial()
+    ids <- rep.int(NA_integer_, length(counts))
+    k <- 0L
+    used <- 0
+    for (i in which(counts > 0)) {
+      size <- 8 * counts[i]
+      if (size >= target && used > 0) {
+        k <- k + 1L
+        used <- 0
+      }
+      ids[i] <- k
+      used <- used + size
+      if (used >= target) {
+        k <- k + 1L
+        used <- 0
+      }
+    }
+    by_chunk <- split(which(counts > 0), ids[counts > 0])
+    list(
+      genes = by_chunk,
+      paths = file.path(normalizePath(root), cnx_chunk_path(eid, seq_along(by_chunk) - 1L))
+    )
+  }
+
   seal <- function() {
+    if (!is.null(st$written)) {
+      stopifnot(!length(st$pieces), st$written$k == st$k, st$written$size == st$used)
+      compressor$register(st$k, st$written$info)
+      st$written <- NULL
+      st$k <- st$k + 1L
+      st$used <- 0
+      return(invisible(NULL))
+    }
     if (!length(st$pieces)) {
       return(invisible(NULL))
     }
@@ -123,7 +158,8 @@ cnx_expr_chunker <- function(
       seal()
     }
     pend$gene[i, ] <- c(n, record$max, record$mean, st$k, st$used)
-    st$pieces[[length(st$pieces) + 1L]] <- record$bytes
+    if (!is.null(record$written)) st$written <- record$written
+    if (!is.null(record$bytes)) st$pieces[[length(st$pieces) + 1L]] <- record$bytes
     st$used <- st$used + size
     if (st$used >= target) {
       seal()
@@ -159,7 +195,7 @@ cnx_expr_chunker <- function(
     )
   }
 
-  list(add = add, finish = finish)
+  list(add = add, finish = finish, plan = plan)
 }
 
 # The matrix (cells already in the writer's order) as a gene-major sparse
