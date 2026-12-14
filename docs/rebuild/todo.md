@@ -1864,6 +1864,7 @@
   - 验收：在 S-12 里可用的每个环境上实际部署一次并打开
 
 - [ ] **A-03 演示数据**（M）
+  - 本机交付验证 `6f32fd6bb`。两套普通演示下载、回退、缓存修复与浏览器打开已核对，详见 verify-hosting.md。仍待正式托管与入口切换。
   - 备注（A01，未勾选）：六套 `.cnx.tar` 放在 `inst/extdata/examples/cnx/`（约 6.4 MB，经 `.demo_data_url_base` 从 GitHub 取，所有者可换托管地方）；`downloadDemoData()` 下载、校验 MD5、解包到缓存并返回文件夹；旧的 Visium 小鼠脑、Slide-seq v2、MERFISH、Xenium 500 和 `demo_trekker` 没转（源数据要 SeuratData/MerfishData/10x 下载或是厂商数据不能再分发）；`launchCerebro()` 现在仍是旧函数（REL-03/05），"能直接打开"用 `createShinyApp()` 加 Viewer 验证
   - 依赖：X-08
   - 参考：`R/demoData.R`
