@@ -1,7 +1,7 @@
 /* the parts of the Trekker page that the old page has and the shared page frame has not (TK-09, TK-10, TK-12, TK-14) */
 .cnx-insights-head { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: var(--cnx-space-5); text-align: left; }
 .cnx-insights-text { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: var(--cnx-space-0) var(--cnx-space-3); }
-.cnx-insights-kicker { grid-row: 1; grid-column: 1; color: var(--cnx-color-accent-strong); font-size: var(--cnx-font-size-caption); font-weight: var(--cnx-font-weight-heading); text-transform: uppercase; letter-spacing: 0.04em; }
+.cnx-insights-kicker { grid-row: 1; grid-column: 1; color: var(--cnx-color-accent-strong); font-size: var(--cnx-font-size-caption); font-weight: var(--cnx-font-weight-heading); text-transform: uppercase; letter-spacing: var(--cnx-letter-spacing-kicker); }
 .cnx-insights-head strong { grid-row: 1; grid-column: 2; }
 .cnx-insights-sub { grid-row: 2; grid-column: 2; color: var(--cnx-color-muted); font-size: var(--cnx-font-size-small); font-weight: normal; }
 .cnx-chevron { transform: rotate(90deg); transition: transform var(--cnx-duration) ease; flex: none; }

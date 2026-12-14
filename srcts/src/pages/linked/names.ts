@@ -1,7 +1,7 @@
 // What the panels are called, and whether the data set has the space a panel is of.
 import type { SpaceRef } from "@cnx/state";
 import type { LinkedSession } from "./session";
-import { TREKKER_NAME, TREKKER_SPACE } from "./space";
+import { TREKKER_SPACE } from "./space";
 import type { PanelRef } from "./space";
 
 /** The name of a space as the panel is titled. */

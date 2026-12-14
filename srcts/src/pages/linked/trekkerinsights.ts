@@ -4,6 +4,7 @@
 // what this page colours by, as the old Linked views page counted them.
 import { computed } from "@preact/signals";
 import type { ReadonlySignal } from "@preact/signals";
+import type { Bridge } from "@cnx/bridge";
 import type { Dataset } from "@cnx/dataset";
 import type { Manifest } from "@cnx/protocol";
 import { CloneLookup } from "../trekker/clones";
@@ -13,6 +14,8 @@ import type { InsightsHost } from "../trekker/insightsview";
 import { Inspector } from "../trekker/inspector";
 import type { Neighbourhood } from "../trekker/neighbours";
 import type { LinkedSession } from "./session";
+import type { LinkedSpace } from "./space";
+import { trekkerPictures } from "./trekkerpicture";
 
 export class LinkedInsights implements InsightsHost {
   readonly inspector: Inspector;
@@ -23,7 +26,10 @@ export class LinkedInsights implements InsightsHost {
   private readonly dataset: Dataset;
   private readonly manifest: Manifest;
 
-  constructor(private readonly me: LinkedSession) {
+  constructor(
+    private readonly me: LinkedSession,
+    private readonly bridge: Pick<Bridge, "derive"> | null,
+  ) {
     this.dataset = me.dataset;
     this.manifest = me.manifest;
     const trekker = me.trekker;
@@ -51,6 +57,17 @@ export class LinkedInsights implements InsightsHost {
     });
     this.asked.catch(() => (this.asked = null));
     return this.asked;
+  }
+
+  /** The Trekker panel was loaded: reads the QC record, and puts the app's and the data set's picture behind the nuclei. */
+  open(sp: LinkedSpace): void {
+    const me = this.me;
+    void this.ensure().then(() => me.push(), (e: unknown) => me.fail(e));
+    void trekkerPictures(sp, this.manifest, this.dataset.fingerprint, this.bridge).then((images) => {
+      if (images.length === 0 || me.disposed || this.dataset.closed) return;
+      sp.data.images = images;
+      me.push();
+    });
   }
 
   private async everyField(): Promise<Array<{ label: string; values: Float32Array }>> {

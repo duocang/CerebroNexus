@@ -295,6 +295,12 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
       {session !== null && colorBy?.kind === "meta" && session.legend.value.length > 0 && (
         <Legend title={colorBy.column} items={session.legend.value} onToggle={(i) => session.toggleLevel(i)} onIsolate={(i) => session.isolateLevel(i)} />
       )}
+      {session !== null && session.hasTrekker && session.trekker.evidence.value && session.trekker.hasEvidence() && session.state.value.panels.some((p) => p.space.kind === "trekker") && (
+        <p class="cnx-note cnx-evidence-key" data-note="evidence">
+          <span class="cnx-evidence-dot" aria-hidden="true" />
+          Positioning evidence
+        </p>
+      )}
       {session !== null && <LinkedColourBar session={session} />}
       <div class="cnx-canvas-frame" ref={frame}>
         <canvas ref={canvas} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => session?.leave()} />

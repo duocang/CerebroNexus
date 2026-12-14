@@ -45,7 +45,7 @@ import { colourChoices, GENE_CHOICE, LinkedColour, PANELS_CHOICE, RGB_CHOICE } f
 import type { ColourChoice } from "./color";
 import { isClip } from "./range";
 import type { Clip } from "./range";
-import { cloneName, homeCamera, identityRows, loadLinkedSpace, panelKey, samePanel, sameSpace, spaceKey, TREKKER_SPACE } from "./space";
+import { cloneName, homeCamera, identityRows, loadLinkedSpace, panelKey, openingRefs, samePanel, sameSpace, spaceKey } from "./space";
 import type { LinkedSpace, PanelRef } from "./space";
 import { isCloneLayout } from "./clone";
 import type { CloneLayout, ClonotypeRow } from "./clone";
@@ -54,7 +54,6 @@ import { GenePanels } from "./genepanels";
 import type { PanelScale } from "./genepanels";
 import { LinkedTrekker } from "./trekkerpanel";
 import { LinkedInsights } from "./trekkerinsights";
-import { trekkerPictures } from "./trekkerpicture";
 import { clickAt, box, hoverAt, lasso, leave } from "./pointer";
 import { panPixels, resetView, rotatePixels, zoom } from "./moves";
 import { activeHidden, coloringOf, derive, draw, highlightIn, usePalette } from "./paint";
@@ -111,8 +110,7 @@ export class LinkedSession {
   /** "Separate panels": a panel of every chosen space for each gene (LNK-012). */
   readonly genePanels = new GenePanels();
   readonly trekker: LinkedTrekker;
-  /** The Trekker insights of the page: the cell inspector, the QC numbers and the Moran's I table. */
-  readonly insights: LinkedInsights;
+  readonly insights: LinkedInsights; // the cell inspector, the QC numbers and the Moran's I table of the Trekker nuclei
   /** The receptors of the data set, each can have a clone panel; and whether there are Trekker nuclei. */
   readonly receptors: { id: string; name: string }[];
   readonly hasTrekker: boolean;
@@ -183,7 +181,7 @@ export class LinkedSession {
     readonly renderer: LinkedRenderer,
     readonly picker: PickerPort | null = null,
     public tokens: Tokens = DEFAULT_TOKENS,
-    private readonly bridge: Pick<Bridge, "derive"> | null = null,
+    bridge: Pick<Bridge, "derive"> | null = null,
   ) {
     this.projections = manifest.projections.map((p) => ({ id: p.id, name: p.name, dims: p.dims }));
     this.sections = sectionsOf(manifest).map((s) => ({ id: s.id, name: s.name, n: s.n, images: s.images.filter(isRgbImage).map((i) => ({ id: i.id, label: i.label })) }));
@@ -211,7 +209,7 @@ export class LinkedSession {
       inView: () => this.inView().map((s) => s.data),
     });
     this.reader = new ColumnReader(dataset, manifest);
-    this.insights = new LinkedInsights(this);
+    this.insights = new LinkedInsights(this, bridge);
     this.table = new SelectionTable({ dataset, manifest, reader: this.reader, selection: () => this.effective.value, exported: (e) => (this.lastExport.value = e) });
     this.card = new CellCard({
       dataset,
@@ -273,14 +271,9 @@ export class LinkedSession {
   /** The projection and section a data set opens on: the author's projection and the first section, in the colour the author chose. */
   async open(): Promise<void> {
     const choice = initialChoice(this.manifest);
-    const first = this.sections[0];
-    // the old page opened on the projection and the tissue; a data set whose tissue is its Trekker nuclei has them there
-    const tissue: SpaceRef[] = first !== undefined ? [{ kind: "section" as const, id: first.id }] : this.hasTrekker ? [{ kind: "trekker" as const, id: TREKKER_SPACE }] : [];
-    const refs: SpaceRef[] = [{ kind: "projection", id: choice.projection }, ...tissue];
     this.lastColumn = choice.group;
-    const color: ColorBy = choice.group === null ? { kind: "none" } : { kind: "meta", column: choice.group };
-    const s0 = initialState(this.dataset.fingerprint, "linked_views", refs.map((r) => newPanel(r, color)));
-    this.state.value = { ...setAppearance(s0, { opacity: this.base.opacity }), palette: this.state.value.palette };
+    const panels = openingRefs(choice.projection, this.sections[0]?.id ?? null, this.hasTrekker).map((r) => newPanel(r, choice.group === null ? { kind: "none" } : { kind: "meta", column: choice.group }));
+    this.state.value = { ...setAppearance(initialState(this.dataset.fingerprint, "linked_views", panels), { opacity: this.base.opacity }), palette: this.state.value.palette };
     this.genes.open().catch((e: unknown) => this.genes.fail(e));
     await this.refresh();
   }
@@ -448,14 +441,7 @@ export class LinkedSession {
             this.loaded.set(key, sp);
             this.register(sp);
             this.startView(sp);
-            if (sp.ref.kind === "trekker") {
-              void this.insights.ensure().then(() => this.push(), (e: unknown) => this.fail(e));
-              void trekkerPictures(sp, this.manifest, this.dataset.fingerprint, this.bridge).then((images) => {
-                if (images.length === 0 || this.disposed || this.dataset.closed) return;
-                sp.data.images = images;
-                this.push();
-              });
-            }
+            if (sp.ref.kind === "trekker") this.insights.open(sp);
             this.push();
           },
           (e: unknown) => {

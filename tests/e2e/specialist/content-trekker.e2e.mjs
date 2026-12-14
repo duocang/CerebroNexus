@@ -298,6 +298,25 @@ describe("FP-06 the cell inspector and the neighbourhood against the old page", 
 });
 
 describe("FP-06 the tools and the selection of the old page", { skip }, () => {
+  test("the selection bar has Focus, which zooms to the selected nuclei, as the status of the old page had; Clear takes it away", async () => {
+    const page = await open("Spatial only");
+    await useTool(page, "Box");
+    const b = await canvasBox(page);
+    await page.mouse.move(b.x + b.w * 0.35, b.y + b.h * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.w * 0.55, b.y + b.h * 0.5, { steps: 5 });
+    await page.mouse.up();
+    await settled(page, 300);
+    const before = (await snapshot(page)).panels[0].camera;
+    await page.locator(".cnx-selection-bar button", { hasText: "Focus" }).click();
+    await settled(page, 600);
+    const after = (await snapshot(page)).panels[0].camera;
+    assert.ok(after.x1 - after.x0 < 0.6 * (before.x1 - before.x0) && after.y1 - after.y0 < 0.6 * (before.y1 - before.y0), `${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
+    await page.locator(".cnx-selection-bar button", { hasText: "Clear" }).click();
+    assert.equal(await page.locator(".cnx-selection-bar").count(), 0);
+    await page.close();
+  });
+
   test("a box in the tissue selects the same nuclei in the UMAP, and the readout counts them", async () => {
     const page = await open();
     await useTool(page, "Box");
