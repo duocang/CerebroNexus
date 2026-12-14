@@ -48,7 +48,8 @@ import { SpatialPointer } from "./pointer";
 import { SectionScope } from "./scope";
 import { summariseSelection } from "./selection";
 import type { Summary } from "./selection";
-import { imagesForRoi, isEmbedding, viewOfPanel } from "./views";
+import { picturesOfRoi } from "./regions";
+import { isEmbedding, viewOfPanel } from "./views";
 import type { PanelDef, ViewDef } from "./views";
 import { loadEmbedding, makeDefs } from "./panels";
 
@@ -489,7 +490,7 @@ export class SpatialSession {
     const base = await this.baseOf(view.section);
     if (view.sample === null && view.roi === null && view.split === null) return base;
     const roiAware = this.scope.rois.value.length > 0;
-    const sec = this.scope.cut(base, view, (roi, middle) => (roiAware && roi !== null ? imagesForRoi(base.pictures, middle) : base.pictures));
+    const sec = this.scope.cut(base, view, (roi, middle) => (roiAware && roi !== null ? picturesOfRoi(base.pictures, middle, this.scope.presetRoi(view, false)) : base.pictures));
     return sec;
   }
 

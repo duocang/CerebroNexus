@@ -69,7 +69,24 @@ export class SectionImages {
   }
 
   alignOf(sec: Pictured, img: Pick<Picture, "id" | "opacity">): ImageAlign {
-    return this.align.value[`${slot(sec)}/${img.id}`] ?? start(img);
+    return this.alignAt(slot(sec), img);
+  }
+
+  /** The alignment of a picture under the name a section's pictures are kept by (`slot`: the section's id for all its views). */
+  alignAt(key: string, img: Pick<Picture, "id" | "opacity">): ImageAlign {
+    return this.align.value[`${key}/${img.id}`] ?? start(img);
+  }
+
+  /** Whether anything has been set for a picture (by the user, or by the page's own orientation of it): then it is not guessed at. */
+  touched(key: string, img: Pick<Picture, "id">): boolean {
+    return this.align.value[`${key}/${img.id}`] !== undefined;
+  }
+
+  /** Changes the alignment of a picture by the name its section's pictures are kept by; what `setAlign` does for the picture on show. */
+  setAlignAt(key: string, img: Pick<Picture, "id" | "opacity">, patch: Partial<ImageAlign>): void {
+    const id = `${key}/${img.id}`;
+    this.align.value = { ...this.align.value, [id]: { ...(this.align.value[id] ?? start(img)), ...patch } };
+    this.changed();
   }
 
   choose(section: string, image: string | null): void {
@@ -80,9 +97,7 @@ export class SectionImages {
   setAlign(sec: Pictured, patch: Partial<ImageAlign>): void {
     const img = this.picked(sec);
     if (img === null) return;
-    const key = `${slot(sec)}/${img.id}`;
-    this.align.value = { ...this.align.value, [key]: { ...(this.align.value[key] ?? start(img)), ...patch } };
-    this.changed();
+    this.setAlignAt(slot(sec), img, patch);
   }
 
   /** Back to the placement the author gave (SPT-024). */

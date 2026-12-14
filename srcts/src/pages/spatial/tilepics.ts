@@ -16,6 +16,8 @@ import { imageMatrix } from "./data";
 import type { ImageAlign, SectionData } from "./data";
 import type { Pictured, SectionImages } from "./images";
 import { ChannelReader, PointerReadout } from "./channelstats";
+import { AutoOrient, authorOriented } from "./orient";
+import type { OrientInput } from "./orient";
 import { layerChoices, overviewPanel } from "./pictureview";
 import type { PictureInfo } from "./pictureview";
 import { TileGate } from "./tilegate";
@@ -46,6 +48,8 @@ export interface TilePanelRequest {
   bounds: Bounds;
   yDown: boolean;
   views: ViewState["imageViews"];
+  /** What the automatic orientation needs: set when the panel's cells are known. */
+  orient?: OrientInput;
 }
 
 /** A picture a page shows, once for all the panels that show it. */
@@ -58,6 +62,8 @@ export interface TilePicture {
   readonly info: PictureInfo;
   readonly reader: ChannelReader;
   readonly readout: PointerReadout;
+  /** Where the picture's alignment is kept and the cells it lies under, from the first panel that showed it. */
+  orient: OrientInput | undefined;
   /** The channel panel is open: only then are the values under the pointer read. */
   open: boolean;
   /** Why the picture is not drawn (a plane or a channel the state names and the picture does not have), or `null`. */
@@ -105,13 +111,18 @@ export class SectionTiles {
   private overviews = new Set<string>();
   private overviewsNow = new Set<string>();
   private disposed = false;
+  private readonly orienting: AutoOrient;
 
   constructor(
     private readonly dataset: Dataset,
     private readonly renderer: TilePort & PanelPort,
-    private readonly images: Pick<SectionImages, "tiled" | "alignOf">,
+    private readonly images: Pick<SectionImages, "tiled" | "alignOf" | "alignAt" | "setAlignAt" | "touched">,
     private readonly hooks: TileHooks,
-  ) {}
+  ) {
+    this.orienting = new AutoOrient(images, () => {
+      if (!this.disposed) this.version.value++;
+    });
+  }
 
   /** The pictures that have a scheduler, for tests and the probe. */
   active(): TilePicture[] {
@@ -155,11 +166,12 @@ export class SectionTiles {
   }
 
   /** The layer of the tiled picture a section's panel shows, or `undefined` when it shows none or the user hid it; see `layer`. */
-  forPanel(id: string, sec: Pictured & Pick<SectionData, "bounds" | "yDown">, box: Rect, camera: Camera2D, views: ViewState["imageViews"]): TileLayer | undefined {
+  forPanel(id: string, sec: Pictured & Pick<SectionData, "bounds" | "yDown"> & Partial<Pick<SectionData, "xy" | "presets">>, box: Rect, camera: Camera2D, views: ViewState["imageViews"]): TileLayer | undefined {
     const pic = this.images.tiled(sec);
     if (pic === null) return undefined;
     const align = this.images.alignOf(sec, pic);
-    return align.shown ? this.layer({ id, section: sec.base ?? sec.id, pic, align, box, camera, bounds: sec.bounds, yDown: sec.yDown ?? true, views }) : undefined;
+    const orient = sec.xy === undefined ? undefined : { slot: sec.pictureKey ?? sec.id, cells: sec.xy, authored: authorOriented(sec.presets) };
+    return align.shown ? this.layer({ id, section: sec.base ?? sec.id, pic, align, box, camera, bounds: sec.bounds, yDown: sec.yDown ?? true, views, ...(orient === undefined ? {} : { orient }) }) : undefined;
   }
 
   /**
@@ -176,6 +188,7 @@ export class SectionTiles {
       this.seen.add(picture.id);
     }
     const view = r.views[picture.key];
+    picture.orient ??= r.orient;
     const { pic } = r;
     const matrix = imageMatrix(pic, 0, r.align);
     const place: PicturePlace = { matrix, width: pic.width, height: pic.height, camera: r.camera, bounds: r.bounds, rect: { width: r.box.width, height: r.box.height }, yDown: r.yDown };
@@ -278,6 +291,10 @@ export class SectionTiles {
       mine.layer.channels.filter((c) => c.visible).map((c) => c.index),
       mine.layer.plane,
     );
+    const { orient, source } = picture;
+    if (orient !== undefined && source !== undefined) {
+      this.orienting.consider({ ...orient, id: picture.id, pic: picture.pic, layer: mine.layer, has: (k) => this.renderer.hasTile(picture.id, k), decoded: (k) => source.decoded(k), live: () => !this.disposed && this.hooks.live() });
+    }
   }
 
   private pictureOf(r: TilePanelRequest): TilePicture {
@@ -295,6 +312,7 @@ export class SectionTiles {
       open: false,
       problem: null,
       source: undefined,
+      orient: undefined,
       reader: new ChannelReader({
         levels: pic.levels.map((l) => ({ width: l.width, height: l.height, tileW: l.tile_w, tileH: l.tile_h })),
         dtype: pic.dtype,
@@ -320,6 +338,8 @@ export class SectionTiles {
     }
     for (const p of this.pictures.values()) {
       if (!this.seen.has(p.id)) continue;
+      const flipped = p.orient === undefined ? null : this.orienting.said(p.id, p.orient.slot, p.pic);
+      if (flipped !== null) parts.push(flipped);
       if (p.problem !== null) parts.push(`Background unavailable: ${p.pic.label}: ${p.problem}.`);
       else if (p.source !== undefined && p.source.stats.errors > 0) {
         const why = p.source.errors.values().next().value as string | undefined;
