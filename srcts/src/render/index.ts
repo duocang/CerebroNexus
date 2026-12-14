@@ -8,6 +8,9 @@ export { PALETTE_WIDTH, paletteBytes, parseColor, RAMPS, rampBytes, rampColor, R
 export type { RampName } from "./palette";
 export { fitCamera, fitScale, FIT_MARGIN, toPanelPixel, viewMatrix, viewMatrix3 } from "./view";
 export type { Bounds, Rect, View } from "./view";
+export { TileCache, tileName } from "./tilecache";
+export type { TileCacheOptions, TileSampler, TileTexture } from "./tilecache";
+export { checkTileLayer, TILE_DTYPES } from "./tilelayer";
 export { colormapBytes, colormapColor, COLORMAP_NAMES, fadeBytes } from "./colormaps";
 export { CANVAS2D_MAX_CHANNELS, MAX_INFLIGHT, MAX_TILES_PER_DRAW, TILE_BUDGET_BYTES, TILE_IMAGE_LIMIT } from "./tiletypes";
 export type { ColormapName, DecodedTile, TileChannel, TileDtype, TileKey, TileLayer, TileLevel, TileRef, TileSamples, TileStats } from "./tiletypes";
