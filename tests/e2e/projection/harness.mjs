@@ -185,7 +185,7 @@ export async function closeSettings(page) {
 export async function setSlider(page, label, value) {
   const was = (await page.locator(".cnx-drawer[aria-label=Settings]").count()) > 0;
   await openSettings(page);
-  await page.locator(".cnx-slider", { has: page.locator("label", { hasText: label }) }).locator("input").fill(String(value));
+  await page.locator(".cnx-slider", { has: page.locator("label", { hasText: label }) }).locator("input[type=range]").fill(String(value));
   if (!was) await closeSettings(page);
 }
 

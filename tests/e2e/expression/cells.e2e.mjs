@@ -414,6 +414,12 @@ describe("EXP-C-15 the card of a gene of the list", () => {
     assert.equal(card.n, A.n);
     assert.ok(card.nonzero > 0 && card.nonzero <= A.n);
     assert.equal(card.bins.reduce((a, b) => a + b, 0), card.nonzero);
+    const preview = page.locator(".cnx-gene-preview");
+    await preview.waitFor({ state: "visible" });
+    assert.ok(await preview.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
+    }), "The entire preview fits in the viewport");
     await shot(page, "gene-preview");
     // nothing of the view moved: the same genes, colouring, draws and no derived values asked for
     assert.deepEqual(s.controls.genes, ["G001"]);

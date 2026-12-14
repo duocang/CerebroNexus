@@ -227,6 +227,12 @@ export async function hoverGeneRow(c, n = 2) {
     await o.hover();
   } else {
     await c.page.locator(".cnx-gene-list .cnx-gene").nth(n).hover();
+    const preview = c.page.locator(".cnx-gene-preview");
+    await preview.waitFor({ state: "visible", timeout: 15_000 });
+    if (!(await preview.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
+    }))) throw new Error("Gene preview clipped by the viewport");
   }
   await c.sleep(900);
 }
