@@ -114,7 +114,7 @@ export function VirtualTable({ label, columns, rowCount, cell, rowHeight = 24, h
           <div class="cnx-head-filters" style={{ width: `${width}px` }}>
             {columns.map((c, j) => (
               <div key={c.key} style={{ display: "inline-block", width: `${c.width}px` }}>
-                <input type="text" aria-label={`Filter ${c.title}`} value={filters[j] ?? ""} onInput={(e) => onFilter(j, (e.currentTarget as HTMLInputElement).value)} />
+                <input type="text" placeholder="All" aria-label={`Filter ${c.title}`} value={filters[j] ?? ""} onInput={(e) => onFilter(j, (e.currentTarget as HTMLInputElement).value)} />
               </div>
             ))}
           </div>

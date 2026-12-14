@@ -34,7 +34,7 @@ import type { View } from "./view";
 const PANEL = "network";
 /** More motifs than this make the numbers of a motif colouring meaningless as a legend (HLA-017). */
 export const AUTO_LEGEND_MOTIFS = 12;
-const EDGE_OPACITY = 0.35;
+const EDGE_OPACITY = 0.7;
 
 export type LegendMode = "auto" | "always" | "never";
 
