@@ -13,10 +13,12 @@ export interface UploadStats {
   tileBytes: number;
   tileUploads: number;
   tileEvictions: number;
+  /** Tile draws (one tile of one channel is one) since the renderer was made (VIV-13d). */
+  tilesDrawn: number;
 }
 
 export function newStats(): UploadStats {
-  return { bufferUploads: 0, bufferBytes: 0, textureUploads: 0, tileTextures: 0, tileBytes: 0, tileUploads: 0, tileEvictions: 0 };
+  return { bufferUploads: 0, bufferBytes: 0, textureUploads: 0, tileTextures: 0, tileBytes: 0, tileUploads: 0, tileEvictions: 0, tilesDrawn: 0 };
 }
 
 export function compileProgram(gl: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram {

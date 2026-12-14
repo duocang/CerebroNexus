@@ -517,4 +517,16 @@
 - **探针**：`gpu()` 在渲染器收到过瓦片数据（`tileUploads` > 0）之后多出 `tileTextures`、`tileBytes`、`tileUploads`、`tileEvictions`（`Renderer.stats` 里一直有这四个字段，初值 0）；没放过瓦片时 `gpu()` 仍是 `{webgl2, software, backend, capped}`。
 - **上下文丢失**：`putTile` 在上下文丢失后抛 `RenderError`（"the WebGL2 context is lost…"），`dispose` 不抛；丢失后页面要换渲染器并重新放瓦片。
 
+**WebGL2 的多通道加色绘制**（VIV-13d，`srcts/src/render/tiledraw.ts`、`tileshaders.ts`；`renderer.ts` 的 `drawPanel` 在 `pictures.draw`（底图，`imagelayer.ts`）之后调 `TileDrawer.draw`，点和叠加层仍在其后）：
+
+- **选瓦片**：渲染器自己用 `derive` 的 `visibleTiles`（`maxTiles` 为 `MAX_TILES_PER_DRAW`）选这一帧要画的层和瓦片，页面不用告诉它；选中层的瓦片加最粗层的全部瓦片。即使最粗层也超过 256 块（`truncated`）时 `flush` 抛 `RenderError`（写明图的 id）。三维相机的面板不画瓦片。
+- **每个可见通道一趟**：一块瓦片是一个四边形（顶点着色器按"层像素 -> 第 0 层像素 -> `matrix` -> 相机"变换，含剪切；四边形只盖该层的宽高以内、已存行数以内的部分，所以边缘瓦片的补位值和条带层最后一块不存在的行不会画出来）。片元着色器由像素反推出该瓦片自己的 texel（`texelFetch` 最近邻，`usampler2D`、`isampler2D`、`sampler2D` 按 `TileTexture.sampler` 选），只在落在瓦片内时才画，所以相邻瓦片不会重复叠加；样本过窗口 `(v-min)/(max-min)` 钳到 0 至 1，量化成 0 至 255，查 256 级表（通道色：`fadeBytes`；色带：`colormapBytes`，表按"色带名或颜色"缓存，最多 48 张），输出不透明。通道之间 `blendFunc(ONE, ONE)` 相加，红绿蓝各自钳在 255，alpha 钳在 1。32 位整数样本在着色器里转成 float，超过 2^24 的值有舍入（窗口宽时至多差一级）。
+- **先粗后细的效果用深度做**：同一通道里，选中层的瓦片先画并写深度，最粗层的瓦片后画、在已被细层画过的地方深度测试失败，所以细层盖住粗层而不是与之相加；细层某块还没到（`hasTile` 为假）的地方显示最粗层。文件里没有的块（`putTile(…, null)`）只写深度不写颜色，这一处什么也不画，也不退到粗层。每个通道开始前清深度。
+- **改设置不取数不传瓦片**：`visible`、`color`、`min`、`max`、`colormap` 只改 uniform 或查表（颜色或色带第一次出现时传一张 256x1 的小表，计入 `stats.textureUploads`，不计 `tileUploads`），重画一帧；`tileUploads` 不变。
+- **不透明度与底色**（Q-016 第 1 条，待确认）：面板背景透明、不透明度为 1、没有 `image` 时，通道直接加进清空的面板；否则（有底色、有底图、`opacity` 小于 1）先加进一张面板大小的离屏纹理（带深度缓冲，随面板大小重建），再按 `opacity` 以预乘 alpha 盖到面板上。结果与参考实现一致：图范围内每个像素不透明，没有瓦片的地方不动。
+- **每帧点名**：每次画之前 `TileCache.pin(面板 id, 图, 键…)` 点名这一帧要画的所有（可见通道 x 选中层加最粗层）瓦片。
+- **计数**：`stats.tilesDrawn`（累计，一块瓦片的一个通道算一次）、`tileStats().drawn`（该面板最近一次画的次数）。
+- **`rgb` 图**：`TileDrawer.draw` 在 `layer.rgb` 时只点名、不画（VIV-13f 在 `draw` 里加分派：一趟、不查窗口、`sampler` 为 `float` 或 `uint` 的 RGB8、RGBA8、RGB16UI、RGBA16UI 瓦片）。`split` 也还没有（VIV-13g：片元着色器里加一个设备像素 x 的 uniform，对 `side` 为 `left` 或 `right` 的通道丢弃另一侧）；`TileLayer.split` 现在被忽略。
+- **未处理**：上下文丢失后的重画由页面重放瓦片（同上）；真 GPU 上的用时和软件 WebGL2 对 `R32F`、整数纹理 `texelFetch` 的差异未测。
+
 **没有处理的**：上下文丢失（记在 `issues-fp11.md`）：瓦片丢失后由页面重新放进来，渲染器只保证不崩并报明确的错误（VIV-13c，见上）。
