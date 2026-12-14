@@ -7,6 +7,8 @@ import type { Recipe } from "@cnx/protocol";
 import { BridgeError } from "./bridge";
 import type { ShinyPort } from "./bridge";
 import { uploadFile } from "./bldupload";
+import { parseAttached, parseContent, parseFiles } from "./bldcontent";
+import type { BldAttached, BldContent, BldFile } from "./bldcontent";
 
 /** What a data set shows in the data set bar (spec 6.11). */
 export type DatasetStatus = "queued" | "probing" | "configurable" | "ready" | "blocked" | "failed" | "changed" | "relink";
@@ -89,6 +91,12 @@ export interface BldDataset {
   preview: BldPreview | null;
   /** Why the content was read but the preview could not be made from it; `null` when it could, or when it is not read yet. */
   preview_error: string | null;
+  /** What the source brought of the special content; `null` until it is read. */
+  content: BldContent | null;
+  /** What the attachments came to; `null` until `attach` is done. */
+  attached: BldAttached | null;
+  /** The heads of the table files the recipe attaches to this data set. */
+  files: BldFile[];
   /** `null` until the values are written. */
   meta: BldMeta | null;
 }
@@ -307,6 +315,9 @@ function parseDataset(x: unknown, i: number): BldDataset {
     detected: parseDetected(x.detected, `${where}.detected`),
     preview,
     preview_error: orNull(x.preview_error, isText, `${where}.preview_error`),
+    content: parseContent(x.content, `${where}.content`),
+    attached: parseAttached(x.attached, `${where}.attached`),
+    files: parseFiles(x.files, `${where}.files`),
     meta,
   };
 }
