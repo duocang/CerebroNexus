@@ -5,8 +5,18 @@
 
 # Keys an author preset may hold (spec 4.8 `presets`). The Viewer applies them
 # when the section is first shown; the user can change them without touching
-# the data set.
-CNX_SECTION_PRESET_KEYS <- c("rotation_degrees", "flip_x", "flip_y")
+# the data set. The first three turn the whole view, points and picture
+# together; a Trekker picture's preset has only those (spec 4.14).
+CNX_ORIENTATION_KEYS <- c("rotation_degrees", "flip_x", "flip_y")
+CNX_SECTION_PRESET_KEYS <- c(
+  CNX_ORIENTATION_KEYS,
+  "point_size",
+  "point_opacity",
+  "rois"
+)
+# What one ROI of a section may preset; the ones it leaves out come from the
+# section's.
+CNX_ROI_PRESET_KEYS <- c("rotation_degrees", "point_size", "point_opacity")
 
 # Rows of the section as 0-based row numbers of the data set. `rows` is either
 # cell names or 1-based row numbers.
@@ -139,7 +149,99 @@ cnx_default_point_size <- function(xy) {
   0.8 * stats::median(nn)
 }
 
-cnx_section_presets <- function(presets, name) {
+# One value of a preset: a turn in degrees, a flip, a point size (1 to 20
+# pixels, as `defaults.point_size`) or a point opacity (0.1 to 1).
+cnx_preset_value <- function(key, v, bad) {
+  one_number <- is.numeric(v) && length(v) == 1L && is.finite(v)
+  switch(
+    key,
+    rotation_degrees = {
+      if (!one_number) {
+        bad("rotation_degrees must be one finite number")
+      }
+      as.numeric(v)
+    },
+    point_size = {
+      if (!one_number || v < 1 || v > 20) {
+        bad("point_size must be one number from 1 to 20")
+      }
+      as.numeric(v)
+    },
+    point_opacity = {
+      if (!one_number || v < 0.1 || v > 1) {
+        bad("point_opacity must be one number from 0.1 to 1")
+      }
+      as.numeric(v)
+    },
+    {
+      if (!is.logical(v) || length(v) != 1L || is.na(v)) {
+        bad(sprintf("%s must be TRUE or FALSE", key))
+      }
+      v
+    }
+  )
+}
+
+# The keys of `x` (a named list), checked against the ones allowed and taken in
+# the order of `keys`, `NULL` when it has none.
+cnx_preset_keys <- function(x, keys, bad, per = NULL) {
+  if (!is.list(x) || is.null(names(x)) || anyDuplicated(names(x))) {
+    bad("must be a named list")
+  }
+  unknown <- setdiff(names(x), keys)
+  if (length(unknown)) {
+    bad(
+      sprintf(
+        "unknown %s; the keys are %s",
+        paste(unknown, collapse = ", "),
+        paste(keys, collapse = ", ")
+      )
+    )
+  }
+  out <- list()
+  for (key in keys) {
+    v <- x[[key]]
+    if (!is.null(v)) {
+      out[[key]] <- if (!is.null(per) && key == "rois") {
+        per(v)
+      } else {
+        cnx_preset_value(key, v, bad)
+      }
+    }
+  }
+  if (!length(out)) NULL else out
+}
+
+# `rois` of a section's presets, `list(<ROI value> = list(rotation_degrees,
+# point_size, point_opacity))`, in the byte order of the values.
+cnx_roi_presets <- function(rois, bad) {
+  if (
+    !is.list(rois) ||
+      !length(rois) ||
+      is.null(names(rois)) ||
+      anyNA(names(rois)) ||
+      any(!nzchar(names(rois))) ||
+      anyDuplicated(names(rois))
+  ) {
+    bad("rois must be a named list, a name for each ROI value")
+  }
+  out <- lapply(names(rois), function(roi) {
+    why <- function(msg) bad(sprintf("rois[%s]: %s", deparse(roi), msg))
+    one <- cnx_preset_keys(rois[[roi]], CNX_ROI_PRESET_KEYS, why)
+    if (is.null(one)) {
+      why("has no setting")
+    }
+    one
+  })
+  names(out) <- names(rois)
+  out[sort(names(out), method = "radix")]
+}
+
+cnx_section_presets <- function(
+  presets,
+  name,
+  keys = CNX_SECTION_PRESET_KEYS
+) {
   if (is.null(presets)) {
     return(NULL)
   }
@@ -149,42 +251,62 @@ cnx_section_presets <- function(presets, name) {
       class = "cnx_bad_section"
     )
   }
-  if (
-    !is.list(presets) ||
-      is.null(names(presets)) ||
-      anyDuplicated(names(presets))
-  ) {
-    bad("must be a named list")
+  cnx_preset_keys(
+    presets,
+    keys,
+    bad,
+    per = function(v) cnx_roi_presets(v, bad)
+  )
+}
+
+# What the presets of a manifest's sections must obey beyond the schema: a ROI
+# is a value of the ROI column the data set declared, so there must be one; the
+# values are in byte order, and are values of the column when the manifest
+# lists its levels (spec 4.8). Returns one message for each problem.
+cnx_preset_problems <- function(manifest) {
+  out <- character()
+  spatial <- manifest[["spatial"]]
+  column <- spatial[["roi_column"]]
+  levels <- NULL
+  for (m in manifest[["meta"]]) {
+    if (identical(m[["name"]], column) && !is.null(m[["levels"]])) {
+      levels <- unlist(m[["levels"]])
+    }
   }
-  unknown <- setdiff(names(presets), CNX_SECTION_PRESET_KEYS)
-  if (length(unknown)) {
-    bad(
-      sprintf(
-        "unknown %s; the keys are %s",
-        paste(unknown, collapse = ", "),
-        paste(CNX_SECTION_PRESET_KEYS, collapse = ", ")
-      )
-    )
-  }
-  out <- list()
-  for (key in CNX_SECTION_PRESET_KEYS) {
-    v <- presets[[key]]
-    if (is.null(v)) {
+  for (i in seq_along(spatial[["sections"]])) {
+    rois <- spatial[["sections"]][[i]][["presets"]][["rois"]]
+    if (is.null(rois)) {
       next
     }
-    if (key == "rotation_degrees") {
-      if (!is.numeric(v) || length(v) != 1L || !is.finite(v)) {
-        bad("rotation_degrees must be one finite number")
-      }
-      out[[key]] <- as.numeric(v)
-    } else {
-      if (!is.logical(v) || length(v) != 1L || is.na(v)) {
-        bad(sprintf("%s must be TRUE or FALSE", key))
-      }
-      out[[key]] <- v
+    at <- sprintf("spatial.sections[%d].presets.rois", i)
+    keys <- names(rois)
+    if (is.null(column)) {
+      out <- c(
+        out,
+        sprintf(
+          "%s: the data set has no ROI column; call set_spatial(roi_column = )",
+          at
+        )
+      )
+      next
+    }
+    if (!identical(keys, sort(keys, method = "radix"))) {
+      out <- c(out, sprintf("%s: the ROI values are not in byte order", at))
+    }
+    unknown <- if (is.null(levels)) character() else setdiff(keys, levels)
+    if (length(unknown)) {
+      out <- c(
+        out,
+        sprintf(
+          "%s: %s is not a value of the column %s",
+          at,
+          deparse(unknown[[1L]]),
+          deparse(column)
+        )
+      )
     }
   }
-  if (!length(out)) NULL else out
+  out
 }
 
 cnx_w_add_section <- function(st) {
