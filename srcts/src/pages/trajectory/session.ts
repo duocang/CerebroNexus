@@ -3,6 +3,7 @@
 // pictures under the panel (distribution, states by group, metrics) read the same session.
 import { usedLevels } from "../projection/split";
 import { capPanels } from "@cnx/layout";
+import type { LayoutSpec } from "@cnx/layout";
 import { signal } from "@preact/signals";
 import type { Dataset } from "@cnx/dataset";
 import type { Manifest } from "@cnx/protocol";
@@ -109,6 +110,17 @@ export class TrajectorySession extends ScatterSession {
   private async colorColumnLoaded(): Promise<void> {
     const c = this.color.value;
     if (!c.startsWith("@")) await this.loadedGroup(c);
+  }
+
+  readonly columns = signal<number | "auto">("auto");
+  readonly syncZoom = signal(true);
+
+  protected override layoutSpec(count: number): LayoutSpec {
+    return { ...super.layoutSpec(count), columns: this.columns.value };
+  }
+
+  protected override targets(id: string): string[] {
+    return this.syncZoom.value ? this.panels.value.map((panel) => panel.id) : [id];
   }
 
   readonly splitColumn = signal<string | null>(null);
@@ -390,6 +402,8 @@ export class TrajectorySession extends ScatterSession {
     return {
       ...super.controls(),
       splitBy: this.splitColumn.value,
+      columns: this.columns.value,
+      syncZoom: this.syncZoom.value,
       method: this.method.value,
       name: this.name.value,
       colorBy: this.color.value === STATE_COLOR ? "state" : this.color.value === PSEUDOTIME_COLOR ? "pseudotime" : this.color.value,

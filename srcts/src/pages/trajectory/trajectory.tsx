@@ -4,13 +4,14 @@
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { RAMPS } from "@cnx/render";
-import { ColourBar, Drawer, PageHeader, Select } from "@cnx/ui";
+import { ColourBar, Drawer, PageHeader, Select, Switch } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { AppearanceSection, FilterSection, ScatterActions, ScatterStage, useScatter } from "../scatter/frame";
 import { useChartStyle } from "../stats/chartstyle";
 import { DistributionBox } from "./distributionbox";
 import { MetricsBox } from "./metricsbox";
 import { PSEUDOTIME_COLOR, RAMP, TrajectorySession } from "./session";
+import { SelectedCellsTable } from "../projection/selectedcells";
 import { StatesBox } from "./statesbox";
 
 export const NO_TRAJECTORY = "No trajectories available to display.";
@@ -42,7 +43,7 @@ export function TrajectoryPage(props: PageProps): VNode {
   return (
     <section class="cnx-projection cnx-trajectory" data-status={status ?? "loading"}>
       <PageHeader title="Trajectory" subtitle={SUBTITLE} info={INFO} />
-      <div class="cnx-controls">
+      <div class="cnx-controls cnx-toolbar">
         {session !== null && !session.empty && (
           <>
             <Select
@@ -69,6 +70,20 @@ export function TrajectoryPage(props: PageProps): VNode {
               options={[{ value: "", label: "None" }, ...session.groups.map((value) => ({ value, label: value }))]}
               onChange={(v) => void session.splitBy(v || null, every)}
             />
+            {session.splitColumn.value && (
+              <>
+                <Select
+                  label="Columns"
+                  value={String(session.columns.value)}
+                  options={["auto", "1", "2", "3", "4", "5", "6"].map((value) => ({ value, label: value === "auto" ? "Auto" : value }))}
+                  onChange={(v) => {
+                    session.columns.value = v === "auto" ? "auto" : Number(v);
+                    session.push();
+                  }}
+                />
+                <Switch label="Sync zoom" checked={session.syncZoom.value} onChange={(v) => (session.syncZoom.value = v)} />
+              </>
+            )}
             {session.splitColumn.value && (session.notice.value || every) && (
               <label class="cnx-check">
                 <input type="checkbox" checked={every} onChange={(e) => (shell.prefs.showAllPanels.value = e.currentTarget.checked)} /> Show all panels
@@ -92,7 +107,8 @@ export function TrajectoryPage(props: PageProps): VNode {
       {session?.color.value === PSEUDOTIME_COLOR && session.current.value && (
         <ColourBar ramp={RAMPS[RAMP]} label="Pseudotime" min={session.current.value.ptMin} max={session.current.value.ptMax} digits="significant" />
       )}
-      <ScatterStage session={session !== null && session.empty ? null : session} canvas={canvas} frame={frame} failure={failure} bridge={bridge} />
+      <ScatterStage session={session !== null && session.empty ? null : session} canvas={canvas} frame={frame} failure={failure} bridge={bridge} table={false} />
+      {session !== null && !session.empty && <SelectedCellsTable session={session} bridge={bridge} />}
       {session !== null && !session.empty && session.current.value !== null && (
         <>
           <DistributionBox session={session} style={style} palette={palette} />
