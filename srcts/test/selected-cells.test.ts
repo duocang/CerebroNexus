@@ -1,8 +1,16 @@
 // CP-01 to CP-06: what the table of the selected cells does with its rows, and what the plot of the selected cells draws.
-import { describe, expect, it } from "vitest";
+import type { TableSession } from "../src/pages/projection/selectedcells";
+import type { PlotSession } from "../src/pages/projection/selectedplotview";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { selectionBars, selectionPlot, SELECTION_COLORS } from "../src/pages/projection/selectedplot";
 import { cellText, filterLabel, inkOn, listRows, numberStyle, numberText, numericProfile, pageButtons } from "../src/pages/projection/tablemodel";
 import type { DataColumn, RowFilter } from "../src/pages/projection/tablemodel";
+
+it("the table and plot share only the selection and require no projection controls", () => {
+  expectTypeOf<TableSession["effective"]>().toEqualTypeOf<PlotSession["effective"]>();
+  expectTypeOf<keyof TableSession>().toEqualTypeOf<"effective" | "table">();
+  expectTypeOf<Extract<keyof PlotSession, "setProjection" | "state" | "tool">>().toEqualTypeOf<never>();
+});
 
 const text = (key: string, values: string[]): DataColumn => ({ key, name: key, kind: "text", value: (i) => values[i] as string });
 const numeric = (key: string, values: number[]): DataColumn => ({ key, name: key, kind: "numeric", value: (i) => values[i] as number });

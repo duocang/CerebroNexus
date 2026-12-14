@@ -37,7 +37,7 @@ export function ProjectionSplitView({ page, handoff, onSession, onOpen }: SplitV
   const plot = useMemo<PlotSession | null>(() => (session === null ? null : { manifest: session.manifest, reader: session.reader, effective: session.effective, shown: session.shown, colorColumn: () => session.column.value }), [session]);
   return (
     <>
-      <ScatterStage session={session} canvas={canvas} frame={frame} failure={failure} bridge={page.bridge} table={false} />
+      <ScatterStage session={session} canvas={canvas} frame={frame} failure={failure} bridge={page.bridge} legendGroups={session?.legendGroups()} table={false} />
       {session !== null && <SelectedCellsTable session={session} bridge={page.bridge} />}
       {plot !== null && <SelectedCellsPlot session={plot} />}
     </>
