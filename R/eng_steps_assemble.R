@@ -469,6 +469,45 @@ eng_assemble_levels <- function(eff, first_of, kept) {
   out
 }
 
+# What the writer says about the pictures it halved (BI-P17): a note of the
+# build report for each, naming the picture and the section by their names.
+# A picture is halved until its long side is at most 8,192 pixels (spec 4.8);
+# that is not a refusal, but the author should know the first level is smaller
+# than the file.
+eng_assemble_halved <- function(dataset_dir, build) {
+  rows <- build$image_downscaled
+  if (!length(rows)) {
+    return(character())
+  }
+  m <- cnx_read_json(file.path(dataset_dir, "manifest.json"))
+  vapply(
+    rows,
+    function(r) {
+      section <- Filter(
+        function(s) identical(s$id, r$section),
+        m$spatial$sections
+      )[[1L]]
+      picture <- Filter(
+        function(i) identical(i$id, r$picture),
+        section$images
+      )[[1L]]
+      first <- picture$levels[[1L]]
+      sprintf(
+        "picture '%s' of section '%s' is %d x %d pixels, more than a first level may have: it is halved %d time%s, to %d x %d",
+        picture$label,
+        section$name,
+        as.integer(r$source_width),
+        as.integer(r$source_height),
+        as.integer(r$halvings),
+        if (r$halvings == 1L) "" else "s",
+        as.integer(first$width),
+        as.integer(first$height)
+      )
+    },
+    ""
+  )
+}
+
 # -- the step ------------------------------------------------------------------
 
 eng_run_assemble <- function(ctx) {
@@ -492,7 +531,7 @@ eng_run_assemble <- function(ctx) {
         fragments = I(frags$steps),
         assembled_files = build$assembled_files,
         elapsed_seconds = round(proc.time()[["elapsed"]] - started, 3),
-        left_out = I(made$notes)
+        left_out = I(c(made$notes, eng_assemble_halved(path, build)))
       )),
       "\n"
     ))),

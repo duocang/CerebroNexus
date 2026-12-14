@@ -159,7 +159,11 @@ test_that("a recipe that edits the spatial part reruns assemble and package, not
   pic <- esp_png()
   built <- esp_build(esp_recipe(
     file,
-    spatial.images = list(list(section = "section1", label = "mine", file = pic))
+    spatial.images = list(list(
+      section = "section1",
+      label = "mine",
+      file = pic
+    ))
   ))
   base <- built$recipe
   cache <- built$cache
@@ -299,7 +303,10 @@ test_that("only the picture the source brought changes when its align changes", 
   # nothing else in the data set differs: the files, and the manifest without
   # that picture's affine and opacity
   expect_identical(
-    esp_files(moved$path)[setdiff(names(esp_files(moved$path)), "manifest.json")],
+    esp_files(moved$path)[setdiff(
+      names(esp_files(moved$path)),
+      "manifest.json"
+    )],
     esp_files(base$path)[setdiff(names(esp_files(base$path)), "manifest.json")]
   )
   strip <- function(m) {
@@ -367,4 +374,127 @@ test_that("the recipe's refusals name the picture, the section and the column", 
     "not a kept column",
     class = "eng_bad_recipe"
   )
+})
+
+# B-13d (5): a source whose y points up. The writer stores y negated (spec 4.8),
+# so the points are the mirror image of the source's; a picture is y-down. The
+# test places the Xenium mouse brain's DAPI picture where `fit` and `cell_box`
+# put it, with and without `flip_y`, and asks which of the four orientations
+# agrees with the cells: the cells are nuclei, the picture is a nuclear stain,
+# so where there are more cells the picture is brighter. The formula is the
+# one of the placement (spec 4.8.2); the page's pixels are B-13l's.
+test_that("a picture put on points whose y was up is mirrored unless flip_y is given", {
+  esp_skip()
+  skip_if_not_installed("Seurat")
+  dir <- test_path(
+    "..",
+    "..",
+    "inst",
+    "builder",
+    "fixtures",
+    "xenium_mouse_brain"
+  )
+  rds <- file.path(dir, "xenium_mouse_brain.rds")
+  dapi <- file.path(dir, "xenium_mouse_brain_dapi.png")
+  skip_if_not(file.exists(rds) && file.exists(dapi))
+  recipe <- eng_recipe_single(list(
+    kind = "file",
+    path = normalizePath(rds, winslash = "/"),
+    format = "seurat_rds",
+    identity = eng_identity(rds)
+  ))
+  pictures <- list()
+  orientations <- expand.grid(
+    range = c("fit", "cell_box"),
+    flip_x = c(FALSE, TRUE),
+    flip_y = c(FALSE, TRUE),
+    stringsAsFactors = FALSE
+  )
+  for (k in seq_len(nrow(orientations))) {
+    o <- orientations[k, ]
+    pictures[[k]] <- list(
+      section = "fov",
+      label = sprintf("%s-%s-%s", o$range, o$flip_x, o$flip_y),
+      file = list(
+        path = normalizePath(dapi, winslash = "/"),
+        identity = eng_identity(dapi)
+      ),
+      range = list(mode = o$range),
+      align = list(flip_x = o$flip_x, flip_y = o$flip_y)
+    )
+  }
+  built <- esp_build(esp_edit(recipe, spatial.images = pictures))
+  expect_true(validateCerebro(built$path, "full")$ok)
+  ds <- cnx_open_dataset(built$path)
+  section <- ds$section("fov")
+  xy <- section$xy
+  img <- png::readPNG(dapi)
+  gray <- apply(img[,, 1:3, drop = FALSE], c(1, 2), mean)
+  h <- nrow(gray)
+  w <- ncol(gray)
+  # cells per bin of the picture against the picture's mean intensity there
+  bins <- c(40L, 26L)
+  intensity <- matrix(0, bins[[2L]], bins[[1L]])
+  rows <- floor((seq_len(h) - 1) / h * bins[[2L]]) + 1L
+  cols <- floor((seq_len(w) - 1) / w * bins[[1L]]) + 1L
+  for (i in seq_len(bins[[2L]])) {
+    for (j in seq_len(bins[[1L]])) {
+      intensity[i, j] <- mean(gray[rows == i, cols == j])
+    }
+  }
+  agreement <- vapply(
+    section$entry$images,
+    function(pic) {
+      a <- num(pic$affine)
+      det <- a[[1L]] * a[[4L]] - a[[2L]] * a[[3L]]
+      dx <- xy[, 1L] - a[[5L]]
+      dy <- xy[, 2L] - a[[6L]]
+      u <- (a[[4L]] * dx - a[[3L]] * dy) / det
+      v <- (a[[1L]] * dy - a[[2L]] * dx) / det
+      inside <- u >= 0 & u < w & v >= 0 & v < h
+      count <- matrix(0, bins[[2L]], bins[[1L]])
+      bx <- floor(u[inside] / w * bins[[1L]]) + 1L
+      by <- floor(v[inside] / h * bins[[2L]]) + 1L
+      for (i in seq_along(bx)) {
+        count[by[[i]], bx[[i]]] <- count[by[[i]], bx[[i]]] + 1
+      }
+      stats::cor(as.vector(count), as.vector(intensity))
+    },
+    0
+  )
+  names(agreement) <- vapply(section$entry$images, function(p) p$label, "")
+  for (range in c("fit", "cell_box")) {
+    at <- function(fx, fy) agreement[[sprintf("%s-%s-%s", range, fx, fy)]]
+    # only the picture turned upside down agrees with the cells
+    expect_gt(at(FALSE, TRUE), 0.3)
+    expect_lt(at(FALSE, FALSE), 0)
+    expect_lt(at(TRUE, FALSE), 0)
+    expect_lt(at(TRUE, TRUE), at(FALSE, TRUE))
+  }
+})
+
+test_that("a picture halved to fit is a note of the build report, not a refusal (BI-P17)", {
+  esp_skip()
+  file <- esp_source()
+  wide <- esp_png(8201, 21)
+  built <- esp_build(esp_recipe(
+    file,
+    spatial.images = list(list(
+      section = "section1",
+      label = "wide",
+      file = wide,
+      align = list(rotation = 10)
+    ))
+  ))
+  img <- built$manifest$spatial$sections[[1L]]$images[[2L]]
+  expect_identical(img$levels[[1L]]$width, 4101L)
+  info <- cnx_read_json(file.path(
+    built$res[["d01/assemble"]]$dir,
+    "assemble.json"
+  ))
+  expect_length(info$left_out, 1L)
+  expect_match(info$left_out[[1L]], "picture 'wide' of section 'section1'")
+  expect_match(info$left_out[[1L]], "8201 x 21 pixels")
+  expect_match(info$left_out[[1L]], "halved 1 time, to 4101 x 11")
+  expect_true(validateCerebro(built$path, "full")$ok)
 })
