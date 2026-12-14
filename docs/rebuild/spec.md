@@ -597,7 +597,7 @@ f' = rb·(e - mx) + rd·(f - my) + my - dy
 - 一个细胞在某个定义下的克隆，取它在该受体上**第一行（表的顺序，样本按列表顺序）该列非空**的那一行（IMR-009）。四种定义分别取，所以同一个细胞在不同定义下可能来自不同的行。
 - **克隆大小不存**：它是同一个编号在 `rows` 上出现的次数，浏览器数一遍即可。Clonal UMAP 的链选择不适用（IMR-005 的链只管统计页）。
 - 克隆名字（V/J 基因串、CDR3）不进数组：悬停只显示细胞名和扩增等级（IMR-013），统计页读表。
-- 每个样本一张 `immune_repertoire` 表（`key = {sample}`），内容就是传入的那张表。统计页（Abundance、Diversity、Homeostasis、Isotype、Paired Scatter、Clone Sharing、Compare、SizeDist）读这些表，在 R 里算（TODO ST-07 至 ST-09）。
+- 每个样本一张 `immune_repertoire` 表（`key = {sample}`），内容就是传入的那张表。统计页（Abundance、Diversity、Homeostasis、Isotype、Paired Scatter、Clone Sharing、Compare、SizeDist）读这些表，在 R 里算（TODO ST-07 至 ST-09）。Homeostasis 按细胞元数据分组时，保留该列实际出现且非缺失的组。若某组没有克隆，各档比例均显示为零。未使用的因子水平不单列。样本模式保持原有范围。
 - **扩增等级**是 `immune/` 的约定常量，Clonal UMAP 和 Linked views 的克隆面板共用：Single（大小 ≤ 1）`#c7dcf0`、Small（≤ 5）`#8bb8de`、Medium（≤ 20）`#5e9bc7`、Large（≤ 100）`#2f6fd6`、Hyperexpanded（> 100）`#1d4ea0`；没有受体的细胞（背景）`#D9D9D9`。R 里是 `CNX_CLONE_BINS` 和 `CNX_CLONE_OTHER_COLOR`，前端从同一份定义生成。
 - 实测：100 万行表（四个定义各 1,000 级别以内的克隆）`add_immune()` 5.5 秒（WSL，未调优）。
 

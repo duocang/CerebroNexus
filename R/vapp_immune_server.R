@@ -336,6 +336,21 @@ vapp_immune_view <- function(tab, ds, x, p) {
         sort(p$has),
         p$group_values
       )
+      # The repertoire only contains cells with receptor records. Keep groups
+      # present in the cell metadata even when none of their cells has a clone.
+      if (
+        !is.null(p$group_values) && !is.null(p$group) && nzchar(p$group) &&
+          !identical(p$group, "sample")
+      ) {
+        observed <- unique(as.character(ds$meta(p$group)))
+        missing <- setdiff(observed[!is.na(observed)], counts$unit)
+        if (length(missing)) {
+          counts <- rbind(
+            counts,
+            data.frame(unit = missing, abundance = 0L, n_clones = 0L)
+          )
+        }
+      }
       shares <- vapp_immune_homeostasis(counts, thresholds)
       list(
         data = shares,
