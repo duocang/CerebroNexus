@@ -137,3 +137,17 @@
 - **投影面板何时开放**：要等 `detected` 不为 `null`，即表达矩阵写完。原因：默认投影、被排除的 PCA 都是引擎在那一刻写进配方的；之前开放，页面显示的"没有排除"会在默认值到达时翻转，用户的修改还会让引擎不再补默认的排除。代价：表达矩阵不提前算时（磁盘不够，`eng_precompute` 的 `disk`），在它写完之前这个面板不开放（没有对这种情况的测试）。
 - **没做**（规格和配方里没有对应字段，不加没用的选项）：①投影改名：配方没有 `projections.rename`，旧 Builder 也没有；`cnxAssemble(rename = list(projections = ))` 已支持，要做的话要改 schema、`eng_issues`（重名、空名）、`assemble` 三处，请所有者定；②三维投影的轴：写入器的 `axes` 取自降维的列名，配方里没有轴的选项，旧 Builder 也没有；页面现在只写"3 dimensions"；③"Show initially"（`projections.linked`，Linked views 首次打开时同时显示的投影）：规格 6.5.1 有字段，但 6.6.8 写明"清单没有位置"，`assemble` 不写它，加控件就是一个不起作用的选项，所以没加；清单有了位置再加；④旧面板上的点大小、透明度、显示细胞比例属于外观（B-17）；⑤每个投影的小缩略图：预览只画默认投影，没有逐个投影的缩略图。
 - **已知的竞态**：一次修改是页面按"自己手里的那份配方"算出来的（整个 `exclude` 数组、整个 `expression` 对象）。两次点击快到 R 的答复回来之前，第二次基于旧配方，会把第一次盖掉。人手点击（一次往返约几十毫秒）碰不到，e2e 里连点会，所以测试等答复再点。数组"整体替换"是规格 6.5 的定法；要根治得有"在数组里加/删一项"的修改，或让页面在答复回来之前禁用控件，后者页面要记"在等"，与 `no-builder-local-state` 冲突，没做。
+
+## B-20 / B-21：示例与公开演示、构建完成后的动作
+
+- **演示模式 = 每个访客一个工作区**：`bapp_launch(examples_only = TRUE)` 走 `bapp_demo_app_object()`；每个 Shiny 会话新建自己的 `bapp_workspace(demo = ...)`、自己的私有目录（`bapp_demo_session_dir()`，0700，在本次运行的目录下），会话结束时目录和座位一起还。线上协议没有新增消息类型：空闲关闭写在 `bld_state.demo.closed`，"满员"是 HTTP 503 页面（座位在页面请求时和会话开始时各查一次，最后一个座位上的竞态会让后到的会话被关掉）。
+- **写出都在会话目录里**：`bapp_confine(root, path)` 拒绝 `..`、控制字符、根之外的绝对路径、根以下任何一级符号链接、根本身是链接；配方的输出目录只在 `bapp_build_recipe()` 里给引擎注入（`<会话目录>/out`），页面和配方里没有；构建结果给页面的 `path` 只是文件夹名。测试（`test-bapp-demo.R`）三种输入各自单测：`..` 穿越、绝对路径、符号链接（链接指到根外和指在根内都拒）；输出名写成 `../../escape` 的真实构建，只在会话目录里留东西。**符号链接那一条 Windows 上跳过（创建不了链接），在 WSL 里跑过**。
+- **不收上传、不碰任意目录**：演示里上传地址返回 403，`add_files`/`add_folder`/打开 Project 等动作进拒绝名单（`BAPP_DEMO_REFUSED`），有测试保证普通工作区的每个动作不是在允许名单就是在拒绝名单里（以后新增动作会让测试失败而不是悄悄放行）。配方里数据集来源只能是 `{kind:"example", id}`，id 在示例表里；配方里其它地方出现 `path|dir|link|url|file|files|folder` 键一律拒绝。`shiny.maxRequestSize` 设为 1 字节。
+- **人数与空闲**：`CerebroNexus.builder.examples_only_max_sessions`（默认 4）、`CerebroNexus.builder.examples_only_idle_minutes`（默认 15），启动时读一次，非法值直接报错；构建或队列有任务在跑算活动。页面每 30 秒最多发一次 `activity`（点击、按键、滚动）。
+- **`full` 级校验**：`buildCerebro(validation = c("manifest", "full"))` 一路传到 `validateCerebro(level=)`；演示构建用 `full`。`builder-trust.md` 建议去掉"演示里 full 校验"（旧 Builder 没有依据），todo 和任务要求有，所以做了；耗时**未单独测**。
+- **示例**：`R/eng_examples.R` 是一张示例表（`pbmc_seurat`、`pbmc_sce`、`small_spatialdata`、`visium_breast_cancer`、`xenium_mouse_brain`、`pbmc_tcr_bcr`、`trekker_4_tissues`），`eng_example_path()` 由它解析，要现取的走 `.demoDataFetch`。**待所有者定**：示例夹具仍在 `inst/builder/fixtures` 下，切换时要搬；旧 Builder 里"示例带预设（图像、对齐等）"没做（配方的 `file` 对象要路径，与演示模式和 B-13a/B-15 面板冲突）。
+- **访问密钥**：规格 6.13 说任何场景都留密钥，所以演示留密钥；`builder-trust.md` D9 说旧演示没有密钥，二者不同，**请所有者确认**。
+- **演示数据集上限 6 个**（`BAPP_DEMO_MAX_DATASETS`）是我加的，不在规格里。
+- **下载（BOU-609）**：每个会话用 `registerDataObj` 登记一个下载地址，把 `<会话目录>/out/<名>` 压成 zip 返回；只留最新一次构建。依赖 `zip` 包（Suggests），`bapp_access_key` 需要 `openssl`。演示**没有**接到 `launchCerebroBuilder()`，只能经 `bapp_launch(examples_only = )`。
+- **B-21 动作**：Open App（用配方里的 `output$host`/`output$port`，默认 127.0.0.1:8080，端口被占就换空闲端口并显示实际地址，通配地址经 127.0.0.1 访问）、Show folder（`bapp_reveal_command()`：Windows `explorer.exe /select,`、macOS `open -R`、WSL 用 `explorer.exe` 加 `wslpath`、Linux `xdg-open`；`cerebro.builder.reveal` 选项仍可覆盖）、Copy path、View report、Copy report、"Build details"（来自报告：已确认的警告和 `output_members`）。BOU-606/607 已删，页面没有对应控件。**`bapp_reveal` 没有在真实的文件管理器上跑过**（命令构造有单测，e2e 用桩）。
+- **验证**：见各次提交与最终报告；e2e `demo.e2e.mjs` 与 `build.e2e.mjs` 新增的几项以最终报告里写的为准。

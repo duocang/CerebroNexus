@@ -144,6 +144,23 @@ describe("the shortest path", () => {
     assert.ok(!text.includes("a-long-password-1"), "no password in the report");
   });
 
+  test("View report shows the report in the page and hides it again; Copy path puts the folder of the result on the clipboard", async () => {
+    await page.locator("[data-action=view-report]").click();
+    const shown = JSON.parse(await page.locator('[data-field="result.report"]').textContent());
+    assert.ok(shown.datasets.flatMap((d) => d.steps).length >= 4);
+    await page.locator("[data-action=view-report]").click();
+    assert.equal(await page.locator('[data-field="result.report"]').count(), 0);
+    await page.locator("[data-action=copy-path]").click();
+    await page.waitForFunction(() => /copied/i.test(document.querySelector('[data-field="result.copied"]')?.textContent ?? ""), null, { timeout: 15_000 });
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    assert.equal(copied, (await page.locator('[data-field="result.path"]').textContent()).trim());
+  });
+
+  test("the build details list the files of the output", async () => {
+    await page.locator('[data-field="result.details"] summary').click();
+    assert.ok((await page.locator('[data-field="result.files"] li').count()) >= 1);
+  });
+
   test("the connection settings are edits of the output: localhost becomes an address, a port out of range is refused", async () => {
     await page.locator('[data-field="output.connection"] summary').click();
     const host = page.locator('[data-field="output.host"]');
