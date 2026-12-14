@@ -71,6 +71,11 @@ export function SpatialPreview({ store, entry, choice, onSession, spatial }: Spa
         if (!live) return;
         await applyColumn(made, latest.current);
         if (!live) return;
+        for (const section of made.sections) {
+          const recent = spatial?.images?.filter(p => p.file && p.section === section.name).at(-1);
+          const picture = section.images.find(p => p.label === recent?.label);
+          if (picture) made.images.choose(section.id, picture.id);
+        }
         setSession(made);
         onSession(made);
       })
@@ -160,6 +165,14 @@ export function SpatialPreview({ store, entry, choice, onSession, spatial }: Spa
           </select>
         </label>
       )}
+      {session?.sections.filter(s => shown.includes(s.id) && s.images.length > 1).map(s => (
+        <label key={s.id} class="bld-field">
+          <span class="bld-field-label">Picture in {s.name}</span>
+          <select value={session.images.choice.value[s.id] ?? s.images[0]?.id} onChange={e => session.images.choose(s.id, e.currentTarget.value)}>
+            {s.images.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+          </select>
+        </label>
+      ))}
       <div class="bld-preview-frame" ref={frame}>
         <canvas
           ref={canvas}

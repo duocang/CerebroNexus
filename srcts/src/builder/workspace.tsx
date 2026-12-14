@@ -20,6 +20,7 @@ import type { BuilderModel } from "./model";
 import { OutputBar } from "./outputbar";
 import { Preview } from "./preview";
 import type { PreviewChoice } from "./preview";
+import { Pictures } from "./spatial/pictures";
 import { SpatialPreview } from "./spatialpreview";
 import { ProjectBar } from "./projectbar";
 import { SourceActions } from "./sourceactions";
@@ -71,13 +72,14 @@ function PreviewPane({ model, store, entry, choice, sections, spatial }: { spati
 }
 
 /** The panels of the content and of the attached files of the open data set. */
-function panelsOf(model: BuilderModel, dataset: BldDataset | undefined, recipe: RecipeDataset | undefined): VNode | null {
+function panelsOf(store: Store | undefined, doc: Document | null, model: BuilderModel, dataset: BldDataset | undefined, recipe: RecipeDataset | undefined): VNode | null {
   if (dataset === undefined || recipe === undefined) return null;
   const props = { dataset, recipe, jobs: model.jobs.value, connected: model.connected.value, refusals: model.refusals.value, onEdit: (edit: Edit) => model.edit(edit), onAction: (name: string, params: Record<string, unknown>) => model.action(name, params) };
   return (
     <div key={dataset.id}>
       <ContentPanels {...props} />
       <AttachPanels {...props} />
+      {store && doc && (dataset.preview?.sections || dataset.pictures.length) ? <Pictures model={model} dataset={dataset} recipe={recipe} store={store} base={doc.baseURI} /> : null}
     </div>
   );
 }
@@ -169,7 +171,7 @@ export function Workspace({ model, title, store }: WorkspaceProps): VNode {
         meta={metaOf(model, store, state.datasets.find((d) => d.id === current), current === null ? undefined : datasetOf(state.recipe, current), connected, doc)}
         preview={previewOf(model, store, state.datasets.find((d) => d.id === current), current === null ? undefined : datasetOf(state.recipe, current), doc)}
         sourceActions={sourceActionsOf(model, state.project, state.datasets.find((d) => d.id === current), current === null ? undefined : datasetOf(state.recipe, current), connected)}
-        panels={panelsOf(model, state.datasets.find((d) => d.id === current), current === null ? undefined : datasetOf(state.recipe, current))}
+        panels={panelsOf(store, doc, model, state.datasets.find((d) => d.id === current), current === null ? undefined : datasetOf(state.recipe, current))}
         onRename={(id, name) => model.edit(editDatasetName(id, name))}
         onEdit={(edit) => model.edit(edit)}
         onCancel={(id) => model.action("cancel", { dataset: id })}
