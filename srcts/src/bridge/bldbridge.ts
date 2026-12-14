@@ -56,6 +56,18 @@ export interface BldIssue {
   acknowledged: boolean;
 }
 
+/** What R says of the file of a picture of a section (spec 6.12.1). `rgb` is a PNG or JPEG, `tiled` a TIFF; a picture that cannot be read has `null` for the size, the bytes and the kind, and `error` says why. */
+export interface BldPicture {
+  section: string;
+  label: string;
+  width: number | null;
+  height: number | null;
+  /** The size of the file; `null` for a picture the source brought. */
+  bytes: number | null;
+  kind: "rgb" | "tiled" | null;
+  error: string | null;
+}
+
 /** Where the staged data set can be read for the preview: the address of its folder (under the page's own), and the key of the staged fragment it was made from. */
 export interface BldPreview {
   base_url: string;
@@ -87,6 +99,8 @@ export interface BldDataset {
   assays: BldAssay[] | null;
   /** What the gene names say; `null` until the expression matrix is written, which is also when the defaults (species, projections, groups) are put into the recipe. */
   detected: BldDetected | null;
+  /** The pictures of the sections, in the order of the recipe's `spatial.images`; empty when there are none. */
+  pictures: BldPicture[];
   /** `null` until the content is read. */
   preview: BldPreview | null;
   /** Why the content was read but the preview could not be made from it; `null` when it could, or when it is not read yet. */
@@ -215,8 +229,8 @@ export interface BuilderBridge {
   edit(path: readonly string[], value: unknown): number;
   /** Ask R to do something (`sync`, and the actions of the tasks that follow). */
   action(name: string, params?: Record<string, unknown>): number;
-  /** Send a file of the user's to R; it becomes a data set. Rejects with R's reason. */
-  upload(file: File, onProgress?: (sent: number, size: number) => void): Promise<void>;
+  /** Send a file of the user's to R; it becomes a data set, or with `purpose` `picture` it is kept for a picture of a section and R's `sources/<name>` for it comes back (to give to `set_picture`). Rejects with R's reason. */
+  upload(file: File, onProgress?: (sent: number, size: number) => void, purpose?: "picture"): Promise<string | null>;
   connected(): boolean;
   close(): void;
 }
@@ -275,6 +289,31 @@ function parseDetected(x: unknown, where: string): BldDetected | null {
   return { organism, nomenclature };
 }
 
+/** A key that has to be there, though its value may be `null` (R always writes every field of a picture). */
+function present<T>(o: Record<string, unknown>, key: string, ok: (x: unknown) => x is T, where: string): T | null {
+  if (!(key in o)) throw new BridgeError(`${where}.${key} is missing`);
+  return orNull(o[key], ok, `${where}.${key}`);
+}
+
+function parsePictures(x: unknown, where: string): BldPicture[] {
+  if (!isArray(x)) throw new BridgeError(`${where} is missing or not a list`);
+  return x.map((p, i) => {
+    const w = `${where}[${i}]`;
+    if (!isObject(p)) throw new BridgeError(`${w} is not an object`);
+    const kind = present(p, "kind", isText, w);
+    if (kind !== null && kind !== "rgb" && kind !== "tiled") throw new BridgeError(`${w}.kind is ${kind}`);
+    return {
+      section: need(p, "section", isText, w),
+      label: need(p, "label", isText, w),
+      width: present(p, "width", isNumber, w),
+      height: present(p, "height", isNumber, w),
+      bytes: present(p, "bytes", isNumber, w),
+      kind,
+      error: present(p, "error", isText, w),
+    };
+  });
+}
+
 function parseDataset(x: unknown, i: number): BldDataset {
   const where = `bld_state.datasets[${i}]`;
   if (!isObject(x)) throw new BridgeError(`${where} is not an object`);
@@ -313,6 +352,7 @@ function parseDataset(x: unknown, i: number): BldDataset {
     reductions: parseHeadList(x.reductions, `${where}.reductions`, (c, w) => ({ name: need(c, "name", isText, w), dims: need(c, "dims", isNumber, w) })),
     assays: parseHeadList(x.assays, `${where}.assays`, (c, w) => ({ name: need(c, "name", isText, w), layers: need(c, "layers", isTexts, w), default_layer: need(c, "default_layer", isText, w) })),
     detected: parseDetected(x.detected, `${where}.detected`),
+    pictures: parsePictures(x.pictures, `${where}.pictures`),
     preview,
     preview_error: orNull(x.preview_error, isText, `${where}.preview_error`),
     content: parseContent(x.content, `${where}.content`),
@@ -508,13 +548,13 @@ export function createBuilderBridge(port: ShinyPort): BuilderBridge {
     onFault: (cb) => void faultListeners.push(cb),
     edit: (path, value) => send("bld_edit", { path: [...path], value: value === undefined ? null : value }),
     action: (name, params = {}) => send("bld_action", { ...params, action: name }),
-    upload(file, onProgress) {
+    upload(file, onProgress, purpose) {
       if (closed) return Promise.reject(new BridgeError("the bridge is closed"));
       if (uploadTo === null) return Promise.reject(new BridgeError("R has not given this page an address to upload to"));
       if (uploadTo.max_bytes !== null && file.size > uploadTo.max_bytes) {
         return Promise.reject(new BridgeError(`${file.name} is larger than the ${Math.round(uploadTo.max_bytes / 2 ** 20)} MB this Builder takes; give its path instead`));
       }
-      return uploadFile(uploadTo.url, file, { onProgress });
+      return uploadFile(uploadTo.url, file, { onProgress, purpose });
     },
     connected: () => up,
     close() {

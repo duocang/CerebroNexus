@@ -235,8 +235,32 @@ cnx_image_roi <- function(roi, name) {
   as.numeric(roi)
 }
 
+# How opaque the picture starts, 0 to 1 (spec 4.8); `NULL` leaves it out of the
+# manifest, which means 1.
+cnx_image_opacity <- function(opacity, name) {
+  if (is.null(opacity)) {
+    return(NULL)
+  }
+  if (
+    !is.numeric(opacity) ||
+      length(opacity) != 1L ||
+      !is.finite(opacity) ||
+      opacity < 0 ||
+      opacity > 1
+  ) {
+    cnx_abort(
+      sprintf(
+        "picture %s: `opacity` must be one number from 0 to 1",
+        deparse(name)
+      ),
+      class = "cnx_bad_image"
+    )
+  }
+  as.numeric(opacity)
+}
+
 # One entry of the `images` argument of add_section(): list(file, label,
-# affine, roi). Returns the manifest entry.
+# affine, roi, opacity). Returns the manifest entry.
 cnx_section_image <- function(
   st,
   sid,
@@ -246,6 +270,12 @@ cnx_section_image <- function(
   if (!is.list(spec) || (is.null(spec$file) && is.null(spec$url))) {
     cnx_abort(
       "each picture is list(file = , label = , affine = , roi = )",
+      class = "cnx_bad_image"
+    )
+  }
+  if (!is.null(spec$opacity) && !startsWith(root, "spatial/")) {
+    cnx_abort(
+      "a Trekker picture has no `opacity`; the page chooses it",
       class = "cnx_bad_image"
     )
   }
@@ -260,6 +290,7 @@ cnx_section_image <- function(
   }
   label <- spec$label %||% tools::file_path_sans_ext(basename(spec$file))
   cnx_check_rgb_spec(spec, label)
+  opacity <- cnx_image_opacity(spec$opacity, label)
   cnx_claim_name(st, paste0("image:", sid), label)
   iid <- cnx_next_id(st, paste0("image:", sid))
   affine <- cnx_image_affine(spec$affine, label)
@@ -292,5 +323,6 @@ cnx_section_image <- function(
     levels = made$levels
   )
   entry["roi"] <- list(if (is.null(roi)) NULL else I(roi))
+  entry$opacity <- opacity
   entry
 }

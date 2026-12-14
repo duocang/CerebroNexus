@@ -1161,7 +1161,7 @@
     13. **软件渲染的 WebGL2**（13j）：规格 8.7 对 SwiftShader、WARP 只限点数，没限瓦片通道数或面积。建议先不设，13j 测过再定
     14. **上下文丢失**（不做，记进 `issues-fp11.md`）：W-07 没处理，瓦片纹理在丢失后要由页面重新放进来（渲染器不留样本，调度器重新取），13c 只保证丢失后不崩、报明确的错误
 
-- [ ] **VIV-13a 接口、常量、色带表与测试参考**（M）
+- [x] **VIV-13a 接口、常量、色带表与测试参考**（M） `6db3a28b2` — `render/tiletypes.ts`、`Renderer` 的瓦片签名与两个后端的桩、九种色带（与 8.8.0 逐点相差不超过 1）、测试参考实现（手算例逐像素相同）、`contracts.md` 瓦片层一节、Q-016（缺口 1 到 5 按建议先定，待确认）；类型从 `@cnx/derive` 导入再导出（`derive` 不能导入 `render`）；缺字段的 `TileLayer` 抛 `RenderError` 由 13c、13h 实现；`npm run all` 69 个文件 1233 项过
   - 依据：VIV-101、103、108、109、113、906、1020；规格 8.4、8.7；`issues-fp11.md`"没做的"第 1 条（接口定下后要通知 FP-11）
   - 规格：第 8.4、8.7 节；`contracts.md`
   - 依赖：W-07、W-08、VIV-12（都已完成）；**现在可以开工**
@@ -1690,12 +1690,13 @@
   - 不含：界面；装配（B-13d）
   - **B-13b 的完成情况（2026-12-14）**：`srcts/src/derive/placement.ts`（`initialAffine`、`alignedAffine`、`placement`、`matrixAlign`/`recipeAlign`（符号换算只在这里）、`alignMatrix`（`imageMatrix` 现在调它，公式未动）、`fitTarget`、`centerTarget`、`resetTarget`、`insidePicture`、`halvings`/`firstLevelSize`）；`R/eng_spatial_place.R`（`eng_spatial_affine()` 与同名的分步函数）；向量放 `tests/protocol-samples/spatial-placement.json`（按任务指示，不是条目里写的 `tests/reference/`），由 `tools/reference/spatial_placement.R` 用 3×3 矩阵连乘独立算出（不是展开的六数公式），47 个用例加 8 组减半、4 组居中、`inside` 点；测试 `srcts/test/placement.test.ts`、`tests/testthat/test-eng-spatial-place.R`。减半后 `base_affine` 同样前四个数乘 2^k（规格 4.8.2 对 `affine0` 的统一写法）。不含：界面、装配、`base_affine` 的来源（VIV-06）
 
-- [ ] **B-13c 清单的作者预设与 Viewer 的读取**（M）
+- [x] **B-13c 清单的作者预设与 Viewer 的读取**（M） `ebb5544d4` — 清单 `presets` 加 `point_size`、`point_opacity`、`rois`，图片加 `opacity`；写入器与 `validateCerebro` 检查；Viewer 按 section 和 ROI 读取；`session.ts` 先拆出 `looks.ts`（783 行）；`e2e:spatial` 10 项过；tiny 样本三个状态的画布截图哈希与改前相同；`e2e:spatial:reference` 未测；点大小控件仍是倍数，"控件值等于预设"对点大小不成立（待所有者看）
   - 规格：第 4.8 节（`presets`）；`features/spatial.md` SPT-001、SPT-019；B-13a 对缺口 2 至 4 的结论
   - 依赖：B-13a
   - 产物：`inst/cnx/manifest.schema.json`（`presets` 加 `point_size`、`point_opacity`、`rois`，图片加可省的 `opacity`，见规格 4.8；`opacity` 不写等于 1，所以现有 `.cnx` 夹具不用重写）、写入器（`R/cnx_spatial.R` 和 `add_section(presets = )`）、`validateCerebro()` 对新键的检查、`docs/rebuild/cnx-format.md`、`srcts/src/protocol/manifest.gen.ts`；Viewer：`srcts/src/pages/spatial/data.ts` 和 `session.ts` 里点大小、点不透明度、初始旋转按 section 和 ROI 取作者预设（先于页面默认，用户在页面里改了仍覆盖，"重置"回预设）。`session.ts` 已是 800 行：先把"按 section 取外观"相关的几个函数抽到新文件（如 `looks.ts`），不得让 `session.ts` 变长
   - 验收：用写入器造带预设的夹具，打开后该 section 或 ROI 的点大小、不透明度、初始旋转等于预设（SPT-019 的验收线索）；没有预设的现有数据集显示逐像素不变（`e2e:spatial` 的读像素比对不变）；schema 通过与不通过的样例各一组；`validateCerebro(level = "full")` 对新键有测试
   - 不含：配方到清单的装配（B-13d）
+  - **B-13c 的完成情况（2026-12-14，分支 `rebuild/b-13c-presets`，未合并）**：清单：`presets` 加 `point_size`（1–20）、`point_opacity`（0.1–1）、`rois`，图片（`rgb`、`tiled`）加可省的 `opacity`；Trekker 图片的 `preset` 改用只有三项朝向的 `orientation` 定义；`add_section(presets = )` 和图片的 `opacity` 在写入器检查；`cnx_preset_problems()` 在 `finalize()` 和 `validateCerebro()`（两级，类别 `schema`）核对 `rois` 需要 `roi_column`、取值在该列的 level 里、键按字节序。Viewer：`session.ts` 先抽出 `looks.ts`（行为不变，单独一个提交），再按 section 和 ROI 取预设（`SectionLooks`）：初始旋转与翻转、点的像素直径、不透明度；图片 `opacity` 是对齐控件的起点。读法的取舍写在规格 4.8 `presets` 行：不透明度沿用旧 Viewer 的规则（控件等于数据集自己的值时画预设），点大小控件仍是倍数（预设是起始大小，不是控件的值），"自动大小"开着时预设的点大小不起作用；只有一个 ROI 的 section 的单面板视图按这个 ROI 的预设。新样本 `tests/protocol-samples/presets.cnx`（`make-presets.R`、`tools/make_presets_sample.R`）；测试：`test-cnx-presets.R`、`spatialpresets.test.ts`、`tests/e2e/spatial/presets.e2e.mjs`（进了 `e2e:spatial`）。**未测**：`e2e:spatial:reference`（要大数据）；Builder 里写这些预设是 B-13d、B-13k 的事。
 
 - [ ] **B-13d 装配应用空间配方**（L）
   - 规格：第 6.6.8 节（删掉"还没做的"里 spatial 的部分）；`open-questions.md` Q-009 第 2 条；B-13a、B-13b、B-13c 的结论
@@ -1704,12 +1705,13 @@
   - 验收：`test-eng-assemble.R`：(1) 四种 `range` 与 `align` 的组合，产物里的 `affine` 等于 B-13b 的向量；(2) 改 `align`、`transform`、`point`、`roi`、`sample_column`、`roi_column` 之后，`eng_plan` 里只有 `assemble`、`package` 的键变，`eng_precompute()` 要的步骤集合不变（"对齐的编辑不经工作进程"的 R 端）；(3) 同一配方装配两次逐字节相同，`validateCerebro(level = "full")` 通过；(4) 只改源自带图片（`visium-breast-crop`）的对齐时，产物里只有该图的 `affine` 变；(5) y 向上的数据（`xenium-mouse-brain`）上图与点的方向，用 B-13b 的公式算出标志点的位置并写结论（页面上的像素核对在 B-13l）
   - 不含：问题列表（B-13f）；预览（B-13g）
 
-- [ ] **B-13e 图片文件：选取、检查、描述**（M）
+- [x] **B-13e 图片文件：选取、检查、描述**（M） `417079f41` — `image_file` 选择器、`R/bapp_images*.R`、`datasets[].pictures`、BI-X03（截断、扩展名与内容不符、不能解码、超出上限各有夹具）；100 MB PNG 5120×5120：选好到事实出现 3.5–6 秒、工作进程完整检查 9 秒、热状态 `set_picture` 中位 20 ms；满载时主进程个别调用到几百 ms，未达"无超过 100 ms 的阻塞"；`npm run all` 69 文件 1235 项过，pictures+attach e2e 16 项过；B-14 的 `eng_attach_images` 自带一份检查没复用；BI-X03 与 B-13f 的 BI-P13 可能重复
   - 规格：`features/builder-input.md` BI-F21、BI-X03、BI-P13、BI-P17；`features/images-viv.md` VIV-701 至 703、708（PNG/JPEG 的部分）；B-13a 对缺口 8 的结论
   - 依赖：B-13a
   - 产物：`R/bapp_pick.R` 加一类 `image_file`（选单个文件，png、jpg、jpeg、tif、tiff；没有系统对话框时的键入路径和上传同 B-05）；新文件 `R/bapp_images.R`：`bapp_image_facts(path)`（宽、高、字节数、类型，检查文件尾标记，完整解码的检查按 B-13a 放工作进程；错误带原因），事实按文件身份缓存，同一个文件不重读；`bld_action` 里 `pick_picture`、`set_picture` 两个动作的处理（`R/bapp_sync.R`、`R/bapp_app.R` 里只加分发）；事实放进 `bld_state.datasets[].pictures`（形状和 `pick`、`pick_picture`、`set_picture` 的消息见规格 6.12.1）；扩展名是 tif、tiff 时转给 VIV-09 的描述函数（接口名在 VIV-09 里定，之前返回"这类图尚不能读"的阻塞问题）；`BI-X03` 登记的原因文案
   - 验收：每类坏文件（截断、扩展名与内容不符、不能解码、超出解码上限）一个夹具一条测试，问题编号 `BI-X03`，原因写在问题里；选一张 100 MB 的 PNG：从选好到事实出现的时间有记录，页面不卡（主进程里没有超过 100 ms 的阻塞，初测）；会话目录里没有该文件的拷贝；同一文件第二次选取不重新解码（计数器）；没有系统对话框时的上传路径落在会话的 `sources/` 下，配方不引用后清掉
   - 不含：TIFF 的描述（VIV-09）；列表界面（B-13i）；预览（B-13g）
+  - 做了（分支 `rebuild/b-13e-image-files`，未勾选）：`image_file` 选择器（单选、按扩展名过滤）、`R/bapp_images.R`、`R/bapp_images_check.R`（头部在主进程，PNG/JPEG 完整检查在工作进程，按文件身份缓存，最多 2 个并发）、`pick_picture`/`set_picture`、`datasets[].pictures`、`BI-X03`（原因：missing、unsupported、mismatch、truncated、undecodable、too_large、unreadable）、`purpose=picture` 上传（落 `sources/`，配方不引用后清掉）；TIFF 只调用 `img_tiff_info()`。测试：R `test-bapp-images.R`、vitest、e2e `pictures.e2e.mjs` 通过。100 MB PNG（5120x5120，25 Mpx，Windows，机器满载）：选好到事实出现 3.5 至 6 s（含首次冷启动 1.4 至 2 s，那是配方编辑和状态的通用冷启动），完整检查在工作进程 9 s；热状态下主进程调用中位数 set_picture 20 ms、state 25 ms（含两张图）、head 25 ms，满载时个别调用到几百 ms，**首次调用的冷启动超过 100 ms**；同一文件第二次选取计数器不变（1/1），会话目录里 0 个文件。未做：超过 32 Mpx 的 PNG/JPEG 不完整解码；JPEG EXIF 朝向不交换宽高（与旧 Builder 不同）；B-14 的 `eng_attach_images` 自带一份检查，没有复用本函数。
 
 - [ ] **B-13f 空间问题列表**（S）
   - 规格：`features/builder-input.md` 3.5 的 BI-P02、P11 至 P15、P17；B-13a 对缺口 4 的结论

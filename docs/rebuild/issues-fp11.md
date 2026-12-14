@@ -51,7 +51,8 @@
 ## 没做的
 
 1. **`tiled` 图片的 CPU 合成：待 VIV-13 之后。** VIV-13 的 `Renderer` 图像接口还不存在（规格 8.4 的 "大显微图" 一条、todo 的 VIV-13 说明要交接"解码后的样本数组和变换，不只是纹理句柄"）。后备要实现它，需要的东西：每个通道一个单通道样本数组加对比度窗口、颜色或色带、仿射含剪切；只合成视野内的瓦片、按屏幕分辨率逐通道加色；交互时先画上一次的合成。通道数上限 8 随它一起做。VIV-13 定了接口后，在 `canvas2dlayers.ts` 旁加 `canvas2dtiles.ts`，预计 200 至 300 行，总量仍在 1,200 行内。**VIV-13 的作者要把接口的改动通知 FP-11。**
-2. **上下文丢失后重建失败**：WebGL2 路径本来就不处理上下文丢失（`isContextLost` 只在清空时用），后备也没有。一个画布取过 WebGL2 上下文后不能再取 2D，所以丢失后换后备需要页面换一个新画布，是页面层的事，没有做。
+   - 接口已定（VIV-13a）：`PanelSpec.tiles`（`TileLayer`）、`Renderer.putTile`、`hasTile`、`dropTiles`、`tileStats`（`srcts/src/render/tiletypes.ts`），Canvas 2D 里现在是桩（调用 `putTile` 抛 `RenderError`），CPU 合成见 VIV-13h；约定见 `contracts.md` "瓦片层（VIV-13）"，CPU 合成的参考实现在 `srcts/test/helpers/tile-reference.ts`。通道数上限 `CANVAS2D_MAX_CHANNELS` = 8。
+2. **上下文丢失后重建失败**：WebGL2 路径本来就不处理上下文丢失（`isContextLost` 只在清空时用），后备也没有。一个画布取过 WebGL2 上下文后不能再取 2D，所以丢失后换后备需要页面换一个新画布，是页面层的事，没有做。瓦片层（VIV-13）同样：WebGL2 路径上瓦片纹理丢失后，渲染器只保证不崩并报明确的错误，由页面重新 `putTile`（渲染器不留样本，`store` 的缓存留着）；VIV-13a 记。
 3. **Spatial 页三维面板的坐标轴三脚架**：旧 `drawAxes3D` 的三脚架新版 WebGL2 路径也没有（`srcts/src` 里没有对应代码），不属于 FP-11；对等清单里若要，WebGL2 和后备要一起补。
 
 ## 未测

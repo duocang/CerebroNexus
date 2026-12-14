@@ -100,6 +100,23 @@ describe("a file sent from the browser", () => {
     expect(seen).toEqual([UPLOAD_PIECE, UPLOAD_PIECE * 2, UPLOAD_PIECE * 2 + 5]);
   });
 
+  it("says it is a picture when it is one, and gives back the name R kept it under", async () => {
+    FakeXhr.answer = () => ({ status: 200, body: '{"ok":true,"path":"sources/he.png"}' });
+    expect(await uploadFile("u?w=1", file(UPLOAD_PIECE + 5, "he.png"), { purpose: "picture" })).toBe("sources/he.png");
+    expect(FakeXhr.all.map((x) => new URL(x.url, "http://x/").searchParams.get("purpose"))).toEqual(["picture", "picture"]);
+    // a data set has no purpose and no path
+    FakeXhr.all = [];
+    FakeXhr.answer = () => ({ status: 200, body: '{"ok":true}' });
+    expect(await uploadFile("u?w=1", file(10))).toBeNull();
+    expect(new URL(FakeXhr.all[0]?.url ?? "", "http://x/").searchParams.has("purpose")).toBe(false);
+    const port = new FakeBuilderPort();
+    port.up = true;
+    const bridge = createBuilderBridge(port);
+    port.receive("bld_state", statePayload({ upload: { url: "u?w=1", max_bytes: null } }));
+    FakeXhr.answer = () => ({ status: 200, body: '{"ok":true,"path":"sources/he.png"}' });
+    expect(await bridge.upload(file(10, "he.png"), undefined, "picture")).toBe("sources/he.png");
+  });
+
   it("stops at the piece R refuses and gives R's reason", async () => {
     FakeXhr.answer = () => ({ status: 422, body: '{"ok":false,"error":"x.txt is not in a format the Builder reads"}' });
     await expect(uploadFile("u?w=1", file(10, "x.txt"))).rejects.toThrow("x.txt is not in a format the Builder reads");

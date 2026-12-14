@@ -87,6 +87,7 @@ bapp_ws_close <- function(ws) {
   for (pick in ws$picks) {
     bapp_pick_kill(pick)
   }
+  bapp_pictures_stop(ws)
   publish <- ws$build_job$publish
   if (!is.null(publish)) {
     tryCatch(mirai::stop_mirai(publish), error = function(e) NULL)
@@ -103,6 +104,7 @@ bapp_ws_close <- function(ws) {
 #' paths, so it is given the whole one, as a file.
 #' @noRd
 bapp_engine_recipe <- function(recipe, base) {
+  recipe <- bapp_picture_engine_paths(recipe, base)
   for (i in seq_along(recipe$datasets)) {
     s <- recipe$datasets[[i]]$source
     if (identical(s$kind, "upload")) {
@@ -571,6 +573,10 @@ bapp_task_signature <- function(tasks) {
 #' @noRd
 bapp_ws_tick <- function(ws) {
   bapp_ws_project_tick(ws)
+  # what the checks of the pictures found is told to the pages at once
+  if (bapp_ws_pictures_tick(ws)) {
+    bapp_ws_publish(ws)
+  }
   jobs <- ws$jobs
   if (is.null(jobs) || isTRUE(ws$closed)) {
     return(invisible(FALSE))

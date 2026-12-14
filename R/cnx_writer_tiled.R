@@ -709,6 +709,7 @@ cnx_tiled_entry <- function(
     index = index,
     roi = if (is.null(roi)) NULL else I(roi)
   )
+  entry$opacity <- cnx_image_opacity(spec$opacity, label)
   entry
 }
 
