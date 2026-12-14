@@ -372,28 +372,31 @@ describe("the strip of the selection and the readout (LV-15, LV-17, C-17)", () =
 describe("the settings (LV-18, C-20, C-21, LNK-061, LNK-062)", () => {
   it("uses the old names, and puts the colour range in the Data part when the colour is a number", async () => {
     const session = await opened();
-    const el = mount(<LinkedSettings session={session} />);
+    const el = mount(<LinkedSettings session={session} offerAll onAll={(on) => session.setShowAll(on)} />);
     expect(el.textContent).toContain("Point opacity");
     expect(el.textContent).toContain("Show % of cells");
     expect(el.textContent).not.toContain("Colour range");
+    expect(el.textContent).toContain("Show all panels");
+    redo(<LinkedSettings session={session} offerAll={false} onAll={(on) => session.setShowAll(on)} />);
+    expect(el.textContent).not.toContain("Show all panels");
     await act(async () => {
       await session.setChoice("nUMI");
       await settle();
     });
-    redo(<LinkedSettings session={session} />);
+    redo(<LinkedSettings session={session} offerAll onAll={(on) => session.setShowAll(on)} />);
     expect(el.textContent).toContain("Colour range");
   });
 
   it("has the Trekker settings only with a Trekker panel, and they change what is drawn", async () => {
     const session = await opened();
-    const el = mount(<LinkedSettings session={session} />);
+    const el = mount(<LinkedSettings session={session} offerAll onAll={(on) => session.setShowAll(on)} />);
     expect(el.textContent).not.toContain("Dissolve least-confident");
     await act(async () => {
       await session.setPanels([{ kind: "projection", id: "000" }, { kind: "trekker", id: "space" }]);
       await settle();
       await session.trekker.ensure();
     });
-    redo(<LinkedSettings session={session} />);
+    redo(<LinkedSettings session={session} offerAll onAll={(on) => session.setShowAll(on)} />);
     expect(el.textContent).toContain("Dissolve least-confident (%)");
     expect(el.textContent).toContain("Niche radius (µm)");
     expect(el.textContent).toContain("Mark positioning evidence");

@@ -1,6 +1,7 @@
 // The Spatial page (SPT-001 to SPT-008, SPT-012, SPT-019, SPT-021 to SPT-025):
 // the cells of one section, or a grid of sections, on their tissue pictures,
 // with the selection, filters and table of the Projection page.
+import { offerAllPanels } from "../shell/panelpref";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { VNode } from "preact";
 import { browserPickWorker, createPicker } from "@cnx/interact";
@@ -91,6 +92,7 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
     void dataset.manifest().then(async (m) => {
       if (!live) return;
       made = new SpatialSession(dataset, m, renderer, picker, readTokens(), bridge);
+      made.showAll.value = shell.prefs.showAllPanels.value;
       made.usePalette(shell.palette.value);
       fit();
       setSession(made);
@@ -163,6 +165,10 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
     });
   };
 
+  const every = shell.prefs.showAllPanels.value;
+  useEffect(() => {
+    if (session !== null && session.showAll.value !== every) session.setShowAll(every);
+  }, [session, every]);
   const chosen = shell.palette.value;
   useEffect(() => session?.usePalette(chosen), [session, chosen]);
 
@@ -335,9 +341,9 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
           </Section>
           <Section title="Data" info="Show % of cells: Randomly subsamples cells or spots after the active Sample, FOV / section, ROI, and group filters. The same cells are drawn every time, and the counts of the legend follow what is drawn.">
             <Slider label="Show % of cells" min={10} max={100} step={5} value={state.appearance.pct} onChange={(v) => session.setAppearance({ pct: v })} />
-            <label class="cnx-check">
-              <input type="checkbox" checked={session.showAll.value} onChange={(e) => session.setShowAll((e.currentTarget as HTMLInputElement).checked)} /> Show all panels, even without graphics hardware
-            </label>
+            {offerAllPanels(shell) && (<label class="cnx-check">
+              <input type="checkbox" checked={every} onChange={(e) => (shell.prefs.showAllPanels.value = (e.currentTarget as HTMLInputElement).checked)} /> Show all panels, even without graphics hardware
+            </label>)}
           </Section>
           <Marks session={session} />
           <Alignment session={session} />

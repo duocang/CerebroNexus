@@ -10,7 +10,7 @@ import type { ProjectionSession } from "../pages/projection/session";
 import type { SpatialSession } from "../pages/spatial/session";
 import { parseMetaView } from "./metaview";
 import type { MetaView } from "./metaview";
-import type { Edit } from "./recipe";
+import type { Edit, RecipeDataset } from "./recipe";
 
 /** What the page has of the columns of a staged data set: the file is being read, is read, or could not be. */
 export type MetaLoad = { status: "loading" } | { status: "ready"; view: MetaView } | { status: "failed"; error: string };
@@ -86,6 +86,8 @@ export class BuilderModel {
   readonly previewing = signal<ProjectionSession | null>(null);
   /** The spatial session of the preview, when the preview is drawn as the sections; the Viewer's own object. */
   readonly previewingSpatial = signal<SpatialSession | null>(null);
+  /** A local spatial edit is scoped to the preview it was made against. */
+  readonly spatialDraft = signal<{ id: string; fingerprint: string; value: NonNullable<RecipeDataset["spatial"]> } | null>(null);
 
   /** The data set whose page is open. */
   readonly current = computed<string | null>(() => {

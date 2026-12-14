@@ -2,6 +2,7 @@
 // PRJ-124, PRJ-131, PRJ-132): a projection coloured by a grouping column, with
 // its controls from the manifest, a tool bar, and a selection that other pages
 // and R can read.
+import { offerAllPanels } from "../shell/panelpref";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { createPicker } from "@cnx/interact";
 import { browserPickWorker } from "@cnx/interact";
@@ -80,7 +81,10 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
   // Split by: the column the panels are made from, the split session while it is on, and what it opened from
   const [by, setBy] = useState<string | null>(null);
   const [split, setSplit] = useState<ProjectionSplit | null>(null);
-  const [every, setEvery] = useState(false);
+  const every = shell.prefs.showAllPanels.value;
+  useEffect(() => {
+    if (split !== null) void split.setEveryPanel(every);
+  }, [split, every]);
   const handoff = useRef<Handoff | null>(null);
 
   useEffect(() => {
@@ -304,18 +308,17 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
               <>
                 <Select label="Columns" value={String(split.columns.value)} options={COLUMN_CHOICES.map((c) => ({ value: String(c), label: c === "auto" ? "Auto" : String(c) }))} onChange={(v) => split.setColumns(v === "auto" ? "auto" : Number(v))} />
                 <Switch label="Sync zoom" checked={split.sync.value} onChange={(on) => split.setSync(on)} help="Zoom and pan every split panel together" />
-                <label class="cnx-check">
+                {offerAllPanels(shell) && (<label class="cnx-check">
                   <input
                     type="checkbox"
                     checked={every}
                     onChange={(e) => {
                       const on = (e.currentTarget as HTMLInputElement).checked;
-                      setEvery(on);
-                      void split.setEveryPanel(on);
+                      shell.prefs.showAllPanels.value = on;
                     }}
                   />
                   Show all panels, even without graphics hardware
-                </label>
+                </label>)}
               </>
             )}
           </>
