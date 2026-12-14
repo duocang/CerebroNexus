@@ -261,3 +261,22 @@ Rscript tools/reference/content_export.R <检出> <输入目录> <输出目录> 
 - 页面级检查（免疫页、HLA 页、Trekker 页、附加材料页、空间图片叠加是否镜像）：需要 Chrome，没有跑。
 - 带图片的大空间数据（CosMx 图片、`eae`/`ms` 的显微图）的 CNX 重建。
 - `hla_tcr_synthetic.R` 的 30 供体合成数据和 `hla_tcr_bulk.R` 的 Zenodo 数据：没有生成，也就没有大样本量的 HLA 参考。
+
+## 大显微图的验收数据（VIV-20，2026-12-15）
+
+根目录为 Projects/data/large-examples。用 tools/reference/image_inventory.py 读本地压缩包清单，未连接外部站点。原有 xenium-prime.cnx 与 cosmx.cnx 在 WSL 的 validateCerebro(level = "full") 均通过，见 ex20.log。前者 63,162 个细胞、1 个 section、1 张原有背景，后者 793,744 个细胞、8 个 section、0 张图。
+
+### 通过 Seurat 源文件重建
+
+xenium-prime/source/outs.zip 中仅提取 morphology_focus 目录下编号 0000 至 0003 的四个 OME-TIFF 及单文件 morphology.ome.tif，校验 zip CRC。使用 xenium-prime/builder/xenium_prime_seurat.rds、Xenium assay、cluster、mm，section 名 fov。目录里的图片单独放置，运行 Rscript tools/reference/xenium_focus.R <根目录> <四文件目录> <新目录.cnx>。单文件重建沿用相同参数，把 spatial_images 的 fov 值换成 morphology.ome.tif。两份本机结果位于 WSL ~/tmp_cerebro/20261215_0039_focus_gAN0Ce，均通过 full 校验。没有覆盖原有数据。
+
+| 输出 | 实测 | manifest.json 的 MD5 |
+| --- | --- | --- |
+| focus.cnx | 34,154 × 23,912，4 通道，8 层，x 每像素 0.2125，y 每像素 −0.2125 | 825ff7ca198417d4cdc44ed66a7c2fa5 |
+| morphology.cnx | 34,154 × 23,912，13 个 Z 平面，8 层 | ed4f458f09ff6c914f1cf90876318c6a |
+
+四张 focus 原件各自的 MD5 在 ex20.log。单文件 4,675,216,073 字节，MD5 b03f15ca5043ca6ae660a7cd38e99bc0。见 inventory43b.log、build20b.log、single20.log。本机原件与旧发布整包的校验对象不同，不能认作旧包哈希核对。初次脚本使用 Mouse 被引擎拒绝，修正为物种代码 mm。首次清点假设 manifest 储存 fingerprint，改为直接计算清单字节的 MD5。
+
+### 已知缺项
+
+cosmx/source/Lung13_SMI_Flat_data.tar.gz 含 20 个 FOV 的 CellComposite、CellOverlay、CellLabels 和 CompartmentLabels，各 20 张，另有位置等 4 个 CSV。尚未证明已有八个 section 与该批样本的坐标对应。检查了 large-examples、all-demos-app/spatial-assets 和现有清单，未找到可按旧文档校验的两份完整发布包（VIV-1101、VIV-1102）。没有下载 LuCa-7color、MERSCOPE、Xenium 肺 H&E、Vanderbilt 或 SpaceM、MIBI-TOF、IMC。QPTIFF、条带及 RGB 的替代夹具见 test-cnx-tiled-writer.R、test-img-tiff.R；Zarr 见 test-img-zarr.R；远程服务见 test-img-remote.R 的本机夹具；JPEG 2000 见 srcts/test/fixtures/j2k。相应平台覆盖及旧版全量数值对照仍待核实。
