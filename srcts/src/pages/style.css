@@ -23,6 +23,7 @@
   --cnx-color-text: #1c1c1e;
   --cnx-color-muted: #6b6b70;
   --cnx-color-border: #e0e0e0;
+  --cnx-color-check: #878787;
   --cnx-color-border-soft: #ececec;
   --cnx-color-hover: #f4f4f5;
   --cnx-color-pressed: #ecebeb;
@@ -42,6 +43,7 @@
   --cnx-color-bar: #ef944e;
   --cnx-color-float: rgba(255, 255, 255, 0.9);
   --cnx-color-scrim: rgba(28, 28, 30, 0.48);
+  --cnx-color-nav-scrim: rgba(28, 28, 30, 0.36);
   --cnx-color-tip: rgba(28, 28, 30, 0.82);
   --cnx-color-tip-text: #ffffff;
   --cnx-color-tip-line: rgba(255, 255, 255, 0.22);
@@ -189,6 +191,9 @@
   --cnx-guide-rail: 150px;
   --cnx-guide-min-height: 360px;
   --cnx-switch-width: 30px;
+  --cnx-check-size: 18px;
+  --cnx-check-tick-width: 5px;
+  --cnx-check-tick-height: 9px;
   --cnx-switch-height: 18px;
   --cnx-switch-knob: 14px;
   --cnx-info-size: 12px;
@@ -274,6 +279,7 @@
   --cnx-color-text: #f4f4f5;
   --cnx-color-muted: #a1a1a8;
   --cnx-color-border: #3a3a3f;
+  --cnx-color-check: #8a8a90;
   --cnx-color-border-soft: #2c2c30;
   --cnx-color-hover: #26262a;
   --cnx-color-pressed: #303034;
@@ -292,6 +298,7 @@
   --cnx-color-bar: #ef944e;
   --cnx-color-float: rgba(28, 28, 30, 0.9);
   --cnx-color-scrim: rgba(0, 0, 0, 0.6);
+  --cnx-color-nav-scrim: rgba(0, 0, 0, 0.5);
   --cnx-color-select-fill: rgba(255, 112, 19, 0.14);
   --cnx-color-focus: #fb8a3c;
   --cnx-color-switch-off: #3a3a3f;
@@ -446,6 +453,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--cnx-color-acce
 .cnx-drawer .cnx-section h4 { color: var(--cnx-color-muted); font-size: var(--cnx-font-size-micro); font-weight: var(--cnx-font-weight-bold); letter-spacing: var(--cnx-letter-spacing-kicker); text-transform: uppercase; }
 .cnx-info-button { flex: none; min-height: calc(var(--cnx-space-7) + var(--cnx-space-1)); margin-left: var(--cnx-space-2); border-radius: var(--cnx-radius-xs); padding: var(--cnx-space-0) calc(var(--cnx-space-3) + var(--cnx-line-width)); border-color: var(--cnx-color-border); background: transparent; color: var(--cnx-color-muted); font-size: var(--cnx-font-size-small); font-weight: var(--cnx-font-weight-medium); line-height: var(--cnx-line-height); }
 .cnx-section > header .cnx-info-button { margin-left: auto; }
+/* a section of the drawer with nothing in it (the controls it holds are not offered here) is not shown at all */
+.cnx-drawer .cnx-section:not(:has(> :not(header))) { display: none; }
 .cnx-info-button:hover { background: var(--cnx-color-accent-soft); color: var(--cnx-color-accent-strong); border-color: var(--cnx-color-accent-edge); }
 .cnx-info { margin: 0 0 var(--cnx-space-1); color: var(--cnx-color-muted); font-size: var(--cnx-font-size-small); }
 .cnx-info[hidden] { display: none; }
@@ -498,11 +507,12 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--cnx-color-acce
   .cnx-nav-toggle { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--cnx-space-1); position: fixed; left: var(--cnx-space-5); top: var(--cnx-space-5); z-index: var(--cnx-layer-nav); box-sizing: border-box; width: var(--cnx-hamburger-size); height: var(--cnx-hamburger-size); min-height: 0; padding: 0; border-radius: var(--cnx-radius); background: var(--cnx-color-surface); box-shadow: var(--cnx-shadow-1); transition: transform var(--cnx-duration) var(--cnx-ease); }
   .cnx-nav-toggle span { display: block; width: var(--cnx-space-7); height: var(--cnx-rule-width); border-radius: var(--cnx-space-0); background: var(--cnx-color-text); }
   .cnx-shell[data-nav-away="true"] .cnx-nav-toggle { transform: translateY(calc(-2 * var(--cnx-hamburger-size))); }
-  .cnx-nav-close { display: flex; align-items: center; justify-content: center; position: absolute; right: var(--cnx-space-3); top: var(--cnx-space-3); z-index: var(--cnx-layer-float); box-sizing: border-box; width: var(--cnx-nav-close-size); height: var(--cnx-nav-close-size); min-height: 0; padding: 0; border-color: transparent; background: transparent; color: var(--cnx-color-muted); font-size: var(--cnx-font-size-section); }
+  .cnx-nav-close { display: flex; align-items: center; justify-content: center; position: absolute; right: var(--cnx-space-4); top: var(--cnx-space-4); z-index: var(--cnx-layer-float); box-sizing: border-box; width: var(--cnx-nav-close-size); height: var(--cnx-nav-close-size); min-height: 0; padding: 0; border-color: var(--cnx-color-border); border-radius: var(--cnx-radius); background: var(--cnx-color-surface); color: var(--cnx-color-muted); font-size: var(--cnx-font-size-display); line-height: 1; }
+  .cnx-nav-close:hover, .cnx-nav-close:focus-visible { background: var(--cnx-color-hover); color: var(--cnx-color-text); }
   #cnx-main { padding-top: calc(var(--cnx-control-height) + var(--cnx-space-7) + var(--cnx-space-5)); padding-left: var(--cnx-nav-pad-x); padding-right: var(--cnx-nav-pad-x); }
   .cnx-sidebar { position: fixed; left: calc(-1 * min(84vw, var(--cnx-sidebar-narrow)) - var(--cnx-space-7)); top: 0; bottom: 0; width: min(84vw, var(--cnx-sidebar-narrow)); z-index: var(--cnx-layer-drawer); transition: left var(--cnx-duration); }
   .cnx-sidebar.cnx-open { left: 0; box-shadow: var(--cnx-shadow-4); }
-  .cnx-scrim { display: block; position: fixed; inset: 0; background: var(--cnx-color-scrim); z-index: var(--cnx-layer-scrim); }
+  .cnx-scrim { display: block; position: fixed; inset: 0; background: var(--cnx-color-nav-scrim); z-index: var(--cnx-layer-scrim); }
   .cnx-drawer { width: 100%; max-width: none; border: 0; border-radius: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .cnx-sidebar, .cnx-sidebar nav button, button { transition: none; } }
@@ -580,6 +590,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--cnx-color-acce
 .cnx-chart-link:hover { fill-opacity: var(--cnx-opacity-off); }
 .cnx-chart-toolbar { position: absolute; right: 0; top: 0; display: flex; gap: var(--cnx-space-1); z-index: var(--cnx-layer-float); opacity: 0; transition: opacity var(--cnx-duration-fast) ease-out; }
 .cnx-chart:hover .cnx-chart-toolbar, .cnx-chart-toolbar:focus-within { opacity: 1; }
+@media (pointer: coarse) { .cnx-chart-toolbar { opacity: 1; } }
 .cnx-chart-toolbar button { display: inline-flex; align-items: center; gap: var(--cnx-space-2); min-height: 0; padding: var(--cnx-space-0) var(--cnx-space-3); font-size: var(--cnx-font-size-caption); font-weight: var(--cnx-font-weight-bold); }
 .cnx-chart-toolbar .cnx-icon { height: var(--cnx-font-size-caption); }
 /* the legend is part of the chart, at its right, with its title; a narrow chart starts it under the save buttons */
@@ -590,8 +601,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--cnx-color-acce
 .cnx-chart-legend li .cnx-dot { flex: none; width: var(--cnx-chart-swatch); height: var(--cnx-chart-swatch); border-radius: var(--cnx-space-0); }
 .cnx-chart-legend .cnx-legend-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 767px) { .cnx-chart-legend { padding-top: var(--cnx-chart-legend-top); } .cnx-chart-legend h4 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
-.cnx-chart-tip { position: absolute; z-index: var(--cnx-layer-float); background: var(--cnx-color-tip); color: var(--cnx-color-tip-text); border-radius: var(--cnx-radius-xs); padding: var(--cnx-space-3) var(--cnx-space-4); font-size: var(--cnx-font-size-caption); font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
-.cnx-chart-tip .cnx-dot { display: inline-block; margin-right: var(--cnx-space-1); }
+/* the tip of a chart is the old Viewer's light card (.cc-tip), not the dark card of a cell */
+.cnx-chart-hit:hover { fill: var(--cnx-color-hover); }
+.cnx-chart-tip { position: absolute; z-index: var(--cnx-layer-float); background: var(--cnx-color-surface); color: var(--cnx-color-text); border: var(--cnx-line-width) solid var(--cnx-color-border); border-radius: var(--cnx-space-1); box-shadow: var(--cnx-shadow-2); padding: var(--cnx-space-2) var(--cnx-space-3); font-size: var(--cnx-font-size-small); line-height: 1.45; font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
+.cnx-chart-tip .cnx-dot { display: inline-block; margin-right: var(--cnx-space-1); border-radius: var(--cnx-space-0); }
 .cnx-chart-tip-title { font-weight: var(--cnx-font-weight-strong); }
 .cnx-chart-empty { display: flex; align-items: center; justify-content: center; min-height: var(--cnx-canvas-min); color: var(--cnx-color-muted); }
 
@@ -1083,3 +1096,8 @@ div.dt-button-collection .dt-button:hover { background: var(--cnx-color-accent-s
 .cnx-pane-count { flex: none; color: var(--cnx-color-muted); font-size: var(--cnx-font-size-caption); font-weight: var(--cnx-font-weight); white-space: pre; }
 .cnx-pane-badge { display: inline-flex; align-items: center; height: var(--cnx-badge-height); padding: 0 var(--cnx-badge-pad); border: var(--cnx-line-width) solid var(--cnx-color-border); border-radius: var(--cnx-radius-lg); background: var(--cnx-color-hover); color: var(--cnx-color-muted); font-size: var(--cnx-font-size-micro); font-weight: var(--cnx-font-weight-bold); letter-spacing: var(--cnx-letter-spacing-kicker); line-height: 1; text-transform: uppercase; }
 .cnx-pane-enlarge { display: inline-flex; flex: none; align-items: center; gap: var(--cnx-space-1); min-height: 0; padding: var(--cnx-space-0) var(--cnx-space-4); font-size: var(--cnx-font-size-caption); font-weight: var(--cnx-font-weight-heading); }
+/* the checkbox of the Settings drawer and of the plain check rows: the old Viewer's own square (custom.css 804-824), a tick in the accent colour */
+.cnx-check input[type="checkbox"], .cnx-drawer input[type="checkbox"]:not([role="switch"]) { appearance: none; position: relative; flex: 0 0 var(--cnx-check-size); box-sizing: border-box; width: var(--cnx-check-size); height: var(--cnx-check-size); margin: 0; border: var(--cnx-stroke-width) solid var(--cnx-color-check); border-radius: calc(var(--cnx-space-0) + var(--cnx-line-width)); background: var(--cnx-color-surface); cursor: pointer; }
+.cnx-check input[type="checkbox"]:checked, .cnx-drawer input[type="checkbox"]:not([role="switch"]):checked { border-color: var(--cnx-color-accent); }
+.cnx-check input[type="checkbox"]:checked::after, .cnx-drawer input[type="checkbox"]:not([role="switch"]):checked::after { content: ""; position: absolute; left: 50%; top: 45%; box-sizing: border-box; width: var(--cnx-check-tick-width); height: var(--cnx-check-tick-height); border: solid var(--cnx-color-accent); border-width: 0 var(--cnx-rule-width) var(--cnx-rule-width) 0; transform: translate(-50%, -50%) rotate(45deg); }
+.cnx-check input[type="checkbox"]:focus-visible, .cnx-drawer input[type="checkbox"]:not([role="switch"]):focus-visible { outline: var(--cnx-outline-width) solid var(--cnx-color-accent); outline-offset: var(--cnx-space-0); }

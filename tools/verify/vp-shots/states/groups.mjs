@@ -6,6 +6,16 @@ export default {
   page: "groups",
   dataset: "pbmc-tcr-bcr",
   states: {
+    "chart-hover": {
+      desc: "the mouse over the first chart: the save buttons show",
+      keepMouse: true,
+      ...both(async (c) => {
+        const chart = c.page.locator(c.side === "old" ? ".tab-pane.active .cerebro-chart" : "#cnx-main .cnx-chart").first();
+        const box = await chart.boundingBox();
+        await c.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await c.sleep(600);
+      }),
+    },
     empty: { desc: "the page as it opens: composition bars" },
     full: { desc: "the whole page in full height (both boxes)", full: true, old: async () => {}, new: async () => {} },
     sankey: { desc: "Plot type Sankey plot", ...both((c) => pick(c, "Plot type", "Sankey", "groups_by_other_group_plot_type")) },

@@ -78,7 +78,7 @@ export async function takeShot(browser, shot) {
     if (typeof act === "function") {
       await act(c);
       lap("state done");
-      await page.mouse.move(vp.w - 2, vp.h - 2);
+      if (state.keepMouse !== true) await page.mouse.move(vp.w - 2, vp.h - 2);
       await c.settle();
       lap("settled again");
     }
