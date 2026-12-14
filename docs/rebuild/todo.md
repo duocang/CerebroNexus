@@ -1256,12 +1256,13 @@
   - 产物：Z 与 T 滑块（切换只换瓦片，不重建纹理）；概览（整图缩略与视野框，点击或拖动移动视野）；拆分（可拖动的分割线，左右各一组通道）；三者的状态进 `imageViews`
   - 验收：切 Z/T 后画面与 R 端按同一 z、t 读出的瓦片一致；概览里点一处视野中心落在该处；拆分线两侧各只画自己的通道（读像素）；三者的状态往返不变
 
-- [ ] **VIV-16 轮廓**（M）
+- [ ] **VIV-16 轮廓**（M） — 渲染层、derive、独立组件已合入 `d4d8fb38c`（`npm run all` 1617 项过，规则无违规；三态按钮、4 像素门槛、3 万环与 300 万顶点上限、点击命中与 `bounds.bin` 行号逐个核对；真 Chrome 两后端整面板差异>64 的像素 DPR1 0.893%、DPR2 0.027%；63,162 细胞规模合成数据建索引 10 ms、选环 2–5 ms）；**未接进 Spatial 页（VIV-19）；真实 xenium5k `bounds.bin`、与 8.8.0 同视野轮廓数、首次打开用时均未测**，故不勾；与旧版 6 处差别见 contracts.md，待 FP-10；旧 SP-05 的 Cell boundaries 开关要与 Cells 按钮合并
   - 规格：第 4.8（`bounds.bin`）、8.4 节；清单 E 组
   - 依赖：VIV-13i（轮廓夹在瓦片图与点之间的画法次序）、SP-05
   - 参考：旧 `cell_views.js` 里 `cv_spatial_outlines` 的部分；`49c8dbdd1`
   - 产物：轮廓、填充、关闭三态（"Cells"按钮循环）；屏幕上小于 4 像素的不画、最多画 30,000 个、超过 3×10^6 个顶点不显示并提示；点击轮廓内选中该细胞；在 Spatial 页和 Linked views 都可用（Q-011 第 2 条）
   - 验收：xenium5k（63,162 个细胞、约 158 万个顶点）上与旧版同视野的轮廓数一致；选中的细胞与 `bounds.bin` 里的行号一致；大数据集不拖慢首次打开（SP-05 的预算仍满足）
+  - 备注（VIV-16 实现，分支 `rebuild/viv-16-outlines`，未勾选）：`derive/outlines.ts`（选环、分组、命中、三角剖分）、`render` 的 `OverlayLayer.cells`（两个后端）、`pages/spatial/outlines.ts`（`CellOutlines`）、`outlinecolors.ts`、`outlinecontrol.tsx`；**不接进 Spatial 页**，接入点写在 contracts.md 最后一节（VIV-19 做，`session.ts` 要先拆）。数字与证据都在那一节：门槛 4 像素、上限 30,000、3,000,000 顶点、命中的行号等于 `bounds.bin` 的 `cell`、关着或全图视野不发请求、两个后端像素一致；xenium5k 规模按合成数据测过（63,162 个细胞、1,577,979 个顶点，建索引 10 毫秒、选环 2 至 5 毫秒、200 次点击 17 毫秒，负载下）。**未测**：真实 xenium5k 的 `bounds.bin`（本机 `xenium-prime.cnx` 没有边界，要从 `outs.zip` 的 `cell_boundaries.parquet` 重建）、与 8.8.0 同视野的轮廓数、首次打开时间（页面没接）、真 GPU、整页点击选中。
 
 - [ ] **VIV-17 放置、朝向、配准与区域参考的显示**（L）
   - 规格：第 4.8.1 节；清单 D 组

@@ -11,7 +11,7 @@ import { overlayFragment, overlayVertex, thickFragment, thickVertex } from "./sh
 import { viewMatrix } from "./view";
 import type { Bounds, Rect } from "./view";
 import type { Camera } from "@cnx/state";
-import type { OverlayLayer } from "./renderer";
+import type { CellPass, OverlayLayer } from "./renderer";
 
 /** Vertices to a row of the texture of a thick line's vertices. */
 const TEXTURE_WIDTH = 4096;
@@ -56,6 +56,13 @@ export class OverlayDrawer {
     if (layer.lines !== undefined) out.push(layer.lines.xy, layer.lines.segments);
     if (layer.points !== undefined) out.push(layer.points.xy);
     for (const p of layer.polygons ?? []) out.push(p.xy, p.ring);
+    if (layer.cells !== undefined) {
+      out.push(layer.cells.xy);
+      for (const pass of [...layer.cells.under, ...(layer.cells.over ?? [])]) {
+        if (pass.segments !== undefined) out.push(pass.segments);
+        if (pass.triangles !== undefined) out.push(pass.triangles);
+      }
+    }
     return out;
   }
 
@@ -192,6 +199,26 @@ export class OverlayDrawer {
     }
   }
 
+  /** The passes of the cells' polygons: fills as triangles, outlines as lines, in the order given. */
+  private cells(view: Float32Array, rect: Rect, xy: Float32Array, passes: readonly CellPass[]): void {
+    const g = this.gl;
+    for (const pass of passes) {
+      if (pass.triangles !== undefined && pass.triangles.length > 0) {
+        const { program, loc, aXY } = this.thinProgram();
+        g.useProgram(program);
+        for (let k = 0; k < 12; k++) g.disableVertexAttribArray(k);
+        g.uniformMatrix3fv(loc.uView ?? null, false, view);
+        this.color(loc, pass.color, pass.opacity);
+        g.uniform1f(loc.uRound ?? null, 0);
+        g.uniform1f(loc.uSize ?? null, 1);
+        this.attrib(aXY, this.buffers.get(xy), 2, g.FLOAT, false);
+        g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, this.buffers.get(pass.triangles, g.ELEMENT_ARRAY_BUFFER));
+        g.drawElements(g.TRIANGLES, pass.triangles.length, g.UNSIGNED_INT, 0);
+      }
+      if (pass.segments !== undefined) this.lines(view, rect, xy, pass.segments, pass.color, pass.opacity, pass.width ?? 1);
+    }
+  }
+
   /** The lines and polygons meant to lie under the points (`below`), or the rest, over them. */
   draw(spec: OverlayTarget, bounds: Bounds, yDown: boolean, below: boolean): void {
     const layer = spec.overlay;
@@ -200,9 +227,11 @@ export class OverlayDrawer {
     const lines = layer.lines !== undefined && layer.lines.segments.length > 0 && (layer.lines.below === true) === below ? layer.lines : undefined;
     const points = !below && layer.points !== undefined && layer.points.xy.length > 0 ? layer.points : undefined;
     const polygons = below && (layer.polygons?.length ?? 0) > 0;
-    if (lines === undefined && points === undefined && !polygons) return;
+    const cells = layer.cells !== undefined && (below ? layer.cells.under : (layer.cells.over ?? [])).length > 0 ? layer.cells : undefined;
+    if (lines === undefined && points === undefined && !polygons && cells === undefined) return;
     const g = this.gl;
     const view = viewMatrix(camera, bounds, spec.rect, yDown).matrix;
+    if (cells !== undefined) this.cells(view, spec.rect, cells.xy, below ? cells.under : (cells.over ?? []));
     if (polygons) this.polygons(view, spec.rect, layer);
     if (lines !== undefined) this.lines(view, spec.rect, lines.xy, lines.segments, lines.color, lines.opacity, lines.width ?? 1);
     if (points !== undefined) {
