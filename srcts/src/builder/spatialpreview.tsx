@@ -13,6 +13,7 @@ import type { Renderer } from "@cnx/render";
 import type { Store } from "@cnx/store";
 import { Legend, readTokens, THEME_EVENT } from "@cnx/ui";
 import { SpatialSession } from "../pages/spatial/session";
+import { Looks } from "./spatial/looks";
 import { Align, type DragImage } from "./spatial/align";
 import type { BuilderModel } from "./model";
 import { applySpatialDraft } from "./spatialdraft";
@@ -70,7 +71,20 @@ export function SpatialPreview({ store, entry, choice, onSession, spatial, model
       .manifest()
       .then(async (m) => {
         if (!live) return;
-        made = new SpatialSession(dataset, m, renderer, null, readTokens(), null);
+        // Preview the recipe's columns using the same sample and ROI semantics
+        // as a published data set. Never mutate the store's manifest.
+        const layer = m.spatial;
+        const selected = saved?.sections;
+        const manifest = !layer ? m : {
+          ...m,
+          spatial: {
+            ...layer,
+            sample_column: saved?.sample_column ?? layer.sample_column,
+            roi_column: saved?.roi_column ?? layer.roi_column,
+            sections: selected ? layer.sections.filter(s=>selected.includes(s.name)) : layer.sections,
+          },
+        };
+        made = new SpatialSession(dataset, manifest, renderer, null, readTokens(), null);
         fit();
         await made.open();
         if (!live) return;
@@ -179,6 +193,11 @@ export function SpatialPreview({ store, entry, choice, onSession, spatial, model
           </select>
         </label>
       ))}
+      {session && (session.notice.value || session.showAll.value) && <div class="bld-add-buttons">
+        <label><input type="checkbox" checked={session.showAll.value} onChange={e=>session.setShowAll(e.currentTarget.checked)}/>Show all panels</label>
+        {session.notice.value && <span class="bld-hint">Showing {session.panelSections().length} of {session.defs.length} panels. Showing more may slow the preview.</span>}
+      </div>}
+      {session && model && <Looks key={session.chosen.value[0]} session={session} id={entry.key} spatial={saved} edit={e=>model.edit(e)}/>}
       <div class="bld-preview-frame" ref={frame}>
         <canvas
           ref={canvas}

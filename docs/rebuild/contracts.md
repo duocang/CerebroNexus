@@ -621,3 +621,9 @@ WSL，srcts 下运行 npx vitest run test/builderpictures.test.ts（2/2，三个
 Sections 预览里选择一张图，展开 Align。拖动默认移动视图，开启 Drag image 后拖图，取消手势恢复已保存值。上下左右每次一个坐标单位，Y 正向上。拖动尚未松开时只改本地草稿，保存后保持预览直到对应的 R 回执。R 拒绝时按服务端值重绘并显示原因。换图以预览指纹重建画布，防止已关闭的渲染器再被使用。数字框回车或失焦提交，滑块松手或停止 300 ms 提交。Center 和 Fit 用 B-13b 公式。Reset 删除 align。配方中的已有图片以从零开始的序号访问，整次提交只写 align。首次给源图设置位置、清除源图最后的设置或同时改范围时，原子地改 images 列表，源图不能改范围。
 
 WSL，测试在 srcts 下用 node --test 运行 ../tests/e2e/builder/aligncontrols.e2e.mjs。200 步鼠标拖动期间不增加预览请求和编辑，松手 1 条编辑。连续 50 次键盘可达的微调，队列保持 3 项，每 50 ms 检查 Builder 进程树，观测到 1 个 R 进程，未观测到新增 R 进程。WebSocket 编辑至状态回执中位数 / 最大值为 376 / 536 ms。与全套检查并行复测为 610 / 2677 ms，未达到预期 100 ms，非空闲数据。旋转、不透明度、移动、缩放、翻转按实际画布截图比较。alignment.e2e.mjs 对照装配结果，480000 像素差异 0，最大通道差 0。仅验证软件 WebGL2 正确性。前两次控件测试因旧预览关闭时更新已释放的空间而超时，按指纹隔离后复测。规则检查曾将命名为 pending 的局部位置草稿识别为任务状态，已明确命名为 placementDraft。
+
+## B-13k 切片、样本和区域预设（2026-12-14）
+
+Spatial sections 用源顺序显示可选切片，报告 BI-P02 的原因。去掉最后一个切片关闭空间内容。直接选择 Include all sections 时删除子集键。Sample 和 ROI 列写入配方。预览切换样本或区域只影响浏览器，点大小、不透明度和角度按当前设置对象保存。软件渲染默认只画两个面板，提示已显示的数量，Show all panels 可展开其余区域。
+
+WSL，Vitest 的 buildersections.test.tsx 和 spatialpresets.test.ts 共 14/14。59 个切片的列表滚到底时可达第 59 个，起始与末尾均不超过 13 行。Viewer 预设优先级用 B-13c 的 presets.cnx。testthat 的 eng-recipe、cnx-presets 共 252 个断言。真实 Builder 的 sectionlooks.e2e.mjs 先设定和移除 Sample 列，再指定 ROI 列并分开预览。A/B/C 三个区域分别读回点大小 6/12/18、不透明度 0.3/0.6/0.9、角度 25/50/75 度。九次修改对应九次编辑，后台任务保持 3 项，每 50 ms 检查进程树未见新 R 进程。首测下拉框缺少明确的可访问名称。随后软件渲染下第三面板受限，补充数量提示与展开开关后复测通过。

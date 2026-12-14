@@ -44,6 +44,18 @@ export function installProbe(model: BuilderModel, log: StatusLog, target: object
           return {
             dataset: id,
             kind: "spatial",
+            placements: sp.panelSections().flatMap(key => {
+              const def = sp.defOf(key);
+              const sec = sp.section(key);
+              const camera = sp.state.value.panels[sp.index(key)]?.camera;
+              if (!def || !sec || camera?.kind !== "2d") return [];
+              return [{
+                region: sp.scope.presetRoi(def.view, sp.chosen.value.length === 1),
+                size: sp.looks.pixels(def.view, sec),
+                opacity: sp.looks.opacity(def.view, sec),
+                rotation: camera.rotation_degrees ?? 0,
+              }];
+            }),
             loadedPictures: sp.panelSections().flatMap(id => {
               const section = sp.section(id);
               if (!section) return [];
