@@ -215,6 +215,8 @@ describe("HLA-C-04 colour and the legend", () => {
     assert.match(await page.locator("[data-note=hla]").innerText(), /The legend is hidden: \d+ motifs, and motif numbers are arbitrary, so past 12 swatches it maps to nothing/);
     await choose(page, "Colour by", "MHC context");
     await page.waitForFunction(() => window.__cnxProbe.controls().colourBy === "MHC context" && window.__cnxProbe.legend()[0]?.items.length > 0);
+    // The legend updates before the next animation frame draws the nodes.
+    await page.waitForFunction((before) => window.__cnxProbe.panels()[0].drawCount > before, draws);
     s = await snapshot(page);
     assert.equal(s.panels[0].nVisible, nodesBefore);
     assert.equal(s.panels[0].lines.segments, edgesBefore);

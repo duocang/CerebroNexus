@@ -195,7 +195,7 @@ export function MotifNetwork(props: PageProps & { link?: HlaLink }): VNode {
             {hla !== null && hla.initial_samples.length < (hla.filters.sample?.length ?? 0) && <p class="cnx-hint cnx-note-small">{OUTSIDE_COHORT}</p>}
           </Section>
           <Section title="Evidence status" infoNode={<EvidenceInfo />} infoTitle={EVIDENCE_TITLE}>
-            <EvidenceStatus hla={hla} typing={typing} uploads={props.uploadSlot !== undefined && props.uploadSlot !== null} />
+            <EvidenceStatus uploaded={link.uploaded} hla={hla} typing={typing} uploads={props.uploadSlot !== undefined && props.uploadSlot !== null} />
           </Section>
         </Drawer>
       )}

@@ -34,16 +34,40 @@ function HlaStats({ rid, ...props }: PageProps & { rid: string }): VNode {
 }
 
 export const TABS: readonly HlaTab[] = [
-  { id: "Motif Network", render: (p, link) => <MotifNetwork {...p} link={link} /> },
-  { id: "Network data", render: (p, link) => <NetworkData {...p} link={link} /> },
+  { id: "Motif Network", render: (p, link) => <MotifNetwork key={link.revision.value} {...p} link={link} /> },
+  { id: "Network data", render: (p, link) => <NetworkData key={link.revision.value} {...p} link={link} /> },
   { id: "HLA Associations", r: "associations", render: (p) => <HlaStats rid="associations" {...p} /> },
   { id: "Data & QC", r: "data_qc", render: (p) => <HlaStats rid="data_qc" {...p} /> },
 ];
 
 export function HlaPage(props: PageProps): VNode {
   const [tab, setTab] = useState<string>(TABS[0]?.id ?? "");
-  // what the tabs share lasts as long as the page and the data set are the same
+  // R keeps the statistics block mounted between tabs. Read the current
+  // summary on return too, without retaining an upload across data sets.
   const link = useMemo(() => new HlaLink(props.bridge ?? null), [props.dataset]);
+  useEffect(() => {
+    const output = document.getElementById("hla_tcr_motifs-network_override");
+    if (!output) return;
+    let previous = "";
+    const read = () => {
+      const summary = output.textContent ?? "";
+      if (summary === previous) return;
+      previous = summary;
+      if (summary) {
+        try {
+          const value = JSON.parse(summary) as { fingerprint?: string; context?: unknown };
+          if (value.fingerprint === props.dataset.fingerprint) return link.setOverride(value.context);
+        } catch {
+          // A Shiny diagnostic is not a typing summary.
+        }
+      }
+      link.setOverride();
+    };
+    const observer = new MutationObserver(read);
+    observer.observe(output, { childList: true, characterData: true, subtree: true });
+    read();
+    return () => observer.disconnect();
+  }, [link, props.dataset]);
   const [showPackage, setShowPackage] = useState(false);
   useEffect(() => {
     if (!showPackage || tab !== "HLA Associations") return;

@@ -204,7 +204,11 @@ vapp_hla_ui <- function(id) {
         ),
         shiny::actionButton(ns("clear"), "Clear session override"),
         shiny::downloadButton(ns("template"), "Download CSV template"),
-        note("upload_message")
+        note("upload_message"),
+        htmltools::tags$div(
+          hidden = NA,
+          shiny::textOutput(ns("network_override"))
+        )
       )
     ),
     section(

@@ -201,10 +201,23 @@ describe("the HLA & TCR motifs page", () => {
     await tab(page, "associations");
     const a = await ready(page, (x) => x.controls.allele?.choices?.includes("HLA-A*24:02") === true);
     assert.equal(a.controls.allele.choices.length, 4);
+    const network = async (uploaded) => {
+      await page.locator('[data-tab="Motif Network"]').click();
+      await page.waitForFunction((wanted) => {
+        const alleles = window.__cnxProbe.controls()?.alleles;
+        return Array.isArray(alleles) && alleles.length > 0 && alleles.includes("HLA-A*24:02") === wanted;
+      }, uploaded, { timeout: 20000 });
+      await page.locator(".cnx-settings-button").click();
+      const evidence = page.locator('[data-evidence="typing"]');
+      assert.match(await evidence.innerText(), uploaded ? /session override .*genotyped/ : /stored .*unknown/);
+      await page.keyboard.press("Escape");
+    };
+    await network(true);
     await tab(page, "data_qc");
     await page.locator(`[id="${P}-clear"]`).click();
     const cleared = await ready(page, (x) => x.texts.upload_message === "Session HLA override cleared.");
     assert.equal(cleared.texts.source, "Active HLA source: stored (unknown)");
+    await network(false);
     assert.deepEqual(page.problems, []);
     await page.close();
   });

@@ -62,7 +62,7 @@ dist 重建单独提交（`build(dist):`）。
 - 控制栏位置（旧：Chain/Network scope/Colour by/Share/Settings 在四个标签页之上并常驻；新：在 Motif Network 标签页内，R 标签页另有自己的 Chain）。
 - Download analysis 仍在 R 标签页，旧页在 Motif Network 标签页。
 - 页间同步（链 / 等位基因 / 最小 motif 大小在 Motif Network 与 Associations 之间）。
-- 上传的分型未进入 Motif Network。
+- 上传的分型现已进入 Motif Network，见末尾复核。
 - "Split motifs by V" 仅显示，不能改。
 
 ## 5. FP-10 候选
@@ -76,7 +76,7 @@ dist 重建单独提交（`build(dist):`）。
 5. **Download analysis 位置**（HL-08）。旧在 Motif Network 页；新在 R 标签页，用 R 端的 `pkg_min`、`pkg_isolated` 输入而非页上的滑块。依赖候选 1 的同步通道。
 6. **Group filters**。旧：小标签弹层（"sample 4/4"），"None" = 没有细胞；复选列表已恢复相同的 None 行为，All 恢复全部。单值列（如 `cell_type`）引擎不接受为分组列（BI-M05），因此不作筛选 / 着色；未连接节点在新页为一个灰色等级，旧页每个未连接节点各占一个聚类与色相；作者色未使用（旧页用 `hla_distinct_colors`）。空选择不再列作例外。其余差异保留待核对。
 7. **cohort 只能在 `initial_samples` 范围内选**，不能超出 writer 预计算的集合；旧页可对任意样本重算。新页的每条数字已核对一致。原因：图只算一份。建议：保持。
-8. **上传的分型**（Data & QC 页）不进入 Motif Network；旧页进入。需要同步通道 + 浏览器端重算载体状态。建议：与 1 一起做。
+8. **上传的分型**已接入网络。下方复核记录覆盖旧结论。
 9. **Info 对话框**无底部 Close 按钮；`.crb` 字样在引导文字里豁免。建议：加按钮（低代价）；字样保留。
 10. **Network data**：旧有 "Show N entries" 页长菜单与全局 Search 框，新为滚动表加逐列筛选。建议：保持；需要全局搜索再加。
 11. **Split motifs by V** 在新页是禁用的复选框（构建时决定）。旧页可切换并重建。建议：保持。
@@ -89,3 +89,12 @@ dist 重建单独提交（`build(dist):`）。
 2. 候选 6 的空选择已恢复为无细胞，见 HLA Group filters 端到端用例。
 3. 候选 3 是否要求作用域图重新布局（数字已一致）。
 4. Class I × II pair 的新侧核对需要一份含 Class II 细胞的数据；demo 里没有，是否用变体导出补测。
+
+
+## 2026-12-15 复核第 8 项
+
+Data & QC 和 Motif Network 使用同一份会话分型。上传时沿用既有统计模块的 Shiny 文本输出，向本页提供数据集指纹和与文件内分型同结构的摘要。用户文件不写入项目，也不写入跨会话共享的派生缓存。与当前数据集不匹配的摘要不能覆盖图。清除上传、切换数据集后重新读取原分型。
+
+切换分型后，旧分型下的筛选范围及其节点选区可能已经失效，因此重置到全部，保留用户选的链和样本组。已发出的旧请求即使稍后才返回，也不覆盖新值。网络和 Network data 使用同一个 HlaLink。Evidence status 标出 session override 或 stored。无需改 CNX 格式或增加自定义消息。
+
+WSL 测试记录在 catch/rebuild/resume35。rhla.log 四文件 517 条断言，含上传禁用、清除、换数据集和原有数据保持不变。hall.log 五个前端文件、84 项单元测试，含旧请求迟到时保留新值。HLA-031 使用合成样本，通过网络控件和可见来源文字验证上传和清除。首次整组 hlafull.log 中 HLA-C-04 在图例改变后立即检查绘图次数，有一次未看到新帧。复测前改成先等画布完成重绘，原有节点、边和请求数断言均保留。 复测 hall.log 中 26 个网络及统计页浏览器用例全部通过，无跳过。

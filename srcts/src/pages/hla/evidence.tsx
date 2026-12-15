@@ -31,9 +31,10 @@ export interface EvidenceProps {
   typing: HlaTyping | null;
   /** The app lets visitors upload a typing. */
   uploads: boolean;
+  uploaded?: boolean;
 }
 
-export function EvidenceStatus({ hla, typing, uploads }: EvidenceProps): VNode {
+export function EvidenceStatus({ hla, typing, uploads, uploaded }: EvidenceProps): VNode {
   const lineage = hla !== null && hla !== undefined && hla.lineage_column !== null && !hla.lineage_declared ? small(inferredLineage(hla.lineage_column), "warning") : null;
   const caveat = hla !== null && hla !== undefined && hla.tcr_selection !== null && SELECTION[hla.tcr_selection] !== undefined ? SELECTION[hla.tcr_selection] : undefined;
   if (typing === null || !typing.stored) {
@@ -54,7 +55,7 @@ export function EvidenceStatus({ hla, typing, uploads }: EvidenceProps): VNode {
     <div data-evidence="typing">
       <p>
         <b>HLA context source: </b>
-        stored ({source})
+        {uploaded ? "session override" : "stored"} ({source})
       </p>
       <p>{`Coverage: ${typing.covered} / ${typing.n_samples} IR samples typed.`}</p>
       {synthetic && small(SYNTHETIC_NOTE, "warning")}

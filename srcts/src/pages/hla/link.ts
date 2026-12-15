@@ -52,7 +52,23 @@ export class HlaLink {
   private typingLoad: Promise<HlaTyping> | null = null;
   private seeded = false;
 
+  uploaded = false;
+  readonly revision = signal(0);
+
   constructor(private readonly bridge: Bridge | null = null) {}
+
+  /** An upload changes typing-dependent scopes, not the chain or cohort. */
+  setOverride(context?: unknown): void {
+    if (!this.uploaded && context === undefined) return;
+    this.uploaded = context !== undefined;
+    const value = this.uploaded ? parseTyping(context) : null;
+    this.typingLoad = value === null ? null : Promise.resolve(value);
+    this.typing.value = value;
+    this.scopes.clear();
+    this.scope.value = { ...ALL_CELLS, cohort: this.scope.peek().cohort };
+    this.selected.value = null;
+    this.revision.value++;
+  }
 
   /**
    * A data set too large to show whole opens on the deterministic subset of samples the writer chose (HLA-007): the cohort
@@ -94,8 +110,9 @@ export class HlaLink {
       this.typingLoad = wanted
         ? bridge.derive({ fingerprint: ds.fingerprint, kind: "hla_typing", params: {} }).then(parseTyping, () => NO_TYPING)
         : Promise.resolve(NO_TYPING);
-      void this.typingLoad.then((t) => {
-        this.typing.value = t;
+      const request = this.typingLoad;
+      void request.then((t) => {
+        if (this.typingLoad === request) this.typing.value = t;
       });
     }
     return this.typingLoad;

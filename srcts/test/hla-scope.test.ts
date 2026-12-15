@@ -215,6 +215,27 @@ async function opened(asks: string[] = []): Promise<{ s: NetworkSession; link: H
 }
 
 describe("the Motif Network on the fixture, by scope", () => {
+  it("keeps the active upload when a previous stored response arrives, then restores stored typing", async () => {
+    const { ds } = await opened();
+    const manifest = await ds.manifest();
+    const asks: string[] = [];
+    const link = new HlaLink(bridgeOf(asks));
+    link.scope.value = { ...ALL_CELLS, kind: "allele", allele: "HLA-A*02:01", cohort: { sample: ["s1"] } };
+    link.chain.value = "TRB";
+    const pending = link.loadTyping(ds, manifest);
+    link.setOverride({ ...ANSWER, source_type: "genotyped", alleles: [] });
+    await pending;
+    expect(link.typing.value?.alleles).toEqual([]);
+    expect(link.scope.value.kind).toBe("all");
+    expect(link.scope.value.cohort).toEqual({ sample: ["s1"] });
+    expect(link.chain.value).toBe("TRB");
+    expect((await link.loadTyping(ds, manifest)).alleles).toEqual([]);
+    expect(asks).toHaveLength(1);
+    link.setOverride();
+    expect((await link.loadTyping(ds, manifest)).alleles.length).toBeGreaterThan(0);
+    expect(asks).toHaveLength(2);
+  });
+
   it("asks R for the typing once, however many sessions and scopes, and offers the scope and the carrier colouring", async () => {
     const asks: string[] = [];
     const { s } = await opened(asks);

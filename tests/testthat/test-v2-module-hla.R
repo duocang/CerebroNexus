@@ -212,6 +212,16 @@ test_that("an upload replaces the typing for the session, and clearing brings th
       "Active HLA source: session override (genotyped)"
     )
     expect_equal(output$untyped_note, "")
+    graph <- jsonlite::fromJSON(output$network_override, simplifyVector = FALSE)
+    expect_identical(graph$fingerprint, ds$fingerprint)
+    expect_identical(graph$context$source_type, "genotyped")
+    expect_setequal(
+      vapply(graph$context$alleles, function(a) a$allele, ""),
+      allele_choices()$allele
+    )
+    expect_false("HLA-A*24:02" %in% vapply(
+      vapp_hla_context_work(ds)$alleles, function(a) a$allele, ""
+    ))
     # the alleles and the calls follow at once
     expect_true("HLA-A*24:02" %in% allele_choices()$allele)
     session$setInputs(
@@ -223,6 +233,7 @@ test_that("an upload replaces the typing for the session, and clearing brings th
     expect_equal(s$hla_status, c("carrier", "non-carrier", "carrier"))
     session$setInputs(clear = 1)
     expect_equal(output$upload_message, "Session HLA override cleared.")
+    expect_equal(output$network_override, "")
     expect_equal(output$source, "Active HLA source: stored (unknown)")
     # a file that is no typing leaves the page on what it had
     bad <- withr::local_tempfile(fileext = ".csv")
@@ -246,6 +257,7 @@ test_that("an upload is refused where the app does not take uploads (HLA-031)", 
     expect_equal(output$uploads, "no")
     expect_equal(output$source, "Active HLA source: stored (unknown)")
     expect_equal(output$upload_message, "")
+    expect_equal(output$network_override, "")
   })
 })
 
@@ -267,12 +279,14 @@ test_that("the typing of an upload goes with the data set it was given for", {
         upload = list(datapath = hla_upload_file(), name = "typing.csv")
       )
       expect_match(output$source, "session override")
+      expect_true(nzchar(output$network_override))
       current(other)
       session$flushReact()
       expect_equal(
         output$upload_message,
         "Data set changed - the uploaded HLA typing was cleared."
       )
+      expect_equal(output$network_override, "")
       current(ds)
       session$flushReact()
       expect_equal(output$source, "Active HLA source: stored (unknown)")
