@@ -63,7 +63,7 @@ function PreviewPane({ model, store, entry, choice, sections, spatial }: { spati
         </div>
       )}
       {view === "spatial" && sections > 0 ? (
-        <SpatialPreview key={JSON.stringify([entry.fingerprint, spatial?.sample_column, spatial?.roi_column, spatial?.sections])} model={model} saved={spatial} spatial={settings} store={store} entry={entry} choice={choice} onSession={(s) => (model.previewingSpatial.value = s)} />
+        <SpatialPreview key={JSON.stringify([entry.fingerprint, spatial?.sample_column, spatial?.roi_column, spatial?.sections, model.state.value?.datasets.find(d=>d.id===entry.key)?.pictures.filter(p=>p.microscopy).map(p=>[p.section,p.label,p.microscopy?.picture,p.microscopy?.affine])])} model={model} saved={spatial} spatial={settings} store={store} entry={entry} choice={choice} onSession={(s) => (model.previewingSpatial.value = s)} />
       ) : (
         <Preview store={store} entry={entry} choice={choice} onSession={(s) => (model.previewing.value = s)} />
       )}

@@ -3,7 +3,7 @@
 // `bld_action` (JSON text in one input each); R answers with `bld_state` and
 // `bld_jobs`. The page keeps no copy of its own: what it shows is the last
 // state R sent.
-import type { Recipe } from "@cnx/protocol";
+import type { Manifest, Recipe } from "@cnx/protocol";
 import { BridgeError } from "./bridge";
 import type { ShinyPort } from "./bridge";
 import { uploadFile } from "./bldupload";
@@ -57,7 +57,25 @@ export interface BldIssue {
 }
 
 /** What R says of the file of a picture of a section (spec 6.12.1). `rgb` is a PNG or JPEG, `tiled` a TIFF; a picture that cannot be read has `null` for the size, the bytes and the kind, and `error` says why. */
+type Tile = Extract<NonNullable<Manifest["spatial"]>["sections"][number]["images"][number], { kind: "tiled" }>;
+type Microscopy = Pick<Tile, "dtype" | "samples" | "rgb" | "byte_order" | "size_z" | "size_t" | "physical_size" | "channels"> & {
+  picture: string;
+  affine?: Tile["affine"];
+  pyramid: Tile["levels"];
+};
+
+function microscopy(value: unknown, where: string): Microscopy {
+  if (!isObject(value) || !isText(value.picture) || !/^[0-9a-f]{16}$/.test(value.picture) ||
+      !isArray(value.channels) || !value.channels.length || !isArray(value.pyramid) || !value.pyramid.length ||
+      !isNumber(value.size_z) || !isNumber(value.size_t) || !isText(value.dtype) ||
+      (value.affine !== undefined && (!isArray(value.affine) || value.affine.length !== 6 || !value.affine.every(isNumber)))) {
+    throw new BridgeError(where + " has an invalid TIFF description");
+  }
+  return value as unknown as Microscopy;
+}
+
 export interface BldPicture {
+  microscopy?: Microscopy;
   section: string;
   label: string;
   width: number | null;
@@ -226,6 +244,7 @@ export interface BldState {
   datasets: BldDataset[];
   build: BldBuild;
   /** `null` when this page cannot upload. */
+  tileUrl?: string;
   upload: BldUpload | null;
   /** The bundled examples, always (a local Builder offers them too). */
   examples: BldExample[];
@@ -348,6 +367,7 @@ function parsePictures(x: unknown, where: string): BldPicture[] {
       height: present(p, "height", isNumber, w),
       bytes: present(p, "bytes", isNumber, w),
       kind,
+      ...(p.microscopy ? {microscopy:microscopy(p.microscopy,w)} : {}),
       error: present(p, "error", isText, w),
     };
   });
@@ -540,6 +560,7 @@ export function parseState(payload: unknown): BldState {
     issues: need(payload, "issues", isArray, "bld_state").map(parseIssue),
     datasets: need(payload, "datasets", isArray, "bld_state").map(parseDataset),
     build: parseBuild(build),
+    ...(isText(payload.tile_url) ? {tileUrl:payload.tile_url} : {}),
     upload: parseUpload(payload.upload),
     examples: parseExamples(payload.examples),
     demo: parseDemo(payload.demo),

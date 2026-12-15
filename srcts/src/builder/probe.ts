@@ -56,6 +56,7 @@ export function installProbe(model: BuilderModel, log: StatusLog, target: object
                 rotation: camera.rotation_degrees ?? 0,
               }];
             }),
+            tiles: sp.tiles.stats(),
             loadedPictures: sp.panelSections().flatMap(id => {
               const section = sp.section(id);
               if (!section) return [];

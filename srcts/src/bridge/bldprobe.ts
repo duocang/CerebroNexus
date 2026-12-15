@@ -55,6 +55,7 @@ export interface ProbePreview {
   kind: "projection" | "spatial";
   /** The sections drawn, by name (empty for the projection). */
   sections: string[];
+  tiles?: { pictures: number; requests: number; delivered: number; cancelled: number; errors: number };
   loadedPictures?: string[];
   placements?: { region: string | null; size: number; opacity: number; rotation: number }[];
   status: "loading" | "ready" | "error";

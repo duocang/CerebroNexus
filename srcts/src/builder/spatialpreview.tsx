@@ -6,7 +6,7 @@
 // point-drawing code here.
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { VNode } from "preact";
-import { Dataset } from "@cnx/dataset";
+import { PreviewChannels, PreviewDataset, previewTiles } from "./microscopy";
 import type { DatasetEntry } from "@cnx/protocol";
 import { createRenderer } from "@cnx/render";
 import type { Renderer } from "@cnx/render";
@@ -57,7 +57,9 @@ export function SpatialPreview({ store, entry, choice, onSession, spatial, model
       setFailure(e instanceof Error ? e.message : String(e));
       return;
     }
-    const dataset = new Dataset(entry, store);
+    const dataset = new PreviewDataset(entry, store);
+    const endpoint = model?.state.value?.tileUrl;
+    if (endpoint) dataset.endpoint = new URL(endpoint, document.baseURI).href;
     let live = true;
     let made: SpatialSession | null = null;
     const fit = (): void => {
@@ -69,7 +71,9 @@ export function SpatialPreview({ store, entry, choice, onSession, spatial, model
     };
     void dataset
       .manifest()
-      .then(async (m) => {
+      .then(async (raw) => {
+        const pictures = model?.state.value?.datasets.find(d=>d.id===entry.key)?.pictures ?? [];
+        const m = dataset.endpoint ? previewTiles(raw, pictures) : raw;
         if (!live) return;
         // Preview the recipe's columns using the same sample and ROI semantics
         // as a published data set. Never mutate the store's manifest.
@@ -193,6 +197,8 @@ export function SpatialPreview({ store, entry, choice, onSession, spatial, model
           </select>
         </label>
       ))}
+      {session?.tiles.notice.value && <p role="alert">{session.tiles.notice.value}</p>}
+      {session && <PreviewChannels session={session}/>}
       {session && (session.notice.value || session.showAll.value) && <div class="bld-add-buttons">
         <label><input type="checkbox" checked={session.showAll.value} onChange={e=>session.setShowAll(e.currentTarget.checked)}/>Show all panels</label>
         {session.notice.value && <span class="bld-hint">Showing {session.panelSections().length} of {session.defs.length} panels. Showing more may slow the preview.</span>}
