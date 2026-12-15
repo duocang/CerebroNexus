@@ -24,8 +24,8 @@ after(async () => {
 });
 
 /** A page on a data set, settled. */
-async function open(dataset = "a") {
-  const page = await browser.newPage({ viewport: { width: 1100, height: 720 } });
+async function open(dataset = "a", hasTouch = false) {
+  const page = await browser.newPage({ hasTouch, viewport: { width: 1100, height: 720 } });
   page.problems = [];
   page.on("pageerror", (e) => page.problems.push(`pageerror: ${e.message}`));
   page.on("console", (m) => {
@@ -362,6 +362,9 @@ describe("PRJ-C-05 filters: the cells that pass every one, and none at all", () 
   const keepOnly = async (page, column, levels) => {
     const menu = await menuOf(page, column);
     await menu.locator("button", { hasText: "None" }).click();
+    // Applying a column filter can load it first. check() would silently
+    // skip a box that was still checked from the previous selection.
+    await menu.locator("input:checked").first().waitFor({ state: "detached" });
     for (const l of levels) await menu.locator(".cnx-check", { hasText: new RegExp(`^\\s*${l}\\s*$`) }).locator("input").check();
     await page.keyboard.press("Escape");
     await settled(page);
@@ -563,6 +566,34 @@ describe("PRJ-C-11 the table of the selected cells", () => {
       .split("\n")
       .map((line) => [...line.matchAll(/"((?:[^"]|"")*)"|([^,]+)|(?<=,)(?=,|$)/g)].map((m) => (m[1] !== undefined ? m[1].replaceAll('""', '"') : (m[2] ?? ""))));
 
+  for (const touch of [false, true]) {
+    test(`selected plot downloads are reachable by ${touch ? "touch" : "keyboard"} without hovering`, async () => {
+      const page = await open("a", touch);
+      try {
+        await useTool(page, "Box");
+        await drag(page, [0.3, 0.3], [0.6, 0.6]);
+        await settled(page);
+        await page.mouse.move(0, 0);
+        const tools = page.locator(".cnx-seltable-plot .cnx-chart-toolbar");
+        const svg = tools.locator('[data-action="svg"]:enabled');
+        await svg.waitFor();
+        await tools.scrollIntoViewIfNeeded();
+        assert.equal(await page.evaluate(() => matchMedia("(pointer: coarse)").matches), touch);
+        if (!touch) {
+          assert.equal(await tools.evaluate((el) => getComputedStyle(el).opacity), "0");
+          await svg.focus();
+          await page.keyboard.press("Tab");
+          assert.ok(await tools.locator('[data-action="png"]').evaluate((el) => el.matches(":focus")));
+        }
+        await page.waitForFunction(() => getComputedStyle(document.querySelector(".cnx-seltable-plot .cnx-chart-toolbar")).opacity === "1", null, { timeout: 5000 });
+        await shot(page, touch ? "plot-touch" : "plot-keyboard");
+        clean(page);
+      } finally {
+        await page.close();
+      }
+    });
+  }
+
   test("the selected rows include the added column and the panel exports as PNG", async () => {
     const page = await open("a");
     await useTool(page, "Box");
@@ -585,6 +616,7 @@ describe("PRJ-C-11 the table of the selected cells", () => {
     }
     // another column is read when it is chosen
     await page.locator(".cnx-seltable-buttons button", { hasText: "Column visibility" }).click();
+    await shot(page, "table-columns");
     await page.locator(".cnx-popmenu-list button", { hasText: /^\s*phase\s*$/ }).click();
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => window.__cnxProbe.table().columns.includes("phase") && !window.__cnxProbe.table().loading);
@@ -647,6 +679,15 @@ describe("PRJ-C-11 the table of the selected cells", () => {
     const selected = (await probe(page)).selection;
     assert.ok(selected.n > 5);
     await shot(page, "selected");
+    const mover = page.getByRole("button", { name: "Move the composition card" });
+    await mover.hover();
+    const origin = await mover.boundingBox();
+    await page.mouse.down();
+    await page.mouse.move(origin.x + origin.width / 2 + 60, origin.y + origin.height / 2 - 30, { steps: 4 });
+    await page.mouse.up();
+    assert.ok((await mover.boundingBox()).x > origin.x + 50);
+    assert.equal((await probe(page)).selection.n, selected.n);
+    await shot(page, "composition-moved");
     const fold = page.locator(".cnx-compcard-fold");
     await fold.click();
     assert.equal(await fold.getAttribute("aria-expanded"), "false");
@@ -678,6 +719,7 @@ describe("PRJ-C-11 the table of the selected cells", () => {
     // the file R makes
     const save = async (format) => {
       await page.locator(".cnx-seltable-buttons button", { hasText: "Download" }).click();
+      await shot(page, "table-download");
       await page.locator(".cnx-popmenu-list button", { hasText: format }).click();
     };
     const [download] = await Promise.all([page.waitForEvent("download"), save("CSV")]);
@@ -728,6 +770,8 @@ describe("PRJ-C-12 the settings drawer", () => {
     await page.locator(".cnx-settings-button").click();
     const drawer = page.locator(".cnx-drawer[aria-label=Settings]");
     await drawer.waitFor();
+    const filterSelect = drawer.locator(".cnx-select-button").first();
+    assert.equal((await filterSelect.boundingBox()).height, 42);
     await shot(page, "drawer");
     await settled(page);
     // on a wide window the picture keeps its place to the left of the drawer
@@ -768,6 +812,7 @@ describe("PRJ-C-12 the settings drawer", () => {
     await page.keyboard.press("ArrowLeft");
     assert.equal(Math.round(start - (await right())), 48, "two arrow presses move it 2 x 24 px");
     const moved = await right();
+    await shot(page, "drawer-moved");
     await page.keyboard.press("Escape");
     await drawer.waitFor({ state: "detached" });
     await page.locator(".cnx-settings-button").click();
@@ -788,6 +833,10 @@ describe("PRJ-C-12 the settings drawer", () => {
     await page.setViewportSize({ width: 600, height: 720 });
     const w = await drawer.evaluate((el) => el.getBoundingClientRect().width);
     assert.equal(Math.round(w), 600);
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal((await filterSelect.boundingBox()).height, 42);
+    assert.equal(await drawer.evaluate((el) => el.scrollWidth <= el.clientWidth), true);
+    await shot(page, "drawer-narrow");
     await drawer.locator("button[aria-label=Close]").click();
     await drawer.waitFor({ state: "detached" });
     // the share of cells survives the closing

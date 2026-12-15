@@ -1,5 +1,33 @@
 # FP-12 公共部件补齐：取舍、没做的、还要补的截图
 
+## 2026-12-15 复核
+
+下文记录早期分支的状态。后续实现与验收以本节、vp05-shell.md 和 vp05-projection.md 为准。原始日志在 catch/rebuild/resume35，截图在其 shots 子目录。原版与新版并排图在 catch/rebuild/vp/paired43/projection。对应基本交互均使用普通 Projection。独立页面的专项验收仍归各自任务。
+
+| 契约 | 测试与图 |
+| --- | --- |
+| CP-01 至 07、11、C-28 | PRJ-C-11 框选、表头和源文件行值、增加列、CSV 和 Excel、清空后移除表格。selection、table、table-columns、table-download、plot-touch、plot-keyboard。修正文档里沿用的空选区旧状态。 |
+| CP-08 至 10 | 拖动组成卡后核对位置和选区数量，再折叠和展开，见 composition-moved、folded。公共 Chart 已有悬停及键盘显示，移除选区图对触屏规则的覆盖。触屏修复前 5 秒超时，见 touch-before.log。PRJ-C-10 检查 PNG 尺寸与图例颜色。 |
+| CP-12 至 18、C-01 至 03、C-30 | PRJ-C-08 的 hover、pinned、detail。外壳与说明按钮见 vp05-shell.md 和 vp05-projection.md，设置说明在 PRJ-C-12 中展开。 |
+| CP-19 至 21、C-07、08 | drawer、drawer-moved、drawer-narrow。宽屏保留画布可操作，支持键盘和鼠标移动，390 像素宽度无横向溢出。抽屉选择框最小高度恢复到 42 像素。 |
+| CP-22 至 24、C-05、06、09 至 12 | 共享按钮、导出和图例见 vp05-shell.md。Projection 的 SplitView 通过 legendGroups 传分组，PRJ-C-14 核对分面、标签、边框、方形布局及保留选区，见 split。筛选见 chips。侧栏 Preferences 各选项使用带 help 的 Switch。 |
+| F-23 | 使用 10 秒测试配置，出现警告、点击继续、再次闲置后结束，见 idle-warning 和 idle-ended。 |
+
+WSL 的 drawer.log 记录 check-style、check-dist、27 项 Projection 和 1 项闲置测试通过。首次复跑 repeat.log 中 PRJ-C-05 出现 0 与 100 不符，原因是点击 None 后列表尚未清空，自动化工具看到目标已勾选就跳过了勾选。现等待已勾选数为零再操作，保留原数量及图例断言。finalproj.log 及 drawer.log 两轮均通过。
+
+Windows Chrome，RTX 4060，D3D11，1280×800。measure.mjs --projection-switch 每档 5 次，按 visual_ms 取中位数，单位毫秒。仅在投影页切换。测量时抽屉关闭，后续仅补抽屉内选择框高度和测试。启动前 CPU 各为 12.9%、17.5%、19.2%。旧值取 baseline-viewer.md 前两轮合计。按规格 10.5 每项允许增加 5% 或 50 毫秒，取较大者。
+
+| 档位 | 首帧 新 / 旧 | 切换 新 / 旧 | 返回 新 / 旧 |
+| --- | ---: | ---: | ---: |
+| small | 762 / 1990 | 75 / 646 | 56 / 1668 |
+| mid | 729 / 1851 | 76 / 36 | 74 / 1548 |
+| large | 866 / 2004 | 77 / 43 | 113 / 1865 |
+
+九项均在预算内。中档和大档切换比旧值多 40 和 34 毫秒。原始记录为 small.tsv、mid.tsv、large.tsv，勿与从启动 R 计时的论文数据混用。
+
+## 初始分支记录
+
+
 分支 `rebuild/fp12-common-parts`（基线 `a1d1aebbf`）。对照表是 `docs/rebuild/visual-diff.md`，已对齐的条目末尾标 `〔本分支：已对齐 <提交>〕`。
 
 ## 提交
