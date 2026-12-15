@@ -211,6 +211,7 @@ export interface StageProps {
   toolNames?: readonly Tool[];
   /** Show the table of the selected cells under the canvas. */
   table?: boolean;
+  selectionFocused?: boolean | undefined;
   /** The row of the column a split page splits by, written after the legend (Projection's Split by). */
   legendGroups?: LegendGroups | undefined;
 }
@@ -226,6 +227,7 @@ export function ScatterStage({
   overlay,
   toolNames = ["lasso", "box", "pan"],
   table = true,
+  selectionFocused,
   legendGroups,
 }: StageProps): VNode {
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -332,6 +334,7 @@ export function ScatterStage({
             <SelectionStatus
               count={selection === null ? 0 : session.selected.value}
               noun={session.selectionNoun()}
+              focused={selectionFocused}
               onFocus={() => session.focusSelection()}
               onClear={() => session.clearSelection()}
             >

@@ -15,3 +15,6 @@
 | 11 Trekker | bd6ccfe9c 核对了页面控件，未替代 issues-fp06-trekker.md 第 7 节的逐项验收。普通 Linked 面板的标题及角标见 vp-05j-linked 分支。 |
 
 证据目录为 catch/rebuild/resume1214。fpi.log 的 5 个缺数据跳过项在 fpi2.log 里用仓库测试指定的真实 tcell 文件补跑。hfexp.log 有 19 项，hfcheck.log 有 83 项。各任务完整测试与截图见对应 vp05 文档。
+
+### HLA network candidate 12
+The old table labels the column Allele side. The current table retains that label and the selection count. Focus now saves the camera until a second press or Clear restores it. HLA-C-09 checks both paths and node counts. WSL passed 84 unit and 19 browser tests. Owner review remains open.

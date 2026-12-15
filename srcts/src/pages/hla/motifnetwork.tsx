@@ -199,7 +199,7 @@ export function MotifNetwork(props: PageProps & { link?: HlaLink }): VNode {
           </Section>
         </Drawer>
       )}
-      <ScatterStage session={live && ok ? session : null} canvas={canvas} frame={frame} failure={failure} bridge={bridge} table={false} />
+      <ScatterStage session={live && ok ? session : null} canvas={canvas} frame={frame} failure={failure} bridge={bridge} table={false} selectionFocused={session?.focusFrom.value != null} />
       {live && ok && (
         <p class="cnx-note" data-note="hla">
           Node AREA is proportional to the number of {session.unitNoun()} carrying that CDR3, up to {NODE_EXACT}; above that every node is the same size — read the tooltip for the exact count.
