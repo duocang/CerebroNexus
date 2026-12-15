@@ -271,6 +271,22 @@ test_that("a good picture says its size, bytes and kind, and is no problem", {
   expect_equal(desc$size_t, expected$size_t)
   expect_equal(desc$rgb, expected$rgb)
   expect_equal(desc$levels, nrow(expected$levels))
+  serve <- bapp_tile_handler(ws)
+  tile <- function(q) {
+    serve(NULL, list(
+      REQUEST_METHOD = "GET",
+      QUERY_STRING = paste0("picture=", desc$picture, "&", q)
+    ))
+  }
+  expect_length(desc$pyramid, desc$levels)
+  answer <- tile("l=0&x=0&y=0&c=0,1")
+  expect_equal(answer$status, 200L)
+  expect_type(answer$content, "raw")
+  expect_gt(length(answer$content), 8L)
+  expect_identical(tile("l=0&x=0&y=0&c=0,1")$content, answer$content)
+  expect_equal(tile("l=0&x=0&y=0&c=2")$status, 404L)
+  expect_equal(tile("l=0&x=0&y=0&z=9")$status, 404L)
+  expect_equal(tile("l=0&x=0&y=0&c=a")$status, 400L)
   expect_equal(desc$physical_size, expected$physical_size)
   expect_null(pictures[[1L]]$microscopy)
   expect_true(all(vapply(pictures, function(p) is.null(p$error), NA)))
