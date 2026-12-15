@@ -143,6 +143,7 @@ vapp_tile_service <- function(config, registry) {
   linked <- config$linked_image_dirs
   live <- new.env(parent = emptyenv())
   images <- new.env(parent = emptyenv())
+  recent <- vapp_tile_recent()
   cache_control <- paste0(
     if (login) "private" else "public",
     ", max-age=31536000, immutable"
@@ -197,6 +198,10 @@ vapp_tile_service <- function(config, registry) {
     vapp_tile_check_range(rt, p)
     if (identical(rt$kind, "remote")) {
       vapp_tile_remote_body(rt, p, hosts)
+    } else if (
+      identical(rt$kind, "tiff") && !is.null(rt$root) && length(rt$paths) == 1L
+    ) {
+      recent(rest, rt, p)
     } else {
       vapp_tile_encode(vapp_tile_local_chunks(rt, p))
     }
