@@ -1268,7 +1268,7 @@
   - 验收：xenium5k（63,162 个细胞、约 158 万个顶点）上与旧版同视野的轮廓数一致；选中的细胞与 `bounds.bin` 里的行号一致；大数据集不拖慢首次打开（SP-05 的预算仍满足）
   - 备注（VIV-16 实现，分支 `rebuild/viv-16-outlines`，未勾选）：`derive/outlines.ts`（选环、分组、命中、三角剖分）、`render` 的 `OverlayLayer.cells`（两个后端）、`pages/spatial/outlines.ts`（`CellOutlines`）、`outlinecolors.ts`、`outlinecontrol.tsx`；**不接进 Spatial 页**，接入点写在 contracts.md 最后一节（VIV-19 做，`session.ts` 要先拆）。数字与证据都在那一节：门槛 4 像素、上限 30,000、3,000,000 顶点、命中的行号等于 `bounds.bin` 的 `cell`、关着或全图视野不发请求、两个后端像素一致；xenium5k 规模按合成数据测过（63,162 个细胞、1,577,979 个顶点，建索引 10 毫秒、选环 2 至 5 毫秒、200 次点击 17 毫秒，负载下）。**未测**：真实 xenium5k 的 `bounds.bin`（本机 `xenium-prime.cnx` 没有边界，要从 `outs.zip` 的 `cell_boundaries.parquet` 重建）、与 8.8.0 同视野的轮廓数、首次打开时间（页面没接）、真 GPU、整页点击选中。
 
-- [ ] **VIV-17 放置、朝向、配准与区域参考的显示**（L）
+- [x] **VIV-17 放置、朝向、配准与区域参考的显示**（L） `28339414d`，35 项单测、15 项浏览器测试，真实 CosMx 20 个视野各自唯一命中，82,800 个点全部在图内。见 measure-viv17.md
   - 规格：第 4.8.1 节；清单 D 组
   - 依赖：VIV-13b（含剪切的视口选择）、VIV-13d（含剪切的绘制）、VIV-13e（自动朝向要最粗层的已解码样本）、SP-02、VIV-06
   - 参考：`677f54961`、`bcd554eed`、`db33017e3`；`matchOrientation`
