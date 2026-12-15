@@ -1,0 +1,82 @@
+// Install the current build in an isolated library first. CNX_E2E_LIB selects
+// it for Builder and R_LIBS makes it available to the exported app.
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import { test } from "node:test";
+import { ROOT, startBrowser, startBuilder } from "./harness.mjs";
+
+test("VIV-10: preview TIFF channels and planes without editing the recipe", async (t) => {
+  assert.ok(process.env.CNX_E2E_LIB && process.env.R_LIBS, "set CNX_E2E_LIB and R_LIBS to the current installation");
+  const tmp = mkdtempSync(path.join(process.env.CNX_E2E_TMP ?? os.tmpdir(), "picture-list-"));
+  const answer = path.join(tmp, "pick.txt");
+  process.env.CNX_E2E_PICS = tmp;
+  process.env.CNX_E2E_PICK_IMAGE_FILE = answer;
+  process.env.CNX_E2E_PICK = path.join(ROOT, "inst/extdata/examples/small_spatialdata.zip");
+  writeFileSync(answer, path.join(tmp, "stack.ome.tif"));
+  process.env.CNX_E2E_OUT = path.join(tmp, "output");
+  mkdirSync(process.env.CNX_E2E_OUT);
+  process.env.CNX_E2E_PICKLOG = path.join(tmp, "picks.txt");
+  const browser = await startBrowser();
+  t.after(() => browser.close());
+  const app = await startBuilder({ setup: readFileSync(path.join(import.meta.dirname, "pictures.R"), "utf8") +
+    "\nwrite_test_tiff(file.path(pics,'stack.ome.tif'),tiff_test_planes(128L,256L,12L),levels=3L,ome=sub('SizeY=\"30\"','SizeY=\"256\"',sub('SizeX=\"40\"','SizeX=\"128\"',tiff_test_stack_xml(2L,3L,2L))))\noptions(cerebro.builder.launcher = NULL)\nadd$value\n" });
+  t.after(() => app.stop());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  page.problems = [];
+  page.on("pageerror", (e) => page.problems.push(e.stack));
+  await page.goto(app.address);
+  await page.waitForSelector("#bld-app[data-ready=true]");
+  await page.locator("[data-action=add-files]").click();
+  await page.locator("[data-action=preview-view-spatial]").click({ timeout: 240000 });
+  await page.locator(".bld-pictures summary").press("Enter");
+  const section = page.locator(".bld-pictures fieldset").first();
+  const add = section.getByRole("button", { name: "Add PNG, JPEG or TIFF" });
+  const name = section.getByLabel("New picture name");
+  await add.press("Enter");
+  assert.match(await section.getByRole("alert").innerText(), /Enter/);
+  await name.fill("Test stain");
+
+  await add.press("Enter");
+  const tiles = [];
+  page.context().on("response", r => {
+    const u = new URL(r.url());
+    if (u.searchParams.has("picture")) tiles.push([r.status(), u.searchParams.get("z"), u.searchParams.get("t")]);
+  });
+  const control = page.locator(".bld-preview fieldset").filter({hasText:"Preview only"}).first();
+  await control.waitFor({ timeout:120000 });
+  await section.getByText(/Z 3.*T 2/).waitFor();
+  const recipe = await page.evaluate(()=>window.__bldProbe.recipe.json);
+  const sliders = control.locator("input[type=range]");
+  assert.equal(await sliders.count(), 2);
+  await sliders.first().press("End");
+  await sliders.last().press("End");
+  await control.getByRole("checkbox").first().click();
+  await page.waitForFunction(() => window.__bldProbe.preview.tiles?.delivered > 0);
+  if (!tiles.some(([status,z,t])=>status===200 && z==='2' && t==='1')) await page.waitForResponse(r => {
+    const u = new URL(r.url());
+    return u.searchParams.get("z") === "2" && u.searchParams.get("t") === "1" && r.ok();
+  }, {timeout: 30000}).catch(e => {
+    if (!tiles.some(([status,z,t])=>status===200 && z==="2" && t==="1")) throw e;
+  });
+  assert.equal(await page.evaluate(()=>window.__bldProbe.preview.tiles.errors),0);
+
+  assert.equal(await page.evaluate(()=>window.__bldProbe.recipe.json),recipe);
+  assert.ok(tiles.some(([status,z,t])=>status===200 && z==="2" && t==="1"), JSON.stringify(tiles));
+  assert.ok(tiles.every(([status])=>status===200));
+  await page.screenshot({path:path.join(tmp,"planes.png")});
+  await page.locator(".bld-build").click();
+  await page.waitForFunction(() => ["done", "failed"].includes(window.__bldProbe.buildState.phase), null, { timeout: 300000 });
+  assert.equal(await page.evaluate(() => window.__bldProbe.buildState.phase), "done",
+    (await page.locator(".bld-notice").allTextContents()).join(" "));
+  await page.waitForSelector("[data-action=open-app]", { timeout: 120000 });
+  const [viewer] = await Promise.all([
+    page.context().waitForEvent("page", { timeout: 120000 }),
+    page.locator("[data-action=open-app]").click({ timeout: 120000 }),
+  ]);
+  await viewer.locator("#cnx-app").waitFor({ state: "visible", timeout: 120000 });
+  await viewer.waitForFunction(() => document.querySelector("#cnx-app")?.innerText.includes("Spatial"), null, { timeout: 120000 });
+  await viewer.screenshot({ path: path.join(tmp, "viewer.png") });
+  assert.deepEqual(page.problems, []);
+});

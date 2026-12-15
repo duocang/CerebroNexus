@@ -41,7 +41,7 @@ test("align a picture locally and commit once per edit", async (t) => {
   await page.locator("[data-action=preview-view-spatial]").click({ timeout: 240000 });
   await page.locator(".bld-pictures summary").press("Enter");
   const section = page.locator(".bld-pictures fieldset").first();
-  const add = section.getByRole("button", { name: "Add PNG or JPEG" });
+  const add = section.getByRole("button", { name: "Add PNG, JPEG or TIFF" });
   const name = section.getByLabel("New picture name");
   await add.press("Enter");
   assert.match(await section.getByRole("alert").innerText(), /Enter/);

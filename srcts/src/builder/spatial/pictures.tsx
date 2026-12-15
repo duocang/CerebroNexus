@@ -111,7 +111,10 @@ function describe(p?: BldPicture): string {
   if (!p) return "Checking picture…";
   if (p.error) return p.error;
   const size = p.width === null ? "Checking size…" : `${p.width} × ${p.height} px`;
-  return [size, p.kind?.toUpperCase(), p.bytes === null ? null : `${p.bytes.toLocaleString("en-US")} bytes`].filter(Boolean).join(" · ");
+  const m = p.microscopy;
+  const detail = m && [m.channels.map(c=>c.name).join(", "), "Z " + m.size_z, "T " + m.size_t,
+    m.physical_size && [m.physical_size.x, "×", m.physical_size.y, m.physical_size.unit + "/px"].join(" ")].filter(Boolean).join(" · ");
+  return [size, p.kind?.toUpperCase(), detail, p.bytes === null ? null : `${p.bytes.toLocaleString("en-US")} bytes`].filter(Boolean).join(" · ");
 }
 
 export function Pictures({ model, dataset, recipe, store, base }: Props): VNode | null {
@@ -250,7 +253,7 @@ export function Pictures({ model, dataset, recipe, store, base }: Props): VNode 
                 </div>
               );
             })}
-            <Name key={own.length} initial="" taken={labels} action="Add PNG or JPEG" submit={(label) => pick(section, label)} />
+            <Name key={own.length} initial="" taken={labels} action="Add PNG, JPEG or TIFF" submit={(label) => pick(section, label)} />
           </fieldset>
         );
       })}
