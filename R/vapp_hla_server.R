@@ -359,6 +359,23 @@ vapp_hla_server <- function(
     flag("has_typing", has_typing)
     flag("has_selection", shiny::reactive(!is.null(info()$selection)))
     flag("uploads", shiny::reactive(uploads))
+    # Only the session's derived summary goes to the graph. The shared
+    # fingerprint cache must continue to describe the stored table.
+    output$network_override <- shiny::renderText({
+      current <- override()
+      if (!uploads || !is.data.frame(current) || !nrow(current)) {
+        return("")
+      }
+      as.character(jsonlite::toJSON(
+        list(
+          fingerprint = fingerprint(),
+          context = vapp_hla_context_work(open_ds(), current)
+        ),
+        auto_unbox = TRUE,
+        null = "null"
+      ))
+    })
+    shiny::outputOptions(output, "network_override", suspendWhenHidden = FALSE)
     check <- shiny::reactive(vapp_hla_sample_check(typing(), samples()))
     flag(
       "has_untyped",

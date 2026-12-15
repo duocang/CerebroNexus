@@ -65,9 +65,11 @@ vapp_hla_context_coverage <- function(typing, samples, n_choices) {
   list(covered = covered, reason = reason)
 }
 
-vapp_hla_context_work <- function(dataset) {
+vapp_hla_context_work <- function(
+  dataset,
+  typing = vapp_hla_stored_typing(dataset)
+) {
   info <- vapp_hla_info(dataset)
-  typing <- vapp_hla_stored_typing(dataset)
   samples <- as.character(info$samples)
   empty <- list(
     typing = FALSE,
