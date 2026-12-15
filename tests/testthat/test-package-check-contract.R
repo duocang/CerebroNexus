@@ -62,9 +62,15 @@ test_that("retired share databases stay out of Git and package builds", {
 
 test_that("pkgdown output directory has no tracked source files", {
   skip_if_not_source_tree()
+  # Source notes live in docs/. Only the generated subdirectory is deployed.
+  site <- "docs/site"
+  config <- readLines(source_file("_pkgdown.yml"), warn = FALSE)
+  workflow <- readLines(source_file(".github/workflows/pkgdown.yaml"), warn = FALSE)
+  expect_true(paste("destination:", site) %in% trimws(config))
+  expect_true(paste("folder:", site) %in% trimws(workflow))
   tracked_docs <- system2(
     "git",
-    c("-C", shQuote(source_file()), "ls-files", "--", "docs"),
+    c("-C", shQuote(source_file()), "ls-files", "--", site),
     stdout = TRUE
   )
 

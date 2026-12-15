@@ -108,6 +108,26 @@ test_that("every lazy import names an export of its package", {
   }
 })
 
+# Inspect free references without executing a package or Viewer source file.
+# all.names() also reports local functions, arguments and fields of lists.
+lazy_references <- function(expr) {
+  wrapper <- function() NULL
+  body(wrapper) <- as.call(c(list(as.name("{")), as.list(expr)))
+  codetools::findGlobals(wrapper)
+}
+
+test_that("only free names need a lazy import", {
+  refs <- lazy_references(expression(
+    f <- function(recode) {
+      collect <- function(x) x
+      collect(recode$top_n)
+    },
+    g <- function(x) filter(x, n() > 0)
+  ))
+  expect_false(any(c("collect", "recode", "top_n") %in% refs))
+  expect_true(all(c("filter", "n") %in% refs))
+})
+
 test_that("every dplyr function the code refers to is bound", {
   skip_if_not_installed("dplyr")
   files <- list.files(
@@ -123,7 +143,7 @@ test_that("every dplyr function the code refers to is bound", {
   }
   expect_gt(length(files), 100L)
   referred <- unique(unlist(lapply(files, function(file) {
-    all.names(parse(file, keep.source = FALSE), unique = TRUE)
+    lazy_references(parse(file, keep.source = FALSE))
   })))
   referred <- intersect(referred, getNamespaceExports("dplyr"))
   namespace <- asNamespace("CerebroNexus")

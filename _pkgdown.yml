@@ -1,4 +1,5 @@
 url: https://www.mheming.com/CerebroNexus/
+destination: docs/site
 
 redirects:
   - ["articles/use_sce_and_anndata_data.html", "articles/import_your_analysis.html"]
