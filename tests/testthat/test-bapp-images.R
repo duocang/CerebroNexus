@@ -903,3 +903,20 @@ test_that("a multi-file TIFF has a blocking issue even with all parts present", 
   expect_equal(nrow(pic_issue(ws)), 1L)
   expect_match(bapp_ws_state(ws)$datasets[[1]]$pictures[[1]]$error, "single pyramidal")
 })
+
+test_that("a TIFF without a small overview blocks the build with advice", {
+  folder <- withr::local_tempdir()
+  tall <- file.path(folder, "tall.tif")
+  write_test_tiff(
+    tall,
+    list(matrix(0, 128L * 420L, 64L)),
+    levels = 1L,
+    tile = 128L,
+    strips = TRUE,
+    ome = FALSE
+  )
+  ws <- pic_ws(folder, list(pic_image(tall)))
+  pic_settle(ws)
+  expect_equal(nrow(pic_issue(ws)), 1L)
+  expect_match(pic_of(ws)$error, "pyramid|bioformats2raw")
+})
