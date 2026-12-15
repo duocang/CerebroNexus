@@ -10,7 +10,7 @@ import type { ProbeColorBy, ProbePanel } from "@cnx/bridge";
 import type { PanelSpec } from "@cnx/render";
 import { randomRank } from "@cnx/derive";
 import type { Camera2D, Selection } from "@cnx/state";
-import { fitScale, ZOOM_MAX, ZOOM_MIN } from "@cnx/state";
+import { fitScale, setCamera, ZOOM_MAX, ZOOM_MIN } from "@cnx/state";
 import type { SpaceRef } from "@cnx/state";
 import type { Tokens } from "@cnx/ui";
 import type { PickerPort } from "../projection/session";
@@ -68,6 +68,7 @@ export class NetworkSession extends ScatterSession {
   private compSize: Uint32Array = new Uint32Array(0);
   private view: View | null = null;
   private fitted: Camera2D | null = null;
+  readonly focusFrom = signal<Camera2D | null>(null);
   /** The number of the motif of every drawn node (from 1, in the order of the first node of each), and its neighbours among the drawn nodes. */
   private clusters: Int32Array | null = null;
   private degree: Uint32Array | null = null;
@@ -113,6 +114,7 @@ export class NetworkSession extends ScatterSession {
   async choose(id: string, keep = false): Promise<void> {
     const chain = this.chains.find((c) => c.id === id);
     if (chain === undefined) return;
+    this.focusFrom.value = null;
     if (!keep) this.link.setChain(chain);
     this.state.value = { ...this.state.value, selection: null, hidden: {} };
     const ticket = ++this.latest;
@@ -242,6 +244,7 @@ export class NetworkSession extends ScatterSession {
       const scoped = await this.link.scoped(this.dataset, this.manifest, chain, base);
       this.cellIn = await this.link.cellInput(this.dataset, this.manifest, []);
       if (ticket !== this.latest || this.disposed || this.dataset.closed) return;
+      this.focusFrom.value = null;
       this.state.value = { ...this.state.value, selection: null, hidden: {} };
       this.link.selected.value = null;
       this.useScope(chain, scoped);
@@ -461,6 +464,37 @@ export class NetworkSession extends ScatterSession {
 
   // ---- the selection: a node stands for the cells it holds (HLA-015, HLA-021) ----
 
+  /** Keep the original framing even if the user pans while inspecting nodes. */
+  private leaveFocus(): boolean {
+    const saved = this.focusFrom.peek();
+    if (saved === null) return false;
+    this.focusFrom.value = null;
+    const index = this.panelIndex(PANEL);
+    if (index >= 0) this.state.value = setCamera(this.state.peek(), index, saved);
+    return true;
+  }
+
+  override focusSelection(): void {
+    if (this.leaveFocus()) {
+      this.push();
+      return;
+    }
+    const camera = this.state.peek().panels[this.panelIndex(PANEL)]?.camera;
+    if (camera?.kind !== "2d" || this.selectedNodes().length === 0) return;
+    this.focusFrom.value = camera;
+    super.focusSelection();
+  }
+
+  override resetView(id: string): void {
+    this.focusFrom.value = null;
+    super.resetView(id);
+  }
+
+  override clearSelection(): void {
+    this.leaveFocus();
+    super.clearSelection();
+  }
+
   override selectionNoun(): string {
     return "nodes";
   }
@@ -480,6 +514,7 @@ export class NetworkSession extends ScatterSession {
         words[cell >>> 5] = ((words[cell >>> 5] as number) | (1 << (cell & 31))) >>> 0;
       }
     }
+    if (!words.some(Boolean)) this.leaveFocus();
     super.take({ n: result.n, words });
   }
 

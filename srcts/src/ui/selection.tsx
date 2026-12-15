@@ -15,6 +15,7 @@ export interface SelectionStatusProps {
   where?: string;
   onFocus?: () => void;
   focusDisabled?: boolean;
+  focused?: boolean | undefined;
   onClear: () => void;
   /** More buttons between the numbers and Focus (the table of the selection). */
   children?: ComponentChildren;
@@ -22,7 +23,7 @@ export interface SelectionStatusProps {
 
 const thousands = (n: number): string => n.toLocaleString("en-US");
 
-export function SelectionStatus({ count, noun = "cells", total, where, onFocus, focusDisabled = false, onClear, children }: SelectionStatusProps): VNode {
+export function SelectionStatus({ count, noun = "cells", total, where, onFocus, focused, focusDisabled = false, onClear, children }: SelectionStatusProps): VNode {
   const active = count > 0;
   return (
     <div class={`cnx-selection-status${active ? " cnx-selection-bar" : ""}`} data-state={active ? "active" : "empty"} role="status">
@@ -38,7 +39,7 @@ export function SelectionStatus({ count, noun = "cells", total, where, onFocus, 
           </span>
           {children}
           {onFocus !== undefined && (
-            <button type="button" class="cnx-selection-focus" disabled={focusDisabled} title="Zoom this panel to the selection" onClick={onFocus}>
+            <button type="button" class="cnx-selection-focus" disabled={focusDisabled} aria-pressed={focused} title={focused ? "Return to the previous view" : "Zoom this panel to the selection"} onClick={onFocus}>
               <Icon name="crop-simple" />
               Focus
             </button>
