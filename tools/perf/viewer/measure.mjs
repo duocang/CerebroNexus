@@ -309,15 +309,30 @@ async function session(run) {
       // hide one level of the legend (the first), show it again, and set the share of the cells shown to 50 % and back
       await step("hide_level", () => page.evaluate(() => document.querySelector(".cnx-legend button").click()));
       await step("show_level", () => page.evaluate(() => document.querySelector(".cnx-legend button").click()));
-      const share = (v) => () =>
-        page.evaluate((value) => {
-          const input = [...document.querySelectorAll(".cnx-slider")].find((d) => d.querySelector("label")?.textContent.startsWith("Cells shown")).querySelector("input");
-          const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
-          set.call(input, String(value));
+      // Opening the drawer can resize the canvas. Keep that redraw out of
+      // both the sampling measurement and the next data set switch.
+      const drawer = page.locator(".cnx-drawer[aria-label=Settings]");
+      await page.locator(".cnx-settings-button").click();
+      await drawer.waitFor();
+      const slider = drawer.locator(".cnx-slider", { has: page.locator("label", { hasText: "Show % of cells" }) }).locator("input[type=range]");
+      await slider.waitFor();
+      await settle();
+      const visible = () => page.evaluate(() => window.__cnxProbe.panels()[0].nVisible);
+      const full = await visible();
+      if (full < 1 || (await slider.inputValue()) !== "100") throw new Error("Expected an unsampled projection");
+      for (const pct of [50, 100]) {
+        await step(`share_${pct}`, () => slider.evaluate((input, value) => {
+          input.value = String(value);
           input.dispatchEvent(new Event("input", { bubbles: true }));
-        }, v);
-      await step("share_50", share(50));
-      await step("share_100", share(100));
+        }, pct));
+        const count = await visible();
+        const tolerance = pct === 100 ? 0 : full / 100 + 1;
+        if (Math.abs(count - (full * pct) / 100) > tolerance) throw new Error(`${pct}% of ${full} showed ${count} cells`);
+        console.log(`share_${pct}: ${count} of ${full} cells`);
+      }
+      await drawer.getByRole("button", { name: "Close", exact: true }).click();
+      await drawer.waitFor({ state: "detached" });
+      await settle();
       await step("switch_dataset", () => page.evaluate(NEW.choose, { label: "Dataset", which: "Other" }));
       await step("switch_back", () => page.evaluate(NEW.choose, { label: "Dataset", which: "Main" }));
       await page.evaluate(NEW.page, { id: "data_info" });

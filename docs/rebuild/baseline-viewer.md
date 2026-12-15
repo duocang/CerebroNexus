@@ -164,3 +164,6 @@ Windows RTX 4060，每档各 5 个新会话，按 visual_ms 取中位数，单�
 | large | 895 / 77 / 91 | 68–127 | 902 / 65 / 99 | 62–73 |
 
 两轮各档中位数均在预算以内，单次有波动。每次首帧 / 切换 / 返回请求数 3 / 3 / 0。原始记录在 resume1214/vp03/{integratedLayout,integratedRepeat}-{small,mid,large}.tsv。WSL 的 integratedLayout.log 记录构建、产物比对、类型检查、lint、样式、188 项页面单测、1 项定向切换单测、25 项浏览器用例及规则检查。2026-12-15 补齐 VP-03 全量验证。首次 all43.log 有 3 例失败（双倍像素密度绘制超时，JPEG 2000 与 Deflate 解码的长任务数分别为 2 和 1），缺可选样本跳过 1 例。allretry43.log 两文件单跑 12 项通过，仍缺该样本。WSL 缺 terra，改用 make-big-j2k.R 原有像素生成段与本机 OpenJPEG 进行无损编码，逐像素对照。full43b.log 限制 Vitest 并发为 2，npm run all 全部 115 文件 1,781 项通过，0 跳过，样式及产物一致性检查通过。此为功能回归，速度引用上表 Windows 两轮。
+
+### Sampling control smoke check
+One Windows Chrome D3D11 run per size through the settings drawer showed 3457/6914, 31581/63162 and 653064/1306127 points at 50%, then all points at 100%. The middle fixture had no hide/show level measurement. These runs check operation only.
