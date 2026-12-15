@@ -280,3 +280,11 @@ xenium-prime/source/outs.zip 中仅提取 morphology_focus 目录下编号 0000 
 ### 已知缺项
 
 cosmx/source/Lung13_SMI_Flat_data.tar.gz 含 20 个 FOV 的 CellComposite、CellOverlay、CellLabels 和 CompartmentLabels，各 20 张，另有位置等 4 个 CSV。尚未证明已有八个 section 与该批样本的坐标对应。检查了 large-examples、all-demos-app/spatial-assets 和现有清单，未找到可按旧文档校验的两份完整发布包（VIV-1101、VIV-1102）。没有下载 LuCa-7color、MERSCOPE、Xenium 肺 H&E、Vanderbilt 或 SpaceM、MIBI-TOF、IMC。QPTIFF、条带及 RGB 的替代夹具见 test-cnx-tiled-writer.R、test-img-tiff.R；Zarr 见 test-img-zarr.R；远程服务见 test-img-remote.R 的本机夹具；JPEG 2000 见 srcts/test/fixtures/j2k。相应平台覆盖及旧版全量数值对照仍待核实。
+
+### 2026-12-15 追加核对 · VIV-07
+
+在已有 Seurat 对象的 misc$cerebro_spatial_images 或 SCE 的 metadata 中按切片、图片标签声明 path。支持外层 histology_image_ref、roi_field、roi_value。显式配方优先。h5ad 使用 uns/spatial 下各切片的 metadata/source_image_path。图片由 images 步骤处理，ingest 只记录引用。仅对主动声明的本机路径生效。
+
+- Xenium Prime 5K 在 fov 切片声明四文件 focus 目录，重新导出并通过 full 校验。63,162 个点，34154 × 23912，8 层 4 通道。与手动提供同一目录的输出一致，affine 均为 [0.2125, 0, 0, -0.2125, 0, 0]，尚未对旧版相同输入重新跑数。
+- CosMx 原有 Seurat 对象没有单独的 fov 列。tools/reference/cosmx_lung.R 在内存中按细胞名尾段增加分组，给 Lung13 绑定本机位置表和 CellComposite 文件夹，不修改原件。全量导出通过 full 校验。tools/reference/cosmx_lung.py 独立以旧版位置公式逐个复核 20 张 JPEG 和 82,800 个点。其他七个切片没有对应图包，未给它们绑定 Lung13 的图。
+- MERSCOPE 本机缺完整采集目录，使用 32 × 24 合成 TIFF 与 micron_to_mosaic_pixel_transform.csv 检查逆变换。这是合成样本，没有取得真实裁剪数据。

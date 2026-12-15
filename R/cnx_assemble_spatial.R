@@ -333,10 +333,10 @@ cnx_asm_check_regions <- function(asm, pictures, presets, columns) {
 
 # The placement of one picture, by the engine's formula (R/eng_spatial_place.R);
 # a refusal of the formula is a refusal of the assembly.
-cnx_asm_place <- function(range, w, h, box, align, halvings, name, axis) {
+cnx_asm_place <- function(range, w, h, box, align, halvings, name, axis, base = NULL) {
   tryCatch(
     eng_spatial_affine(
-      range, w, h, box, align, halvings = halvings, source_y_axis = axis
+      range, w, h, box, align, base_affine = base, halvings = halvings, source_y_axis = axis
     ),
     eng_error = function(e) {
       cnx_asm_bad(
@@ -425,9 +425,6 @@ cnx_asm_add_pictures <- function(asm, it, e, mine, roi_column) {
       next
     }
     cnx_check_rgb_spec(p[c("channels", "link", "url")], p$label)
-    if (!is.null(p$registration)) {
-      cnx_asm_bad("pictures", "registration requires a tiled picture")
-    }
     info <- cnx_image_info(p$file)
     halvings <- eng_spatial_halvings(info$width, info$height)
     placed <- cnx_asm_place(
@@ -438,7 +435,8 @@ cnx_asm_add_pictures <- function(asm, it, e, mine, roi_column) {
       p$align,
       halvings,
       p$label,
-      it$entry$source_y_axis
+      it$entry$source_y_axis,
+      p$registration
     )
     affine <- placed$affine
     affine[1:4] <- affine[1:4] / 2^halvings
