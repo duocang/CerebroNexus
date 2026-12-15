@@ -306,7 +306,12 @@ bapp_image_facts <- function(path, ws = NULL) {
   out["kind"] <- list(unname(BAPP_PICTURE_KINDS[entry$head$format]))
   if (identical(out$kind, "tiled") && !is.null(info)) {
     out$microscopy <- list(
-      channels = lapply(info$channels, function(ch) list(name = ch$name, color = ch$color)),
+      picture = bapp_tile_key(bapp_picture_key(path, identity)),
+      dtype = info$dtype,
+      samples = info$samples,
+      byte_order = info$byte_order,
+      pyramid = cnx_tiled_levels(info),
+      channels = unname(info$channels),
       size_z = info$size_z,
       size_t = info$size_t,
       levels = length(info$levels),
@@ -365,12 +370,17 @@ bapp_ws_pictures <- function(ws) {
     one <- list()
     for (img in d$spatial$images) {
       if (!is.null(img$file)) {
-        one[[length(one) + 1L]] <- bapp_picture_facts(
+        facts <- bapp_picture_facts(
           ws,
           img$section,
           img$label,
           img$file
         )
+        if (!is.null(facts$microscopy)) {
+          if (is.null(held$staged)) held$staged <- bapp_ws_staged(ws)
+          facts <- bapp_tile_place(facts, img, held$staged[[d$id]])
+        }
+        one[[length(one) + 1L]] <- facts
         next
       }
       if (is.null(held$staged)) {

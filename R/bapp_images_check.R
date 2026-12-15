@@ -585,10 +585,16 @@ bapp_image_worker <- function() {
 bapp_image_tiff_run <- function(path) {
   tryCatch(
     {
-      info <- img_tiff_info(path)
+      image <- img_tiff_open(path)
+      on.exit(image$close(), add = TRUE)
+      info <- image[setdiff(names(image), c("places", "per_channel", "close"))]
       if (identical(info$format, "ome-tiff-multifile")) {
         list(reason = "image_multifile", detail = "the Builder needs one self-contained file")
       } else {
+        # Match the writer's initial contrast using only the coarsest tiles.
+        parts <- img_tiff_index_parts(image)
+        windows <- cnx_tiled_windows(image, parts, path, path)
+        info$channels <- cnx_tiled_channels(image, windows, NULL, basename(path))
         list(info = info)
       }
     },

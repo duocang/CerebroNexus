@@ -96,6 +96,7 @@ bapp_workspace <- function(
     dataset_folder = bapp_picked_datasets
   )
   ws$uploads <- list()
+  ws$tile_urls <- list()
   ws$downloads <- list()
   ws$vet <- NULL
   ws$max_upload_bytes <- getOption("cerebro.builder.max_upload_bytes", Inf)
@@ -243,6 +244,7 @@ bapp_ws_unlisten <- function(ws, id) {
     rm(list = id, envir = ws$listeners)
   }
   ws$uploads[[id]] <- NULL
+  ws$tile_urls[[id]] <- NULL
   ws$downloads[[id]] <- NULL
   invisible(NULL)
 }
@@ -286,6 +288,7 @@ bapp_ws_publish <- function(ws, to = NULL, reply = NULL, scope = "all") {
   for (id in ids) {
     payload <- state
     payload$upload <- ws$uploads[[id]]
+    payload$tile_url <- ws$tile_urls[[id]]
     payload$download <- bapp_demo_download_info(ws, id)
     if (identical(id, to) && !is.null(reply)) {
       payload$reply <- reply
@@ -533,6 +536,11 @@ bapp_sync_session <- function(ws, input, session) {
   # a demonstration takes no upload; it gives the result to download
   if (is.null(ws$demo)) {
     bapp_ws_register_upload(ws, me, session)
+    if (is.function(session$registerDataObj)) {
+      ws$tile_urls[[me]] <- session$registerDataObj(
+        "bld_tile", NULL, bapp_tile_handler(ws)
+      )
+    }
   } else {
     bapp_ws_register_download(ws, me, session)
   }
