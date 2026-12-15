@@ -79,7 +79,7 @@ async function fps(page, steps = 90) {
   await page.keyboard.down("Shift");
   await page.mouse.move(box.x + box.w * 0.3, box.y + box.h * 0.5);
   await page.mouse.down();
-  for (let i = 1; i <= steps; i++) await page.mouse.move(box.x + box.w * (0.3 + 0.4 * (i / steps)), box.y + box.h * (0.5 + 0.1 * Math.sin(i / 8)));
+  for (let i = 1; i <= steps; i++) await page.mouse.move(box.x + box.w * (0.3 + 0.4 * Math.sin(Math.PI * i / steps)), box.y + box.h * (0.5 + 0.1 * Math.sin(4 * Math.PI * i / steps)));
   await page.mouse.up();
   await page.keyboard.up("Shift");
   const seconds = (Date.now() - t0) / 1000;
@@ -134,18 +134,48 @@ for (const name of names) {
             for (const e of l.getEntries()) window.__long = Math.max(window.__long, e.duration);
           }).observe({ entryTypes: ["longtask"] });
         });
-        row.fps_plain = await fps(page);
         if (target.boundaries !== null) {
-          // the outlines are on from the start: turn them off, then time the button that brings them (outlines) back
+          // The overview can legitimately draw zero rings under the 4 px
+          // threshold. Record it, then use a view where outlines are visible.
+          row.overview_polygons = (await state(page)).panels[0].overlays?.boundaries.polygons ?? 0;
+          row.zoom_steps = 0;
+          const zoom = page.locator('.cnx-tools button[aria-label="Zoom in"]').first();
+          const describe = async () => {
+            const s = await state(page);
+            const p = s.panels[0];
+            return { camera: p.camera, boundaries: p.overlays?.boundaries, errors: s.errors };
+          };
+          row.overview = await describe();
+          while (!(await state(page)).panels[0].overlays?.boundaries.polygons && row.zoom_steps < 12) {
+            await zoom.click({ timeout: 5000 });
+            row.zoom_steps++;
+            await sleep(220);
+          }
+          await settled(page, 400);
+          // Leave room above the threshold for the Settings drawer.
+          await zoom.click();
+          await zoom.click();
+          await settled(page, 400);
+          row.zoom_steps += 2;
+          row.detail = await describe();
+          assert.ok(row.detail.boundaries?.polygons, "no visible outlines after zoom");
           await openSettings(page);
           const cells = page.locator(".cnx-drawer[aria-label=Settings] button", { hasText: /^Cells: / });
           while ((await cells.textContent()) !== "Cells: off") await cells.click();
           await closeSettings(page);
+          row.fps_plain = await fps(page);
           await openSettings(page);
+          row.beforeToggle = await describe();
           const d1 = await drawsNow(page);
           const t1 = await page.evaluate(() => performance.now());
           await cells.click();
-          row.boundaries_ms = await until(page, t1, d1, (s) => s.panels[0].overlays?.boundaries.polygons > 0);
+          try {
+            row.boundaries_ms = await until(page, t1, d1, (s) => s.panels[0].overlays?.boundaries.polygons > 0, 15000);
+          } catch (error) {
+            row.afterToggle = await describe();
+            row.draws = [d1, await drawsNow(page)];
+            throw error;
+          }
           const s = await state(page);
           row.boundaries = { polygons: s.panels[0].overlays.boundaries.polygons, vertices: s.panels[0].overlays.boundaries.vertices };
           await closeSettings(page);
@@ -154,6 +184,7 @@ for (const name of names) {
           while ((await cells.textContent()) !== "Cells: off") await cells.click();
           await closeSettings(page);
         }
+        if (target.boundaries === null) row.fps_plain = await fps(page);
         if (target.molecules !== null) {
           const genes = gunzipSync(readFileSync(path.join(dir, target.molecules.genes.path))).toString("utf8").split(/\r?\n/).filter((g) => g !== "");
           await openSettings(page);
