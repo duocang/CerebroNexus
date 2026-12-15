@@ -1505,8 +1505,8 @@
   - 产物：`docs/rebuild/measure-engine.md`：用 S-20 的方法，对四档数据集测 `buildCerebro()` 的读字节倍数、写字节倍数、时间、峰值内存，并与旧基线对比
   - 验收：源文件读 1 遍；没有整文件哈希；同卷时产物写 1 遍；不满足的项有处理方案
 
-- [ ] **E-27 百万级 h5ad 流式构建并行**（L）
-  - 合并 `4b23b3b44`。1m 除 build.json 外 7,360 个文件逐字节相同，WSL 并行 625.7 秒、3.24 GB。见 measure-build.md，待空闲 Windows 原生核对。
+- [x] **E-27 百万级 h5ad 流式构建并行**（L） `385aab344`
+  - Windows 原生 S-11 实测一次，781.908 秒、2.733 GB，启动 CPU 13.8%。与 WSL 单进程逐字节比对 7,360 个文件零差异（排除根 build.json），取消用例限时 5 秒。未达 756 秒，规格预算维持不变。见 measure-build.md 和 measure-engine.md。
   - 规格：第 10.5 节"构建"表第一行、第 6.6.3 节 `expression`
   - 依赖：E-26
   - 参考：`R/cnx_expr_stream.R`（`cnx_expr_feed_stream`：第 1 遍把细胞块按基因切成 1,024 个切片临时文件，第 2 遍按切片组读回、算统计、交给压缩）、`R/cnx_expr_parallel.R`（压缩进程池）；`measure-engine.md` 的 1m 分步骤数字（第 1 遍 1,078 秒、读源 4.4 GB、写切片 31.5 GB；第 2 遍 551 秒；落盘字节比旧导出少，慢的是 R 里处理块的时间）；`baseline-build.md`（旧 1m：687.1 秒、16.56 GB）
