@@ -32,6 +32,7 @@ BAPP_PICTURE_REASONS <- c(
   "truncated",
   "undecodable",
   "too_large",
+  "image_multifile",
   "image_too_coarse",
   "image_mismatch",
   "unreadable"
@@ -583,7 +584,14 @@ bapp_image_worker <- function() {
 # function that is sent is not tied to the package being installed.
 bapp_image_tiff_run <- function(path) {
   tryCatch(
-    list(info = img_tiff_info(path)),
+    {
+      info <- img_tiff_info(path)
+      if (identical(info$format, "ome-tiff-multifile")) {
+        list(reason = "image_multifile", detail = "the Builder needs one self-contained file")
+      } else {
+        list(info = info)
+      }
+    },
     image_too_coarse = function(e) {
       list(reason = "image_too_coarse", detail = conditionMessage(e))
     },
@@ -613,6 +621,7 @@ bapp_picture_text <- function(path, reason, detail) {
   name <- basename(trimws(path))
   what <- switch(
     reason,
+    image_multifile = "is a multi-file OME-TIFF",
     image_too_coarse = "has no small overview level",
     image_mismatch = "has incompatible dimensions or sample types",
     missing = "is not there",
@@ -626,6 +635,8 @@ bapp_picture_text <- function(path, reason, detail) {
   )
   advice <- switch(
     reason,
+    image_multifile = "Export all channels as a single pyramidal OME-TIFF.",
+    image_too_coarse = "Export a pyramidal TIFF with a smaller overview level.",
     missing = "Choose it again, or put the file back.",
     unsupported = "Save it as PNG or JPEG, or choose a TIFF.",
     mismatch = "Save it again in the format its name says, or rename it.",

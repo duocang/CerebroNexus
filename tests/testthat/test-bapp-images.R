@@ -264,6 +264,15 @@ test_that("a good picture says its size, bytes and kind, and is no problem", {
   expect_equal(pictures[[1L]]$bytes, file.size(png))
   expect_equal(pictures[[2L]]$bytes, file.size(jpg))
   expect_equal(pictures[[3L]]$bytes, file.size(tif))
+  expected <- readOmeTiffInfo(tif)
+  desc <- pictures[[3L]]$microscopy
+  expect_equal(vapply(desc$channels, "[[", "", "name"), expected$channels$name)
+  expect_equal(desc$size_z, expected$size_z)
+  expect_equal(desc$size_t, expected$size_t)
+  expect_equal(desc$rgb, expected$rgb)
+  expect_equal(desc$levels, nrow(expected$levels))
+  expect_equal(desc$physical_size, expected$physical_size)
+  expect_null(pictures[[1L]]$microscopy)
   expect_true(all(vapply(pictures, function(p) is.null(p$error), NA)))
   expect_equal(nrow(pic_issue(ws)), 0L)
   expect_identical(
@@ -865,4 +874,16 @@ test_that("only a number of pictures is checked at a time", {
     vapply(ls(ws$pic_cache), function(k) bapp_pic_get(ws, k)$state, "") ==
       "done"
   ))
+})
+
+test_that("a multi-file TIFF has a blocking issue even with all parts present", {
+  folder <- withr::local_tempdir()
+  master <- file.path(folder, "master.ome.tif")
+  planes <- tiff_test_planes(40L, 30L, 2L)
+  write_test_tiff(master, planes[1], ome = tiff_test_master_xml())
+  write_test_tiff(file.path(folder, "part.ome.tif"), planes[2], names = "CD3")
+  ws <- pic_ws(folder, list(pic_image(master, label = "master")))
+  pic_settle(ws)
+  expect_equal(nrow(pic_issue(ws)), 1L)
+  expect_match(bapp_ws_state(ws)$datasets[[1]]$pictures[[1]]$error, "single pyramidal")
 })

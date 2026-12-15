@@ -304,6 +304,16 @@ bapp_image_facts <- function(path, ws = NULL) {
   out["height"] <- list(entry$head$height %||% info$height)
   out["bytes"] <- list(identity$bytes)
   out["kind"] <- list(unname(BAPP_PICTURE_KINDS[entry$head$format]))
+  if (identical(out$kind, "tiled") && !is.null(info)) {
+    out$microscopy <- list(
+      channels = lapply(info$channels, function(ch) list(name = ch$name, color = ch$color)),
+      size_z = info$size_z,
+      size_t = info$size_t,
+      levels = length(info$levels),
+      physical_size = info$physical_size,
+      rgb = info$rgb
+    )
+  }
   out
 }
 
