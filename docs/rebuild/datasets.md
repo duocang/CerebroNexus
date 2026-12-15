@@ -279,7 +279,7 @@ xenium-prime/source/outs.zip 中仅提取 morphology_focus 目录下编号 0000 
 
 ### 已知缺项
 
-cosmx/source/Lung13_SMI_Flat_data.tar.gz 含 20 个 FOV 的 CellComposite、CellOverlay、CellLabels 和 CompartmentLabels，各 20 张，另有位置等 4 个 CSV。尚未证明已有八个 section 与该批样本的坐标对应。检查了 large-examples、all-demos-app/spatial-assets 和现有清单，未找到可按旧文档校验的两份完整发布包（VIV-1101、VIV-1102）。没有下载 LuCa-7color、MERSCOPE、Xenium 肺 H&E、Vanderbilt 或 SpaceM、MIBI-TOF、IMC。QPTIFF、条带及 RGB 的替代夹具见 test-cnx-tiled-writer.R、test-img-tiff.R；Zarr 见 test-img-zarr.R；远程服务见 test-img-remote.R 的本机夹具；JPEG 2000 见 srcts/test/fixtures/j2k。相应平台覆盖及旧版全量数值对照仍待核实。
+cosmx/source/Lung13_SMI_Flat_data.tar.gz 含 20 个 FOV 的 CellComposite、CellOverlay、CellLabels 和 CompartmentLabels，各 20 张，另有位置等 4 个 CSV。已核实其中的 Lung13，另外七个切片没有使用这批图片。检查了 large-examples、all-demos-app/spatial-assets 和现有清单，未找到可按旧文档校验的两份完整发布包（VIV-1101、VIV-1102）。没有下载 LuCa-7color、MERSCOPE、Xenium 肺 H&E、Vanderbilt 或 SpaceM、MIBI-TOF、IMC。QPTIFF、条带及 RGB 的替代夹具见 test-cnx-tiled-writer.R、test-img-tiff.R；Zarr 见 test-img-zarr.R；远程服务见 test-img-remote.R 的本机夹具；JPEG 2000 见 srcts/test/fixtures/j2k。相应平台覆盖及旧版全量数值对照仍待核实。
 
 ### 2026-12-15 追加核对 · VIV-07
 
@@ -288,3 +288,23 @@ cosmx/source/Lung13_SMI_Flat_data.tar.gz 含 20 个 FOV 的 CellComposite、Cell
 - Xenium Prime 5K 在 fov 切片声明四文件 focus 目录，重新导出并通过 full 校验。63,162 个点，34154 × 23912，8 层 4 通道。与手动提供同一目录的输出一致，affine 均为 [0.2125, 0, 0, -0.2125, 0, 0]，尚未对旧版相同输入重新跑数。
 - CosMx 原有 Seurat 对象没有单独的 fov 列。tools/reference/cosmx_lung.R 在内存中按细胞名尾段增加分组，给 Lung13 绑定本机位置表和 CellComposite 文件夹，不修改原件。全量导出通过 full 校验。tools/reference/cosmx_lung.py 独立以旧版位置公式逐个复核 20 张 JPEG 和 82,800 个点。其他七个切片没有对应图包，未给它们绑定 Lung13 的图。
 - MERSCOPE 本机缺完整采集目录，使用 32 × 24 合成 TIFF 与 micron_to_mosaic_pixel_transform.csv 检查逆变换。这是合成样本，没有取得真实裁剪数据。
+
+### VIV-20 本机验收清单
+
+可用数据的入口为 Projects/tmp/CerebroNexus-large-20261215/App/datasets/。先用 tools/reference/xenium_focus.R、tools/reference/cosmx_lung.R 从上面的原始文件和 Seurat 对象构建，再用 tools/reference/cosmx_lung.py 核对视野归属。两份数据集都通过 full，见 newpics43.log。xenium-prime.cnx 的 manifest MD5 为 825ff7ca198417d4cdc44ed66a7c2fa5，cosmx.cnx 为 05ebd95db80cc218b45ef6ee2b715546。四个 focus 原件按 0000 到 0003 排列的 MD5 分别为 edf92f29a2bffb9f59c467428e9e3cde、1a74a7b81826b4d989d67fc285432859、08ef1e4a6ff1376337de0c787fe8de4a、b347a2dce57932565022be0b235ed447。
+
+逐项查过 8.8.0 的 data-raw/DATASETS.md、data-raw/large-demo/README.md 和两份 prepare_viewer_xenium 脚本。以下外部文件均未单独取得下载同意，未下载。旧包的校验值仅作识别，不能拿拆出的 TIFF 或新版 manifest 校验值代替。下表区分了已有数据、合成测试与未覆盖内容。
+
+| 清单 | 文件与出处 | 核验范围 |
+| --- | --- | --- |
+| 1101、506 | 10x Xenium V1 小鼠脑，旧包 2,136,455,319 字节，MD5 f4cf6eb8469b95df228c089e63092b7e | 无该包。JPEG 2000 解码用 srcts/test/fixtures/j2k 中 8、16 位块，单文件和多层读取另有真实 Prime 文件 |
+| 1102、507 | 10x Xenium Prime 5K，旧包 5,786,076,936 字节，MD5 2689ba7a7be7b73d70484a6aa9211e13 | 四通道和细胞为真实数据。旧包的轮廓、同视野计数和载入时间未验证 |
+| 1103 | Viv 第三方小样本 | 未取得原分发包。用 test-img-tiff.R、test-img-zarr.R 合成多层、分通道和 Zarr 数据。RGB 与条带另见 test-cnx-tiled-writer.R |
+| 1104、514 | CosMx NSCLC Lung13 | 全部 20 个原始视野。当前 Seurat 输入 82,800 个点全部在框内，比旧说明的 82,843 少 43，不补造坐标 |
+| 1105、601–604 | Vanderbilt 肾图，约 8.4 GB | test-img-remote.R 的本机服务覆盖请求行为。未测公网延迟和该图本身 |
+| 1106、509 | Akoya LuCa-7color，约 2.1 GB | QPTIFF 仅合成目录结构，未做真实光谱对比 |
+| 1107 | Vizgen MERSCOPE，1,179 个细胞的裁剪 | 仅合成坐标变换，未取得原裁剪 |
+| 1108、508 | 10x Xenium 2.0 人肺 H&E | 条带解码与配准仅合成检查 |
+| 1109、501–505、511 | SpatialData 的 SpaceM、MIBI-TOF、IMC | 仅小型存储和合成区域、mask 测试。未验旧版相同样本的切片数和位置 |
+
+本项完成的是数据清点和可用样本构造。平台对等、演示托管和旧版测速分别记在 VIV-07、08、21、24。
