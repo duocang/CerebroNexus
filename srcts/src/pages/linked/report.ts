@@ -101,6 +101,7 @@ function probePanels(me: LinkedSession): ProbePanel[] {
         }
       }
     }
+    const outline = me.outlineCounts.get(panelKey(ref));
     const facts = colourFacts(me, sp, ref.gene);
     const loaded = sp !== undefined && ready && facts.ready;
     const state: ProbePanel["state"] = me.status.value === "error" ? "error" : !loaded ? "loading" : nVisible === 0 ? "empty" : "ready";
@@ -125,7 +126,7 @@ function probePanels(me: LinkedSession): ProbePanel[] {
       camera,
       overlays: {
         highlight: me.highlightIn(ref),
-        boundaries: { available: false, on: false, polygons: 0, vertices: 0 },
+        boundaries: { available: !!sp?.data.boundaries, on: !!sp?.data.boundaries && me.outlines.mode.value !== "off", polygons: outline?.polygons ?? 0, vertices: outline?.vertices ?? 0 },
         molecules: { available: false, on: false, genes: [], points: 0, truncated: false },
       },
       ...(img !== null && al !== null && al.shown ? { image: { id: img.id, level: levels[0] ?? -1, transform: { opacity: al.opacity, dx: al.dx, dy: al.dy, sx: al.sx, sy: al.sy, rot: al.rotation, flipX: al.flipX, flipY: al.flipY } } } : {}),

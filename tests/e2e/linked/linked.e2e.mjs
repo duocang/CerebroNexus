@@ -657,3 +657,48 @@ test("LV-09: the toolbar switches the section image without changing a projectio
   clean(page);
   await page.close();
 });
+
+test("Linked outlines follow the section and cycle without affecting projections", async () => {
+  const page = await open();
+  try {
+    const read = async () => (await state(page)).panels.map(p => p.overlays.boundaries);
+    const [projection, section] = await read();
+    assert.equal(projection.available, false);
+    assert.ok(section.available && section.on && section.polygons > 0);
+    for (const [label, on] of [["outlines", true], ["filled", false], ["off", true]]) {
+      await page.getByRole("button", { name: "Cells: " + label, exact: true }).click();
+      await settled(page);
+      const [p, s] = await read();
+      assert.equal(p.available, false);
+      assert.equal(s.on, on);
+      assert.equal(s.polygons, on ? section.polygons : 0);
+    }
+    const stateNow = await state(page);
+    const files = stateNow.requests.filter(r => r.url.endsWith("spatial/000/bounds.bin"));
+    assert.equal(files.length, 1);
+    // With this fixture's quarter turn and horizontal flip, screen X follows Y and screen Y follows X.
+    assert.deepEqual(app.a.manifest.spatial.sections[0].presets, { rotation_degrees: 90, flip_x: true });
+    const cam = stateNow.panels[1].camera;
+    const bytes = readFileSync(path.join(app.a.dir, "spatial", "000", "bounds.bin"));
+    const n = app.a.manifest.spatial.sections[0].boundaries.n_polygons;
+    let picked = false;
+    for (let i = 0; i < n; i++) {
+      const start = bytes.readUInt32LE((n + i) * 4);
+      const offset = (2 * n + 1) * 4 + start * 8;
+      const mean = d => [0, 8, 16].reduce((v, j) => v + bytes.readFloatLE(offset + j + d) / 3, 0);
+      const fy = (mean(0) - cam.x0) / (cam.x1 - cam.x0);
+      const fx = (mean(4) - cam.y0) / (cam.y1 - cam.y0);
+      if (Math.min(fx, fy, 1 - fx, 1 - fy) < 0.15) continue;
+      const [[x, y]] = await inPanel(page, 1, [fx, fy], [fx, fy]);
+      await page.mouse.click(x, y);
+      await settled(page);
+      assert.deepEqual((await state(page)).selection.rows, [bytes.readUInt32LE(i * 4)]);
+      picked = true;
+      break;
+    }
+    assert.ok(picked);
+    await shot(page, "linked-outlines");
+  } finally {
+    await page.close();
+  }
+});

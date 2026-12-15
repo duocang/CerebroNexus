@@ -11,3 +11,9 @@
 WSL 1456_VP05B，jcheck5 只点名三个普通 linked 测试文件，76 项；jexp5 两文件 20 项，均成功。jcheck4 记录了导出代码直接访问画布的规则失败，改为使用渲染层提供的标签，复测通过。较早的 jcheck、jcheck2 以 linked 作子串筛选，连带运行 5 条已有 VIV19 用例，不计入普通页结果。截图在 resume1214/jshots5。
 
 lj43.log 中 21 项浏览器测试全部通过。LV-09 从工具栏关闭和更换图片，投影相机不变。设置页启用宽高比锁，截图 linked43/linked-alignment.png。
+
+### VIV-16 · 联动页轮廓
+
+Linked views 复用 Spatial 的 CellOutlines、颜色与点击命中。Cells 按轮廓、填充、关闭循环。只有含轮廓的切片才显示按钮。单独处理分组掩码，保留跨面板高亮。面板移走后释放其颜色及焦点记录。
+
+WSL linkall.log 为 npm run all 117 个文件、1818 项和 e2e:linked 22 项，规则通过。测试直接从 tiny 的 bounds.bin 读三角形和细胞编号，按该切片的 90 度旋转和水平翻转换算屏幕位置。点击后只选中该行，循环状态只读取文件一次。link16.log 另有 e2e:spatial 15 项。此处未证明 8.8.0 在真实大图同一视野下的轮廓数。
