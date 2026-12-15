@@ -460,6 +460,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--cnx-color-acce
 .cnx-drawer-handle:hover .cnx-drawer-tip, .cnx-drawer-handle:focus-visible .cnx-drawer-tip { visibility: visible; }
 .cnx-drawer.cnx-dragging .cnx-drawer-tip { visibility: hidden; }
 .cnx-drawer-body { flex: 1 1 auto; min-height: 0; padding: var(--cnx-page-pad-y) var(--cnx-space-6); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+.cnx-drawer-body .cnx-select-button { min-height: calc(var(--cnx-control-height) + var(--cnx-space-3)); }
 .cnx-section { margin-bottom: var(--cnx-space-5); }
 .cnx-section > header { display: flex; align-items: center; gap: var(--cnx-space-2); margin-bottom: var(--cnx-space-3); }
 .cnx-section h4 { margin: 0; font-size: var(--cnx-font-size-title); }
@@ -1053,8 +1054,6 @@ div.dt-button-collection .dt-button:hover { background: var(--cnx-color-accent-s
 .cnx-seltable-pages button[aria-current="page"] { border-color: var(--cnx-color-border); background: var(--cnx-color-pressed); }
 .cnx-seltable-collapsed { display: flex; align-items: center; gap: var(--cnx-space-5); }
 .cnx-seltable-plot .cnx-chart-frame { height: calc(var(--cnx-canvas-min) * 2); }
-.cnx-seltable-plot .cnx-chart-toolbar { opacity: 0; transition: opacity var(--cnx-duration) var(--cnx-ease); }
-.cnx-seltable-plot .cnx-chart-frame:hover .cnx-chart-toolbar, .cnx-seltable-plot .cnx-chart-toolbar:focus-within { opacity: 1; }
 
 /* The record of a cell (CP-14): the old Viewer's floating card, in the middle of the picture, 400 px wide */
 .cnx-details-dialog { position: absolute; left: 50%; top: 50%; z-index: var(--cnx-layer-float); display: flex; flex-direction: column; box-sizing: border-box; width: var(--cnx-details-width); max-width: calc(100% - 2 * var(--cnx-space-5)); max-height: calc(100% - 2 * var(--cnx-space-5)); transform: translate(-50%, -50%); background: var(--cnx-color-surface); border: var(--cnx-line-width) solid var(--cnx-color-border-soft); border-radius: var(--cnx-radius-lg); box-shadow: var(--cnx-shadow-floating); animation: cnx-fly-in var(--cnx-duration) var(--cnx-ease); }
