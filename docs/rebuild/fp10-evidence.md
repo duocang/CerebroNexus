@@ -5,9 +5,9 @@
 | 条目 | 当前状态及后续动作 |
 | --- | --- |
 | 1 抽样 | Projection、Gene expression、Linked views、Spatial 和 scatter/frame 都已有 Show % of cells。区分当前会话的显示比例与作者配方中的默认比例。不能仅凭会话控件把默认值持久化标成完成。 |
-| 2 连续列 | Q-003 记载旧 Projection 控件仅能选择分类列，连续列在 Linked views。保留对照，待页面功能清单确认。 |
+| 2 连续列 | Q-003 记载旧 Projection 控件仅能选择分类列，连续列在 Linked views。Projection 的 Info 现明确按已有分组着色，连续列指向 Linked views。浏览器测试检查这两个入口以及实际抽样控件名。 |
 | 3 基因集 | 可粘贴多基因计算均值，未提供 msigdbr 检索。二者能力不同，仍分开记录。 |
-| 4 椭圆 | 原说明写有 95% 椭圆，Q-003 未找到可操作实现。须核对说明及是否需要新增功能。 |
+| 4 椭圆 | 原说明写有 95% 椭圆，Q-003 未找到可操作实现。现有说明不宣称能够绘制椭圆，浏览器测试防止重新出现该误导文字。见 resume35/shots/projection-guide.png。 |
 | 5 | 保留原清单状态，未扩大授权。 |
 | 6–8 普通空间配方 | 旧控件覆盖范围、单独转点、默认值见 Q-014。坐标方向已在 429de0b37 处理，不能据此将这些独立决定一起勾选。 |
 | 9 免疫 | 统计页签沿用旧页的全部受体语义。Homeostasis 缺组差异已在 2ddbb454d 修复，零柱回归见 test-v2-module-immune.R。IR-02 的九个页签已有独立 Example 图解，明确标记虚构数值。使用静态 SVG 展示，不向 R 请求真实数据。保留 Info 中逐页的完整说明，已核对旧 help_guide.R 九组读图提示。Clonal projection 说明投影和颜色，Abundance 说明排名与尾部，Diversity 说明重抽样点和箱体，Homeostasis、Isotype 说明分组与图例，Paired Scatter 说明对角线和分面，Compare 说明带宽和比例。Clone Sharing 按实际柱高给出数量和占比，SizeDist 按树形图解释合并高度。旧提示中的存在矩阵与拟合曲线不对应实际图形。guide43.log 中 10 个浏览器用例覆盖九个页签及切换后的选中状态，截图为 guide-<页签>.png。 |

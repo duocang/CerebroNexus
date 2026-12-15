@@ -84,6 +84,24 @@ describe("PRJ-C-01 what is shown when the author chose nothing", () => {
     clean(page);
     await page.close();
   });
+  test("the projection guide distinguishes group colours from numeric colouring", async () => {
+    const page = await open("a");
+    try {
+      await page.locator(".cnx-page-info").click();
+      const dialog = page.getByRole("dialog", { name: "Dimensional reduction" });
+      const guide = await dialog.innerText();
+      assert.match(guide, /Colour by.*group/);
+      assert.match(guide, /Linked views.*numeric column/);
+      assert.match(guide, /Show % of cells/);
+      assert.doesNotMatch(guide, /Sample info|confidence ellipse/i);
+      await shot(page, "projection-guide");
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "detached" });
+      clean(page);
+    } finally {
+      await page.close();
+    }
+  });
   test("the colours are the manifest's where it has them", async () => {
     const page = await open("a");
     const items = legendOf(await probe(page));

@@ -54,18 +54,15 @@ const TOOL_ICON: Record<Tool, string> = { lasso: "draw-polygon", box: "vector-sq
 
 const PAGE_SUBTITLE = "Explore cells in dimensional-reduction space and colour them by registered groups.";
 const INFO_TITLE = "Dimensional reduction";
-/** The text of the old page's Info dialog, without the line about confidence ellipses (this page does not draw them). */
 function ProjectionInfo() {
   return (
     <>
-      <p>Interactive projection of cells into 2-dimensional space based on their expression profile.</p>
+      <p>Each point represents a cell. Choose a projection to see how cells are arranged in two or three dimensions. Different projections, such as UMAP and t-SNE, can place the same cells in different neighbourhoods.</p>
       <ul>
-        <li>Both tSNE and UMAP are frequently used algorithms for dimensional reduction in single cell transcriptomics. While they generally allow to make similar conclusions, some differences exist between the two (please refer to Google and/or literature, such as Becht E. et al., Dimensionality reduction for visualizing single-cell data using UMAP. Nature Biotechnology, 2018, 37, 38-44).</li>
-        <li>Cells can be coloured by the sample they came from, the cluster they were assigned, the number of transcripts or expressed genes, percentage of mitochondrial and ribosomal gene expression, an apoptotic score (calculated based on the expression of few marker genes; more info in the 'Sample info' tab on the left), or cell cycle status (determined using the Seurat and Cyclone method).</li>
-        <li>Samples and clusters can be removed from the plot individually to highlight a contrast of interest.</li>
-        <li>Point size, point opacity, and the percentage of displayed cells can be changed in Settings.</li>
+        <li>Use Colour by to choose a group available in this data set, such as sample or cluster. For a continuous colour scale, open Linked views and choose a numeric column if available.</li>
+        <li>Click a group in the legend to hide it. Click it again to bring it back. Use Split by to compare groups in separate panels.</li>
+        <li>In Settings, adjust point size and opacity. If dragging or zooming feels slow, lower Show % of cells. The legend counts reflect the points shown. Set it back to 100 to see all cells that pass your filters.</li>
       </ul>
-      <p>The plot is interactive (drag and zoom) but depending on the computer of the user and the number of cells displayed it can become very slow.</p>
     </>
   );
 }
