@@ -40,3 +40,17 @@ WSL 的 simple.log 记录 Data info、Groups、misc 共 40 项，fr.log 记录 G
 - GI-01 至 05 保留标题、说明、物种和无数据提示。GI-04 每页 50 行，去掉页长菜单，收窄搜索框。见 gene-id-mouse.png。
 - CM-01 至 07 保留默认展开、周期列、每组重置、无分组提示，见 color_management.png 和 color-picker.png。
 - AB-01 至 06 保留公共标题、标志、正文、章节和出处，窄屏标志居中。见 about.png、about-390.png。
+
+## 2026-12-15 普通页复测
+
+WSL 的 catch/rebuild/resume35/simplefull.log 记录本机 CNX 清单可用时的 40 项浏览器测试全部通过，无跳过。simple.log 在未指定大数据目录时只发现 18 项，不能充当全部用例。两轮 R 检查分别为 Gene ID 47 条、应用配置 42 条、上传 45 条。浏览器测试使用 stats 目录中的 datainfo、groups、misc 三个文件。登录验收仍单列，未由上述结果代替。
+
+复用 catch/rebuild/vp/paired43 下 21 张原版与新版并排图。本轮重跑截图在 resume35/simple-shots，按下表查找。
+
+| 页面 | 原有并排图目录与张数 | 本次主要截图 |
+| --- | --- | --- |
+| Data info | data_info 4 | data-info、data-info-welcome |
+| Groups | groups 7 | groups-bars、groups-sankey、groups-table、groups-focus-390x844 |
+| Gene ID | gene_id_conversion 3 | gene-id、gene-id-mouse |
+| Colour management | color_management 4 | colour-management、picker |
+| About | about 3 | about、about-320、about-390 |
