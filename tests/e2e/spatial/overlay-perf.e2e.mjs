@@ -100,10 +100,6 @@ for (const name of names) {
       const withMolecules = sections.filter((s) => s.molecules !== null);
       const row = { sections: sections.length, cells: manifest.n_cells };
       results[name] = row;
-      if (withBoundaries.length === 0 && withMolecules.length === 0) {
-        row.note = "no boundaries and no molecules in this data set";
-        return;
-      }
       const target = [...withBoundaries].sort((a, b) => b.boundaries.n_polygons - a.boundaries.n_polygons)[0] ?? withMolecules[0];
       const app = await startAppOn(dir);
       try {
@@ -115,6 +111,22 @@ for (const name of names) {
         await page.evaluate(() => window.__cnxProbe?.page());
         await settled(page, 600);
         row.open_ms = Date.now() - t0;
+        row.gpu = await page.evaluate(() => {
+          const gl = document.createElement("canvas").getContext("webgl2");
+          const ext = gl?.getExtension("WEBGL_debug_renderer_info");
+          const renderer = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null;
+          gl?.getExtension("WEBGL_lose_context")?.loseContext();
+          return { backend: window.__cnxProbe.gpu().backend, renderer };
+        });
+        if (!target) {
+          const s = await state(page);
+          assert.ok(s.panels.length > 0);
+          assert.deepEqual(s.errors, []);
+          assert.deepEqual(page.problems, []);
+          row.note = "control without boundaries or molecules";
+          await page.close();
+          return;
+        }
         // the section with the most outlines, alone
         if (sections.length > 1) {
           const want = sections.find((s) => s.id === target.id);
