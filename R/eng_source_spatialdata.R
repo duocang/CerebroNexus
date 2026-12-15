@@ -64,7 +64,7 @@ eng_sd_labels <- function(sce, path, regions = NULL, spatial_images = "auto") {
   tables <- .sdTables(path)
   if (!length(tables) || !dir.exists(file.path(path, "labels"))) return(sce)
   table <- if ("table" %in% tables) "table" else tables[[1L]]
-  attrs <- .zarrAttrs(.zarrContext(path, paste0("tables/", table)), "")
+  attrs <- .zarrNode(file.path(path, "tables", table))$attributes
   spec <- attrs$spatialdata_attrs
   key <- attrs$instance_key %||% spec$instance_key
   by <- attrs$region_key %||% spec$region_key
