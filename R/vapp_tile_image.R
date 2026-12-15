@@ -338,6 +338,13 @@ vapp_tile_remote_body <- function(rt, p, hosts) {
         }
       )
     })
+    # A single file already supplies the requested channels in order. Avoid
+    # a second round through the event loop to collect just one result.
+    if (length(jobs) == 1L) {
+      return(promises::then(jobs[[1L]], function(channels) {
+        vapp_tile_encode(unlist(channels, recursive = FALSE))
+      }))
+    }
     promises::then(
       promises::promise_all(.list = jobs),
       function(per_file) {

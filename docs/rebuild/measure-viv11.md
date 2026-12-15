@@ -46,3 +46,16 @@ What is left in the 13 ms of a remote tile (mirai, promises, serialising the job
 - **Pre-reading at the start of a session** reads the first data set's pictures on the web; the Viewer does not tell R which data set is shown (spec 7.1), so the others are read at their first tile. The workers start when the app starts, if a data set has a picture on the web and the app may read some host.
 - **A remote picture that changed** (size differs from when it was described) answers 409 until the app restarts; the 300-second memory of sizes is per worker process.
 - **Not done**: remote OME-Zarr (the Zarr reader reads local files); a remote multi-file OME-TIFF through the address of its main file (the code resolves the neighbours by address, but no test covers it); a remote picture whose channels are in several files (the grouping by file is written but only tested with one file); the formal measurement (VIV-25); a session-end test through the real sign-in.
+
+## 2026-12-15 追加测量
+
+WSL 本地公开测试应用。CNX_TILE_LATENCY，3 个工作进程，另一客户端持续发出瓦片请求 40 秒，并发 6。远端以本机 HTTP 模拟。这里测量的是应用入口响应，没有测浏览器页面完成绘制的时间。先测空闲再测忙时，未与其他大型作业同时运行。
+
+| 版本 | 图片 | 空闲中位 ms | 忙时中位 ms | 比值 | 瓦片成功 | 瓦片失败 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 原实现 | 本机 | 214.5 | 192.5 | 0.90 | 2958 | 0 |
+| 原实现 | 远程 | 149.5 | 212.0 | 1.42 | 996 | 0 |
+| 单文件直接返回 | 本机 | 154.5 | 192.0 | 1.24 | 3060 | 0 |
+| 单文件直接返回 | 远程 | 156.0 | 206.5 | 1.32 | 1086 | 0 |
+
+单文件请求已经按顺序返回各通道，省去收集多个工作结果的步骤。多文件仍使用原来的重排。两次测量中未修改的本机路径也有显著波动，不能据此认定性能提升。未达到 1.10 目标，VIV-11 仍未通过。原始输出 lat43.log 和 lat43b.log。
