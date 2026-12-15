@@ -292,7 +292,7 @@ eng_spe_picture <- function(object, sample, dir, name) {
 eng_metadata_pictures <- function(library, dir, name) {
   out <- list()
   for (entry in library) {
-    uri <- entry$histology_image
+    uri <- entry[["histology_image"]]
     bounds <- unname(entry$histology_image_bounds)
     if (!is.character(uri) || length(bounds) != 4L) {
       next

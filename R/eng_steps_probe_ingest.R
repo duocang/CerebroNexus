@@ -79,6 +79,7 @@ eng_run_ingest <- function(ctx) {
   writeBin(
     charToRaw(enc2utf8(paste0(
       cnx_to_json(list(
+        platform_images = eng_platform_refs(src, ctx$dataset$source),
         left_out = I(out$notes),
         invalid_sections = I(unname(out$invalid_sections))
       )),

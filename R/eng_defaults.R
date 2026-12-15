@@ -434,6 +434,11 @@ eng_default_dataset <- function(
   projections <- vapply(manifest$projections, function(p) p$name, "")
   out$projections <- eng_default_projections(projections)
   out$spatial <- eng_default_spatial_columns(manifest)
+  declared <- attr(manifest, "platform_images")
+  if (length(declared)) {
+    out$spatial$images <- declared$images
+    if (!is.null(declared$roi_column)) out$spatial$roi_column <- declared$roi_column
+  }
   out$blocked <- groups$blocked
   out
 }
@@ -485,6 +490,12 @@ eng_recipe_resolve <- function(recipe, defaults) {
 #' @noRd
 eng_staged_from_cache <- function(dataset, ingest, probe, expression = NULL) {
   manifest <- cnx_read_json(file.path(ingest, "fragment", "fragment.json"))
+  info <- file.path(ingest, "ingest.json")
+  if (file.exists(info) && is.null(dataset$spatial$images) &&
+      !"spatial" %in% unlist(dataset$content$exclude)) {
+    refs <- cnx_read_json(info)$platform_images
+    attr(manifest, "platform_images") <- eng_platform_defaults(refs, manifest)
+  }
   layers <- cnx_read_json(file.path(probe, "probe.json"))$layers
   features <- NULL
   if (!is.null(expression)) {

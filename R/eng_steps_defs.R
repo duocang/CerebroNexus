@@ -30,7 +30,7 @@ eng_steps <- function() {
     ),
     eng_step(
       "ingest",
-      version = 2L,
+      version = 3L,
       fields = c(
         "source",
         "spatial.split_by",

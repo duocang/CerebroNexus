@@ -34,6 +34,12 @@ eng_h5_adapter <- function(path, container) {
   cells <- colnames(sce)
   genes <- rownames(sce)
   ctx <- .h5adContext(path, root = root)
+  misc <- inner$misc
+  inner$misc <- function() {
+    out <- misc()
+    out$cerebro_spatial_images <- eng_h5_platform_refs(ctx)
+    out
+  }
 
   layers_of <- function(ctx, assays, n_cells, n_genes) {
     info <- lapply(assays, function(layer) {
