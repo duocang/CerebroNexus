@@ -35,6 +35,8 @@ import { receptorsOf } from "../clonal/data";
 import { pointOf, sectionsOf } from "../spatial/data";
 import { SectionGenes } from "../spatial/genes";
 import type { Mode } from "../spatial/genes";
+import { CellOutlines } from "../spatial/outlines";
+import { Memo } from "../spatial/memo";
 import { SectionImages } from "../spatial/images";
 import type { ImagePort } from "../spatial/images";
 import { SectionTiles } from "../spatial/tilepics";
@@ -128,6 +130,9 @@ export class LinkedSession {
   readonly lastExport = signal<ProbeExport | null>(null);
   readonly effective = signal<Selection | null>(null);
   readonly table: SelectionTable;
+  readonly outlines: CellOutlines;
+  readonly memo = new Memo();
+  readonly outlineCounts = new Map<string, { polygons: number; vertices: number }>();
   readonly images: SectionImages;
   /** The large tiled pictures on the panels in view: their layers, requests, controls and overview (VIV-19). */
   readonly tiles: SectionTiles;
@@ -195,6 +200,11 @@ export class LinkedSession {
     this.colour = new LinkedColour(dataset, manifest);
     if (isClip(clipDefault)) this.colour.clip.value = clipDefault;
     this.firstExpr = sectionsOf(manifest).find((s) => s.expr_id != null)?.expr_id ?? manifest.expression[0]?.id ?? "";
+    this.outlines = new CellOutlines(dataset, {
+      changed: () => this.push(),
+      failed: (e) => this.fail(e),
+      live: () => !this.disposed && !this.dataset.closed,
+    });
     this.images = new SectionImages(dataset, renderer, () => this.push());
     this.tiles = new SectionTiles(dataset, renderer, this.images, { live: () => !this.disposed && !this.dataset.closed, dpr: () => (typeof window === "undefined" ? 1 : window.devicePixelRatio || 1) });
     this.genes = new SectionGenes(dataset, this.firstExpr, {
@@ -643,6 +653,7 @@ export class LinkedSession {
     this.latest++;
     this.split.prune(this);
     this.images.dispose();
+    this.outlines.dispose();
     this.tiles.dispose();
   }
 

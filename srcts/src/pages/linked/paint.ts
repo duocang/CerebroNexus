@@ -2,6 +2,8 @@
 // shown, the flags of the points, the counts, the legend, the colour bar, the
 // selection as far as it is drawn, and each panel's space, camera and colouring.
 import { computeMask, countShown, legendCounts, levelColors } from "@cnx/derive";
+import { outlineCells } from "../spatial/outlinelayer";
+import { outlineRows } from "./outlineRows";
 import type { Coloring, PanelSpec } from "@cnx/render";
 import { FLAG_HIDDEN, FLAG_SELECTED } from "@cnx/render";
 import { countSelected, fitScale } from "@cnx/state";
@@ -89,6 +91,7 @@ export function derive(me: LinkedSession): void {
   }
   const inView = new Uint8Array(n);
   for (let i = 0; i < n; i++) inView[i] = shown[i] === 1 && present[i] === 1 ? 1 : 0;
+  me.memo.drop("linked-rows|");
   me.drawn = { mask, shown, inView };
   me.shown.value = countShown(inView);
   if (me.picker !== null && !me.split.group.value) {
@@ -232,6 +235,7 @@ export function draw(me: LinkedSession): void {
   const now = new Set<string>();
   const hot = me.hovered.value;
   const from = hot < 0 ? null : me.panelUnderPointer;
+  me.outlineCounts.clear();
   me.tiles.begin();
   for (const b of me.arranged().boxes) {
     const ref = refs[b.index];
@@ -272,13 +276,26 @@ export function draw(me: LinkedSession): void {
     if (spec.overlay === undefined && sp.ref.kind === "trekker" && cam.kind === "2d" && !b.thumb && me.trekker.evidence.value && me.trekker.hasEvidence()) {
       spec.overlay = { points: { xy: me.trekker.evidenceXy(sp), color: EVIDENCE_COLOR, size: Math.max(3, spec.size * 0.5), opacity: 0.9 } };
     }
+    if (sp.ref.kind === "section" && sp.data.boundaries && cam.kind === "2d" && !b.thumb) {
+      const shown = outlineRows(me, ref);
+      if (shown) {
+        const cells = outlineCells(me, id, sp.data, cam, rect, shown, spec.coloring);
+        if (cells) spec.overlay = { ...spec.overlay, cells };
+        const counts = me.outlines.drawn.get(sp.data.id);
+        if (counts) me.outlineCounts.set(id, counts);
+      }
+    }
     me.renderer.setPanel(id, spec);
     me.renderer.invalidate(id);
     if (spec.tiles !== undefined) me.tiles.overview(id, spec, me.tokens.surface);
     now.add(id);
   }
   me.tiles.end();
-  for (const old of me.shownPanelIds) if (!now.has(old)) me.renderer.removePanel(old);
+  for (const old of me.shownPanelIds) if (!now.has(old)) {
+    me.memo.drop(`outline-color|${old}`);
+    me.memo.drop(`outline-focus|${old}`);
+    me.renderer.removePanel(old);
+  }
   me.shownPanelIds = now;
 }
 

@@ -1,6 +1,7 @@
 // What the pointer does on the panels of the Linked views page: lasso and box select cells (not coordinates, so every
 // panel shows the same cells at once), hovering shows the card of a cell and marks it in the other panels (LNK-033), a
 // click keeps the card, and a click on a Trekker nucleus asks for its neighbourhood (LNK-061).
+import { outlineRows } from "./outlineRows";
 import { SUPERSEDED } from "@cnx/interact";
 import type { Box } from "@cnx/interact";
 import type { Camera, SpaceRef } from "@cnx/state";
@@ -33,6 +34,15 @@ export async function box(me: LinkedSession, ref: SpaceRef, rect: Box): Promise<
 async function cellAt(me: LinkedSession, ref: SpaceRef, x: number, y: number): Promise<number> {
   const at = pickContext(me, ref);
   if (at === null || at.picker.hover === undefined) return -1;
+  const sec = me.spaceOf(ref)?.data;
+  if (sec?.boundaries && at.view.camera.kind === "2d") {
+    const shown = outlineRows(me, ref);
+    if (shown) {
+      const view = { camera: at.view.camera, size: at.view.size, bounds: sec.bounds, yDown: sec.yDown ?? true };
+      const hit = me.outlines.hit({ sec, view, shown }, x, y);
+      if (hit >= 0) return hit;
+    }
+  }
   const row = await at.picker.hover(at.key, at.view, x, y, HOVER_RADIUS);
   return row === SUPERSEDED ? Number.NaN : row;
 }
