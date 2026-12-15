@@ -41,7 +41,10 @@ export function alignedPictures(images: Picture[], section: string, label: strin
 export function Align(props: Props): VNode | null {
   const { session, model } = props;
   const key = session.focusId();
-  if (!key) return null;
+  // The section map fills asynchronously. startView publishes a new panel
+  // camera when the section arrives, even if the focused id did not change.
+  const panels = session.state.value.panels;
+  if (!key || !panels.some((p) => p.space.kind === "section" && p.space.id === key)) return null;
   const section = session.section(key);
   if (!section) return null;
   const image = session.images.current(section);
