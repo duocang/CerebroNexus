@@ -308,3 +308,9 @@ cosmx/source/Lung13_SMI_Flat_data.tar.gz 含 20 个 FOV 的 CellComposite、Cell
 | 1109、501–505、511 | SpatialData 的 SpaceM、MIBI-TOF、IMC | 仅小型存储和合成区域、mask 测试。未验旧版相同样本的切片数和位置 |
 
 本项完成的是数据清点和可用样本构造。平台对等、演示托管和旧版测速分别记在 VIV-07、08、21、24。
+
+### VIV-07 · 8.8.0 配准复核
+
+在 WSL 运行 tools/reference/platform_registration.R，参数为 99f005820 的独立源码目录、已导出的两套 CNX 所在目录和 Lung13 原始目录。Xenium Prime 的四通道焦面图与旧函数读取平台矩阵后的逆变换一致。CosMx 的 20 个 FOV 逐个按原始位置表换算到显示坐标，再经旧函数读取，20 个映射均一致。原始区域与 82,800 个点的覆盖检查见 tools/reference/cosmx_lung.py。
+
+这是矩阵读取和方向检查。Xenium 采用按显示轴方向生成的单位配准 CSV，CosMx 从原始位置表生成矩阵。旧版自带流程导出的图片为合成 PNG，不能由此推断两个完整应用的画面一致。未补入外部 MERSCOPE 裁剪。
