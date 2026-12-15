@@ -1117,7 +1117,7 @@
   - 产物：`R/bapp_*.R`：系统文件选择器选**单个**本机 png、jpg、jpeg、tif、tiff（不上传、不拷进会话；选择器那一类 `image_file` 和 PNG/JPEG 的检查由 B-13e 做，这里只接 tif、tiff 的描述函数，不再另写选择器）；用 `R/img_*.R` 描述图（尺寸、通道数和名字、Z 与 T 的个数、层数、物理像素、是否 RGB）并自动识别通道和 Z/T 轴；预览用的瓦片会话（Builder 内置的瓦片路由，与 VIV-11 同一套代码）；读不了的、多文件 OME-TIFF、最粗层过大的进问题列表（阻塞，说明怎么转）。**不做**（9.0 的 Builder 里）：文件夹、Zarr、多文件、网址的添加，远程图像的任何界面，通道改名、颜色、对比度预设，配准、区域归属、朝向预设（见 backlog B7；这些在配方和 R 接口里仍可用）
   - 验收：Windows 上选一个本机 TIFF 到界面显示描述的时间有记录；描述里通道名和 Z/T 个数与 `readOmeTiffInfo()` 一致；拒绝的情况（最粗层过大、多文件 OME-TIFF）都进问题列表而不是弹错；Builder 里没有任何整图读入；构建时图经 `images` 步骤流式拷贝（VIV-06）
 
-- [ ] **VIV-10 Builder 面板：显微图（最小形态）**（M）
+- [x] **VIV-10 Builder 面板：显微图（最小形态）**（M） `d81615b76` — pix10a.log 固定 800×600 的 TIFF 预览与导出像素差 0；viv10retry.log 双通道 3Z×2T 选择及导出打开、配方不变，规则无违规。viv10all.log 高负载 5 失败，4 文件串行 59 通过、1 跳过。
   - 规格：第 6.11 节；清单 H 组（VIV-701、707、708）
   - 依赖：GATE-B、B-13e、B-13g、B-13h、B-13i（图片列表、预览的图片层、像素比对工具；B-13 其余各项不是前提）、VIV-09、VIV-13d、VIV-13e、VIV-13g、VIV-13i（预览画真实瓦片、可切 Z/T）、VIV-14
   - 参考：旧 `inst/builder/` 里图像相关的改动（`cf70b23c1`、`aa7792394`）；`inst/builder/www/builder-spatial-canvas.js`
