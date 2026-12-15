@@ -1110,7 +1110,7 @@
   - 产物：`readSpatialDataAsSCE()` 的图像参数在新引擎里的对应（`spatial_images = "auto"|"reference"|labels|FALSE` 的取舍见 VIV-26）；Image 与 Labels 元素作为 `tiled` 图片；多个坐标系各成一组 section；同一坐标系的区域并成一个 section；mask 区域按 mask 中心放点；带标签的表按标签号对到细胞（MIBI-TOF、IMC）；`regions =` 选择
   - 验收：旧分支用过的 SpatialData 样例（SpaceM、MIBI-TOF、IMC，本机缺的在 VIV-20 里下载或记原因）的 section 数、点数、图的 `affine` 与旧版一致；没有图像的存储行为不变（E-05 的测试仍通过）
 
-- [ ] **VIV-09 Builder 的 R 端：选图、描述、预览会话（最小形态）**（M）
+- [x] **VIV-09 Builder 的 R 端：选图、描述、预览会话（最小形态）**（M） `1dec6a916` — 预览服务 32242a556。Windows 选图到页面收到 40×30 双通道 TIFF 尺寸与类型 4279.6 ms（含模拟对话框等待 1 s，非人工操作），time09c.log。WSL tile43b.log 规则无违规，单独延迟项跳过；tile43c.log 267 条图片断言，包括多文件和最粗层过大阻断。
   - 规格：第 6.11 节；清单 H 组（VIV-701 至 703、707、708）；Q-011 第 7 条
   - 依赖：B-05、B-09、B-13e、VIV-02、VIV-06
   - 参考：旧 `cf70b23c1`、`aa7792394`（Builder）
