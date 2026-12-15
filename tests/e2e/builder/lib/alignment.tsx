@@ -34,7 +34,9 @@ let count;
 let original;
 window.compare = {
   diagnostics: () => ({ a: picture(builder), b: picture(viewer), sizes: [...document.querySelectorAll("canvas")].map((c) => [c.width, c.height]), requests: requests.map((r) => [r.kind,r.ok,r.error]) }),
-  ready: () => picture(builder)?.level === 0 && picture(viewer)?.level === 0 &&
+  // At fit-to-window zoom a downsampled source uses a coarser level.
+  ready: () => Number.isInteger(picture(builder)?.level) && picture(builder).level >= 0 &&
+    picture(builder).level === picture(viewer)?.level &&
     [...document.querySelectorAll("canvas")].every((c) => c.width === viewport.width && c.height === viewport.height),
   edit: () => {
     original = builder;
@@ -42,7 +44,7 @@ window.compare = {
     count = requests.length;
     show(draft);
   },
-  applied: () => picture(builder)?.transform.rot === -30,
+  applied: () => builder?.images.draft?.size > 0,
   pixels: () => {
     const current = readPanel(builder.renderer);
     return {
@@ -55,6 +57,6 @@ window.compare = {
     };
   },
   reset: () => show(undefined),
-  restored: () => picture(builder)?.transform.rot === 0,
+  restored: () => builder?.images.draft?.size === 0,
   resetPixels: () => pixelCompare(before, readPanel(builder.renderer)),
 };

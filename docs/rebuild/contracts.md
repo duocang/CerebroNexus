@@ -286,6 +286,9 @@
 | BC-18 | 构建完成 | 点"打开 App"、"打开所在目录"、"复制路径"、"复制报告" | 打开的 App 能启动并显示该数据集（`dataset.fingerprint` = 产物指纹）；复制出的报告字段齐全且**不含**本机绝对路径（E-25） | 规格 6.11、6.7 |
 | BC-19 | R 发来的状态消息里某个数据集没有 `values`（别的版本或 bug；同一版本里 R 对每个数据集、每个状态都带） | 页面收到这条消息 | 这条状态不被采用（页面保留上一个状态，没有状态时仍是"Waiting for R"）；页面显示这条错误（`[data-field="fault"]`，`role="alert"`，文字含 `bld_state.datasets[i].values is missing or of the wrong kind`），探针的 `errors` 里有它；不把缺的 `values` 当作 `ready` | 规格 6.12.1；`srcts/test/builder-bridge.test.ts`、`srcts/test/builder.test.tsx` |
 | BC-20 | `ingest` 做完的数据集 | 读 `bld_state.datasets[i].meta`；`values` 还是 `pending` 的数据集 | `meta` 是 `{url, fingerprint}`，`url` 的文件有 `columns`、`defaults`、`options`、`palettes`、`left_out`；`pending` 的数据集 `meta` 为 `null`，页面只显示列名和类型；文件不全时页面显示 `MetaError`（`[data-field="meta.error"]`） | 规格 6.12.1；`tests/testthat/test-bapp-meta.R`、`srcts/test/builder-meta.test.tsx`、`tests/e2e/builder/meta.e2e.mjs` |
+| BC-21 | 已加载一个空间数据集 | 给切片添加图片，首次加载完成 | 标志点可见。即使焦点切片编号没变，对齐面板也会随图片出现。覆盖不足时显示 BI-P11 | tests/e2e/builder/spatial.e2e.mjs |
+| BC-22 | 图片未覆盖全部细胞 | 在预览里修改两个方向的缩放 | 配方收到对齐值，不新增后台作业。图片覆盖全部点后解除 BI-P11，可构建并打开 Viewer | tests/e2e/builder/spatial.e2e.mjs |
+| BC-23 | 同一张图的预览与导出 | 分别旋转、翻转、缩放、平移及组合编辑并复位 | 编辑复用原有会话，不重新请求原图，预览和成品像素一致，复位恢复初始画面 | tests/e2e/builder/alignment.e2e.mjs |
 
 ---
 
