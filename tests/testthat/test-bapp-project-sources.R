@@ -100,7 +100,16 @@ test_that("a Project whose cache is there opens to a data set that can be config
   expect_equal(d$values, "ready")
   expect_gt(length(d$columns), 0L)
   expect_gt(length(d$reductions), 0L)
-  expect_false(is.null(d$preview))
+  # Cache readiness and preview publication have separate clocks. Keep the
+  # three-second check above on readiness, then wait for the preview worker.
+  published <- bapp_test_settle(ws, function(state) {
+    item <- state$datasets[[1L]]
+    !is.null(item$preview) || !is.null(item$preview_error)
+  })$datasets[[1L]]
+  expect_null(published$preview_error)
+  expect_false(is.null(published$preview))
+  expect_equal(published$preview$cells, 80L)
+  expect_equal(ws$jobs$session_count, 0L)
   expect_true(
     bapp_ws_edit(ws, bapp_test_edit(c("datasets", "d01", "name"), "Renamed"))$ok
   )
