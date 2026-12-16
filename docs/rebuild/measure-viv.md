@@ -47,3 +47,16 @@
 - VIV-1110 与 903，sec1110b.log 记录点击切片后 MS 多请求 003、CosMx 多请求 005。列表换行触发鼠标经过事件，悬停预览随即读取切片。改为鼠标移动或键盘聚焦触发。sec1110e.log 四套数据全部通过，单独悬停时缩略图正常。gridflow.log 空间、远程服务、WebGL2 与 Canvas 2D 画面、PNG 等 24 项全过，gridall.log 前端 1824 项、类型、样式、产物核对全过。
 
 - VIV-201 至 205，resume31/drag31b.log。单文件远程输入改为两个深度、两个时间点、两个通道的 40 × 30 图像。首次切换 Z 或 T 收到图块并改变画面，切回后绘图区截图逐字节相同，没有再次请求。实际按住分隔线并向右移动 24 个 CSS 像素，检查线跟随且请求数不变。另有 Overview 开关及三种远程输入断开后重试。
+
+### 2026-12-16 集成复核
+
+在 20261216_1919_FP10 镜像中复测 9f3f3ad81 对应代码。记录在本机 Projects/catch/rebuild/next31。
+
+| 命令 | 通过 | 记录 |
+| --- | --- | --- |
+| npm run e2e:viv18 | 1/1 | viv.log，三种远程来源中断后恢复 |
+| npm run e2e:viv13 | 46/46 | viv.log，含两种绘图后端的三面板对照 |
+| npm run e2e:spatial | 15/15 | spatial.log，截图在 spatial-shots |
+| npm run e2e:canvas2d | 8/8 | canvas.log，七组对照见 compare.html |
+
+viv.log 还保留首轮 Spatial 的下载跨盘复制 EPERM。改用 Linux 临时盘保存并在测试结束后复制回 Windows，原断言不变。VIV-19 的 818 × 552 TIFF 在两种后端各自与导出 PNG 比较，均为零差异像素。不同后端相互比较时，空间底图与轮廓两种画面均有 0.12% 的像素不同。此次检查未补充缺失的外部样本，也未测量发布预算。
