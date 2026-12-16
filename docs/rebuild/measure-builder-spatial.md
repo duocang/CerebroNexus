@@ -29,3 +29,5 @@ flow31.log 的十个浏览器用例覆盖原六组、对齐控件、图片列表
 - allrim.log 的 npm run all 前端 117 个文件 1818 项通过，包含类型、规则、样式与产物核对。上述补测只修改 R、浏览器用例和文档。
 
 rb13final.log 十个 R 文件 1516 条断言通过，含 Visium、Xenium、SpatialExperiment、十二切片 AnnData 和 SpatialData 逐项核对。0 失败、0 警告、0 跳过。报告修正的补跑见 reportfix.log。
+
+2026-12-17 的 59 切片单独挂载、加图和编辑往返结果见 [B-23](measure-builder.md#空间编辑)。

@@ -61,6 +61,14 @@ describe("what the recipe says reaches the session", () => {
     expect(calls.filter(([k]) => k !== "palette")).toHaveLength(2);
   });
 
+  it("updates a cached grouping palette synchronously without switching data", async () => {
+    const { session, calls } = fakeSession();
+    const update = applyChoice(session, { projection: null, column: "cell_type", colors: { T: "#112233" } });
+    expect(calls.map(([key]) => key)).toEqual(["palette"]);
+    await update;
+    expect(calls).toHaveLength(1);
+  });
+
   it("gives the colours of the levels in the order of the levels, and lets a level without one keep its own", async () => {
     const { session, calls } = fakeSession();
     await applyChoice(session, { projection: null, column: "cell_type", colors: { T: "#112233" } });
