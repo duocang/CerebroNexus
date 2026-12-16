@@ -1,26 +1,29 @@
 // Install the current build in an isolated library first. CNX_E2E_LIB selects
 // it for Builder and R_LIBS makes it available to the exported app.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { test } from "node:test";
 import { ROOT, startBrowser, startBuilder } from "./harness.mjs";
 
-test("B-13l: add a source and picture, align, build and open the real Viewer", async (t) => {
-  assert.ok(process.env.CNX_E2E_LIB && process.env.R_LIBS, "set CNX_E2E_LIB and R_LIBS to the current installation");
+async function openEditor(t, visium) {
   const tmp = mkdtempSync(path.join(process.env.CNX_E2E_TMP ?? os.tmpdir(), "picture-list-"));
   const answer = path.join(tmp, "pick.txt");
   process.env.CNX_E2E_PICS = tmp;
   process.env.CNX_E2E_PICK_IMAGE_FILE = answer;
-  process.env.CNX_E2E_PICK = path.join(ROOT, "inst/extdata/examples/small_spatialdata.zip");
-  writeFileSync(answer, path.join(tmp, "ok.png"));
+  process.env.CNX_E2E_PICK = path.join(ROOT, visium
+    ? "inst/builder/fixtures/spatial_alignment/visium_breast_cancer.rds"
+    : "inst/extdata/examples/small_spatialdata.zip");
+  const label = visium ? "H&E" : "Test stain";
+  if (visium) copyFileSync(path.join(ROOT, "inst/builder/fixtures/spatial_alignment/visium_breast_cancer_he.jpg"), path.join(tmp, "stain.jpg"));
+  writeFileSync(answer, path.join(tmp, visium ? "stain.jpg" : "ok.png"));
   process.env.CNX_E2E_OUT = path.join(tmp, "output");
   mkdirSync(process.env.CNX_E2E_OUT);
   process.env.CNX_E2E_PICKLOG = path.join(tmp, "picks.txt");
   const browser = await startBrowser();
   t.after(() => browser.close());
-  const app = await startBuilder({ setup: readFileSync(path.join(import.meta.dirname, "pictures.R"), "utf8") +
+  const app = await startBuilder({ setup: "options(cerebro.builder.recent_file = tempfile())\n" + readFileSync(path.join(import.meta.dirname, "pictures.R"), "utf8") +
     "\noptions(cerebro.builder.launcher = NULL)\nadd$value\n" });
   t.after(() => app.stop());
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
@@ -37,18 +40,24 @@ test("B-13l: add a source and picture, align, build and open the real Viewer", a
   const name = section.getByLabel("New picture name");
   await add.press("Enter");
   assert.match(await section.getByRole("alert").innerText(), /Enter/);
-  await name.fill("Test stain");
+  await name.fill(label);
   const start = Date.now();
   await add.press("Enter");
-  await wait(() => window.__bldProbe.preview?.loadedPictures?.includes("Test stain"));
+  await page.waitForFunction(value => window.__bldProbe.preview?.loadedPictures?.includes(value), label, { timeout: 120000 });
   const panel = page.locator(".bld-align");
   const picker = page.locator('[data-field="preview.section"]');
   console.log("picture ready ms", Date.now() - start);
   const title = await section.locator("legend").innerText();
   if (await picker.count()) await picker.selectOption({ label: title });
   const choice = page.getByLabel("Picture in " + title, { exact: true });
-  if (await choice.count()) await choice.selectOption({ label: "Test stain" });
+  if (await choice.count()) await choice.selectOption({ label });
   await page.screenshot({ path: path.join(tmp, "selected.png") });
+  return { page, panel, tmp, wait };
+}
+
+test("B-13l: add a source and picture, align, build and open the real Viewer", async (t) => {
+  assert.ok(process.env.CNX_E2E_LIB && process.env.R_LIBS, "set CNX_E2E_LIB and R_LIBS to the current installation");
+  const { page, panel, tmp, wait } = await openEditor(t, false);
   assert.ok(await page.evaluate(() => window.__bldProbe.problems.some((p) => p.code === "BI-P11")));
   await panel.locator("summary").click({ timeout: 30000 });
   const jobs = () => page.evaluate(() => window.__bldProbe.jobs.length);
@@ -78,5 +87,13 @@ test("B-13l: add a source and picture, align, build and open the real Viewer", a
   await viewer.locator("#cnx-app").waitFor({ state: "visible", timeout: 120000 });
   await viewer.waitForFunction(() => document.querySelector("#cnx-app")?.innerText.includes("Spatial"), null, { timeout: 120000 });
   await viewer.screenshot({ path: path.join(tmp, "viewer.png") });
+  assert.deepEqual(page.problems, []);
+});
+
+test("B-13l: show the Visium breast fixture and its H&E in the alignment editor", async (t) => {
+  const { page, panel, tmp } = await openEditor(t, true);
+  await panel.locator("summary").click();
+  await panel.getByLabel("Scale X", { exact: true }).waitFor();
+  await page.screenshot({ path: path.join(tmp, "visium-editor.png") });
   assert.deepEqual(page.problems, []);
 });
