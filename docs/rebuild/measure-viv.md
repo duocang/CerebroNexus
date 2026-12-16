@@ -131,3 +131,7 @@ tools/perf/viv/serve-current.R 从仓库根运行，参数为端口后跟数据�
 
 - current.mjs、current-z.mjs、contention.mjs 分别使用同一配置中的 a (prime.cnx)、b (xenium-mouse-brain.cnx)、c (tests/protocol-samples/tiny.cnx)。统计页切换 Marker genes 的 Show all，等 2 行和 12 行互换，预热 4 次，然后空闲、读图、读图、空闲各 12 次。独立页面依次请求自己视野内的原瓦片，间隔 30 ms，合计完成 46 次。
 - hidden.mjs 的 a 用四文件主图，channels 选择 DAPI、18S、alphaSMA/Vimentin。current-stack.mjs 的 a 用 ranges.py 的 V1 地址，设置 CNX_TEST_LOOPBACK=1，b 用 serve-stack.R 的合成时间图。两种测试夹具均用 20 点，范围 0–10000。第二个数据集的输出字段 z 表示时间点。切换完成取最后上传时刻并等待至少 600 ms 验证无新增。
+
+### VIV-25 · 同布局轮廓复测
+
+current-linked.mjs 使用相同 Prime 数据及 1540 × 960 窗口，左 UMAP、右 fov。放大 5 次，Shift 拖动 90 步。current-linked.log 两个独立会话首绘 1701.6 / 1813.5 ms，画面变化 56.86 / 58.93 帧每秒，均可见 3202 个多边形，采样纹理峰值均为 56 MiB。旧版双面板 2752.8 / 4111.3 ms，77.96 / 94.05 帧每秒。新版两次均超过 30 帧，但未满足相对旧版 95% 的目标。保留回归，不关闭轮廓。profile.log 另一次 CPU 采样中，轮廓边索引构造 37 个样本，bufferData 32 个，视野筛选 23 个。REL-02 须核对两版相同屏幕刷新条件下的相机移动与轮廓缓冲区成本。窗口首次绘制的起点差异同上。
