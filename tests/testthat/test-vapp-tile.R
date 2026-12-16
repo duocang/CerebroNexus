@@ -855,3 +855,20 @@ test_that("another client's page is not slowed while one client streams tiles (p
   writeLines(lines, report)
   expect_length(lines, 4L)
 })
+
+test_that("VIV-C-605 preread shares one description with the first remote tile", {
+  withr::local_options(cerebro.viewer_tile_workers = 0L)
+  r <- vt_remote()
+  s <- vt_service(r$path, remote_image_hosts = "127.0.0.1")
+  img_remote_forget()
+  before <- length(r$srv$log())
+  s$tiles$preread(s$fingerprint)
+  s$tiles$preread(s$fingerprint)
+  for (i in seq_len(10)) later::run_now(0.02)
+  ready <- length(r$srv$log())
+  expect_gt(ready, before)
+  got <- vt_ok(vt_get(s, "l=0&x=1&y=0&c=0"))
+  expect_identical(vt_chunks(got$content)[[1]], tile_bytes(open_tiff(r$file), 1L, 1L, 1L, 0L))
+  # Only the requested strip of bytes is fetched when the view opens.
+  expect_length(r$srv$log(), ready + 1L)
+})

@@ -639,3 +639,143 @@ VP-05e 的单幅与分面图使用同一组部件。接入页负责维护选区�
 - SelectedCellsPlot 接收 PlotSession，必需 manifest、reader、effective 和 shown。可传 drawn() 限定可见行，用 colorColumn() 获取当前着色列。调用方负责保持行号和清单对应同一份数据。
 - CompositionCard 只接收 rows、selected、total 和 column。分面列与着色列不同时，图例分组只列实际有点的层级，按清单顺序显示。
 - PRJ-115 二维点图直接将坐标边界交给 overviewOf、overviewFrame、overviewTarget。缩略图最多采样 4096 点，视野框和点击用完整坐标范围。三维相机继续使用原有旋转控件。
+
+## 大显微图与多通道（VIV-C）
+
+编号与 [功能清单](features/images-viv.md) 一一对应。下表规定可观察行为，验收状态以测试记录为准。未取得的外部样本见 datasets.md。
+
+| 编号 | 清单 | 操作和可观察结果 |
+|---|---|---|
+| VIV-C-001 | VIV-001 | **金字塔 OME-TIFF 作瓦片背景**：多重染色（CODEX/PhenoCycler、IMC、CyCIF）和全玻片导出（QuPath、bfconvert、vips）原样作为 section 的背景；文件不转码、不内嵌；Viewer 只读视野需要的瓦片，按缩放取与屏幕像素匹配的金字塔层，所以几 GB 的图和小图一样一次打开 |
+| VIV-C-002 | VIV-002 | 读 TIFF 结构：经典 TIFF 和 BigTIFF、两种字节序、瓦片或条带存储；金字塔是 SubIFD（OME-TIFF 6）、主 IFD 链里缩小的页（vips 等通用金字塔 TIFF），或"先写完所有通道的全分辨率、再写下一级"的旧 Bio-Formats 排法 |
+| VIV-C-003 | VIV-003 | 样本类型：8/16/32 位无符号整数、8/16/32 位有符号整数、32 位浮点；一个通道一个平面（每像素一个样本）；8 位 RGB（每像素 3 或 4 个样本，交错存放）作为一张彩色图 |
+| VIV-C-004 | VIV-004 | 压缩：无、LZW、Deflate/ZLIB（含旧码 32946）、PackBits、JPEG（8 位 RGB）、JPEG 2000（8 位和 16 位灰度，Xenium 的写法）；预测器 1 和 2 |
+| VIV-C-005 | VIV-005 | **JPEG 2000 解码**：浏览器不能自己解 16 位 JPEG 2000，用 OpenJPEG（WebAssembly，BSD 2 条款）在三个 Web Worker 里解；只在图里有 JPEG 2000 瓦片时才取解码器；只解视野内的瓦片；1,024×1,024 的 16 位瓦片 40 至 200 毫秒（旧实测，Xenium 小鼠脑 25,640×16,652）。Viewer 和 Builder 的对齐预览用同一份解码器 |
+| VIV-C-006 | VIV-006 | LZW 和 PackBits 的瓦片也在 Web Worker 里解码，不占主线程 |
+| VIV-C-007 | VIV-007 | **条带存储的 TIFF**：一个平面存成几行一条的条带（Bio-Formats 把 H&E 存成逐行条带）时，每个条带一个请求会拖垮读取；改为每约 256 行一组、一个虚拟瓦片，在浏览器里拼回；JPEG 条带每条是一幅完整图片，一条接一条画 |
+| VIV-C-008 | VIV-008 | **没有缩小副本的大图被拒绝**：只有一个分辨率层、最小层仍超过 400 个瓦片的 TIFF 不打开（否则要读全部瓦片才能显示），报错写明怎么办（用 `bioformats2raw` 加 `raw2ometiff`，或 `vips tiffsave --tile --pyramid` 转一次） |
+| VIV-C-009 | VIV-009 | **文件夹里每个通道一个 TIFF**（Xenium 的 `morphology_focus` 文件夹）：文件夹路径即一张图，每个文件一个通道，按文件名顺序，通道名取自各文件自己的 OME-XML；每个文件都描述整组时（Xenium 3 的写法）按一张图读，不重复计算通道 |
+| VIV-C-010 | VIV-010 | **多文件 OME-TIFF**：给主文件，OME-XML 里 `<UUID FileName=…>` 指名的文件在它旁边找；"只含像素"的伴随文件通过它的主文件读；只含 OME-XML 的 `*.companion.ome` 同样读 |
+| VIV-C-011 | VIV-011 | 多个文件做一张图的约束与存放：所有文件的宽高和像素类型必须一致（否则报错）；文件按原名放进数据集，Viewer 从各自的文件读各通道的瓦片；RGB 图不能与别的文件合成通道 |
+| VIV-C-012 | VIV-012 | 文件被改名（OME-XML 里仍写旧名）时当作单个文件读；一个 OME-TIFF 里三个没有名字的 8 位平面（写入端把 RGB 拆开了）显示为红、绿、蓝 |
+| VIV-C-013 | VIV-013 | 没有 OME-XML 的普通金字塔 TIFF 也能读：通道自己起名（单通道 `Channel 1` 之类），颜色按默认色序 |
+| VIV-C-014 | VIV-014 | **OME-Zarr（OME-NGFF 0.1 至 0.5）**：一个文件夹，Zarr v2（bioformats2raw、早期 ome-zarr-py）和 v3（0.5）；读金字塔、通道、颜色、显示窗口（`omero` 块）、像素大小；`bioformats2raw` 那种没有 axes 的 0.1 存储从它的第一幅图读；整个存储作为文件夹带进数据集 |
+| VIV-C-015 | VIV-015 | Zarr 的块压缩：无、zlib/gzip、Zstd、Blosc（lz4、zstd、zlib；不洗牌或字节洗牌），Zarr v3 的编解码器 bytes、zstd、gzip、blosc、crc32c；在 R 端解开后以原始样本送给浏览器（压缩码 `none`）；64 位浮点降成 32 位送出；Blosc 和 LZ4 的解码与 `R/zarr.R` 一份（测试保证相同） |
+| VIV-C-016 | VIV-016 | **Akoya QPTIFF**（Vectra、PhenoImager，PerkinElmer-QPI）：直接读 `.qptiff`，每个波段一页（全分辨率和每个下级），按固定顺序找页；波段名和颜色取自每页自己的 XML（7 色扫描里重名的波段改成不同名）；像素大小取自分辨率标签；缩略图、概览、标签页不用；最后一级是几行一条的条带，不用 |
+| VIV-C-017 | VIV-017 | **RGB 图（H&E、8 位 RGB）作为一张彩色图**：不拆通道，没有通道面板；RGB JPEG 金字塔每个瓦片是完整 JPEG |
+| VIV-C-018 | VIV-018 | 读图的结构只走目录和 OME-XML，不读像素：打开一个几 GB 的图的描述是秒级的；描述的结果（宽高、类型、通道、像素大小、层）能写进清单，Viewer 不必再读文件头 |
+| VIV-C-101 | VIV-101 | **多通道叠加显示**：每个显示的通道有自己的颜色和对比度窗口，各通道相加；没有设置时先显示前 4 个通道，每个按自己数据拉伸 |
+| VIV-C-102 | VIV-102 | **通道面板**：图上有"Channels"按钮，打开后每个通道一行：显示/隐藏勾选、名字、颜色；"All"、"None"一键全开全关 |
+| VIV-C-103 | VIV-103 | 每通道的**颜色选择**：任意颜色；通道的默认名和颜色取自 OME-XML；文件没给颜色时一个通道为白色，多个通道按固定色序（蓝、绿、红、品红、青、黄、橙、紫、白） |
+| VIV-C-104 | VIV-104 | 每通道的**对比度窗口**：下限、上限两个滑块，旁边写数值；"Auto"按钮把窗口恢复为数据的自动窗口；拖滑块时下限不能越过上限 |
+| VIV-C-105 | VIV-105 | **自动对比度同 Viv**：窗口取"非零像素"的第 0.05 到第 99.95 百分位（Viv 的 `getChannelStats`），所以大面积黑背景的玻片（Xenium 的形态学图）的窗口贴合组织 |
+| VIV-C-106 | VIV-106 | 每通道的**直方图**：最粗层像素的对数计数，叠上窗口的两条线 |
+| VIV-C-107 | VIV-107 | **滑块范围二选一**："数据范围"（该通道的最小到最大）或"像素类型的全范围"（如 0 到 65535），按钮切换 |
+| VIV-C-108 | VIV-108 | **色图**：每通道可选 9 种色图（viridis、magma、inferno、plasma、hot、jet、bone、copper、greys）代替单一颜色；选了色图后颜色选择器停用；也可在作者预设里指定 |
+| VIV-C-109 | VIV-109 | **通道在 GPU 上相加**：每个显示的通道一趟着色，把颜色加到前面画好的像素上，所以改窗口或颜色只在 GPU 上重画瓦片，不遍历像素（建不出 WebGL2 时由 Canvas 2D 后备在 CPU 上做同样的合成，见 VIV-906） |
+| VIV-C-110 | VIV-110 | **指针下的数值**：通道面板打开时，面板里列出每个显示通道在指针位置的值；还没取到的瓦片显示省略号 |
+| VIV-C-111 | VIV-111 | **比例尺**：文件知道像素大小时，图的角上画一个取整长度的比例尺，随缩放变化（1000 µm 及以上换成 mm） |
+| VIV-C-112 | VIV-112 | **作者预设通道**：数据集可以预设显示哪些通道（名字向量），以及每个通道的颜色、显隐、窗口下限和上限、显示名、色图；没有点名的通道一开始隐藏；名字写错、颜色不合法、下限不小于上限、色图不在 9 种之内、出现未知键，都在构建时报错 |
+| VIV-C-113 | VIV-113 | 通道设置在换颜色、换过滤、换基因等重画时保持：同一图的渲染器和已取的瓦片不丢（按 section 与图保留，同时最多保留 4 个图的渲染器，超出的最久没用的释放；已解码样本总量超过 256 MB 时按最久未用释放） |
+| VIV-C-114 | VIV-114 | **通道设置属于视图状态**：通道的显隐、颜色、窗口、色图、Z/T、拆分位置、概览开关，都在可序列化的视图状态里，分享链接、保存视图、切页回来都能恢复 |
+| VIV-C-201 | VIV-201 | **Z 和 T 滑块**：OME-TIFF 或 OME-Zarr 有多个 z 平面或时间点时（Xenium 形态学图有 11 个 z 平面，间隔 3 µm），通道面板里出现 Z、T 滑块，z 写出以 µm 计的深度；每个平面有自己的瓦片，第一次显示时才取，看过的平面不再取 |
+| VIV-C-202 | VIV-202 | 任意维度顺序（`DimensionOrder`）的平面都能找到，它们的金字塔也找得到（SubIFD，或层与层相隔一个步长） |
+| VIV-C-203 | VIV-203 | 瓦片请求只在图真有 z、t 时才带 z、t；没有的图忽略这两项 |
+| VIV-C-204 | VIV-204 | **概览**：面板放大后，角上的小图显示整张背景图（金字塔取最粗层；任何背景图都一样）和视野框，在上面点击或拖动就移动视野；没有背景图时只是点的小地图 |
+| VIV-C-205 | VIV-205 | **拆分视图**：通道面板里的"Split"在图上放一条可拖的分隔线；分隔线左边显示左侧勾选的通道，右边显示右侧勾选的通道，同一批像素，用来比较染色或色图；分隔线随缩放和平移；概览里不分 |
+| VIV-C-301 | VIV-301 | **按像素大小放置**：金字塔图没有 `bounds` 时：文件知道像素大小且单位是长度（µm、nm、mm、cm），并且细胞落在 `0..宽×大小`、`0..高×大小` 之内，就放在这个矩形里（10x Xenium：0.2125 µm 每像素，细胞坐标是 µm）；否则放在它自己的像素上（`0..宽`、`0..高`） |
+| VIV-C-302 | VIV-302 | **没人对齐过的图自动朝向**：四种翻转（无、水平、垂直、两者）里，把图中亮的部分放到细胞下面的那种（图的亮度网格与细胞密度的相关系数）；必须明显优于另外三种才采用；只用一次；用户的对齐控件可以撤销；作者在 `spatial_image_settings` 里设了 `flip_y` 就不猜。Xenium 小鼠脑的图在演示数据的细胞下是倒的，现在自己翻正，演示不再写 bounds |
+| VIV-C-303 | VIV-303 | 显式 `bounds`：描述符可以给图覆盖的坐标范围（`xmin`、`xmax`、`ymin`、`ymax`），不再猜 |
+| VIV-C-304 | VIV-304 | **对齐控件作用于瓦片图**：不透明度、平移、X/Y 缩放（可锁定宽高比）、旋转、水平和垂直翻转、显隐，与 PNG 底图完全同一套（同 SPT-023 至 SPT-025），作者预设（`flip_x`、`flip_y`、`scale_x`、`scale_y`、`offset_x`、`offset_y`、`rotation`、`image_opacity`）同样适用；平移、缩放、翻转在图自己未旋转的坐标系里以图中心为轴，旋转最后做、绕坐标原点，与 `spatial_plot_rotation` 同法，所以未旋转时存好的对齐，在图和细胞加同一个角度后仍然对齐 |
+| VIV-C-305 | VIV-305 | **配准矩阵 `alignment`**：描述符或引用可带一个 3×3 矩阵，把坐标（µm）里的点映到图像的像素；图仍留在自己的像素上，由 Viewer 转、缩放、镜像到细胞上，所以仍能再调；对齐控件从这个配准起步 |
+| VIV-C-306 | VIV-306 | **读 Xenium 的 `*_imagealignment.csv`**（Xenium 2.0 的 H&E 图，图像像素既不是 µm 也不在细胞的坐标系里）：这个文件把图像像素映到 Xenium 像素（0.2125 µm），方向与 `alignment` 相反，所以读进来后求逆；`alignment` 也可直接给文件路径；读文件的结果（矩阵）就是对象保存的东西 |
+| VIV-C-307 | VIV-307 | **带剪切的配准按剪切画**：配准同时有剪切时，图画成剪切的样子；剪切随放置走，没有控件改它，并随图一起转和缩放；（8.8.0 里先做的"去掉剪切并说明剪切多大"`ccc56c77f` 已被 `bcd554eed` 取代，以后者为准） |
+| VIV-C-308 | VIV-308 | **配准矩阵的检查**：必须是 3×3 的数值矩阵，且是仿射（末行 0 0 1、左上 2×2 可逆）；csv 读不了时报错说明；`alignment` 与 `bounds` 同时给时以 `alignment` 为准 |
+| VIV-C-309 | VIV-309 | **MERSCOPE 的变换文件**：`micron_to_mosaic_pixel_transform.csv` 以空格分隔、已经是"µm 到像素"的方向，用 `as.matrix(read.table(file))` 作为 `alignment` 给；`images` 文件夹（每个染色一个无金字塔的条带 TIFF、一个 z 平面）整个当一张图，一个文件一个通道 |
+| VIV-C-310 | VIV-310 | **一个参考属于一个区域**：图可以只属于 section 的某个区域（旧参数 `roi_field` 与 `roi_value`：细胞数据里哪一列表示区域、这张图是给哪个取值的），两项必须同时给；CosMx 每个视野（fov）有自己的图（5472×3648，不拼接）；图的 `bounds` 用视野的全局像素位置；图与细胞局部坐标上下相反，细胞全局 y 原样，图的顶部在最大 y 处 |
+| VIV-C-311 | VIV-311 | 区域参考与"分开的 ROI"面板一起用：每个区域一个面板、各配自己的图（同 SPT-008）；一个 section 有多张区域图时同一面板按区域选图 |
+| VIV-C-312 | VIV-312 | **对象自带图的引用**：Cerebro 对象（9.0 里是源对象：Seurat 的 `@misc$cerebro_spatial_images`、SCE 的 `metadata`、SpatialData）可以只记图的路径（相对源文件所在目录）而不是像素；构建时找到这些引用，把文件带进数据集，不需再在 `spatial_images` 里重复；同标签的显式声明优先 |
+| VIV-C-401 | VIV-401 | **细胞轮廓**：section 的数据带有细胞的分割多边形（Seurat 导出的 Xenium、Vizgen、CosMx 的 `boundaries`：`cell_barcode`、`x`、`y`、`part`，一环的顶点连续排）时，画在点的下面，颜色与点一致（按组、按表达或任何别的着色），选区之外的变暗，悬停的细胞和选中的细胞加圈 |
+| VIV-C-402 | VIV-402 | **"Cells"按钮**：每个有轮廓的面板上，按钮在"轮廓线"（Spatial 默认）、"填充"、"关"之间循环；提示说明三种状态 |
+| VIV-C-403 | VIV-403 | **缩放门槛与上限**：轮廓只在细胞在屏幕上至少约 4 像素宽时才画（缩小时不画，不拖慢平移）；一次最多画 30,000 个 |
+| VIV-C-404 | VIV-404 | **点轮廓内选中该细胞**：点击落在一个轮廓里就选中那个细胞，不论离它的中心多远 |
+| VIV-C-405 | VIV-405 | 轮廓是一份**独立的二进制资源**，浏览器自己取，画之前才取；与点同样旋转；不足三个顶点的环丢弃；一个 section 的轮廓超过 3,000,000 个顶点时整份不显示（只显示一部分会被读成"其余细胞没有轮廓"），并在日志里说明 |
+| VIV-C-406 | VIV-406 | 轮廓在 Spatial 页和 Linked views 的 section 面板里都有（8.8.0 只有 Linked views；9.0 两页共用同一渲染模块） |
+| VIV-C-501 | VIV-501 | **SpatialData 的图留在存储里**：不是小的三通道图片的图（多重染色、单通道显微图、大图）不再内嵌也不再跳过，而是引用存储里 `images/<名字>` 这一组（OME-Zarr 金字塔）和由它的变换算出的范围，Viewer 分块读；`spatial_images = "reference"` 全部引用，`"auto"`（默认）小的三通道图内嵌、其余引用，也可给标签向量或 `FALSE`；存储是 `.zip` 时先解到临时目录，所以不引用 |
+| VIV-C-502 | VIV-502 | **SpatialData 的多个坐标系**：一个图和一个区域在它们共有的任何一个坐标系里相遇，不只是各自列出的第一个（Visium HD 4.0.1 把自己的坐标系排在分割所在的前面，旧版找不到它的 hires 和 lowres 图）；两个区域共有的坐标系视为含糊而不用；`affine` 变换按它指名的轴读 |
+| VIV-C-503 | VIV-503 | **同一坐标系里的几种区域合成一个 section**（SpaceM：细胞和烧蚀点）：名字取自坐标系，坐标取自该系，这块玻片的图就能放在它们下面；区域是 labels 元素时坐标取自各 mask 的中心（读 mask 本身，表自带的质心列在源图的坐标系里，不在 mask 的坐标系里）；没有位置的细胞丢掉并说明 |
+| VIV-C-504 | VIV-504 | **只读表里的某些区域**：`readSpatialDataAsSCE(regions = )` 和 `convertSpatialDataToCerebro(regions = )` 取表里 `region` 列的一部分（例如只要细胞不要烧蚀点） |
+| VIV-C-505 | VIV-505 | **细胞是分割 mask 的 SpatialData**（MIBI-TOF、IMC：表注释一个 labels 元素，不是 shapes）：它们的图也放好；此前被丢掉 |
+| VIV-C-506 | VIV-506 | **Xenium V1**：`morphology.ome.tif` 和 `morphology_focus/`：16 位、JPEG 2000、金字塔，原样使用 |
+| VIV-C-507 | VIV-507 | **Xenium Prime 5K**：四个单通道文件组成一个多文件 OME-TIFF（DAPI、边界染色、18S、αSMA/Vimentin，34,154×23,912，0.2125 µm，uint16，金字塔），给第一个文件（主文件）读其余 |
+| VIV-C-508 | VIV-508 | **Xenium 2.0**：H&E `*_he_image.ome.tif`（逐行条带）配 `*_imagealignment.csv`，用 `alignment` 放置 |
+| VIV-C-509 | VIV-509 | **Akoya PhenoCycler/Vectra/PhenoImager**：`.qptiff`，或它的 OME-TIFF 导出，原样使用（同 VIV-016） |
+| VIV-C-510 | VIV-510 | **Lunaphore COMET、RareCyte Orion**（OME-TIFF）：原样使用；旧说明里标"仅格式"（没有拿这两种仪器的真文件试过） |
+| VIV-C-511 | VIV-511 | **IMC、MIBI-TOF**：steinbock 导出的 OME-TIFF 和 SpatialData 里的图原样使用 |
+| VIV-C-512 | VIV-512 | **Visium、Visium HD**：输出里的小 PNG 照旧；全分辨率 H&E 是用户自己的 TIFF，给 PNG 或它的金字塔副本 |
+| VIV-C-513 | VIV-513 | **Stereo-seq** ssDNA TIFF：要先转一次金字塔 TIFF（读入时的报错说明怎么转，同 VIV-008）；**Slide-seq、Curio** 没有图，什么都不用做 |
+| VIV-C-514 | VIV-514 | **CosMx**：每个视野一张 `CellComposite`（或 `CellOverlay`）JPEG（5472×3648），配 `fov_positions_file.csv`，每视野一个引用（VIV-310）；这些是普通 JPEG，不是金字塔，所以走普通图片的路径，但带区域归属 |
+| VIV-C-515 | VIV-515 | **转换指南**：对不是金字塔的图说明怎么转一次：`bioformats2raw input.ext image.zarr`（可直接使用）、`raw2ometiff image.zarr image.ome.tif`、`vips tiffsave input.tif output.tif --tile --pyramid --compression deflate --bigtiff`、Python 的 `tifffile`（`subifds`、`tile`）；指南进用户文档，命令也写进 VIV-008 的报错 |
+| VIV-C-516 | VIV-516 | **仪器表如实写"实测到什么程度"**：每个平台标"真文件已试"或"仅格式"，不夸大（旧表：Xenium、Xenium 2.0、Akoya、MIBI-TOF 通过 SpatialData、MERSCOPE、CosMx 为真文件；COMET、Orion、Visium 的 TIFF、Stereo-seq 为仅格式） |
+| VIV-C-601 | VIV-601 | **网上的 OME-TIFF**：图的路径可以是 `http(s)` 地址（多文件 OME-TIFF 给主文件的地址；OME-Zarr 存储给存储的地址）。Viewer 用 HTTP 范围请求读 TIFF 的目录和视野内的瓦片（服务器必须发 `Accept-Ranges: bytes`），Zarr 的元数据和块当文件读；不下载、不拷贝，几 GB 的图直接打开；只用 base R，不加新包 |
+| VIV-C-602 | VIV-602 | **只读允许的主机**：App 只从被告知的主机取图（`remote_image_hosts = "images.example.org"`，只写主机名，不带协议、端口或路径）；别的主机，或地址里带用户名口令，一律不读 |
+| VIV-C-603 | VIV-603 | 文件夹形式的 TIFF 不能是远程的（网页服务器不列目录），报错让用户改用主文件 |
+| VIV-C-604 | VIV-604 | **远程瓦片在后台进程里读**：三个后台 R 进程（mirai daemons）各自记住读过的目录，取瓦片时 Viewer 自己的进程不被占住：图的瓦片每块 2 至 9 秒时，别的请求仍在 50 至 80 毫秒内答，本地图 30 至 300 毫秒打开；没有 mirai 时回到在进程内读 |
+| VIV-C-605 | VIV-605 | **提前读**：数据集被选中时，其 `spatial_images` 里列的远程地址所需的东西（HEAD 请求和文件的目录链）就在后台进程里读，打开图时等这次读的结果而不是重读；旧：Vanderbilt 8.4 GB 图在 Viewer 进程里要停 3.5 秒，改后最长停顿 0.05 秒、打开 0 秒；只在对象的引用里出现的地址，仍在第一次显示时才读 |
+| VIV-C-606 | VIV-606 | 远程文件的状态（大小、修改时间）缓存 5 分钟；本地图只在大小和修改时间仍与描述一致时才送瓦片（改过就 404）；远程不逐瓦片再问 |
+| VIV-C-607 | VIV-607 | 远程读的块与上限：目录链按 256 KiB 一块读；Zarr 的单个元数据或块文件大于 200 MB 时拒绝（"比一块图应有的大"） |
+| VIV-C-701 | VIV-701 | **按本机路径挂 OME-TIFF**：Builder 里"Choose file on this computer"开系统文件对话框（png、jpg、jpeg、tif、tiff）；选中的 TIFF 保留它自己的路径（不上传、不拷进会话），由 Viewer 的读取器描述，在对齐画布上用 Viewer 的瓦片渲染器预览（经会话的瓦片地址） |
+| VIV-C-702 | VIV-702 | 构建时原样拷贝：产物里是 `.tiff`，做大小和 MD5 核对；文件大小上限默认不限（`BUILDER_IMAGE_MAX_BYTES = Inf`），配置了上限时超过报"超过配置的文件大小上限" |
+| VIV-C-703 | VIV-703 | 读不了的 TIFF 在 Builder 里显示读取器的原因（同 K 域），而不是笼统的"不支持"；读失败的图进问题列表（阻塞），说明怎么转 |
+| VIV-C-704 | VIV-704 | **Builder 里也能给多文件和文件夹、Zarr、网址**：旧 Builder 只收单个 TIFF 文件，多文件 OME-TIFF 明说"Builder 还不装，请用 `createShinyApp(spatial_images=)`"；9.0 只有一个引擎、三个入口（规格决定 16），Builder 与函数入口能力一致，所以选文件或选文件夹、给 Zarr 存储、粘贴网址都要能做 |
+| VIV-C-705 | VIV-705 | **Builder 里设置作者预设**：预览的通道面板（同 VIV-102 至 VIV-108）改的颜色、显隐、窗口、色图，可以存为数据集的作者预设（旧：只能用 R 的 `channels =` 写） |
+| VIV-C-706 | VIV-706 | **Builder 里输入配准**：配准矩阵（3×3 或 csv 文件，含 Xenium 的 `*_imagealignment.csv`）和区域归属（区域列与取值）可以在 Builder 里给，结果是配方里的字段 |
+| VIV-C-707 | VIV-707 | Builder 的对齐预览与 Viewer 同一渲染（同一份瓦片渲染和 JPEG 2000 解码器）：同一组参数两边逐像素一致 |
+| VIV-C-708 | VIV-708 | 图像描述（宽高、通道、像素大小、层）在添加图时读出并显示给用户（尺寸、通道数、是否 RGB、是否多文件/远程），构建前就能看到 |
+| VIV-C-801 | VIV-801 | **`readOmeTiffInfo(path)`**（导出）：不读像素，返回 `width`、`height`、`dtype`、`rgb`、`channels`（名字和颜色）、`physical_size`（`x`、`y`、`unit`，有 z 间距时还有 `z`）、`size_z`、`size_t`、`levels`（每层宽高和瓦片尺寸，最大的在前）；路径可以是 `.ome.tif(f)`、`.tif(f)`、`.qptiff`、`http(s)` 地址、文件夹、`*.companion.ome`、OME-Zarr 文件夹 |
+| VIV-C-802 | VIV-802 | **`spatialImageReference(path, bounds, channels, label, alignment, roi_field, roi_value)`**（导出）：生成对象里的图引用；路径相对对象所在目录；`roi_field` 与 `roi_value` 必须成对；`label` 非空 |
+| VIV-C-803 | VIV-803 | **描述符**：`spatial_images` 里叶子可以是路径，或 `list(path, bounds, channels, alignment, roi_field, roi_value)`；`channels` 只对 TIFF 图（旧）有效，9.0 对所有瓦片图有效，对 PNG/JPEG 给了要报错；9.0 里这些字段在配方 `spatial.images` 和导出函数 `exportFromSeurat(spatial_images=)` 里（`createShinyApp()` 不再收，规格 6.7） |
+| VIV-C-804 | VIV-804 | **允许的主机选项**：旧 `createShinyApp(cerebro_options = list(remote_image_hosts = …))` 和 `options(cerebro.remote_image_hosts = …)`；9.0 里 `cerebro_options` 取消（`shell.md` 第 10 行），所以改成有类型的参数：配方 `output.remote_image_hosts`（主机名数组）和 `launchCerebro(remote_image_hosts = )` |
+| VIV-C-805 | VIV-805 | `readSpatialDataAsSCE(spatial_images=, regions=)`、`convertSpatialDataToCerebro()` 的新参数（VIV-501、VIV-504），保留名字 |
+| VIV-C-806 | VIV-806 | 对象里存图引用后，对象的读写保持引用（旧：另存的对象保留配准矩阵）；9.0 没有 `Cerebro` 类，这条落在源适配器：Seurat、SCE、SpatialData 里的引用被 `ingest` 读到并写进数据集 |
+| VIV-C-807 | VIV-807 | 演示启动器：`Rscript run-demo.R --data=xenium`（只下载 2.1 GB 的形态学图并挂到 Xenium 示范数据集，作为 "Mouse brain (Xenium)" 的第二个底图，紧挨 PNG）和 `--data=xenium5k`（见 VIV-1102）；9.0 里对应 `downloadDemoData()` 与 A-03 的演示数据 |
+| VIV-C-901 | VIV-901 | 瓦片图作为 **Spatial 页单 section 视图**的背景："Background image"下拉里与别的图并列，选中才取，选一张或不选；对齐、不透明度、显隐同 SPT-021 至 SPT-025 |
+| VIV-C-902 | VIV-902 | 瓦片图作为 **Linked views 的 section 面板**背景（受"背景图"开关、按 section 各选一张）；一个 OME-Zarr 或文件夹形式的图在 Linked views 里不再因"找文件"失败而不显示 |
+| VIV-C-903 | VIV-903 | **section 网格里的瓦片图**：每个 section 面板各选自己的图，网格里最多同时显示的面板内都有瓦片图；59 个 section 的网格不会同时去取所有 section 的瓦片（只取视口内的），瓦片纹理在一个上下文里按字节数淘汰。8.8.0 分支没有网格（网格在基线的后续提交里），9.0 两者要一起工作 |
+| VIV-C-904 | VIV-904 | 同一图在多个面板（Spatial 页和 Linked views 的同一 section，或克隆面板）里共用同一份已取的瓦片，不重复取、不重复解码 |
+| VIV-C-905 | VIV-905 | 图片相关的页面说明：对齐设置里的作用范围提示（现在调的是哪个 section 的图），通道设置作用于哪个面板的图 |
+| VIV-C-906 | VIV-906 | **没有 WebGL2 时**：保留旧的 CPU 合成后备（"没有 WebGL 2 的浏览器用 CPU 循环，像素相同"）。9.0 里它是 `render` 的 Canvas 2D 后端（规格 8.7、决定 8，2026-12-13 所有者决定保留），实现同一个 `Renderer` 接口：只合成视野内的瓦片，按屏幕分辨率逐通道加色，慢但画得出；通道控件、Z/T、概览、拆分、轮廓照常可用，只是一次最多合成 8 个通道、点数有上限（限制写在规格 8.7）；CPU 模拟 WebGL2（SwiftShader、WARP）仍走 WebGL2 路径 |
+| VIV-C-907 | VIV-907 | 导出图片（PNG）时包含瓦片图当前所显示的内容；导出的图中通道设置与屏幕一致 |
+| VIV-C-908 | VIV-908 | 数据集切换时释放上一个数据集的图像渲染器和瓦片，并取消未完成的瓦片请求 |
+| VIV-C-1001 | VIV-1001 | 文件不是 TIFF、目录损坏、数据比文件长 |
+| VIV-C-1002 | VIV-1002 | 样本类型不支持（如 64 位） |
+| VIV-C-1003 | VIV-1003 | 压缩不支持 |
+| VIV-C-1004 | VIV-1004 | 每像素样本数不支持（只支持 1 个，或 8 位 RGB） |
+| VIV-C-1005 | VIV-1005 | RGB 存成分开的平面 |
+| VIV-C-1006 | VIV-1006 | 预测器不是 1 或 2（浮点预测器） |
+| VIV-C-1007 | VIV-1007 | JPEG 瓦片不是 8 位；JPEG 2000 瓦片有多个样本、是有符号或浮点或 RGB |
+| VIV-C-1008 | VIV-1008 | 没有图像目录、目录成环、平面没有宽高或没有瓦片/条带 |
+| VIV-C-1009 | VIV-1009 | 声明的平面比文件里的多（文件可能不完整）；没有图像描述 |
+| VIV-C-1010 | VIV-1010 | 多文件：缺伴随文件；只含像素的文件找不到主文件；文件夹里没有 TIFF；文件大小或类型不同；RGB 与别的合成 |
+| VIV-C-1011 | VIV-1011 | 无缩小副本且最小层超过 400 个瓦片 |
+| VIV-C-1012 | VIV-1012 | 通道预设：点了不存在的通道；颜色不合法；`visible`、`min`、`max`、`label`、`colormap` 的类型或取值不对；`min` 不小于 `max`；出现未知键 |
+| VIV-C-1013 | VIV-1013 | Zarr：没有 multiscales、没有层、层没有数组、轴不是以 y、x 结尾、层尺寸或类型不同、层顺序乱、有过滤器、Fortran 顺序、64 位整数、不支持的编解码器（含分片）、块比形状短 |
+| VIV-C-1014 | VIV-1014 | Blosc：不是 c-blosc 1 格式、截断、压缩器不是 lz4/zstd/zlib、位洗牌、delta 过滤 |
+| VIV-C-1015 | VIV-1015 | 浏览器不能解 Deflate（没有 `DecompressionStream`） |
+| VIV-C-1016 | VIV-1016 | 远程：连不上、HTTP 状态不是 200、不报大小、不接受范围请求、主机不在允许名单、地址带用户名口令、文件比一块应有的大 |
+| VIV-C-1017 | VIV-1017 | 描述符：叶子没有 `path`；标签空或重复；路径不是文件或文件夹；扩展名不是 png、jpg、jpeg、svg、TIFF；对 PNG/JPEG 给了 `channels`；未知数据集或 section；`remote_image_hosts` 不是主机名 |
+| VIV-C-1018 | VIV-1018 | 把 TIFF 内嵌进对象被拒绝，说明改用 `spatial_images`（图是文件，分块读）；9.0 里这条变成"对象里的 TIFF 作为引用处理" |
+| VIV-C-1019 | VIV-1019 | Viewer 里图读不出来时：面板提示"背景不可用：<section>"，日志写原因；未授权的路径或主机的图被拒绝并记一条 |
+| VIV-C-1020 | VIV-1020 | 限制（旧实现的已知边界，9.0 要么去掉要么照写进文档）：QPTIFF 最后一级是条带不用；文件夹形式的 TIFF 不能远程；`.zip` 的 SpatialData 里的图不能引用；JPEG 2000 只支持 8、16 位无符号灰度；一次瓦片请求最多 64 个通道；一次绘制要的瓦片超过 256 个时改用更粗的层；同时在途的瓦片请求最多 6 个；轮廓超过 3,000,000 个顶点整份不显示 |
+| VIV-C-1021 | VIV-1021 | **旧分支修过的缺陷要有回归测试**：Xenium 对齐文件方向反了（`b91474300`）；SpatialData 只认各自列出的第一个坐标系（`c67c51f1e`）；CosMx 首次放置图上下反了（`db33017e3`）；Linked views 的文件夹背景找文件而不是取瓦片地址（`761b8f6e6`）；远程待读列表用了顶层 `$<-` 赋值（`99f005820`）；多个文件各自描述整组时把通道重复计数（`49c8dbdd1`） |
+| VIV-C-1101 | VIV-1101 | **Xenium 小鼠脑形态学图**：`Xenium_V1_FF_Mouse_Brain_Coronal_Subset_CTX_HP_morphology.ome.tif`，2,136,455,319 字节，MD5 `f4cf6eb8469b95df228c089e63092b7e`，BigTIFF，25,640×16,652，0.2125 µm，uint16，1,024 的 JPEG 2000 瓦片，七层；由 `run-demo.R --data=xenium` 下载，挂到 "Mouse brain (Xenium)" 的第二个底图 |
+| VIV-C-1102 | VIV-1102 | **Xenium Prime 5K 小鼠脑示范数据集**（`--data=xenium5k`）：63,162 个细胞、5,006 个基因、26 个图聚类、细胞多边形 1,577,979 个顶点、四通道形态学图（多文件 OME-TIFF）；原始包 5,786,076,936 字节，MD5 `2689ba7a7be7b73d70484a6aa9211e13`，不解压 3.7 GB 的转录本；数据集标签 `Mouse brain 5K (Xenium Prime)`，空间条目 `fov`，背景 `Morphology (4 channels)` |
+| VIV-C-1103 | VIV-1103 | **Viv 的小测试文件**：Bio-Formats 写的 OME-TIFF、每通道一个 TIFF 的文件夹、OME-Zarr 0.1、0.4、0.5，Viv 的 MIT 许可；以及 JPEG 2000 的两个小夹具 |
+| VIV-C-1104 | VIV-1104 | **CosMx NSCLC Lung13**：82,843 个细胞、20 个视野、每视野 5472×3648 的 JPEG；`Lung13_fov_positions_file.csv` |
+| VIV-C-1105 | VIV-1105 | **Vanderbilt 肾图**（Viv 示范桶）：8.4 GB，52660×36040，4 通道，远程 |
+| VIV-C-1106 | VIV-1106 | **Akoya LuCa-7color**（`.qptiff`，2.1 GB，5 个波段）及它的 OME-TIFF 转换 |
+| VIV-C-1107 | VIV-1107 | **Vizgen MERSCOPE 开放样例的裁切**：1,179 个细胞、3,704×3,704 的四种染色马赛克、`micron_to_mosaic_pixel_transform.csv` |
+| VIV-C-1108 | VIV-1108 | **Xenium 2.0 人肺 H&E**：`Xenium_V1_humanLung_he_image.ome.tif` 与 `_imagealignment.csv` |
+| VIV-C-1109 | VIV-1109 | **SpatialData 样例**：Visium HD 小鼠脑（84,031 个细胞）、Vizgen MERFISH 小鼠脑、SpaceM HeLa/NIH3T3、MIBI-TOF、小鼠肝（6,432×6,432 单通道图） |
+| VIV-C-1110 | VIV-1110 | **多 section 空间数据集**（日常回归）：`eae`（52 个 section，图在 `.pictures/`）、`ms`（Xenium，6 个 section）、`allen`（59 个 section）、`cosmx`（8 个）；用来验网格里瓦片图的取数范围 |
+| VIV-C-1111 | VIV-1111 | 缺的数据**按"走官方读取路径"构造**：没有真文件的格式（COMET、Orion、Stereo-seq）用 `tifffile`、`vips`、`bioformats2raw` 之类官方工具从公开图像写出符合格式的夹具，不用我们私有的写法；构造脚本放进 `tools/`，来源与许可写进 `datasets.md` |

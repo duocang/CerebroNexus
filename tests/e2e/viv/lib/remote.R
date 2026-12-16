@@ -24,6 +24,7 @@ local({
   for (id in names(files)) {
     w <- cnxWriter(file.path(dir, paste0(id, ".cnx")), cnx_test_cells(20L))
     w$dataset(id)
+    w$add_projection("umap", cbind(seq_len(20L), sin(seq_len(20L))))
     w$add_section(
       "s", rows = seq_len(20L),
       xy = cbind(seq(0, 40, length.out = 20), seq(0, 30, length.out = 20)),
