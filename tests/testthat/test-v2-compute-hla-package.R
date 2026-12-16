@@ -350,3 +350,20 @@ test_that("the package is named after the chain and the day (HLA-019)", {
     "hla_tcr_motifs_TR_B_1_2026-01-02.zip"
   )
 })
+
+test_that("a limited opening cohort is disclosed in the archive (HLA-019)", {
+  x <- hla_package_fixture()
+  ds <- x$ds
+  tables <- vapp_hla_network_tables(ds, trb_entry(ds), 2L, FALSE)
+  manifest <- ds$manifest
+  manifest$hla$initial_samples <- list("s1")
+  manifest$hla$filters$sample <- list("s1", "s2", "s3")
+  result <- vapp_hla_package_manifest(
+    list(manifest = manifest), vapp_hla_info(ds), "TRB", tables, 2L, FALSE
+  )
+  value <- function(k) result$value[result$field == k]
+  expect_identical(value("initial_samples_json"), '["s1"]')
+  expect_match(value("network_source"), "limited opening cohort")
+  expect_false(grepl("all cells", value("network_source")))
+  expect_identical(value("network_scope"), "all")
+})
