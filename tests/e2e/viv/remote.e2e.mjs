@@ -29,14 +29,14 @@ test("VIV-18: remote single, companion and store tiles recover after interruptio
       writeFileSync(path.join(tmp, "config.json"), JSON.stringify(config));
     } });
     browser = await startBrowser();
-    for (const id of ids) {
+    for (const [view, id] of [...ids.map(id => ["spatial", id]), ["linked_views", "store"]]) {
       const page = await browser.newPage();
       const errors = [];
       page.on("pageerror", e => errors.push(e.message));
       let offline = true;
       await page.route("**/tile/**", route => offline ?
         route.fulfill({ status: 502, body: "Temporary interruption" }) : route.continue());
-      await page.goto(app.url + "?page=spatial&dataset=" + id);
+      await page.goto(app.url + "?page=" + view + "&dataset=" + id);
       const retry = page.getByRole("button", { name: "Retry", exact: true });
       await retry.waitFor({ timeout: 30000 });
       offline = false;
@@ -45,7 +45,8 @@ test("VIV-18: remote single, companion and store tiles recover after interruptio
       assert.equal((await response).status(), 200, id);
       await retry.waitFor({ state: "hidden" });
       await settled(page, 600);
-      assert.ok(await page.locator(".cnx-channels-toggle").isVisible(), id);
+      if (view === "spatial") assert.ok(await page.locator(".cnx-channels-toggle").isVisible(), id);
+      else assert.ok(await page.evaluate(() => window.__cnxProbe.panels().some(p => p.space === "section:000")));
       assert.deepEqual(errors, []);
       await page.close();
     }
