@@ -37,7 +37,7 @@ async function measure(page) {
   await openSpatial(page);
   await page.waitForFunction(()=>window.activeImage && Math.max(activeImage.plane().sizeZ,activeImage.plane().sizeT)>1 && !activeImage._stats().inflight && !activeImage._stats().queued,null,{timeout:90000});
   return page.evaluate(async()=>{
-    const result={plane:activeImage.plane(), firstDrawMs:samples[0].time-startSpatial, z:[]};
+    const result={navMs:samples[0].time, plane:activeImage.plane(), firstDrawMs:samples[0].time-startSpatial, z:[]};
     const time=result.plane.sizeT>1;
     if(time)result.t=[];
     for(const z of [1,2,3]){

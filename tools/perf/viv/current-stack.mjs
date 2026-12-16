@@ -6,9 +6,10 @@ for(let i=0;i<2;i++){
 const b=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=d3d11']});
 try {
 const p=await b.newPage({viewport:{width:1540,height:960}});
-for(const [dataset,label] of [['a','Z'],['b','T']]){
+const stacks=process.argv.includes('--z-only') ? [['a','Z']] : [['a','Z'],['b','T']];
+for(const [dataset,label] of stacks){
 await p.goto(url.replace('dataset=a','dataset='+dataset),{waitUntil:'domcontentloaded'});
-await p.waitForFunction(()=>window.__cnxProbe?.gpu()?.tileUploads>0);
+await p.waitForFunction(()=>window.__cnxProbe?.gpu()?.tileUploads>0,null,{timeout:90000});
 const first=await p.evaluate(()=>performance.now());
 await p.waitForTimeout(800);
 await p.locator('.cnx-channels-toggle').click();
@@ -30,7 +31,7 @@ const z=await p.getByRole('slider',{name:label+' plane'}).evaluate(async el=>{
   }
   return result;
 });
-console.log(JSON.stringify({dataset,first,z}));
+console.log(JSON.stringify({dataset,first,z,gpu:await p.evaluate(()=>__cnxProbe.gpu())}));
 }
 } finally {await b.close()}
 }
