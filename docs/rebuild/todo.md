@@ -1103,7 +1103,7 @@
   - 产物：源适配器从 Seurat、SCE 的约定位置取出 Xenium morphology 图（多文件 OME-TIFF 与 `morphology_focus_*.ome.tif`）、`*_imagealignment.csv`，CosMx 每个 fov 的图和 `fov_positions`（`region` 与 `roi_column`），MERSCOPE 的 mosaic 图与变换，Visium 之外的显微图；h5ad 路径里的同类约定
   - 验收：`xenium-prime`、`cosmx` 两个本机数据集经官方读取路径导出后，图的 `affine` 与旧版同一数据的结果一致；CosMx 每个 fov 的图属于自己的区域；MERSCOPE 用小裁剪夹具（本机没有完整数据时在 VIV-20 记原因）
 
-- [ ] **VIV-08 SpatialData 适配器：图像、坐标系、区域并成 section、mask**（L）
+- [x] **VIV-08 SpatialData 适配器：图像、坐标系、区域并成 section、mask**（L） — `f8859b057`。本机双切片与旧版数量、位置相符，区域单独导出、自动引用和掩膜共 50 项断言；真实 Visium 对照见 datasets.md。SpaceM、MIBI-TOF、IMC 原始存储缺失，按 VIV-20 记载。
   - 规格：第 6.8 节；清单 F 组（SpatialData）
   - 依赖：VIV-04、VIV-05、E-05
   - 参考：旧 `761b8f6e6`、`f32043f4a`；`man/readSpatialDataAsSCE.Rd`
