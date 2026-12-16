@@ -22,7 +22,7 @@ import { gunzipSync } from "node:zlib";
 import { after, before, describe, test } from "node:test";
 import { createRequire } from "node:module";
 import { chipBox } from "./chips.mjs";
-import { closeSettings, openSettings, ROOT, settled, startAppOn } from "../projection/harness.mjs";
+import { canvasBox, closeSettings, openSettings, ROOT, settled, startAppOn } from "../projection/harness.mjs";
 
 const require = createRequire(path.join(ROOT, "srcts", "package.json"));
 const folder = process.env.CNX_E2E_CNX;
@@ -88,6 +88,46 @@ async function fps(page, steps = 90) {
     return window.__frames;
   });
   return Math.round((frames / seconds) * 10) / 10;
+}
+
+// Compare the visible part of the 8.8.0 bounding-box pass with the probe.
+// The old pass includes an off-screen margin. Count only the viewport here.
+async function verifyXenium(page, dir, section, detail) {
+  const { x0, x1, y0, y1 } = detail.camera;
+  const bytes = readFileSync(path.join(dir, section.boundaries.res.path));
+  const n = section.boundaries.n_polygons;
+  const offset = (2 * n + 1) * 4;
+  let count = 0, vertices = 0, pick;
+  for (let i = 0; i < n; i++) {
+    const start = bytes.readUInt32LE((n + i) * 4);
+    const end = bytes.readUInt32LE((n + i + 1) * 4);
+    let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+    for (let k = start; k < end; k++) {
+      const x = bytes.readFloatLE(offset + k * 8);
+      const y = bytes.readFloatLE(offset + k * 8 + 4);
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+    if (right < x0 || left > x1 || bottom < y0 || top > y1) continue;
+    count++;
+    vertices += end - start;
+    const fx = ((left + right) / 2 - x0) / (x1 - x0);
+    const fy = ((top + bottom) / 2 - y0) / (y1 - y0);
+    if (!pick && Math.min(fx, 1 - fx, fy, 1 - fy) > 0.3 && right - left > 12 && bottom - top > 12) {
+      pick = { fx, fy, row: bytes.readUInt32LE(i * 4) };
+    }
+  }
+  assert.equal(detail.boundaries.polygons, Math.min(30000, count));
+  assert.equal(detail.boundaries.vertices, vertices);
+  assert.ok(pick);
+  const b = await canvasBox(page);
+  await page.mouse.click(b.x + pick.fx * b.w, b.y + pick.fy * b.h);
+  await settled(page);
+  const rows = await page.evaluate(() => window.__cnxProbe.selection().rows);
+  assert.deepEqual(rows, [pick.row]);
+  return { count, vertices, matched: true };
 }
 
 for (const name of names) {
@@ -171,6 +211,11 @@ for (const name of names) {
           row.zoom_steps += 2;
           row.detail = await describe();
           assert.ok(row.detail.boundaries?.polygons, "no visible outlines after zoom");
+          if (process.env.CNX_VERIFY_XENIUM === "1" && name === "xenium-prime") {
+            row.reference = await verifyXenium(page, dir, target, row.detail);
+            await page.close();
+            return;
+          }
           await openSettings(page);
           const cells = page.locator(".cnx-drawer[aria-label=Settings] button", { hasText: /^Cells: / });
           while ((await cells.textContent()) !== "Cells: off") await cells.click();
