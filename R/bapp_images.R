@@ -536,11 +536,13 @@ bapp_picture_set <- function(ws, dataset, section, label, path, typed = FALSE) {
       if (length(at)) {
         images[[at[[1L]]]]$file <- ref
       } else {
-        images[[length(images) + 1L]] <- list(
-          section = section,
-          label = label,
-          file = ref
-        )
+        picture <- list(section = section, label = label, file = ref)
+        # Match the original Builder only when adding a new RGB layer.
+        # Replacing a file must preserve even an implicit alignment.
+        if (bapp_image_format(full) %in% c("png", "jpeg")) {
+          picture$align <- list(opacity = 0.8)
+        }
+        images[[length(images) + 1L]] <- picture
       }
       done <- bapp_ws_set(
         ws,
