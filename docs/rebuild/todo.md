@@ -848,7 +848,7 @@
   - 验收：并排截图（四页各：空、有表、box 折叠、Info 弹窗、Download 菜单打开）；`npm run e2e:stats`（rpages、tasks）；R：`test-v2-result-frame.R`、`test-v2-compute-*`、`test-v2-module-{markers,mostexpr,pathways,extra,stat-pages}.R`
   - 涉及文件：`srcts/src/pages/stats/rpage/*`、`R/vapp_{result,markers,mostexpr,pathways,extra,stat_pages}*.R`；`tests/e2e/stats/{rpages,tasks}.e2e.mjs`
 
-- [ ] **VP-05i Spatial**（L）
+- [ ] **VP-05i Spatial**（L） — `7aac6e952`。修复图例越界，新增分组拆分、KLK3 含 Moran、RGB 分通道三组实际对照，15 项浏览器回归通过。仍需设置分区、悬停等对照。
   - 依据：E 节 SP-01 至 SP-17；A 节 C-12、C-13、C-14、C-20 至 C-23、C-28；`issues-sp-parity.md`；FP-01 的并排截图
   - 依赖：VP-05a、VP-05b、VP-05c、VP-05e（C-28）
   - 已合入：页头、PaneBar、SelectionStatus、水平图例、术语、Sample/ROI、Split by、"Groups and points" 区、Moran 弹窗、PNG、悬停缩略图、线宽（`cbba58acb`）
