@@ -27,3 +27,5 @@ flow31.log 的十个浏览器用例覆盖原六组、对齐控件、图片列表
 - p05b.log 两项通过，涵盖名称校验、非正单位、键盘修改、替换、跨切片共享。p14test.log 第二项验证失效样本列阻塞、修正和三个区域编辑，第一项定位 Range 超时已在 p05b 重跑。serialfull.log 原 Builder 套件串行 115/115，无跳过。
 - BI-P17 首次运行 p17.log 在最终报告得到 `"left_out": []`。引擎只汇总了 ingest.json，现一并读取已经载入的 assemble.json 的说明并去重。p17fixed.log 对照通过后，清理 Windows 挂载目录报 ENOTEMPTY。改用 WSL 原生目录，flowlinux.log 在 View report 看到 8201 × 300 减为 4101 × 150 的说明。reportfix.log 的构建、报告、装配、Builder 共 668 条 R 断言通过。
 - allrim.log 的 npm run all 前端 117 个文件 1818 项通过，包含类型、规则、样式与产物核对。上述补测只修改 R、浏览器用例和文档。
+
+rb13final.log 十个 R 文件 1516 条断言通过，含 Visium、Xenium、SpatialExperiment、十二切片 AnnData 和 SpatialData 逐项核对。0 失败、0 警告、0 跳过。报告修正的补跑见 reportfix.log。

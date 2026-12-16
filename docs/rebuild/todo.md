@@ -1774,7 +1774,7 @@
   - 产物：`srcts/src/builder/spatial/sections.tsx`（section 清单：要不要（`spatial.sections` 是要带入的子集，整体不要是 `content.exclude` 里的 `spatial`），section 很多时虚拟滚动，无效的 section 显示原因；**不做命名和排序**，B-13a 缺口 5）、`looks.tsx`（点大小 1 至 20、点不透明度、旋转、翻转、"Reset coordinates"；ROI 视图"全部、分开、某一个"和每个 ROI 自己的设置）；Sample 选择（只用于预览里导航）；写 `spatial.sections`、`transform`、`point`、`roi`、`sample_column`、`roi_column`（按 B-13a 的结论：`transform` 是视图的初始朝向，点和图一起转）；不做"Cells shown (%)"
   - 验收：59 个 section 的数据集上列表可用，一次渲染的 DOM 行数有上限（初测）；改 Sample 列、ROI 列后预览里的 Sample、ROI 选择随之变；"分开的 ROI"时每个 ROI 的点大小、不透明度、旋转在预览里各按各自的值；这些编辑只发 `bld_edit`，不经工作进程（断言同 B-13j）；SPT-019 的"预设优先于页面默认"在构建后的 Viewer 里成立（用 B-13c 的夹具）
 
-- [ ] **B-13l 对等核对、端到端与测量**（L）
+- [x] **B-13l 对等核对、端到端与测量**（L） — `27d70df11`、`5bd8c7e88`。功能验收按 S-19 全部复核，10 组像素、3 条构建与编辑、1516 和 668 条相关 R 断言。按最新要求，独立计时留到 B-23 测量窗口。
   - 规格：第 11 节；`contracts.md` 第 3 节
   - 依赖：B-13a 至 B-13k
   - 产物：`tests/e2e/builder/spatial.e2e.mjs`：加文件、加图、对齐、构建、打开 Viewer 的全流程，各问题编号的触发；**同一组参数在 Builder 预览与最终 Viewer 里逐像素一致**（用 B-13h 的 `pixelcompare.mjs`，用例：`visium-breast-crop` 带源图、`xenium-mouse-brain`（y 向上）、3 个 section 的合成多图、带 ROI 的夹具；旋转、翻转、缩放、平移各自和组合，大于 8,192 像素的图一例）；**对齐的编辑不经工作进程**的端到端断言；`contracts.md` 加空间的 BC 条目；`docs/rebuild/measure-builder-spatial.md`（添加图到预览出现的时间、一次对齐编辑的往返时间、59 个 section 的列表耗时）；`docs/rebuild/issues-builder-spatial.md`（S-19 空间部分每一项标"通过"和证据（测试名、数字、截图），没做的和原因，需要所有者决定的）；旧 Builder 对齐页与新页的并排截图
