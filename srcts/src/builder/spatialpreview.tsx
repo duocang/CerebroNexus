@@ -198,7 +198,7 @@ export function SpatialPreview({ store, entry, choice, onSession, spatial, model
         </label>
       ))}
       {session?.tiles.notice.value && <p role="alert">{session.tiles.notice.value}</p>}
-      {session && <PreviewChannels session={session}/>}
+      {session && <PreviewChannels session={session} spatial={saved} dataset={entry.key} edit={model ? e => model.edit(e) : undefined}/>}
       {session && (session.notice.value || session.showAll.value) && <div class="bld-add-buttons">
         <label><input type="checkbox" checked={session.showAll.value} onChange={e=>session.setShowAll(e.currentTarget.checked)}/>Show all panels</label>
         {session.notice.value && <span class="bld-hint">Showing {session.panelSections().length} of {session.defs.length} panels. Showing more may slow the preview.</span>}

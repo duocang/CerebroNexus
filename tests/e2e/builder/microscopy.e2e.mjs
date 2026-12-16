@@ -90,7 +90,8 @@ test("VIV-10: preview TIFF channels and planes without editing the recipe", asyn
   await settings.locator("summary").click();
   const first = settings.locator("fieldset").first();
   await first.getByLabel("Display name").fill("Nuclei");
-  await first.getByLabel("Colour").fill("#33cc99");
+  await first.getByLabel("Colour", {exact:true}).fill("#33cc99");
+  await first.getByLabel("Colour map").selectOption("magma");
   await first.getByLabel("Minimum").fill("15");
   const apply = settings.getByRole("button", { name: "Apply channel defaults" });
   assert.ok(await apply.isDisabled());
@@ -100,18 +101,28 @@ test("VIV-10: preview TIFF channels and planes without editing the recipe", asyn
   await apply.click();
   await page.waitForFunction(() => window.__bldProbe.recipe.json.includes("Nuclei"));
   await control.getByText("Nuclei", {exact: true}).waitFor();
+  const beforeFlip = await page.evaluate(() => window.__bldProbe.recipe.json);
+  const flip = control.getByRole("button", {name: "Flip preview horizontally"});
+  if (await flip.getAttribute("aria-pressed") !== "true") await flip.click();
+  const vertical = control.getByRole("button", {name: "Flip preview vertically"});
+  if (await vertical.getAttribute("aria-pressed") === "true") await vertical.click();
+  assert.equal(await page.evaluate(() => window.__bldProbe.recipe.json), beforeFlip);
+  await control.getByRole("button", {name: "Save orientation"}).click();
+  await page.waitForFunction(() => JSON.parse(window.__bldProbe.recipe.json).datasets[0].spatial.images[0].align?.flip_x === true);
   const registration = section.locator("[data-registration]").first();
   await registration.locator("summary").click();
   const matrix = registration.getByLabel("Pixel transform");
   const save = registration.getByRole("button", {name: "Apply registration"});
   await matrix.fill("1,2,2,4,0,0");
   assert.ok(await save.isDisabled());
-  await matrix.fill("1,0,0,-1,7,9");
+  await registration.locator("input[type=file]").setInputFiles({
+    name: "registration.csv", mimeType: "text/csv", buffer: Buffer.from("1,0,7\n0,-1,9\n0,0,1\n"),
+  });
   await save.click();
   await page.waitForFunction(() => window.__bldProbe.recipe.json.includes("registration"));
   await page.getByText(/^Spatial sections /).click();
   await page.getByLabel("ROI column", {exact:true}).selectOption({label:"cell_type"});
-  const roi = section.locator("[data-picture] select").first();
+  const roi = section.locator("[data-picture]").first().locator("label").filter({hasText:/^ROI/}).locator("select");
   await roi.locator("option").nth(1).waitFor({state:"attached"});
   const [region] = await roi.selectOption({index:1});
   assert.ok(region);
@@ -123,7 +134,7 @@ test("VIV-10: preview TIFF channels and planes without editing the recipe", asyn
     await source.getByRole("button", {name: "Choose TIFF or OME-Zarr folder"}).click();
     const addedFolder = section.locator('[data-picture="' + label + '"]');
     await addedFolder.locator("[data-channel-defaults]").waitFor({timeout: 30000});
-    await addedFolder.locator("select").first().selectOption("cell_box");
+    await addedFolder.locator(".bld-panel-fields select").first().selectOption("cell_box");
     await page.waitForFunction(n => window.__bldProbe.recipe.json.split("cell_box").length > n, label === "Bands" ? 1 : 2);
   }
   await page.locator(".bld-build").click();
@@ -137,12 +148,13 @@ test("VIV-10: preview TIFF channels and planes without editing the recipe", asyn
   assert.equal(pictures.find(p => p.label === "Bands")?.channels.length, 3);
   assert.equal(pictures.find(p => p.label === "Blob")?.source.format, "ome-zarr");
   const stain = pictures.find(p => p.label === "Test stain");
-  assert.deepEqual(stain.affine, [1,0,0,-1,7,9]);
+  assert.deepEqual(stain.affine, [-1,0,0,-1,135,9]);
   assert.equal(stain.region, region);
   assert.ok(stain.roi);
   const channels = stain.channels;
   assert.equal(channels?.length, 2);
   assert.equal(channels[0].name, "Nuclei");
+  assert.equal(channels[0].colormap, "magma");
   assert.equal(channels[0].color.toLowerCase(), "#33cc99");
   assert.deepEqual([channels[0].min, channels[0].max], [15, 201]);
   await page.waitForSelector("[data-action=open-app]", { timeout: 120000 });

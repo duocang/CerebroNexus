@@ -1,6 +1,6 @@
 // A checked local TIFF enters the same spatial session as a published one.
 // Only its tile address is different. No preview setting is written to a recipe.
-import type { RecipeDataset } from "./recipe";
+import { datasetPath, type RecipeDataset, type Edit } from "./recipe";
 import type { VNode } from "preact";
 import { Dataset } from "@cnx/dataset";
 import type { Manifest } from "@cnx/protocol";
@@ -48,7 +48,9 @@ export function previewTiles(m: Manifest, pictures: readonly BldPicture[], spati
   return { ...m, spatial: { ...m.spatial, sections } };
 }
 
-export function PreviewChannels({ session }: { session: SpatialSession }): VNode {
+export function PreviewChannels({ session, spatial, edit, dataset }: {
+  session: SpatialSession; spatial: RecipeDataset["spatial"]; edit?: ((edit: Edit) => void) | undefined; dataset: string;
+}): VNode {
   const state = session.state;
   return <>{session.manifest.spatial?.sections.map(s => {
     if (!session.chosen.value.includes(s.id)) return null;
@@ -57,8 +59,26 @@ export function PreviewChannels({ session }: { session: SpatialSession }): VNode
     const key = imageViewKey(s.id, image.id);
     const view = state.value.imageViews[key];
     const plane = resolvePlane(image, view);
+    const pictures = spatial?.images ?? [];
+    const recipe = pictures.find(p => p.section === s.name && p.label === image.label);
+    const current = session.images.align.value[s.id + "/" + image.id];
+    const x = current?.flipX ?? recipe?.align?.flip_x ?? false;
+    const y = current?.flipY ?? recipe?.align?.flip_y ?? false;
+    const flip = (flipX: boolean, flipY: boolean) => {
+      session.images.setAlignAt(s.id, image, { flipX, flipY });
+    };
+    const save = () => {
+      const updated = pictures.map(p => p === recipe
+        ? { ...p, align: { ...p.align, flip_x: x, flip_y: y } } : p);
+      edit?.({ path: datasetPath(dataset, "spatial", "images"), value: updated });
+    };
     return <fieldset key={key} class="bld-panel">
       <legend>{s.name} · {image.label} · Preview only</legend>
+      {edit && recipe?.file && <div class="bld-add-buttons">
+        <button type="button" aria-pressed={x} onClick={() => flip(!x, y)}>Flip preview horizontally</button>
+        <button type="button" aria-pressed={y} onClick={() => flip(x, !y)}>Flip preview vertically</button>
+        <button type="button" disabled={x === !!recipe.align?.flip_x && y === !!recipe.align?.flip_y} onClick={save}>Save orientation</button>
+      </div>}
       {!image.rgb && resolveChannels(image.channels, view).map((ch,i) =>
         <label key={i}><input type="checkbox" checked={ch.visible} onChange={e => {
           state.value = setChannels(state.value, key, [i], {visible:e.currentTarget.checked});
