@@ -137,6 +137,17 @@ test("VIV-10: preview TIFF channels and planes without editing the recipe", asyn
     await addedFolder.locator(".bld-panel-fields select").first().selectOption("cell_box");
     await page.waitForFunction(n => window.__bldProbe.recipe.json.split("cell_box").length > n, label === "Bands" ? 1 : 2);
   }
+  const slide = process.env.CNX_E2E_REMOTE_SLIDE;
+  if (slide) {
+    assert.equal(new URL(slide).hostname, "127.0.0.1");
+    if (!await source.getByLabel("Image label").isVisible()) await source.locator("summary").click();
+    await source.getByLabel("Image label").fill("Remote slide");
+    await address.fill(slide);
+    await source.getByRole("button", {name: "Allow 127.0.0.1 for this app"}).click();
+    await remote.click();
+    await added.waitFor();
+    await page.waitForFunction(value => window.__bldProbe.recipe.json.includes(value), slide);
+  }
   await page.locator(".bld-build").click();
   await page.waitForFunction(() => ["done", "failed"].includes(window.__bldProbe.buildState.phase), null, { timeout: 300000 });
   assert.equal(await page.evaluate(() => window.__bldProbe.buildState.phase), "done",
@@ -147,8 +158,15 @@ test("VIV-10: preview TIFF channels and planes without editing the recipe", asyn
     .flatMap(s => s.images);
   assert.equal(pictures.find(p => p.label === "Bands")?.channels.length, 3);
   assert.equal(pictures.find(p => p.label === "Blob")?.source.format, "ome-zarr");
+  if (slide) {
+    const linked = pictures.find(p => p.label === "Remote slide");
+    assert.ok(linked);
+    assert.ok(JSON.stringify(linked.source).includes(slide));
+    assert.equal(linked.channels.length, 1);
+  }
   const stain = pictures.find(p => p.label === "Test stain");
-  assert.deepEqual(stain.affine, [-1,0,0,-1,135,9]);
+  // JSON preserves signed zero on some R builds. Both zeros map to the same pixel.
+  assert.deepEqual(stain.affine.map(x => x === 0 ? 0 : x), [-1,0,0,-1,135,9]);
   assert.equal(stain.region, region);
   assert.ok(stain.roi);
   const channels = stain.channels;
