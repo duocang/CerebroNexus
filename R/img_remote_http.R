@@ -239,7 +239,7 @@ img_remote_range <- function(url, hosts, offsets, counts) {
 # server does not answer those, a request for the first byte). Stops with
 # class `image_remote` and a clear text when the server does not offer byte
 # ranges.
-img_remote_probe <- function(url, hosts) {
+img_remote_probe <- function(url, hosts, optional = FALSE) {
   if (!img_host_allowed(url, hosts)) {
     img_remote_require_host(url, hosts)
   }
@@ -254,6 +254,7 @@ img_remote_probe <- function(url, hosts) {
     )
   }
   answer <- img_remote_exchange(url, hosts, head = TRUE)[[1L]]
+  if (optional && answer$status == 404L) return(NULL)
   headers <- answer$headers
   if (answer$status == 200L) {
     size <- suppressWarnings(as.numeric(headers[["content-length"]]))

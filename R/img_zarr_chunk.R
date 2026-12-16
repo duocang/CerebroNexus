@@ -155,6 +155,7 @@ img_zarr_tile <- function(image, channel, level, tx, ty, z, t) {
   index[[ndim - 1L]] <- as.integer(ty)
   type <- zarr$source
   plane <- chunks[[ndim]] * chunks[[ndim - 1L]]
+  if (!is.null(zarr$hosts)) img_zarr_member(img_zarr_chunk_file(array, index))
   chunk_path <- do.call(
     file.path,
     as.list(c(
@@ -162,11 +163,12 @@ img_zarr_tile <- function(image, channel, level, tx, ty, z, t) {
       strsplit(img_zarr_chunk_file(array, index), "/", fixed = TRUE)[[1L]]
     ))
   )
-  if (!file.exists(chunk_path)) {
+  payload <- img_zarr_bytes(chunk_path, zarr$hosts)
+  if (is.null(payload)) {
     return(img_zarr_fill_plane(img_zarr_fill_value(array), type, plane))
   }
   bytes <- img_zarr_decode(
-    readBin(chunk_path, "raw", file.size(chunk_path)),
+    payload,
     array
   )
   size <- IMG_ZARR_SAMPLE_BYTES[[type$name]]

@@ -72,3 +72,9 @@ WSL 本地公开测试应用。CNX_TILE_LATENCY，3 个工作进程，另一客�
 | 修改后 6 | 38.85 | 34.40 | 0.885 |
 
 前三轮使用旧闭包写法，规则检查指出四处不允许的赋值，改为独立环境后重测为表中 4 至 6。服务在范围检查后保留单文件内置 TIFF 的压缩响应，最多 64 条、16 MiB，命中仍检查文件是否存在及大小。链接、多文件、远程和 Zarr 不进缓存。18 个断言验证顺序、淘汰、超限与文件改变。统计页在此场景通过 1.10 初测，运行期间还有其他回归和数据装配，不作加速结论。未证明远程和冷读满足预算。
+
+### 2026-12-16 · Remote OME-Zarr
+
+Store URLs ending in .zarr (optionally with a trailing slash) use the existing host list and range reader. The writer reads metadata only. The tile worker decodes individual chunks, retaining channel order and sparse fill values. This implementation requires HTTP byte ranges and limits each remote store member to 64 MiB. Signed query strings and stores without a .zarr suffix have not been tested.
+
+WSL zweb2.log covers v2 synchronously and v3 with a background worker against a local range server. For two levels and reversed channel order the bytes equal the existing local reader. The five selected suites passed 995 assertions and rebuild checks passed. This does not certify external hosting, end-to-end retry or authenticated session expiry.

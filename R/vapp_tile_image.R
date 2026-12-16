@@ -284,6 +284,9 @@ vapp_tile_remote_body <- function(rt, p, hosts) {
   level <- rt$levels[[p$l + 1L]]
   strips <- level[["strips"]] %||% 1L
   promises::then(vapp_tile_remote_described(rt, hosts), function(described) {
+    if (!is.null(described$store)) {
+      return(vapp_tile_job("img_zarr_response", list(image = described$store, p = p)))
+    }
     all_ranges <- lapply(p$c, function(channel) {
       d <- vapp_tile_directory(rt, p, channel)
       ranges <- img_tiff_tile_ranges(described$parts, d, level, p$x, p$y)

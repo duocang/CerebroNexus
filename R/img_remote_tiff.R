@@ -26,8 +26,17 @@ img_tiff_open_remote <- function(url, hosts) {
 # tell whether the picture is still the one the data set was made from. Read in
 # a worker process, once per picture (decision 28: the preread).
 img_remote_describe <- function(url, hosts) {
-  image <- img_tiff_open_remote(url, hosts)
+  image <- img_remote_picture(url, hosts)
   on.exit(image$close(), add = TRUE)
+  if (identical(image$format, "ome-zarr")) {
+    store <- image
+    store$close <- NULL
+    return(list(
+      width = image$width, height = image$height,
+      n_levels = length(image$levels), n_channels = length(image$channels),
+      store = store
+    ))
+  }
   parts <- img_tiff_index_parts(image, NULL)
   sizes <- vapply(
     image$files,
