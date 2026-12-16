@@ -824,6 +824,7 @@
   - 涉及文件：`srcts/src/pages/projection/*`、新增 `projection/projection.css`；`srcts/test/{projection,split,selected-cells}*`；`tests/e2e/projection/*`
 
 - [ ] **VP-05f 简单页与登录：Data info、Groups、Gene ID conversion、Colour management、About、Login**（M）
+  - 98c9dfddc 核对五项普通登录界面流程，指定五份 R 测试 214 条断言通过。见 vp05-simple.md，完整套件未通过验收。
   - 普通页已合并 `7e165c65f`，40 项浏览器和 134 项 R 断言。登录过渡与返回恢复已合并 `f71b79413`，3 项界面测试通过，仍缺完整登录套件及对照验收。 `79e8bdae2` 增加本机正常登录，三项界面流程通过。状态图在 vp05-simple.md 中分开记录。
   - 依据：第 2 节 DI-01 至 DI-14、第 3 节 GR-01 至 GR-12、第 4 节 GI-01 至 GI-05、第 5 节 CM-01 至 CM-07、第 6 节 AB-01 至 AB-06、第 8 节 LG-01 至 LG-10；`issues-vp05-frame.md` 的"待截图确认清单"第 5 至 8 条、"需要用户裁定"七条；`issues-vp05-gene.md` 的登录待截图项
   - 依赖：VP-05a、VP-05b
@@ -897,6 +898,7 @@
   - 涉及文件：`srcts/src/pages/trekker/*`、新增 `trekker/trekker.css`；`tests/e2e/specialist/trekker.e2e.mjs`
 
 - [ ] **VP-05o 对齐后的复测与深浅色、窄屏核对**（S，排进测量窗口）
+  - 751510e73 修复长列表超出可见区域。四组参考测试 59 项无跳过，另加 Ren 的投影和表达 4 项，见 vp05-measure.md。正式性能窗口待安排。
   - 依据：`visual-diff.md` 汇总的第 10、11 条与 `style-map.md` §8
   - 依赖：VP-05b 至 VP-05n 全部合并；要干净机器
   - 内容：1. `tools/perf/viewer/measure.mjs` 三档（小、中、大）重测首帧、切换数据集、切回、换页再回、关掉再开，对第 10.5 节 Viewer 预算与 VP-01、`baseline-viewer.md` 的数，特别是 Projection 图例移出画布后的画布高度变化；2. 各页要大数据的 reference 类 e2e：`e2e:reference`、`e2e:expression:reference`、`e2e:linked:reference`、`e2e:spatial:reference`；3. FP-02 的干净机器重测（`issues-sp-parity.md` 的命令）；4. 深色主题每页一张截图查可读；5. 窄屏 390×844 的侧栏、Data info、Projection 等有窄屏规则的页
@@ -1299,6 +1301,7 @@
   - 验收：每份 CNX 过 `validateCerebro(level = "full")`；校验和与旧文档一致；没有获得所有者同意的缺项逐个列出，写明哪些清单条目因此暂时只有合成夹具的覆盖
 
 - [ ] **VIV-21 演示数据与第三方夹具**（M）
+  - e79d6572e、cdb610ae5 为 A-03 的预备工作。Prime 归档经两次调用只传输一次。V1 原图、正式托管与公开入口仍未验收。
   - 依赖：A-03、VIV-20
   - 数据：演示用的大图（`xenium` 的 2.1 GB、`xenium5k` 的 5.8 GB）不在本机时，不自己下载，先按 VIV-20 的流程问所有者；先用本机已有的 xenium-prime 做演示
   - 参考：旧 `run-demo.R`、`large-demo/`；`tests/testthat/fixtures/viv`；ATTRIBUTION 文件
@@ -1313,6 +1316,7 @@
   - 验收：契约编号无漏无重；旧 `test-ome-tiff.R` 的每个测试名在新测试里有对应；回归测试能在去掉对应修复时失败（用一次变异检查）
 
 - [ ] **VIV-23 端到端测试**（L） — `1535276d1`。measure-viv.md 覆盖 133 个编号。46 项渲染、远程断线与调色、15 项 Spatial 和 22 项 Linked 通过。演示下载、外部样本与公开启动器仍有缺口。 `1a9948754` 独立 TIFF 夹具、`328a07884` 四套真实切片与预览读取、`23f6cc1af` 拖动和多层切换均已验证。
+  - 7958e690b、7b3da4354 增补 Prime 5K 真实轮廓。厂商表逐个核对 63,162 个中心和轮廓，见 measure-viv.md。
   - 依赖：VIV-13a 至 VIV-13j、VIV-14 至 VIV-19、VIV-20（`tests/e2e/viv/` 里 VIV-13j 已建 `tile-render.e2e.mjs`，在同目录加文件）
   - 产物：`tests/e2e/viv/`：打开大图、缩放平移、开关通道与改色、Z/T、概览、拆分、轮廓、配准、区域参考、远程（本机范围请求服务器）、各种错误提示；固定视口截图比对；规则与 `npm run e2e` 一致
   - 验收：清单每一条"验收线索"至少被一个 e2e 或单元测试覆盖，覆盖表放在 `docs/rebuild/measure-viv.md`；全部通过
@@ -1865,6 +1869,7 @@
   - 验收：在 S-12 里可用的每个环境上实际部署一次并打开
 
 - [ ] **A-03 演示数据**（M）
+  - e79d6572e、cdb610ae5 本机回环已验证六套普通示例与按需选择的 Prime 大包。待正式托管和公开入口。
   - 本机交付验证 `6f32fd6bb`。两套普通演示下载、回退、缓存修复与浏览器打开已核对，详见 verify-hosting.md。仍待正式托管与入口切换。
   - 备注（A01，未勾选）：六套 `.cnx.tar` 放在 `inst/extdata/examples/cnx/`（约 6.4 MB，经 `.demo_data_url_base` 从 GitHub 取，所有者可换托管地方）；`downloadDemoData()` 下载、校验 MD5、解包到缓存并返回文件夹；旧的 Visium 小鼠脑、Slide-seq v2、MERFISH、Xenium 500 和 `demo_trekker` 没转（源数据要 SeuratData/MerfishData/10x 下载或是厂商数据不能再分发）；`launchCerebro()` 现在仍是旧函数（REL-03/05），"能直接打开"用 `createShinyApp()` 加 Viewer 验证
   - 依赖：X-08
@@ -1945,6 +1950,7 @@
   - 验收：对应契约和 e2e 通过（有轨迹的 fixture：`tests/specialist-fixtures/`、FP-09 的数据集）；原/新并排截图；产物写进 `contracts.md`
 
 - [ ] **FP-10 对等例外清单**（S）
+  - 73e51de4d 补普通与空间图的作者显示比例。ad64c24cf 新加普通底图初始不透明度 0.8。6f0a0d378 空间点不透明度支持 0。dc8a5e4e0 说明分析压缩包的网络样本范围。具体限制见 fp10-evidence.md。
   - 已补免疫图解 `f1f5ece94`、九页读图说明与计数纠正 `f259d9422`、HLA 指南 `6248e0c64`、导出设置 `6200ccc45`、关联特征筛选 `419df9702`。详见 fp10-evidence.md，未代签例外。
   - 依赖：无；**每一条都需要项目所有者在聊天里明确认可才算例外**，没有认可的按"要做"处理，转成任务
   - 现在列出的、与基线不一致的决定（来自规格或 `open-questions.md`，目前没有查到所有者的明确认可，待确认）：

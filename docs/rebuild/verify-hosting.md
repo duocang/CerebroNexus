@@ -91,3 +91,7 @@ Rscript -e 'devtools::test(filter = "eng-app-hosting")'
 WSL 下运行 bash tools/verify/hosting/prime_local.sh 并传入由 xenium_focus.R 生成的完整 Prime 数据目录。packCerebro 生成约 2017.1 MB 的归档，回环服务器只服务临时目录。两次 downloadDemoData("xenium5k") 只发起一次下载。解包后 full 校验通过，启动 Viewer 验证四通道与 1,441 个可见轮廓。普通六套演示另跑 demo_local.sh，包含回退、损坏缓存修复和浏览器打开。记录见 Projects/catch/rebuild/next31 的 demostageB.log、demoregressionB.log 与 primefinal.log。初次以系统 tar 打包得到 ./manifest.json，读取器要求 manifest.json，已在正式脚本采用项目打包器。
 
 只核对回环服务与原始 Prime 5K 样本。缺 Xenium V1 文件、正式托管和公开 launchCerebro 入口的验证。
+
+### A-03 · 配置与脚本复核
+
+e79d6572e、cdb610ae5。缺字段、重名、部分匹配的键、非整数字节数及格式不正确的地址在下载前拒绝。Windows 检出后供 WSL 执行的 hosting 脚本统一使用 LF。next31/catalogB.log 记录 11 条配置断言、Prime 回环下载与浏览器打开，规则无违规。网络传输只在本机回环上验证。
