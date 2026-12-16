@@ -1096,7 +1096,7 @@
   - 产物：`recipe.schema.json` 的 `spatial.images` 新键（`url`、`link`、`channels`、`region`、`registration`；内部键在这里定稿并同步规格 6.5.1 的表）和 `output.linked_image_dirs`、`output.remote_image_hosts`；`ingest`、`attach`、`assemble` 对这些键的处理；新缓存步骤 `images`（`R/eng_steps_images.R`，规格 6.6：键是文件身份，流式拷贝并算 MD5，报告记字节数和耗时，`assemble` 同卷时硬链接）；放置（按像素尺寸与细胞范围判定"物理单位"或"按像素"）；配准矩阵与 Xenium `*_imagealignment.csv`（方向相反，求逆）、MERSCOPE `micron_to_mosaic_pixel_transform.csv` 换成 `affine`（含剪切）；问题列表新增的编码（图读不了、最粗层过大、尺寸或类型不一致、主机不在名单、网址带口令）
   - 验收：同一张图在三种放置（像素、微米、细胞包围盒）下 `affine` 与旧版一致；剪切矩阵画出来的位置与旧版一致（用固定点的像素核对）；每个新错误码有一个夹具和一条测试；配方往返不丢键；只改名、改颜色后重建时 `images` 不重跑（缓存命中，用计数器核对）
 
-- [ ] **VIV-07 平台源：Xenium、CosMx、MERSCOPE 的图像与对齐文件**（L）
+- [x] **VIV-07 平台源：Xenium、CosMx、MERSCOPE 的图像与对齐文件**（L） — `e9d05ea95`。Xenium Prime 四通道和 CosMx 20 个 FOV 对照见 datasets.md 与 tools/reference/platform_registration.R。32×24 合成 MERSCOPE 裁剪经导出后两点配准一致，187 项断言通过；未取得第三方原裁剪。
   - 规格：第 6.8 节；清单 F 组（平台）
   - 依赖：VIV-06、E-02、E-03、E-04
   - 参考：旧 `99f005820`、`6f971d226`、`db33017e3`、`67ee30622`；`data-raw/DATASETS.md`
