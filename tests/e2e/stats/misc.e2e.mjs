@@ -95,6 +95,9 @@ describe("About", () => {
     }
     assert.equal(await page.locator('.cnx-about-logo[aria-label="CerebroNexus logo"]').count(), 1);
     await page.screenshot({ path: `${SHOTS}/about.png` });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.waitForSelector('html[data-theme="dark"]');
+    assert.ok(await page.locator('.cnx-about-logo [fill="currentColor"]').count() > 0);
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       const logo = await page.locator(".cnx-about-logo").boundingBox();

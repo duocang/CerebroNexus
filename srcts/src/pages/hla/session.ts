@@ -295,16 +295,25 @@ export class NetworkSession extends ScatterSession {
     this.push();
   }
 
+  override resize(size: { width: number; height: number }): void {
+    const current = this.state.peek().panels[this.panelIndex(PANEL)]?.camera;
+    const atHome = current === this.fitted || this.fitted === null;
+    super.resize(size);
+    if (this.view !== null) this.fitShown(this.view.shown, this.view.nodes > MAX_DRAWN, atHome);
+  }
+
   /** The camera shows the drawn nodes, as the old page fitted the network it built: what the view leaves out takes no room. */
-  private fitShown(shown: Uint8Array, over: boolean): void {
+  private fitShown(shown: Uint8Array, over: boolean, apply = true): void {
     const set = this.set;
     if (set === null || over) return;
+    let diameter = 0;
     let x0 = Infinity;
     let x1 = -Infinity;
     let y0 = Infinity;
     let y1 = -Infinity;
     for (let i = 0; i < set.n; i++) {
       if (shown[i] !== 1) continue;
+      diameter = Math.max(diameter, set.sizes?.[i] ?? 0);
       const x = set.xy[i * 2] as number;
       const y = set.xy[i * 2 + 1] as number;
       if (x < x0) x0 = x;
@@ -316,9 +325,12 @@ export class NetworkSession extends ScatterSession {
     const box = this.panelBox(PANEL);
     const size = box === null ? this.size : { width: box.width, height: box.height };
     if (size.width <= 0 || size.height <= 0) return;
-    const zoom = fitScale([[x0, x1], [y0, y1]], size) / fitScale(set.bounds, size);
+    // Leave room for the visible nodes, whose radii are in screen pixels.
+    const inset = diameter * this.nodeScale.peek();
+    const inner = { width: Math.max(1, size.width - inset), height: Math.max(1, size.height - inset) };
+    const zoom = fitScale([[x0, x1], [y0, y1]], inner) / fitScale(set.bounds, size);
     this.fitted = { kind: "2d", cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, zoom: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom)), rotation_degrees: 0, flip_x: false, flip_y: false };
-    this.resetView(PANEL);
+    if (apply) this.resetView(PANEL);
   }
 
   protected override homeCamera(panel: Panel): Camera2D {

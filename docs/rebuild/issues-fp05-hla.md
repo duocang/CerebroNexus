@@ -98,3 +98,7 @@ Data & QC 和 Motif Network 使用同一份会话分型。上传时沿用既有�
 切换分型后，旧分型下的筛选范围及其节点选区可能已经失效，因此重置到全部，保留用户选的链和样本组。已发出的旧请求即使稍后才返回，也不覆盖新值。网络和 Network data 使用同一个 HlaLink。Evidence status 标出 session override 或 stored。无需改 CNX 格式或增加自定义消息。
 
 WSL 测试记录在 catch/rebuild/resume35。rhla.log 四文件 517 条断言，含上传禁用、清除、换数据集和原有数据保持不变。hall.log 五个前端文件、84 项单元测试，含旧请求迟到时保留新值。HLA-031 使用合成样本，通过网络控件和可见来源文字验证上传和清除。首次整组 hlafull.log 中 HLA-C-04 在图例改变后立即检查绘图次数，有一次未看到新帧。复测前改成先等画布完成重绘，原有节点、边和请求数断言均保留。 复测 hall.log 中 26 个网络及统计页浏览器用例全部通过，无跳过。
+
+## FP-10 / 13 · 2026-12-16
+
+The initial fit reserves space for node diameters and is recalculated on resize unless the reader has moved the view. The legend is outside the plot. See vp05-measure.md. The paired scope opens on the local tmp-hla-pair variant (hla31pair.log). The 10 cases on the original declared sample cover the negative availability check and the original numeric references, not independent pair counts.

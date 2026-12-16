@@ -44,10 +44,7 @@ vapp_about_icon <- function(name) {
 
 # The project's logo, with a text for it.
 vapp_about_logo <- function() {
-  svg <- paste(
-    readLines(vapp_login_asset("logo.svg"), warn = FALSE),
-    collapse = "\n"
-  )
+  svg <- vapp_shell_logo()
   htmltools::tags$div(
     class = "cnx-about-logo",
     role = "img",
