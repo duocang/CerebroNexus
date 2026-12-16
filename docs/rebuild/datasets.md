@@ -297,7 +297,7 @@ cosmx/source/Lung13_SMI_Flat_data.tar.gz 含 20 个 FOV 的 CellComposite、Cell
 
 | 清单 | 文件与出处 | 核验范围 |
 | --- | --- | --- |
-| 1101、506 | 10x Xenium V1 小鼠脑，旧包 2,136,455,319 字节，MD5 f4cf6eb8469b95df228c089e63092b7e | 无该包。JPEG 2000 解码用 srcts/test/fixtures/j2k 中 8、16 位块，单文件和多层读取另有真实 Prime 文件 |
+| 1101、506 | 10x Xenium V1 小鼠脑，旧包 2,136,455,319 字节，MD5 f4cf6eb8469b95df228c089e63092b7e | 已核对原图，见文末。JPEG 2000 解码用 srcts/test/fixtures/j2k 中 8、16 位块，单文件和多层读取另有真实 Prime 文件 |
 | 1102、507 | 10x Xenium Prime 5K，旧包 5,786,076,936 字节，MD5 2689ba7a7be7b73d70484a6aa9211e13 | 本机四通道、63,162 个细胞和原始轮廓均已通过正式写入与浏览器核对，见下文。旧包的同视野计数和载入时间未验证 |
 | 1103 | Viv 第三方小样本 | 6c13f9a80 已引入，tests/testthat/fixtures/viv/ 下 24 个数据与元数据文件，详见 README.md、LICENSE、ATTRIBUTION.md。test-img-tiff-multifile.R 和 test-img-zarr.R 使用原始夹具，合成测试独立。 |
 | 1104、514 | CosMx NSCLC Lung13 | 全部 20 个原始视野。当前 Seurat 输入 82,800 个点全部在框内，比旧说明的 82,843 少 43，不补造坐标 |
@@ -341,3 +341,13 @@ test-img-platform-formats.R 检查两层所有通道同一地标的数值，平�
 本机 WSL 的 ~/tmp_cerebro/20261216_1946_Xenium-evidence/prime.cnx 已逐文件比对，清单 MD5 为 c86061420079d008638350a5d7546721。full 通过，63,162 个细胞、63,162 个多边形、1,577,979 个顶点。焦面 34154 × 23912，四通道八层。此清单摘要不等于旧版压缩包摘要。
 
 CNX_PRIME 指向该目录时，tests/e2e/viv/prime.e2e.mjs 在 1440 × 900 窗口核对四个通道。放大六次后有 1,441 个多边形、36,001 个顶点，关闭后为零，恢复后统计一致。bounds.bin 只请求一次。日志见 Projects/catch/rebuild/next31 的 xsource.log、keepprime.log、xbr.log 和 prime-real.png。没有用本机样本替代 Xenium V1，也未做计时验收。
+
+
+### VIV-20、21、23 · Xenium V1 小鼠脑
+
+2026-12-16 所有者单独许可从 10x Genomics 下载这一个文件。本机验收使用，未再分发。
+
+- <https://cf.10xgenomics.com/samples/xenium/1.0.2/Xenium_V1_FF_Mouse_Brain_Coronal_Subset_CTX_HP/Xenium_V1_FF_Mouse_Brain_Coronal_Subset_CTX_HP_morphology.ome.tif>
+- 原图存放于 `C:/Users/wangx/Projects/data/large-examples/xenium-v1/source/`，2,136,455,319 字节，MD5 `f4cf6eb8469b95df228c089e63092b7e`，与历史来源记录一致。
+- `tools/reference/xenium_v1.R` 读取本机 content-inputs 里同组织的 2,000 个细胞与 DAPI 缩略图。原始对象不含轮廓。全分辨率 25,640 × 16,652，单通道，11 个焦面，七级分辨率。
+- 在 WSL 用 tifffile 读取最小级，沿焦面取最大值，将灰度 PNG 缩到 400 × 260。两图像素的 Pearson 相关系数为 0.821，上下翻转后为 −0.072。两张原始图方向一致，转换到查看器坐标时只做一次纵轴转换。

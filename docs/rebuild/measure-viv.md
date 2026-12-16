@@ -26,7 +26,8 @@
 | 1103 | Viv 的 OME-TIFF、多文件和三个 Zarr 格式，许可证与来源见 tests/testthat/fixtures/viv/ATTRIBUTION.md | test-img-tiff.R、test-img-tiff-multifile.R、test-img-zarr.R、test-cnx-tiled.R。resume31/fixtures31b.log 联合 1218 条通过，无跳过 |
 | 510、513、1111 | OME 多通道、平面 ssDNA 的转换提示、金字塔图打开 | test-img-platform-formats.R，rpf.log 23 项，pfhash.log 4 个 SHA-256 一致。仅格式 |
 | 1110、903 | 四套多切片数据只读所选切片，滚动释放合成大图 | viv/sections.e2e.mjs、pages-viv19-spatial.test.ts |
-| 807、1101–1102、1104–1109 | 演示入口、真实样本和外部夹具 | datasets.md、test-img-tiff-multifile.R、test-eng-source-spatialdata.R。缺少原始样本和托管的项目未验收 |
+| 807、1101–1102 | 大包、缓存与真实图 | tools/verify/hosting/prime_local.sh、tests/e2e/viv/{xenium-v1,prime}.e2e.mjs，正式入口另见 A-03 |
+| 1104–1109 | 真实样本和外部夹具 | datasets.md、test-img-tiff-multifile.R、test-eng-source-spatialdata.R。缺少原始样本和托管的项目未验收 |
 | 901–905 | 网格、联动切片、背景选择和编辑 | spatial/spatial.e2e.mjs、linked/linked.e2e.mjs、viv/remote.e2e.mjs、pages-image-views.test.ts |
 | 906–908 | Canvas 2D 后备、PNG、切换时取消请求 | spatial/tiled.e2e.mjs、viv/tile-render.e2e.mjs |
 | 1001–1011 | 文件和编码错误、伴随文件、尺寸 | test-img-tiff.R、test-img-tiff-multifile.R、test-eng-images.R、tile-samples.test.ts |
@@ -76,3 +77,10 @@ viv.log 还保留首轮 Spatial 的下载跨盘复制 EPERM。改用 Linux 临�
 - link31C.log 的一项失败是 Playwright 将下载从 Linux 复制到 Windows 时出现 EPERM。link31D.log 使用 Linux 临时盘，联动 22 项全部通过。随后将 PNG 验证改成直接读取浏览器下载的字节，校验文件头、尺寸和结束标记，再写目标目录。exportShots.log 的联动与空间子集共 17 项通过，跨盘生成联动图 249 × 249 和空间图 918 × 510。两轮有重复项。记录目录为 Projects/catch/rebuild/next31。
 
 c014c7415 复核。linkallD.log 为 npm run all，118 份文件、1825 项通过，类型、样式和安装产物一致。primeD.log 同时记录重构规则无违规。statsLatest.log 的 33 组统计页浏览器回归共 69 项通过，无跳过。测试环境为 WSL，结果只用于功能回归。
+
+
+### VIV-105、301、302、807、1101 · Xenium 小鼠脑
+
+脚本 tools/reference/xenium_v1.R 核对原件 MD5、像素大小、四角和中心，完整校验通过。PNG 和 TIFF 一致向下读行，原先 PNG 在坐标转换后又翻转一次，已修正。独立图像比对见 datasets.md。
+
+在 tests/e2e/viv/xenium-v1.e2e.mjs 核对初始 PNG 无瓦片传输，换全图、放大、调色、切换焦面、切回 PNG 时保留视野。改色后固定区域像素变化，瓦片响应数不变。最粗层 11 个焦面的非零样本用 tifffile 和 NumPy quantile（nearest，0.0005 和 0.9995）独立计算，浏览器默认及两端的 Auto 数值均匹配。日志 next31/vreg.log、vsmall2.log、vquant.log、vplane.log。

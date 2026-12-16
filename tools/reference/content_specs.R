@@ -203,8 +203,7 @@ content_specs <- function(inputs) {
             "fov",
             "DAPI",
             "xenium_mouse_brain_dapi.png",
-            range = list(mode = "units", per_pixel = 5448.5 / 1400),
-            align = list(flip_y = TRUE)
+            range = list(mode = "units", per_pixel = 5448.5 / 1400)
           ))
         )
       }
