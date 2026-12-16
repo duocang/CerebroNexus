@@ -75,15 +75,17 @@ bapp_tile_place <- function(facts, img, staged) {
     box <- unlist(s$bounds, use.names = FALSE)
     if (length(box) != 4L) next
     spec <- list(placement = list(
-      box = box, axis = s$source_y_axis, range = img$range,
-      registration = img$registration
+      box = box, axis = s$source_y_axis, range = img$range
     ))
     src <- list(
       width = facts$width, height = facts$height,
       physical_size = facts$microscopy$physical_size
     )
     facts$microscopy$affine <- tryCatch(
-      I(eng_image_placement(spec, src, img$label)),
+      {
+        spec$placement$registration <- eng_image_registration(img$registration)
+        I(eng_image_placement(spec, src, img$label))
+      },
       error = function(e) NULL
     )
     break

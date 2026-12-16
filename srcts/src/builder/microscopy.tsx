@@ -26,7 +26,8 @@ export function previewTiles(m: Manifest, pictures: readonly BldPicture[], spati
     for (const p of pictures) {
       const a = p.microscopy;
       if (!a?.affine || !p.width || !p.height || (p.section !== s.id && p.section !== s.name)) continue;
-      const defaults = spatial?.images?.find(q => q.section === p.section && q.label === p.label)?.channels;
+      const recipe = spatial?.images?.find(q => q.section === p.section && q.label === p.label);
+      const defaults = recipe?.channels;
       const channels = defaults && !a.rgb ? a.channels.map(ch => {
         const setting = defaults[ch.name];
         return { ...ch, ...setting, name: setting?.label ?? ch.name, visible: setting?.visible ?? !!setting };
@@ -36,7 +37,7 @@ export function previewTiles(m: Manifest, pictures: readonly BldPicture[], spati
         width: p.width, height: p.height, affine: a.affine, dtype: a.dtype,
         samples: a.samples, rgb: a.rgb, byte_order: a.byte_order, levels: a.pyramid,
         channels, physical_size: a.physical_size, size_z: a.size_z, size_t: a.size_t,
-        source: { format: "tiff", res: null, link: null, url: null }, roi: null, region: null, index: null,
+        source: { format: "tiff", res: null, link: null, url: null }, roi: null, region: recipe?.region ?? null, index: null,
       };
       const at = images.findIndex(x => x.label === p.label);
       if (at < 0) images.push(item);

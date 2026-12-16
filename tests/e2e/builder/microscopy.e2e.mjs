@@ -80,14 +80,34 @@ test("VIV-10: preview TIFF channels and planes without editing the recipe", asyn
   await apply.click();
   await page.waitForFunction(() => window.__bldProbe.recipe.json.includes("Nuclei"));
   await control.getByText("Nuclei", {exact: true}).waitFor();
+  const registration = section.locator("[data-registration]").first();
+  await registration.locator("summary").click();
+  const matrix = registration.getByLabel("Pixel transform");
+  const save = registration.getByRole("button", {name: "Apply registration"});
+  await matrix.fill("1,2,2,4,0,0");
+  assert.ok(await save.isDisabled());
+  await matrix.fill("1,0,0,1,7,9");
+  await save.click();
+  await page.waitForFunction(() => window.__bldProbe.recipe.json.includes("registration"));
+  await page.getByText(/^Spatial sections /).click();
+  await page.getByLabel("ROI column", {exact:true}).selectOption({label:"cell_type"});
+  const roi = section.locator("[data-picture] select").first();
+  await roi.locator("option").nth(1).waitFor({state:"attached"});
+  const [region] = await roi.selectOption({index:1});
+  assert.ok(region);
+  await page.waitForFunction(() => window.__bldProbe.recipe.json.includes('"region"'));
   await page.locator(".bld-build").click();
   await page.waitForFunction(() => ["done", "failed"].includes(window.__bldProbe.buildState.phase), null, { timeout: 300000 });
   assert.equal(await page.evaluate(() => window.__bldProbe.buildState.phase), "done",
     (await page.locator(".bld-notice").allTextContents()).join(" "));
   const root = process.env.CNX_E2E_OUT;
   const manifests = readdirSync(root, {recursive:true}).filter(f => path.basename(f) === "manifest.json");
-  const channels = manifests.flatMap(f => JSON.parse(readFileSync(path.join(root,f), "utf8")).spatial?.sections ?? [])
-    .flatMap(s => s.images).find(p => p.label === "Test stain")?.channels;
+  const stain = manifests.flatMap(f => JSON.parse(readFileSync(path.join(root,f), "utf8")).spatial?.sections ?? [])
+    .flatMap(s => s.images).find(p => p.label === "Test stain");
+  assert.deepEqual(stain.affine, [1,0,0,1,7,9]);
+  assert.equal(stain.region, region);
+  assert.ok(stain.roi);
+  const channels = stain.channels;
   assert.equal(channels?.length, 2);
   assert.equal(channels[0].name, "Nuclei");
   assert.equal(channels[0].color.toLowerCase(), "#33cc99");

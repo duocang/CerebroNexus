@@ -1,3 +1,4 @@
+import { Registration } from "./registration";
 import { ChannelDefaults } from "./channeldefaults";
 import { Sections } from "./sections";
 import type { VNode } from "preact";
@@ -196,34 +197,32 @@ export function Pictures({ model, dataset, recipe, store, base }: Props): VNode 
                 <div class="bld-panel" key={p.label} data-picture={p.label}>
                   <Name initial={p.label} taken={labels.filter((n) => n !== p.label)} action="Rename" submit={(label) => change({ ...p, label })} />
                   <span class="bld-hint">{describe(info)}</span>
+                  {info?.microscopy && <Registration key={JSON.stringify([info.microscopy.picture, p.registration])}
+                    picture={p} change={change}/>}
                   {info?.microscopy && !info.microscopy.rgb && (
                     <ChannelDefaults key={JSON.stringify([info.microscopy.picture, p.channels])}
                       picture={p} channels={info.microscopy.channels} change={change}/>
                   )}
-                  {info?.kind !== "tiled" && (
-                    <>
-                      <Range picture={p} change={change} />
-                      {(regions.length > 0 || p.region) && (
-                        <label class="bld-field">
-                          <span class="bld-field-label">ROI</span>
-                          <select
-                            value={p.region ?? ""}
-                            onChange={(e) => {
-                              const next = { ...p };
-                              if (e.currentTarget.value) next.region = e.currentTarget.value;
-                              else delete next.region;
-                              change(next);
-                            }}
-                          >
-                            <option value="">All regions</option>
-                            {p.region && !regions.includes(p.region) && <option>{p.region}</option>}
-                            {regions.map((r) => (
-                              <option key={r}>{r}</option>
-                            ))}
-                          </select>
-                        </label>
-                      )}
-                    </>
+                  {info?.kind !== "tiled" && <Range picture={p} change={change} />}
+                  {(regions.length > 0 || p.region) && (
+                    <label class="bld-field">
+                      <span class="bld-field-label">ROI</span>
+                      <select
+                        value={p.region ?? ""}
+                        onChange={(e) => {
+                          const next = { ...p };
+                          if (e.currentTarget.value) next.region = e.currentTarget.value;
+                          else delete next.region;
+                          change(next);
+                        }}
+                      >
+                        <option value="">All regions</option>
+                        {p.region && !regions.includes(p.region) && <option>{p.region}</option>}
+                        {regions.map((r) => (
+                          <option key={r}>{r}</option>
+                        ))}
+                      </select>
+                    </label>
                   )}
                   <div class="bld-add-buttons">
                     <button type="button" onClick={() => pick(section, p.label)}>
