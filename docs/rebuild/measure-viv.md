@@ -23,7 +23,8 @@
 | 601–607 | 本机范围服务、失败恢复、拒绝无范围服务、预读复用 | viv/remote.e2e.mjs、test-img-remote.R、test-vapp-tile.R、test-vapp-zarr-web.R |
 | 701–708 | 上传、路径、预览、对齐、通道设置及导出 | builder/pictures.e2e.mjs、builder/spatial.e2e.mjs、test-eng-assemble-spatial.R、test-bapp-images.R。逐项状态见 issues-builder-spatial.md |
 | 801–806 | 读元数据、配方、主机列表、区域和引用 | test-img-tiff.R、test-eng-images.R、test-vapp-tile.R、test-eng-source-spatialdata.R。公开启动器仍待切换 |
-| 807、1101–1111 | 演示入口、真实样本和外部夹具 | datasets.md、test-img-tiff-multifile.R、test-eng-source-spatialdata.R。缺少原始样本和托管的项目未验收 |
+| 1103 | Viv 的 OME-TIFF、多文件和三个 Zarr 格式，许可证与来源见 tests/testthat/fixtures/viv/ATTRIBUTION.md | test-img-tiff.R、test-img-tiff-multifile.R、test-img-zarr.R、test-cnx-tiled.R。resume31/fixtures31b.log 联合 1218 条通过，无跳过 |
+| 807、1101–1102、1104–1111 | 演示入口、真实样本和外部夹具 | datasets.md、test-img-tiff-multifile.R、test-eng-source-spatialdata.R。缺少原始样本和托管的项目未验收 |
 | 901–905 | 网格、联动切片、背景选择和编辑 | spatial/spatial.e2e.mjs、linked/linked.e2e.mjs、viv/remote.e2e.mjs、pages-image-views.test.ts |
 | 906–908 | Canvas 2D 后备、PNG、切换时取消请求 | spatial/tiled.e2e.mjs、viv/tile-render.e2e.mjs |
 | 1001–1011 | 文件和编码错误、伴随文件、尺寸 | test-img-tiff.R、test-img-tiff-multifile.R、test-eng-images.R、tile-samples.test.ts |
