@@ -84,3 +84,14 @@ c014c7415 复核。linkallD.log 为 npm run all，118 份文件、1825 项通过
 脚本 tools/reference/xenium_v1.R 核对原件 MD5、像素大小、四角和中心，完整校验通过。PNG 和 TIFF 一致向下读行，原先 PNG 在坐标转换后又翻转一次，已修正。独立图像比对见 datasets.md。
 
 在 tests/e2e/viv/xenium-v1.e2e.mjs 核对初始 PNG 无瓦片传输，换全图、放大、调色、切换焦面、切回 PNG 时保留视野。改色后固定区域像素变化，瓦片响应数不变。最粗层 11 个焦面的非零样本用 tifffile 和 NumPy quantile（nearest，0.0005 和 0.9995）独立计算，浏览器默认及两端的 Auto 数值均匹配。日志 next31/vreg.log、vsmall2.log、vquant.log、vplane.log。
+
+
+### VIV-704 至 706 · Builder 补测
+
+| 编号 | 操作与断言 | 证据及范围 |
+| --- | --- | --- |
+| 704 | 通过系统目录选择器分别添加 Viv 多文件 TIFF 和 OME-Zarr；导出清单核对波段数与来源格式。单独添加再删除远程地址与授权域名。 | tests/e2e/builder/microscopy.e2e.mjs、test-bapp-images.R。域名仅用 example.invalid，远程读取另见范围请求测试。 |
+| 705 | 预览切换通道和焦面不会自动写入配方。设置通道名、颜色、亮度窗口与 magma 色图，检查实际构建的清单。保存翻转后检查矩阵。 | microscopy.e2e.mjs、builder-orientation.test.ts。手动翻转和自动判断共用预览状态。 |
+| 706 | 选择区域，导入三行 CSV，检查范围、区域名与坐标矩阵。输入奇异矩阵时禁用提交。 | microscopy.e2e.mjs、builder-registration.test.ts。Xenium 和 MERSCOPE 用已知结果的换算测试；没有下载人肺切片。 |
+
+mx1.log 使用安装后的包完成上述本机构建和打开。Builder 的图片地址不能携带查询参数，写入配方前要在应用里明确许可站点。没有将软件的站点设置当作本项目下载外部样本的许可。

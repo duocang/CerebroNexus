@@ -1,3 +1,4 @@
+import { CHANNEL_COLORMAPS } from "@cnx/state";
 import type { VNode } from "preact";
 import { useState } from "preact/hooks";
 import type { BldPicture } from "@cnx/bridge";
@@ -5,7 +6,7 @@ import type { RecipeDataset } from "../recipe";
 
 type Picture = NonNullable<NonNullable<RecipeDataset["spatial"]>["images"]>[number];
 type Channels = NonNullable<BldPicture["microscopy"]>["channels"];
-type Row = { label: string; color: string; visible: boolean; min: string; max: string };
+type Row = { label: string; color: string; colormap: string; visible: boolean; min: string; max: string };
 
 export function ChannelDefaults({ picture, channels, change }: {
   picture: Picture; channels: Channels; change: (next: Picture) => void;
@@ -13,7 +14,7 @@ export function ChannelDefaults({ picture, channels, change }: {
   const [rows, setRows] = useState<Row[]>(() => channels.map((ch, i) => {
     const saved = picture.channels?.[ch.name];
     return {
-      label: saved?.label ?? ch.name, color: saved?.color ?? ch.color,
+      label: saved?.label ?? ch.name, color: saved?.color ?? ch.color, colormap: saved?.colormap ?? "",
       visible: saved?.visible ?? (picture.channels ? !!saved : i < 4),
       min: String(saved?.min ?? ""), max: String(saved?.max ?? ""),
     };
@@ -32,6 +33,8 @@ export function ChannelDefaults({ picture, channels, change }: {
       const key = channels[i]!.name;
       const previous = picture.channels?.[key];
       const setting = { ...previous, label: r.label.trim(), color: r.color, visible: r.visible };
+      if (r.colormap) setting.colormap = r.colormap;
+      else delete setting.colormap;
       if (r.min && r.max) {
         setting.min = Number(r.min);
         setting.max = Number(r.max);
@@ -51,6 +54,12 @@ export function ChannelDefaults({ picture, channels, change }: {
       <label><input type="checkbox" checked={r.visible} onChange={e => update(i, { visible: e.currentTarget.checked })}/> Show on open</label>
       <label class="bld-field">Display name<input value={r.label} onInput={e => update(i, { label: e.currentTarget.value })}/></label>
       <label class="bld-field">Colour<input type="color" value={r.color} onInput={e => update(i, { color: e.currentTarget.value })}/></label>
+      <label class="bld-field">Colour map
+        <select value={r.colormap} onChange={e => update(i, { colormap: e.currentTarget.value })}>
+          <option value="">Single colour</option>
+          {CHANNEL_COLORMAPS.map(name => <option key={name}>{name}</option>)}
+        </select>
+      </label>
       {(["min", "max"] as const).map(k => <label key={k} class="bld-field">{k === "min" ? "Minimum" : "Maximum"}
         <input type="number" step="any" placeholder="Auto" value={r[k]} onInput={e => update(i, { [k]: e.currentTarget.value })}/>
       </label>)}
@@ -61,7 +70,7 @@ export function ChannelDefaults({ picture, channels, change }: {
       const next = { ...picture };
       delete next.channels;
       change(next);
-      setRows(channels.map((c, i) => ({ label: c.name, color: c.color, visible: i < 4, min: "", max: "" })));
+      setRows(channels.map((c, i) => ({ label: c.name, color: c.color, colormap: "", visible: i < 4, min: "", max: "" })));
     }}>Reset channels</button>
   </details>;
 }
