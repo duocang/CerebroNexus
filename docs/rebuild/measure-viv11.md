@@ -78,3 +78,9 @@ WSL 本地公开测试应用。CNX_TILE_LATENCY，3 个工作进程，另一客�
 Store URLs ending in .zarr (optionally with a trailing slash) use the existing host list and range reader. The writer reads metadata only. The tile worker decodes individual chunks, retaining channel order and sparse fill values. This implementation requires HTTP byte ranges and limits each remote store member to 64 MiB. Signed query strings and stores without a .zarr suffix have not been tested.
 
 WSL zweb2.log covers v2 synchronously and v3 with a background worker against a local range server. For two levels and reversed channel order the bytes equal the existing local reader. The five selected suites passed 995 assertions and rebuild checks passed. This does not certify external hosting, end-to-end retry or authenticated session expiry.
+
+### 2026-12-16 · 服务验收复核
+
+本项以服务层为边界。WSL resume31/t11.log 重跑协议样本、范围服务、远程读取、工作进程、Zarr 与近期响应缓存，R 所选用例无失败。tile-samples 与 store-tile 共 167/167。前述服务层模拟会话已覆盖关闭后 404。初测按两位实际用户分别打开切片和统计表的场景，三轮均在 1.10 内。根路径压力数据仍保留。真实登录全流程归 VP-05f，正式预算归 VIV-25。
+
+新入口 vapp_launch 已接入 remote_image_hosts 和 linked_image_dirs。公开入口按 REL-03、REL-05 顺序切换，不提前改旧启动器。远程存储按 6809937e8 实现，初始数据集预读和多文件 TIFF 的 300 秒文件状态缓存见上。Zarr 独立分块按需读取。
