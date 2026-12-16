@@ -250,7 +250,9 @@ eng_spatial_picture_size <- function(pictures, section, label) {
       if (!is.null(p$error) || is.null(p$width) || is.null(p$height)) {
         return(NULL)
       }
-      return(c(width = p$width, height = p$height))
+      size <- c(width = p$width, height = p$height)
+      attr(size, "base") <- p$microscopy$affine
+      return(size)
     }
   }
   NULL
@@ -307,7 +309,10 @@ eng_spatial_picture_issues <- function(add, sp, sections, st) {
         size[["height"]],
         box,
         img$align,
-        halvings = eng_spatial_halvings(size[["width"]], size[["height"]]),
+        base_affine = attr(size, "base"),
+        halvings = if (is.null(attr(size, "base"))) {
+          eng_spatial_halvings(size[["width"]], size[["height"]])
+        } else 0L,
         source_y_axis = section$source_y_axis
       ),
       eng_bad_recipe = function(e) conditionMessage(e)

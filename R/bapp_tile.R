@@ -10,7 +10,13 @@ bapp_tile_entry <- function(ws, id) {
     for (img in dataset$spatial$images) {
       if (is.null(img$file)) next
       path <- bapp_picture_path(ws, img$file$path)
-      identity <- tryCatch(eng_identity(path), error = function(e) NULL)
+      # The checked folder identity is already in the recipe. A recursive
+      # scan per tile would walk every chunk in a large Zarr store.
+      identity <- if (!is.null(img$file$identity$files)) {
+        img$file$identity
+      } else {
+        tryCatch(eng_identity(path), error = function(e) NULL)
+      }
       if (is.null(identity)) next
       key <- bapp_picture_key(path, identity)
       if (!identical(id, bapp_tile_key(key))) next
@@ -19,18 +25,20 @@ bapp_tile_entry <- function(ws, id) {
         next
       }
       if (is.null(entry$tiles)) {
-        image <- img_tiff_open(path)
+        image <- img_open(path)
+        zarr <- identical(image$format, "ome-zarr")
         on.exit(image$close(), add = TRUE)
         entry$tiles <- list(
-          kind = "tiff",
-          paths = path,
-          sizes = identity$bytes,
+          kind = if (zarr) "zarr" else "tiff",
+          zarr = if (zarr) image,
+          paths = image$files,
+          sizes = if (!zarr) file.size(image$files),
           levels = image$levels,
           n_levels = length(image$levels),
           n_channels = length(image$channels),
           size_z = image$size_z,
           size_t = image$size_t,
-          parts = img_tiff_index_parts(image)
+          parts = if (!zarr) img_tiff_index_parts(image)
         )
         bapp_pic_put(ws, key, entry)
       }

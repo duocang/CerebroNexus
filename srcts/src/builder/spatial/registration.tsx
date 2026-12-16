@@ -33,7 +33,11 @@ export function Registration({ picture, change }: {
     </label>
     {text && !matrix && <p role="alert">Enter six numbers that keep both image axes distinct.</p>}
     <button type="button" disabled={!matrix} onClick={() => {
-      if (matrix) change({ ...picture, registration: matrix });
+      if (matrix) {
+        const next = { ...picture, registration: matrix };
+        delete next.range;
+        change(next);
+      }
     }}>Apply registration</button>
     <button type="button" disabled={!prior} onClick={reset}>Remove registration</button>
   </details>;

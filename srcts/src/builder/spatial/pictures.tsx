@@ -1,5 +1,6 @@
 import { Registration } from "./registration";
 import { ChannelDefaults } from "./channeldefaults";
+import { ImageSource } from "./imagesource";
 import { Sections } from "./sections";
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
@@ -8,7 +9,7 @@ import { Dataset } from "@cnx/dataset";
 import type { Manifest } from "@cnx/protocol";
 import type { Store } from "@cnx/store";
 import type { BuilderModel } from "../model";
-import { datasetPath, type RecipeDataset } from "../recipe";
+import { datasetPath, editOutput, type RecipeDataset } from "../recipe";
 
 type Spatial = NonNullable<RecipeDataset["spatial"]>;
 type Picture = NonNullable<Spatial["images"]>[number];
@@ -60,7 +61,7 @@ function Name({ initial, taken, submit, action }: { initial: string; taken: stri
   );
 }
 
-function Range({ picture, change }: { picture: Picture; change: (p: Picture) => void }): VNode {
+function Range({ picture, change, tiled }: { tiled: boolean; picture: Picture; change: (p: Picture) => void }): VNode {
   const range = picture.range;
   const current = range?.mode === "units" ? range.per_pixel : 1;
   const [amount, setAmount] = useState(String(current));
@@ -71,17 +72,18 @@ function Range({ picture, change }: { picture: Picture; change: (p: Picture) => 
       <label class="bld-field">
         <span class="bld-field-label">Range</span>
         <select
-          value={range?.mode ?? "fit"}
+          value={range?.mode ?? (tiled ? "auto" : "fit")}
           onChange={(e) => {
             const mode = e.currentTarget.value;
-            if (mode === "fit") {
+            if (mode === "auto" || (!tiled && mode === "fit")) {
               const next = { ...picture };
               delete next.range;
               change(next);
-            } else if (mode === "pixels" || mode === "cell_box") change({ ...picture, range: { mode } });
+            } else if (mode === "fit" || mode === "pixels" || mode === "cell_box") change({ ...picture, range: { mode } });
             else change({ ...picture, range: { mode: "units", per_pixel: current } });
           }}
         >
+          {tiled && <option value="auto">Automatic</option>}
           <option value="fit">Fit</option>
           <option value="pixels">Pixels</option>
           <option value="units">Physical units</option>
@@ -175,7 +177,7 @@ export function Pictures({ model, dataset, recipe, store, base }: Props): VNode 
       <summary>Section pictures</summary>
       {failed && <p role="alert">Unable to read the section list. Check the preview.</p>}
       {expanded && names.map((section) => {
-        const own = images.filter((p) => p.section === section && p.file);
+        const own = images.filter((p) => p.section === section && (p.file || p.url));
         const builtIn = (sections.find((s) => s.name === section)?.images ?? []).filter((i) => !own.some((p) => p.label === i.label));
         const labels = [...builtIn, ...own].map((p) => p.label);
         return (
@@ -196,14 +198,14 @@ export function Pictures({ model, dataset, recipe, store, base }: Props): VNode 
               return (
                 <div class="bld-panel" key={p.label} data-picture={p.label}>
                   <Name initial={p.label} taken={labels.filter((n) => n !== p.label)} action="Rename" submit={(label) => change({ ...p, label })} />
-                  <span class="bld-hint">{describe(info)}</span>
+                  <span class="bld-hint">{p.url ? "Remote image · checked when building" : describe(info)}</span>
                   {info?.microscopy && <Registration key={JSON.stringify([info.microscopy.picture, p.registration])}
                     picture={p} change={change}/>}
                   {info?.microscopy && !info.microscopy.rgb && (
                     <ChannelDefaults key={JSON.stringify([info.microscopy.picture, p.channels])}
                       picture={p} channels={info.microscopy.channels} change={change}/>
                   )}
-                  {info?.kind !== "tiled" && <Range picture={p} change={change} />}
+                  {!p.url && !p.registration && <Range tiled={info?.kind === "tiled"} picture={p} change={change} />}
                   {(regions.length > 0 || p.region) && (
                     <label class="bld-field">
                       <span class="bld-field-label">ROI</span>
@@ -225,10 +227,10 @@ export function Pictures({ model, dataset, recipe, store, base }: Props): VNode 
                     </label>
                   )}
                   <div class="bld-add-buttons">
-                    <button type="button" onClick={() => pick(section, p.label)}>
+                    {!p.url && <button type="button" onClick={() => pick(section, p.label)}>
                       Replace
-                    </button>
-                    {names.length > 1 && (
+                    </button>}
+                    {p.file && names.length > 1 && (
                       <button
                         type="button"
                         disabled={conflict}
@@ -257,6 +259,11 @@ export function Pictures({ model, dataset, recipe, store, base }: Props): VNode 
                 </div>
               );
             })}
+            <ImageSource key={"source-" + own.length} taken={labels}
+              hosts={model.state.value?.recipe.output.remote_image_hosts ?? []}
+              setHosts={hosts => model.edit(editOutput("remote_image_hosts", hosts.length ? hosts : null))}
+              folder={label => model.action("pick_picture", { dataset: id, section, label, folder: true })}
+              remote={(label, url) => save([...images, { section, label, url }])}/>
             <Name key={own.length} initial="" taken={labels} action="Add PNG, JPEG or TIFF" submit={(label) => pick(section, label)} />
           </fieldset>
         );

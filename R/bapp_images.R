@@ -59,6 +59,7 @@ bapp_pictures_init <- function(ws) {
     )
   )
   ws$pickers$image_file <- bapp_picked_picture
+  ws$pickers$image_folder <- bapp_picked_picture
   invisible(ws)
 }
 
@@ -281,7 +282,7 @@ bapp_image_facts <- function(path, ws = NULL) {
     out["reason"] <- list(reason)
     out
   }
-  if (dir.exists(path)) {
+  if (dir.exists(path) && !bapp_image_folder(path)) {
     return(fail("unsupported", "it is a folder, and a picture is one file"))
   }
   identity <- tryCatch(eng_identity(path), error = function(e) NULL)
@@ -480,7 +481,7 @@ bapp_picture_text_of <- function(x, what) {
 #'   under a folder the Builder may read), or `sources/<name>` of an upload.
 #' @return `list(ok, error)`.
 #' @noRd
-bapp_picture_set <- function(ws, dataset, section, label, path, typed = FALSE) {
+bapp_picture_set <- function(ws, dataset, section, label, path, typed = FALSE, folder = FALSE) {
   tryCatch(
     {
       ids <- vapply(ws$recipe$datasets, function(d) d$id, "")
@@ -517,7 +518,10 @@ bapp_picture_set <- function(ws, dataset, section, label, path, typed = FALSE) {
           ))
         }
       }
-      if (dir.exists(full)) {
+      if (folder && (!dir.exists(full) || !bapp_image_folder(full))) {
+        bapp_refuse("Choose a folder containing TIFF channels or an OME-Zarr image")
+      }
+      if (!folder && dir.exists(full)) {
         bapp_refuse(sprintf("%s is a folder: choose one picture file", path))
       }
       if (!file.exists(full)) {
@@ -597,8 +601,10 @@ bapp_action_pick_picture <- function(ws, message, origin) {
       scope = "origin"
     ))
   }
+  checked$folder <- isTRUE(message$folder)
   ws$picture_target <- checked
-  done <- bapp_action_pick(ws, list(kind = "image_file"), origin)
+  kind <- if (checked$folder) "image_folder" else "image_file"
+  done <- bapp_action_pick(ws, list(kind = kind), origin)
   if (!isTRUE(done$ok)) {
     ws$picture_target <- NULL
   }
@@ -624,7 +630,8 @@ bapp_picked_picture <- function(ws, paths, error = NULL, pick = list()) {
     target$dataset,
     target$section,
     target$label,
-    paths[[1L]]
+    paths[[1L]],
+    folder = isTRUE(target$folder)
   )
   bapp_reply(NULL, done$ok, done$error)
 }

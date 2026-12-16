@@ -562,3 +562,15 @@ test_that("a y-up section tests coverage in the same frame as assembly", {
   r <- sx_recipe(spatial.images = list(sx_image(range = list(mode = "pixels"))))
   expect_equal(nrow(sx_issues(r, sx_staged(manifest = m, points = points))), 0L)
 })
+
+test_that("BI-P11 uses the microscopy preview matrix once, at native size", {
+  r <- sx_recipe(spatial.images = list(sx_image()))
+  stage <- function(x) sx_staged(pictures = list(list(
+    section = "s1", label = "he", width = 10000, height = 6000,
+    microscopy = list(affine = I(c(.01, 0, 0, .01, x, 0)))
+  )))
+  expect_equal(nrow(sx_issues(r, stage(0))), 0L)
+  shifted <- sx_issues(r, stage(25))
+  expect_identical(shifted$code, "BI-P11")
+  expect_true(startsWith(shifted$fact, "s1/he:21/77@"))
+})

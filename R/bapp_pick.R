@@ -21,6 +21,7 @@ BAPP_PICK_PROMPTS <- c(
   project_open = "Choose the folder of the Project",
   relink_file = "Choose the data set file",
   relink_folder = "Choose the SpatialData folder (.zarr)",
+  image_folder = "Choose an OME-Zarr or TIFF image folder",
   image_file = "Choose a picture (PNG, JPEG or TIFF)"
 )
 

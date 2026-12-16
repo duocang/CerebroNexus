@@ -923,3 +923,34 @@ test_that("a TIFF without a small overview blocks the build with advice", {
   expect_equal(nrow(pic_issue(ws)), 1L)
   expect_match(pic_of(ws)$error, "pyramid|bioformats2raw")
 })
+
+test_that("a folder picker opens TIFF channel sets and OME-Zarr as one image", {
+  for (relative in c("multi-tiff", "ome-zarr/blobs_image_v04.ome.zarr", "ome-zarr/blobs_image_v05.ome.zarr")) {
+    path <- normalizePath(test_path("fixtures", "viv", relative))
+    ws <- pic_ws(withr::local_tempdir())
+    withr::local_options(cerebro.builder.picker = function(kind) {
+      expect_identical(kind, "image_folder")
+      list(paths = path)
+    })
+    log <- bapp_test_log(list())
+    listener <- bapp_ws_listen(ws, function(type, message) {
+      log$messages[[length(log$messages) + 1L]] <- list(type = type, message = message)
+    })
+    result <- bapp_action_pick_picture(ws, list(
+      dataset = "d01", section = "S", label = "Tissue", folder = TRUE
+    ), listener)
+    expect_true(result$ok)
+    pic_settle(ws)
+    pic <- bapp_ws_pictures(ws)[[1L]][[1L]]
+    expect_null(pic$error)
+    expect_identical(pic$kind, "tiled")
+    expect_gt(length(pic$microscopy$channels), 0L)
+    rt <- bapp_tile_entry(ws, pic$microscopy$picture)
+    expect_identical(rt$kind, if (relative == "multi-tiff") "tiff" else "zarr")
+    if (rt$kind == "tiff") expect_length(rt$paths, 3L)
+    for (i in seq_len(rt$n_channels)) {
+      p <- list(x = 0L, y = 0L, z = 0L, t = 0L, l = 0L, c = i - 1L)
+      expect_gt(length(vapp_tile_encode(vapp_tile_local_chunks(rt, p))), 0L)
+    }
+  }
+})

@@ -380,6 +380,10 @@ eng_recipe_edit <- function(recipe, path, value) {
   } else {
     eng_edit_in(recipe, path, value)
   }
+  # Clearing the last optional output field must keep its required container.
+  if (length(path) > 1L && path[[1L]] == "output" && is.null(out$output)) {
+    out$output <- list()
+  }
   out <- eng_recipe_canon(out)
   eng_recipe_stop_on_problems(out)
   out
