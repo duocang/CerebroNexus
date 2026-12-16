@@ -103,6 +103,10 @@ eng_spatial_section_issues <- function(add, sp, asked, have, invalid) {
       rep("spatial.images", length(sp[["images"]]))
     ),
     stats::setNames(
+      as.list(names(sp[["coordinate_scale"]])),
+      rep("spatial.coordinate_scale", length(sp[["coordinate_scale"]]))
+    ),
+    stats::setNames(
       as.list(names(sp[["transform"]])),
       rep("spatial.transform", length(sp[["transform"]]))
     ),

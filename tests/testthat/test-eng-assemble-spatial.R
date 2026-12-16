@@ -534,3 +534,53 @@ test_that("a tiled image is cached independently of its display choices", {
   expect_equal(added$channels[[1]]$color, "#123456")
   expect_equal(as.numeric(unlist(added$affine)), unlist(img$registration))
 })
+
+test_that("coordinate scale changes one section once even with a warm cache", {
+  esp_skip()
+  file <- esp_source()
+  base <- esp_build(esp_recipe(file))
+  sections <- base$manifest$spatial$sections
+  label <- sections[[1L]]$name
+  factors <- function(k) stats::setNames(list(k), label)
+  build <- function(k) {
+    esp_build(esp_recipe(file, spatial.coordinate_scale = factors(k)), base$cache)
+  }
+  for (k in c(2, 0.5, 2)) {
+    scaled <- build(k)
+    expect_true(validateCerebro(scaled$path, "full")$ok)
+    after <- scaled$manifest$spatial$sections
+    expect_identical(after[[2L]], sections[[2L]])
+    expect_identical(after[[1L]]$images, sections[[1L]]$images)
+    xy <- cnx_open_dataset(base$path)$section(label)$xy
+    pivot <- apply(xy, 2, function(x) mean(range(x)))
+    actual <- cnx_open_dataset(scaled$path)$section(label)$xy
+    expect_equal(actual, sweep(sweep(xy, 2, pivot) * k, 2, pivot, "+"), tolerance = 1e-6)
+  }
+  target <- withr::local_tempfile(fileext = ".cnx")
+  result <- eng_export_build(
+    file, target, "Coordinate scale", "mm", NULL,
+    spatial_coordinate_transforms = stats::setNames(
+      list(list(scale = 2, rotation_degrees = 15)), label
+    )
+  )
+  expect_true(validateCerebro(result, "full")$ok)
+  expect_equal(cnx_open_dataset(result)$section(label)$xy, actual)
+  m <- cnx_read_json(file.path(result, "manifest.json"))
+  expect_equal(m$spatial$sections[[1L]]$presets$rotation_degrees, 15)
+  expect_error(esp_recipe(file, spatial.coordinate_scale = factors(-2)))
+})
+
+test_that("outlines and molecules use the same pivot as their cells", {
+  pts <- data.frame(x = c(1, 5), y = c(6, 8))
+  x <- list(xy = unname(as.matrix(pts)), boundaries = pts,
+            molecules = list(data = pts, total_count = 23L))
+  y <- eng_scale_section(x, 2)
+  expected <- data.frame(x = c(-1, 7), y = c(5, 9))
+  expect_identical(y$boundaries, expected)
+  expect_identical(y$molecules$data, expected)
+  expect_identical(y$molecules$total_count, 23L)
+  x$molecules <- pts
+  expect_identical(eng_scale_section(x, 2)$molecules, expected)
+  expect_identical(eng_scale_section(x, 1), x)
+  expect_error(eng_scale_section(x, Inf), "finite and positive")
+})

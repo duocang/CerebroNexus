@@ -1,5 +1,30 @@
 # The sections of a source as the writer's `add_section()` calls them.
 
+# Scale section coordinates before writing the fragment. The pivot is the
+# centre of the retained cells' bounding box, also for multipart polygons.
+eng_scale_section <- function(args, factor) {
+  if (is.null(factor) || identical(factor, 1)) return(args)
+  if (!is.numeric(factor) || length(factor) != 1L ||
+      !is.finite(factor) || factor <= 0) {
+    eng_abort("coordinate_scale must be finite and positive", class = "eng_bad_args")
+  }
+  centre <- vapply(1:2, function(j) mean(range(args$xy[, j])), numeric(1))
+  axis <- function(x, j) centre[j] + (as.numeric(x) - centre[j]) * factor
+  coordinates <- function(data) {
+    data$x <- axis(data$x, 1L)
+    data$y <- axis(data$y, 2L)
+    data
+  }
+  for (j in 1:2) args$xy[, j] <- axis(args$xy[, j], j)
+  if (!is.null(args$boundaries)) args$boundaries <- coordinates(args$boundaries)
+  if (is.data.frame(args$molecules)) {
+    args$molecules <- coordinates(args$molecules)
+  } else if (!is.null(args$molecules$data)) {
+    args$molecules$data <- coordinates(args$molecules$data)
+  }
+  args
+}
+
 # Why a section cannot be used, or `NULL` when it can (spec 6.6, BI-P02): the
 # reason is a short code the problem list words, the detail a short text. A
 # section is looked at as it will be written: only the points that are cells of
@@ -96,6 +121,7 @@ eng_ingest_spatial <- function(
         args[[what]] <- eng_ingest_section_part(s[[what]], cells, what)
       }
     }
+    args <- eng_scale_section(args, spatial$coordinate_scale[[s$name]])
     do.call(w$add_section, args)
     s$embedding <- eng_ingest_embedding_of(s$from)
     written[[length(written) + 1L]] <- s

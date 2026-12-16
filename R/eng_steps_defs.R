@@ -35,6 +35,7 @@ eng_steps <- function() {
         "source",
         "spatial.split_by",
         "spatial.reductions",
+        "spatial.coordinate_scale",
         "content.hla"
       ),
       except = "source.format",

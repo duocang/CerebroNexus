@@ -58,3 +58,10 @@ WSL 镜像 20261216_1919_FP10。四人样本在两种分组下分别有 736 和 
 3. 第 10 条。dc8a5e4e0 说明分析压缩包来自保存的网络。若数据集的起始样本受限，manifest.csv 列出 initial_samples_json。network_scope 的 all 只表示未按等位基因限制。Network data 的 CSV 可取当前过滤结果。此次未把实时重算的网络写入压缩包。hscope.log 两份 R 测试共通过 357 条。
 
 本节记录位于 Projects/catch/rebuild/next31。以上实现不代表所有者签署了其余例外。
+
+
+### FP-10 第 6 项 · 按切片缩放
+
+保留原 R 导出参数的缩放能力。引擎把每个切片的有限正倍数写入 spatial.coordinate_scale，导入时按保留细胞的范围中心计算一次。轮廓、分子与细胞使用同一支点。原图及其配准保持原样，初始旋转角另存为查看设置。未给倍数默认为 1。
+
+tests/testthat/test-eng-assemble-spatial.R 使用 small_visium.h5ad 的两片数据。在同一缓存先放大两倍，再缩到一半，再放大两倍。逐次核对实际坐标、第二张切片、底图和完整校验。另从导出函数带入两倍与 15 度，核对坐标和旋转预设。scaler2.log 共 132 条，scspec.log 配方 127 条。旧的 transform.scale 配方键仍不接受，新增的导入字段与打开时的视图分离。

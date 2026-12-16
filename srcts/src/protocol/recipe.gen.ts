@@ -243,6 +243,9 @@ sections?: string[]
 sample_column?: Column
 roi_column?: Column
 images?: SpatialImage[]
+coordinate_scale?: {
+[k: string]: number
+}
 transform?: {
 [k: string]: SectionView
 }

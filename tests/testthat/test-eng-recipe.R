@@ -486,6 +486,7 @@ test_that("the spatial keys are the ones spec 6.5.1 names, and no others", {
       "sample_column",
       "roi_column",
       "images",
+      "coordinate_scale",
       "transform",
       "point",
       "roi"
