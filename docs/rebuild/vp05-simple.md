@@ -70,3 +70,8 @@ WSL 的 catch/rebuild/resume35/simplefull.log 记录本机 CNX 清单可用时�
 vp05fR.log 覆盖本项指定的全部五个 R 文件。Gene ID 47、应用配置 42、上传 45、登录模块 31、会话授权 49，共 214 条断言通过。未跳过。和先前 134 条的范围有重叠，不能相加。
 
 另查旧报告中的包检查问题。checkcontract.log 对应的 WSL 镜像只复制工作树的 Git 索引到临时 Git 目录，用实际跟踪清单检验站点目录。包检查 16 条通过，原有品牌检查跳过一条。延迟导入 246 条通过。仅限这两个文件的复核，不据此判断旧格式相关的其他文件。
+
+
+### VP-05f 最终回归 · 2026-12-16
+
+在隔离的临时工作区运行仓库原命令 npm run e2e:login，9 项全部通过，0 跳过。见 catch/rebuild/next31/loginisolated.log。统计页 npm run e2e:stats 共 69 项全部通过，见同目录 statsLatest.log。指定五份 R 测试共 214 条断言通过，见 vp05fR.log。上述记录补齐前文分批检查的范围。对照图沿用本页索引，登录四态的外观与实际登录流程分别核对。
