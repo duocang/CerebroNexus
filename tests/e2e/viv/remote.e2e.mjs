@@ -87,12 +87,50 @@ async function checkChannelEdits(page) {
   const hidden = await capture();
   assert.ok(!hidden.equals(recoloured), "hiding the channel updates the picture");
   assert.equal(requests, 0);
+  await checkbox.check();
+  await settled(page, 400);
   for (const selector of [".cnx-channels-overview", ".cnx-channels-split"]) {
     const button = panel.locator(selector);
     const previous = await button.getAttribute("aria-pressed");
     await button.click();
     assert.notEqual(await button.getAttribute("aria-pressed"), previous);
+    if (selector === ".cnx-channels-split") {
+      const handle = page.getByRole("separator", { name: "Split divider" });
+      await handle.waitFor({ timeout: 5000 });
+      const knob = handle.locator("circle").last();
+      const bounds = await knob.boundingBox();
+      assert.ok(bounds);
+      const x = bounds.x + bounds.width / 2;
+      const y = bounds.y + bounds.height / 2;
+      const beforeDrag = requests;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 24, y, { steps: 6 });
+      await page.mouse.up();
+      await settled(page, 400);
+      const moved = await knob.boundingBox();
+      assert.ok(moved && moved.x > bounds.x + 1, "the divider follows a horizontal drag");
+      assert.equal(requests, beforeDrag, "dragging the divider needs no new tiles");
+    }
     await button.click();
     assert.equal(await button.getAttribute("aria-pressed"), previous);
+  }
+  // The stack has two depth planes and two times. Both controls are
+  // one-based. A return to a resident plane should not contact the server.
+  const baseline = await capture();
+  for (const axis of ["Z", "T"]) {
+    const slider = panel.getByRole("slider", { name: axis + " plane", exact: true });
+    const first = await slider.inputValue({ timeout: 5000 });
+    const target = first === "1" ? "2" : "1";
+    const response = page.waitForResponse(r => r.url().includes("/tile/"), { timeout: 10000 });
+    await slider.fill(target);
+    assert.equal((await response).status(), 200);
+    const changed = await capture();
+    assert.ok(!changed.equals(baseline), axis + " changes the visible picture");
+    const count = requests;
+    await slider.fill(first);
+    const restored = await capture();
+    assert.equal(requests, count, axis + " reuses the loaded plane");
+    assert.ok(restored.equals(baseline), axis + " restores the previous pixels");
   }
 }

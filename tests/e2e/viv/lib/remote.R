@@ -10,7 +10,11 @@ local({
   web <- file.path(dir, "web")
   dir.create(web)
   planes <- tiff_test_planes(40L, 30L, 2L)
-  write_test_tiff(file.path(web, "one.ome.tif"), planes, names = c("A", "B"))
+  write_test_tiff(
+    file.path(web, "one.ome.tif"),
+    tiff_test_planes(40L, 30L, 8L),
+    ome = tiff_test_stack_xml(2L, 2L, 2L)
+  )
   write_test_tiff(file.path(web, "master.ome.tif"), planes[1], ome = tiff_test_master_xml())
   write_test_tiff(file.path(web, "part.ome.tif"), planes[2], ome = tiff_test_binary_only_xml())
   write_test_zarr(
