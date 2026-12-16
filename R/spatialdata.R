@@ -35,6 +35,22 @@
       shift <- as.numeric(unlist(transformation$translation))
       step[1L, 3L] <- shift[position("x")]
       step[2L, 3L] <- shift[position("y")]
+    } else if (identical(type, "affine")) {
+      # The rows follow the output axes. Columns follow the input axes,
+      # with the translation in the last column.
+      axis_names <- function(side) {
+        vapply(side$axes, function(a) if (is.list(a)) a$name else a, "")
+      }
+      from <- axis_names(transformation$input)
+      to <- axis_names(transformation$output)
+      xy <- c("x", "y")
+      rows <- lapply(transformation$affine, function(row) as.numeric(unlist(row)))
+      if (!all(xy %in% from) || !all(xy %in% to) ||
+          length(rows) != length(to) || any(lengths(rows) != length(from) + 1L)) {
+        return(NULL)
+      }
+      step[1:2, ] <- do.call(rbind, rows)[match(xy, to), c(match(xy, from), length(from) + 1L)]
+      if (!all(is.finite(step))) return(NULL)
     } else if (identical(type, "sequence")) {
       inner <- .sdAffine(transformation$transformations, axes)
       if (is.null(inner)) {
@@ -241,18 +257,14 @@
   shape_meta,
   shape_region,
   which = "auto",
-  verbose = FALSE
+  verbose = FALSE,
+  references = TRUE
 ) {
   images_dir <- file.path(path, "images")
   if (isFALSE(which) || !dir.exists(images_dir)) {
     return(list())
   }
-  if (!requireNamespace("png", quietly = TRUE)) {
-    message(
-      "[INFO] The 'png' package is needed to embed tissue images; they were skipped."
-    )
-    return(list())
-  }
+  png_available <- requireNamespace("png", quietly = TRUE)
   result <- list()
   for (name in list.dirs(images_dir, recursive = FALSE, full.names = FALSE)) {
     directory <- file.path(images_dir, name)
@@ -275,20 +287,22 @@
     if (!region %in% regions) {
       next
     }
-    labels <- vapply(
-      ome$omero$channels %||% list(),
-      function(c) as.character(c$label),
-      character(1)
-    )
     level <- scale$datasets[[1L]]
     level_path <- file.path(directory, as.character(level$path))
     array_node <- tryCatch(.zarrNode(level_path), error = function(e) NULL)
-    shape <- as.integer(unlist(array_node$meta$shape))
-    if (
-      is.null(array_node) ||
-        length(shape) != 3L ||
-        shape[[match("c", axes)]] != 3L
-    ) {
+    shape <- as.numeric(unlist(array_node$meta$shape))
+    if (length(shape) != length(axes) || !all(c("x", "y") %in% axes)) next
+    embed <- png_available && length(shape) == 3L && "c" %in% axes &&
+      shape[[match("c", axes)]] == 3L && prod(shape) <= 3 * 1.6e7
+    if (identical(which, "reference") || !embed) {
+      if (!references) next
+      transform <- .sdAffine(level$coordinateTransformations, axes)
+      if (is.null(transform)) next
+      map <- solve(shape_meta[[target]]) %*% systems[[target]] %*% transform
+      result[[region]][[name]] <- list(
+        path = normalizePath(directory, winslash = "/"),
+        registration = as.list(as.numeric(map[1:2, ]))
+      )
       next
     }
     pixels <- .zarrReadArray(level_path, array_node)
@@ -335,12 +349,17 @@
       message("[INFO] Picture `", name, "` placed for `", region, "`.")
     }
   }
+  if (identical(which, "reference")) return(result)
   if (identical(which, "auto")) {
     result <- lapply(result, function(libraries) {
-      libraries[intersect(
+      linked <- vapply(libraries, function(image) !is.null(image$path), logical(1))
+      refs <- libraries[linked]
+      libraries <- libraries[!linked]
+      if (!length(libraries)) return(refs)
+      c(refs, libraries[intersect(
         c("hires", "lowres", names(libraries)),
         names(libraries)
-      )[1L]]
+      )[1L]])
     })
   } else if (is.character(which)) {
     result <- lapply(result, function(libraries) {
@@ -445,6 +464,9 @@
 #'   or the only one.
 #' @param spatial_images \code{"auto"} (hires where there is one, otherwise
 #'   lowres), a vector of image labels, or \code{FALSE} for none.
+#'   Use \code{"reference"} with an unpacked directory to keep paths and
+#'   registration matrices in \code{metadata(sce)$cerebro_spatial_images}.
+#' @param regions Optional vector of region names. By default all are read.
 #' @param verbose Print what was read.
 #' @return A SingleCellExperiment.
 #' @seealso \code{\link{convertSpatialDataToCerebro}}, \code{\link{readH5adAsSCE}}
@@ -461,8 +483,12 @@ readSpatialDataAsSCE <- function(
   path,
   table = NULL,
   spatial_images = "auto",
-  verbose = FALSE
+  verbose = FALSE,
+  regions = NULL
 ) {
+  requested <- regions
+  reference <- identical(spatial_images, "reference")
+  archive <- FALSE
   if (
     is.character(path) &&
       length(path) == 1L &&
@@ -470,6 +496,8 @@ readSpatialDataAsSCE <- function(
       !dir.exists(path) &&
       (identical(tolower(tools::file_ext(path)), "zip") || .sdIsZip(path))
   ) {
+    archive <- TRUE
+    if (reference) stop("Unzip the store before referencing images.", call. = FALSE)
     unpacked <- .sdUnzip(path)
     on.exit(
       unlink(unpacked$directory, recursive = TRUE, force = TRUE),
@@ -536,6 +564,14 @@ readSpatialDataAsSCE <- function(
     regions <- unique(cell_region)
   }
 
+  if (!is.null(requested)) {
+    keep <- cell_region %in% requested
+    if (!any(keep)) eng_abort("No cells in the requested regions", class = "eng_bad_source")
+    cell_region <- cell_region[keep]
+    sce <- sce[, keep]
+    cell_data <- SummarizedExperiment::colData(sce)
+    regions <- intersect(regions, requested)
+  }
   ## shapes elements of the regions: where they sit in their coordinate system
   shape_meta <- list()
   shape_region <- character()
@@ -606,7 +642,7 @@ readSpatialDataAsSCE <- function(
     }
   }
   if (
-    length(unique(cell_region[!is.na(cell_region)])) > 1L ||
+    !is.null(requested) || reference || length(unique(cell_region[!is.na(cell_region)])) > 1L ||
       length(regions) > 1L
   ) {
     SummarizedExperiment::colData(sce)$library_id <- cell_region
@@ -617,13 +653,20 @@ readSpatialDataAsSCE <- function(
     shape_meta,
     shape_region,
     spatial_images,
-    verbose
+    verbose,
+    references = !archive
   )
+  if (length(images)) {
+    linked <- function(image) !is.null(image$path)
+    refs <- Filter(length, lapply(images, function(group) Filter(linked, group)))
+    if (length(refs)) sce@metadata$cerebro_spatial_images <- refs
+    images <- Filter(length, lapply(images, function(group) Filter(Negate(linked), group)))
+  }
   ## Pictures and spots share the store's pixel frame, rows counting downwards.
   ## When every section has its picture, put both in the Viewer's upright frame
   ## (y = -row), as the other Visium readers do.
   if (
-    length(images) &&
+    length(images) && is.null(sce@metadata$cerebro_spatial_images) &&
       !is.null(coordinates) &&
       all(unique(cell_region[!is.na(cell_region)]) %in% names(images))
   ) {
@@ -646,7 +689,7 @@ readSpatialDataAsSCE <- function(
   if (length(images)) {
     sce@metadata$spatial_images <- images
   }
-  sce
+  eng_sd_labels(sce, path, spatial_images = if (archive) FALSE else spatial_images, table = table)
 }
 
 #' Convert a SpatialData store to a CNX data set
@@ -662,6 +705,7 @@ readSpatialDataAsSCE <- function(
 #'   `.cnx`.
 #' @param assay Which matrix of the table to read; `"X"` by default.
 #' @inheritParams convertH5adToCerebro
+#' @inheritParams readSpatialDataAsSCE
 #'
 #' @return The path of the data set, invisibly.
 #'
@@ -682,10 +726,19 @@ convertSpatialDataToCerebro <- function(
   nGene = NULL,
   add_all_meta_data = TRUE,
   projections = NULL,
-  verbose = TRUE
+  verbose = TRUE,
+  regions = NULL,
+  spatial_images = "auto",
+  table = NULL
 ) {
+  source <- eng_export_input(path, "path", "SpatialData")
+  if (!is.null(regions) || !is.null(table) || !identical(spatial_images, "auto")) {
+    source <- readSpatialDataAsSCE(
+      source, table = table, spatial_images = spatial_images, regions = regions
+    )
+  }
   eng_export_build(
-    eng_export_input(path, "path", "SpatialData"),
+    source,
     file = file,
     experiment_name = experiment_name,
     organism = eng_export_organism(organism),

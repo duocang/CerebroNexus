@@ -8,7 +8,8 @@ readSpatialDataAsSCE(
   path,
   table = NULL,
   spatial_images = "auto",
-  verbose = FALSE
+  verbose = FALSE,
+  regions = NULL
 )
 }
 \arguments{
@@ -19,9 +20,13 @@ SpatialData sample datasets are distributed).}
 or the only one.}
 
 \item{spatial_images}{\code{"auto"} (hires where there is one, otherwise
-lowres), a vector of image labels, or \code{FALSE} for none.}
+lowres), a vector of image labels, or \code{FALSE} for none.
+Use \code{"reference"} with an unpacked directory to keep paths and
+registration matrices in \code{metadata(sce)$cerebro_spatial_images}.}
 
 \item{verbose}{Print what was read.}
+
+\item{regions}{Optional vector of region names. By default all are read.}
 }
 \value{
 A SingleCellExperiment.

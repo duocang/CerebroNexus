@@ -29,6 +29,7 @@ test_that("a table joins two masks by instance id in a common coordinate system"
     dir <- make(file.path(folder, name), paste0(
       '{"multiscales":[{"axes":[{"name":"y"},{"name":"x"}],',
       '"datasets":[{"path":"0"}],"coordinateTransformations":[',
+      '{"type":"translation","translation":[100,200],"output":{"name":"private_', name, '"}},',
       '{"type":"translation","translation":[2,', if (name == "b") 10 else 0,
       '],"output":{"name":"slide"}}]}]}'
     ))
@@ -52,4 +53,15 @@ test_that("a table joins two masks by instance id in a common coordinate system"
   part <- eng_sd_labels(sce, path, "a", FALSE)
   expect_equal(ncol(part), 2)
   expect_null(part@metadata$cerebro_spatial_images)
+})
+
+test_that("affine rows and columns follow their own named axes", {
+  entry <- list(
+    type = "affine", input = list(axes = c("y", "x")),
+    output = list(axes = list(list(name = "x"), list(name = "y"))),
+    affine = list(c(0, 3, 10), c(2, 0, 5))
+  )
+  expect_equal(.sdAffine(list(entry), c("y", "x")) %*% c(2, 4, 1), matrix(c(16, 13, 1)))
+  entry$affine[[1]] <- c(1, 2)
+  expect_null(.sdAffine(list(entry), c("x", "y")))
 })

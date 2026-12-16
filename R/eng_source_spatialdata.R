@@ -7,9 +7,7 @@
 # Other stores keep the original region-based sections.
 
 eng_spatialdata_adapter <- function(path, regions = NULL, spatial_images = "auto") {
-  embed <- if (identical(spatial_images, "reference")) FALSE else spatial_images
-  sce <- readSpatialDataAsSCE(path, spatial_images = embed)
-  if (dir.exists(path)) sce <- eng_sd_labels(sce, path, regions, spatial_images)
+  sce <- readSpatialDataAsSCE(path, spatial_images = spatial_images, regions = regions)
   adapter <- eng_sce_adapter(sce)
   adapter$kind <- "spatialdata"
   adapter
@@ -60,10 +58,10 @@ eng_sd_mask_centres <- function(directory, ids) {
 
 # Bind table instances by their declared label number. Row order is not
 # meaningful in a segmentation table. Each system has one coordinate frame.
-eng_sd_labels <- function(sce, path, regions = NULL, spatial_images = "auto") {
+eng_sd_labels <- function(sce, path, regions = NULL, spatial_images = "auto", table = NULL) {
   tables <- .sdTables(path)
   if (!length(tables) || !dir.exists(file.path(path, "labels"))) return(sce)
-  table <- if ("table" %in% tables) "table" else tables[[1L]]
+  if (is.null(table)) table <- if ("table" %in% tables) "table" else tables[[1L]]
   attrs <- .zarrNode(file.path(path, "tables", table))$attributes
   spec <- attrs$spatialdata_attrs
   key <- attrs$instance_key %||% spec$instance_key
@@ -88,8 +86,25 @@ eng_sd_labels <- function(sce, path, regions = NULL, spatial_images = "auto") {
   chosen <- intersect(unique(group), available)
   if (!length(chosen)) return(sce)
   xy <- SingleCellExperiment::reducedDims(sce)[["spatial"]] %||% matrix(NA_real_, ncol(sce), 2)
+  # A mask can list a private frame before the one used by the tissue
+  # picture. Resolve frames independently of which channels are displayed.
+  pictures <- list()
+  images <- list.dirs(file.path(path, "images"), full.names = FALSE, recursive = FALSE)
+  for (name in images) {
+    directory <- file.path(path, "images", name)
+    attrs <- .zarrNode(directory)$attributes
+    scale <- (attrs$ome %||% attrs)$multiscales[[1L]]
+    if (is.null(scale)) next
+    axes <- vapply(scale$axes, function(a) if (is.list(a)) a$name else a, "")
+    systems <- .sdSystems(scale$coordinateTransformations, axes)
+    transform <- .sdAffine(scale$datasets[[1]]$coordinateTransformations, axes)
+    if (!is.null(transform)) {
+      pictures[[name]] <- list(path = directory, systems = systems, transform = transform)
+    }
+  }
+  frames <- unique(unlist(lapply(pictures, function(pic) names(pic$systems))))
   section <- group
-  refs <- list()
+  refs <- sce@metadata$cerebro_spatial_images %||% list()
   for (region in chosen) {
     directory <- file.path(path, "labels", region)
     attrs <- .zarrNode(directory)$attributes
@@ -100,7 +115,8 @@ eng_sd_labels <- function(sce, path, regions = NULL, spatial_images = "auto") {
     level <- scale$datasets[[1L]]
     if (!level$path %in% list.dirs(directory, full.names = FALSE, recursive = FALSE)) next
     systems <- .sdSystems(scale$coordinateTransformations, axes)
-    target <- if (length(systems)) names(systems)[1L] else region
+    candidates <- intersect(names(systems), frames)
+    target <- if (length(systems)) c(candidates, names(systems))[[1L]] else region
     transform <- .sdAffine(level$coordinateTransformations, axes)
     if (is.null(transform)) next
     if (length(systems)) transform <- systems[[target]] %*% transform
@@ -115,22 +131,12 @@ eng_sd_labels <- function(sce, path, regions = NULL, spatial_images = "auto") {
     }
   }
   if (all(is.na(xy))) return(sce)
-  if (!isFALSE(spatial_images) && dir.exists(file.path(path, "images"))) {
-    images <- list.dirs(file.path(path, "images"), full.names = FALSE, recursive = FALSE)
-    for (name in images) {
-      if (!any(c("reference", "auto", name) %in% spatial_images)) next
-      directory <- file.path(path, "images", name)
-      attrs <- .zarrNode(directory)$attributes
-      scale <- (attrs$ome %||% attrs)$multiscales[[1L]]
-      if (is.null(scale)) next
-      axes <- vapply(scale$axes, function(a) if (is.list(a)) a$name else a, "")
-      systems <- .sdSystems(scale$coordinateTransformations, axes)
-      transform <- .sdAffine(scale$datasets[[1]]$coordinateTransformations, axes)
-      if (is.null(transform)) next
-      for (target in intersect(names(systems), unique(section))) {
-        map <- systems[[target]] %*% transform
-        refs[[target]][[name]] <- list(path = directory, registration = as.list(as.numeric(map[1:2, ])))
-      }
+  for (name in names(pictures)) {
+    if (isFALSE(spatial_images) || !any(c("reference", "auto", name) %in% spatial_images)) next
+    pic <- pictures[[name]]
+    for (target in intersect(names(pic$systems), unique(section))) {
+      map <- pic$systems[[target]] %*% pic$transform
+      refs[[target]][[name]] <- list(path = pic$path, registration = as.list(as.numeric(map[1:2, ])))
     }
   }
   dimnames(xy) <- list(colnames(sce), c("x", "y"))
