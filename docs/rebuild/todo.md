@@ -824,7 +824,7 @@
   - 涉及文件：`srcts/src/pages/projection/*`、新增 `projection/projection.css`；`srcts/test/{projection,split,selected-cells}*`；`tests/e2e/projection/*`
 
 - [ ] **VP-05f 简单页与登录：Data info、Groups、Gene ID conversion、Colour management、About、Login**（M）
-  - 普通页已合并 `7e165c65f`，40 项浏览器和 134 项 R 断言。登录过渡与返回恢复已合并 `f71b79413`，3 项界面测试通过，仍缺完整登录套件及对照验收。
+  - 普通页已合并 `7e165c65f`，40 项浏览器和 134 项 R 断言。登录过渡与返回恢复已合并 `f71b79413`，3 项界面测试通过，仍缺完整登录套件及对照验收。 `79e8bdae2` 增加本机正常登录，三项界面流程通过。状态图在 vp05-simple.md 中分开记录。
   - 依据：第 2 节 DI-01 至 DI-14、第 3 节 GR-01 至 GR-12、第 4 节 GI-01 至 GI-05、第 5 节 CM-01 至 CM-07、第 6 节 AB-01 至 AB-06、第 8 节 LG-01 至 LG-10；`issues-vp05-frame.md` 的"待截图确认清单"第 5 至 8 条、"需要用户裁定"七条；`issues-vp05-gene.md` 的登录待截图项
   - 依赖：VP-05a、VP-05b
   - 已合入：页头、Info、Switch、盒子、上传移到 Data info 顶部、选色器改成色块加 hex（`788ca9a2c`、`c0f01047e`）；登录文案、"Signing in…"、一次性授权加固（FP-07，`c7a9e19db`）
@@ -1312,7 +1312,7 @@
   - 产物：`docs/rebuild/contracts.md` 新增"大显微图与多通道（VIV-C）"一节，每条契约有编号与 `features/images-viv.md` 的对应；数值参考（用旧分支同一夹具产出：瓦片字节、通道初值、轮廓顶点、`affine`）放 `tools/reference/`；旧测试按名字逐个迁移或写明取消原因；每个旧缺陷一条回归测试（清单 K 组）
   - 验收：契约编号无漏无重；旧 `test-ome-tiff.R` 的每个测试名在新测试里有对应；回归测试能在去掉对应修复时失败（用一次变异检查）
 
-- [ ] **VIV-23 端到端测试**（L） — `1535276d1`。measure-viv.md 覆盖 133 个编号。46 项渲染、远程断线与调色、15 项 Spatial 和 22 项 Linked 通过。演示下载、外部样本与公开启动器仍有缺口。
+- [ ] **VIV-23 端到端测试**（L） — `1535276d1`。measure-viv.md 覆盖 133 个编号。46 项渲染、远程断线与调色、15 项 Spatial 和 22 项 Linked 通过。演示下载、外部样本与公开启动器仍有缺口。 `1a9948754` 独立 TIFF 夹具、`328a07884` 四套真实切片与预览读取、`23f6cc1af` 拖动和多层切换均已验证。
   - 依赖：VIV-13a 至 VIV-13j、VIV-14 至 VIV-19、VIV-20（`tests/e2e/viv/` 里 VIV-13j 已建 `tile-render.e2e.mjs`，在同目录加文件）
   - 产物：`tests/e2e/viv/`：打开大图、缩放平移、开关通道与改色、Z/T、概览、拆分、轮廓、配准、区域参考、远程（本机范围请求服务器）、各种错误提示；固定视口截图比对；规则与 `npm run e2e` 一致
   - 验收：清单每一条"验收线索"至少被一个 e2e 或单元测试覆盖，覆盖表放在 `docs/rebuild/measure-viv.md`；全部通过
@@ -1956,12 +1956,12 @@
     5. Builder 里大显微图的配置项：通道改名、颜色、对比度预设、配准输入、区域归属、自动朝向存预设、文件夹/Zarr/多文件/网址的添加界面、远程图像的界面，9.0 不做；Builder 只做最小形态（与旧 Builder 对等的单个本机 TIFF，加通道和 Z/T 轴的自动识别并显示）。对应能力在配方和 R 接口里保留，想法记在 `docs/backlog.md` 的 B7（VIV-704 至 706、Q-011 第 7 条）
   - **空间配方里与基线不一致的决定**（B-13a 新增，2026-12-13，待所有者确认；全文见 `open-questions.md` Q-014）：
     6. 空间配方（B-13a，Q-014）：旧 Builder 的点绕支点缩放（`transform.scale`）取消，旧界面本来就没有这个控件
-    7. 空间配方（B-13a，Q-014）：旧 Builder 的"只转点、图不动"没有单独的键，由 `transform`（点和图一起转）加 `align`（图再转回去）合成；不认可时 B-13j、B-13k 做一个按钮，格式不变
+    7. 空间配方：普通图片的 Rotate points only 已在 `c33494b4d` 实现，按初始视野中心补偿每张底图，一次编辑。
     8. 空间配方（B-13a，Q-014）：默认值不同——图片不透明度默认 1（旧 Builder 0.8）、`dx`/`dy` 不取整、点不透明度下限 0.1（旧 0）、ROI 矩形取消
   - **FP-04 至 FP-06 补齐时新增的候选**（2026-12-14，`rebuild/fp-04-06-specialist`；都没有所有者认可，**按"要做"处理，没认可前不算例外**，不替所有者定；每条的旧行为、新行为、代价、建议见各自的文档）：
-    9. Immune（`issues-fp04-immune.md` 第 4 节）：去掉统计页签的 Receptor 控件（按旧页面和 IMR-005，上一轮合入里有这个控件）；旧 Info 的长指南与 "Example" 示例图没搬；Homeostasis 按元数据列分组时，已按旧版恢复没有克隆的组的零柱（合并 2ddbb454d，浏览器 9/9，正式 tcell 文件补跑见 resume1214/fpi2.log），这一项不再要求例外
-    10. HLA（`issues-fp05-hla.md` 第 5 节，13 条）：控制栏位置与 TS-R 页内同步通道（候选 1、2、5、8 共用，立项与否待定）；作用域图沿用全细胞版面不重新布局；Group filters 空选择已恢复无细胞（合并 cf7523fd3，浏览器 19/19，单测 83/83），该项移出候选；cohort 只能在 `initial_samples` 内选；上传分型不进 Motif Network；Split by V 构建时决定、不可切换；Network data 无页长菜单与全局搜索；Class I × II pair 的新侧数字没核（demo 无 Class II 细胞）
-    11. Trekker（`issues-fp06-trekker.md` 第 7 节，8 条）：作者保存的图片对齐预设与 `viewport_bounds` 读不到（`trekker_image` 规格不改的后果）；Linked 页 Trekker 面板无 Alignment 滑块；不带 `bounds` 的图片居中保持宽高比（旧 Linked 页拉伸）；簇图例顺序与 Oligo/OPC 颜色；旧色条 0–255 的显示缺陷不照搬；Moran 角标位置；Linked 页默认着色列跟数据集默认
+    9. Immune：统计页沿用旧页面全部受体语义。已补 Homeostasis 零柱、完整 Info 与九个 Example 图解，见 fp10-evidence.md 第 9 行。
+    10. HLA：`issues-fp05-hla.md` 第 5 节是旧问题快照。空筛选、上传分型、Network data 页长与搜索、关闭按钮、配对标签与相机已经复核。作用域重新布局、初始样本集合以外的计算、运行时切换按 V 分组等仍待处理。配对入口用变体复核，真实同源双类数值仍未验。
+    11. Trekker：`f842ddfc8` 已读取对齐与独立视野，`e3837ba3e` 已补 Linked 图片选择与对齐。其余差异按 fp10-evidence.md 的第 11 项核对。
   - 产物：所有者逐条的答复写进本节和规格；不同意的转成 FP 任务
 
 - [x] **FP-11 无 WebGL2 的 Canvas 2D 后备**（L） `ced7e3a0e` — 后备 684 行、e2e:canvas2d 7/7、读像素 13/13、WebGL2 测试不变；`tiled` 图片 CPU 合成待 VIV-13 之后；点数上限 10 万/2 万与提示文字待所有者认可；Firefox/Safari/真无 WebGL2 机器未测；
