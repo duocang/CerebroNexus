@@ -49,7 +49,7 @@ export const check = async (page, label, on) => {
   if (label === "RGB co-expression") return displayMode(page, on ? "RGB co-expression" : "Mean expression");
   if (label === "Highest expression on top") {
     await openSettings(page);
-    const sw = page.locator(".cnx-switch", { hasText: label }).locator("input");
+    const sw = page.locator(`.cnx-drawer [data-switch="${label}"] input`);
     if ((await sw.isChecked()) !== on) await sw.click();
     await settled(page, 600);
     return undefined;
