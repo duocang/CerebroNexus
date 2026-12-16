@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { cpSync, mkdtempSync, rmSync, writeFileSync, mkdirSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { checkDownloadedPng } from "../projection/download-png.mjs";
 import { after, before, describe, test } from "node:test";
 import { chipBox } from "./chips.mjs";
 import { startAppOn, SAMPLE, choose, canvasBox, closeSettings, f32, openSettings, settled, setSlider, startApp, startBrowser, u8, useTool } from "../projection/harness.mjs";
@@ -162,7 +163,7 @@ describe("Spatial expression controls", () => {
     const download = await downloaded;
     await page.keyboard.press("Escape");
     assert.match(download.suggestedFilename(), /[.]png$/);
-    if (process.env.CNX_E2E_SHOTS) await download.saveAs(path.join(process.env.CNX_E2E_SHOTS, "export.png"));
+    await checkDownloadedPng(download, process.env.CNX_E2E_SHOTS && path.join(process.env.CNX_E2E_SHOTS, "export.png"));
     await openSettings(page);
     await page.locator(".cnx-drawer").getByLabel(/Highest expression on top/).check();
     await capture(page, "data");
