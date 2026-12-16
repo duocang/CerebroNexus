@@ -236,3 +236,17 @@ export async function hoverGeneRow(c, n = 2) {
   }
   await c.sleep(900);
 }
+
+// Capture the same portion of a scrollable settings drawer on both sides.
+export function settingsSection(oldId, title, dataset) {
+  const show = async (c) => {
+    await openSettings(c, oldId);
+    const heading = c.page.locator(c.side === "old"
+      ? ".cerebro-settings-drawer:visible .cerebro-settings-heading > span:first-child"
+      : ".cnx-drawer:visible .cnx-section > header > h4").filter({ hasText: new RegExp("^" + (c.side === "new" && title === "Group filters" ? "Filters" : title) + "$") }).first();
+    await heading.waitFor({ state: "visible", timeout: 15000 });
+    await heading.evaluate(node => node.scrollIntoView({ block: "start" }));
+    await c.sleep(600);
+  };
+  return { desc: "Settings at " + title, old: show, new: show, ...(dataset ? { dataset } : {}) };
+}
