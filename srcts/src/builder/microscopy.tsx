@@ -1,5 +1,6 @@
 // A checked local TIFF enters the same spatial session as a published one.
 // Only its tile address is different. No preview setting is written to a recipe.
+import type { RecipeDataset } from "./recipe";
 import type { VNode } from "preact";
 import { Dataset } from "@cnx/dataset";
 import type { Manifest } from "@cnx/protocol";
@@ -18,18 +19,23 @@ export class PreviewDataset extends Dataset {
   }
 }
 
-export function previewTiles(m: Manifest, pictures: readonly BldPicture[]): Manifest {
+export function previewTiles(m: Manifest, pictures: readonly BldPicture[], spatial?: RecipeDataset["spatial"]): Manifest {
   if (!m.spatial || !pictures.some(p => p.microscopy)) return m;
   const sections = m.spatial.sections.map(s => {
     const images = [...s.images];
     for (const p of pictures) {
       const a = p.microscopy;
       if (!a?.affine || !p.width || !p.height || (p.section !== s.id && p.section !== s.name)) continue;
+      const defaults = spatial?.images?.find(q => q.section === p.section && q.label === p.label)?.channels;
+      const channels = defaults && !a.rgb ? a.channels.map(ch => {
+        const setting = defaults[ch.name];
+        return { ...ch, ...setting, name: setting?.label ?? ch.name, visible: setting?.visible ?? !!setting };
+      }) as typeof a.channels : a.channels;
       const item: TiledPicture = {
         id: "preview_" + a.picture, label: p.label, kind: "tiled",
         width: p.width, height: p.height, affine: a.affine, dtype: a.dtype,
         samples: a.samples, rgb: a.rgb, byte_order: a.byte_order, levels: a.pyramid,
-        channels: a.channels, physical_size: a.physical_size, size_z: a.size_z, size_t: a.size_t,
+        channels, physical_size: a.physical_size, size_z: a.size_z, size_t: a.size_t,
         source: { format: "tiff", res: null, link: null, url: null }, roi: null, region: null, index: null,
       };
       const at = images.findIndex(x => x.label === p.label);

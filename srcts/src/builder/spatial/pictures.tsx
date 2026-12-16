@@ -1,3 +1,4 @@
+import { ChannelDefaults } from "./channeldefaults";
 import { Sections } from "./sections";
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
@@ -195,6 +196,10 @@ export function Pictures({ model, dataset, recipe, store, base }: Props): VNode 
                 <div class="bld-panel" key={p.label} data-picture={p.label}>
                   <Name initial={p.label} taken={labels.filter((n) => n !== p.label)} action="Rename" submit={(label) => change({ ...p, label })} />
                   <span class="bld-hint">{describe(info)}</span>
+                  {info?.microscopy && !info.microscopy.rgb && (
+                    <ChannelDefaults key={JSON.stringify([info.microscopy.picture, p.channels])}
+                      picture={p} channels={info.microscopy.channels} change={change}/>
+                  )}
                   {info?.kind !== "tiled" && (
                     <>
                       <Range picture={p} change={change} />

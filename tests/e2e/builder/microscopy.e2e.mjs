@@ -1,7 +1,7 @@
 // Install the current build in an isolated library first. CNX_E2E_LIB selects
 // it for Builder and R_LIBS makes it available to the exported app.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { test } from "node:test";
@@ -66,10 +66,32 @@ test("VIV-10: preview TIFF channels and planes without editing the recipe", asyn
   assert.ok(tiles.some(([status,z,t])=>status===200 && z==="2" && t==="1"), JSON.stringify(tiles));
   assert.ok(tiles.every(([status])=>status===200));
   await page.screenshot({path:path.join(tmp,"planes.png")});
+  const settings = section.locator("[data-channel-defaults]").first();
+  await settings.locator("summary").click();
+  const first = settings.locator("fieldset").first();
+  await first.getByLabel("Display name").fill("Nuclei");
+  await first.getByLabel("Colour").fill("#33cc99");
+  await first.getByLabel("Minimum").fill("15");
+  const apply = settings.getByRole("button", { name: "Apply channel defaults" });
+  assert.ok(await apply.isDisabled());
+  await first.getByLabel("Maximum").fill("5");
+  assert.ok(await apply.isDisabled());
+  await first.getByLabel("Maximum").fill("201");
+  await apply.click();
+  await page.waitForFunction(() => window.__bldProbe.recipe.json.includes("Nuclei"));
+  await control.getByText("Nuclei", {exact: true}).waitFor();
   await page.locator(".bld-build").click();
   await page.waitForFunction(() => ["done", "failed"].includes(window.__bldProbe.buildState.phase), null, { timeout: 300000 });
   assert.equal(await page.evaluate(() => window.__bldProbe.buildState.phase), "done",
     (await page.locator(".bld-notice").allTextContents()).join(" "));
+  const root = process.env.CNX_E2E_OUT;
+  const manifests = readdirSync(root, {recursive:true}).filter(f => path.basename(f) === "manifest.json");
+  const channels = manifests.flatMap(f => JSON.parse(readFileSync(path.join(root,f), "utf8")).spatial?.sections ?? [])
+    .flatMap(s => s.images).find(p => p.label === "Test stain")?.channels;
+  assert.equal(channels?.length, 2);
+  assert.equal(channels[0].name, "Nuclei");
+  assert.equal(channels[0].color.toLowerCase(), "#33cc99");
+  assert.deepEqual([channels[0].min, channels[0].max], [15, 201]);
   await page.waitForSelector("[data-action=open-app]", { timeout: 120000 });
   const [viewer] = await Promise.all([
     page.context().waitForEvent("page", { timeout: 120000 }),
