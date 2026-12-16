@@ -287,7 +287,7 @@
       "properties": {
         "rotation_degrees": {"type": "number"},
         "point_size": {"type": "number", "minimum": 1, "maximum": 20},
-        "point_opacity": {"type": "number", "minimum": 0.1, "maximum": 1}
+        "point_opacity": {"type": "number", "minimum": 0, "maximum": 1}
       }
     },
     "presets": {
@@ -299,7 +299,7 @@
         "flip_x": {"type": "boolean"},
         "flip_y": {"type": "boolean"},
         "point_size": {"type": "number", "minimum": 1, "maximum": 20},
-        "point_opacity": {"type": "number", "minimum": 0.1, "maximum": 1},
+        "point_opacity": {"type": "number", "minimum": 0, "maximum": 1},
         "rois": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/roi_preset"}}
       }
     },

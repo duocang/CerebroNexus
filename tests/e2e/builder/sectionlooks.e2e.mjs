@@ -97,8 +97,8 @@ test("set preview columns and individual region presets", async (t) => {
   await page.getByText(/^Point appearance and orientation/).click();
   const field = page.getByLabel("Apply settings to");
   for (const [region, size, opacity, rotation] of [
-    ["A", 6, 0.3, 25],
-    ["B", 12, 0.6, 50],
+    ["A", 6, 0, 25],
+    ["B", 12, 0.05, 50],
     ["C", 18, 0.9, 75],
   ]) {
     await field.selectOption(region);
@@ -130,8 +130,8 @@ test("set preview columns and individual region presets", async (t) => {
   assert.deepEqual(
     rows.map((p) => [p.region, p.size, p.opacity, p.rotation]),
     [
-      ["A", 6, 0.3, 25],
-      ["B", 12, 0.6, 50],
+      ["A", 6, 0, 25],
+      ["B", 12, 0.05, 50],
       ["C", 18, 0.9, 75],
     ],
   );

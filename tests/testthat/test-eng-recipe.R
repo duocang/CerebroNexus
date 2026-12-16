@@ -613,7 +613,7 @@ test_that("a spatial choice the schema does not allow is refused", {
   # the looks of points: the ranges of the Viewer's own controls
   refused(c(at, "point", "s1"), list(point_size = 21))
   refused(c(at, "point", "s1"), list(point_size = 0.5))
-  refused(c(at, "point", "s1"), list(point_opacity = 0.05))
+  refused(c(at, "point", "s1"), list(point_opacity = -0.05))
   refused(c(at, "point", "s1"), list(point_opacity = 1.1))
   refused(c(at, "roi", "s1", "a"), list(point_size = 25))
   refused(c(at, "roi", "s1", "a"), list(flip_x = TRUE))

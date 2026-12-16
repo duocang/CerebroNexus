@@ -235,6 +235,7 @@ describe("the rules alone", () => {
   });
 
   it("draw the preset only while the page's opacity is the data set's own", () => {
+    expect(panelOpacity({ point_opacity: 0 }, 0.8, 0.8)).toBe(0);
     expect(panelOpacity({ point_opacity: 0.3 }, 0.8, 0.8)).toBe(0.3);
     expect(panelOpacity({ point_opacity: 0.3 }, 0.5, 0.8)).toBe(0.5);
     expect(panelOpacity({ point_size: 3 }, 0.8, 0.8)).toBe(0.8);

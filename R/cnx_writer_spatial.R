@@ -150,7 +150,7 @@ cnx_default_point_size <- function(xy) {
 }
 
 # One value of a preset: a turn in degrees, a flip, a point size (1 to 20
-# pixels, as `defaults.point_size`) or a point opacity (0.1 to 1).
+# pixels, as `defaults.point_size`) or a point opacity (0 to 1).
 cnx_preset_value <- function(key, v, bad) {
   one_number <- is.numeric(v) && length(v) == 1L && is.finite(v)
   switch(
@@ -168,8 +168,8 @@ cnx_preset_value <- function(key, v, bad) {
       as.numeric(v)
     },
     point_opacity = {
-      if (!one_number || v < 0.1 || v > 1) {
-        bad("point_opacity must be one number from 0.1 to 1")
+      if (!one_number || v < 0 || v > 1) {
+        bad("point_opacity must be one number from 0 to 1")
       }
       as.numeric(v)
     },

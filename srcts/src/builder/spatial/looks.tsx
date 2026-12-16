@@ -119,7 +119,7 @@ export function Looks({ session, id, spatial, edit }: Props): VNode | null {
         )}
         <div class="bld-panel-fields" key={JSON.stringify([name, region])}>
           <NumberField title="Point size" min={1} max={20} value={look?.point_size} save={(v) => write("point", "point_size", v)} />
-          <NumberField title="Point opacity" min={0.1} max={1} value={look?.point_opacity} save={(v) => write("point", "point_opacity", v)} />
+          <NumberField title="Point opacity" min={0} max={1} value={look?.point_opacity} save={(v) => write("point", "point_opacity", v)} />
           <NumberField title="View rotation" value={turn?.rotation_degrees} save={(v) => {
             if (fixed && target) edit({ path: datasetPath(id, "spatial"), value: turnPoints(spatial ?? {}, name, target, v ?? 0) });
             else write("transform", "rotation_degrees", v);

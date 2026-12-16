@@ -31,7 +31,7 @@ test_that("every preset is kept, in the fixed order, the ROIs in byte order", {
     list(
       rois = list(
         R2 = list(point_size = 4),
-        R10 = list(point_opacity = 0.5, rotation_degrees = 30),
+        R10 = list(point_opacity = 0, rotation_degrees = 30),
         R1 = list(rotation_degrees = -90, point_size = 12, point_opacity = 1)
       ),
       point_opacity = 0.4,
@@ -58,6 +58,7 @@ test_that("every preset is kept, in the fixed order, the ROIs in byte order", {
   expect_identical(p$point_size, 6L)
   expect_identical(p$point_opacity, 0.4)
   expect_identical(names(p$rois), c("R1", "R10", "R2"))
+  expect_equal(p$rois$R10$point_opacity, 0)
   expect_identical(names(p$rois$R10), c("rotation_degrees", "point_opacity"))
   expect_identical(
     names(p$rois$R1),
@@ -88,7 +89,7 @@ test_that("values out of range, unknown keys and empty ROIs are refused", {
   bad(list(point_size = 0.5))
   bad(list(point_size = 21))
   bad(list(point_size = NA_real_))
-  bad(list(point_opacity = 0.05))
+  bad(list(point_opacity = -0.05))
   bad(list(point_opacity = 1.2))
   bad(list(point_opacity = c(0.5, 0.6)))
   bad(list(point_size = "big"))
@@ -177,7 +178,7 @@ test_that("the schema takes the new keys and refuses what is out of range", {
   expect_identical(errors("presets", ok), character())
   expect_gt(length(errors("presets", '{"point_size": 0.9}')), 0L)
   expect_gt(length(errors("presets", '{"point_size": 20.1}')), 0L)
-  expect_gt(length(errors("presets", '{"point_opacity": 0.09}')), 0L)
+  expect_gt(length(errors("presets", '{"point_opacity": -0.01}')), 0L)
   expect_gt(length(errors("presets", '{"rois": {"A": {"flip_x": true}}}')), 0L)
   expect_gt(length(errors("presets", '{"rois": {"A": {}}}')), 0L)
   expect_gt(length(errors("presets", '{"rois": {}}')), 0L)
@@ -231,10 +232,10 @@ test_that("validateCerebro() looks at the new keys, at both levels", {
     })
     expect_match(schema_problem(p, level), "above 20")
     p <- damaged(function(m) {
-      m$spatial$sections[[1]]$presets$rois$R1$point_opacity <- 0
+      m$spatial$sections[[1]]$presets$rois$R1$point_opacity <- -0.1
       m
     })
-    expect_match(schema_problem(p, level), "below 0.1")
+    expect_match(schema_problem(p, level), "below 0")
     p <- damaged(function(m) {
       m$spatial$sections[[1]]$presets$rois$R9 <- list(point_size = 2)
       m
