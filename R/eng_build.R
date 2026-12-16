@@ -408,7 +408,7 @@ eng_build_report <- function(dataset, plan, done, facts, defer_size = FALSE) {
   info <- cnx_read_json(file.path(dir, "assemble.json"))
   manifest <- cnx_read_json(file.path(dir, "dataset.cnx", "manifest.json"))
   size <- if (!defer_size) eng_report_size(file.path(dir, "dataset.cnx"))
-  # what the `ingest` step left out of the source, and why
+  # Keep source omissions and assembly notes (including resized pictures).
   left_out <- cnx_read_json(
     file.path(done[[paste0(id, "/ingest")]]$dir, "ingest.json")
   )$left_out
@@ -423,7 +423,7 @@ eng_build_report <- function(dataset, plan, done, facts, defer_size = FALSE) {
     }),
     files = size$files,
     bytes = size$bytes,
-    left_out = as.character(unlist(left_out)),
+    left_out = unique(as.character(unlist(c(left_out, info$left_out)))),
     steps = steps
   )
 }

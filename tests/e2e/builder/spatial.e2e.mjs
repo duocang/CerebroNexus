@@ -7,7 +7,7 @@ import os from "node:os";
 import { test } from "node:test";
 import { ROOT, startBrowser, startBuilder } from "./harness.mjs";
 
-async function openEditor(t, visium) {
+async function openEditor(t, visium, wide = false) {
   const tmp = mkdtempSync(path.join(process.env.CNX_E2E_TMP ?? os.tmpdir(), "picture-list-"));
   const answer = path.join(tmp, "pick.txt");
   process.env.CNX_E2E_PICS = tmp;
@@ -17,13 +17,14 @@ async function openEditor(t, visium) {
     : "inst/extdata/examples/small_spatialdata.zip");
   const label = visium ? "H&E" : "Test stain";
   if (visium) copyFileSync(path.join(ROOT, "inst/builder/fixtures/spatial_alignment/visium_breast_cancer_he.jpg"), path.join(tmp, "stain.jpg"));
-  writeFileSync(answer, path.join(tmp, visium ? "stain.jpg" : "ok.png"));
+  writeFileSync(answer, path.join(tmp, visium ? "stain.jpg" : wide ? "wide.png" : "ok.png"));
   process.env.CNX_E2E_OUT = path.join(tmp, "output");
   mkdirSync(process.env.CNX_E2E_OUT);
   process.env.CNX_E2E_PICKLOG = path.join(tmp, "picks.txt");
   const browser = await startBrowser();
   t.after(() => browser.close());
   const app = await startBuilder({ setup: "options(cerebro.builder.recent_file = tempfile())\n" + readFileSync(path.join(import.meta.dirname, "pictures.R"), "utf8") +
+    (wide ? '\npng::writePNG(pixels(8201L, 300L), file.path(pics, "wide.png"))' : "") +
     "\noptions(cerebro.builder.launcher = NULL)\nadd$value\n" });
   t.after(() => app.stop());
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
@@ -95,5 +96,26 @@ test("B-13l: show the Visium breast fixture and its H&E in the alignment editor"
   await panel.locator("summary").click();
   await panel.getByLabel("Scale X", { exact: true }).waitFor();
   await page.screenshot({ path: path.join(tmp, "visium-editor.png") });
+  assert.deepEqual(page.problems, []);
+});
+
+test("BI-P17: a wide picture is reduced and the user can see why in the build report", async t => {
+  const { page, panel, wait } = await openEditor(t, false, true);
+  await panel.locator("summary").click();
+  for (const [axis, scale] of [["X", 3], ["Y", 100]]) {
+    const field = panel.getByLabel("Scale " + axis, { exact: true });
+    await field.fill(String(scale));
+    await field.press("Enter");
+    await page.waitForFunction(([axis, scale]) =>
+      JSON.parse(window.__bldProbe.recipe.json).datasets[0].spatial.images[0].align?.["scale_" + axis.toLowerCase()] === scale,
+      [axis, scale]);
+  }
+  await wait(() => !window.__bldProbe.problems.some(p => p.code === "BI-P11"));
+  await page.locator(".bld-build").click();
+  await page.waitForFunction(() => ["done", "failed"].includes(window.__bldProbe.buildState.phase), null, { timeout: 300000 });
+  assert.equal(await page.evaluate(() => window.__bldProbe.buildState.phase), "done");
+  await page.locator("[data-action=view-report]").click();
+  const report = await page.locator('[data-field="result.report"]').textContent();
+  assert.match(report, /8201 x 300 pixels.*halved 1 time, to 4101 x 150/);
   assert.deepEqual(page.problems, []);
 });

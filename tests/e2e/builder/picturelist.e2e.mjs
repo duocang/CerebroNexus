@@ -5,12 +5,12 @@ import os from "node:os";
 import { test } from "node:test";
 import { openBuilder, ROOT, startBrowser, startBuilder } from "./harness.mjs";
 
-test("manage a section picture from the keyboard and see it in the spatial preview", async (t) => {
+async function openPictures(t, fixture) {
   const tmp = mkdtempSync(path.join(process.env.CNX_E2E_TMP ?? os.tmpdir(), "picture-list-"));
   const answer = path.join(tmp, "pick.txt");
   process.env.CNX_E2E_PICS = tmp;
   process.env.CNX_E2E_PICK_IMAGE_FILE = answer;
-  process.env.CNX_E2E_PICK = path.join(ROOT, "inst/extdata/examples/small_spatialdata.zip");
+  process.env.CNX_E2E_PICK = path.join(ROOT, fixture);
   writeFileSync(answer, path.join(tmp, "ok.png"));
   const browser = await startBrowser();
   t.after(() => browser.close());
@@ -25,6 +25,11 @@ test("manage a section picture from the keyboard and see it in the spatial previ
   const section = page.locator(".bld-pictures fieldset").first();
   const add = section.getByRole("button", { name: "Add PNG, JPEG or TIFF" });
   const name = section.getByLabel("New picture name");
+  return { page, wait, section, add, name, answer, tmp };
+}
+
+test("manage a section picture from the keyboard and see it in the spatial preview", async (t) => {
+  const { page, wait, section, add, name, answer, tmp } = await openPictures(t, "inst/extdata/examples/small_spatialdata.zip");
   await add.press("Enter");
   assert.match(await section.getByRole("alert").innerText(), /Enter/);
   await name.fill("Test stain");
@@ -36,6 +41,18 @@ test("manage a section picture from the keyboard and see it in the spatial previ
   await add.press("Enter");
   assert.match(await section.getByRole("alert").innerText(), /already/);
   const row = section.locator("[data-picture]").first();
+  // BI-P14: a non-positive physical scale must not overwrite the valid recipe.
+  await row.locator("label").filter({ hasText: "Range" }).locator("select").selectOption("units");
+  const units = row.getByLabel(/Units per pixel/);
+  await units.fill("0");
+  await units.blur();
+  await row.getByText("Enter a number above zero.").waitFor();
+  await wait(() => JSON.parse(window.__bldProbe.recipe.json).datasets[0].spatial.images[0].range?.per_pixel === 1);
+  await units.fill("2");
+  await units.blur();
+  await wait(() => JSON.parse(window.__bldProbe.recipe.json).datasets[0].spatial.images[0].range?.per_pixel === 2);
+  await row.locator("label").filter({ hasText: "Range" }).locator("select").selectOption("fit");
+  await wait(() => !JSON.parse(window.__bldProbe.recipe.json).datasets[0].spatial.images[0].range);
   await row.getByLabel("Picture name").fill("Revised");
   await row.getByText("Rename", { exact: true }).click();
   await wait(() => window.__bldProbe.datasets[0].pictures.some((p) => p.label === "Revised"));
@@ -58,4 +75,22 @@ test("manage a section picture from the keyboard and see it in the spatial previ
   page.once("dialog", (dialog) => dialog.accept());
   await row.getByText("Remove", { exact: true }).press("Enter");
   await wait(() => !window.__bldProbe.datasets[0].pictures.some((p) => p.label === "Revised"));
+});
+
+test("BI-P05: sharing a file does not share the range of its first section", async t => {
+  const { page, wait, section, name, add } = await openPictures(t, "tests/testthat/fixtures/anndata/small_visium.h5ad");
+  await name.fill("Shared");
+  await add.click();
+  const row = section.locator('[data-picture="Shared"]');
+  await row.locator("label").filter({ hasText: "Range" }).locator("select").selectOption("pixels");
+  const pictures = () => page.evaluate(() => JSON.parse(window.__bldProbe.recipe.json).datasets[0].spatial.images);
+  await wait(() => JSON.parse(window.__bldProbe.recipe.json).datasets[0].spatial.images.some(i => i.range?.mode === "pixels"));
+  await row.getByRole("button", { name: "Apply to all sections" }).click();
+  await wait(() => JSON.parse(window.__bldProbe.recipe.json).datasets[0].spatial.images.filter(i => i.label === "Shared").length === 2);
+  const [first, second] = (await pictures()).filter(i => i.label === "Shared");
+  assert.notEqual(first.section, second.section);
+  assert.deepEqual(first.file, second.file);
+  assert.equal(first.range.mode, "pixels");
+  assert.equal(second.range, undefined);
+  assert.equal(second.align, undefined);
 });

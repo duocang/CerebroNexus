@@ -53,7 +53,15 @@ test("set preview columns and individual region presets", async (t) => {
       ]),
       page.problems,
     );
+  // BI-P15: a stored column name can go stale after a source is replaced.
+  // The select only offers valid choices, so send the old name through the recipe editor.
+  await page.evaluate(() => window.Shiny.setInputValue("bld_edit", JSON.stringify({
+    rid: 9871, path: ["datasets", "d01", "spatial", "sample_column"], value: "former_sample",
+  }), { priority: "event" }));
+  await wait(() => window.__bldProbe.problems.some(p => p.code === "BI-P15"));
+  assert.equal(await page.locator(".bld-build").isDisabled(), true);
   await sample.selectOption({ label: "cell_type" });
+  await wait(() => !window.__bldProbe.problems.some(p => p.code === "BI-P15"));
   await page.getByLabel("Preview sample", { exact: true }).waitFor();
   await sample.selectOption("");
   await page.getByLabel("Preview sample", { exact: true }).waitFor({ state: "detached" });

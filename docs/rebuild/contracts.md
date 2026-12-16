@@ -289,6 +289,10 @@
 | BC-21 | 已加载一个空间数据集 | 给切片添加图片，首次加载完成 | 标志点可见。即使焦点切片编号没变，对齐面板也会随图片出现。覆盖不足时显示 BI-P11 | tests/e2e/builder/spatial.e2e.mjs |
 | BC-22 | 图片未覆盖全部细胞 | 在预览里修改两个方向的缩放 | 配方收到对齐值，不新增后台作业。图片覆盖全部点后解除 BI-P11，可构建并打开 Viewer | tests/e2e/builder/spatial.e2e.mjs |
 | BC-23 | 同一张图的预览与导出 | 分别旋转、翻转、缩放、平移及组合编辑并复位 | 编辑复用原有会话，不重新请求原图，预览和成品像素一致，复位恢复初始画面 | tests/e2e/builder/alignment.e2e.mjs |
+| BC-24 | 两个切片、第一片设为像素范围 | Apply to all sections | 两片共享文件，独立保留范围和对齐 | tests/e2e/builder/picturelist.e2e.mjs |
+| BC-25 | 已保存的样本列在新源中消失 | 载入失效的列名，再选择有效列 | BI-P15 阻止构建，更正后解除 | tests/e2e/builder/sectionlooks.e2e.mjs |
+| BC-26 | 宽 8201 像素的图 | 构建后打开 View report | 显示原尺寸、缩小次数和新尺寸，用户可继续使用应用 | tests/e2e/builder/spatial.e2e.mjs |
+| BC-27 | 59 个可用切片、1 个无效切片 | 滚动列表并去掉最后一项 | 显示无效原因，最多挂载 13 行，其余 58 项顺序不变 | tests/e2e/builder/sections.e2e.mjs |
 
 ---
 

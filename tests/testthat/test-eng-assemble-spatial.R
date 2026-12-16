@@ -500,6 +500,11 @@ test_that("a picture halved to fit is a note of the build report, not a refusal 
   expect_match(info$left_out[[1L]], "picture 'wide' of section 'section1'")
   expect_match(info$left_out[[1L]], "8201 x 21 pixels")
   expect_match(info$left_out[[1L]], "halved 1 time, to 4101 x 11")
+  report <- eng_build_report(
+    built$recipe$datasets[[1L]], built$plan, built$res,
+    list(manifest = built$manifest)
+  )
+  expect_true(info$left_out[[1L]] %in% report$left_out)
   expect_true(validateCerebro(built$path, "full")$ok)
 })
 
