@@ -27,7 +27,8 @@ url <- paste0("http://127.0.0.1:", args[2], "/")
 ids <- c("HLA & TCR", "PBMC TCR & BCR", "Mouse brain (Xenium)",
          "Breast cancer (Visium)", "Trekker (four tissues)", "All pages (made up)")
 stopifnot(setequal(ids, names(getFromNamespace(".demo_datasets", "CerebroNexus"))))
-testthat::with_mocked_bindings({
+options(CerebroNexus.demo_mirror = url)
+{
   stopifnot(!any(file.exists(vapply(unname(getFromNamespace(".demo_datasets", "CerebroNexus")[ids]), getFromNamespace(".demoDataPath", "CerebroNexus"), ""))))
   dirs <- downloadDemoData(ids)
   stopifnot(identical(names(dirs), ids), all(dir.exists(dirs)))
@@ -49,7 +50,7 @@ testthat::with_mocked_bindings({
   stopifnot(!identical(checksum, tools::md5sum(path)))
   stopifnot(identical(dirs, downloadDemoData(ids)), identical(checksum, tools::md5sum(path)))
   cat("Six demos cached without extra requests. Same-size damaged archive repaired.\n")
-}, .demo_data_url_base = url, .package = "CerebroNexus")
+}
 RS
 cat "$base/download.log"
 test "$(grep -c 'GET .* 200 ' "$base/download.log")" -eq 7

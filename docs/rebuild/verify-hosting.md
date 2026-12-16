@@ -107,3 +107,9 @@ e79d6572e、cdb610ae5。缺字段、重名、部分匹配的键、非整数字�
 | xenium5k | 2017.1 MB | Prime 四通道与轮廓、联动视图恢复 2/2 | hostprime.log |
 
 两项均经过实际下载后的缓存目录启动测试应用。测试服务只绑定本机，未发布。第三方许可见 tests/testthat/fixtures/viv/{ATTRIBUTION.md,LICENSE}，OpenJPEG 版权人见 DESCRIPTION。
+
+### A-03 · 2026-12-17 可配置镜像
+
+普通演示镜像通过 `options(CerebroNexus.demo_mirror = "https://images.example.org/cnx")` 配置。目录保留 `v<版本>/inst/extdata/examples/cnx/` 和 `master/inst/extdata/examples/cnx/`，大小和 MD5 仍来自包内清单。损坏的安装副本不会被覆盖，只修复用户缓存。两个显微图仍用独立的显式配置。
+
+finish17/demo.log 的 mirror、large-cnx 22 条断言通过。demo_local.sh 不再替换包的内部地址绑定。实际构建源码包、安装到临时目录、Shiny Server 仅监听回环，六套全部核对细胞数和基因数通过。共七次成功 GET（六个初次包、一次相同大小损坏修复），缺版本路径回退一次。未将外部正式托管、公开入口切换计入本次验收。
