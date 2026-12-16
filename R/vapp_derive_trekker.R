@@ -57,6 +57,8 @@ vapp_trekker_image_work <- function(registry, fingerprint, dir) {
   if (!is.null(setting$bounds)) {
     out$bounds <- I(as.numeric(setting$bounds))
   }
+  if (!is.null(setting$viewport_bounds)) out$viewport_bounds <- I(as.numeric(setting$viewport_bounds))
+  if (!is.null(setting$align)) out$align <- setting$align
   out
 }
 

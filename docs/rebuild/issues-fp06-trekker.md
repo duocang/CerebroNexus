@@ -160,3 +160,9 @@
 3. Linked 页在没有切片的 Trekker 数据集上默认显示投影加 Trekker 核；有切片时仍是投影加第一个切片。是否合适？
 4. 候选 1 的 `trekker_image` 规格扩展，要不要做。
 5. Insights 的外观：选项卡是下划线，旧版是胶囊；Moran 表宽度旧版铺满。要不要对齐。
+
+## Trekker image placement and opening view (2026-12-16)
+
+The external preset now separates image bounds, centre-relative alignment and initial viewport bounds. Trekker and Linked views read the preset before registering the view. A change to framing leaves the tissue registration intact. UMAP retains its own camera. See contracts.md for the coordinate convention.
+
+Local resume31 evidence: trkR.log (75), trktest.log (97), trk31b.log (54, including four tissue backgrounds, camera centre 150/350 and opacity 0.3), alltrk.log (1,819 tests, lint, style, types and packaged assets). This covers the preset, without approving other parity differences.

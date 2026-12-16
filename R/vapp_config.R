@@ -108,25 +108,41 @@ vapp_check_trekker_image <- function(image, id, root) {
   if (!is.null(label) && !vapp_is_text(label)) {
     vapp_bad_config(where, ": `label` is not a text")
   }
-  bounds <- image[["bounds"]]
-  if (!is.null(bounds)) {
-    bounds <- suppressWarnings(as.numeric(unlist(bounds, use.names = FALSE)))
-    if (
-      length(bounds) != 4L ||
-        any(!is.finite(bounds)) ||
-        bounds[[1L]] >= bounds[[2L]] ||
-        bounds[[3L]] >= bounds[[4L]]
-    ) {
-      vapp_bad_config(
-        where,
-        ": `bounds` is not [xmin, xmax, ymin, ymax] with min below max"
-      )
+  limits <- function(field) {
+    value <- image[[field]]
+    if (is.null(value)) return(NULL)
+    x <- unlist(value, use.names = FALSE)
+    if (!is.numeric(x) || length(x) != 4L || any(!is.finite(x)) ||
+        x[1L] >= x[2L] || x[3L] >= x[4L]) {
+      vapp_bad_config(where, ": `", field, "` is not [xmin, xmax, ymin, ymax] with min below max")
+    }
+    as.numeric(x)
+  }
+  align <- image[["align"]]
+  allowed <- c("dx", "dy", "rotation", "scale_x", "scale_y", "flip_x", "flip_y", "opacity")
+  if (!is.null(align)) {
+    if (!is.list(align) || !length(align) || is.null(names(align)) ||
+        anyDuplicated(names(align)) || !all(names(align) %in% allowed)) {
+      vapp_bad_config(where, ": invalid align settings")
+    }
+    for (field in names(align)) {
+      x <- align[[field]]
+      valid <- if (field %in% c("flip_x", "flip_y")) {
+        is.logical(x) && length(x) == 1L && !is.na(x)
+      } else {
+        is.numeric(x) && length(x) == 1L && is.finite(x) &&
+          (!startsWith(field, "scale_") || x > 0) &&
+          (field != "opacity" || (x >= 0 && x <= 1))
+      }
+      if (!valid) vapp_bad_config(where, ": invalid align.", field)
     }
   }
   list(
     file = normalizePath(path, winslash = "/", mustWork = TRUE),
     label = label,
-    bounds = bounds
+    bounds = limits("bounds"),
+    viewport_bounds = limits("viewport_bounds"),
+    align = align
   )
 }
 

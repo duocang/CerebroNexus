@@ -134,7 +134,7 @@ export class TrekkerSession extends ScatterSession {
       this.names.value = new GeneNames([...this.suggested, ...all.filter((g) => !listed.has(g))]);
       this.gene.value = this.suggested[0] ?? all[0] ?? null;
     }
-    this.images.setAlign(this.pictured, { opacity: 0.5 });
+    this.images.setAlign(this.pictured, { opacity: external?.align?.opacity ?? 0.5 });
     this.showPanels();
     this.status.value = "ready";
     this.push();
@@ -181,8 +181,8 @@ export class TrekkerSession extends ScatterSession {
     const common = { key, n: d.n, rows: d.rows, ...(inverse === undefined ? {} : { inverse }), yDown: false, rank: this.setRank() };
     let set: PointSet;
     if (which === UMAP) set = { ...common, xy: d.umap, bounds: d.umapBounds };
-    else if (which === SPACE) set = { ...common, xy: d.xy, bounds: d.xyBounds };
-    else set = { ...common, xy: laidInto(d.umap, placement(d.umapBounds, d.xyBounds)), xy2: d.xy, bounds: d.xyBounds };
+    else if (which === SPACE) set = { ...common, xy: d.xy, bounds: this.external.value?.viewport ?? d.xyBounds };
+    else set = { ...common, xy: laidInto(d.umap, placement(d.umapBounds, d.xyBounds)), xy2: d.xy, bounds: this.external.value?.viewport ?? d.xyBounds };
     this.sets.set(which, set);
     return set;
   }

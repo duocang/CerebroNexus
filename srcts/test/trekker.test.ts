@@ -546,6 +546,20 @@ describe("the picture the app gives instead of the data set's own (TRK-010, FP-0
     expect(img.levels[0]?.res.path).toBe("u");
   });
 
+  it("keeps the author viewport independent of the tissue placement in y-up coordinates", () => {
+    const p = parseExternal({ ...answer, bounds: [0, 600, 0, 400], viewport_bounds: [100, 200, 50, 150],
+      align: { dx: 4, dy: 8, scale_x: 2, flip_y: true, opacity: 0.3 } });
+    expect(p?.viewport).toEqual([[100, 200], [50, 150]]);
+    if (!p) throw new Error("Missing external picture");
+    const img = externalImage(p, [[0, 1], [0, 1]]);
+    expect(img.affine.map(x => x || 0)).toEqual([2, 0, 0, 1, -296, 8]);
+    expect(img.opacity).toBe(0.3);
+    const turned = externalImage({ ...p, align: { rotation: 90 } }, [[0, 1], [0, 1]]);
+    expect(turned.affine[1]).toBeCloseTo(1);
+    expect(turned.affine[4]).toBeCloseTo(100);
+    expect(turned.affine[5]).toBeCloseTo(-100);
+  });
+
   it("fits the picture into the nuclei's bounds, keeping its shape, in the middle", () => {
     const img = externalImage({ url: "u", width: 600, height: 400, label: "x", bounds: null }, [[0, 300], [0, 300]]);
     // 300 / 600 = 0.5 is the largest scale that fits; 200 of height is used, 50 is left on each side
