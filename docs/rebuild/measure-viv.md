@@ -19,7 +19,7 @@
 | 401–406 | 多片轮廓、顶点、缩放和切换 | test-cnx-spatial-extra.R、derive-outlines.test.ts、pages-outlines.test.ts、linked/parity.e2e.mjs |
 | 501–505、511 | 区域筛选、标签质心、共享坐标和不读入大图像素 | test-eng-spatialdata-mask.R、test-eng-source-spatialdata.R |
 | 506–510、512–514 | 厂商文件、各视野位置和金字塔排列 | test-eng-platform-images.R、test-img-tiff.R、test-img-tiff-multifile.R、tools/reference/platform_registration.R。厂商实测与构造样本的区别见数据清单 |
-| 515–516 | 平台说明和转换指引 | 文档核对留在 VIV-26 |
+| 515–516 | 平台说明和转换指引 | test-img-guide.R 核对空间指南里的命令与错误提示一致，真实文件和仅格式逐项区分。test-img-tiff.R 对单层图触发提示。见 finish17/guide2.log |
 | 601–607 | 本机范围服务、失败恢复、拒绝无范围服务、预读复用 | viv/remote.e2e.mjs、test-img-remote.R、test-vapp-tile.R、test-vapp-zarr-web.R |
 | 701–708 | 上传、路径、预览、对齐、通道设置及导出 | builder/pictures.e2e.mjs、builder/spatial.e2e.mjs、test-eng-assemble-spatial.R、test-bapp-images.R。逐项状态见 issues-builder-spatial.md |
 | 801–806 | 读元数据、配方、主机列表、区域和引用 | test-img-tiff.R、test-eng-images.R、test-vapp-tile.R、test-eng-source-spatialdata.R。公开启动器仍待切换 |
