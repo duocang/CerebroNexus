@@ -24,3 +24,7 @@ The old table labels the column Allele side. The current table retains that labe
 The external preset now separates image bounds, centre-relative alignment and initial viewport bounds. Trekker and Linked views read the preset before registering the view. A change to framing leaves the tissue registration intact. UMAP retains its own camera. See contracts.md for the coordinate convention.
 
 Local resume31 evidence: trkR.log (75), trktest.log (97), trk31b.log (54, including four tissue backgrounds, camera centre 150/350 and opacity 0.3), alltrk.log (1,819 tests, lint, style, types and packaged assets). This covers the preset, without approving other parity differences.
+
+## Q-014 / 7 · 只转点
+
+完整切片的普通图片可在 Point appearance and orientation 中勾选 Rotate points only。修改 View rotation 时按切片初始视野中心反向补偿每张图。写入同一次编辑，保留图片各自的透明度、镜像与缩放。区域专属视图与含大图的切片不显示这一普通图选项。恢复角度时保持勾选并输入原角度。全图旋转仍是默认操作。复核见 turnpoints.test.ts、aligncontrols.e2e.mjs。
