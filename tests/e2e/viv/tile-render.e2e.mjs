@@ -418,13 +418,10 @@ describe("switching the data set and the texture budget", () => {
   });
 });
 
-describe("known gap", () => {
-  // Found by VIV-13j: a tile that was delivered and then taken out of the renderer to stay in the budget is not asked for
-  // again until the view changes (`TileSource.update` is only called on a view change). With a budget of one view and a half
-  // and a jump to a far place, the tiles the new view needs push each other out while the old view is still pinned, and the
-  // source goes idle with the view incomplete. With the real budget (256 MB, about 100 views of 4 channels) it needs a lot of
-  // channels to happen. Reported to the owner; todo until the source or the page asks again.
-  test("a budget of one view and a half leaves no hole after a jump", { todo: "the source does not ask again for tiles taken out after they arrived" }, async () => {
+describe("tile eviction and recovery", () => {
+  // A jump can evict a tile of the new view while the old one is still pinned.
+  // The source must request the missing tile again before it goes idle.
+  test("a budget of one view and a half leaves no hole after a jump", async () => {
     const served = lib.servedBig(4096, 3072);
     const tile = 256 * 256 * 2;
     const far = { scale: 1, center: [200.3 + 11 * 300, 300.2 + 2 * 700] };

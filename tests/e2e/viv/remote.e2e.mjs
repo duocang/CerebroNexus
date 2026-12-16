@@ -30,7 +30,7 @@ test("VIV-18: remote single, companion and store tiles recover after interruptio
     } });
     browser = await startBrowser();
     for (const [view, id] of [...ids.map(id => ["spatial", id]), ["linked_views", "store"]]) {
-      const page = await browser.newPage();
+      const page = await browser.newPage({ viewport: { width: 1200, height: 800 }, deviceScaleFactor: 1 });
       const errors = [];
       page.on("pageerror", e => errors.push(e.message));
       let offline = true;
@@ -47,6 +47,7 @@ test("VIV-18: remote single, companion and store tiles recover after interruptio
       await settled(page, 600);
       if (view === "spatial") assert.ok(await page.locator(".cnx-channels-toggle").isVisible(), id);
       else assert.ok(await page.evaluate(() => window.__cnxProbe.panels().some(p => p.space === "section:000")));
+      if (id === "single") await checkChannelEdits(page);
       assert.deepEqual(errors, []);
       await page.close();
     }
@@ -59,3 +60,39 @@ test("VIV-18: remote single, companion and store tiles recover after interruptio
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// VIV-C-102/103/204/205. Compare the same plot area with the drawer open
+// throughout. Editing the display of a loaded channel needs no new tiles.
+async function checkChannelEdits(page) {
+  await page.locator(".cnx-channels-toggle").click();
+  const panel = page.locator(".cnx-channels-panel");
+  const checkbox = panel.locator('input[type="checkbox"]').first();
+  const colour = panel.locator(".cnx-channel-color:enabled").first();
+  const plot = page.locator(".cnx-canvas-frame canvas").first();
+  const capture = async () => {
+    await settled(page, 500);
+    return plot.screenshot({ animations: "disabled" });
+  };
+  await checkbox.waitFor();
+  const before = await capture();
+  let requests = 0;
+  page.on("request", req => { if (req.url().includes("/tile/")) requests++; });
+  const original = await colour.inputValue();
+  const next = original === "#ff00ff" ? "#00ff00" : "#ff00ff";
+  await colour.fill(next);
+  assert.equal(await colour.inputValue(), next);
+  const recoloured = await capture();
+  assert.ok(!before.equals(recoloured), "changing colour updates the picture");
+  await checkbox.uncheck();
+  const hidden = await capture();
+  assert.ok(!hidden.equals(recoloured), "hiding the channel updates the picture");
+  assert.equal(requests, 0);
+  for (const selector of [".cnx-channels-overview", ".cnx-channels-split"]) {
+    const button = panel.locator(selector);
+    const previous = await button.getAttribute("aria-pressed");
+    await button.click();
+    assert.notEqual(await button.getAttribute("aria-pressed"), previous);
+    await button.click();
+    assert.equal(await button.getAttribute("aria-pressed"), previous);
+  }
+}

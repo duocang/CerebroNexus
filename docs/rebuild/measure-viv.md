@@ -1,0 +1,42 @@
+# 大显微图功能验收
+
+编号对应 [VIV-C 契约](contracts.md) 和 [功能清单](features/images-viv.md)。
+表中列出测试入口及边界。R 文件在 `tests/testthat`，浏览器用例在
+`tests/e2e`，前端单元测试在 `srcts/test`。样本来源见 [datasets.md](datasets.md)。
+本表不含性能结论。
+
+| VIV 编号 | 操作与观察 | 证据入口 |
+|---|---|---|
+| 001–008、013、016–018 | 逐层解码、通道顺序、条带及压缩、RGB、金字塔和拒绝原因 | test-img-tiff.R、tile-samples.test.ts、viv/tile-render-r.e2e.mjs |
+| 009–012 | 目录中同一组文件只计一次，主文件指向伴随文件，缺失时定位文件 | test-img-tiff-multifile.R、test-eng-images.R |
+| 014–015 | 本地与网络 Zarr，块顺序、版本和压缩 | test-img-zarr.R、test-vapp-zarr-web.R |
+| 101–109 | 调色、开关、窗口和色图，核对画面及请求数 | viv/remote.e2e.mjs、viv/tile-render.e2e.mjs、derive-channels.test.ts、pages-channelpanel.test.tsx |
+| 110–114 | 读数、比例尺、预设、保存并还原 | pages-channelstats.test.ts、pages-channels-state.test.ts、state-imageviews.test.ts、test-cnx-tiled-writer.R |
+| 201–203 | 选择 Z/T 后返回，检查请求和缓存 | pages-tilesource-plane.test.ts、viv/tile-render.e2e.mjs、test-vapp-tile.R |
+| 204–205 | 概览、拖动分隔线、左右独立通道 | viv/remote.e2e.mjs、derive-overview.test.ts、derive-split.test.ts、viv/tile-render.e2e.mjs |
+| 301–309 | 物理尺度、矩阵方向、剪切和朝向 | test-eng-spatial-place.R、test-eng-images.R、test-eng-platform-images.R、derive-orient.test.ts、builder/alignment.e2e.mjs |
+| 310–312 | 按区域和来源定位图片 | test-eng-platform-images.R、test-cnx-tiled-writer.R |
+| 401–406 | 多片轮廓、顶点、缩放和切换 | test-cnx-spatial-extra.R、derive-outlines.test.ts、pages-outlines.test.ts、linked/parity.e2e.mjs |
+| 501–505、511 | 区域筛选、标签质心、共享坐标和不读入大图像素 | test-eng-spatialdata-mask.R、test-eng-source-spatialdata.R |
+| 506–510、512–514 | 厂商文件、各视野位置和金字塔排列 | test-eng-platform-images.R、test-img-tiff.R、test-img-tiff-multifile.R、tools/reference/platform_registration.R。厂商实测与构造样本的区别见数据清单 |
+| 515–516 | 平台说明和转换指引 | 文档核对留在 VIV-26 |
+| 601–607 | 本机范围服务、失败恢复、拒绝无范围服务、预读复用 | viv/remote.e2e.mjs、test-img-remote.R、test-vapp-tile.R、test-vapp-zarr-web.R |
+| 701–708 | 上传、路径、预览、对齐、通道设置及导出 | builder/pictures.e2e.mjs、builder/spatial.e2e.mjs、test-eng-assemble-spatial.R、test-bapp-images.R。逐项状态见 issues-builder-spatial.md |
+| 801–806 | 读元数据、配方、主机列表、区域和引用 | test-img-tiff.R、test-eng-images.R、test-vapp-tile.R、test-eng-source-spatialdata.R。公开启动器仍待切换 |
+| 807、1101–1111 | 演示入口、真实样本和外部夹具 | datasets.md、test-img-tiff-multifile.R、test-eng-source-spatialdata.R。缺少原始样本和托管的项目未验收 |
+| 901–905 | 网格、联动切片、背景选择和编辑 | spatial/spatial.e2e.mjs、linked/linked.e2e.mjs、viv/remote.e2e.mjs、pages-image-views.test.ts |
+| 906–908 | Canvas 2D 后备、PNG、切换时取消请求 | spatial/tiled.e2e.mjs、viv/tile-render.e2e.mjs |
+| 1001–1011 | 文件和编码错误、伴随文件、尺寸 | test-img-tiff.R、test-img-tiff-multifile.R、test-eng-images.R、tile-samples.test.ts |
+| 1012–1020 | 预设、Zarr、网络、描述符和加载错误 | test-cnx-tiled-writer.R、test-img-zarr.R、test-img-remote.R、test-vapp-tile.R、viv/remote.e2e.mjs |
+| 1021 | 六个旧缺陷及一次变异检查 | [旧测试索引](viv-legacy-tests.md) |
+
+## 复核记录
+
+- 在 srcts 下执行 `npm run e2e:viv13`。46 项通过，0 跳过，0 待办。
+  跨区域跳转的缓存回归已改为强制断言。
+- `npm run e2e:viv18` 在 1200×800、设备倍率 1 的浏览器中模拟故障，
+  分别恢复三个 Spatial 数据集和 Linked views 的远程 Zarr。
+  对同一画布截图，确认改色和隐藏通道各自造成变化，两次操作合计没有新瓦片请求。
+  逐像素正确性单独由渲染套件和屏幕对 PNG 的测试验证。
+- `npm run e2e:spatial` 15 项、`npm run e2e:linked` 22 项通过。
+- R 组合测试 1605 项断言通过，0 错误。另有一项 CNX_TILE_LATENCY 属于性能验收，未启用。
