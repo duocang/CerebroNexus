@@ -81,3 +81,6 @@ Section pictures 中，非 RGB 的本机 TIFF 可以单独设置显示名、颜�
 - folderui6.log 在隔离安装中运行 microscopy.e2e.mjs。加入 example.invalid 的应用许可和远程图，再删除图与最后一条站点许可，确认必需的 output 对象保留。没有访问该域名。
 - 同一测试实际添加三通道 TIFF 文件夹、OME-Zarr 0.4 和单 TIFF，构建后读取清单并打开应用。单图配准为 [1,0,0,-1,7,9]。两个文件夹选择 Cell bounding box。预览的 BI-P11 检查用原生分辨率和实际矩阵，显微图不做普通图的降采样。
 - fr2.log 记录图片 297 条和配方 128 条断言。使用 Viv 自带的三通道 TIFF、OME-Zarr 0.4 和 0.5，逐通道请求首块。fsp1.log 记录空间检查 77 条，包括原生宽度 10000 的图像平移后正确报告 77 个细胞中的 21 个超出范围。远程服务器的实际可用性须另验。
+
+
+55c622403 合并。bt4.log 记录 7 个原有 Builder 浏览器场景全部通过，另有 folderui6.log 的显微图构建。ffinal.log 前端 118 个文件、1825 项通过。范围选择最后的补丁另在 folderui6.log 和 fsp1.log 验证。不能用这些结果代替全仓 R 套件。
