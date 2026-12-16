@@ -1329,7 +1329,7 @@
   - 产物：`tests/e2e/viv/`：打开大图、缩放平移、开关通道与改色、Z/T、概览、拆分、轮廓、配准、区域参考、远程（本机范围请求服务器）、各种错误提示；固定视口截图比对；规则与 `npm run e2e` 一致
   - 验收：清单每一条"验收线索"至少被一个 e2e 或单元测试覆盖，覆盖表放在 `docs/rebuild/measure-viv.md`；全部通过
 
-- [ ] **VIV-24 旧分支 8.8.0 的基线测量**（M）
+- [x] **VIV-24 旧分支 8.8.0 的基线测量**（M） — `36e7b4fc6`。见 measure-viv-baseline.md，RTX 4060 两会话，含独立 Prime、V1、轮廓、回环与合成 T。超 10% 波动单列。
   - 规格：第 10.5 节；待验证 23
   - 依赖：S-10、VIV-20
   - 做法：另建 worktree `C:\Users\wangx\Projects\worktrees\CerebroNexus\old-8.8.0`（`git worktree add`），不要在旧仓库里 checkout；在 **Windows 真 GPU** 上测（Chrome 参数 `--use-angle=d3d11`；会话 600 秒空闲就登出，脚本要保活）；用 S-10 的计时工具
