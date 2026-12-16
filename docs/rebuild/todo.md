@@ -856,7 +856,7 @@
   - 验收：并排截图（单 section、多 section 网格、Split、Gene expression 模式含 Moran、RGB 分通道、Settings 各区含底图编辑、悬停缩略图、PNG 导出）；`npm run e2e:spatial` 7/7，并补 `issues-sp-parity.md` 列的 SPT-C-04（Sample/ROI）、SPT-C-08（组轮廓）两条 e2e；`e2e:spatial:reference` 与 FP-02 重测排进 VP-05o
   - 涉及文件：`srcts/src/pages/spatial/*`、新增 `spatial/spatial.css`；`tests/e2e/spatial/*`；`srcts/test/{spatial,spatialparity,overlays}*`；`R/vapp_derive_moran.R`（只在需要时）
 
-- [ ] **VP-05j Linked views**（L） — `28356f460`。增加切片、还原、克隆、Trekker 和六基因对照，检查新版生成 12 个面板。设置各区等仍待核对。
+- [x] **VP-05j Linked views**（L） — `05ba76965`、`28356f460`。22/22 浏览器、1818/1818 前端，完整截图索引见 vp05-linked-controls.md。
   - 依据：C 节 LV-01 至 LV-22 与"C 组处理结果"表；A 节 C-12 至 C-31 里属 Linked 的行；`issues-lnk-parity.md`；FP-03 的并排截图
   - 依赖：VP-05a、VP-05b、VP-05c、VP-05e（C-28）；LV-09 依赖 VP-05i（底图编辑区）；LV-21 依赖 VP-05n（Trekker insights 窄接口）
   - 已合入：页头、面板标题栏、一行图例、色标、Separate panels、Panel colours、克隆面板、Trekker 面板、基因分面板、悬停提示开关、保存视图（`0e0867c15`）
