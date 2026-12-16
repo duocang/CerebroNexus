@@ -70,13 +70,21 @@ function reference(p: ReturnType<typeof panelOf>, tile: TileLookup): Uint8Array 
 
 /** A tile of a picture made from a sample function, as the reference looks it up. */
 function tilesOf(f: SampleAt, pic: TiledPicture): TileLookup {
+  // The reference looks up one pixel at a time. Generate each immutable
+  // fixture tile once per picture, without sharing it between test cases.
+  const generated = new Map<string, DecodedTile>();
   return (k: TileKey): DecodedTile => {
+    const key = [k.level, k.channel, k.x, k.y].join(":");
+    const existing = generated.get(key);
+    if (existing !== undefined) return existing;
     const lv = pic.levels[k.level] as { width: number; height: number; tile_w: number; tile_h: number };
     const w = Math.min(lv.tile_w, lv.width - k.x * lv.tile_w);
     const h = Math.min(lv.tile_h, lv.height - k.y * lv.tile_h);
     const data = new Uint16Array(w * h);
     for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) data[r * w + c] = f(k.level, k.x * lv.tile_w + c, k.y * lv.tile_h + r, k.channel);
-    return { width: w, height: h, samples: 1, data };
+    const tile: DecodedTile = { width: w, height: h, samples: 1, data };
+    generated.set(key, tile);
+    return tile;
   };
 }
 
