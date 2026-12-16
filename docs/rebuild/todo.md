@@ -1260,7 +1260,7 @@
   - 验收：切 Z/T 后画面与 R 端按同一 z、t 读出的瓦片一致；概览里点一处视野中心落在该处；拆分线两侧各只画自己的通道（读像素）；三者的状态往返不变
   - 复核：VIV-19 已接 Spatial 与 Linked。按 8.4 保留屏幕竖线，转到横向无法移动时去掉拖钮并提示先旋转。图像概览按当前方向显示，保留 Overview 隐藏按钮，两侧共用 All/None，Reset 不丢视野。纯点缩略图 PRJ-115 交 VP-05e。既有行为差异见 contracts.md，真 GPU、手感、旧版并排与 xenium5k 实机未测。
 
-- [ ] **VIV-16 轮廓**（M） — 渲染层、derive、独立组件已合入 `d4d8fb38c`（`npm run all` 1617 项过，规则无违规；三态按钮、4 像素门槛、3 万环与 300 万顶点上限、点击命中与 `bounds.bin` 行号逐个核对；真 Chrome 两后端整面板差异>64 的像素 DPR1 0.893%、DPR2 0.027%；63,162 细胞规模合成数据建索引 10 ms、选环 2–5 ms）；**未接进 Spatial 页（VIV-19）；真实 xenium5k `bounds.bin`、与 8.8.0 同视野轮廓数、首次打开用时均未测**，故不勾；与旧版 6 处差别见 contracts.md，待 FP-10；旧 SP-05 的 Cell boundaries 开关要与 Cells 按钮合并
+- [x] **VIV-16 轮廓**（M） — `d4d8fb38c`、`3e8376666`、`e73661b7f`。真实 Xenium Prime 5K 63162 个细胞，1577979 顶点，同视野 1394 个轮廓。点击行号、首次打开及帧率见 measure-viv16.md。
   - 规格：第 4.8（`bounds.bin`）、8.4 节；清单 E 组
   - 依赖：VIV-13i（轮廓夹在瓦片图与点之间的画法次序）、SP-05
   - 参考：旧 `cell_views.js` 里 `cv_spatial_outlines` 的部分；`49c8dbdd1`
