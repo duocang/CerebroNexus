@@ -8,6 +8,7 @@ import { useMemo } from "preact/hooks";
 import { levelMiddles } from "../spatial/hulls";
 import { dataToPanel } from "@cnx/state";
 import { INFO_TITLE, MoranBadge } from "../trekker/badges";
+import { badgeAnchor } from "./arrange";
 import type { Arranged } from "./arrange";
 import { DISTINCT_RAMPS } from "./genepanels";
 import type { LinkedSession } from "./session";
@@ -99,6 +100,7 @@ export function Panes({ session, layout, refs, onPng }: { onPng?: (ref: PanelRef
         const big = enlarged !== null && samePanel(enlarged, pref);
         const ramp = pref.gene !== undefined && colours.scale.value === "distinct" ? DISTINCT_RAMPS[Math.max(0, colours.genes.value.indexOf(pref.gene)) % DISTINCT_RAMPS.length] : undefined;
         const { x, y, width, height } = b.rect;
+        const anchor = pref.kind === "trekker" && !b.thumb ? badgeAnchor(b.rect, session.size.height) : null;
         return (
           <div key={panelKey(pref)} class="cnx-lk-pane" data-hot={session.hotPanel.value === panelKey(pref)} data-thumb={b.thumb ? "true" : "false"} style={{ left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` }}>
             <div class="cnx-lk-pane-head">
@@ -129,7 +131,7 @@ export function Panes({ session, layout, refs, onPng }: { onPng?: (ref: PanelRef
                 </button>
               )}
             </div>
-            {!b.thumb && pref.kind === "trekker" && session.trekker.moran.value !== null && <MoranBadge moran={session.trekker.moran.value} where="Trekker" left={8} top={height - 8} />}
+            {anchor !== null && session.trekker.moran.value !== null && <MoranBadge moran={session.trekker.moran.value} where="Trekker" left={8} top={anchor} />}
             {!b.thumb && session.labels.value && <GroupNames session={session} pref={pref} width={width} height={height} />}
             {!b.thumb && <Tools session={session} pref={pref} />}
             {!b.thumb && <CloneAxes session={session} pref={pref} width={width} height={height} />}

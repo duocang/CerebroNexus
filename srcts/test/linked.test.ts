@@ -12,7 +12,7 @@ import type { Picker } from "@cnx/interact";
 import { createStore } from "@cnx/store";
 import type { Store } from "@cnx/store";
 import { selectedRows } from "@cnx/state";
-import { arrange, GAP, STRIP } from "../src/pages/linked/arrange";
+import { arrange, badgeAnchor, GAP, STRIP } from "../src/pages/linked/arrange";
 import { clipLabel, rangeOfRecord, rangeOfSorted } from "../src/pages/linked/range";
 import { exportLegend } from "../src/pages/linked/png";
 import { LinkedSession } from "../src/pages/linked/session";
@@ -589,4 +589,13 @@ describe("leaving the page and coming back (LNK-091)", () => {
     expect(requests()).toBe(asked);
     expect(back.state.value.selection?.words).toEqual(session.state.value.selection?.words);
   });
+});
+
+it("a Moran badge follows the visible bottom of a tall panel without covering its title", () => {
+  const at = (y: number) => badgeAnchor({ x: 0, y, width: 400, height: 600 }, 360);
+  expect(at(0)).toBe(352);
+  expect(at(-120)).toBe(472);
+  expect(at(-300)).toBe(592);
+  expect(at(315)).toBeNull();
+  expect(at(-580)).toBeNull();
 });
