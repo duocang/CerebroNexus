@@ -60,8 +60,8 @@ options(
   },
   cerebro.builder.launcher = function(dir, port, log) {
     code <- sprintf(
-      "s <- httpuv::startServer('127.0.0.1', %dL, list(call = function(req) list(status = 200L, headers = list(`Content-Type` = 'text/plain'), body = 'ok'))); repeat httpuv::service(50)",
-      port
+      "s <- httpuv::startServer('127.0.0.1', %dL, list(call = function(req) list(status = 200L, headers = list(`Content-Type` = 'text/plain'), body = 'ok'))); parent <- ps::ps_handle(%dL); while (ps::ps_is_running(parent)) httpuv::service(50)",
+      port, Sys.getpid()
     )
     script <- tempfile(fileext = ".R")
     writeLines(code, script)

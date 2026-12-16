@@ -80,12 +80,20 @@ describe("the shortest path", () => {
 
   test("click 2: Build; the folder is asked for, the build runs and finishes", async () => {
     const t0 = Date.now();
-    await buildOnce(page, click, 240_000);
+    await click(page.locator(".bld-build"));
+    await page.waitForFunction(() => window.__bldProbe.buildState.running, null, {timeout: 60000});
+    // The workspace, including the build, belongs to the R process.
+    // Close the only page while it is building and reconnect without a second click.
+    assert.deepEqual(page.problems, []);
+    await page.close();
+    page = await openBuilder(browser, app);
+    await page.waitForFunction(() => ["done", "failed"].includes(window.__bldProbe?.buildState?.phase), null, { timeout: 240_000 });
     const ms = Date.now() - t0;
     assert.equal(await phase(page), "done", await page.locator(".bld-notice").textContent());
     console.log(`build: click to done ${ms} ms (data set was already read; other jobs may be running on this machine)`);
     assert.equal(readFileSync(picks, "utf8").trim().split("\n").length, 1, "the folder was asked for once");
-    assert.ok(existsSync(path.join(out, "cerebro")) || existsSync(path.join(out, "CerebroNexus")) || true);
+    const folder = path.join(out, "CerebroNexus");
+    for (const name of ["app.R", "config.json", "datasets"]) assert.ok(existsSync(path.join(folder, name)), name);
     await page.screenshot({ path: path.join(shots, "b2-built.png") });
     const dir = await page.locator('[data-field="output.dir"]').textContent();
     assert.ok(dir.includes(out.replace(/\\/g, "/")) || dir.includes(out), dir);
@@ -109,9 +117,15 @@ describe("the shortest path", () => {
     assert.ok((await page.locator('[data-field="result.path"]').textContent()).length > 0);
   });
 
-  test("building again does not ask for the folder", async () => {
+  test("changing the data set name and rebuilding does not ask for the folder", async () => {
+    const field = page.locator('.bld-page input[data-field="name"]');
+    await field.fill("Updated study");
+    await field.press("Enter");
+    await page.waitForFunction(() => JSON.parse(window.__bldProbe.recipe.json).datasets[0].name === "Updated study");
     await buildOnce(page, (l) => l.click(), 120_000);
     assert.equal(await phase(page), "done");
+    const config = JSON.parse(readFileSync(path.join(out, "CerebroNexus", "config.json"), "utf8"));
+    assert.equal(config.datasets[0].name, "Updated study");
     assert.equal(readFileSync(picks, "utf8").trim().split("\n").length, 1, "still asked once");
   });
 
