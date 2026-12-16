@@ -285,6 +285,7 @@ export class SectionTiles {
   /** Tiles arrived: the channels whose coarsest level is complete get their statistics. */
   private arrived(picture: TilePicture): void {
     if (this.disposed || !this.hooks.live()) return;
+    this.say();
     const mine = this.firstOf.get(picture.id);
     if (mine?.layer === undefined) return;
     picture.reader.refresh(
@@ -354,6 +355,7 @@ export class SectionTiles {
   retry(): number {
     let n = 0;
     for (const p of this.pictures.values()) n += p.source?.retry() ?? 0;
+    this.say();
     return n;
   }
 

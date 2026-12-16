@@ -1,6 +1,9 @@
 # A Zarr URL denotes a store. Read metadata and individual chunks only.
 img_remote_picture <- function(url, hosts) {
   if (!grepl("[.]zarr/*$", url, ignore.case = TRUE)) {
+    if (grepl("/$", url)) {
+      img_abort("A folder of TIFF files cannot be read from a web address.", "image_unsupported")
+    }
     return(img_tiff_open_remote(url, hosts))
   }
   img_remote_require_host(url, hosts)
