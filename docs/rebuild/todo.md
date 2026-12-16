@@ -823,7 +823,8 @@
   - 验收：并排截图（空页、选区后、表展开、悬停卡、钉住卡、详情、组成卡折叠、Split 三个面板、抽屉）；`npm run e2e`（Projection 24 条）、`e2e:idle`、`e2e:fp13`；`selected-cells`、`split` 单测加窄接口的用例；`e2e:reference`（需大数据集，排进 VP-05o）
   - 涉及文件：`srcts/src/pages/projection/*`、新增 `projection/projection.css`；`srcts/test/{projection,split,selected-cells}*`；`tests/e2e/projection/*`
 
-- [ ] **VP-05f 简单页与登录：Data info、Groups、Gene ID conversion、Colour management、About、Login**（M）
+- [x] **VP-05f 简单页与登录：Data info、Groups、Gene ID conversion、Colour management、About、Login**（M）
+  - 168716dd8 登录套件 9/9，统计页 69/69，R 214 条，截图索引见 vp05-simple.md。
   - c014c7415 后复核 e2e:stats 共 33 组、69 项通过，0 跳过。见 next31/statsLatest.log。不含完整登录套件。
   - 98c9dfddc 核对五项普通登录界面流程，指定五份 R 测试 214 条断言通过。见 vp05-simple.md，完整套件未通过验收。
   - 普通页已合并 `7e165c65f`，40 项浏览器和 134 项 R 断言。登录过渡与返回恢复已合并 `f71b79413`，3 项界面测试通过，仍缺完整登录套件及对照验收。 `79e8bdae2` 增加本机正常登录，三项界面流程通过。状态图在 vp05-simple.md 中分开记录。
@@ -898,7 +899,8 @@
   - 验收：并排截图（Side by side、Spatial only、Transition、Settings 的 Spatial mapping、Insights 展开的三个 tab）；`npm run e2e:specialist` 的 trekker 14/14；窄接口有单测
   - 涉及文件：`srcts/src/pages/trekker/*`、新增 `trekker/trekker.css`；`tests/e2e/specialist/trekker.e2e.mjs`
 
-- [ ] **VP-05o 对齐后的复测与深浅色、窄屏核对**（S，排进测量窗口）
+- [x] **VP-05o 对齐后的复测与深浅色、窄屏核对**（S，排进测量窗口）
+  - c13b8bed3 按验收条款逐项记录。17 页、34 张，计时未测，原因见 vp05-measure.md。
   - 751510e73 修复长列表超出可见区域。四组参考测试 59 项无跳过，另加 Ren 的投影和表达 4 项，见 vp05-measure.md。正式性能窗口待安排。
   - 依据：`visual-diff.md` 汇总的第 10、11 条与 `style-map.md` §8
   - 依赖：VP-05b 至 VP-05n 全部合并；要干净机器
@@ -906,7 +908,8 @@
   - 验收：每一项有数字或"未测"加原因；超预算的写进 `vp05-measure.md` 并指到责任子任务；不修，只记
   - 涉及文件：只新增 `docs/rebuild/vp05-measure.md`、结果放 `catch\rebuild\vp\measure\`
 
-- [ ] **VP-06 对齐的最终核对**（S）
+- [x] **VP-06 对齐的最终核对**（S）
+  - e8f6e81b5 307 项与 131 张对照图索引，见 visual-polish.md。
   - 依赖：VP-05a 至 VP-05o（全部）
   - 产物：`docs/rebuild/visual-polish.md`：逐页并排截图，差异清单逐条的处理结果；剩余偏离及原因。汇总来源是各页子任务的 `docs/rebuild/vp05-<页>.md` 和 `vp05-measure.md`（`visual-diff.md` 在 VP-05 期间冻结，不再逐行标注）
 
@@ -1302,7 +1305,8 @@
   - 验收：每份 CNX 过 `validateCerebro(level = "full")`；校验和与旧文档一致；没有获得所有者同意的缺项逐个列出，写明哪些清单条目因此暂时只有合成夹具的覆盖
 
 - [ ] **VIV-21 演示数据与第三方夹具**（M）
-  - e79d6572e、cdb610ae5 为 A-03 的预备工作。Prime 归档经两次调用只传输一次。V1 原图、正式托管与公开入口仍未验收。
+  - caa6a9a7e 原图与本机缓存验证完成。见 verify-hosting.md。
+  - e79d6572e、cdb610ae5 为 A-03 的预备工作。Prime 归档经两次调用只传输一次。正式托管与公开入口仍未验收。
   - 依赖：A-03、VIV-20
   - 数据：演示用的大图（`xenium` 的 2.1 GB、`xenium5k` 的 5.8 GB）不在本机时，不自己下载，先按 VIV-20 的流程问所有者；先用本机已有的 xenium-prime 做演示
   - 参考：旧 `run-demo.R`、`large-demo/`；`tests/testthat/fixtures/viv`；ATTRIBUTION 文件
@@ -1317,6 +1321,7 @@
   - 验收：契约编号无漏无重；旧 `test-ome-tiff.R` 的每个测试名在新测试里有对应；回归测试能在去掉对应修复时失败（用一次变异检查）
 
 - [ ] **VIV-23 端到端测试**（L） — `1535276d1`。measure-viv.md 覆盖 133 个编号。46 项渲染、远程断线与调色、15 项 Spatial 和 22 项 Linked 通过。演示下载、外部样本与公开启动器仍有缺口。 `1a9948754` 独立 TIFF 夹具、`328a07884` 四套真实切片与预览读取、`23f6cc1af` 拖动和多层切换均已验证。
+  - caa6a9a7e 补真实 V1 焦面、自动亮度、相机、配准及两包下载后测试。
   - c014c7415 真实 Prime 四通道逐个改色、隐藏和恢复，独立窗口恢复分隔线和通道。修复加载提示遮挡按钮。见 measure-viv.md，仍缺指定外部样本与正式演示入口。
   - 7958e690b、7b3da4354 增补 Prime 5K 真实轮廓。厂商表逐个核对 63,162 个中心和轮廓，见 measure-viv.md。
   - 依赖：VIV-13a 至 VIV-13j、VIV-14 至 VIV-19、VIV-20（`tests/e2e/viv/` 里 VIV-13j 已建 `tile-render.e2e.mjs`，在同目录加文件）
@@ -1871,6 +1876,7 @@
   - 验收：在 S-12 里可用的每个环境上实际部署一次并打开
 
 - [ ] **A-03 演示数据**（M）
+  - caa6a9a7e 两种大包各请求一次，本机浏览器 3/3。正式托管和公开入口仍待验收。
   - e79d6572e、cdb610ae5 本机回环已验证六套普通示例与按需选择的 Prime 大包。待正式托管和公开入口。
   - 本机交付验证 `6f32fd6bb`。两套普通演示下载、回退、缓存修复与浏览器打开已核对，详见 verify-hosting.md。仍待正式托管与入口切换。
   - 备注（A01，未勾选）：六套 `.cnx.tar` 放在 `inst/extdata/examples/cnx/`（约 6.4 MB，经 `.demo_data_url_base` 从 GitHub 取，所有者可换托管地方）；`downloadDemoData()` 下载、校验 MD5、解包到缓存并返回文件夹；旧的 Visium 小鼠脑、Slide-seq v2、MERFISH、Xenium 500 和 `demo_trekker` 没转（源数据要 SeuratData/MerfishData/10x 下载或是厂商数据不能再分发）；`launchCerebro()` 现在仍是旧函数（REL-03/05），"能直接打开"用 `createShinyApp()` 加 Viewer 验证
