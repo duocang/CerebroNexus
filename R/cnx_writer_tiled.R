@@ -626,7 +626,7 @@ cnx_tiled_remote <- function(st, sid, iid, spec, label, roi) {
       cnx_tiled_bad(label, conditionMessage(e))
     }
   )
-  src <- cnx_tiled_reading(img_tiff_open_remote(spec$url, hosts))
+  src <- cnx_tiled_reading(img_remote_picture(spec$url, hosts))
   on.exit(src$close(), add = TRUE)
   affine <- eng_image_placement(spec, src, label)
   windows <- vector("list", length(src$channels))

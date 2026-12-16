@@ -11,15 +11,16 @@
 
 # The JSON of a Zarr node and the zarr format it is in, or NULL for a folder
 # that is not a node.
-img_zarr_node <- function(directory) {
+img_zarr_node <- function(directory, hosts = NULL) {
   read <- function(name) {
     file <- file.path(directory, name)
-    if (!file.exists(file)) {
+    bytes <- img_zarr_bytes(file, hosts)
+    if (is.null(bytes)) {
       return(NULL)
     }
     tryCatch(
       jsonlite::fromJSON(
-        rawToChar(readBin(file, "raw", file.size(file))),
+        rawToChar(bytes),
         simplifyVector = FALSE
       ),
       error = function(error) NULL
@@ -53,8 +54,8 @@ img_zarr_node <- function(directory) {
 # The multiscales description of an image group: its folder, the first
 # multiscales entry and the omero block, or NULL. A bioformats2raw store holds
 # its images in numbered groups below a root group that carries the layout flag.
-img_zarr_group <- function(directory) {
-  node <- img_zarr_node(directory)
+img_zarr_group <- function(directory, hosts = NULL) {
+  node <- img_zarr_node(directory, hosts)
   if (
     is.null(node) || !is.null(node$meta$shape) || !is.null(node$meta$data_type)
   ) {
@@ -71,7 +72,7 @@ img_zarr_group <- function(directory) {
     ))
   }
   if (!is.null(attrs[["bioformats2raw.layout"]])) {
-    return(img_zarr_group(file.path(directory, "0")))
+    return(img_zarr_group(file.path(directory, "0"), hosts))
   }
   NULL
 }
@@ -353,10 +354,10 @@ img_zarr_open <- function(path) {
   img_guard(path, img_zarr_describe(path))
 }
 
-img_zarr_describe <- function(path) {
+img_zarr_describe <- function(path, hosts = NULL) {
   context <- sprintf("OME-Zarr `%s`", basename(path))
-  path <- normalizePath(path, winslash = "/", mustWork = TRUE)
-  group <- img_zarr_group(path)
+  if (is.null(hosts)) path <- normalizePath(path, winslash = "/", mustWork = TRUE)
+  group <- img_zarr_group(path, hosts)
   if (is.null(group)) {
     img_abort(
       sprintf("%s has no multiscales description.", context),
@@ -376,8 +377,9 @@ img_zarr_describe <- function(path) {
     )
   }
   arrays <- lapply(datasets, function(dataset) {
+    if (!is.null(hosts)) img_zarr_member(dataset)
     directory <- file.path(group$directory, dataset)
-    node <- img_zarr_node(directory)
+    node <- img_zarr_node(directory, hosts)
     if (is.null(node) || is.null(node$meta$shape)) {
       img_abort(
         sprintf("%s has no array at `%s`.", context, dataset),
@@ -484,7 +486,7 @@ img_zarr_describe <- function(path) {
   list(
     format = "ome-zarr",
     path = path,
-    files = files[file.exists(files)],
+    files = if (is.null(hosts)) files[file.exists(files)] else files,
     width = levels[[1L]]$width,
     height = levels[[1L]]$height,
     dtype = served,
@@ -498,6 +500,7 @@ img_zarr_describe <- function(path) {
     levels = levels,
     stack = NULL,
     zarr = list(
+      hosts = hosts,
       axes = axes,
       source = type,
       transform = transform,
