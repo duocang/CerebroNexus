@@ -100,6 +100,14 @@ test("VIV-10: preview TIFF channels and planes without editing the recipe", asyn
   await apply.click();
   await page.waitForFunction(() => window.__bldProbe.recipe.json.includes("Nuclei"));
   await control.getByText("Nuclei", {exact: true}).waitFor();
+  const beforeFlip = await page.evaluate(() => window.__bldProbe.recipe.json);
+  const flip = control.getByRole("button", {name: "Flip preview horizontally"});
+  if (await flip.getAttribute("aria-pressed") !== "true") await flip.click();
+  const vertical = control.getByRole("button", {name: "Flip preview vertically"});
+  if (await vertical.getAttribute("aria-pressed") === "true") await vertical.click();
+  assert.equal(await page.evaluate(() => window.__bldProbe.recipe.json), beforeFlip);
+  await control.getByRole("button", {name: "Save orientation"}).click();
+  await page.waitForFunction(() => JSON.parse(window.__bldProbe.recipe.json).datasets[0].spatial.images[0].align?.flip_x === true);
   const registration = section.locator("[data-registration]").first();
   await registration.locator("summary").click();
   const matrix = registration.getByLabel("Pixel transform");
@@ -137,7 +145,7 @@ test("VIV-10: preview TIFF channels and planes without editing the recipe", asyn
   assert.equal(pictures.find(p => p.label === "Bands")?.channels.length, 3);
   assert.equal(pictures.find(p => p.label === "Blob")?.source.format, "ome-zarr");
   const stain = pictures.find(p => p.label === "Test stain");
-  assert.deepEqual(stain.affine, [1,0,0,-1,7,9]);
+  assert.deepEqual(stain.affine, [-1,0,0,-1,135,9]);
   assert.equal(stain.region, region);
   assert.ok(stain.roi);
   const channels = stain.channels;

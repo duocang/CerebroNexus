@@ -76,18 +76,18 @@ export class SectionImages {
 
   /** The alignment of a picture under the name a section's pictures are kept by (`slot`: the section's id for all its views). */
   alignAt(key: string, img: Pick<Picture, "id" | "opacity">): ImageAlign {
-    return this.align.value[`${key}/${img.id}`] ?? start(img);
+    return this.align.value[`${key}/${img.id}`] ?? this.draft.get(key)?.get(img.id) ?? start(img);
   }
 
   /** Whether anything has been set for a picture (by the user, or by the page's own orientation of it): then it is not guessed at. */
   touched(key: string, img: Pick<Picture, "id">): boolean {
-    return this.align.value[`${key}/${img.id}`] !== undefined;
+    return this.align.value[`${key}/${img.id}`] !== undefined || !!this.draft.get(key)?.has(img.id);
   }
 
   /** Changes the alignment of a picture by the name its section's pictures are kept by; what `setAlign` does for the picture on show. */
   setAlignAt(key: string, img: Pick<Picture, "id" | "opacity">, patch: Partial<ImageAlign>): void {
     const id = `${key}/${img.id}`;
-    this.align.value = { ...this.align.value, [id]: { ...(this.align.value[id] ?? start(img)), ...patch } };
+    this.align.value = { ...this.align.value, [id]: { ...this.alignAt(key, img), ...patch } };
     this.changed();
   }
 
