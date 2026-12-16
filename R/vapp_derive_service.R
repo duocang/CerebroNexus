@@ -9,6 +9,7 @@ VAPP_DERIVE_KINDS <- c(
   "expr_mean",
   "selection_table",
   "morans_i",
+  "hla_network",
   "hla_typing",
   "trekker_image"
 )
@@ -78,6 +79,9 @@ vapp_derive_canonical <- function(kind, params, dataset) {
   }
   if (identical(kind, "morans_i")) {
     return(vapp_moran_canonical(params, dataset))
+  }
+  if (identical(kind, "hla_network")) {
+    return(vapp_hla_network_canonical(params, dataset))
   }
   if (identical(kind, "hla_typing")) {
     return(vapp_hla_context_canonical(params, dataset))
@@ -191,7 +195,7 @@ vapp_queue <- function() {
 vapp_derive_ext <- function(kind, canonical) {
   if (identical(kind, "selection_table")) {
     canonical$format
-  } else if (kind %in% c("morans_i", "hla_typing", "trekker_image")) {
+  } else if (kind %in% c("morans_i", "hla_network", "hla_typing", "trekker_image")) {
     "json"
   } else {
     "f32"
@@ -216,6 +220,9 @@ vapp_derive_compute <- function(registry, key, canonical, dir) {
   }
   if (identical(key$kind, "trekker_image")) {
     return(vapp_trekker_image_result(registry, key, file, dir))
+  }
+  if (identical(key$kind, "hla_network")) {
+    return(vapp_hla_context_result(dataset, file, canonical))
   }
   if (identical(key$kind, "hla_typing")) {
     return(vapp_hla_context_result(dataset, file, canonical))

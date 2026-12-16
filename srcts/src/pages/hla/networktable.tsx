@@ -95,7 +95,7 @@ export function NetworkData(props: PageProps & { link: HlaLink; virtualFrom?: nu
 
   // what the table is of: the chain, the grain and the view
   const spec = link.scope.value;
-  const scopeText = specKey(spec);
+  const scopeText = String(link.split.value) + specKey(spec);
   const wanted = chain === undefined ? "" : `${chain.id}|${grain}|${min}|${unconnected}|${scopeText}|${selected === null ? "-" : selected.join(",")}`;
 
   // the network of the chain

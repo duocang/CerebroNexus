@@ -21,8 +21,8 @@ export interface ShinyPort {
   connected?(): boolean;
 }
 
-export type DeriveKind = "expr_mean" | "selection_table" | "morans_i" | "hla_typing" | "trekker_image";
-export const DERIVE_KINDS: readonly DeriveKind[] = ["expr_mean", "selection_table", "morans_i", "hla_typing", "trekker_image"];
+export type DeriveKind = "expr_mean" | "selection_table" | "morans_i" | "hla_network" | "hla_typing" | "trekker_image";
+export const DERIVE_KINDS: readonly DeriveKind[] = ["expr_mean", "selection_table", "morans_i", "hla_network", "hla_typing", "trekker_image"];
 
 export interface DeriveRequest {
   fingerprint: string;

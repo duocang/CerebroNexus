@@ -99,3 +99,22 @@ test_that("the derived typing carries the coverage and the sources the Evidence 
   expect_true(length(out$sources) >= 1L)
   expect_null(out$reason)
 })
+
+test_that("a motif request is keyed by chain, grouping and a set of valid cells", {
+  ds <- list(n_cells = 4L, manifest = list(hla = list(
+    chains = list(list(id = "000", chain = "TRA"))
+  )))
+  canonical <- function(rows, split = TRUE, chain = "000") {
+    vapp_derive_canonical(
+      "hla_network", list(chain = chain, split = split, rows = rows), ds
+    )
+  }
+  expect_identical(canonical(c(3, 0, 3)), canonical(c(0, 3)))
+  expect_false(identical(canonical(0), canonical(0, FALSE)))
+  expect_error(canonical(0, chain = "001"), "settings")
+  expect_error(canonical(0, split = 1), "settings")
+  for (rows in list(NA_real_, Inf, -1, 0.1, 4, "0")) {
+    expect_error(canonical(rows), "rows")
+  }
+  expect_equal(vapp_derive_ext("hla_network", list()), "json")
+})

@@ -177,7 +177,7 @@ export class NetworkSession extends ScatterSession {
       if (y < y0) y0 = y;
       if (y > y1) y1 = y;
     }
-    const key = `network:${chain.id}:${specKey(this.link.scope.peek())}`;
+    const key = `network:${chain.id}:${this.link.split.peek()}:${specKey(this.link.scope.peek())}`;
     const inverse = lookupOf(rows, this.n);
     this.set = { key, n: net.n, rows, ...(inverse === undefined ? {} : { inverse }), xy: net.xy, bounds: [[x0, x1], [y0, y1]], yDown: false, rank: randomRank(net.n, `${this.dataset.fingerprint}:${key}`), sizes };
     const panel: Panel = { id: PANEL, set: this.set, label: null };
@@ -214,7 +214,7 @@ export class NetworkSession extends ScatterSession {
     const net = this.allCells;
     if (net === null) return null;
     const { chosen, of } = this.cohortSize();
-    return cohortLine(chosen, of, distinctCdr3(net, scoped.cohortCells), this.isRecommended());
+    return cohortLine(chosen, of, distinctCdr3(this.link.scope.peek().kind === "all" ? scoped.net : net, scoped.cohortCells), this.isRecommended());
   }
 
   /** What the data set declares for the page (the filters, the lineage column, the typing). */
@@ -231,16 +231,30 @@ export class NetworkSession extends ScatterSession {
     return { alleles: t.alleles.slice(), classI, classII, pair: classI.length > 0 && classII.length > 0 && this.manifest.hla?.lineage_column !== null };
   }
 
-  /** A new scope or cohort: the network is made of other cells, so the view and the selection start again (HLA-008). */
-  async setScope(spec: ScopeSpec): Promise<void> {
+  canRebuild(): boolean {
+    return this.link.canRebuild(this.manifest);
+  }
+
+  async setSplit(value: boolean): Promise<void> {
+    await this.setScope(this.link.scope.peek(), value);
+  }
+
+  async setScope(spec: ScopeSpec, split = this.link.split.peek()): Promise<void> {
     const chain = this.current();
     const base = this.allCells;
     if (chain === undefined || chain.status !== "ok" || base === null) return;
     const before = this.link.scope.peek();
+    const previousSplit = this.link.split.peek();
+    this.link.split.value = split;
     this.link.scope.value = spec;
     const ticket = ++this.latest;
     this.status.value = "loading";
     try {
+      // A sequence of checkboxes often describes just one final cohort.
+      if (before.cohort !== spec.cohort && this.canRebuild()) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 180));
+        if (ticket !== this.latest || this.disposed || this.dataset.closed) return;
+      }
       const scoped = await this.link.scoped(this.dataset, this.manifest, chain, base);
       this.cellIn = await this.link.cellInput(this.dataset, this.manifest, []);
       if (ticket !== this.latest || this.disposed || this.dataset.closed) return;
@@ -253,8 +267,9 @@ export class NetworkSession extends ScatterSession {
       this.error.value = null;
       this.refresh();
     } catch (e) {
-      this.link.scope.value = before;
       if (ticket !== this.latest || this.disposed || this.dataset.closed) return;
+      this.link.split.value = previousSplit;
+      this.link.scope.value = before;
       this.status.value = "error";
       this.error.value = e instanceof Error ? e.message : String(e);
     }

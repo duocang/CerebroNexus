@@ -156,8 +156,8 @@ export function MotifNetwork(props: PageProps & { link?: HlaLink }): VNode {
             <p class="cnx-readout" role="status" data-readout>
               {counts === undefined ? "" : `${counts.motifs.toLocaleString("en-US")} motifs, ${counts.nodes.toLocaleString("en-US")} nodes, ${counts.edges.toLocaleString("en-US")} edges`}
             </p>
-            <label class="cnx-check" title="Fixed when the data set was built (its receptor key); it is not a setting of the page.">
-              <input type="checkbox" data-by-v checked={hla?.receptor_key === "v_gene+cdr3"} disabled /> Split motifs by V gene
+            <label class="cnx-check" title={session.canRebuild() ? "Separate identical CDR3s with different V genes." : "Changing this setting requires the source repertoire."}>
+              <input type="checkbox" data-by-v checked={session.link.split.value} disabled={!session.canRebuild()} onChange={(e) => void session.setSplit(e.currentTarget.checked)} /> Split motifs by V gene
             </label>
             <label class="cnx-check">
               <input type="checkbox" checked={session.unconnected.value} onChange={(e) => session.setUnconnected((e.currentTarget as HTMLInputElement).checked)} /> Show unconnected CDR3s
@@ -192,7 +192,7 @@ export function MotifNetwork(props: PageProps & { link?: HlaLink }): VNode {
                 {session.cohortText.value}
               </p>
             )}
-            {hla !== null && hla.initial_samples.length < (hla.filters.sample?.length ?? 0) && <p class="cnx-hint cnx-note-small">{OUTSIDE_COHORT}</p>}
+            {!session.canRebuild() && hla !== null && hla.initial_samples.length < (hla.filters.sample?.length ?? 0) && <p class="cnx-hint cnx-note-small">{OUTSIDE_COHORT}</p>}
           </Section>
           <Section title="Evidence status" infoNode={<EvidenceInfo />} infoTitle={EVIDENCE_TITLE}>
             <EvidenceStatus uploaded={link.uploaded} hla={hla} typing={typing} uploads={props.uploadSlot !== undefined && props.uploadSlot !== null} />

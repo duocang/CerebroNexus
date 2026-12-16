@@ -82,7 +82,7 @@ cnx_hla_levels <- function(x) {
 
 # The network a chain opens with: the cohort of samples that fits the size
 # guards, the node attributes, the unfiltered graph with its layout.
-cnx_hla_first_frame <- function(segments, groups, lineage_column, by_v) {
+cnx_hla_first_frame <- function(segments, groups, lineage_column, by_v, limit = TRUE) {
   available <- colnames(segments)
   filter_groups <- unique(intersect(c("sample", groups), available))
   filter_levels <- stats::setNames(
@@ -91,7 +91,7 @@ cnx_hla_first_frame <- function(segments, groups, lineage_column, by_v) {
   )
   all_segments <- segments
   initial <- filter_levels[["sample"]] %||% character()
-  if (length(initial)) {
+  if (limit && length(initial)) {
     initial <- hla_choose_initial_samples(segments, initial)
     segments <- segments[as.character(segments$sample) %in% initial, ]
   }
@@ -180,6 +180,21 @@ cnx_hla_write_chain <- function(st, cid, frame, by_v, cell_index) {
   pair <- unique(data.frame(node = node_of[keep], cell = cell_index[keep]))
   pair <- pair[order(pair$node, pair$cell), , drop = FALSE]
   start <- c(0, cumsum(tabulate(pair$node, nbins = n)))
+  if (is.null(st)) {
+    cluster[is.na(cluster)] <- -1L
+    return(list(
+      xy = I(as.vector(rbind(attrs$layout_x, attrs$layout_y))),
+      count = I(attrs$clone_count),
+      comp = I(comp$membership - 1L),
+      cluster = I(cluster),
+      edges = I(as.vector(t(edges - 1L))),
+      start = I(start),
+      rows = I(pair$cell - 1L),
+      nodes = paste(cnx_hla_tsv(attrs[setdiff(
+        names(attrs), c("name", "layout_x", "layout_y", "clone_count")
+      )]), collapse = "\n")
+    ))
+  }
   graph_res <- cnx_write_packed(
     st$tmp,
     sprintf("hla/%s/graph.bin", cid),

@@ -317,6 +317,28 @@ describe("the numbers of HLA Associations and Data & QC are the old page's", { s
   });
 });
 
+test("V gene grouping rebuilds the network and restores the opening graph", { skip }, async () => {
+  const page = await open();
+  try {
+    await openDrawer(page);
+    const split = page.locator("[data-by-v]");
+    assert.equal(await split.isEnabled(), true);
+    assert.equal(await split.isChecked(), true);
+    const count = () => page.evaluate(() => window.__cnxProbe.stats().network.nPoints);
+    const initial = await count();
+    await split.uncheck();
+    await page.waitForFunction((n) => {
+      const current = window.__cnxProbe.stats().network?.nPoints;
+      return current > 0 && current < n;
+    }, initial);
+    await split.check();
+    await page.waitForFunction((n) => window.__cnxProbe.stats().network?.nPoints === n, initial);
+    assert.deepEqual(page.problems, []);
+  } finally {
+    await page.close();
+  }
+});
+
 test("HL-01 to HL-16 network scopes, export entry and result tabs", { skip }, async () => {
   const page = await open();
   const shot = async (name) => {
