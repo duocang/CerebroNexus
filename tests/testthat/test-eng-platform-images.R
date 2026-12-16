@@ -27,6 +27,26 @@ test_that("a cropped mosaic discovers its transform without applying it twice", 
   reg <- eng_platform_registration(path, NULL)
   expect_identical(reg$format, "merscope")
   expect_equal(eng_image_registration(reg), c(0.5, 0, 0, 0.5, -2, -3))
+  # Follow the discovered transform all the way through the writer. Pixels
+  # (4,6) and (30,22) should land at (0,0) and (13,8) micrometres.
+  manifest <- list(spatial = list(sections = list(list(id = "000", name = "s"))))
+  refs <- list(list(section = "s", label = "DAPI", path = path))
+  pic <- eng_platform_defaults(refs, manifest)$images[[1]]
+  placement <- list(
+    registration = eng_image_registration(pic$registration),
+    axis = "down", box = c(0, 13, 0, 8)
+  )
+  out <- file.path(folder, "crop.cnx")
+  w <- cnxWriter(out, cnx_test_cells(2L))
+  w$dataset("crop")
+  w$add_section(
+    "s", rows = 1:2, xy = cbind(c(0, 13), c(0, 8)),
+    images = list(list(file = pic$file$path, placement = placement))
+  )
+  w$finalize()
+  saved <- cnx_read_json(file.path(out, "manifest.json"))
+  a <- unlist(saved$spatial$sections[[1]]$images[[1]]$affine)
+  expect_equal(matrix(a, 2) %*% rbind(c(4, 30), c(6, 22), 1), cbind(c(0, 0), c(13, 8)))
   direct <- as.list(c(1, 0, 0, 1, 0, 0))
   expect_identical(eng_platform_registration(path, direct), direct)
 })
