@@ -342,6 +342,11 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
         <div class="cnx-bar">
           <p class="cnx-status" role="status">
             {[session.shown.value === session.n ? "" : `showing ${session.shown.value.toLocaleString("en-US")} of ${session.n.toLocaleString("en-US")} cells`, session.notice.value ?? "", session.tiles.notice.value ?? ""].filter((t) => t !== "").join(" · ")}
+            {session.tiles.notice.value !== null && session.tiles.stats().errors > 0 && (
+              <button type="button" onClick={() => void session.tiles.retry()}>
+                Retry
+              </button>
+            )}
           </p>
           <CohortStrip session={session} />
         </div>

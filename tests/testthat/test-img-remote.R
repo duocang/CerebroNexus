@@ -194,3 +194,7 @@ test_that("the size of a remote file is remembered for 300 seconds", {
   img_remote_stat(url, "127.0.0.1", now + 301)
   expect_length(srv$log(), 2L)
 })
+
+test_that("a folder of TIFF files cannot be opened remotely", {
+  expect_error(img_remote_picture("https://example.org/focus/", "example.org"), "folder of TIFF")
+})
