@@ -68,3 +68,18 @@ Rscript -e 'devtools::test(filter = "eng-app-hosting")'
 从 R CMD build 生成的源包安装，确认安装目录里没有两个示例。只把包内下载地址临时指向本机镜像，走 downloadDemoData() 的下载、校验和解包。HLA & TCR 从版本目录返回 200。PBMC TCR & BCR 的版本目录刻意缺文件，404 后从 master 返回 200。再调用时请求总数仍为 3。翻转缓存中 HLA 压缩包的首字节后文件大小不变，重新调用只增加 1 个请求，校验值恢复原值。
 
 使用 createShinyApp() 生成应用并在本机 Shiny Server 上打开。浏览器分别读到 2,000 个细胞与 100 个基因、1,000 个细胞与 2,000 个基因。记录见 demo43b.log。未对外发布，未切换 launchCerebro() 入口，其他示例不在本次核对范围。
+
+### 2026-12-16 六套归档复核
+
+在 WSL 运行 `bash tools/verify/hosting/demo_local.sh`，记录为 resume31/demo6b.log。脚本要求数据名称与包里的演示目录完全相同。版本目录供给五份文件，PBMC 请求 404 后从回退目录下载。第二轮使用缓存，损坏一份后只修复该文件，最终七次 200、一次 404。六套均从临时安装的包起服务，在浏览器核对 Data info 的细胞数和基因数，无页面错误。
+
+| 数据 | 细胞 | 基因 |
+| --- | ---: | ---: |
+| HLA & TCR | 2000 | 100 |
+| PBMC TCR & BCR | 1000 | 2000 |
+| Mouse brain (Xenium) | 2000 | 248 |
+| Breast cancer (Visium) | 405 | 300 |
+| Trekker (four tissues) | 5020 | 200 |
+| All pages (made up) | 180 | 164 |
+
+普通 Xenium 子集不代替显微大图演示。只用了本机回环服务，未向外发布。公开启动函数的切换仍在 REL-03/05。

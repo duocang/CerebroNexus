@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # From the WSL checkout, with Chrome, Shiny Server and srcts dependencies installed.
-# Serve only the two ordinary demo archives over loopback. Use a fresh cache.
+# Serve all six bundled demo archives over loopback. Use a fresh cache.
 set -euo pipefail
 base=$(mktemp -d)
 echo "Temporary work directory: $base"
@@ -13,7 +13,7 @@ R CMD INSTALL --no-docs --no-help --no-html --no-demo --library="$R_LIBS" "$arch
 for ref in "v$version" master; do
   mkdir -p "$base/mirror/$ref/inst/extdata/examples/cnx"
 done
-cp inst/extdata/examples/cnx/hla-dextramer.cnx.tar "$base/mirror/v$version/inst/extdata/examples/cnx/"
+cp inst/extdata/examples/cnx/{hla-dextramer,xenium-mouse-brain,visium-breast-crop,trekker-4-tissues,complete-viewer}.cnx.tar "$base/mirror/v$version/inst/extdata/examples/cnx/"
 cp inst/extdata/examples/cnx/pbmc-tcr-bcr.cnx.tar "$base/mirror/master/inst/extdata/examples/cnx/"
 port=$(Rscript --vanilla -e 'cat(httpuv::randomPort())')
 python3 -m http.server "$port" --directory "$base/mirror" --bind 127.0.0.1 > "$base/download.log" 2>&1 &
@@ -24,7 +24,9 @@ library(CerebroNexus)
 args <- commandArgs(TRUE)
 base <- args[1]
 url <- paste0("http://127.0.0.1:", args[2], "/")
-ids <- c("HLA & TCR", "PBMC TCR & BCR")
+ids <- c("HLA & TCR", "PBMC TCR & BCR", "Mouse brain (Xenium)",
+         "Breast cancer (Visium)", "Trekker (four tissues)", "All pages (made up)")
+stopifnot(setequal(ids, names(getFromNamespace(".demo_datasets", "CerebroNexus"))))
 testthat::with_mocked_bindings({
   stopifnot(!any(file.exists(vapply(unname(getFromNamespace(".demo_datasets", "CerebroNexus")[ids]), getFromNamespace(".demoDataPath", "CerebroNexus"), ""))))
   dirs <- downloadDemoData(ids)
@@ -35,7 +37,7 @@ testthat::with_mocked_bindings({
     writeLines(paste0("R_LIBS=", file.path(base, "lib")), file.path(app, ".Renviron"))
   }
   stopifnot(identical(dirs, downloadDemoData(ids)))
-  stopifnot(length(grep("GET ", readLines(file.path(base, "download.log")))) == 3L)
+  stopifnot(length(grep("GET ", readLines(file.path(base, "download.log")))) == length(ids) + 1L)
   path <- getFromNamespace(".demoDataPath", "CerebroNexus")(getFromNamespace(".demo_datasets", "CerebroNexus")[[ids[1]]])
   stopifnot(startsWith(normalizePath(path), paste0(base, "/cache/")))
   checksum <- tools::md5sum(path)
@@ -46,11 +48,11 @@ testthat::with_mocked_bindings({
   close(con)
   stopifnot(!identical(checksum, tools::md5sum(path)))
   stopifnot(identical(dirs, downloadDemoData(ids)), identical(checksum, tools::md5sum(path)))
-  cat("Two demos cached without extra requests. Same-size damaged archive repaired.\n")
+  cat("Six demos cached without extra requests. Same-size damaged archive repaired.\n")
 }, .demo_data_url_base = url, .package = "CerebroNexus")
 RS
 cat "$base/download.log"
-test "$(grep -c 'GET .* 200 ' "$base/download.log")" -eq 3
+test "$(grep -c 'GET .* 200 ' "$base/download.log")" -eq 7
 test "$(grep -c 'GET .* 404 ' "$base/download.log")" -eq 1
 port=$(Rscript --vanilla -e 'cat(httpuv::randomPort())')
 cat > "$base/server.conf" <<EOF
@@ -77,7 +79,11 @@ import assert from "node:assert/strict";
 import { startBrowser } from "./tests/e2e/projection/harness.mjs";
 const browser = await startBrowser();
 try {
-  for (const [id, name, cells, genes] of [[1, "HLA & TCR", 2000, 100], [2, "PBMC TCR & BCR", 1000, 2000]]) {
+  for (const [id, name, cells, genes] of [
+    [1, "HLA & TCR", 2000, 100], [2, "PBMC TCR & BCR", 1000, 2000],
+    [3, "Mouse brain (Xenium)", 2000, 248], [4, "Breast cancer (Visium)", 405, 300],
+    [5, "Trekker (four tissues)", 5020, 200], [6, "All pages (made up)", 180, 164],
+  ]) {
     const page = await browser.newPage();
     const errors = [];
     page.on("pageerror", e => errors.push(e.message));
