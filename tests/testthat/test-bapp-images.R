@@ -441,6 +441,8 @@ test_that("set_picture adds a picture, or replaces the file of the same section 
     images[[1L]]$file$identity,
     eng_identity(a)
   )
+  expect_identical(images[[1L]]$align, list(opacity = 0.8))
+  images[[1L]]$align$opacity <- 0.35
   # the section's range, alignment and region are the user's: a new file keeps them
   ws$recipe <- eng_recipe_edit(
     ws$recipe,
@@ -461,6 +463,7 @@ test_that("set_picture adds a picture, or replaces the file of the same section 
   expect_identical(images[[1L]]$file$path, normalizePath(b, winslash = "/"))
   expect_identical(images[[1L]]$range, list(mode = "pixels"))
   expect_identical(images[[1L]]$region, "r1")
+  expect_identical(images[[1L]]$align$opacity, 0.35)
   # another label is another picture
   bapp_action_set_picture(
     ws,
