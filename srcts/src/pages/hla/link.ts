@@ -7,7 +7,7 @@ import type { Bridge } from "@cnx/bridge";
 import type { Dataset } from "@cnx/dataset";
 import type { Manifest } from "@cnx/protocol";
 import { MOTIF } from "./colouring";
-import { loadNetwork } from "./data";
+import { loadNetwork, parseTable } from "./data";
 import type { Chain, Network, OkChain } from "./data";
 import { loadGroup } from "../projection/data";
 import { lineageContext } from "./nettable";
@@ -36,6 +36,15 @@ export interface Scoped {
 export const SAMPLE_COLUMN = "sample";
 
 export class HlaLink {
+  readonly split = signal(false);
+
+  canRebuild(manifest: Manifest): boolean {
+    return (
+      this.bridge !== null &&
+      manifest.tables.some((t) => t.kind === "immune_repertoire")
+    );
+  }
+
   readonly chain = signal<string | null>(null);
   readonly minSize = signal(MIN_MOTIF);
   readonly unconnected = signal(false);
@@ -77,6 +86,7 @@ export class HlaLink {
   seedCohort(hla: Manifest["hla"] | undefined): void {
     if (this.seeded || hla === null || hla === undefined) return;
     this.seeded = true;
+    this.split.value = hla.receptor_key === "v_gene+cdr3";
     const all = hla.filters.sample ?? [];
     if (hla.initial_samples.length === 0 || hla.initial_samples.length >= all.length) return;
     this.scope.value = { ...this.scope.peek(), cohort: { ...this.scope.peek().cohort, sample: [...hla.initial_samples] } };
@@ -144,27 +154,128 @@ export class HlaLink {
   }
 
   /** The network of the chain for the scope and cohort now chosen; the same request is answered once. */
-  scoped(ds: Dataset, manifest: Manifest, chain: OkChain, net: Network): Promise<Scoped> {
+  scoped(
+    ds: Dataset,
+    manifest: Manifest,
+    chain: OkChain,
+    net: Network,
+  ): Promise<Scoped> {
     const spec = this.scope.peek();
-    const key = `${chain.id}|${specKey(spec)}`;
+    const key = `${chain.id}|${this.split.peek()}|${specKey(spec)}`;
     let made = this.scopes.get(key);
     if (made === undefined) {
-      made = this.makeScoped(ds, manifest, net, spec);
+      made = this.makeScoped(
+        ds,
+        manifest,
+        net,
+        spec,
+        chain.id,
+        this.split.peek(),
+      );
       this.scopes.set(key, made);
       made.catch(() => this.scopes.delete(key));
     }
     return made;
   }
 
-  private async makeScoped(ds: Dataset, manifest: Manifest, net: Network, spec: ScopeSpec): Promise<Scoped> {
+  private async makeScoped(
+    ds: Dataset,
+    manifest: Manifest,
+    net: Network,
+    spec: ScopeSpec,
+    chain: string,
+    split: boolean,
+  ): Promise<Scoped> {
     const narrowed = spec.kind !== "all" || Object.keys(spec.cohort).length > 0;
-    if (!narrowed) return { net, cells: null, restricted: null, input: null, cohortCells: null };
-    const typing = spec.kind === "all" ? NO_TYPING : await this.loadTyping(ds, manifest);
+    const changed = split !== (manifest.hla?.receptor_key === "v_gene+cdr3");
+    const subset = manifest.hla?.initial_samples ?? [];
+    const limited =
+      subset.length > 0 &&
+      subset.length < (manifest.hla?.filters.sample?.length ?? 0);
+    if (!narrowed && !changed && !limited)
+      return {
+        net,
+        cells: null,
+        restricted: null,
+        input: null,
+        cohortCells: null,
+      };
+    const typing =
+      spec.kind === "all" ? NO_TYPING : await this.loadTyping(ds, manifest);
     const input = await this.cellInput(ds, manifest, Object.keys(spec.cohort));
-    const units = manifest.hla?.observation_unit === "analysis_unit" ? { singular: "analysis unit", plural: "analysis units" } : { singular: "cell", plural: "cells" };
+    const units =
+      manifest.hla?.observation_unit === "analysis_unit"
+        ? { singular: "analysis unit", plural: "analysis units" }
+        : { singular: "cell", plural: "cells" };
     const cells = scopeCells(spec, typing, input, units);
+    const opening =
+      limited &&
+      spec.kind === "all" &&
+      Object.keys(spec.cohort).length === 1 &&
+      JSON.stringify(spec.cohort.sample) === JSON.stringify(subset);
+    if (this.bridge && this.canRebuild(manifest) && (!opening || changed)) {
+      const rows: number[] = [];
+      cells.side.forEach((v, i) => {
+        if (v) rows.push(i);
+      });
+      if (rows.length) {
+        const answer = await this.bridge.derive({
+          fingerprint: ds.fingerprint,
+          kind: "hla_network",
+          params: { chain, split, rows },
+        });
+        if (answer.empty === true) cells.side.fill(0);
+        else net = derivedNetwork(answer);
+      }
+    }
     const restricted = restrict(net, cells.side);
     const filtered = Object.keys(spec.cohort).length > 0;
-    return { net: restricted.net, cells, restricted, input, cohortCells: filtered ? inCohort(spec, input) : null };
+    return {
+      net: restricted.net,
+      cells,
+      restricted,
+      input,
+      cohortCells: filtered ? inCohort(spec, input) : null,
+    };
   }
+}
+
+function derivedNetwork(answer: Record<string, unknown>): Network {
+  function vector(key: string): number[] {
+    const values = answer[key];
+    if (!Array.isArray(values) || !values.every(Number.isFinite))
+      throw new Error("Invalid network " + key);
+    return values as number[];
+  }
+  const count = Uint32Array.from(vector("count"));
+  const n = count.length;
+  const xy = Float32Array.from(vector("xy"));
+  const start = Uint32Array.from(vector("start"));
+  const rows = Uint32Array.from(vector("rows"));
+  const comp = Uint32Array.from(vector("comp"));
+  const cluster = Int32Array.from(vector("cluster"));
+  const edges = Uint32Array.from(vector("edges"));
+  if (
+    !n ||
+    xy.length !== 2 * n ||
+    start.length !== n + 1 ||
+    start[n] !== rows.length ||
+    comp.length !== n ||
+    cluster.length !== n ||
+    edges.length % 2 ||
+    edges.some((i) => i >= n) ||
+    typeof answer.nodes !== "string"
+  )
+    throw new Error("Invalid network dimensions");
+  return {
+    n,
+    count,
+    xy,
+    start,
+    rows,
+    comp,
+    cluster,
+    edges,
+    table: parseTable(answer.nodes.split("\n"), n),
+  };
 }

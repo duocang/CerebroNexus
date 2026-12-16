@@ -130,7 +130,11 @@ vapp_hla_context_result <- function(dataset, file, canonical) {
     on.exit(unlink(tmp), add = TRUE)
     writeLines(
       as.character(jsonlite::toJSON(
-        vapp_hla_context_work(dataset),
+        if (is.null(canonical$chain)) {
+          vapp_hla_context_work(dataset)
+        } else {
+          vapp_hla_network_work(dataset, canonical)
+        },
         auto_unbox = TRUE,
         null = "null"
       )),
@@ -141,4 +145,64 @@ vapp_hla_context_result <- function(dataset, file, canonical) {
     }
   }
   jsonlite::fromJSON(file, simplifyVector = FALSE)
+}
+
+# Only dataset rows cross the bridge. Reconstruct the annotated input exactly
+# as the writer does, without applying its opening sample limit a second time.
+vapp_hla_network_canonical <- function(params, dataset) {
+  chains <- dataset$manifest$hla$chains
+  id <- params$chain
+  ids <- vapply(chains, function(x) x$id, character(1))
+  if (!is.character(id) || length(id) != 1L || !id %in% ids ||
+      !is.logical(params$split) || length(params$split) != 1L ||
+      is.na(params$split)) {
+    vapp_derive_error("invalid motif network settings")
+  }
+  rows <- unlist(params$rows, use.names = FALSE)
+  if (length(rows) && (!is.numeric(rows) || any(!is.finite(rows)) ||
+      any(rows != floor(rows) | rows < 0 | rows >= dataset$n_cells))) {
+    vapp_derive_error("invalid motif network rows")
+  }
+  list(
+    chain = chains[[match(id, ids)]]$chain,
+    split = params$split,
+    rows = sort(unique(as.integer(rows)))
+  )
+}
+
+vapp_hla_network_work <- function(ds, spec) {
+  entries <- Filter(
+    function(t) identical(t$kind, "immune_repertoire"),
+    ds$manifest$tables
+  )
+  if (!length(entries)) {
+    vapp_derive_error("The source repertoire is missing.")
+  }
+  frames <- lapply(entries, function(t) ds$table(t$kind, t$key))
+  names(frames) <- vapply(entries, function(t) t$key$sample, character(1))
+  hla <- ds$manifest$hla
+  groups <- intersect(names(hla$filters), ds$meta_names())
+  cols <- intersect(unique(c(groups, hla$lineage_column)), ds$meta_names())
+  cells <- ds$cell_names()
+  md <- data.frame(cell_barcode = cells)
+  if (length(cols)) {
+    md[cols] <- ds$meta_table(cols)
+  }
+  ir <- hla_annotate_ir_metadata(frames, md)
+  seg <- cnx_hla_segments(ir, spec$chain, cells)
+  seg <- seg[seg$cell_index %in% (spec$rows + 1L), , drop = FALSE]
+  if (!nrow(seg)) {
+    return(list(empty = TRUE))
+  }
+  frame <- cnx_hla_first_frame(
+    seg, groups, hla$lineage_column, spec$split, limit = FALSE
+  )
+  if (!hla_motif_graph_ok(frame$graph)) {
+    guard <- attr(frame$graph, "guard")
+    if (!is.null(guard)) {
+      vapp_derive_error(guard)
+    }
+    return(list(empty = TRUE))
+  }
+  cnx_hla_write_chain(NULL, NULL, frame, spec$split, seg$cell_index)
 }
