@@ -1305,7 +1305,7 @@
   - 产物：`xenium5k` 与 `xenium` 演示改为 CNX 并并入 `downloadDemoData()`（托管地址由所有者定）；Viv 的 MIT 夹具带上它们的许可证与 ATTRIBUTION；`DESCRIPTION` 的版权人条目（OpenJPEG）
   - 验收：下载后 `launchCerebro()` 能直接打开并显示图、通道、轮廓；ATTRIBUTION 与许可证文件齐全
 
-- [ ] **VIV-22 契约、数值参考与回归测试**（L）
+- [x] **VIV-22 契约、数值参考与回归测试**（L） — `5dce54b67`。133 项契约无漏重、55 个旧测试索引、同一夹具与 8.8.0 数值对照、坐标系变异检查见 viv-legacy-tests.md。R 1605 断言通过，跳过 1 项性能测试。
   - 规格：第 11 节
   - 依赖：VIV-02 至 VIV-08、VIV-14 至 VIV-17
   - 参考：旧 `tests/testthat/test-ome-tiff.R`；`NEWS.md` 8.7.0、8.8.0 条目里每条"修复了"的缺陷
