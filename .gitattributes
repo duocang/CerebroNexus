@@ -19,3 +19,6 @@ srcts/test/fixtures/tiles/*.bin -text
 
 # The demo data sets are tar files: never rewrite them.
 inst/extdata/examples/cnx/*.tar binary
+
+# Hosting checks run under Bash in the WSL mirror.
+tools/verify/hosting/*.sh text eol=lf
