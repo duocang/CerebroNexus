@@ -2300,6 +2300,9 @@ Viewer 和 Builder 是同一个项目的两条并行工作线，共用格式、�
 | VIV-806 | `saveRDS(sce, "slide.rds")` 后用 `readRDS("slide.rds")` 取回配准与引用，文件需仍在原位置。 |
 | VIV-807 | `downloadDemoData("Mouse brain (Xenium)")` 后交给建站函数。正式托管和大图示例按 A-03、VIV-21 验收。 |
 
+普通演示包默认使用版本标签和 master 两个路径。部署方可用 R 选项 `CerebroNexus.demo_mirror` 指定同一目录结构的 HTTPS 地址，或仅用于本机测试的 HTTP 回环地址。镜像不能改登记的包大小、MD5 或请求顺序。安装目录只读，发现损坏的随包文件时检查并修复用户缓存。两个大包的单独目录 `CerebroNexus.large_demos` 不随普通镜像更改。
+
+
 ### VP-05c 表单接入约定
 
 Spatial 把已有 Auto 放在 Point size 旁，开启时锁定当前倍率，关闭后继续编辑。保持 0.25–4 倍、各切片预设和缩放算法。Trekker 的 Colour by 按细胞分组、表达与分析、定位指标列出，保留选项标识和顺序。这两处接线随公共控件验收，页面其余调整归 VP-05i、VP-05n。

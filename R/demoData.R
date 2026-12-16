@@ -133,16 +133,35 @@
   }
   old <- options(timeout = max(300, getOption("timeout")))
   on.exit(options(old), add = TRUE)
-  for (path in paths) {
-    target <- .demoDataPath(path)
+  mirror <- getOption("CerebroNexus.demo_mirror")
+  if (!is.null(mirror)) {
+    if (!is.character(mirror) || length(mirror) != 1L || is.na(mirror) ||
+        !grepl("^https://[^/]+(/|$)|^http://127[.]0[.]0[.]1(:[0-9]+)?(/|$)", mirror) ||
+        grepl("[[:space:]?#@]", mirror)) {
+      stop("Invalid CerebroNexus.demo_mirror base URL.", call. = FALSE)
+    }
+    mirror <- paste0(sub("/+$", "", mirror), "/")
+  } else {
+    mirror <- .demo_data_url_base
+  }
+  targets <- vapply(paths, .demoDataPath, character(1), USE.NAMES = FALSE)
+  for (i in seq_along(paths)) {
+    path <- paths[[i]]
+    target <- targets[[i]]
     file <- .demo_data_files[.demo_data_files$path == path, ]
     if (.demoDataCached(target, file)) {
       next
     }
+    # Never repair a damaged installed copy in the package library.
+    cache <- file.path(.demoDataCacheRoot(), path)
+    if (!identical(target, cache)) {
+      targets[i] <- target <- cache
+      if (.demoDataCached(target, file)) next
+    }
     dir.create(dirname(target), recursive = TRUE, showWarnings = FALSE)
     ok <- FALSE
     for (ref in refs) {
-      url <- paste0(.demo_data_url_base, ref, "/inst/", path)
+      url <- paste0(mirror, ref, "/inst/", path)
       if (!quiet) {
         message(
           "Downloading ",
@@ -170,13 +189,13 @@
         "Could not download the demo file ",
         basename(path),
         " from ",
-        paste0(.demo_data_url_base, refs[[1L]], "/inst/", path),
+        paste0(mirror, refs[[1L]], "/inst/", path),
         ". Check the internet connection and try again.",
         call. = FALSE
       )
     }
   }
-  vapply(paths, .demoDataPath, character(1), USE.NAMES = FALSE)
+  targets
 }
 
 # Large microscopy examples need separate hosting. Never add them to the
@@ -259,7 +278,7 @@ downloadDemoData <- function(datasets = names(.demo_datasets)) {
   if (!is.character(datasets) || !length(datasets) || length(unknown)) {
     stop(
       "'datasets' must name demo data sets from: ",
-      paste0('"', names(.demo_datasets), '"', collapse = ", "),
+      paste0('"', c(names(.demo_datasets), cnx_demo_large_names), '"', collapse = ", "),
       ".",
       call. = FALSE
     )
