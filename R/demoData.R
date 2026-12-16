@@ -181,15 +181,20 @@
 
 # Large microscopy examples need separate hosting. Never add them to the
 # default download or use a cached archive from a different catalog entry.
-.demoLargeNames <- c("xenium", "xenium5k")
+cnx_demo_large_names <- c("xenium", "xenium5k")
 
-.demoLargeFetch <- function(name) {
-  entry <- getOption("CerebroNexus.large_demos", list())[[name]]
-  if (!is.list(entry) || !is.character(entry$url) || length(entry$url) != 1L ||
-      is.na(entry$url) ||
+cnx_demo_large_fetch <- function(name) {
+  catalog <- getOption("CerebroNexus.large_demos", list())
+  entry <- if (is.list(catalog) && sum(names(catalog) %in% name) == 1L) {
+    catalog[[name]]
+  }
+  fields <- c("url", "size", "md5")
+  if (!is.list(entry) || !all(fields %in% names(entry)) ||
+      anyDuplicated(names(entry)) > 0L || !is.character(entry$url) || length(entry$url) != 1L ||
+      is.na(entry$url) || grepl("[[:space:]]", entry$url) ||
       !grepl("^https://[^/]+/|^http://127[.]0[.]0[.]1(:[0-9]+)?/", entry$url) ||
       !is.numeric(entry$size) || length(entry$size) != 1L ||
-      !is.finite(entry$size) || entry$size <= 0 ||
+      !is.finite(entry$size) || entry$size <= 0 || entry$size != floor(entry$size) ||
       !is.character(entry$md5) || length(entry$md5) != 1L ||
       !grepl("^[0-9a-f]{32}$", entry$md5)) {
     stop("Configure the URL, size and MD5 for ", name,
@@ -250,7 +255,7 @@
 #'
 #' @export
 downloadDemoData <- function(datasets = names(.demo_datasets)) {
-  unknown <- setdiff(datasets, c(names(.demo_datasets), .demoLargeNames))
+  unknown <- setdiff(datasets, c(names(.demo_datasets), cnx_demo_large_names))
   if (!is.character(datasets) || !length(datasets) || length(unknown)) {
     stop(
       "'datasets' must name demo data sets from: ",
@@ -260,8 +265,8 @@ downloadDemoData <- function(datasets = names(.demo_datasets)) {
     )
   }
   files <- vapply(datasets, function(name) {
-    if (name %in% .demoLargeNames) {
-      return(.demoLargeFetch(name))
+    if (name %in% cnx_demo_large_names) {
+      return(cnx_demo_large_fetch(name))
     }
     .demoDataFetch(unname(.demo_datasets[name]))
   }, character(1), USE.NAMES = FALSE)
