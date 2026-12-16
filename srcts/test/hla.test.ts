@@ -200,6 +200,20 @@ describe("the session on the sample (6 TRB nodes, 3 edges, 3 components)", () =>
     expect(s.report().panels()[0]?.nVisible).toBe(0);
   });
 
+  it("refits on resize until a manual zoom, and reset uses the new size", async () => {
+    const s = await opened("tiny");
+    const camera = () => s.state.peek().panels[0]?.camera;
+    const wide = camera();
+    s.resize({ width: 310, height: 650 });
+    expect(camera()).not.toEqual(wide);
+    s.zoom("network", 1.4);
+    const manual = camera();
+    s.resize({ width: 600, height: 400 });
+    expect(camera()).toEqual(manual);
+    s.resetView("network");
+    expect(camera()).toEqual(wide);
+  });
+
   it("only redraws for a colour, and keeps the view", async () => {
     const s = await opened("tiny");
     const view = s.report().panels()[0]?.camera;
