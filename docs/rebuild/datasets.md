@@ -323,3 +323,9 @@ cosmx/source/Lung13_SMI_Flat_data.tar.gz 含 20 个 FOV 的 CellComposite、Cell
 新版在 `test-eng-source-spatialdata.R` 核对这些值，并单独选择 sec2 导出。
 真实小鼠脑 Visium 走原有的数字参考对照。双区域掩膜、分块质心、坐标系顺序和输入输出轴顺序不同的变换
 使用本地构造的样本，未取得 SpaceM、MIBI-TOF、IMC 的原始存储，不能据此推断这些样本已实测。
+
+### VIV-1111 · COMET、Orion 和 Stereo-seq 的格式夹具
+
+在仓库镜像根目录以 Python 3、NumPy 和 tifffile（实测 2026.11.26）运行 `python tools/verify/viv-platforms.py`。输入为 tests/testthat/fixtures/viv/multi-channel.ome.tif，版权 2020 viv，MIT 许可见同目录 LICENSE 和 ATTRIBUTION.md。裁剪、抽取、镜像并改变位深，写出两个不同通道顺序的多通道 OME-TIFF（SubIFD），再从同一通道重复取块写出普通 TIFF 和带缩略层的 TIFF。没有联网，也没有使用 CNX 写入器生成参考。输出位于 tests/testthat/fixtures/platform-images。
+
+test-img-platform-formats.R 检查两层所有通道同一地标的数值，平面版因 576 块触发转换提示，金字塔版可读且地标相同。仅证明这些存储格式，不涉及仪器特有标签、信号值、真实组织对齐或生物学验证。
