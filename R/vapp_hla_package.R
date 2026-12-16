@@ -4,7 +4,7 @@
 # `nodes.csv`, `edges.csv` and `motifs.csv` of the network of one chain at one
 # smallest motif size, and with a typing also `hla_typing.csv` and, once a
 # feature is locked, `allele_overlap.csv`. No Shiny here. The network is the one
-# the data set stores (the network of all cells, spec 4.9): the other scopes
+# the data set stores (possibly a limited opening cohort): live scopes
 # are not stored, so the package never claims one.
 
 VAPP_HLA_MIN_NODES <- c(2L, 10L)
@@ -181,6 +181,11 @@ vapp_hla_package_manifest <- function(
   if (!length(samples)) {
     samples <- unlist(hla[["filters"]][["sample"]], use.names = FALSE)
   }
+  # The writer can limit the opening cohort for large graphs. Scope
+  # "all" means no allele restriction, not necessarily every sample.
+  initial <- unlist(hla[["initial_samples"]], use.names = FALSE)
+  available <- unlist(hla[["filters"]][["sample"]], use.names = FALSE)
+  limited <- length(initial) > 0L && length(setdiff(available, initial)) > 0L
   unit_map <- tryCatch(
     vapp_hla_unit_map(if (has_typing) typing else NULL, samples),
     error = function(e) NULL
@@ -222,14 +227,28 @@ vapp_hla_package_manifest <- function(
   extra <- data.frame(
     field = c("network_source", "allele_overlap"),
     value = c(
-      paste(
-        "The network of all cells stored in the data set; the scopes of one",
-        "allele and of a Class I x Class II pair are not stored."
-      ),
+      if (limited) {
+        paste(
+          "Stored network with a limited opening cohort.",
+          "The dataset's initial samples are listed in initial_samples_json.",
+          "Live cohort filters and grouping changes are not applied."
+        )
+      } else {
+        paste(
+          "The network of all cells stored in the data set.",
+          "Live cohort filters and grouping changes are not applied."
+        )
+      },
       overlap %||% "(not written: no HLA typing)"
     ),
     stringsAsFactors = FALSE
   )
+  if (limited) {
+    extra <- rbind(extra, data.frame(
+      field = "initial_samples_json",
+      value = as.character(jsonlite::toJSON(as.character(initial), auto_unbox = FALSE))
+    ))
+  }
   rbind(manifest, extra)
 }
 

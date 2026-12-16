@@ -144,11 +144,11 @@ vapp_hla_ui <- function(id) {
       htmltools::tags$p(
         class = "cnx-result-note",
         paste(
-          "The tables behind the network of the chain, and a manifest of how",
-          "they were made: the nodes, edges and motifs of the network of all",
-          "cells at the smallest motif size set here, and with a typing the",
-          "typing and the overlap of the locked feature. A picture cannot be",
-          "recomputed or audited; these can."
+          "This package uses the stored network for this chain, which may",
+          "start with a subset of samples. It applies the size and isolated",
+          "node settings below. For your current filters and grouping, use",
+          "Download CSV on Network data. The package also includes the",
+          "manifest and, when available, typing and locked feature overlap."
         )
       ),
       htmltools::tags$div(
