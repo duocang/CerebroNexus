@@ -198,8 +198,10 @@ export function SectionPreview({ session, thumbs }: { session: SpatialSession; t
     return name === undefined ? null : (session.sections.find((s) => s.name === name)?.id ?? null);
   };
   return (
-    <div class="cnx-section-preview" onMouseOver={(e) => setAt(find(e.target))} onFocusIn={(e) => setAt(find(e.target))} onMouseLeave={() => setAt(null)} onFocusOut={() => setAt(null)}>
-      <MultiSelect chips keepOne tools="one" placeholder="Pick one or more sections" label="Sections" options={session.sections.map((x) => ({ value: x.id, label: x.name }))} values={session.chosen.value} onChange={(v) => void session.setSections(v)} />
+    // A selection reflows the chips and may put a different row under a
+    // stationary pointer. Only a real move or keyboard focus asks for a preview.
+    <div class="cnx-section-preview" onMouseMove={(e) => setAt(find(e.target))} onFocusIn={(e) => setAt(find(e.target))} onMouseLeave={() => setAt(null)} onFocusOut={() => setAt(null)}>
+      <MultiSelect chips keepOne tools="one" placeholder="Pick one or more sections" label="Sections" options={session.sections.map((x) => ({ value: x.id, label: x.name }))} values={session.chosen.value} onChange={(v) => { setAt(null); void session.setSections(v); }} />
       {at !== null && src !== null && <img class="cnx-thumb" src={src} alt={`Cells of ${session.sections.find((s) => s.id === at)?.name ?? at}`} />}
     </div>
   );

@@ -329,3 +329,7 @@ cosmx/source/Lung13_SMI_Flat_data.tar.gz 含 20 个 FOV 的 CellComposite、Cell
 在仓库镜像根目录以 Python 3、NumPy 和 tifffile（实测 2026.11.26）运行 `python tools/verify/viv-platforms.py`。输入为 tests/testthat/fixtures/viv/multi-channel.ome.tif，版权 2020 viv，MIT 许可见同目录 LICENSE 和 ATTRIBUTION.md。裁剪、抽取、镜像并改变位深，写出两个不同通道顺序的多通道 OME-TIFF（SubIFD），再从同一通道重复取块写出普通 TIFF 和带缩略层的 TIFF。没有联网，也没有使用 CNX 写入器生成参考。输出位于 tests/testthat/fixtures/platform-images。
 
 test-img-platform-formats.R 检查两层所有通道同一地标的数值，平面版因 576 块触发转换提示，金字塔版可读且地标相同。仅证明这些存储格式，不涉及仪器特有标签、信号值、真实组织对齐或生物学验证。
+
+### VIV-1110 · 四套本机多切片输入
+
+令 CNX_E2E_CNX 指向含 .cnx 目录的本地父目录。运行 `node --test tests/e2e/viv/sections.e2e.mjs`。Allen 59、EAE 52、MS 6、CosMx 8。真实输入各自只在首页打开一个切片，切换到最后一张时核对切片编号、点数、实际请求范围与错误。EAE、MS 有普通 RGB 图，Allen 和 CosMx 此副本无底图。大图的可见面板取数与滚动释放使用 pages-viv19-spatial.test.ts 的 59 切片夹具独立核对，不把这些真实输入算作 59 张真实显微大图。
