@@ -229,3 +229,22 @@ test_that("a file that cannot be read says why and does not hold the others up",
   expect_equal(unname(bapp_test_statuses(state)), c("failed", "ready"))
   expect_match(state$datasets[[1L]]$detail, ".+")
 })
+
+test_that("typed additions are visible together before the next queue tick", {
+  add_skip()
+  ws <- bapp_test_ws(workers = 1L)
+  dir <- withr::local_tempdir()
+  withr::local_options(cerebro.builder.read_roots = dir)
+  files <- file.path(dir, c("one.h5ad", "two.h5ad"))
+  expect_true(all(vapply(files, function(f) file.copy(test_path("fixtures", "anndata", "small_csr.h5ad"), f), TRUE)))
+  ws$ticking <- TRUE
+  bapp_ws_jobs(ws)
+  for (file in files) {
+    expect_true(bapp_action_add_sources(ws, list(paths = list(file)), "p")$ok)
+  }
+  expect_true(ws$refresh_pending)
+  expect_equal(unname(bapp_test_statuses(bapp_ws_state(ws))), c("queued", "queued"))
+  bapp_ws_tick(ws)
+  expect_false(ws$refresh_pending)
+  expect_true(all(c("d01/probe", "d02/probe") %in% names(ws$plan$nodes)))
+})

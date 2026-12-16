@@ -72,7 +72,13 @@ bapp_ws_add_paths <- function(ws, paths, typed = FALSE, upload = NULL) {
       ws$current <- added[[1L]]
     }
     bapp_ws_sources(ws, before)
-    bapp_ws_refresh(ws)
+    # Let the page receive the queued entry before planning the first read.
+    # Workspaces without a running timer still need the plan synchronously.
+    if (typed && isTRUE(ws$ticking)) {
+      ws$refresh_pending <- TRUE
+    } else {
+      bapp_ws_refresh(ws)
+    }
   }
   list(added = added, refused = refused)
 }

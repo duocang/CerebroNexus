@@ -129,13 +129,16 @@ export function OutputBar({ recipe, datasets, build, issues, refusals, connected
       )}
       {app && (
         <>
-          <ChoiceField field="output.initial_dataset" label="Opens on data set" value={out.initialDataset ?? ""} options={choices} disabled={!connected} onCommit={(v) => onSet("initial_dataset", orNone(v))} />
-          <ChoiceField field="output.initial_page" label="Opens on page" value={out.initialPage ?? ""} options={pages} disabled={!connected} onCommit={(v) => onSet("initial_page", orNone(v))} />
-          <TextField field="output.welcome" label="Welcome text" value={out.welcome} refusals={refusals} disabled={!connected} onCommit={(v) => onSet("welcome", orNone(v))} />
-          <CheckField field="output.upload_ui" label="Visitors can upload data" checked={out.uploadUi} disabled={!connected} onCommit={(v) => onSet("upload_ui", v)} />
-          {out.uploadUi && (
-            <NumberField field="output.max_upload_mb" label="Largest upload (MB)" value={out.maxUploadMb} min={1} max={MAX_UPLOAD_MB} refusals={refusals} disabled={!connected} onCommit={(v) => onSet("max_upload_mb", v)} />
-          )}
+          <details class="bld-connection-settings" data-field="output.start">
+            <summary>Opening view and uploads</summary>
+            <ChoiceField field="output.initial_dataset" label="Opens on data set" value={out.initialDataset ?? ""} options={choices} disabled={!connected} onCommit={(v) => onSet("initial_dataset", orNone(v))} />
+            <ChoiceField field="output.initial_page" label="Opens on page" value={out.initialPage ?? ""} options={pages} disabled={!connected} onCommit={(v) => onSet("initial_page", orNone(v))} />
+            <TextField field="output.welcome" label="Welcome text" value={out.welcome} refusals={refusals} disabled={!connected} onCommit={(v) => onSet("welcome", orNone(v))} />
+            <CheckField field="output.upload_ui" label="Visitors can upload data" checked={out.uploadUi} disabled={!connected} onCommit={(v) => onSet("upload_ui", v)} />
+            {out.uploadUi && (
+              <NumberField field="output.max_upload_mb" label="Largest upload (MB)" value={out.maxUploadMb} min={1} max={MAX_UPLOAD_MB} refusals={refusals} disabled={!connected} onCommit={(v) => onSet("max_upload_mb", v)} />
+            )}
+          </details>
           <CheckField field="output.login" label="Ask for a login" checked={out.login} disabled={!connected} onCommit={(v) => onSet("login", v)} />
           {out.login && (
             <>

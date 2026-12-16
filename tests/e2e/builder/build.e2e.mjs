@@ -116,7 +116,9 @@ describe("the shortest path", () => {
   });
 
   test("the login accounts are kept for the next build of this run, and the password is nowhere on the page", async () => {
-    await page.locator('[data-field="output.login"]').check();
+    // CheckField commits to R first and reflects the acknowledged state.
+    await page.locator('[data-field="output.login"]').click();
+    await page.waitForSelector('[data-field="output.login"]:checked');
     await page.locator('[data-field="account.user"]').fill("ann");
     await page.locator('[data-field="account.password"]').fill("a-long-password-1");
     await page.locator("[data-action=add-account]").click();

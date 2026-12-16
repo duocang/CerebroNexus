@@ -461,6 +461,7 @@ bapp_plan_nodes <- function(plan) {
 #' @return `TRUE` when the recipe changed.
 #' @noRd
 bapp_ws_refresh <- function(ws) {
+  ws$refresh_pending <- FALSE
   jobs <- bapp_ws_jobs(ws)
   if (is.null(jobs)) {
     return(invisible(FALSE))
@@ -583,6 +584,8 @@ bapp_ws_tick <- function(ws) {
   if (is.null(jobs) || isTRUE(ws$closed)) {
     return(invisible(FALSE))
   }
+  pending <- isTRUE(ws$refresh_pending)
+  if (pending) bapp_ws_refresh(ws)
   tasks <- eng_jobs_poll(jobs)
   bapp_ws_note_ended(ws, tasks)
   bapp_ws_note_ran(ws, tasks)
@@ -592,6 +595,7 @@ bapp_ws_tick <- function(ws) {
     bapp_ws_refresh(ws)
     ws$signature <- bapp_task_signature(eng_jobs_status(jobs))
   }
+  changed <- changed || pending
   if (changed || ws$preview_dirty || bapp_preview_finished(ws)) {
     changed <- bapp_ws_previews(ws) || changed
   }

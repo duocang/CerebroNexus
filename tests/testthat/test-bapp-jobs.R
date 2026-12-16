@@ -82,6 +82,19 @@ test_that("a data set that is cancelled stops, says so, and what the page shows 
   skip_if_not_installed("mirai")
   skip_if_not_installed("Seurat")
   ws <- bapp_test_ws(workers = 2L)
+  # Hold the workers at startup until the cancellation is issued. Without
+  # this barrier a fast probe can finish before the test asks it to stop.
+  gate <- withr::local_tempfile()
+  init <- ws$queue_options$init
+  body(init) <- bquote({
+    .(body(init))
+    limit <- Sys.time() + 60
+    while (!file.exists(.(gate))) {
+      if (Sys.time() > limit) stop("worker startup barrier timed out")
+      Sys.sleep(0.02)
+    }
+  })
+  ws$queue_options$init <- init
   # two different files: the same file twice would share its steps, and
   # stopping one would stop the other
   files <- c(
@@ -99,6 +112,7 @@ test_that("a data set that is cancelled stops, says so, and what the page shows 
     heard[[length(heard) + 1L]] <<- list(type = type, message = message)
   })
   reply <- bapp_action_cancel(ws, list(dataset = "d01"), "x")
+  expect_true(file.create(gate))
   expect_true(reply$ok)
   seen <- new.env()
   seen$log <- list()
