@@ -152,5 +152,13 @@ test("align a picture locally and commit once per edit", async (t) => {
   assert.equal(edits, baseline + 1);
   assert.equal(await panel.getByLabel("Opacity", { exact: true }).inputValue(), "0.99");
   await reset();
+  await page.getByText("Point appearance and orientation", { exact: false }).click();
+  await page.getByLabel("Rotate points only", { exact: false }).check();
+  const turn = page.getByLabel("View rotation", { exact: true });
+  const turnStart = edits;
+  await turn.fill("30");
+  await turn.press("Tab");
+  await wait(() => JSON.parse(window.__bldProbe.recipe.json).datasets[0].spatial.images.some(i => i.align?.rotation === -30));
+  assert.equal(edits, turnStart + 1);
   assert.deepEqual(page.problems, []);
 });
