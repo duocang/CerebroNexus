@@ -105,7 +105,7 @@ function probePanels(me: LinkedSession): ProbePanel[] {
     const facts = colourFacts(me, sp, ref.gene);
     const loaded = sp !== undefined && ready && facts.ready;
     const state: ProbePanel["state"] = me.status.value === "error" ? "error" : !loaded ? "loading" : nVisible === 0 ? "empty" : "ready";
-    const img = sp === undefined || ref.kind !== "section" ? null : me.images.current(sp.data);
+    const img = sp === undefined || (ref.kind !== "section" && ref.kind !== "trekker") ? null : me.images.current(sp.data);
     const al = sp === undefined || img === null ? null : me.images.alignOf(sp.data, img);
     const levels = sp === undefined || img === null ? [] : me.images.levels(sp.data, img);
     return {

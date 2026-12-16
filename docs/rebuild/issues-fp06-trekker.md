@@ -166,3 +166,7 @@
 The external preset now separates image bounds, centre-relative alignment and initial viewport bounds. Trekker and Linked views read the preset before registering the view. A change to framing leaves the tissue registration intact. UMAP retains its own camera. See contracts.md for the coordinate convention.
 
 Local resume31 evidence: trkR.log (75), trktest.log (97), trk31b.log (54, including four tissue backgrounds, camera centre 150/350 and opacity 0.3), alltrk.log (1,819 tests, lint, style, types and packaged assets). This covers the preset, without approving other parity differences.
+
+## Linked views / 2 · 2026-12-16
+
+The Linked settings drawer now exposes the same picture adjustments as the standalone Trekker view. The default opacity is 0.5. An explicit opacity takes precedence. The available picture list includes the app image and the embedded one. The registry used to populate only the RGB list, leaving the unified picture list empty. The panel probe now reports the active picture and its transform. trklfull.log 55/55 includes the real tissue orientation, an authored 0.3 changed to 0.65 and a separate default 0.5 check. lastlinked.log 1824/1824 with packaged assets.
