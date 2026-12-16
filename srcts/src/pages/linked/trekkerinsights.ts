@@ -63,7 +63,9 @@ export class LinkedInsights implements InsightsHost {
   async open(sp: LinkedSpace): Promise<void> {
     const me = this.me;
     void this.ensure().then(() => me.push(), (e: unknown) => me.fail(e));
-    sp.data.images = await trekkerPictures(sp, this.manifest, this.dataset.fingerprint, this.bridge);
+    const pictures = await trekkerPictures(sp, this.manifest, this.dataset.fingerprint, this.bridge);
+    sp.data.images = pictures.map((picture) => ({ ...picture, opacity: picture.opacity ?? 0.5 }));
+    sp.data.pictures = sp.data.images;
   }
 
   private async everyField(): Promise<Array<{ label: string; values: Float32Array }>> {

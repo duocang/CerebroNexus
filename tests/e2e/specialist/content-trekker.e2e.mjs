@@ -582,6 +582,18 @@ describe("FP-06 the picture of the app, on the tissue pictures of the four-tissu
     await page.close();
   });
 
+  test("Linked views keeps the Trekker preset and allows a local opacity edit", async () => {
+    const page = await openOn(browser, apps.preset, "page=linked_views&dataset=t", { width: 1440, height: 900 });
+    try {
+      await page.waitForFunction(() => window.__cnxProbe?.panels().some(p => p.space === "trekker:space" && p.image?.transform.opacity === 0.3));
+      await openSettings(page);
+      const opacity = page.getByLabel("Picture opacity value", { exact: true });
+      await opacity.fill("0.65");
+      await opacity.press("Tab");
+      await page.waitForFunction(() => window.__cnxProbe.panels().some(p => p.space === "trekker:space" && p.image?.transform.opacity === 0.65));
+    } finally { await page.close(); }
+  });
+
   test("the Trekker panel of the Linked views page has the same picture, upright, on the same bounds", async () => {
     const app = apps.bounds;
     const { width: W, height: H } = jpegSize(path.join(app.tmp, "tissue_01_he.jpg"));
@@ -590,6 +602,7 @@ describe("FP-06 the picture of the app, on the tissue pictures of the four-tissu
     await settled(page, 3000);
     const s = await snapshot(page);
     const k = s.panels.findIndex((p) => p.space === "trekker:space");
+    assert.equal(s.panels[k].image.transform.opacity, 0.5);
     const rect = s.controls.rects[k];
     const cam = s.panels[k].camera;
     const frame = await page.locator(".cnx-canvas-frame canvas").boundingBox();

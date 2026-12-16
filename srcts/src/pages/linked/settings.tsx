@@ -3,7 +3,7 @@
 import type { VNode } from "preact";
 import { PointSize, Section, Select, Slider, Switch } from "@cnx/ui";
 import { Filters } from "../projection/filters";
-import { Alignment } from "../spatial/alignment";
+import { AdjustPicture, Alignment } from "../spatial/alignment";
 import { CLIPS, clipLabel, isClip } from "./range";
 import type { LinkedSession } from "./session";
 import { DISSOLVE_MAX, DISSOLVE_STEP, NICHE_MAX, NICHE_MIN, NICHE_STEP } from "./trekkerpanel";
@@ -27,6 +27,23 @@ function SpatialMapping({ session }: { session: LinkedSession }): VNode | null {
       {t.hasConfidence() && <Slider label="Dissolve least-confident (%)" min={0} max={DISSOLVE_MAX} step={DISSOLVE_STEP} value={t.dissolve.value} onChange={(v) => set(() => (t.dissolve.value = v))} />}
       <Slider label="Niche radius (µm)" min={NICHE_MIN} max={NICHE_MAX} step={NICHE_STEP} value={t.radius.value} onChange={(v) => set(() => (t.radius.value = v))} />
       {t.hasEvidence() && <Switch label="Mark positioning evidence" checked={t.evidence.value} onChange={(on) => set(() => (t.evidence.value = on))} />}
+    </Section>
+  );
+}
+
+function TrekkerPicture({ session }: { session: LinkedSession }): VNode | null {
+  const panel = session.state.value.panels.find((p) => p.space.kind === "trekker");
+  const space = panel && session.spaceOf(panel.space);
+  const sec = space?.data;
+  if (!sec?.images.length) return null;
+  const images = session.images;
+  const current = images.picked(sec);
+  return (
+    <Section title="Trekker background" info="Adjust the picture behind the nuclei in this view.">
+      {sec.images.length > 1 && <Select label="Trekker picture" value={current?.id ?? null}
+        options={sec.images.map((image) => ({ value: image.id, label: image.label }))}
+        onChange={(id) => images.choose(sec.id, id)} />}
+      {current && <AdjustPicture key={current.id} images={images} sec={sec} bounds={sec.bounds} />}
     </Section>
   );
 }
@@ -60,6 +77,7 @@ export function LinkedSettings({ session, offerAll, onAll }: { session: LinkedSe
       </Section>
       <SpatialMapping session={session} />
       <Alignment session={session} />
+      <TrekkerPicture session={session} />
       <Filters session={session} />
     </div>
   );
