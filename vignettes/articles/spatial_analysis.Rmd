@@ -270,9 +270,38 @@ bioformats2raw input.tif pyramid.zarr
 raw2ometiff pyramid.zarr slide.ome.tif
 ```
 
+For an ordinary single-plane TIFF, libvips can make a tiled pyramid.
+
+```sh
+vips tiffsave input.tif output.tif --tile --pyramid --compression deflate --bigtiff
+```
+
+For Python workflows with tifffile, write the full-resolution image with
+`tile=(256, 256)` and `subifds` equal to the number of reduced levels. Write
+each reduced level with the same tile shape and `subfiletype=1`. Check the
+axes, physical pixel size and channel names before using the result.
+
 Inspect the levels with `readOmeTiffInfo()`. For a multi-file acquisition,
 retain the master and all companions together. A directory of independent
 TIFFs requires local access.
+
+## Which image inputs have been checked?
+
+The table describes the inputs used to check this release. A format test
+checks a file layout or a coordinate transform. It does not establish that
+every instrument export works. Keep the original data for comparison.
+
+| Input | Evidence | What was checked |
+|---|---|---|
+| Xenium V1 | Original file | Mouse brain morphology, 11 focal planes, contrast and orientation |
+| Xenium Prime 5K | Original files | Four focus files, cell polygons and registered centroids |
+| CosMx | Original files | Lung13 field positions and JPEG overlays for 20 fields |
+| Visium | Original crop and format tests | Breast tissue preview and alignment. The crop does not test a full slide TIFF |
+| Akoya | Format only | Synthetic QPTIFF directories and channel selection |
+| MERSCOPE | Format only | A small mosaic and the transform from micrometres to pixels |
+| MIBI-TOF and IMC | Format only | SpatialData tables, masks and instance IDs |
+| COMET and Orion | Format only | Multichannel OME layout |
+| Stereo-seq | Format only | Single-plane ssDNA conversion and pyramid loading |
 
 ## Serve a linked or remote image
 

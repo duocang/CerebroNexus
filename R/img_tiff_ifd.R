@@ -17,8 +17,10 @@ IMG_TIFF_COMPRESSIONS <- c(
 # What a picture needs to be converted to when it is stored some way the Viewer
 # cannot read.
 IMG_CONVERT_HINT <- paste0(
-  "Convert it once to a pyramidal OME-TIFF or OME-Zarr (bioformats2raw and ",
-  "raw2ometiff, or vips tiffsave --tile --pyramid)."
+  "Convert it once to a pyramidal OME-TIFF or OME-Zarr. ",
+  "Run bioformats2raw input.tif pyramid.zarr and then ",
+  "raw2ometiff pyramid.zarr slide.ome.tif. For a single plane, use ",
+  "vips tiffsave input.tif output.tif --tile --pyramid --compression deflate --bigtiff."
 )
 
 # The sample type of a directory, in the names of the manifest (spec 4.8.1), or
