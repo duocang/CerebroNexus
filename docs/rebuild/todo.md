@@ -824,6 +824,7 @@
   - 涉及文件：`srcts/src/pages/projection/*`、新增 `projection/projection.css`；`srcts/test/{projection,split,selected-cells}*`；`tests/e2e/projection/*`
 
 - [ ] **VP-05f 简单页与登录：Data info、Groups、Gene ID conversion、Colour management、About、Login**（M）
+  - c014c7415 后复核 e2e:stats 共 33 组、69 项通过，0 跳过。见 next31/statsLatest.log。不含完整登录套件。
   - 98c9dfddc 核对五项普通登录界面流程，指定五份 R 测试 214 条断言通过。见 vp05-simple.md，完整套件未通过验收。
   - 普通页已合并 `7e165c65f`，40 项浏览器和 134 项 R 断言。登录过渡与返回恢复已合并 `f71b79413`，3 项界面测试通过，仍缺完整登录套件及对照验收。 `79e8bdae2` 增加本机正常登录，三项界面流程通过。状态图在 vp05-simple.md 中分开记录。
   - 依据：第 2 节 DI-01 至 DI-14、第 3 节 GR-01 至 GR-12、第 4 节 GI-01 至 GI-05、第 5 节 CM-01 至 CM-07、第 6 节 AB-01 至 AB-06、第 8 节 LG-01 至 LG-10；`issues-vp05-frame.md` 的"待截图确认清单"第 5 至 8 条、"需要用户裁定"七条；`issues-vp05-gene.md` 的登录待截图项
@@ -1316,6 +1317,7 @@
   - 验收：契约编号无漏无重；旧 `test-ome-tiff.R` 的每个测试名在新测试里有对应；回归测试能在去掉对应修复时失败（用一次变异检查）
 
 - [ ] **VIV-23 端到端测试**（L） — `1535276d1`。measure-viv.md 覆盖 133 个编号。46 项渲染、远程断线与调色、15 项 Spatial 和 22 项 Linked 通过。演示下载、外部样本与公开启动器仍有缺口。 `1a9948754` 独立 TIFF 夹具、`328a07884` 四套真实切片与预览读取、`23f6cc1af` 拖动和多层切换均已验证。
+  - c014c7415 真实 Prime 四通道逐个改色、隐藏和恢复，独立窗口恢复分隔线和通道。修复加载提示遮挡按钮。见 measure-viv.md，仍缺指定外部样本与正式演示入口。
   - 7958e690b、7b3da4354 增补 Prime 5K 真实轮廓。厂商表逐个核对 63,162 个中心和轮廓，见 measure-viv.md。
   - 依赖：VIV-13a 至 VIV-13j、VIV-14 至 VIV-19、VIV-20（`tests/e2e/viv/` 里 VIV-13j 已建 `tile-render.e2e.mjs`，在同目录加文件）
   - 产物：`tests/e2e/viv/`：打开大图、缩放平移、开关通道与改色、Z/T、概览、拆分、轮廓、配准、区域参考、远程（本机范围请求服务器）、各种错误提示；固定视口截图比对；规则与 `npm run e2e` 一致
