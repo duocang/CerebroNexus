@@ -93,6 +93,7 @@ export class LinkedSession {
   readonly hotPanel = signal<string | null>(null);
   readonly labels = signal(false);
   readonly border = signal(false);
+  readonly darkOutline = signal(true);
   readonly square = signal(false);
   readonly autoSize = signal(false);
   readonly showAll = signal(false);

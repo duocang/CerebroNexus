@@ -38,6 +38,7 @@ export function LinkedSettings({ session, offerAll, onAll }: { session: LinkedSe
       <Section title="Appearance" info="How the cells are drawn: the size of a point (1 is the size the data set suggests) and how see-through it is. The same in every panel.">
         <Switch label="Group labels" checked={session.labels.value} onChange={(on) => { session.labels.value = on; session.push(); }} />
         <Switch label="Draw border around cells" checked={session.border.value} onChange={(on) => { session.border.value = on; session.push(); }} />
+        <Switch label="Outline points on dark pictures" checked={session.darkOutline.value} onChange={(on) => { session.darkOutline.value = on; session.push(); }} />
         <Switch label="Keep plots square" checked={session.square.value} onChange={(on) => { session.square.value = on; session.load(); session.push(); }} />
         <PointSize auto={{ on: session.autoSize.value, onChange: (on) => { session.autoSize.value = on; session.push(); } }} label="Point size" min={0.25} max={4} step={0.25} value={a.pointSize} onChange={(v) => session.setAppearance({ pointSize: v })} />
         <Slider label="Point opacity" min={0.1} max={1} step={0.05} value={a.opacity} onChange={(v) => session.setAppearance({ opacity: v })} />

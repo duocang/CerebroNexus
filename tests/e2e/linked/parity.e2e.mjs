@@ -120,6 +120,11 @@ describe("Linked views split and selection plot", () => {
     assert.equal(panels.length, 6);
     assert.equal(panels[0].nVisible, reference(app.a).columns.sample.counts[0]);
     await page.locator(".cnx-settings-button").click();
+    const outline = page.locator(".cnx-drawer .cnx-switch[data-switch='Outline points on dark pictures'] input");
+    assert.equal(await outline.isChecked(), true);
+    await outline.uncheck();
+    assert.equal(await outline.isChecked(), false);
+    await outline.check();
     for (const setting of ["Group labels", "Draw border around cells", "Keep plots square"]) {
       await page.locator(`.cnx-drawer .cnx-switch[data-switch='${setting}'] input`).check();
     }

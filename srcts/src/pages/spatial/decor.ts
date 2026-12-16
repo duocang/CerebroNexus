@@ -128,9 +128,15 @@ export class SpatialDecor {
   /** The ring a panel's points are drawn with, if any. A light ring on dark pictures grows with the point (old rule: from 2 px, whole at 8 px). */
   rim(darkPicture: boolean, pointPx: number): { color: string; width: number } | undefined {
     if (this.darkOutline.value && darkPicture) {
-      const grow = Math.round(Math.max(0, Math.min(1, (pointPx - 2) / 6)) * 20) / 20;
-      if (grow > 0) return { color: `#ffffff${Math.round(0.35 * grow * 255).toString(16).padStart(2, "0")}`, width: 0.8 * grow };
+      const rim = pictureRim(pointPx);
+      if (rim) return rim;
     }
     return this.border.value ? { ...BORDER } : undefined;
   }
+}
+
+export function pictureRim(pointPx: number): { color: string; width: number } | undefined {
+  const grow = Math.round(Math.max(0, Math.min(1, (pointPx - 2) / 6)) * 20) / 20;
+  if (grow > 0) return { color: `#ffffff${Math.round(0.35 * grow * 255).toString(16).padStart(2, "0")}`, width: 0.8 * grow };
+  return undefined;
 }
