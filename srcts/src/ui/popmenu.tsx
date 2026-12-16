@@ -5,7 +5,7 @@
 // (which then goes no further, so a drawer under it stays open), and when the
 // window or a parent scrolls.
 import type { ComponentChildren, VNode } from "preact";
-import { useEffect, useId, useRef, useState } from "preact/hooks";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 export interface PopTrigger {
   open: boolean;
@@ -27,6 +27,7 @@ export interface PopMenuProps {
 
 export function PopMenu({ trigger, children, class: className, menuClass, onToggle }: PopMenuProps): VNode {
   const uid = useId();
+  const list = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState<{ left: number; top: number; min: number }>({ left: 0, top: 0, min: 0 });
@@ -41,6 +42,21 @@ export function PopMenu({ trigger, children, class: className, menuClass, onTogg
     setOpen(true);
     onToggle?.(true);
   };
+  useLayoutEffect(() => {
+    const menu = list.current;
+    const triggerBox = root.current?.getBoundingClientRect();
+    if (!open || !menu || !triggerBox) return;
+    const gap = 4;
+    const below = window.innerHeight - triggerBox.bottom - gap;
+    const above = triggerBox.top - gap;
+    const box = menu.getBoundingClientRect();
+    const up = box.height > below && above > below;
+    const height = Math.min(box.height, Math.max(0, up ? above : below));
+    menu.style.maxHeight = height + "px";
+    menu.style.maxWidth = Math.max(0, window.innerWidth - 2 * gap) + "px";
+    menu.style.top = (up ? triggerBox.top - height : triggerBox.bottom) + "px";
+    menu.style.left = Math.max(gap, Math.min(triggerBox.left, window.innerWidth - box.width - gap)) + "px";
+  }, [open, at]);
   useEffect(() => {
     if (!open) return undefined;
     const away = (e: PointerEvent): void => {
@@ -73,7 +89,7 @@ export function PopMenu({ trigger, children, class: className, menuClass, onTogg
     <div class={`cnx-popmenu${className === undefined ? "" : ` ${className}`}`} ref={root}>
       {trigger({ open, toggle, menu: `${uid}-menu` })}
       {open && (
-        <div id={`${uid}-menu`} class={`cnx-popmenu-list${menuClass === undefined ? "" : ` ${menuClass}`}`} style={{ left: `${at.left}px`, top: `${at.top}px`, minWidth: `${at.min}px` }}>
+        <div ref={list} id={`${uid}-menu`} class={`cnx-popmenu-list${menuClass === undefined ? "" : ` ${menuClass}`}`} style={{ left: `${at.left}px`, top: `${at.top}px`, minWidth: `${at.min}px` }}>
           {typeof children === "function" ? (children as (close: () => void) => ComponentChildren)(close) : children}
         </div>
       )}

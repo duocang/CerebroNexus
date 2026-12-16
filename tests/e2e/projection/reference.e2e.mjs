@@ -90,11 +90,14 @@ for (const name of names) {
         if (meta?.levels !== undefined) {
           const [level, want] = Object.entries(refCol.levels.counts).sort((x, y) => y[1] - x[1])[0];
           await openSettings(page);
-          await page.locator(".cnx-select", { has: page.locator(".cnx-label", { hasText: "Add a filter" }) }).locator("button").click();
-          await page.locator("[role=option]").filter({ hasText: new RegExp(`^${col.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\s|$)`) }).first().click();
-          const row = page.locator(`.cnx-filter[data-column="${col}"]`);
+          const chip = page.locator(`.cnx-chip-button[data-column="${col}"]`);
+          await chip.click();
+          const row = page.locator(`[id="${await chip.getAttribute("aria-controls")}"]`);
+          const menuBox = await row.boundingBox();
+          assert.ok(menuBox && menuBox.y >= 0 && menuBox.y + menuBox.height <= page.viewportSize().height + 1, "all filter choices are reachable within the window");
           await row.locator("button", { hasText: "None" }).click();
           await row.locator(".cnx-check").filter({ hasText: new RegExp(`^\\s*${level.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`) }).locator("input").check();
+          await page.locator(".cnx-drawer[aria-label=Settings] .cnx-drawer-close").click();
           await closeSettings(page);
           await settled(page, 500);
           const shown = await page.evaluate(() => window.__cnxProbe.statusLine());

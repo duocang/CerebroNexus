@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
-import { canvasBox, settled, startAppOn, startBrowser } from "../projection/harness.mjs";
+import { canvasBox, openSettings, closeSettings, settled, startAppOn, startBrowser } from "../projection/harness.mjs";
 
 const folder = process.env.CNX_E2E_CNX;
 if (folder === undefined) throw new Error("set CNX_E2E_CNX to the folder with the .cnx data sets");
@@ -80,6 +80,7 @@ for (const name of names) {
         const colourMs = Date.now() - c0 - 400;
         s = await state(page);
         const asked = s.requests.length;
+        await openSettings(page);
         const clipTimes = {};
         for (const [label, clip] of [["1-99%", 0.01], ["2-98%", 0.02], ["5-95%", 0.05], ["Full range", 0]]) {
           const t = Date.now();
@@ -101,6 +102,7 @@ for (const name of names) {
         await page.locator("[role=option]", { hasText: "1-99%" }).first().click();
         await settled(page, 400);
 
+        await closeSettings(page);
         // one selection in the projection, both panels agree at the first frame that has it
         await page.evaluate(() => {
           window.__first = null;
@@ -140,9 +142,9 @@ for (const name of names) {
         await page.screenshot({ path: path.join(SHOTS, `ref-${name}.png`) });
 
         // saved, and loaded in a new session
-        await page.waitForFunction(() => !document.querySelector("[data-action=save-view]").disabled, null, { timeout: 60_000 });
+        await page.locator(".cnx-share-button").click();
         const wait = page.waitForEvent("download");
-        await page.locator("[data-action=save-view]").click();
+        await page.locator("dialog button", { hasText: "Download JSON" }).click({ timeout: 60_000 });
         const file = path.join(process.env.CNX_E2E_TMP ?? ".", `ref-view-${name}-${Date.now()}.json`);
         await (await wait).saveAs(file);
         const fresh = await browser.newPage({ viewport: { width: 1300, height: 900 } });

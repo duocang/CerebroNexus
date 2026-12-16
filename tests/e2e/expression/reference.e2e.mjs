@@ -11,7 +11,7 @@ import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { ROOT, settled, startAppOn, startBrowser } from "../projection/harness.mjs";
 import { addGenes, chartOf, channels, check, clearGenes, deriveRequests, openExpression, sameColour, showCharts, state, viridis } from "./helpers.mjs";
-import { choose } from "../projection/harness.mjs";
+import { choose, closeSettings } from "../projection/harness.mjs";
 
 const folder = process.env.CNX_E2E_CNX;
 if (folder === undefined) throw new Error("set CNX_E2E_CNX to the folder with the .cnx data sets");
@@ -69,6 +69,7 @@ for (const name of names) {
         const plain = await page.evaluate(({ r }) => window.__cnxProbe.drawOrder(0, Math.max(...r) + 1).filter((x, i) => x !== i).length, { r: rows });
         assert.equal(plain, 0, "the data set's own order when the switch is off");
         await check(page, "Highest expression on top", true);
+        await closeSettings(page);
         // EXP-C-02: the mean of three genes, no derive request
         await clearGenes(page, 400);
         await addGenes(page, present.slice(0, 3).join(","), 500);
@@ -136,7 +137,7 @@ for (const name of names) {
 
 /** The group columns the Group drop-down of the charts offers. */
 async function groupOptions(page) {
-  const box = page.locator(".cnx-select", { has: page.locator(".cnx-label", { hasText: /^Group$/ }) });
+  const box = page.locator(".cnx-select", { has: page.locator(".cnx-label", { hasText: "Select a group to show expression by:" }) });
   await box.locator("button").click();
   const options = await box.locator("[role=option]").allInnerTexts();
   await page.keyboard.press("Escape");
@@ -185,7 +186,7 @@ for (const name of names) {
         await check(page, "A panel for each gene", true);
         await page.locator(".cnx-summary").scrollIntoViewIfNeeded();
         const t1 = Date.now();
-        await choose(page, "Group", key);
+        await choose(page, "Select a group to show expression by:", key);
         await page.waitForFunction((k) => window.__cnxProbe.controls().groupColumn === k, key);
         await showCharts(page, "by_group");
         await page.waitForFunction(({ k, n }) => { const c = window.__cnxProbe.charts().find((x) => x.id === "by_group"); return c !== undefined && c.panels.length === n && c.panels[0].categories.length > 0; }, { k: key, n: found.length }, { timeout: 120_000 });
