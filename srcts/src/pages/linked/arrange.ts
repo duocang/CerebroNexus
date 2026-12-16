@@ -24,6 +24,13 @@ export interface Box {
   visible: boolean;
 }
 
+/** Bottom anchor in panel coordinates. The badge must clear the title
+ * when only a sliver of the next row is on screen. */
+export function badgeAnchor(rect: Box["rect"], viewportHeight: number): number | null {
+  const bottom = Math.min(rect.height, viewportHeight - rect.y) - GAP;
+  return bottom >= Math.max(64, 32 - rect.y) ? bottom : null;
+}
+
 export interface Arranged {
   boxes: Box[];
   columns: number;
