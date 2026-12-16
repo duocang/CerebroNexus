@@ -2284,6 +2284,21 @@ Viewer 和 Builder 是同一个项目的两条并行工作线，共用格式、�
 | `Cerebro`（类）、`saveCerebro`、`convertCerebro`、`buildViewerPack`、`readViewerPack`、`validateViewerPack` | 删除 |
 | 新增 | `validateCerebro`、`packCerebro`、`unpackCerebro`、`buildCerebro` |
 
+### 显微图接口去留（VIV-26）
+
+以下例子对应 `vignettes/articles/spatial_analysis.Rmd`。启动入口切换前以
+`createShinyApp()` 的参数为准。REL-03、05 切换后，`launchCerebro()` 同名参数沿用相同含义。
+
+| 清单 | 9.0 接口和示例 |
+|---|---|
+| VIV-801 | 保留 `readOmeTiffInfo("slide.ome.tif")$levels`，只读结构。 |
+| VIV-802 | 取消 `spatialImageReference()`。Seurat 的 `@misc$cerebro_spatial_images` 或 SCE 的同名元数据按切片和标签分层。例 `list(s = list(DAPI = list(path = "a.ome.tif", alignment = diag(3))))`。 |
+| VIV-803 | 导出函数接受 `spatial_images = list(s = "a.ome.tif")`。多图、channels、roi_field 和 roi_value 放在上述元数据叶子。原 bounds 和应用层 spatial_image_settings 改由配方 range、align 表达。 |
+| VIV-804 | `createShinyApp(datasets, "app", remote_image_hosts = "images.example.org", linked_image_dirs = normalizePath("images"))`。不设置时不开放外部地址。 |
+| VIV-805 | `readSpatialDataAsSCE("a.zarr", regions = "cells", spatial_images = "reference")`。转换入口同样支持区域、表、图片选择。 |
+| VIV-806 | `saveRDS(sce, "slide.rds")` 后用 `readRDS("slide.rds")` 取回配准与引用，文件需仍在原位置。 |
+| VIV-807 | `downloadDemoData("Mouse brain (Xenium)")` 后交给建站函数。正式托管和大图示例按 A-03、VIV-21 验收。 |
+
 ### VP-05c 表单接入约定
 
 Spatial 把已有 Auto 放在 Point size 旁，开启时锁定当前倍率，关闭后继续编辑。保持 0.25–4 倍、各切片预设和缩放算法。Trekker 的 Colour by 按细胞分组、表达与分析、定位指标列出，保留选项标识和顺序。这两处接线随公共控件验收，页面其余调整归 VP-05i、VP-05n。
