@@ -76,7 +76,13 @@ export async function takeShot(browser, shot) {
     lap("settled");
     const act = state[side];
     if (typeof act === "function") {
-      await act(c);
+      const artifact = await act(c);
+      if (state.exportPng) {
+        if (!Buffer.isBuffer(artifact) || artifact.toString("hex", 0, 8) !== "89504e470d0a1a0a") {
+          throw new Error("The Viewer did not export a PNG");
+        }
+        return { png: artifact, notes };
+      }
       lap("state done");
       if (state.keepMouse !== true) await page.mouse.move(vp.w - 2, vp.h - 2);
       await c.settle();

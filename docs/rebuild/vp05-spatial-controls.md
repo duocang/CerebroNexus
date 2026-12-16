@@ -13,3 +13,7 @@ WSL 1440_B14，icheck4 单测 40 项，icases7 的普通样本、区域和组轮
 WSL 1440_B14 · icases9.log 完整重跑上述普通页面 7 项，全部成功。截图统一使用 ishots9。单图 PNG 从 Share 里的 Download PNG 下载，图上显示基因名与最大值。该组刻意不含 tiled.e2e.mjs、大图对齐、分子与边界回归。
 
 isp43.log 首次完整 15 项。isp43b.log 加入选图后，Sections 菜单保持打开遮住 Columns，14 项通过、1 项超时。网格下改用一个分组菜单，选完切片后测试按 Escape 收起多选。isp43c.log 重跑 15/15，无跳过。截图目录 ishots43c，alignment.png 含预设预览。
+
+## 2026-12-16 并排核对
+
+旧版与新版均在 1440 × 900 打开本机数据。CerebroNexus-43-pairs.zip 的 paired43/spatial 包含单切片、网格、Appearance。resume31 下 vpout/spatial 有 Split 和 RGB 分通道，vpfixed/spatial 为修正图例后的 KLK3 与 Moran。vpdraw9/spatial 覆盖 Data、Background image 和 Group filters。vpdraw10/spatial 的 png 来自双方实际下载的文件，检查了 PNG 签名。旧版无可用的未选项时悬停超时，改为展开全部切片并悬停已选标签。vpdraw11/spatial 为重跑的悬停效果，分别检测旧卡片或高亮以及新版缩略图。旧页资源告警保留在各目录的 index.tsv。spatial31.log 浏览器 15/15，包含 Sample/ROI 和组轮廓。此处未计入 VP-05o 的性能复测。
