@@ -223,6 +223,14 @@ describe("LNK-C-03 one selection, every panel", () => {
     assert.ok(extra.length <= 1);
     assert.ok(!s.requests.some((r) => r.kind === "derive"));
     assert.equal(s.selection.source, "umap");
+    const card = page.locator(".cnx-compcard");
+    await card.getByRole("button", { name: "Hide the composition" }).click();
+    assert.equal(await card.locator("li").count(), 0);
+    await card.getByRole("button", { name: "Show the composition" }).click();
+    assert.ok(await card.locator("li").count() > 0);
+    const origin = await card.boundingBox();
+    await card.getByRole("button", { name: "Move the composition card" }).press("ArrowRight");
+    assert.ok((await card.boundingBox()).x > origin.x);
     await shot(page, "lnk-c-03-selection");
     // the 3-D panel rotates under the same gesture instead of selecting
     const k3 = s.panels.findIndex((p) => p.space === "projection:001");

@@ -45,3 +45,8 @@ Local resume31 evidence: trkR.log (75), trktest.log (97), trk31b.log (54, includ
 WSL 镜像 20261216_1919_FP10。四人样本在两种分组下分别有 736 和 731 个节点，各含 2000 行成员记录。另把起始样本限制为第一人，单独选择第四人，TRA 和 TRB 都返回其 525 行，分别为 107 和 121 个节点。初始限制由测试设置，未改动数据文件。
 
 本机记录位于 Projects/catch/rebuild/next31。real.log 真实数据 11 项、配对变体 1 项，standalone.log 19 项，full.log 的 R 测试 47 条断言，finalall.log 前端 1824 项，rules.log 无违规。first.log 的连续筛选超时在合并短间隔输入后复测通过。second.log 的按名称过滤运行对另一个文件无匹配且超时，已单独完整运行该文件。
+
+### Trekker 与选区卡片复核
+
+- 第 11 项的角标位置在 8a3a3b792 调整。Linked views 在面板可见部分的底边内放 Moran 角标。仅露出一条窄边时不显示，避免遮住标题。五种高度与滚动位置见 linked.test.ts。linkedall.log 的 118 个文件、1825 条前端测试通过。
+- CP-08、C-19 的 Spatial 与 Linked views 改用和 Projection 相同的组成卡片。折叠后保留计数，支持拖动和方向键。联动面板放大时为底部缩略图留出空间。SPT-C-02 与 LNK-C-03 在选区存在时折叠、恢复并用方向键移动卡片。comp.log 两项通过。

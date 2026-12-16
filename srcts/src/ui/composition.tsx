@@ -19,6 +19,7 @@ export interface CompositionCardProps {
   total: number;
   /** The column the groups are of. */
   column: string | null;
+  bottomInset?: number;
 }
 
 /** Where the card was left on the picture, in pixels from its top left corner; `null` is its place at the bottom left. Kept while the page stays open. */
@@ -30,7 +31,7 @@ export const compositionFolded = signal(false);
 const STEP = 16;
 const thousands = (n: number): string => n.toLocaleString("en-US");
 
-export function CompositionCard({ rows, selected, total, column }: CompositionCardProps): VNode {
+export function CompositionCard({ rows, selected, total, column, bottomInset }: CompositionCardProps): VNode {
   const card = useRef<HTMLDivElement>(null);
   const hold = useRef<{ pointer: number; x: number; y: number; from: { x: number; y: number } } | null>(null);
   const at = compositionAt.value;
@@ -43,7 +44,7 @@ export function CompositionCard({ rows, selected, total, column }: CompositionCa
     compositionAt.value = { x: Math.max(0, Math.min(room.x, x)), y: Math.max(0, Math.min(room.y, y)) };
   };
   return (
-    <div ref={card} class={`cnx-compcard${folded ? " cnx-folded" : ""}${hold.current === null ? "" : " cnx-dragging"}`} aria-label="Selection composition" style={at === null ? undefined : { left: `${at.x}px`, top: `${at.y}px`, bottom: "auto" }}>
+    <div ref={card} class={`cnx-compcard${folded ? " cnx-folded" : ""}${hold.current === null ? "" : " cnx-dragging"}`} aria-label="Selection composition" style={at === null ? (bottomInset === undefined ? undefined : { bottom: `${bottomInset}px` }) : { left: `${at.x}px`, top: `${at.y}px`, bottom: "auto" }}>
       <header>
         <button
           type="button"

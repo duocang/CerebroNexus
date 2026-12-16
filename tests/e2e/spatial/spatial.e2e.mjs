@@ -233,6 +233,14 @@ describe("SPT-C-02 a selection in a grid is of cells", () => {
     assert.ok(s.selection.rows.every((r) => mine.has(r)), "the rows are cells of the section that was boxed");
     assert.equal(s.panels[0].nSelected, s.selection.n);
     assert.equal(s.panels[1].nSelected, 0);
+    const card = page.locator(".cnx-compcard");
+    await card.getByRole("button", { name: "Hide the composition" }).click();
+    assert.equal(await card.locator("li").count(), 0);
+    await card.getByRole("button", { name: "Show the composition" }).click();
+    assert.ok(await card.locator("li").count() > 0);
+    const origin = await card.boundingBox();
+    await card.getByRole("button", { name: "Move the composition card" }).press("ArrowRight");
+    assert.ok((await card.boundingBox()).x > origin.x);
     // the table lists the same cells
     await page.locator(".cnx-selection-bar button", { hasText: "Table" }).click();
     await settled(page, 500);
