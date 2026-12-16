@@ -298,7 +298,7 @@ cosmx/source/Lung13_SMI_Flat_data.tar.gz 含 20 个 FOV 的 CellComposite、Cell
 | 清单 | 文件与出处 | 核验范围 |
 | --- | --- | --- |
 | 1101、506 | 10x Xenium V1 小鼠脑，旧包 2,136,455,319 字节，MD5 f4cf6eb8469b95df228c089e63092b7e | 无该包。JPEG 2000 解码用 srcts/test/fixtures/j2k 中 8、16 位块，单文件和多层读取另有真实 Prime 文件 |
-| 1102、507 | 10x Xenium Prime 5K，旧包 5,786,076,936 字节，MD5 2689ba7a7be7b73d70484a6aa9211e13 | 四通道和细胞为真实数据。旧包的轮廓、同视野计数和载入时间未验证 |
+| 1102、507 | 10x Xenium Prime 5K，旧包 5,786,076,936 字节，MD5 2689ba7a7be7b73d70484a6aa9211e13 | 本机四通道、63,162 个细胞和原始轮廓均已通过正式写入与浏览器核对，见下文。旧包的同视野计数和载入时间未验证 |
 | 1103 | Viv 第三方小样本 | 6c13f9a80 已引入，tests/testthat/fixtures/viv/ 下 24 个数据与元数据文件，详见 README.md、LICENSE、ATTRIBUTION.md。test-img-tiff-multifile.R 和 test-img-zarr.R 使用原始夹具，合成测试独立。 |
 | 1104、514 | CosMx NSCLC Lung13 | 全部 20 个原始视野。当前 Seurat 输入 82,800 个点全部在框内，比旧说明的 82,843 少 43，不补造坐标 |
 | 1105、601–604 | Vanderbilt 肾图，约 8.4 GB | test-img-remote.R 的本机服务覆盖请求行为。未测公网延迟和该图本身 |
@@ -333,3 +333,11 @@ test-img-platform-formats.R 检查两层所有通道同一地标的数值，平�
 ### VIV-1110 · 四套本机多切片输入
 
 令 CNX_E2E_CNX 指向含 .cnx 目录的本地父目录。运行 `node --test tests/e2e/viv/sections.e2e.mjs`。Allen 59、EAE 52、MS 6、CosMx 8。真实输入各自只在首页打开一个切片，切换到最后一张时核对切片编号、点数、实际请求范围与错误。EAE、MS 有普通 RGB 图，Allen 和 CosMx 此副本无底图。大图的可见面板取数与滚动释放使用 pages-viv19-spatial.test.ts 的 59 切片夹具独立核对，不把这些真实输入算作 59 张真实显微大图。
+
+### Xenium Prime 5K 实物复核 · VIV-1102
+
+将本机 large-examples 目录、从厂商 outs.zip 解出的四张 morphology_focus 图所在目录、全新输出路径和该压缩包依次传给 tools/reference/xenium_focus.R。第四个参数启用原始轮廓。输入的 Seurat 对象仅有 centroids。脚本按 cell_id 筛选厂商坐标，确认每个中心都有至少三个有限坐标顶点，在内存中加入 Seurat 分割层。正式引擎负责坐标方向、写入及校验。原对象与压缩包不变。
+
+本机 WSL 的 ~/tmp_cerebro/20261216_1946_Xenium-evidence/prime.cnx 已逐文件比对，清单 MD5 为 c86061420079d008638350a5d7546721。full 通过，63,162 个细胞、63,162 个多边形、1,577,979 个顶点。焦面 34154 × 23912，四通道八层。此清单摘要不等于旧版压缩包摘要。
+
+CNX_PRIME 指向该目录时，tests/e2e/viv/prime.e2e.mjs 在 1440 × 900 窗口核对四个通道。放大六次后有 1,441 个多边形、36,001 个顶点，关闭后为零，恢复后统计一致。bounds.bin 只请求一次。日志见 Projects/catch/rebuild/next31 的 xsource.log、keepprime.log、xbr.log 和 prime-real.png。没有用本机样本替代 Xenium V1，也未做计时验收。
