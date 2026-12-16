@@ -1835,7 +1835,7 @@
   - 验收：S-06 列出的每个动作都在
   - 做法与遗留见 `issues-builder.md`「B-20 / B-21」一节
 
-- [ ] **B-22 流程契约与端到端测试**（L）
+- [x] **B-22 流程契约与端到端测试**（L） — `57ae3657e`。full22.log 116/116、r22project.log 845/845，latest22.log 重验 13/13。三次点击、读取源 218700/210508 字节、22 个同卷硬链接，见 contracts-builder.md。
   - 规格：第 11 节
   - 依赖：B-10 至 B-21
   - 产物：`docs/rebuild/contracts-builder.md`；`tests/e2e/builder/`：最短路径、多数据集并行、改配置后重建、取消、打开 Project、源文件变化、构建中途关闭页面再打开
