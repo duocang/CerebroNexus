@@ -46,7 +46,7 @@ export function useSaveGate(session: LinkedSession | null): SaveGate {
   return { waiting, names: selection === null ? null : (named?.names ?? null) };
 }
 
-/** What the last save, load or share said, over the top of the canvas so that it moves nothing; a click puts it away. */
+/** What the last save, load or share said, in the status bar, clear of the picture controls. */
 export function ViewBanner({ session, gate }: { session: LinkedSession; gate: SaveGate }): VNode | null {
   const note = session.viewNote.value;
   if (gate.waiting !== null && session.state.value.selection !== null) {
@@ -58,8 +58,8 @@ export function ViewBanner({ session, gate }: { session: LinkedSession; gate: Sa
   }
   if (note === null) return null;
   return (
-    <p class="cnx-view-note" role={note.kind === "error" ? "alert" : "status"} data-view-note={note.kind} title="Click to put this away" onClick={() => (session.viewNote.value = null)}>
-      {note.text}
+    <p class="cnx-view-note" role={note.kind === "error" ? "alert" : "status"} data-view-note={note.kind}>
+      {note.text} <button type="button" aria-label="Dismiss view message" onClick={() => (session.viewNote.value = null)}>×</button>
     </p>
   );
 }

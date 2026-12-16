@@ -348,6 +348,7 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
               </button>
             )}
           </p>
+          <ViewBanner session={session} gate={gate} />
           <CohortStrip session={session} />
         </div>
       )}
@@ -373,7 +374,6 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
           <CompositionCard rows={session.composition.value} selected={session.selected.value} total={session.shown.value} column={session.compositionColumn ?? session.colorColumn()} bottomInset={session.enlarged.value === null ? 12 : STRIP + 3 * GAP} />
         )}
         {session !== null && <CellCardView session={session} frame={frame.current} />}
-        {session !== null && <ViewBanner session={session} gate={gate} />}
         {status === "loading" && <p class="cnx-loading">Loading…</p>}
         {(failure ?? session?.error.value) !== null && (failure ?? session?.error.value) !== undefined && (
           <p class="cnx-error" role="alert">

@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { checkDownloadedPng } from "../projection/download-png.mjs";
 import { after, before, describe, test } from "node:test";
 import { chipBox } from "../spatial/chips.mjs";
 import { canvasBox, choose, reference, settled, startApp, startBrowser } from "../projection/harness.mjs";
@@ -134,7 +135,7 @@ describe("Linked views split and selection plot", () => {
     await shot(page, "sample");
     const [download] = await Promise.all([page.waitForEvent("download"), page.getByTitle("Save this panel as a PNG file").first().click()]);
     assert.match(download.suggestedFilename(), /^linked-panel-.*[.]png$/);
-    await download.saveAs(path.join(SHOTS, "panel.png"));
+    await checkDownloadedPng(download, path.join(SHOTS, "panel.png"));
     await choose(page, "Colour by", "Separate panels");
     for (const gene of ["G001", "G002", "G003"]) {
       await page.locator("#cnx-linked-genes").fill(gene);

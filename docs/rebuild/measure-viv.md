@@ -68,3 +68,9 @@ viv.log 还保留首轮 Spatial 的下载跨盘复制 EPERM。改用 Linux 临�
 - 63,162 个中心和 63,162 个轮廓全数相符，共 1,577,979 个导出顶点。34154 × 23912，四通道，八层，完整校验通过。
 - prime.e2e.mjs 放大后出现 1,441 个轮廓和 36,001 个顶点，关掉再打开恢复原数。记录在 Projects/catch/rebuild/next31 的 xsource.log、prime_coords2.log、primefinal.log 和 prime-real.png。
 - 使用本机对象，未验证旧版发布包的完整组成。VIV-1104 的独立检查见 cosmx_lung.py，Lung13 取本机对象的 82,800 个细胞，不能替代旧清单的 82,843 个。
+
+### VIV-23 · Prime 5K 通道与联动布局
+
+- VIV-101 至 114、204 至 205、1102 的补充复核。prime.e2e.mjs 使用厂商 Prime 5K 焦面实物。Spatial 放大六次，在四个通道打开后逐个改色、隐藏和恢复。每次改色、隐藏均改变画面，恢复后画布中心 200 × 200 的组织区域与起始 PNG 逐字节相同，四组操作合计没有新增图块请求。只比较固定区域，避免把浮动控件状态算进图像。未测真显卡预算。
+- Linked views 改变首通道颜色，打开分隔线并交替设置右侧四通道。通过页面下载 JSON，在独立浏览器上下文读回。验证颜色、右侧四个开关、分隔线、提示可关闭及无页面报错。初次读回后成功提示拦住通道开关，见 primecycleB.log。现将提示移入状态栏，显式提供可用键盘操作的关闭按钮。primeD.log 两项通过。
+- link31C.log 的一项失败是 Playwright 将下载从 Linux 复制到 Windows 时出现 EPERM。link31D.log 使用 Linux 临时盘，联动 22 项全部通过。随后将 PNG 验证改成直接读取浏览器下载的字节，校验文件头、尺寸和结束标记，再写目标目录。exportShots.log 的联动与空间子集共 17 项通过，跨盘生成联动图 249 × 249 和空间图 918 × 510。两轮有重复项。记录目录为 Projects/catch/rebuild/next31。
