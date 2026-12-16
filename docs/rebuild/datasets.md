@@ -299,7 +299,7 @@ cosmx/source/Lung13_SMI_Flat_data.tar.gz 含 20 个 FOV 的 CellComposite、Cell
 | --- | --- | --- |
 | 1101、506 | 10x Xenium V1 小鼠脑，旧包 2,136,455,319 字节，MD5 f4cf6eb8469b95df228c089e63092b7e | 无该包。JPEG 2000 解码用 srcts/test/fixtures/j2k 中 8、16 位块，单文件和多层读取另有真实 Prime 文件 |
 | 1102、507 | 10x Xenium Prime 5K，旧包 5,786,076,936 字节，MD5 2689ba7a7be7b73d70484a6aa9211e13 | 四通道和细胞为真实数据。旧包的轮廓、同视野计数和载入时间未验证 |
-| 1103 | Viv 第三方小样本 | 未取得原分发包。用 test-img-tiff.R、test-img-zarr.R 合成多层、分通道和 Zarr 数据。RGB 与条带另见 test-cnx-tiled-writer.R |
+| 1103 | Viv 第三方小样本 | 6c13f9a80 已引入，tests/testthat/fixtures/viv/ 下 24 个数据与元数据文件，详见 README.md、LICENSE、ATTRIBUTION.md。test-img-tiff-multifile.R 和 test-img-zarr.R 使用原始夹具，合成测试独立。 |
 | 1104、514 | CosMx NSCLC Lung13 | 全部 20 个原始视野。当前 Seurat 输入 82,800 个点全部在框内，比旧说明的 82,843 少 43，不补造坐标 |
 | 1105、601–604 | Vanderbilt 肾图，约 8.4 GB | test-img-remote.R 的本机服务覆盖请求行为。未测公网延迟和该图本身 |
 | 1106、509 | Akoya LuCa-7color，约 2.1 GB | QPTIFF 仅合成目录结构，未做真实光谱对比 |
