@@ -250,7 +250,7 @@ export class ExpressionSession {
     try {
       const first = this.projections[0];
       if (first === undefined) throw new Error("this data set has no projection");
-      this.tools.open(this.dataset.fingerprint);
+      this.tools.open(this.dataset.fingerprint, this.manifest.defaults?.display?.cell_percent);
       const wanted = this.manifest.defaults?.projection;
       this.projection.value = this.projections.find((p) => p.name === wanted)?.id ?? first.id;
       const [names, index] = await Promise.all([this.dataset.geneNames(this.spaceName), this.dataset.geneIndex(this.spaceName)]);

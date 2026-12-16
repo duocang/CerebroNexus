@@ -214,9 +214,12 @@ describe("the session of the Spatial page", () => {
     const ds = catalog.select("tiny");
     ds.image = () => Promise.resolve({ width: 1, height: 1 } as unknown as ImageBitmap);
     const { port } = fakeRenderer();
-    const narrow = new SpatialSession(ds, await ds.manifest(), port, null);
+    const manifest = await ds.manifest();
+    const defaults = { ...manifest.defaults, display: { ...manifest.defaults?.display, cell_percent: 60, spatial_cell_percent: 25 } };
+    const narrow = new SpatialSession(ds, { ...manifest, defaults } as typeof manifest, port, null);
     narrow.resize({ width: 300, height: 200 });
     await narrow.open();
+    expect(narrow.state.value.appearance.pct).toBe(25);
     await settle();
     expect(narrow.uploads).toEqual(["000"]);
     const states = narrow.report().panels().map((p) => p.state);

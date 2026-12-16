@@ -982,7 +982,7 @@ cnxAssemble(path, fragments,
 | `d.spatial.point` | `{<section 名>: {point_size, point_opacity}}`，`point_size` 1 至 20、`point_opacity` 0.1 至 1，都可省，没写就没有预设（Viewer 用 `defaults`）。写进清单 `presets` 的同名两项（4.8）。单位同 `appearance.point_size`、`appearance.point_opacity` |
 | `d.spatial.roi` | `{<section 名>: {<ROI 列的取值>: {rotation_degrees, point_size, point_opacity}}}`，全部可省，范围同上。写进清单 `presets.rois`（4.8）。旧版把 ROI 当作"一个区域矩形"的想法（旧 schema 的 `rect`）取消：基线的 ROI 是 ROI 列的**取值**，设置按 section 再按取值存。需要 `roi_column` |
 | `d.attachments.{tables, images, immune, hla}` | `tables`：`[{file, sheet, name}]`；`images`：`[{file, name}]`；`immune`、`hla`：`[{file}]`（用户另外提供的免疫组库文件、HLA 分型表）。`file` 都是 `{path, identity}`，身份与源相同 |
-| `d.appearance` | `{point_size, point_opacity, variable_to_compare}`，并在清单 `defaults` 里有对应项（第 4.5 节）。旧的"显示细胞百分比"随抽样显示一并取消：新 Viewer 把全部点交给 GPU（第 10 节），不抽样 |
+| `d.appearance` | `{point_size, point_opacity, variable_to_compare}`，并在清单 `defaults` 里有对应项（第 4.5 节）。可选 display.cell_percent 和 display.spatial_cell_percent 取 10 至 100，分别是通用和 Spatial 首次显示比例（百分数）。Spatial 未填时沿用通用值，通用值未填时为 100。仅设置有比例控件的点图，既有视图及用户操作优先。全量数据保留，使用绘制时的掩膜，不更改导出数据 |
 | `d.acknowledged` | `[{"code": "BI-C07", "fact": "<依据的事实的短字符串>"}]`；依据的事实变了，同一编号作为新问题重新出现 |
 | `output.kind` | `"app"` 或 `"datasets"`；`output` 里的键全部可省（`dir`、`name` 没有默认值，缺它们是 E-15 的阻塞问题，不是 Schema 错误） |
 | `d.source` | `{kind:"file", path, format, identity}`、`{kind:"upload", path:"sources/<名>", format, identity}`、`{kind:"example", id}`、`{kind:"object", id, format:"seurat"|"sce"}`（内存里的对象，只给导出函数用，见 6.2）；文件的 `format` 取 `seurat_rds`、`seurat_qs2`、`sce_rds`、`sce_qs2`、`h5ad`、`h5mu`、`spatialdata`；`identity` 是 `{bytes, mtime, file_id}`，目录形式的源另有 `files`（E-06 定义） |

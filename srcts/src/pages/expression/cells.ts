@@ -100,8 +100,8 @@ export class CellTools {
   }
 
   /** A new data set: nothing of the old one is kept. */
-  open(fingerprint: string): void {
-    this.state.value = initialState(fingerprint, "gene_expression");
+  open(fingerprint: string, pct = 100): void {
+    this.state.value = setAppearance(initialState(fingerprint, "gene_expression"), { pct });
   }
 
   dispose(): void {

@@ -40,6 +40,8 @@ CNX_DISPLAY_KEYS <- list(
   ),
   gene_panel_mode = list(type = "enum", values = c("shared", "distinct")),
   gene_panel_palette = list(type = "enum", values = c("default", "soft")),
+  cell_percent = list(type = "range", min = 10, max = 100),
+  spatial_cell_percent = list(type = "range", min = 10, max = 100),
   projection_group_labels = list(type = "logical"),
   projection_draw_border = list(type = "logical"),
   projection_keep_square = list(type = "logical"),

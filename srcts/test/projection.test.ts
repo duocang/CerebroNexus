@@ -176,7 +176,7 @@ describe("the page's session", () => {
     const base = await ds.manifest();
     const manifest = {
       ...base,
-      defaults: { ...base.defaults, point_size: 2.5, point_opacity: 0.35, display: { projection_group_labels: true, projection_draw_border: true, keep_square: true } },
+      defaults: { ...base.defaults, point_size: 2.5, point_opacity: 0.35, display: { cell_percent: 60, spatial_cell_percent: 25, projection_group_labels: true, projection_draw_border: true, keep_square: true } },
     } as Manifest;
     const { port, calls } = fakeRenderer();
     const session = new ProjectionSession(ds, manifest, port, null);
@@ -185,6 +185,9 @@ describe("the page's session", () => {
     const spec = calls.panels.at(-1) as PanelSpec;
     expect(spec.size).toBe(2.5);
     expect(spec.opacity).toBe(0.35);
+    expect(session.state.value.appearance.pct).toBe(60);
+    session.setAppearance({ pct: 100 });
+    expect(session.state.value.appearance.pct).toBe(100);
     // the page's own switches start where the author put them; the plain key is the fallback of the page's own
     expect([session.look.labels.value, session.look.border.value, session.look.square.value]).toEqual([true, true, true]);
   });

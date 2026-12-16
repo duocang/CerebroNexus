@@ -36,6 +36,7 @@ export const DISPLAY_GROUPS: readonly DisplayGroup[] = [
       flag("group_labels", "Show group labels"),
       flag("draw_border", "Draw cell borders"),
       flag("keep_square", "Keep plots square"),
+      number("cell_percent", "Show % of cells by default", 10, 100, 5),
       number("label_size", "Group label size (CSS pixels)", 8, 24, 1),
       choice("font_family", "Group label font", [
         ["system-ui", "System"],
@@ -93,6 +94,7 @@ export const DISPLAY_GROUPS: readonly DisplayGroup[] = [
     id: "spatial",
     title: "Spatial",
     fields: [
+      number("spatial_cell_percent", "Show % of cells in Spatial", 10, 100, 5),
       flag("spatial_group_labels", "Show group labels"),
       flag("spatial_draw_border", "Draw cell borders"),
       flag("spatial_keep_square", "Square panels"),

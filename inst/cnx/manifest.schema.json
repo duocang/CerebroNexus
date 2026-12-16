@@ -732,6 +732,8 @@
                 "gene_palette": {"enum": ["cerebro_orange", "blues", "greens", "viridis"]},
                 "gene_panel_mode": {"enum": ["shared", "distinct"]},
                 "gene_panel_palette": {"enum": ["default", "soft"]},
+                "cell_percent": {"type": "number", "minimum": 10, "maximum": 100},
+                "spatial_cell_percent": {"type": "number", "minimum": 10, "maximum": 100},
                 "projection_group_labels": {"type": "boolean"},
                 "projection_draw_border": {"type": "boolean"},
                 "projection_keep_square": {"type": "boolean"},

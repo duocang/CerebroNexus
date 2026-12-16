@@ -119,7 +119,7 @@ export abstract class ScatterSession {
     public tokens: Tokens = DEFAULT_TOKENS,
     page = "scatter",
   ) {
-    this.state.value = initialState(dataset.fingerprint, page);
+    this.state.value = setAppearance(initialState(dataset.fingerprint, page), { pct: manifest.defaults?.display?.cell_percent ?? 100 });
     const display = manifest.defaults?.display;
     if (page === "trajectory" || page === "immune_repertoire") {
       const trajectory = page === "trajectory";
