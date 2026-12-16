@@ -9,7 +9,7 @@ import type { Picker } from "@cnx/interact";
 import { createRenderer } from "@cnx/render";
 import type { Renderer } from "@cnx/render";
 import type { SpaceRef } from "@cnx/state";
-import { Drawer, Legend, readTokens, THEME_EVENT } from "@cnx/ui";
+import { CompositionCard, Drawer, Legend, readTokens, THEME_EVENT } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { CellCardView } from "../projection/cardview";
 import { SelectedCellsPlot } from "../projection/selectedplotview";
@@ -370,21 +370,7 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
         {session !== null && layout !== undefined && <Panes onPng={savePng} session={session} layout={layout} refs={refs} />}
         {host !== null && <PicturePanels host={host} />}
         {session !== null && selection !== null && session.composition.value.length > 0 && (
-          <div class="cnx-composition" aria-label="Selection composition" style={session.enlarged.value === null ? undefined : { bottom: `${STRIP + GAP + 2 * GAP}px` }}>
-            <h4>
-              {session.selected.value.toLocaleString("en-US")} / {session.shown.value.toLocaleString("en-US")}
-            </h4>
-            <ul>
-              {session.composition.value.map((r) => (
-                <li key={r.label}>
-                  <span class="cnx-dot" style={{ background: r.color }} aria-hidden="true" />
-                  <span class="cnx-legend-label">{r.label}</span>
-                  <span>{r.count.toLocaleString("en-US")}</span>
-                  <span class="cnx-percent">{r.percent.toFixed(1)}%</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <CompositionCard rows={session.composition.value} selected={session.selected.value} total={session.shown.value} column={session.compositionColumn ?? session.colorColumn()} bottomInset={session.enlarged.value === null ? 12 : STRIP + 3 * GAP} />
         )}
         {session !== null && <CellCardView session={session} frame={frame.current} />}
         {session !== null && <ViewBanner session={session} gate={gate} />}

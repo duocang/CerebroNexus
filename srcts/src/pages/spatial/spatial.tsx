@@ -8,7 +8,7 @@ import { browserPickWorker, createPicker } from "@cnx/interact";
 import type { Picker } from "@cnx/interact";
 import { createRenderer } from "@cnx/render";
 import type { Renderer } from "@cnx/render";
-import { Drawer, Legend, PageHeader, PaneBar, PointSize, readTokens, Section, Select, SelectionStatus, SettingsButton, ShareButton, ShareDialog, Slider, THEME_EVENT } from "@cnx/ui";
+import { CompositionCard, Drawer, Legend, PageHeader, PaneBar, PointSize, readTokens, Section, Select, SelectionStatus, SettingsButton, ShareButton, ShareDialog, Slider, THEME_EVENT } from "@cnx/ui";
 import type { PageProps } from "../shell/shell";
 import { CellCardView } from "../projection/cardview";
 import { Filters } from "../projection/filters";
@@ -405,21 +405,7 @@ export function SpatialPage({ shell, dataset, bridge, report }: PageProps): VNod
         {paneTools !== null && <PaneBar tools={paneTools} />}
         {session !== null && layout !== undefined && ids.length > 1 && <PanelBar session={session} onPng={savePng} />}
         {session !== null && selection !== null && session.composition.value.length > 0 && (
-          <div class="cnx-composition" aria-label="Selection composition">
-            <h4>
-              {session.selected.value.toLocaleString("en-US")} / {session.shown.value.toLocaleString("en-US")}
-            </h4>
-            <ul>
-              {session.composition.value.map((r) => (
-                <li key={r.label}>
-                  <span class="cnx-dot" style={{ background: r.color }} aria-hidden="true" />
-                  <span class="cnx-legend-label">{r.label}</span>
-                  <span>{r.count.toLocaleString("en-US")}</span>
-                  <span class="cnx-percent">{r.percent.toFixed(1)}%</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <CompositionCard rows={session.composition.value} selected={session.selected.value} total={session.shown.value} column={session.compositionColumn ?? session.colorColumn()} />
         )}
         {session !== null && <GeneOverlay session={session} />}
         {session !== null && <CellCardView session={session} frame={frame.current} />}
