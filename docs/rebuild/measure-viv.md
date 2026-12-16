@@ -60,3 +60,11 @@
 | npm run e2e:canvas2d | 8/8 | canvas.log，七组对照见 compare.html |
 
 viv.log 还保留首轮 Spatial 的下载跨盘复制 EPERM。改用 Linux 临时盘保存并在测试结束后复制回 Windows，原断言不变。VIV-19 的 818 × 552 TIFF 在两种后端各自与导出 PNG 比较，均为零差异像素。不同后端相互比较时，空间底图与轮廓两种画面均有 0.12% 的像素不同。此次检查未补充缺失的外部样本，也未测量发布预算。
+
+### VIV-1102 · 本机 Prime 5K 的坐标复核
+
+用 7958e690b 的 tools/reference/xenium_focus.R 读取四个焦平面及厂商 outs.zip 的分割表。仅在临时对象补入轮廓，不改源文件。独立运行 `python3 tools/reference/prime_geometry.py prime.cnx outs.zip`。以细胞 ID 关联厂商 CSV 和 CNX，按格式转换到单精度并翻转纵坐标，逐点比较。允许闭环换起点、反向或省去重复的最后一点，仍要求相邻顶点顺序一致。检查图像像素到数据坐标的比例和方向。
+
+- 63,162 个中心和 63,162 个轮廓全数相符，共 1,577,979 个导出顶点。34154 × 23912，四通道，八层，完整校验通过。
+- prime.e2e.mjs 放大后出现 1,441 个轮廓和 36,001 个顶点，关掉再打开恢复原数。记录在 Projects/catch/rebuild/next31 的 xsource.log、prime_coords2.log、primefinal.log 和 prime-real.png。
+- 使用本机对象，未验证旧版发布包的完整组成。VIV-1104 的独立检查见 cosmx_lung.py，Lung13 取本机对象的 82,800 个细胞，不能替代旧清单的 82,843 个。
