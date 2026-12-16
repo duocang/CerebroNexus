@@ -54,3 +54,9 @@ WSL 的 catch/rebuild/resume35/simplefull.log 记录本机 CNX 清单可用时�
 | Gene ID | gene_id_conversion 3 | gene-id、gene-id-mouse |
 | Colour management | color_management 4 | colour-management、picker |
 | About | about 3 | about、about-320、about-390 |
+
+## 2026-12-16 欢迎语与表单对照
+
+- 本机 resume31/vpdraw16/data_info 的 welcome 全页对照用相同的 VP_WELCOME 文案，两个页面均检查文案可见。默认不设置时沿用 full 的无欢迎语画面。
+- resume31/login-{initial,busy,error,handoff}.side.png 对照初始、等待、错误和过渡。form31.sh 在回环地址启动仅含页面的 Shiny 外壳，使用各自的品牌、CSS、脚本和表单。空表单点击后核对 aria-busy。错误文案节点以及登录组件消失由测试模拟，未绑定账号服务，不作为认证结果。
+- simpleR31.log 的 Gene ID、配置与上传共 134 条断言通过，零跳过。完整登录套件未纳入此结论。

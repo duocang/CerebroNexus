@@ -86,7 +86,7 @@ export function startNew({ checkout, cnx, label, workDir, timeoutMs = 300_000 })
     datasets: [{ id: "main", name: label, path: cnx, fingerprint }],
     initial_dataset: "main",
     initial_page: "data_info",
-    welcome: null,
+    welcome: process.env.VP_WELCOME || null,
     host: "127.0.0.1",
     port: null,
     upload_ui: false,
