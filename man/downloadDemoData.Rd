@@ -9,7 +9,12 @@ downloadDemoData(datasets = names(.demo_datasets))
 \arguments{
 \item{datasets}{Names of the demo data sets to download; defaults to all of
 them: "HLA & TCR", "Mouse brain (Xenium)", "Breast cancer (Visium)",
-"Trekker (four tissues)", "PBMC TCR & BCR" and "All pages (made up)".}
+"Trekker (four tissues)", "PBMC TCR & BCR" and "All pages (made up)".
+The larger microscopy archives "xenium" and "xenium5k" must be requested
+explicitly. Set the option \code{CerebroNexus.large_demos} to a named list
+with an entry for each requested archive. Each entry is a list of
+\code{url} (HTTPS or local loopback), \code{size} (bytes) and
+\code{md5} (lowercase checksum of the CNX tar archive).}
 }
 \value{
 A named character vector with the folders of the unpacked data sets, the

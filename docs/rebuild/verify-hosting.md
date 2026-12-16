@@ -83,3 +83,11 @@ Rscript -e 'devtools::test(filter = "eng-app-hosting")'
 | All pages (made up) | 180 | 164 |
 
 普通 Xenium 子集不代替显微大图演示。只用了本机回环服务，未向外发布。公开启动函数的切换仍在 REL-03/05。
+
+### A-03 与 VIV-21 · 大图按名下载
+
+普通调用仍只下载六个小演示。显式指定 xenium5k 或 xenium 时，使用部署者在 CerebroNexus.large_demos 中登记的 HTTPS 地址、CNX tar 字节数与 MD5。仅允许回环测试使用 HTTP。没有登记时给出配置提示，不猜测托管地址。按归档摘要分开缓存。
+
+WSL 下运行 bash tools/verify/hosting/prime_local.sh 并传入由 xenium_focus.R 生成的完整 Prime 数据目录。packCerebro 生成约 2017.1 MB 的归档，回环服务器只服务临时目录。两次 downloadDemoData("xenium5k") 只发起一次下载。解包后 full 校验通过，启动 Viewer 验证四通道与 1,441 个可见轮廓。普通六套演示另跑 demo_local.sh，包含回退、损坏缓存修复和浏览器打开。记录见 Projects/catch/rebuild/next31 的 demostageB.log、demoregressionB.log 与 primefinal.log。初次以系统 tar 打包得到 ./manifest.json，读取器要求 manifest.json，已在正式脚本采用项目打包器。
+
+只核对回环服务与原始 Prime 5K 样本。缺 Xenium V1 文件、正式托管和公开 launchCerebro 入口的验证。
