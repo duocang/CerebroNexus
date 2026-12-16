@@ -50,3 +50,11 @@ WSL 镜像 20261216_1919_FP10。四人样本在两种分组下分别有 736 和 
 
 - 第 11 项的角标位置在 8a3a3b792 调整。Linked views 在面板可见部分的底边内放 Moran 角标。仅露出一条窄边时不显示，避免遮住标题。五种高度与滚动位置见 linked.test.ts。linkedall.log 的 118 个文件、1825 条前端测试通过。
 - CP-08、C-19 的 Spatial 与 Linked views 改用和 Projection 相同的组成卡片。折叠后保留计数，支持拖动和方向键。联动面板放大时为底部缩略图留出空间。SPT-C-02 与 LNK-C-03 在选区存在时折叠、恢复并用方向键移动卡片。comp.log 两项通过。
+
+### 2026-12-16 · 作者默认值与导出范围
+
+1. 73e51de4d。Builder 的通用百分比和 Spatial 覆盖值分别保存在 display.cell_percent 和 spatial_cell_percent。未设置均显示全部。只填通用值时 Spatial 沿用它。已有视图仍保留自己的比例，用户改滑块不改数据文件。pcte.log 的 10 项通过，实际填写 60 和 25，核对配方和导出结果。pctall.log 的 245 条 R 断言通过。前端首轮失败原因是添加测试属性时覆盖了网格预设，实际首面板变成分样本面板。保留预设并保留原滚动断言后，pctfix.log 的 22 项通过。
+2. 第 8 条。ad64c24cf 只在新加普通 PNG 或 JPEG 时写入透明度设置，初始不透明度为 0.8，替换文件保持原有值。opcheck.log 的 315 条断言通过。6f0a0d378 把空间切片与 ROI 点的不透明度下限改成 0。整套数据的默认值下限仍是 0.1。zerobuild.log 的 287 条 R 断言通过，zeroe2e.log 在三片区域分别试填 0、0.05、0.9，预览值完全一致。zeroall.log 在 118 个文件中通过 1825 条前端测试，生成类型、样式与构建产物核对通过。仍保留小数位移以免损失配准精度。区域按列取值，基线没有矩形编辑器，见 Q-014。
+3. 第 10 条。dc8a5e4e0 说明分析压缩包来自保存的网络。若数据集的起始样本受限，manifest.csv 列出 initial_samples_json。network_scope 的 all 只表示未按等位基因限制。Network data 的 CSV 可取当前过滤结果。此次未把实时重算的网络写入压缩包。hscope.log 两份 R 测试共通过 357 条。
+
+本节记录位于 Projects/catch/rebuild/next31。以上实现不代表所有者签署了其余例外。
