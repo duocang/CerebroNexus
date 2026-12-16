@@ -1,4 +1,4 @@
-import { openField, clickText, lassoRect, newChooseFrom, openInfo, openSettings, openShare, oldSelect } from "../lib/helpers.mjs";
+import { addGenes, pick, openField, clickText, lassoRect, newChooseFrom, openInfo, openSettings, openShare, oldSelect } from "../lib/helpers.mjs";
 
 const both = (fn) => ({ old: fn, new: fn });
 const allSections = (c) => clickText(c, "button", "All");
@@ -13,6 +13,26 @@ export default {
   dataset: "visium-prostate",
   states: {
     empty: { desc: "two sections (Visium prostate), the page as it opens", viewports: ["1440x900", "390x844"] },
+    split: {
+      desc: "each level of seurat_clusters in a separate panel",
+      ...both(c => pick(c, "Split by", "seurat_clusters", "spatial_projection_split_by")),
+    },
+    gene: {
+      desc: "KLK3 expression and spatial statistics",
+      ...both(async c => {
+        await geneMode(c);
+        await addGenes(c, ["KLK3"], "spatial_projection_feature_to_display");
+        await c.sleep(1800);
+      }),
+    },
+    rgb: {
+      desc: "RGB co-expression with a separate panel for each channel",
+      ...both(async c => {
+        await pick(c, "Display mode", "RGB co-expression", "spatial_projection_plot_type");
+        await c.sleep(900);
+        await pick(c, "RGB display", "Separate channels", "spatial_projection_rgb_layout");
+      }),
+    },
     multi: { desc: "all sections shown as a grid", ...both(allSections) },
     single: { desc: "a single section (Xenium Prime, one section with a picture)", dataset: "xenium-prime" },
     "sections-open": { desc: "the Sections field has the focus: the chosen sections and the list", ...both((c) => openField(c, "spatial_projection_sections", "Sections")) },
