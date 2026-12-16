@@ -1853,7 +1853,7 @@
   - 产物：`docs/rebuild/contracts-builder.md`；`tests/e2e/builder/`：最短路径、多数据集并行、改配置后重建、取消、打开 Project、源文件变化、构建中途关闭页面再打开
   - 验收：全过；点击数和文件读写遍数有断言
 
-- [ ] **B-23 流程预算核对**（M）
+- [x] **B-23 流程预算核对**（M） — `3bc2e2090`。见 measure-builder.md，重复构建 1.849–2.608 秒；1m 全程和 eae 编辑未达目标，保留 REL-02 复测。
   - 规格：第 10.5 节
   - 依赖：B-22、S-20
   - 产物：`docs/rebuild/measure-builder.md`
