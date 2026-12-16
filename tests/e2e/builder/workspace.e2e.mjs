@@ -266,7 +266,7 @@ describe("the keyboard alone", () => {
       if (stops.at(-1).includes("bld-build")) break;
     }
     assert.ok(stops.at(-1).includes("bld-build"), `the Tab stops were: ${stops.join(" > ")}`);
-    // the output options (B-08) are on the way: name, kind, folder, opens-on, welcome, upload, login
+    // The opening view and upload options share one disclosure in the output bar.
     // plus the "Connection settings" disclosure (FP-08): one stop while it is closed
     assert.ok(stops.length <= 11, `${stops.length} stops: ${stops.join(" > ")}`);
     await page.keyboard.press("Enter");

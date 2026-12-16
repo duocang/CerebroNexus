@@ -54,11 +54,24 @@ export interface ChoiceFieldProps {
 }
 
 export function ChoiceField({ field, label, value, options, disabled, onCommit }: ChoiceFieldProps): VNode {
+  // Large metadata lists otherwise repeat thousands of option nodes on
+  // every page. Expand before the native picker opens, including by keyboard.
+  const [active, setActive] = useState(false);
+  const large = options.length > 200;
+  const shown = large && !active ? options.filter((o) => o.value === value) : options;
   return (
     <label class="bld-field">
       <span class="bld-field-label">{label}</span>
-      <select data-field={field} value={value} disabled={disabled} onChange={(e) => onCommit((e.currentTarget as HTMLSelectElement).value)}>
-        {options.map((o) => (
+      <select
+        data-field={field}
+        value={value}
+        disabled={disabled}
+        onPointerDown={() => large && setActive(true)}
+        onFocus={() => setActive(true)}
+        onBlur={() => setActive(false)}
+        onChange={(e) => onCommit((e.currentTarget as HTMLSelectElement).value)}
+      >
+        {shown.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
           </option>

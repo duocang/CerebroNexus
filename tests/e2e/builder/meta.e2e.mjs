@@ -240,6 +240,15 @@ describe("a data set of a thousand columns", () => {
     console.log(`1000 columns: ${drawn} rows drawn, ${nodes} elements on the page`);
     assert.ok(nodes < 1500, `${nodes} elements`);
     await page.screenshot({ path: path.join(shots, "m3-wide.png") });
+    const compare = page.locator('[data-field="appearance.variable_to_compare"]');
+    await page.locator("details.bld-appearance > summary").click();
+    await compare.focus();
+    await page.waitForFunction(() => document.querySelector('[data-field="appearance.variable_to_compare"]').options.length === 1001);
+    const value = await compare.inputValue();
+    await compare.blur();
+    await page.waitForFunction(() => document.querySelector('[data-field="appearance.variable_to_compare"]').options.length === 1);
+    assert.equal(await compare.inputValue(), value);
+    await page.locator("details.bld-appearance > summary").click();
   });
 
   test("scrolls to the other columns at the speed of a page, and finds one by its name", async () => {
