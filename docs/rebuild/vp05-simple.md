@@ -60,3 +60,5 @@ WSL 的 catch/rebuild/resume35/simplefull.log 记录本机 CNX 清单可用时�
 - 本机 resume31/vpdraw16/data_info 的 welcome 全页对照用相同的 VP_WELCOME 文案，两个页面均检查文案可见。默认不设置时沿用 full 的无欢迎语画面。
 - resume31/login-{initial,busy,error,handoff}.side.png 对照初始、等待、错误和过渡。form31.sh 在回环地址启动仅含页面的 Shiny 外壳，使用各自的品牌、CSS、脚本和表单。空表单点击后核对 aria-busy。错误文案节点以及登录组件消失由测试模拟，未绑定账号服务，不作为认证结果。
 - simpleR31.log 的 Gene ID、配置与上传共 134 条断言通过，零跳过。完整登录套件未纳入此结论。
+
+- 2026-12-16：LG-08 使用测试应用新建的本地演示账号正常进入工作区，核对首个数据集指纹，表单离场，页面无错误。和初始表单及浏览器返回时的过渡恢复一起运行，resume31/normB.log 三项全部通过。此记录仅针对上述界面流程。About 深色主题与窄屏复核见 vp05-measure.md。

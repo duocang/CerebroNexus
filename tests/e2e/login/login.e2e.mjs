@@ -80,6 +80,20 @@ async function shot(page, name) {
 }
 
 describe("the sign-in form (LG-01 to LG-10, SHL-109)", () => {
+  test("LG-08: a local demo account opens the intended workspace", async () => {
+    const page = await openForm();
+    try {
+      await submit(page, USER, PASSWORD);
+      await page.waitForSelector("#cnx-app .cnx-shell", { timeout: 60_000 });
+      await page.waitForFunction(() => window.__cnxProbe?.fingerprint() != null, null, { timeout: 60_000 });
+      assert.equal(await page.evaluate(() => window.__cnxProbe.fingerprint()), app.a.fingerprint);
+      await page.waitForSelector("#auth-go_auth", { state: "detached" });
+      assert.deepEqual(page.problems, []);
+    } finally {
+      await page.close();
+    }
+  });
+
   test("LG-07: the transition screen clears on restored pages", async () => {
     const page = await openForm();
     // Simulate only the visual events. No form submission or navigation.
