@@ -25,7 +25,8 @@
 | 801–806 | 读元数据、配方、主机列表、区域和引用 | test-img-tiff.R、test-eng-images.R、test-vapp-tile.R、test-eng-source-spatialdata.R。公开启动器仍待切换 |
 | 1103 | Viv 的 OME-TIFF、多文件和三个 Zarr 格式，许可证与来源见 tests/testthat/fixtures/viv/ATTRIBUTION.md | test-img-tiff.R、test-img-tiff-multifile.R、test-img-zarr.R、test-cnx-tiled.R。resume31/fixtures31b.log 联合 1218 条通过，无跳过 |
 | 510、513、1111 | OME 多通道、平面 ssDNA 的转换提示、金字塔图打开 | test-img-platform-formats.R，rpf.log 23 项，pfhash.log 4 个 SHA-256 一致。仅格式 |
-| 807、1101–1102、1104–1110 | 演示入口、真实样本和外部夹具 | datasets.md、test-img-tiff-multifile.R、test-eng-source-spatialdata.R。缺少原始样本和托管的项目未验收 |
+| 1110、903 | 四套多切片数据只读所选切片，滚动释放合成大图 | viv/sections.e2e.mjs、pages-viv19-spatial.test.ts |
+| 807、1101–1102、1104–1109 | 演示入口、真实样本和外部夹具 | datasets.md、test-img-tiff-multifile.R、test-eng-source-spatialdata.R。缺少原始样本和托管的项目未验收 |
 | 901–905 | 网格、联动切片、背景选择和编辑 | spatial/spatial.e2e.mjs、linked/linked.e2e.mjs、viv/remote.e2e.mjs、pages-image-views.test.ts |
 | 906–908 | Canvas 2D 后备、PNG、切换时取消请求 | spatial/tiled.e2e.mjs、viv/tile-render.e2e.mjs |
 | 1001–1011 | 文件和编码错误、伴随文件、尺寸 | test-img-tiff.R、test-img-tiff-multifile.R、test-eng-images.R、tile-samples.test.ts |
@@ -42,3 +43,5 @@
   逐像素正确性单独由渲染套件和屏幕对 PNG 的测试验证。
 - `npm run e2e:spatial` 15 项、`npm run e2e:linked` 22 项通过。
 - R 组合测试 1605 项断言通过，0 错误。另有一项 CNX_TILE_LATENCY 属于性能验收，未启用。
+
+- VIV-1110 与 903，sec1110b.log 记录点击切片后 MS 多请求 003、CosMx 多请求 005。列表换行触发鼠标经过事件，悬停预览随即读取切片。改为鼠标移动或键盘聚焦触发。sec1110e.log 四套数据全部通过，单独悬停时缩略图正常。gridflow.log 空间、远程服务、WebGL2 与 Canvas 2D 画面、PNG 等 24 项全过，gridall.log 前端 1824 项、类型、样式、产物核对全过。
