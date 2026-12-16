@@ -30,6 +30,8 @@ test_that("the defaults are written with every key, null where not given", {
     metrics = list(nUMI = "nUMI", nGene = "nGene"),
     display = list(
       spatial_layout = "single",
+      spatial_cell_percent = 25,
+      cell_percent = 60,
       label_size = 12,
       color_clip = 0.02,
       group_labels = TRUE
@@ -64,8 +66,10 @@ test_that("the defaults are written with every key, null where not given", {
   # the display settings come out in the order of the catalogue
   expect_identical(
     names(d$display),
-    c("group_labels", "label_size", "color_clip", "spatial_layout")
+    c("group_labels", "label_size", "color_clip", "cell_percent", "spatial_cell_percent", "spatial_layout")
   )
+  expect_equal(d$display$cell_percent, 60)
+  expect_equal(d$display$spatial_cell_percent, 25)
   expect_identical(unlist(d$immune_tabs), c("Abundance", "Diversity"))
 })
 
@@ -82,6 +86,8 @@ test_that("a value outside its range or type refuses the whole call", {
   b(metrics = list(percent = "nUMI"))
   b(metrics = list(nUMI = "cluster"))
   b(metrics = list(nUMI = "missing"))
+  b(display = list(cell_percent = 9))
+  b(display = list(spatial_cell_percent = 101))
   b(display = list(label_size = 30))
   b(display = list(font_family = "Comic Sans"))
   b(display = list(color_clip = 0.03))

@@ -245,7 +245,7 @@ export class ProjectionSession {
     const ds = this.dataset.fingerprint;
     const s0 = initialState(ds, "projection", [newPanel({ kind: "projection", id: choice.projection }, choice.group === null ? { kind: "none" } : { kind: "meta", column: choice.group })]);
     // the colours the user chose are kept: they belong to the data set, not to this opening
-    this.state.value = { ...setAppearance(s0, { opacity: this.base.opacity }), palette: this.state.value.palette };
+    this.state.value = { ...setAppearance(s0, { opacity: this.base.opacity, pct: this.manifest.defaults?.display?.cell_percent ?? 100 }), palette: this.state.value.palette };
     await this.refresh();
   }
 

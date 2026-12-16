@@ -513,6 +513,8 @@ color_clip?: (0 | 0.01 | 0.02 | 0.05)
 gene_palette?: ("cerebro_orange" | "blues" | "greens" | "viridis")
 gene_panel_mode?: ("shared" | "distinct")
 gene_panel_palette?: ("default" | "soft")
+cell_percent?: number
+spatial_cell_percent?: number
 projection_group_labels?: boolean
 projection_draw_border?: boolean
 projection_keep_square?: boolean

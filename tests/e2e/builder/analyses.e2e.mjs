@@ -155,6 +155,11 @@ describe("the analyses and the author's presets", () => {
     const opacity = page.locator('[data-field="appearance.point_opacity"]');
     await opacity.fill("0.35");
     await opacity.press("Enter");
+    for (const [key, value] of [["cell_percent", "60"], ["spatial_cell_percent", "25"]]) {
+      const percent = page.locator(`[data-field="appearance.display.${key}"]`);
+      await percent.fill(value);
+      await percent.press("Enter");
+    }
     await page.locator('[data-field="appearance.display.projection_group_labels"]').selectOption("on");
     await page.locator('[data-field="appearance.immune_tabs.Abundance"]').click();
     await page.waitForFunction(() => JSON.parse(window.__bldProbe.recipe.json).datasets[0].appearance?.immune_tabs?.length === 1, null, { timeout: 20_000 });
@@ -162,6 +167,8 @@ describe("the analyses and the author's presets", () => {
     assert.equal(a.point_size, 2.5);
     assert.equal(a.point_opacity, 0.35);
     assert.equal(a.display.projection_group_labels, true);
+    assert.equal(a.display.cell_percent, 60);
+    assert.equal(a.display.spatial_cell_percent, 25);
     assert.deepEqual(a.immune_tabs, ["Abundance"]);
     await page.screenshot({ path: path.join(shots, "a4-appearance.png") });
   });
@@ -183,6 +190,8 @@ describe("the analyses and the author's presets", () => {
     assert.equal(d.point_size, 2.5);
     assert.equal(d.point_opacity, 0.35);
     assert.equal(d.display.projection_group_labels, true);
+    assert.equal(d.display.cell_percent, 60);
+    assert.equal(d.display.spatial_cell_percent, 25);
     assert.deepEqual(d.immune_tabs, ["Abundance"]);
     // one more edit of a preset: the queue is asked for no step before `assemble` again
     const seen = new Set((await probe(page, (p) => p.jobs)).map((j) => j.id));

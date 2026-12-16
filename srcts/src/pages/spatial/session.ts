@@ -230,7 +230,7 @@ export class SpatialSession {
     const ids = first === undefined ? [] : grid ? this.sections.map((s) => s.id) : [first.id];
     this.lastColumn = initialGroup(this.manifest);
     const s0 = initialState(this.dataset.fingerprint, "spatial", []);
-    this.state.value = { ...setAppearance(s0, { opacity: this.base.opacity }), palette: this.state.value.palette };
+    this.state.value = { ...setAppearance(s0, { opacity: this.base.opacity, pct: this.manifest.defaults?.display?.spatial_cell_percent ?? this.manifest.defaults?.display?.cell_percent ?? 100 }), palette: this.state.value.palette };
     this.chosen.value = ids;
     this.genes.open().catch((e: unknown) => this.genes.fail(e));
     try {

@@ -280,7 +280,7 @@ export class LinkedSession {
     const choice = initialChoice(this.manifest);
     this.lastColumn = choice.group;
     const panels = openingRefs(choice.projection, this.sections[0]?.id ?? null, this.hasTrekker).map((r) => newPanel(r, choice.group === null ? { kind: "none" } : { kind: "meta", column: choice.group }));
-    this.state.value = { ...setAppearance(initialState(this.dataset.fingerprint, "linked_views", panels), { opacity: this.base.opacity }), palette: this.state.value.palette };
+    this.state.value = { ...setAppearance(initialState(this.dataset.fingerprint, "linked_views", panels), { opacity: this.base.opacity, pct: this.manifest.defaults?.display?.cell_percent ?? 100 }), palette: this.state.value.palette };
     this.genes.open().catch((e: unknown) => this.genes.fail(e));
     await this.refresh();
   }
