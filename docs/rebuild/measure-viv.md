@@ -27,7 +27,8 @@
 | 510、513、1111 | OME 多通道、平面 ssDNA 的转换提示、金字塔图打开 | test-img-platform-formats.R，rpf.log 23 项，pfhash.log 4 个 SHA-256 一致。仅格式 |
 | 1110、903 | 四套多切片数据只读所选切片，滚动释放合成大图 | viv/sections.e2e.mjs、pages-viv19-spatial.test.ts |
 | 807、1101–1102 | 大包、缓存与真实图 | tools/verify/hosting/prime_local.sh、tests/e2e/viv/{xenium-v1,prime}.e2e.mjs，正式入口另见 A-03 |
-| 1104–1109 | 真实样本和外部夹具 | datasets.md、test-img-tiff-multifile.R、test-eng-source-spatialdata.R。缺少原始样本和托管的项目未验收 |
+| 1104 | Lung13 原始表、20 个视野和现有导出 | tools/reference/cosmx_source.py、tools/reference/cosmx_lung.py、tools/reference/cosmx_lung.R |
+| 1105–1109 | 真实样本和外部夹具 | datasets.md、test-img-tiff-multifile.R、test-eng-source-spatialdata.R。缺少原始样本和托管的项目未验收 |
 | 901–905 | 网格、联动切片、背景选择和编辑 | spatial/spatial.e2e.mjs、linked/linked.e2e.mjs、viv/remote.e2e.mjs、pages-image-views.test.ts |
 | 906–908 | Canvas 2D 后备、PNG、切换时取消请求 | spatial/tiled.e2e.mjs、viv/tile-render.e2e.mjs |
 | 1001–1011 | 文件和编码错误、伴随文件、尺寸 | test-img-tiff.R、test-img-tiff-multifile.R、test-eng-images.R、tile-samples.test.ts |
@@ -68,7 +69,7 @@ viv.log 还保留首轮 Spatial 的下载跨盘复制 EPERM。改用 Linux 临�
 
 - 63,162 个中心和 63,162 个轮廓全数相符，共 1,577,979 个导出顶点。34154 × 23912，四通道，八层，完整校验通过。
 - prime.e2e.mjs 放大后出现 1,441 个轮廓和 36,001 个顶点，关掉再打开恢复原数。记录在 Projects/catch/rebuild/next31 的 xsource.log、prime_coords2.log、primefinal.log 和 prime-real.png。
-- 使用本机对象，未验证旧版发布包的完整组成。VIV-1104 的独立检查见 cosmx_lung.py，Lung13 取本机对象的 82,800 个细胞，不能替代旧清单的 82,843 个。
+- VIV-1104，运行 `python3 tools/reference/cosmx_source.py Lung13_SMI_Flat_data.tar.gz cosmx.cnx`。厂商表的 82,843 个细胞逐一核对局部坐标、视野原点和全局坐标。CellComposite 的 20 张 JPEG 均为 5472×3648。现成 Seurat 对象与已有 CNX 的 Lung13 编号排序后完全一致，均为 82,800 个。两者比厂商表少相同的 43 个，原因未查明。导出后位置与厂商坐标最大相差 0.001303 像素以内。原始编号差集和图片尺寸检查见 finish17/lungraw2.log 和 lungids.log。
 
 ### VIV-23 · Prime 5K 通道与联动布局
 
