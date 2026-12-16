@@ -266,10 +266,18 @@ eng_export_build <- function(
     eng_export_projections(projections, names(src$embeddings()))
   )
   edit(c("spatial", "images"), eng_export_images(spatial_images))
-  edit(
-    c("spatial", "transform"),
-    eng_export_transforms(spatial_coordinate_transforms)
-  )
+  transforms <- eng_export_transforms(spatial_coordinate_transforms)
+  scales <- Filter(Negate(is.null), lapply(transforms, function(x) x$scale))
+  if (length(scales)) {
+    edit(c("spatial", "coordinate_scale"), scales)
+  }
+  views <- Filter(length, lapply(transforms, function(x) {
+    x$scale <- NULL
+    x
+  }))
+  if (length(views)) {
+    edit(c("spatial", "transform"), views)
+  }
   edit(c("spatial", "split_by"), spatial_split_by)
   if (length(spatial_reductions)) {
     edit(c("spatial", "reductions"), as.list(as.character(spatial_reductions)))
