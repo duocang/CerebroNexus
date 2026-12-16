@@ -17,7 +17,10 @@ convertSpatialDataToCerebro(
   nGene = NULL,
   add_all_meta_data = TRUE,
   projections = NULL,
-  verbose = TRUE
+  verbose = TRUE,
+  regions = NULL,
+  spatial_images = "auto",
+  table = NULL
 )
 }
 \arguments{
@@ -51,6 +54,16 @@ detected genes per cell; by default the usual names are looked for.}
 none); \code{NULL} takes the defaults of the engine.}
 
 \item{verbose}{Print the engine's remarks about the data set.}
+
+\item{regions}{Optional vector of region names. By default all are read.}
+
+\item{spatial_images}{\code{"auto"} (hires where there is one, otherwise
+lowres), a vector of image labels, or \code{FALSE} for none.
+Use \code{"reference"} with an unpacked directory to keep paths and
+registration matrices in \code{metadata(sce)$cerebro_spatial_images}.}
+
+\item{table}{Name of the table under \code{tables/}; by default \code{"table"}
+or the only one.}
 }
 \value{
 The path of the data set, invisibly.

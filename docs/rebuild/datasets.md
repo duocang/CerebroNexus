@@ -314,3 +314,12 @@ cosmx/source/Lung13_SMI_Flat_data.tar.gz 含 20 个 FOV 的 CellComposite、Cell
 在 WSL 运行 tools/reference/platform_registration.R，参数为 99f005820 的独立源码目录、已导出的两套 CNX 所在目录和 Lung13 原始目录。Xenium Prime 的四通道焦面图与旧函数读取平台矩阵后的逆变换一致。CosMx 的 20 个 FOV 逐个按原始位置表换算到显示坐标，再经旧函数读取，20 个映射均一致。原始区域与 82,800 个点的覆盖检查见 tools/reference/cosmx_lung.py。
 
 这是矩阵读取和方向检查。Xenium 采用按显示轴方向生成的单位配准 CSV，CosMx 从原始位置表生成矩阵。旧版自带流程导出的图片为合成 PNG，不能由此推断两个完整应用的画面一致。未补入外部 MERSCOPE 裁剪。
+
+#### SpatialData 的本地对照
+
+在 8.8.0 的独立副本中运行 `readSpatialDataAsSCE("tests/testthat/fixtures/anndata/small_sd_visium.zarr")`。
+两张切片 sec1、sec2 分别有 30、24 个细胞。图像为 36×40、32×36 像素，坐标范围从原点到
+(360,400)、(320,360)，所以两张图的像素到切片变换均为 (10,0,0,10,0,0)。
+新版在 `test-eng-source-spatialdata.R` 核对这些值，并单独选择 sec2 导出。
+真实小鼠脑 Visium 走原有的数字参考对照。双区域掩膜、分块质心、坐标系顺序和输入输出轴顺序不同的变换
+使用本地构造的样本，未取得 SpaceM、MIBI-TOF、IMC 的原始存储，不能据此推断这些样本已实测。
