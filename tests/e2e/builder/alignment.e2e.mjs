@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { ROOT, startBrowser } from "../projection/harness.mjs";
 import { viewport } from "./lib/pixelcompare.mjs";
 
-for (const mode of ["combined", "rotate", "flip", "scale", "shift", "large"]) {
+for (const mode of ["combined", "rotate", "flip", "scale", "shift", "large", "roi", "multi", "visium", "xenium"]) {
   test("B-13l: draft and assembled pixels agree without reloading: " + mode, async () => {
     const temp = process.env.CNX_E2E_TMP;
     if (!temp) throw new Error("CNX_E2E_TMP is required");
@@ -49,6 +49,7 @@ for (const mode of ["combined", "rotate", "flip", "scale", "shift", "large"]) {
       await page.waitForFunction(() => window.compare.applied());
       const result = await page.evaluate(() => window.compare.pixels());
       console.log("B-13l", mode, result);
+      await page.screenshot({ path: path.join(dir, "comparison.png"), fullPage: true });
       assert.equal(result.backend, result.viewerBackend);
       assert.equal(result.reused, true);
       assert.equal(result.requests, 0);
