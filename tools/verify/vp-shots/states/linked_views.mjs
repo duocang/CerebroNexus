@@ -1,12 +1,19 @@
+import { settingsSection } from "../lib/helpers.mjs";
 import { chipBox } from "../../../../tests/e2e/spatial/chips.mjs";
 import { pick, clickText, openField, lassoRect, openInfo, openSettings, openShare, plotBox } from "../lib/helpers.mjs";
 
 const both = (fn) => ({ old: fn, new: fn });
 
+async function showOldPanels(c) {
+  const button = c.page.locator("[data-cerebro-cap-unlock]:visible").first();
+  if (await button.isVisible()) await button.click();
+  await c.sleep(800);
+}
+
 const extraPanel = (dataset, label, prefix) => ({
   dataset,
   desc: label + " panel with the projection",
-  old: async c => { await c.sleep(1000); },
+  old: showOldPanels,
   new: async c => {
     const checkbox = await chipBox(c.page, label);
     if (!(await checkbox.isChecked())) await checkbox.click();
@@ -39,8 +46,7 @@ export default {
         await c.sleep(1000);
         const genes = ["KLK3", "MSMB", "ACPP", "EPCAM", "ACTB", "KRT8"];
         if (c.side === "old") {
-          const all = c.page.locator("#panel_cap_unlock_checkbox");
-          if (await all.isVisible()) await all.check();
+          await showOldPanels(c);
           const input = c.page.locator("#cv-gene-ctl .selectize-input input").first();
           for (const gene of genes) {
             await input.focus({ timeout: 8000 });
@@ -49,6 +55,9 @@ export default {
             await input.press("Enter");
             await c.sleep(600);
           }
+          await input.press("Escape");
+          await input.blur();
+          await showOldPanels(c);
         } else {
           await c.page.locator(".cnx-settings-button").click();
           await c.page.locator(".cnx-drawer .cnx-switch[data-switch^='Show all panels'] input").check();
@@ -74,8 +83,25 @@ export default {
     },
     selection: { desc: "a lasso in the first panel (the others highlight the cells)", ...both((c) => lassoRect(c, [0.3, 0.3], [0.7, 0.7])) },
     enlarge: { desc: "the first panel enlarged", ...both((c) => clickText(c, "button", "Enlarge")) },
+    "settings-data": settingsSection("cv-more-btn", "Data"),
+    "settings-image": settingsSection("cv-more-btn", "Background image"),
+    "settings-filters": settingsSection("cv-more-btn", "Group filters"),
+    "settings-mapping": settingsSection("cv-more-btn", "Spatial mapping", "trekker-demo"),
     settings: { desc: "the Settings drawer open", ...both((c) => openSettings(c, "cv-more-btn")) },
     info: { desc: "the Info dialog", ...both((c) => openInfo(c, "coordinated_views_info")) },
+    "copy-link": {
+      desc: "old sharing options beside the new Copy link result, with the local address masked",
+      old: openShare,
+      new: async c => {
+        await c.page.locator("[data-action=share-link]").click();
+        const field = c.page.getByLabel("Link to this view");
+        await field.waitFor();
+        if (!await field.evaluate(input => new URL(input.value).hash.startsWith("#view="))) {
+          throw new Error("Missing view fragment");
+        }
+        await c.page.addStyleTag({ content: ".cnx-link-box {color: transparent !important; background: #ddd !important} .cnx-link-box::selection {color: transparent; background: #ddd}" });
+      },
+    },
     share: { desc: "the Share dialog", ...both(openShare) },
   },
 };

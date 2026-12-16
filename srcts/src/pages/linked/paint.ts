@@ -2,6 +2,7 @@
 // shown, the flags of the points, the counts, the legend, the colour bar, the
 // selection as far as it is drawn, and each panel's space, camera and colouring.
 import { computeMask, countShown, legendCounts, levelColors } from "@cnx/derive";
+import { pictureRim } from "../spatial/decor";
 import { outlineCells } from "../spatial/outlinelayer";
 import { outlineRows } from "./outlineRows";
 import type { Coloring, PanelSpec } from "@cnx/render";
@@ -263,7 +264,13 @@ export function draw(me: LinkedSession): void {
       const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
       const across = first === undefined ? 0 : first.levels[0].width * Math.hypot(first.affine[0], first.affine[1]) * scale * dpr;
       const layer = me.images.layer(sp.data, across);
-      if (layer !== undefined) spec.image = layer;
+      if (layer !== undefined) {
+        spec.image = layer;
+        if (me.darkOutline.value && me.images.isDark(sp.data)) {
+          const rim = pictureRim(spec.size);
+          if (rim) spec.rim = rim;
+        }
+      }
       // a large tiled picture goes through the tile pipeline; a panel that is a thumbnail asks for none
       const tiles = sp.ref.kind === "section" ? me.tiles.forPanel(id, sp.data, rect, cam, s.imageViews) : undefined;
       if (tiles !== undefined) spec.tiles = tiles;
