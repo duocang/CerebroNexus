@@ -1,7 +1,7 @@
 // Install the current build in an isolated library first. CNX_E2E_LIB selects
 // it for Builder and R_LIBS makes it available to the exported app.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { test } from "node:test";
@@ -32,6 +32,26 @@ test("VIV-10: preview TIFF channels and planes without editing the recipe", asyn
   await page.locator("[data-action=preview-view-spatial]").click({ timeout: 240000 });
   await page.locator(".bld-pictures summary").press("Enter");
   const section = page.locator(".bld-pictures fieldset").first();
+  const source = section.locator("[data-image-source]");
+  await source.locator("summary").click();
+  await source.getByLabel("Image label").fill("Remote slide");
+  const remote = source.getByRole("button", {name: "Add remote image"});
+  const address = source.getByLabel("Remote image URL");
+  await address.fill("https://example.invalid/slide.ome.tif?temporary=1");
+  assert.ok(await remote.isDisabled());
+  await address.fill("https://example.invalid/slide.ome.tif");
+  assert.ok(await remote.isDisabled());
+  await source.getByRole("button", {name: "Allow example.invalid for this app"}).click();
+  await remote.click();
+  const added = section.locator('[data-picture="Remote slide"]');
+  await added.waitFor();
+  await page.waitForFunction(() => window.__bldProbe.recipe.json.includes("example.invalid"));
+  page.once("dialog", dialog => dialog.accept());
+  await added.getByRole("button", {name: "Remove"}).click();
+  await added.waitFor({state:"detached"});
+  if (!await source.getByLabel("Image label").isVisible()) await source.locator("summary").click();
+  await source.getByRole("button", {name: "Remove host example.invalid"}).click();
+  await page.waitForFunction(() => !window.__bldProbe.recipe.json.includes("example.invalid"));
   const add = section.getByRole("button", { name: "Add PNG, JPEG or TIFF" });
   const name = section.getByLabel("New picture name");
   await add.press("Enter");
@@ -66,10 +86,65 @@ test("VIV-10: preview TIFF channels and planes without editing the recipe", asyn
   assert.ok(tiles.some(([status,z,t])=>status===200 && z==="2" && t==="1"), JSON.stringify(tiles));
   assert.ok(tiles.every(([status])=>status===200));
   await page.screenshot({path:path.join(tmp,"planes.png")});
+  const settings = section.locator("[data-channel-defaults]").first();
+  await settings.locator("summary").click();
+  const first = settings.locator("fieldset").first();
+  await first.getByLabel("Display name").fill("Nuclei");
+  await first.getByLabel("Colour").fill("#33cc99");
+  await first.getByLabel("Minimum").fill("15");
+  const apply = settings.getByRole("button", { name: "Apply channel defaults" });
+  assert.ok(await apply.isDisabled());
+  await first.getByLabel("Maximum").fill("5");
+  assert.ok(await apply.isDisabled());
+  await first.getByLabel("Maximum").fill("201");
+  await apply.click();
+  await page.waitForFunction(() => window.__bldProbe.recipe.json.includes("Nuclei"));
+  await control.getByText("Nuclei", {exact: true}).waitFor();
+  const registration = section.locator("[data-registration]").first();
+  await registration.locator("summary").click();
+  const matrix = registration.getByLabel("Pixel transform");
+  const save = registration.getByRole("button", {name: "Apply registration"});
+  await matrix.fill("1,2,2,4,0,0");
+  assert.ok(await save.isDisabled());
+  await matrix.fill("1,0,0,-1,7,9");
+  await save.click();
+  await page.waitForFunction(() => window.__bldProbe.recipe.json.includes("registration"));
+  await page.getByText(/^Spatial sections /).click();
+  await page.getByLabel("ROI column", {exact:true}).selectOption({label:"cell_type"});
+  const roi = section.locator("[data-picture] select").first();
+  await roi.locator("option").nth(1).waitFor({state:"attached"});
+  const [region] = await roi.selectOption({index:1});
+  assert.ok(region);
+  await page.waitForFunction(() => window.__bldProbe.recipe.json.includes('"region"'));
+  for (const [label, relative] of [["Bands", "multi-tiff"], ["Blob", "ome-zarr/blobs_image_v04.ome.zarr"]]) {
+    writeFileSync(answer, path.join(ROOT, "tests/testthat/fixtures/viv", relative));
+    if (!await source.getByLabel("Image label").isVisible()) await source.locator("summary").click();
+    await source.getByLabel("Image label").fill(label);
+    await source.getByRole("button", {name: "Choose TIFF or OME-Zarr folder"}).click();
+    const addedFolder = section.locator('[data-picture="' + label + '"]');
+    await addedFolder.locator("[data-channel-defaults]").waitFor({timeout: 30000});
+    await addedFolder.locator("select").first().selectOption("cell_box");
+    await page.waitForFunction(n => window.__bldProbe.recipe.json.split("cell_box").length > n, label === "Bands" ? 1 : 2);
+  }
   await page.locator(".bld-build").click();
   await page.waitForFunction(() => ["done", "failed"].includes(window.__bldProbe.buildState.phase), null, { timeout: 300000 });
   assert.equal(await page.evaluate(() => window.__bldProbe.buildState.phase), "done",
     (await page.locator(".bld-notice").allTextContents()).join(" "));
+  const root = process.env.CNX_E2E_OUT;
+  const manifests = readdirSync(root, {recursive:true}).filter(f => path.basename(f) === "manifest.json");
+  const pictures = manifests.flatMap(f => JSON.parse(readFileSync(path.join(root,f), "utf8")).spatial?.sections ?? [])
+    .flatMap(s => s.images);
+  assert.equal(pictures.find(p => p.label === "Bands")?.channels.length, 3);
+  assert.equal(pictures.find(p => p.label === "Blob")?.source.format, "ome-zarr");
+  const stain = pictures.find(p => p.label === "Test stain");
+  assert.deepEqual(stain.affine, [1,0,0,-1,7,9]);
+  assert.equal(stain.region, region);
+  assert.ok(stain.roi);
+  const channels = stain.channels;
+  assert.equal(channels?.length, 2);
+  assert.equal(channels[0].name, "Nuclei");
+  assert.equal(channels[0].color.toLowerCase(), "#33cc99");
+  assert.deepEqual([channels[0].min, channels[0].max], [15, 201]);
   await page.waitForSelector("[data-action=open-app]", { timeout: 120000 });
   const [viewer] = await Promise.all([
     page.context().waitForEvent("page", { timeout: 120000 }),

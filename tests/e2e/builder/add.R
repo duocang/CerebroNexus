@@ -26,7 +26,7 @@ options(
     paths <- strsplit(Sys.getenv("CNX_E2E_PICK"), "|", fixed = TRUE)[[1]]
     # a script file: quotes in a command line are not safe on Windows
     script <- tempfile(fileext = ".R")
-    if (identical(kind, "image_file")) {
+    if (kind %in% c("image_file", "image_folder")) {
       answer <- Sys.getenv("CNX_E2E_PICK_IMAGE_FILE")
       writeLines(
         c(

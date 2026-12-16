@@ -73,7 +73,7 @@ export function SpatialPreview({ store, entry, choice, onSession, spatial, model
       .manifest()
       .then(async (raw) => {
         const pictures = model?.state.value?.datasets.find(d=>d.id===entry.key)?.pictures ?? [];
-        const m = dataset.endpoint ? previewTiles(raw, pictures) : raw;
+        const m = dataset.endpoint ? previewTiles(raw, pictures, saved) : raw;
         if (!live) return;
         // Preview the recipe's columns using the same sample and ROI semantics
         // as a published data set. Never mutate the store's manifest.

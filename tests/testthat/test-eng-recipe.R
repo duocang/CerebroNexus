@@ -774,3 +774,10 @@ test_that("a picture placement edit addresses one existing image by zero-based i
     expect_error(eng_recipe_edit(r, path, list(dx = 2)), class = "eng_bad_edit")
   }
 })
+
+test_that("clearing the final host leaves an empty output object", {
+  path <- c("output", "remote_image_hosts")
+  recipe <- eng_recipe_edit(eng_recipe_empty(), path, list("example.invalid"))
+  cleared <- eng_recipe_edit(recipe, path, NULL)
+  expect_identical(eng_recipe_json(cleared), eng_recipe_json(eng_recipe_empty()))
+})

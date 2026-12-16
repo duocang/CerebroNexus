@@ -250,6 +250,9 @@ bapp_image_jpeg_frame <- function(con, size) {
 #'   detail)`.
 #' @noRd
 bapp_image_head <- function(path, limit = bapp_image_pixel_limit()) {
+  if (dir.exists(path) && bapp_image_folder(path)) {
+    return(list(format = "tiff", width = NULL, height = NULL))
+  }
   if (!file.exists(path)) path <- trimws(path)
   named <- bapp_image_format(path)
   if (is.na(named)) {
@@ -585,15 +588,15 @@ bapp_image_worker <- function() {
 bapp_image_tiff_run <- function(path) {
   tryCatch(
     {
-      image <- img_tiff_open(path)
+      image <- img_open(path)
       on.exit(image$close(), add = TRUE)
       info <- image[setdiff(names(image), c("places", "per_channel", "close"))]
-      if (identical(info$format, "ome-tiff-multifile")) {
+      if (!dir.exists(path) && identical(info$format, "ome-tiff-multifile")) {
         list(reason = "image_multifile", detail = "the Builder needs one self-contained file")
       } else {
         # Match the writer's initial contrast using only the coarsest tiles.
-        parts <- img_tiff_index_parts(image)
-        windows <- cnx_tiled_windows(image, parts, path, path)
+        parts <- if (!identical(image$format, "ome-zarr")) img_tiff_index_parts(image)
+        windows <- cnx_tiled_windows(image, parts, image$files, path)
         info$channels <- cnx_tiled_channels(image, windows, NULL, basename(path))
         list(info = info)
       }
@@ -658,4 +661,10 @@ bapp_picture_text <- function(path, reason, detail) {
     sub("[.]$", "", detail),
     advice
   ))
+}
+
+
+bapp_image_folder <- function(path) {
+  length(list.files(path, pattern = "[.](tiff?|ome)$", ignore.case = TRUE)) > 0L ||
+    img_zarr_is_image(path)
 }
