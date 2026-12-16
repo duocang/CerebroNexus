@@ -1155,6 +1155,8 @@ div.dt-button-collection .dt-button:hover { background: var(--cnx-color-accent-s
 .cnx-legend-group { display: inline-flex; align-items: center; gap: calc(var(--cnx-space-2) - var(--cnx-space-0) / 2); }
 .cnx-cbar { display: flex; align-items: center; gap: var(--cnx-space-3); box-sizing: border-box; height: var(--cnx-cbar-height); margin: var(--cnx-space-1) var(--cnx-space-0) 0; font-size: var(--cnx-font-size-caption); color: var(--cnx-color-muted); }
 .cnx-cbar .cnx-colorbar { gap: var(--cnx-space-3); }
+.cnx-spatial-corner .cnx-colorbar { min-width: 0; }
+.cnx-spatial-corner .cnx-cbar-note { max-width: 40%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cnx-cbar-note { color: var(--cnx-color-muted); }
 .cnx-cbar[data-shared] { font-weight: var(--cnx-font-weight-heading); }
 .cnx-mini-ramp { display: inline-block; flex: none; width: var(--cnx-mini-ramp-width); height: var(--cnx-mini-ramp-height); border: var(--cnx-line-width) solid var(--cnx-color-border); border-radius: var(--cnx-radius-lg); }

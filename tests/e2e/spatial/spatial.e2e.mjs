@@ -150,6 +150,11 @@ describe("Spatial expression controls", () => {
     await page.locator("#cnx-gene-input").press("Enter");
     await page.locator(".cnx-spatial-corner .cnx-cbar").waitFor();
     await settled(page);
+    const fits = await page.locator(".cnx-spatial-corner").evaluate(box => {
+      const end = box.querySelector(".cnx-cbar-note").getBoundingClientRect().right;
+      return end <= box.getBoundingClientRect().right && box.querySelector(".cnx-ramp").clientWidth > 0;
+    });
+    assert.ok(fits, "the gradient and gene label fit inside the spatial legend");
     await capture(page, "gene");
     await page.locator(".cnx-share-button").click();
     const downloaded = page.waitForEvent("download", { timeout: 12000 }).catch((e) => { throw new Error(e.message + JSON.stringify(page.problems)); });
