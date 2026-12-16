@@ -60,14 +60,10 @@ export class LinkedInsights implements InsightsHost {
   }
 
   /** The Trekker panel was loaded: reads the QC record, and puts the app's and the data set's picture behind the nuclei. */
-  open(sp: LinkedSpace): void {
+  async open(sp: LinkedSpace): Promise<void> {
     const me = this.me;
     void this.ensure().then(() => me.push(), (e: unknown) => me.fail(e));
-    void trekkerPictures(sp, this.manifest, this.dataset.fingerprint, this.bridge).then((images) => {
-      if (images.length === 0 || me.disposed || this.dataset.closed) return;
-      sp.data.images = images;
-      me.push();
-    });
+    sp.data.images = await trekkerPictures(sp, this.manifest, this.dataset.fingerprint, this.bridge);
   }
 
   private async everyField(): Promise<Array<{ label: string; values: Float32Array }>> {

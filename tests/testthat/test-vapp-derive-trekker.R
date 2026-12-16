@@ -52,6 +52,10 @@ test_that("a setting that does not fit is a config error that names the data set
   bad(list(file = "tissue.tiff"), "not a PNG or JPEG")
   bad(list(file = "tissue.png", bounds = list(0, 1, 2)), "bounds")
   bad(list(file = "tissue.png", bounds = list(5, 1, 0, 1)), "min below max")
+  bad(list(file = "tissue.png", viewport_bounds = c(1, 0, 0, 4)), "viewport_bounds")
+  bad(list(file = "tissue.png", align = list(scale_x = 0)), "scale_x")
+  bad(list(file = "tissue.png", align = list(flip_y = 1)), "flip_y")
+  bad(list(file = "tissue.png", align = list(opacity = 2)), "opacity")
   bad(list(file = "tissue.png", label = 3), "label")
 })
 
@@ -77,7 +81,9 @@ test_that("the picture is copied by its content and the answer says its size and
   app <- trekker_app(list(
     file = "tissue.png",
     label = "H&E",
-    bounds = list(0, 600, 0, 400)
+    bounds = list(0, 600, 0, 400),
+    viewport_bounds = list(10, 300, 20, 200),
+    align = list(scale_x = 2, flip_y = TRUE, opacity = 0.3)
   ))
   write_picture(app$dir, size = c(40, 60))
   config <- vapp_read_config(app$config_file)$config
@@ -90,6 +96,8 @@ test_that("the picture is copied by its content and the answer says its size and
   expect_true(out$image)
   expect_equal(c(out$width, out$height), c(60, 40))
   expect_equal(out$label, "H&E")
+  expect_equal(as.numeric(out$viewport_bounds), c(10, 300, 20, 200))
+  expect_equal(out$align, list(scale_x = 2, flip_y = TRUE, opacity = 0.3))
   expect_equal(as.numeric(out$bounds), c(0, 600, 0, 400))
   expect_true(file.exists(file.path(dir, fp, basename(out$rel))))
   expect_match(out$rel, paste0("^derived/", fp, "/trekker-[0-9a-f]{16}\\.png$"))

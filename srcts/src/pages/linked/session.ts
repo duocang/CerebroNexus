@@ -440,7 +440,10 @@ export class LinkedSession {
       if (this.loaded.has(key) || this.loading.has(key)) continue;
       this.loading.set(
         key,
-        loadLinkedSpace(this.dataset, this.manifest, ref, () => (this.ident ??= identityRows(this.n)), this.rank, this.cloneLayout.value).then(
+        loadLinkedSpace(this.dataset, this.manifest, ref, () => (this.ident ??= identityRows(this.n)), this.rank, this.cloneLayout.value).then(async sp => {
+          if (sp.ref.kind === "trekker" && !this.disposed && !this.dataset.closed) await this.insights.open(sp);
+          return sp;
+        }).then(
           (sp) => {
             this.loading.delete(key);
             this.pending.value = this.loading.size;
@@ -448,7 +451,6 @@ export class LinkedSession {
             this.loaded.set(key, sp);
             this.register(sp);
             this.startView(sp);
-            if (sp.ref.kind === "trekker") this.insights.open(sp);
             this.push();
           },
           (e: unknown) => {

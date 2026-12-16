@@ -376,7 +376,7 @@ describe("FP-06 the Trekker panel of the Linked views page against the old page"
     const s = await snapshot(page);
     assert.deepEqual(s.panels.map((p) => p.space), ["projection:000", "trekker:space"]);
     assert.deepEqual(s.panels.map((p) => p.nPoints), [ref.n, ref.n]);
-    assert.ok((await page.locator(".cnx-lk-pane-title").allInnerTexts()).includes("Physical (Trekker)"));
+    assert.ok((await page.locator(".cnx-lk-pane-title .cnx-pane-title").allInnerTexts()).includes("Physical (Trekker)"));
     // the old page opened with the marks on the nuclei that have a picture of their evidence
     assert.equal(s.controls.trekker.evidence, true);
     const button = page.locator(".cnx-panel-info-inline");
@@ -504,6 +504,9 @@ describe("FP-06 the picture of the app, on the tissue pictures of the four-tissu
     const copy = (n) => (tmp) => {
       cpSync(path.join(HE, `tissue_0${n}_he.jpg`), path.join(tmp, `tissue_0${n}_he.jpg`));
     };
+    apps.preset = await startMany((tmp) => (copy(1)(tmp), [{ id: "t", name: "Trekker demo", dir,
+      trekker_image: { file: "tissue_01_he.jpg", bounds: ext, align: { dx: 2, opacity: 0.3 },
+        viewport_bounds: [100, 200, 300, 400] } }]), "trekker");
     apps.bounds = await startMany((tmp) => (copy(1)(tmp), [{ id: "t", name: "Trekker demo", dir, trekker_image: { file: "tissue_01_he.jpg", label: "H&E tissue 1", bounds: ext } }]), "trekker");
     apps.fit = await startMany((tmp) => (copy(2)(tmp), [{ id: "t", name: "Trekker demo", dir, trekker_image: { file: "tissue_02_he.jpg", label: "H&E tissue 2" } }]), "trekker");
   });
@@ -518,7 +521,8 @@ describe("FP-06 the picture of the app, on the tissue pictures of the four-tissu
     await choose(page, "View", "Spatial only");
     await page.waitForFunction(() => window.__cnxProbe.panels()[0]?.image?.level === 0, null, { timeout: 30000 });
     await openSettings(page);
-    await page.locator(".cnx-slider", { has: page.locator("label", { hasText: "Picture opacity" }) }).locator("input").fill("1").catch(() => undefined);
+    await page.locator(".cnx-slider", { has: page.locator("label", { hasText: "Picture opacity" }) }).locator("input[type=range]").fill("1");
+    await page.waitForFunction(() => window.__cnxProbe.panels()[0]?.image?.transform.opacity === 1);
     await closeSettings(page);
     // hide the nuclei behind the picture's test points: colour by nothing is not offered, so the nuclei are left, and the median of a patch is read
     await settled(page, 500);
@@ -527,6 +531,21 @@ describe("FP-06 the picture of the app, on the tissue pictures of the four-tissu
     const b = await canvasBox(page);
     return { page, s, at: (x, y) => [b.x + ((x - cam.x0) / (cam.x1 - cam.x0)) * b.w, b.y + ((cam.y1 - y) / (cam.y1 - cam.y0)) * b.h] };
   }
+
+  test("external picture opacity and starting viewport come from the author", async () => {
+    const page = await openOn(browser, apps.preset, "page=trekker&dataset=t", { width: 1440, height: 900 });
+    try {
+      await page.waitForFunction(() => window.__cnxProbe?.panels().length > 0);
+      await choose(page, "View", "Spatial only");
+      await page.waitForFunction(() => window.__cnxProbe.panels()[0]?.image?.level === 0);
+      const panel = (await snapshot(page)).panels[0];
+      assert.equal(panel.image.transform.opacity, 0.3);
+      assert.ok(Math.abs((panel.camera.x0 + panel.camera.x1) / 2 - 150) < 0.01);
+      assert.ok(Math.abs((panel.camera.y0 + panel.camera.y1) / 2 - 350) < 0.01);
+    } finally {
+      await page.close();
+    }
+  });
 
   test("with bounds: the top row of the picture is at the highest y and the picture is stretched over the bounds, as the old page put it (the two holes of tissue 1 tell which way up it is and where it lies)", async () => {
     const app = apps.bounds;

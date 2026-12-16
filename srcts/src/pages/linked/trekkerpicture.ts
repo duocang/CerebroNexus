@@ -10,5 +10,7 @@ import type { LinkedSpace } from "./space";
 export async function trekkerPictures(sp: LinkedSpace, m: Manifest, fingerprint: string, bridge: Pick<Bridge, "derive"> | null): Promise<SectionImage[]> {
   const own = m.trekker?.image === null || m.trekker?.image === undefined ? [] : [m.trekker.image as unknown as SectionImage];
   const outer = bridge === null ? null : await bridge.derive({ fingerprint, kind: "trekker_image", params: {} }).then(parseExternal, () => null);
-  return [...(outer === null ? [] : [externalImage(outer, sp.data.bounds)]), ...own];
+  const original = sp.data.bounds;
+  if (outer?.viewport) sp.data.bounds = outer.viewport;
+  return [...(outer === null ? [] : [externalImage(outer, original)]), ...own];
 }

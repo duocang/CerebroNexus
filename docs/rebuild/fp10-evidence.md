@@ -18,3 +18,9 @@
 
 ### HLA network candidate 12
 The old table labels the column Allele side. The current table retains that label and the selection count. Focus now saves the camera until a second press or Clear restores it. HLA-C-09 checks both paths and node counts. WSL passed 84 unit and 19 browser tests. Owner review remains open.
+
+## Trekker image placement and opening view (2026-12-16)
+
+The external preset now separates image bounds, centre-relative alignment and initial viewport bounds. Trekker and Linked views read the preset before registering the view. A change to framing leaves the tissue registration intact. UMAP retains its own camera. See contracts.md for the coordinate convention.
+
+Local resume31 evidence: trkR.log (75), trktest.log (97), trk31b.log (54, including four tissue backgrounds, camera centre 150/350 and opacity 0.3), alltrk.log (1,819 tests, lint, style, types and packaged assets). This covers the preset, without approving other parity differences.
