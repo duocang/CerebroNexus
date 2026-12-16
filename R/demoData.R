@@ -179,6 +179,43 @@
   vapply(paths, .demoDataPath, character(1), USE.NAMES = FALSE)
 }
 
+# Large microscopy examples need separate hosting. Never add them to the
+# default download or use a cached archive from a different catalog entry.
+.demoLargeNames <- c("xenium", "xenium5k")
+
+.demoLargeFetch <- function(name) {
+  entry <- getOption("CerebroNexus.large_demos", list())[[name]]
+  if (!is.list(entry) || !is.character(entry$url) || length(entry$url) != 1L ||
+      is.na(entry$url) ||
+      !grepl("^https://[^/]+/|^http://127[.]0[.]0[.]1(:[0-9]+)?/", entry$url) ||
+      !is.numeric(entry$size) || length(entry$size) != 1L ||
+      !is.finite(entry$size) || entry$size <= 0 ||
+      !is.character(entry$md5) || length(entry$md5) != 1L ||
+      !grepl("^[0-9a-f]{32}$", entry$md5)) {
+    stop("Configure the URL, size and MD5 for ", name,
+         " in CerebroNexus.large_demos first.", call. = FALSE)
+  }
+  target <- file.path(.demoDataCacheRoot(), name, entry$md5, paste0(name, ".cnx.tar"))
+  entry$size <- as.double(entry$size)
+  if (.demoDataCached(target, entry)) {
+    return(target)
+  }
+  dir.create(dirname(target), recursive = TRUE, showWarnings = FALSE)
+  tmp <- tempfile("download-", tmpdir = dirname(target))
+  on.exit(unlink(tmp), add = TRUE)
+  old <- options(timeout = max(3600, getOption("timeout")))
+  on.exit(options(old), add = TRUE)
+  message(sprintf("Downloading %s (%.1f MB)", name, entry$size / 1024^2))
+  if (utils::download.file(entry$url, tmp, mode = "wb", quiet = TRUE) != 0L ||
+      !.demoDataCached(tmp, entry)) {
+    stop("Could not verify the demo archive for ", name, call. = FALSE)
+  }
+  if (!file.rename(tmp, target) && !.demoDataCached(target, entry)) {
+    stop("Cannot cache the demo archive for ", name, call. = FALSE)
+  }
+  target
+}
+
 #' @title
 #' Download the demo data sets
 #'
@@ -194,6 +231,11 @@
 #' @param datasets Names of the demo data sets to download; defaults to all of
 #' them: "HLA & TCR", "Mouse brain (Xenium)", "Breast cancer (Visium)",
 #' "Trekker (four tissues)", "PBMC TCR & BCR" and "All pages (made up)".
+#' The larger microscopy archives "xenium" and "xenium5k" must be requested
+#' explicitly. Set the option \code{CerebroNexus.large_demos} to a named list
+#' with an entry for each requested archive. Each entry is a list of
+#' \code{url} (HTTPS or local loopback), \code{size} (bytes) and
+#' \code{md5} (lowercase checksum of the CNX tar archive).
 #'
 #' @return
 #' A named character vector with the folders of the unpacked data sets, the
@@ -208,7 +250,7 @@
 #'
 #' @export
 downloadDemoData <- function(datasets = names(.demo_datasets)) {
-  unknown <- setdiff(datasets, names(.demo_datasets))
+  unknown <- setdiff(datasets, c(names(.demo_datasets), .demoLargeNames))
   if (!is.character(datasets) || !length(datasets) || length(unknown)) {
     stop(
       "'datasets' must name demo data sets from: ",
@@ -217,7 +259,12 @@ downloadDemoData <- function(datasets = names(.demo_datasets)) {
       call. = FALSE
     )
   }
-  files <- .demoDataFetch(unname(.demo_datasets[datasets]))
+  files <- vapply(datasets, function(name) {
+    if (name %in% .demoLargeNames) {
+      return(.demoLargeFetch(name))
+    }
+    .demoDataFetch(unname(.demo_datasets[name]))
+  }, character(1), USE.NAMES = FALSE)
   folders <- vapply(files, cnx_resolve_dataset, character(1), USE.NAMES = FALSE)
   invisible(stats::setNames(folders, datasets))
 }
