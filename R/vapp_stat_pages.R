@@ -153,15 +153,12 @@ vapp_stat_pages_session <- function(input, registry, config = list()) {
       })
     }
   }
-  # Register these observers only on first visit. Keep each module alive
+  # Register all statistics modules only on first visit so session startup
+  # does not eagerly load DT or bind unused tables. Keep each module alive
   # for the rest of the session so its controls and uploads survive navigation.
   pending <- new.env(parent = emptyenv())
   for (p in vapp_stat_pages(config)) {
-    if (p$page %in% c("immune_repertoire", "hla_tcr_motifs", "extra_material", "about")) {
-      pending[[p$page]] <- p
-    } else {
-      start(p)
-    }
+    pending[[p$page]] <- p
   }
   shiny::observeEvent(inputs$page(), {
     id <- inputs$page()
