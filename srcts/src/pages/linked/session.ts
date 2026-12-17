@@ -27,7 +27,7 @@ import { DEFAULT_TOKENS } from "@cnx/ui";
 import type { LegendItem, Tokens } from "@cnx/ui";
 import { CellCard } from "../projection/card";
 import { ColumnReader } from "../projection/columnreader";
-import { filterColumns, groupNames, initialChoice, loadGroup } from "../projection/data";
+import { filterColumns, groupNames, loadGroup } from "../projection/data";
 import type { FilterColumn, GroupData } from "../projection/data";
 import { SelectionTable } from "../projection/table";
 import type { CompositionRow, PickerPort, RendererPort, Size, Tool } from "../projection/session";
@@ -43,7 +43,7 @@ import { SectionTiles } from "../spatial/tilepics";
 import type { TilePort } from "../spatial/tilepics";
 import { arrange } from "./arrange";
 import type { Arranged, Box as PanelBox } from "./arrange";
-import { colourChoices, GENE_CHOICE, LinkedColour, PANELS_CHOICE, RGB_CHOICE } from "./color";
+import { openingChoice, colourChoices, GENE_CHOICE, LinkedColour, PANELS_CHOICE, RGB_CHOICE } from "./color";
 import type { ColourChoice } from "./color";
 import { isClip } from "./range";
 import type { Clip } from "./range";
@@ -277,7 +277,7 @@ export class LinkedSession {
 
   /** The projection and section a data set opens on: the author's projection and the first section, in the colour the author chose. */
   async open(): Promise<void> {
-    const choice = initialChoice(this.manifest);
+    const choice = openingChoice(this.manifest, this.choices);
     this.lastColumn = choice.group;
     const panels = openingRefs(choice.projection, this.sections[0]?.id ?? null, this.hasTrekker).map((r) => newPanel(r, choice.group === null ? { kind: "none" } : { kind: "meta", column: choice.group }));
     this.state.value = { ...setAppearance(initialState(this.dataset.fingerprint, "linked_views", panels), { opacity: this.base.opacity, pct: this.manifest.defaults?.display?.cell_percent ?? 100 }), palette: this.state.value.palette };

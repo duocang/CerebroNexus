@@ -9,12 +9,24 @@ import type { Dataset } from "@cnx/dataset";
 import type { GeneRecord, Manifest } from "@cnx/protocol";
 import type { Coloring } from "@cnx/render";
 import { GeneNames } from "../expression/genes";
-import { groupNames, loadNumeric } from "../projection/data";
+import { groupNames, initialChoice, loadNumeric } from "../projection/data";
 import { gatherFloats } from "../spatial/data";
 import { RAMP } from "../spatial/genes";
 import type { LinkedSpace } from "./space";
 import { asFloats, DEFAULT_CLIP, rangeOfRecord, rangeOfSorted, sortedFinite } from "./range";
 import type { Clip, ColourRange } from "./range";
+
+/** Trekker opens with its cluster grouping unless the author selected a colour. */
+export function openingGroup(trekker: boolean, authored: string | null | undefined, fallback: string | null, groups: string[]): string | null {
+  if (!trekker || (authored && groups.includes(authored))) return fallback;
+  return groups.includes("cluster") ? "cluster" : fallback;
+}
+
+export function openingChoice(m: Manifest, choices: ColourChoice[]): ReturnType<typeof initialChoice> {
+  const { projection, group } = initialChoice(m);
+  const groups = choices.filter((c) => c.kind === "group" && !c.disabled).map((c) => c.value);
+  return { projection, group: openingGroup(m.trekker !== null && m.trekker !== undefined, m.defaults?.color_by, group, groups) };
+}
 
 export const GENE_CHOICE = "__gene__";
 export const RGB_CHOICE = "__rgb__";

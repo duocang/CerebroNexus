@@ -99,3 +99,11 @@ flipverify.log 从隔离安装打开测试应用。宽度 128，原点位移 (7,
 ### 第 11 项 · Trekker 标题与图例
 
 issues-fp06-trekker.md 第 7 节第 8 条已复核。真实 1,000 个核的夹具，在 1440 × 900 窗口，图例及子元素底部 227.25，Spatial、UMAP 两个标题上沿均 240.25。1024 × 900 下分别为 250.5 与 263.5。两次间隔均 13 CSS 像素，未见旧截图里的遮挡。新增 tests/e2e/specialist/trekker.e2e.mjs 断言。整份文件 15 项通过，无跳过。原始记录 finish17/trk2.log，截图 finish17/shots/trekker-titles-{1024,1440}.png。
+
+### 2026-12-17 · Linked views 初始着色与核对状态
+
+Trekker 的 Linked views 现在优先使用作者明确指定的可用分组，否则优先取能显示的 cluster，再回退到原先的数据集选择。普通数据集、没有分组的情况、禁用列和保存后重新打开的布局不强制重置。linked-opening.test.ts 覆盖五个分支。首轮 lint 检出 session.ts 多一行，将选择逻辑移入 color.ts。满载 trekall2.log 的 render-cells DPR 2 在 30 秒超时，另有大图夹具跳过。准备 JPEG 2000 夹具并将并发限制到两个进程后，trekall3.log 的 npm run all 通过 121 文件 1830 项，link08.log 浏览器 22/22。
+
+- 1、5、6、7、9 已有实现和核对记录。5 的 Builder 部分按 2026-12-13 已确认范围处理。
+- 2、3、4 和 8 中的矩形 ROI，分别见 Q-003、Q-014。旧界面未提供独立可操作入口，保留核对记录，未虚构所有者豁免。
+- 8 的位移精度、10 的双类配对实样及网络下载范围，11 的无外框放置、图例顺序与实际数值色条仍保留差异。不可把上述核对作为逐项认可。
