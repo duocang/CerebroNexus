@@ -39,11 +39,6 @@ vapp_stat_pages <- function(config = list()) {
       server = vapp_extra_server
     ),
     list(
-      page = "gene_id_conversion",
-      ui = vapp_geneid_ui,
-      server = vapp_geneid_server
-    ),
-    list(
       page = "about",
       ui = vapp_about_ui,
       server = vapp_about_server

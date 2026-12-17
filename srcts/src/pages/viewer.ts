@@ -13,6 +13,7 @@ import { HlaPage } from "./hla";
 import { TrekkerPage } from "./trekker";
 import { TrajectoryPage } from "./trajectory";
 import { DataInfoPage } from "./stats/datainfo";
+import { GeneIdPage } from "./stats/geneid/geneid";
 import { GroupsPage } from "./stats/groups";
 import { rPage } from "./stats/rpage";
 import { startViewer } from "./shell/start";
@@ -30,5 +31,5 @@ if (text) {
   });
   startViewer({ onSwitch(page, ds) {
     if (page === "projection") void warmProjection(ds).catch(() => undefined);
-  }, doc: document, boot, store, port: shinyPort(), components: { data_info: DataInfoPage, groups: GroupsPage, marker_genes: rPage("marker_genes"), most_expressed_genes: rPage("most_expressed_genes"), enriched_pathways: rPage("enriched_pathways"), immune_repertoire: ImmunePage, hla_tcr_motifs: HlaPage, extra_material: rPage("extra_material"), gene_id_conversion: rPage("gene_id_conversion"), about: rPage("about"), projection: ProjectionPage, gene_expression: ExpressionPage, spatial: SpatialPage, linked_views: LinkedPage, trajectory: TrajectoryPage, trekker: TrekkerPage, color_management: ColourManagementPage }, log, probeTarget: window });
+  }, doc: document, boot, store, port: shinyPort(), components: { data_info: DataInfoPage, groups: GroupsPage, marker_genes: rPage("marker_genes"), most_expressed_genes: rPage("most_expressed_genes"), enriched_pathways: rPage("enriched_pathways"), immune_repertoire: ImmunePage, hla_tcr_motifs: HlaPage, extra_material: rPage("extra_material"), gene_id_conversion: GeneIdPage, about: rPage("about"), projection: ProjectionPage, gene_expression: ExpressionPage, spatial: SpatialPage, linked_views: LinkedPage, trajectory: TrajectoryPage, trekker: TrekkerPage, color_management: ColourManagementPage }, log, probeTarget: window });
 }
