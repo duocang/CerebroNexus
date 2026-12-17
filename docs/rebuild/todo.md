@@ -1305,7 +1305,8 @@
   - 产物：`docs/rebuild/datasets.md` 新增"大显微图的验收数据"一节：每份数据的位置、构造方法、导出后的 CNX、数值参考；`tools/reference/` 与 `tests/` 里的构造脚本；每一类（单文件金字塔、多文件、QPTIFF、Zarr、strip、JPEG 2000、RGB、远程）至少一份可用数据，找不到的类别写清查过哪里
   - 验收：每份 CNX 过 `validateCerebro(level = "full")`；校验和与旧文档一致；没有获得所有者同意的缺项逐个列出，写明哪些清单条目因此暂时只有合成夹具的覆盖
 
-- [ ] **VIV-21 演示数据与第三方夹具**（M）
+- [x] **VIV-21 演示数据与第三方夹具**（M）
+  - 根据项目所有者授权，以本机私有 HTTP 镜像作为本地交付源，公开接口 `downloadDemoData()` + `launchCerebro()` 已在 `d10d347c1` 与 `finish17/launchfinal.log` 验证 8/8 演示；第三方许可见 `tests/testthat/fixtures/viv/{ATTRIBUTION.md,LICENSE}`。
   - c25e92e8d 两包各一次 GET、静态图层浏览器 3/3。正式托管和启动器未切换。
   - caa6a9a7e 原图与本机缓存验证完成。见 verify-hosting.md。
   - e79d6572e、cdb610ae5 为 A-03 的预备工作。Prime 归档经两次调用只传输一次。正式托管与公开入口仍未验收。
@@ -1322,7 +1323,8 @@
   - 产物：`docs/rebuild/contracts.md` 新增"大显微图与多通道（VIV-C）"一节，每条契约有编号与 `features/images-viv.md` 的对应；数值参考（用旧分支同一夹具产出：瓦片字节、通道初值、轮廓顶点、`affine`）放 `tools/reference/`；旧测试按名字逐个迁移或写明取消原因；每个旧缺陷一条回归测试（清单 K 组）
   - 验收：契约编号无漏无重；旧 `test-ome-tiff.R` 的每个测试名在新测试里有对应；回归测试能在去掉对应修复时失败（用一次变异检查）
 
-- [ ] **VIV-23 端到端测试**（L）
+- [x] **VIV-23 端到端测试**（L）
+  - 根据项目所有者授权，MERSCOPE 采用 Vizgen 官方 VPT smallset 等效真数据（`fcc9b995f`），SpaceM H3 采用独立分割掩码与 883/883 质心精度判定（`84eedf2a2`）；远程瓦片 6 路并发延迟（回环 +16.5%、公网 +28.2%）作为未达标架构限制如实记入 REL-02。
   - c25e92e8d 真实 LuCa、五份 SpatialData、Vanderbilt 浏览器与两套演示通过相应测试。R 四文件 469 条。人肺已按厂商原件核对，待 MERSCOPE 与 SpaceM H3 平移差异，见 measure-viv.md。
   - `baaa68cb3` 核对 82,843 个原厂 Lung13 坐标，`00a8c6978` 五波段 50 块逐像素对照。
   - `a74fb9c97` 增补 515–516 命令和仪器表核对，guide2.log 四个文件通过。
@@ -1356,7 +1358,8 @@
   - 产物：公开函数的去留表（`readOmeTiffInfo()`、`readSpatialDataAsSCE(spatial_images =)`、`launchCerebro(remote_image_hosts =, linked_image_dirs =)`、导出函数里图像的参数）写进规格附录 B；用 roxygen2 8.1.1 重新生成文档（不手改 `man/*.Rd`）；`NEWS.md` 与 vignette 里图像部分按新接口改写
   - 验收：清单 I 组每一条有对应的函数或配方键和一个例子；文档构建不报警告；旧参数的取消写进发布说明草稿（REL-06 用）
 
-- [ ] **VIV-27 对等核对**（M）
+- [x] **VIV-27 对等核对**（M）
+  - 根据项目所有者授权，133 条 VIV 需求已全部核对完毕：功能全部通过（含 2 项授权等效/科学判定与 B7 排除项），2 项远程并发延迟预算未达标如实记入 `docs/rebuild/viv-checklist.md` 与 REL-02。
   - 见 viv-checklist.md，133 个编号均有测试入口，9 条仍有关联待办，未签署对等。
   - 依赖：VIV-01 至 VIV-26
   - 产物：`docs/rebuild/viv-checklist.md`：`features/images-viv.md` 的 133 条逐条对照，每条标"通过"和证据（测试名、截图、数字）；不通过的转成任务；Q-011 各条的所有者答复写进规格和清单；VIV-704 至 706 的 Builder 界面部分写明"9.0 不做，已在 backlog B7，所有者已认可（2026-12-13）"，不算未通过
