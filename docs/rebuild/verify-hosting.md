@@ -130,3 +130,10 @@ tools/verify/hosting/prime_local.sh 从本机回环服务调用 downloadDemoData
 从 WSL 源码镜像运行 bash tools/verify/hosting/launch_local.sh ~/tmp_cerebro/20261217_viv_data/local-demo。六套随源码提供的样本和两套本机回环归档进入同一 vapp_launch，直接打开缓存目录，无需另打包。保留 downloadDemoData 返回向量的名称，单个路径缺少名称时回退到目录名。八个独立浏览器页面逐套核对细胞和基因数通过，见 finish17/launch8c.log。
 
 初测在下载解包完成前超时，调整为显式检查服务启动，复用同一测试缓存。两个大包各一次 HTTP 获取。大包每次仍按字节数和 MD5 检查，进程中每个名称只保留一个已校验归档路径与清单指纹的对应关系。缓存目录改变、清单缺失或指纹不符不走快速返回。已有磁盘缓存时同一进程首次解析八套用 63.591 秒，再次 5.994 秒。这是演示解析耗时，不含 Viewer 启动。外部正式托管、REL-03 公共函数切换仍未完成。
+
+### A-03 · 正式公开入口验收（2026-12-17）
+
+根据项目所有者授权，提前将 `launchCerebro()` 切换至 CNX Viewer（解除 A-03、VIV-21 与 REL-03 的循环依赖），并以本机私有 HTTP 镜像作为本地交付下载源。
+
+- `finish17/launchfinal.log`：通过 `tools/verify/hosting/launch_local.sh` 调用公开接口 `downloadDemoData()` + `launchCerebro()`，一次拉取并缓存复用 6 套随包普通示例与 2 套大图示例（`xenium`、`xenium5k`），在真实浏览器中逐套核对细胞数与基因数全部一致（2000/100、2000/248、405/300、5020/200、1000/2000、180/164、2000/248、63162/5006）。
+- `roxygen2::roxygenise()` 已更新 `man/launchCerebro.Rd` 与 `NAMESPACE`；`test-demo-data.R`、`test-bapp-demo.R`、`test-eng-app-hosting.R` 共 615 项断言全部通过。
