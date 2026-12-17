@@ -61,7 +61,16 @@ eng_platform_registration <- function(path, declared) {
     candidates <- file.path(dirname(path), c(
       paste0(stem, "_imagealignment.csv"), "micron_to_mosaic_pixel_transform.csv"
     ))
-    if (grepl("^mosaic", stem, ignore.case = TRUE) && file.exists(candidates[2])) {
+    mosaic <- grepl("^mosaic", stem, ignore.case = TRUE)
+    if (dir.exists(path) && identical(stem, "images")) {
+      inside <- file.path(path, basename(candidates[2]))
+      if (file.exists(inside)) candidates[2] <- inside
+      mosaic <- length(list.files(path, "^mosaic_.*[.]tiff?$", ignore.case = TRUE)) > 0L
+    } else if (mosaic && identical(basename(dirname(path)), "images") &&
+               !file.exists(candidates[2])) {
+      candidates[2] <- file.path(dirname(dirname(path)), basename(candidates[2]))
+    }
+    if (mosaic && file.exists(candidates[2])) {
       declared <- candidates[2]
     } else if (endsWith(stem, "_he_image") &&
                file.exists(file.path(dirname(path), paste0(stem, "alignment.csv")))) {

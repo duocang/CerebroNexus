@@ -90,3 +90,22 @@ test_that("Xenium H&E uses its sibling imagealignment file in the vendor directi
   expect_equal(eng_image_registration(reg), c(0, -2, 2, 0, 10, 20) * 0.2125)
   expect_null(eng_platform_registration(file.path(folder, "Another_he_image.ome.tif"), NULL))
 })
+
+test_that("VPT images share the parent calibration unless a closer one is present", {
+  root <- withr::local_tempdir()
+  folder <- file.path(root, "images")
+  dir.create(folder)
+  image <- file.path(folder, "mosaic_DAPI_z0.tif")
+  file.create(image)
+  name <- "micron_to_mosaic_pixel_transform.csv"
+  writeLines(c("2 0.1 3", "0 2 4", "0 0 1"), file.path(root, name))
+  reg <- eng_platform_registration(folder, NULL)
+  expect_identical(reg, eng_platform_registration(image, NULL))
+  points <- rbind(c(0, 3953, 3953, 0), c(0, 0, 3960, 3960), 1)
+  inv <- matrix(eng_image_registration(reg), 2)
+  expect_equal(inv %*% points, solve(matrix(c(2, 0, 0, 0.1, 2, 0, 3, 4, 1), 3), points)[1:2, ])
+  writeLines(c("1 0 0", "0 1 0", "0 0 1"), file.path(folder, name))
+  for (p in c(image, folder)) {
+    expect_equal(eng_image_registration(eng_platform_registration(p, NULL)), c(1, 0, 0, 1, 0, 0))
+  }
+})

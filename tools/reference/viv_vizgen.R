@@ -1,0 +1,28 @@
+# Inputs: original VPT smallset folder, new test CNX directory.
+args <- commandArgs(TRUE)
+pkgload::load_all(".", quiet = TRUE)
+root <- normalizePath(args[1])
+cells <- read.csv(file.path(root, "cell_metadata.csv"), colClasses = c(EntityID = "character"))
+xy <- as.matrix(cells[c("center_x", "center_y")])
+dir <- file.path(root, "images")
+path <- file.path(dir, "mosaic_DAPI_z0.tif")
+reg <- eng_platform_registration(path, NULL)
+stopifnot(reg$format == "merscope", identical(reg, eng_platform_registration(dir, NULL)))
+affine <- eng_image_registration(reg)
+matrix_file <- file.path(root, "micron_to_mosaic_pixel_transform.csv")
+m <- as.matrix(read.table(matrix_file))
+px <- m %*% t(cbind(xy, 1))
+stopifnot(nrow(cells) == 997, all(px >= 0), all(px[1, ] < 3953), all(px[2, ] < 3960))
+print(max(abs(matrix(affine, 2) %*% px - t(xy))))
+stopifnot(max(abs(matrix(affine, 2) %*% px - t(xy))) < 1e-8)
+w <- cnxWriter(args[2], cells$EntityID)
+w$dataset("Vizgen VPT")
+w$add_projection("xy", xy)
+w$add_section("s", rows = seq_len(nrow(xy)), xy = xy,
+  images = list(list(file = dir, label = "Mosaic", placement = list(
+    registration = affine, axis = "down", box = c(range(xy[,1]), range(xy[,2]))
+  ))))
+w$finalize()
+stored <- cnx_read_json(file.path(args[2], "manifest.json"))$spatial$sections[[1]]$images[[1]]
+print(length(stored$channels))
+stopifnot(length(stored$channels) == 3, validateCerebro(args[2], level = "full")$ok)

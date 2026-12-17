@@ -4,8 +4,10 @@ import { test } from "node:test";
 import path from "node:path";
 import { startAppOn, startBrowser, settled } from "../projection/harness.mjs";
 
-test("the registered human lung H&E loads behind real Xenium cells", async () => {
-  const app = await startAppOn(process.env.CNX_LUNG);
+const mosaic = Boolean(process.env.CNX_MERSCOPE);
+const label = mosaic ? "Vizgen mosaic" : "human lung H&E";
+test("registered " + label + " loads behind real cells", async () => {
+  const app = await startAppOn(process.env.CNX_MERSCOPE || process.env.CNX_LUNG);
   let browser;
   try {
     browser = await startBrowser();
@@ -17,10 +19,10 @@ test("the registered human lung H&E loads behind real Xenium cells", async () =>
     await settled(page, 1200);
     const count = await page.evaluate(() => window.__cnxProbe.requests().filter(r => r.kind === "tile" && r.ok).length);
     assert.ok(count > 0);
-    console.log("loaded H&E tiles", count);
+    console.log(label, "tiles", count);
     assert.deepEqual(errors, []);
     if (process.env.CNX_E2E_SHOTS) {
-      await page.screenshot({path: path.join(process.env.CNX_E2E_SHOTS, "human-lung.png")});
+      await page.screenshot({path: path.join(process.env.CNX_E2E_SHOTS, mosaic ? "vizgen.png" : "human-lung.png")});
     }
   } finally {
     await browser?.close();
