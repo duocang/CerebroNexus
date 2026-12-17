@@ -127,12 +127,6 @@ colMeans <- function(x, na.rm = FALSE, dims = 1L, ...) {
   lazy("renderPlotly", plotly::renderPlotly)
   lazy("toWebGL", plotly::toWebGL)
 
-  lazy("awesomeCheckbox", shinyWidgets::awesomeCheckbox)
-  lazy("dropdownButton", shinyWidgets::dropdownButton)
-  lazy("materialSwitch", shinyWidgets::materialSwitch)
-  lazy("radioGroupButtons", shinyWidgets::radioGroupButtons)
-  lazy("sendSweetAlert", shinyWidgets::sendSweetAlert)
-
   lazy("mirai", mirai::mirai)
   invisible(namespace)
 }

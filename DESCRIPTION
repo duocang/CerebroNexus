@@ -47,7 +47,6 @@ Imports:
   qs2,
   rlang (>= 1.0.0),
   shiny (>= 1.8.1),
-  shinyWidgets (>= 0.5.0),
   stats,
   utils
 Suggests:
