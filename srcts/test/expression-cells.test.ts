@@ -461,3 +461,24 @@ async function until(test: () => boolean, ms = 3000): Promise<void> {
     await new Promise((r) => setTimeout(r, 10));
   }
 }
+
+it("reuses the unfiltered single-gene distribution only for the same grouping and palette", async () => {
+  const { session } = await opened();
+  await session.setGenes(["G001"]);
+  const summary = session.summary;
+  summary.setVisible(true);
+  await until(() => summary.byGroup.value !== null);
+  const a = summary.byGroup.value!;
+  await session.setGenes(["G002"]);
+  await until(() => summary.byGroup.value !== a);
+  const b = summary.byGroup.value!;
+  await session.setGenes(["G001"]);
+  await until(() => summary.byGroup.value !== b);
+  const again = summary.byGroup.value!;
+  expect(again.probe).toEqual(a.probe);
+  expect(again.spec.panels[0]).toBe(a.spec.panels[0]);
+  await session.addFilter("cell_type");
+  await until(() => summary.byGroup.value !== again);
+  expect(summary.byGroup.value!.spec.panels[0]).not.toBe(a.spec.panels[0]);
+  session.dispose();
+});

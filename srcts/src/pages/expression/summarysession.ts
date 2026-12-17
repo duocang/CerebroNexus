@@ -74,6 +74,10 @@ export class ExpressionSummary {
   readonly error = signal<string | null>(null);
   private readonly dirty = new Set<Part>(ALL);
   private readonly tickets: Record<Part, number> = { bars: 0, group: 0, selected: 0, variable: 0 };
+  // Only immutable, unfiltered single-gene columns. Weak keys do not pin
+  // the dense cache. Keep one grouping per column, capped at 16 inserts.
+  private panels = new WeakMap<Float32Array, { group: GroupData; colors: readonly string[]; result: ReturnType<typeof violinOne> }>();
+  private inserts = 0;
   private disposed = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -91,6 +95,7 @@ export class ExpressionSummary {
 
   dispose(): void {
     this.disposed = true;
+    this.panels = new WeakMap();
     if (this.timer !== null) clearTimeout(this.timer);
     for (const p of ALL) this.tickets[p]++;
   }
@@ -191,6 +196,26 @@ export class ExpressionSummary {
       const g = await this.src.group(column as string);
       if (stale()) return;
       input = { group: g.column, levels: g.levels, colors: this.src.colors(g), mask };
+      const single = series.length === 1 ? series[0] : undefined;
+      if (mask === null && single?.color === null && g.levels.length <= 256) {
+        const hit = this.panels.get(single.values);
+        const colors = input.colors;
+        let result;
+        if (hit && hit.group === g && hit.colors.length === colors.length && hit.colors.every((v, i) => v === colors[i])) {
+          result = hit.result;
+        } else {
+          result = violinOne(single, input, false);
+          if (this.inserts === 16) {
+            this.panels = new WeakMap();
+            this.inserts = 0;
+          }
+          this.panels.set(single.values, { group: g, colors: colors.slice(), result });
+          this.inserts++;
+        }
+        this.byGroup.value = assembleViolins([result], "by_group");
+        this.error.value = null;
+        return;
+      }
       id = "by_group";
     } else {
       input = { group: selectedAgainstRest(selection as Selection, this.src.n), levels: SELECTED_LEVELS, colors: [SELECTED_COLOR, REST_COLOR], mask };
