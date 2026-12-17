@@ -17,6 +17,19 @@
 # `projection()`, `gene_names()`, `gene_stats()`, `expression()`,
 # `expression_mean()`, `group_stats()`, `table()`, `tables()`,
 # `section_names()`, `section()`, `read()` and `resource_path()`.
+#' Open a CNX dataset for reading
+#'
+#' Reads `manifest.json` from a `.cnx` directory or `.cnx.tar` archive and
+#' returns a read-only `cnx_dataset` handle with lazy accessors for cell
+#' metadata, projections, expression chunks, spatial sections, and tables.
+#'
+#' @param path Path to a `.cnx` directory or `.cnx.tar` archive.
+#' @return A read-only `cnx_dataset` environment handle.
+#' @export
+readCerebro <- function(path) {
+  cnx_open_dataset(path)
+}
+
 cnx_open_dataset <- function(path) {
   dir <- cnx_resolve_dataset(path)
   mfile <- file.path(dir, "manifest.json")

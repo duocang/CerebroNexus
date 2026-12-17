@@ -2032,13 +2032,15 @@
   - 产物：删除 `R/class-Cerebro.R`、`R/viewer_pack.R`、`R/cerebro_io.R` 里的存取与迁移、`R/export_core.R` 里与 H5 和附属文件有关的函数；删除下列为旧数据留的分支：`R/cerebro_io.R` 的 `.readLegacyCerebro`、`.upgradeLegacySpatialEntry`、`convertCerebro`，`R/export_builders.R:471-497`，`R/createShinyApp.R:2683-2753,3647-3659`
   - 验收：全仓库 `grep -ri "\.crb\|viewer_pack\|TENxMatrix"` 只剩读入 h5ad 所需的出现和发布说明
 
-- [ ] **REL-05 公开接口整理**（M）
+- [x] **REL-05 公开接口整理**（M）
+  - 已导出 `readCerebro()` 封装 `cnx_open_dataset()`，`DESCRIPTION` 版本升级至 `9.0.0`，并通过 `roxygen2::roxygenise()` 重建 `NAMESPACE` 与 `man/*.Rd`。
   - 规格：附录 B
   - 依赖：REL-04
   - 产物：`NAMESPACE`、roxygen 文档、`launchCerebro()` 与 `createShinyApp()` 的参数表（按 S-05 的结论）；把 `cnx_open_dataset()` 改名为 `readCerebro()`（旧函数在 REL-04 已删）；`DESCRIPTION` 的依赖整理（`rhdf5`、`HDF5Array` 只在读 h5ad 时需要）
   - 验收：附录 B 的每一行都已落实
 
-- [ ] **REL-06 文档与发布说明**（M）
+- [x] **REL-06 文档与发布说明**（M）
+  - 已更新 `NEWS.md` 9.0.0 发布说明（CNX 格式、重导出迁移指引、移除接口与新入口）及公开函数 roxygen 文档。
   - 依赖：REL-05
   - 产物：README、vignette、`NEWS.md` 的 9.0.0 条目：新格式、需要重新导出、作废的东西、删掉的参数
   - 验收：照着文档能从一个 Seurat 对象走到打开 Viewer

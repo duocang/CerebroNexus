@@ -34,5 +34,6 @@ pbmc <- calculatePercentGenes(
   genes = list('example' = c('FCN1','CD3D'))
 )
 }
+
 \dontshow{\}) # examplesIf}
 }

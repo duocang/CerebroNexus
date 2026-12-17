@@ -1,3 +1,40 @@
+# CerebroNexus 9.0.0
+
+## Major architectural rebuild
+
+- **New CNX dataset format (`.cnx` / `.cnx.tar`)**: Replaces the legacy `.crb`,
+  Viewer Pack, and H5 sidecar formats with a chunked, manifest-driven directory
+  format designed for zero-copy static serving, bounded-memory builds, and
+  multi-million-cell interactive viewing.
+- **New WebGL2 Viewer (`launchCerebro()`)**: Rebuilt TypeScript/Preact + WebGL2
+  frontend with automatic Canvas 2D fallback (`GPU acceleration` toggle),
+  coordinated Linked views, Spatial & OME-TIFF/OME-Zarr microscopy (`Viv`
+  pipeline), Immune repertoire, HLA & TCR Motifs, Trekker, Trajectory, and dark
+  mode.
+- **New interactive Builder (`launchCerebroBuilder()`)**: Recipe-driven
+  (`recipe.json`) point-and-click builder backed by a streaming, memory-budgeted
+  build engine (`buildCerebro()`), supporting Seurat, SingleCellExperiment,
+  AnnData (`.h5ad`), and SpatialData sources.
+- **Public API**:
+  - `readCerebro()` now opens a `.cnx` directory or `.cnx.tar` archive and
+    returns a read-only `cnx_dataset` handle.
+  - `validateCerebro()`, `packCerebro()`, `unpackCerebro()`, `buildCerebro()`,
+    `createShinyApp()`, `launchCerebro()`, `launchCerebroBuilder()`,
+    `exportFromSeurat()`, `exportFromSCE()`, `convertH5adToCerebro()`,
+    `exportToH5ad()`, `downloadDemoData()`, and `readOmeTiffInfo()`.
+
+## Breaking changes and migration
+
+- **Re-export required**: Legacy `.crb` files, Viewer Packs, and H5 sidecars are
+  no longer supported. Re-export existing datasets from their source Seurat,
+  SingleCellExperiment, AnnData, or SpatialData objects using
+  `exportFromSeurat()`, `exportFromSCE()`, `convertH5adToCerebro()`, or
+  `launchCerebroBuilder()`.
+- **Removed legacy code and functions**: `Cerebro_v1.3` R6 class, `saveCerebro()`,
+  `convertCerebro()`, legacy `inst/viewer/` and `inst/builder/` Shiny apps, and
+  legacy `launchCerebro()` / `createShinyApp()` compatibility parameters have
+  been removed.
+
 # CerebroNexus 8.5.18
 
 > For changes planned for 9.0.0, see the [draft spatial image release notes](docs/rebuild/news-9.md).
