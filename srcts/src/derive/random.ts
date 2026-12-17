@@ -26,7 +26,9 @@ function mulberry32(seed: number): () => number {
 // The order is made once per data set (spec 8.4), not once per visit to a page: 1.3 million cells take about 90 ms.
 // The few orders kept are never written to by the callers.
 const made = new Map<string, Uint32Array>();
-const KEEP = 3;
+const KEEP = 8;
+const MAX_BYTES = 32 * 1024 * 1024;
+let retainedBytes = 0;
 
 /** `rank[i]` is the place of cell `i` in a random order of `n` cells; every place is used once. */
 export function randomRank(n: number, seed: string): Uint32Array {
@@ -38,8 +40,14 @@ export function randomRank(n: number, seed: string): Uint32Array {
     return known;
   }
   const rank = makeRank(n, seed);
+  if (rank.byteLength > MAX_BYTES) return rank;
+  while (made.size >= KEEP || retainedBytes + rank.byteLength > MAX_BYTES) {
+    const [oldest, evicted] = made.entries().next().value!;
+    retainedBytes -= evicted.byteLength;
+    made.delete(oldest);
+  }
   made.set(key, rank);
-  if (made.size > KEEP) made.delete(made.keys().next().value as string);
+  retainedBytes += rank.byteLength;
   return rank;
 }
 
