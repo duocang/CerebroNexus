@@ -36,8 +36,6 @@ test_that("the packages loaded on first use are not NAMESPACE imports", {
       "DT",
       "plotly",
       "shinyWidgets",
-      "colourpicker",
-      "shinycssloaders",
       "mirai",
       "Matrix"
     )

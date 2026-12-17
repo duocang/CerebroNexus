@@ -133,10 +133,6 @@ colMeans <- function(x, na.rm = FALSE, dims = 1L, ...) {
   lazy("radioGroupButtons", shinyWidgets::radioGroupButtons)
   lazy("sendSweetAlert", shinyWidgets::sendSweetAlert)
 
-  lazy("colourInput", colourpicker::colourInput)
-
-  lazy("withSpinner", shinycssloaders::withSpinner)
-
   lazy("mirai", mirai::mirai)
   invisible(namespace)
 }
@@ -158,9 +154,7 @@ colMeans <- function(x, na.rm = FALSE, dims = 1L, ...) {
 .lazy_imports_idle <- c(
   "DT",
   "plotly",
-  "Matrix",
-  "colourpicker",
-  "shinycssloaders"
+  "Matrix"
 )
 
 ## A Matrix-class matrix read from a .crb (dgCMatrix) has no dim(), dimnames()
