@@ -99,3 +99,15 @@ test_that("About has the names, the links that open in a new window, the citatio
   # nothing a debug build left behind
   expect_false(grepl("browser", html, fixed = TRUE))
 })
+
+test_that("both packaged Gene ID tables preserve every escaped column", {
+  for (species in VAPP_GENEID_ORGANISMS) {
+    packed <- vapp_geneid_widget(species)
+    plain <- vapp_geneid_datatable(vapp_geneid_table(species))
+    encode <- function(w) {
+      jsonlite::toJSON(w$preRenderHook(w)$x, dataframe = "columns",
+                       na = "null", json_verbatim = TRUE, auto_unbox = TRUE)
+    }
+    expect_identical(encode(packed), encode(plain))
+  }
+})
