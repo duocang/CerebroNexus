@@ -342,7 +342,6 @@ eng_marker_tables <- function(fragment, method, scratch) {
 
 eng_run_pathways <- function(ctx) {
   eng_need_package("httr", "to ask Enrichr")
-  eng_need_package("dplyr", "to filter Enrichr's answers")
   markers <- ctx$dataset$analyses$markers
   from <- if (identical(markers$mode, "import")) {
     "attach"

@@ -2,7 +2,7 @@
 ##
 ## Loading CerebroNexus loaded every package named in its NAMESPACE: about 2 s
 ## before launchCerebro() could run a line, 1.3 s of it for Matrix, plotly,
-## dplyr and their own imports, which the Viewer does not need to start. The
+## plotly and their own imports, which the Viewer does not need to start. The
 ## functions below are therefore not imported in the NAMESPACE. .onLoad() binds
 ## each name in the package namespace as a promise that fetches the function
 ## from its package the first time the name is used; code in R/ and the Viewer
@@ -39,14 +39,14 @@ colMeans <- function(x, na.rm = FALSE, dims = 1L, ...) {
 }
 
 ## Binds one name as a promise for `value`, which is only evaluated (loading
-## its package) when the name is first used. It is bound where import(dplyr)
+## its package) when the name is first used. It is bound where import()
 ## put the names, in the imports environment between the namespace and the base
 ## namespace: code in the package finds it as before, and R CMD check, which
 ## evaluates every object of the namespace and reads the functions it gets as
-## the package's own code, does not see dplyr's and plotly's internals as ours
+## the package's own code, does not see plotly's internals as ours
 ## (cli, vctrs, tidyselect, ...). A name the package defines itself, or that one
 ## of its NAMESPACE imports provides, is left alone, as it took precedence over
-## import(dplyr) too.
+## import() too.
 .lazyBind <- function(namespace, name, value) {
   if (
     exists(name, envir = namespace, inherits = FALSE) ||
