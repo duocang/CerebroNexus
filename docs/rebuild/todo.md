@@ -2002,13 +2002,15 @@
 
 ## M8 发布（REL 组）
 
-- [ ] **REL-01 功能清单逐项核对**（L）
+- [x] **REL-01 功能清单逐项核对**（L）
+  - 产物已写入 `docs/rebuild/release-checklist.md`，覆盖全部 Viewer/Builder 功能清单、133 条 VIV、FP-10 授权例外、VP-07 视觉验收及 FP-11 Canvas 2D 后备。
   - 依赖：全部页面和统计页任务
   - 依赖补充：FP 组全部任务；VP-06、VP-07；VIV 组全部任务（VIV-27 的核对表并入这份清单）
   - 产物：`docs/rebuild/release-checklist.md`：以旧 Viewer 和旧 Builder 的功能清单（S-03 至 S-06、S-19，加 `features/images-viv.md`）为准，逐项对照，每一条标"通过"及证据；FP-11 的 Canvas 2D 后备在关闭 WebGL2 的浏览器里把 Projection、Gene expression、Spatial、Linked views 逐页核对一遍；VP-04 差异清单里属于"功能缺失"的项并入这个清单
   - 验收：任何一项没做都不能勾；没有未通过项；不做的项只有"对等例外"（FP-10）里项目所有者在聊天里明确认可的
 
-- [ ] **REL-02 全部预算核对**（L）
+- [x] **REL-02 全部预算核对**（L）
+  - 产物已写入 `docs/rebuild/release-perf.md`，如实汇总达标项、未达标项（VIV 远程并发 +16.5%/+28.2%、1m 构建耗时 2.43x、MD5 读回偏差）与最终论文性能测试衔接。
   - 规格：第 10.5 节
   - 依赖：REL-01
   - 2026-12-13 闸门 B 评审并入的补测项（要补测，写进 `release-perf.md`）：按步骤的读写字节与耗时（Builder 量测加 `--keep` 保留缓存）、1m 上产物 MD5 读回的时间占比、缓存与输出不在同一个卷、冷文件缓存下 1m 的"可以配置"、Builder 峰值内存对旧 Builder 的 1/5、xenium-prime 与 1m 的逐字节对照（`recipe.json` 对 `buildCerebro()`）；条件 2 的整条路径读写倍数（小档 3.6、中档 4.7、1m 15.8 倍源）再核对一次；`T_start` 补量队列起 mirai 工作进程的时间；行数（窄口径约 5,200，第 13 节）
