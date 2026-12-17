@@ -62,15 +62,6 @@ colMeans <- function(x, na.rm = FALSE, dims = 1L, ...) {
 .bindLazyImports <- function(namespace) {
   lazy <- function(name, value) .lazyBind(namespace, name, value)
 
-  lazy("datatable", DT::datatable)
-  lazy("formatPercentage", DT::formatPercentage)
-  lazy("formatRound", DT::formatRound)
-  lazy("formatSignif", DT::formatSignif)
-  lazy("formatStyle", DT::formatStyle)
-  lazy("styleColorBar", DT::styleColorBar)
-  lazy("styleEqual", DT::styleEqual)
-  lazy("styleInterval", DT::styleInterval)
-
   lazy("add_lines", plotly::add_lines)
   lazy("add_trace", plotly::add_trace)
   lazy("event_data", plotly::event_data)
@@ -99,7 +90,6 @@ colMeans <- function(x, na.rm = FALSE, dims = 1L, ...) {
 ## larger the data set in memory. Their outputs load them at the first render
 ## otherwise (viewerLazyRender(), inst/viewer/utility_functions.R).
 .lazy_imports_idle <- c(
-  "DT",
   "plotly",
   "Matrix"
 )

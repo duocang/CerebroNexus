@@ -1,0 +1,355 @@
+// Unified native Preact table component + Shiny OutputBinding (.cnx-table-output).
+// Replaces R DT / DataTables.js across Marker Genes, Most Expressed Genes,
+// Enriched Pathways, Extra Material, and HLA/TCR pages with zero external deps.
+import { render } from "preact";
+import type { VNode } from "preact";
+import { useEffect, useMemo, useState } from "preact/hooks";
+
+export interface TablePayload {
+  columns: string[];
+  types: string[];
+  /** Columnar data: data[colIdx][rowIdx] */
+  data: Array<Array<string | number | boolean | null>>;
+  formats?: Record<string, string>;
+  highlight?: boolean;
+  colors?: Record<string, string>;
+  hide?: string[];
+  filter?: boolean;
+  pageLength?: number;
+  pageLengths?: number[];
+  downloads?: { csv?: string; xlsx?: string } | null;
+  preservePage?: boolean;
+  emptyText?: string;
+}
+
+function formatCell(val: string | number | boolean | null | undefined, fmt: string | undefined): string {
+  if (val === null || val === undefined) return "";
+  if (typeof val === "boolean") return val ? "TRUE" : "FALSE";
+  if (typeof val === "number") {
+    if (!Number.isFinite(val)) return String(val);
+    if (fmt === "integer") return Math.round(val).toLocaleString("en-US");
+    if (fmt === "percent") return `${(val * 100).toFixed(2)}%`;
+    if (fmt === "log_fc") return val.toFixed(3);
+    if (fmt === "p_value" || fmt === "plain") {
+      if (val === 0) return "0";
+      const abs = Math.abs(val);
+      return abs < 1e-3 || abs >= 1e5 ? val.toExponential(2) : Number(val.toPrecision(3)).toString();
+    }
+    return String(val);
+  }
+  return String(val);
+}
+
+function badgeInk(bg: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(bg.trim());
+  if (!m) return "#111";
+  const n = parseInt(m[1]!, 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? "#111" : "#fff";
+}
+
+function setShinyInput(name: string, value: unknown): void {
+  const w = window as unknown as { Shiny?: { setInputValue?: (k: string, v: unknown) => void } };
+  w.Shiny?.setInputValue?.(name, value);
+}
+
+export function NativeTable({ id, payload }: { id: string; payload: TablePayload }): VNode {
+  const cols = payload.columns ?? [];
+  const types = payload.types ?? [];
+  const data = payload.data ?? [];
+  const nRows = data.length > 0 ? (data[0]?.length ?? 0) : 0;
+  const sizes = payload.pageLengths && payload.pageLengths.length > 0 ? payload.pageLengths : [10, 20, 50, 100];
+  const defaultSize = payload.pageLength ?? sizes[0] ?? 20;
+
+  const [size, setSize] = useState(defaultSize);
+  const [page, setPage] = useState(0);
+  const [sort, setSort] = useState<{ col: number; desc: boolean } | null>(null);
+  const [search, setSearch] = useState("");
+  const [colFilters, setColFilters] = useState<Record<number, string>>({});
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set(payload.hide ?? []));
+  const [showCols, setShowCols] = useState(false);
+
+  useEffect(() => {
+    if (!payload.preservePage) {
+      setPage(0);
+    }
+    setHidden(new Set(payload.hide ?? []));
+  }, [payload]);
+
+  const visibleCols = useMemo(
+    () => cols.map((name, i) => ({ name, i })).filter((c) => !hidden.has(c.name)),
+    [cols, hidden],
+  );
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const activeFilters = Object.entries(colFilters)
+      .map(([k, v]) => [Number(k), v.trim().toLowerCase()] as const)
+      .filter(([, v]) => v.length > 0);
+
+    const indices: number[] = [];
+    for (let r = 0; r < nRows; r++) {
+      let ok = true;
+      for (const [cIdx, fVal] of activeFilters) {
+        const cell = String(data[cIdx]?.[r] ?? "").toLowerCase();
+        if (!cell.includes(fVal)) {
+          ok = false;
+          break;
+        }
+      }
+      if (!ok) continue;
+      if (q.length > 0) {
+        let hit = false;
+        for (let c = 0; c < cols.length; c++) {
+          if (String(data[c]?.[r] ?? "").toLowerCase().includes(q)) {
+            hit = true;
+            break;
+          }
+        }
+        if (!hit) continue;
+      }
+      indices.push(r);
+    }
+
+    if (sort !== null) {
+      const c = sort.col;
+      const isNum = types[c] === "numeric";
+      const sign = sort.desc ? -1 : 1;
+      const colData = data[c] ?? [];
+      indices.sort((ia, ib) => {
+        const va = colData[ia];
+        const vb = colData[ib];
+        if (va === null || va === undefined) return vb === null || vb === undefined ? ia - ib : 1;
+        if (vb === null || vb === undefined) return -1;
+        if (isNum) {
+          const na = Number(va);
+          const nb = Number(vb);
+          if (Number.isNaN(na)) return Number.isNaN(nb) ? ia - ib : 1;
+          if (Number.isNaN(nb)) return -1;
+          return na === nb ? ia - ib : sign * (na - nb);
+        }
+        const sa = String(va);
+        const sb = String(vb);
+        return sa === sb ? ia - ib : sign * sa.localeCompare(sb, "en", { numeric: true });
+      });
+    }
+    return indices;
+  }, [nRows, data, cols.length, types, search, colFilters, sort]);
+
+  useEffect(() => {
+    if (payload.downloads) {
+      // 1-based row indices for R-side filtered CSV/Excel download handlers
+      setShinyInput(`${id}_rows_all`, filtered.map((i) => i + 1));
+    }
+  }, [id, filtered, payload.downloads]);
+
+  const pages = Math.max(1, Math.ceil(filtered.length / size));
+  const at = Math.min(page, pages - 1);
+  const from = at * size;
+  const shown = filtered.slice(from, from + size);
+
+  const clickDownload = (elId?: string) => {
+    if (!elId) return;
+    const a = document.getElementById(elId);
+    if (a) a.click();
+  };
+
+  return (
+    <div class="cnx-paged cnx-native-wrap">
+      {(payload.filter !== false || payload.downloads || cols.length > 0) && (
+        <div class="cnx-toolbar" style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap", marginBottom: "8px" }}>
+          {payload.downloads?.csv && (
+            <button type="button" onClick={() => clickDownload(payload.downloads?.csv)}>
+              CSV
+            </button>
+          )}
+          {payload.downloads?.xlsx && (
+            <button type="button" onClick={() => clickDownload(payload.downloads?.xlsx)}>
+              Excel
+            </button>
+          )}
+          {cols.length > 1 && (
+            <button type="button" onClick={() => setShowCols((v) => !v)}>
+              Columns
+            </button>
+          )}
+          <input
+            type="search"
+            value={search}
+            placeholder="Search..."
+            aria-label="Search table"
+            onInput={(e) => {
+              setSearch((e.currentTarget as HTMLInputElement).value);
+              setPage(0);
+            }}
+          />
+        </div>
+      )}
+      {showCols && (
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "8px", fontSize: "12px" }}>
+          {cols.map((name) => (
+            <label key={name} style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+              <input
+                type="checkbox"
+                checked={!hidden.has(name)}
+                onChange={() => {
+                  setHidden((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(name)) next.delete(name);
+                    else next.add(name);
+                    return next;
+                  });
+                }}
+              />
+              {name}
+            </label>
+          ))}
+        </div>
+      )}
+      <div class="cnx-paged-scroll">
+        <table class="dataTable cnx-native-table stripe table-bordered table-condensed">
+          <thead>
+            <tr>
+              {visibleCols.map(({ name, i }) => (
+                <th
+                  key={name + i}
+                  class={types[i] === "numeric" ? "cnx-num" : undefined}
+                  aria-sort={sort?.col === i ? (sort.desc ? "descending" : "ascending") : "none"}
+                >
+                  <button
+                    type="button"
+                    class="cnx-paged-sort"
+                    onClick={() => setSort(sort?.col === i ? { col: i, desc: !sort.desc } : { col: i, desc: false })}
+                  >
+                    {name}
+                    {sort?.col === i && <span aria-hidden="true">{sort.desc ? " ▾" : " ▴"}</span>}
+                  </button>
+                </th>
+              ))}
+            </tr>
+            {payload.filter && nRows > 0 && (
+              <tr>
+                {visibleCols.map(({ name, i }) => (
+                  <td key={`f-${name}-${i}`}>
+                    <input
+                      type="text"
+                      value={colFilters[i] ?? ""}
+                      aria-label={`Filter ${name}`}
+                      placeholder="Filter..."
+                      style={{ width: "100%", minWidth: "60px" }}
+                      onInput={(e) => {
+                        const v = (e.currentTarget as HTMLInputElement).value;
+                        setColFilters((prev) => ({ ...prev, [i]: v }));
+                        setPage(0);
+                      }}
+                    />
+                  </td>
+                ))}
+              </tr>
+            )}
+          </thead>
+          <tbody>
+            {shown.length === 0 ? (
+              <tr>
+                <td colSpan={Math.max(1, visibleCols.length)}>{payload.emptyText ?? "No data available in table"}</td>
+              </tr>
+            ) : (
+              shown.map((rIdx) => (
+                <tr key={rIdx}>
+                  {visibleCols.map(({ name, i }, visIdx) => {
+                    const raw = data[i]?.[rIdx];
+                    const fmt = payload.formats?.[name];
+                    const text = formatCell(raw, fmt);
+                    const style: Record<string, string> = {};
+                    if (payload.highlight) {
+                      if (visIdx === 0 && payload.colors && typeof raw === "string" && payload.colors[raw]) {
+                        style.backgroundColor = payload.colors[raw]!;
+                        style.color = badgeInk(payload.colors[raw]!);
+                      } else if (typeof raw === "boolean") {
+                        style.color = raw ? "#4c9a6b" : "#c05b5b";
+                        style.fontWeight = raw ? "bold" : "normal";
+                      }
+                    }
+                    return (
+                      <td key={i} class={types[i] === "numeric" ? "cnx-num" : undefined} style={style}>
+                        {text}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+      <div class="cnx-paged-foot">
+        <label>
+          Show{" "}
+          <select
+            value={String(size)}
+            onChange={(e) => {
+              setSize(Number((e.currentTarget as HTMLSelectElement).value));
+              setPage(0);
+            }}
+          >
+            {sizes.map((s) => (
+              <option key={s} value={String(s)}>
+                {s}
+              </option>
+            ))}
+          </select>{" "}
+          entries
+        </label>
+        <span class="cnx-paged-info">
+          {filtered.length === 0
+            ? "Showing 0 to 0 of 0 entries"
+            : `Showing ${from + 1} to ${from + shown.length} of ${filtered.length.toLocaleString("en-US")} entries`}
+        </span>
+        <span class="cnx-paged-nav">
+          <button type="button" disabled={at === 0} onClick={() => setPage(at - 1)}>
+            Previous
+          </button>
+          <button type="button" disabled={at >= pages - 1} onClick={() => setPage(at + 1)}>
+            Next
+          </button>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** Register the Shiny OutputBinding for `.cnx-table-output` once. */
+export function registerNativeTableBinding(): void {
+  const w = window as unknown as {
+    Shiny?: {
+      OutputBinding?: new () => {
+        find: (scope: ParentNode) => ArrayLike<HTMLElement>;
+        getId: (el: HTMLElement) => string;
+        renderValue: (el: HTMLElement, data: TablePayload | null) => void;
+        renderError: (el: HTMLElement, err: { message?: string }) => void;
+        clearError: (el: HTMLElement) => void;
+      };
+      outputBindings?: { register: (binding: unknown, name: string) => void };
+    };
+  };
+  if (!w.Shiny?.OutputBinding || !w.Shiny?.outputBindings) return;
+  const binding = new w.Shiny.OutputBinding();
+  binding.find = (scope: ParentNode) => scope.querySelectorAll(".cnx-table-output");
+  binding.getId = (el: HTMLElement) => el.id;
+  binding.renderValue = (el: HTMLElement, data: TablePayload | null) => {
+    if (!data) {
+      render(null, el);
+      return;
+    }
+    render(<NativeTable id={el.id} payload={data} />, el);
+  };
+  binding.renderError = (el: HTMLElement, err: { message?: string }) => {
+    render(<p class="cnx-error">{err?.message ?? "Table error"}</p>, el);
+  };
+  binding.clearError = (el: HTMLElement) => {
+    render(null, el);
+  };
+  w.Shiny.outputBindings.register(binding, "cnx.table");
+}

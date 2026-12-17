@@ -32,7 +32,6 @@ biocViews:
   Transcriptomics,
   Visualization
 Imports:
-  DT (>= 0.14.0),
   fs,
   htmltools,
   jsonlite,

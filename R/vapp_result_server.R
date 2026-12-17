@@ -161,7 +161,7 @@ vapp_result_server <- function(id, dataset, palette, source) {
         x
       }
     })
-    output$table <- DT::renderDT({
+    output$table <- vapp_render_table({
       x <- shown()
       shiny::req(is.data.frame(x))
       ds <- open_ds()

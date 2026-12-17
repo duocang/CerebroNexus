@@ -78,7 +78,7 @@ vapp_extra_server <- function(id, dataset, selection, palette) {
       s <- sheets()
       s[s$name == sheet(), , drop = FALSE]
     })
-    output$table <- DT::renderDT({
+    output$table <- vapp_render_table({
       x <- table()
       vapp_result_datatable(
         x,

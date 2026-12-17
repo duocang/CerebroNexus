@@ -1,78 +1,81 @@
-# The DataTables output a result page draws. The markup and the client
-# resources are the ones DT::DTOutput() writes, but this helper does not load
-# the DT package: the first page a session serves must not wait for a package
-# that only the statistics pages need. DT::renderDT() still writes the table,
-# and the page already has its binding.
-vapp_dt_dependencies <- local({
-  cache <- NULL
-  checked <- FALSE
-  function() {
-    if (checked) {
-      return(cache)
-    }
-    checked <<- TRUE
-    dep <- function(name, package, src, script = NULL,
-                    stylesheet = NULL, version = NULL, all_files = TRUE) {
-      src_dir <- system.file(src, package = package)
-      if (!nzchar(src_dir) || !dir.exists(src_dir)) {
-        return(NULL)
-      }
-      assets <- c(script, stylesheet)
-      if (length(assets) > 0L && !all(file.exists(file.path(src_dir, assets)))) {
-        return(NULL)
-      }
-      d <- htmltools::htmlDependency(
-        name = name,
-        version = if (is.null(version)) {
-          as.character(utils::packageVersion(package))
-        } else {
-          version
-        },
-        src = src_dir,
-        script = script,
-        stylesheet = stylesheet,
-        all_files = all_files
-      )
-      d$package <- NULL
-      d
-    }
-    deps <- list(
-      dep("htmltools-fill", "htmltools", "fill", stylesheet = "fill.css"),
-      dep("htmlwidgets", "htmlwidgets", "www", script = "htmlwidgets.js"),
-      # DT's own dependency says version 0.0.0 for its stylesheet
-      dep("datatables-css", "DT", "htmlwidgets/css",
-          stylesheet = "datatables-crosstalk.css", version = "0.0.0"),
-      dep("datatables-binding", "DT", "htmlwidgets", script = "datatables.js",
-          all_files = FALSE),
-      # crosstalk bundles this jQuery version; its own dependency says 3.5.1
-      dep("jquery", "crosstalk", "lib/jquery", script = "jquery.min.js",
-          version = "3.5.1"),
-      dep("crosstalk", "crosstalk", "www", script = "js/crosstalk.min.js",
-          stylesheet = "css/crosstalk.min.css")
-    )
-    if (any(vapply(deps, is.null, logical(1L)))) {
-      cache <<- NULL
-      return(NULL)
-    }
-    cache <<- deps
-    cache
-  }
-})
+# Native Preact table output for statistics pages (zero DT dependency).
+# Replaces DT::DTOutput() and DT::renderDT() with a lightweight Shiny custom
+# output binding (`.cnx-table-output`) rendered by `NativeTable` in `srcts/`.
 
 vapp_dt_output <- function(id) {
-  deps <- vapp_dt_dependencies()
-  if (is.null(deps)) {
-    return(DT::DTOutput(id))
+  htmltools::tags$div(
+    id = id,
+    class = "cnx-table-output",
+    style = "width:100%;height:auto;"
+  )
+}
+
+vapp_render_table <- function(expr, env = parent.frame(), quoted = FALSE) {
+  func <- shiny::exprToFunction(expr, env, quoted)
+  shiny::createRenderFunction(
+    func,
+    transform = function(value, session, name, ...) {
+      value
+    },
+    outputFunc = vapp_dt_output
+  )
+}
+
+vapp_table_column_type <- function(x) {
+  if (is.logical(x)) return("logical")
+  if (is.numeric(x)) return("numeric")
+  "character"
+}
+
+vapp_table_column_values <- function(x) {
+  if (is.factor(x)) x <- as.character(x)
+  if (is.logical(x) || is.numeric(x) || is.character(x)) {
+    return(unname(as.list(x)))
   }
-  htmltools::attachDependencies(
-    htmltools::tags$div(
-      class = paste(
-        "datatables", "html-widget", "html-widget-output",
-        "shiny-report-size", "html-fill-item"
-      ),
-      id = id,
-      style = "width:100%;height:auto;"
-    ),
-    deps
+  unname(as.list(as.character(x)))
+}
+
+vapp_table_payload <- function(
+  table,
+  headers = NULL,
+  formats = NULL,
+  highlight = FALSE,
+  colors = character(),
+  hide = character(),
+  filter = TRUE,
+  page_length = 20L,
+  page_lengths = c(20L, 50L, 100L),
+  downloads = NULL,
+  preserve_page = FALSE,
+  empty_text = "No data available in table"
+) {
+  table <- as.data.frame(table, stringsAsFactors = FALSE, check.names = FALSE)
+  cols <- if (is.null(headers)) as.character(names(table)) else as.character(headers)
+  types <- vapply(table, vapp_table_column_type, character(1L), USE.NAMES = FALSE)
+  data <- lapply(unname(table), vapp_table_column_values)
+  dl <- if (is.null(downloads) || !length(downloads)) {
+    NULL
+  } else {
+    as.list(downloads)
+  }
+  color_map <- if (length(colors) > 0L && !is.null(names(colors))) {
+    as.list(colors)
+  } else {
+    NULL
+  }
+  list(
+    columns = as.list(cols),
+    types = as.list(types),
+    data = data,
+    formats = formats,
+    highlight = isTRUE(highlight),
+    colors = color_map,
+    hide = as.list(as.character(hide)),
+    filter = isTRUE(filter),
+    pageLength = as.integer(page_length),
+    pageLengths = as.list(as.integer(page_lengths)),
+    downloads = dl,
+    preservePage = isTRUE(preserve_page),
+    emptyText = as.character(empty_text)
   )
 }

@@ -14,35 +14,20 @@ VAPP_HLA_FEATURE_LIMIT <- 300L
 vapp_hla_datatable <- function(
   table,
   page_length = 10L,
-  headers = NULL
+  headers = NULL,
+  preserve_page = FALSE
 ) {
-  table <- as.data.frame(table, stringsAsFactors = FALSE, check.names = FALSE)
-  DT::datatable(
+  vapp_table_payload(
     table,
-    rownames = FALSE,
-    selection = "none",
-    class = "stripe compact nowrap",
-    colnames = if (is.null(headers)) names(table) else headers,
-    options = list(
-      dom = "tip",
-      pageLength = page_length,
-      scrollX = TRUE,
-      deferRender = TRUE,
-      autoWidth = FALSE,
-      language = list(emptyTable = "No rows to show."),
-      columnDefs = list(list(
-        targets = "_all",
-        render = DT::JS("function(d){return d === null ? '' : d;}")
-      ))
-    )
+    headers = headers,
+    filter = FALSE,
+    page_length = page_length,
+    page_lengths = c(10L, 25L, 50L, 100L),
+    preserve_page = preserve_page,
+    empty_text = "No rows to show."
   )
 }
 
-# A table that is drawn once from the rows it has and then only has its rows
-# swapped (HLA-029): the page the reader is on stays when a feature changes.
-# (DT swaps rows in place only for a table that pages on the server.)
-# `data` is a reactive of a table with the columns of `skeleton`; `headers` a
-# reactive (or NULL) of its column names.
 vapp_hla_live_table <- function(
   output,
   session,
@@ -52,26 +37,15 @@ vapp_hla_live_table <- function(
   headers = NULL,
   page_length = 10L
 ) {
-  output[[id]] <- DT::renderDT(
-    {
-      now <- tryCatch(shiny::isolate(data()), error = function(e) skeleton)
-      vapp_hla_datatable(
-        now,
-        page_length,
-        if (is.null(headers)) NULL else headers()
-      )
-    }
-  )
-  shiny::observeEvent(
-    data(),
-    DT::replaceData(
-      DT::dataTableProxy(id, session = session),
-      data(),
-      resetPaging = FALSE,
-      rownames = FALSE
-    ),
-    ignoreInit = TRUE
-  )
+  output[[id]] <- vapp_render_table({
+    now <- tryCatch(data(), error = function(e) skeleton)
+    vapp_hla_datatable(
+      now,
+      page_length,
+      if (is.null(headers)) NULL else headers(),
+      preserve_page = TRUE
+    )
+  })
   invisible(id)
 }
 
@@ -459,7 +433,7 @@ vapp_hla_server <- function(
       headers = shiny::reactive(vapp_hla_breadth_headers(info()$unit)),
       page_length = 15L
     )
-    output[["matrix-table"]] <- DT::renderDT(
+    output[["matrix-table"]] <- vapp_render_table(
       {
         shiny::req(associations(), has_typing())
         vapp_hla_datatable(vapp_hla_matrix(typing(), samples()))
@@ -514,7 +488,7 @@ vapp_hla_server <- function(
     output$qc_message <- shiny::renderText(
       if (is.null(qc()) || !has_typing()) "No QC warnings." else ""
     )
-    output[["coverage-table"]] <- DT::renderDT(
+    output[["coverage-table"]] <- vapp_render_table(
       {
         shiny::req(data_qc())
         vapp_hla_datatable(
@@ -524,14 +498,14 @@ vapp_hla_server <- function(
       },
       server = FALSE
     )
-    output[["preview-table"]] <- DT::renderDT(
+    output[["preview-table"]] <- vapp_render_table(
       {
         shiny::req(data_qc(), has_typing())
         vapp_hla_datatable(typing(), page_length = 8L)
       },
       server = FALSE
     )
-    output[["mapping-table"]] <- DT::renderDT(
+    output[["mapping-table"]] <- vapp_render_table(
       {
         shiny::req(data_qc(), has_typing())
         vapp_hla_datatable(
@@ -541,7 +515,7 @@ vapp_hla_server <- function(
       },
       server = FALSE
     )
-    output[["qc-table"]] <- DT::renderDT(
+    output[["qc-table"]] <- vapp_render_table(
       {
         shiny::req(data_qc(), has_typing(), qc())
         vapp_hla_datatable(qc())

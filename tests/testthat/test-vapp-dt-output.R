@@ -1,22 +1,28 @@
-test_that("the DataTables output matches DT::DTOutput() including all dependency metadata", {
-  skip_if_not_installed("DT")
-  ours <- vapp_dt_output("tbl")
-  theirs <- DT::DTOutput("tbl")
-  expect_identical(
-    as.character(htmltools::renderTags(ours)$html),
-    as.character(htmltools::renderTags(theirs)$html)
+test_that("vapp_dt_output renders a lightweight native table container with zero dependencies", {
+  out <- vapp_dt_output("tbl")
+  html <- as.character(htmltools::renderTags(out)$html)
+  expect_match(html, 'id="tbl"', fixed = TRUE)
+  expect_match(html, 'class="cnx-table-output"', fixed = TRUE)
+  expect_length(htmltools::findDependencies(out), 0L)
+})
+
+test_that("vapp_table_payload serializes columnar data and options without loading DT", {
+  df <- data.frame(
+    group = factor(c("A", "B")),
+    gene = c("TP53", "MYC"),
+    p_val = c(1e-5, 0.04),
+    flag = c(TRUE, FALSE),
+    stringsAsFactors = FALSE
   )
-  ours_deps <- htmltools::resolveDependencies(htmltools::findDependencies(ours))
-  theirs_deps <- htmltools::resolveDependencies(htmltools::findDependencies(theirs))
-  expect_identical(ours_deps, theirs_deps)
-  expect_identical(
-    as.character(htmltools::renderDependencies(ours_deps)),
-    as.character(htmltools::renderDependencies(theirs_deps))
-  )
+  p <- vapp_table_payload(df, highlight = TRUE, colors = c(A = "#ff0000", B = "#00ff00"))
+  expect_identical(unlist(p$columns), c("group", "gene", "p_val", "flag"))
+  expect_identical(unlist(p$types), c("character", "character", "numeric", "logical"))
+  expect_length(p$data, 4L)
+  expect_identical(unlist(p$data[[1L]]), c("A", "B"))
+  expect_true(p$highlight)
 })
 
 test_that("vapp_dt_output does not load the DT namespace in a fresh R process", {
-  skip_if_not_installed("DT")
   rscript <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
   skip_if_not(file.exists(rscript))
   pkg_root <- normalizePath(testthat::test_path("..", ".."), winslash = "/")
