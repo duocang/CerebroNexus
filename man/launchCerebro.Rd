@@ -2,112 +2,39 @@
 % Please edit documentation in R/launchCerebro.R
 \name{launchCerebro}
 \alias{launchCerebro}
-\title{Launch CerebroNexus}
+\title{Open CNX datasets in the Viewer}
 \usage{
 launchCerebro(
-  mode = "open",
-  maxFileSize = 800,
-  crb_file_to_load = NULL,
-  welcome_message = NULL,
-  point_size = 4,
-  point_opacity = 1,
-  percentage_cells_to_show = 100,
-  projections_show_hover_info = TRUE,
-  require_token = NULL,
-  ...
+  datasets,
+  name = "CerebroNexus",
+  initial_page = "projection",
+  host = "127.0.0.1",
+  port = NULL,
+  launch.browser = interactive(),
+  remote_image_hosts = NULL,
+  linked_image_dirs = NULL
 )
 }
 \arguments{
-\item{mode}{Cerebro can run in \code{open} or \code{closed} mode. Open mode
-allows users to load their own data sets and session-only HLA typing.
-Closed mode shows only pre-loaded data sets and their stored HLA typing;
-dataset and HLA upload controls are hidden and their handlers reject uploads.
-View-configuration JSON imports remain available. Defaults to \code{open}.}
+\item{datasets}{Paths to CNX directories. Names supply display labels.}
 
-\item{maxFileSize}{Maximum size of input file; defaults to \code{800}
-(800 MB).}
+\item{name}{Application title.}
 
-\item{crb_file_to_load}{Path to \code{.crb} file to load on launch of
-Cerebro. Useful when using/hosting Cerebro in \code{closed} mode. To offer
-several data sets, pass a \emph{named} character vector, e.g.
-\code{c(sampleA = "a.crb", sampleB = "b.crb")}: every name is the stable,
-unique data set identity used in links and saved state. The files are read
-when the App starts, so a file that cannot be read stops the running App
-with its error. Defaults to \code{NULL}.}
+\item{initial_page}{First page to display.}
 
-\item{welcome_message}{\code{string} with custom welcome message to display
-in the "Load data" tab. Can contain HTML formatting, e.g.
-\code{'<h3>Hi!</h3>'}. Defaults to \code{NULL}.}
+\item{host}{Listening address. Keep the loopback default for private data.}
 
-\item{point_size}{Default point size for cell scatter views. This value can
-be changed in the UI; defaults to 5.}
+\item{port}{Optional TCP port.}
 
-\item{point_opacity}{Default point opacity for cell scatter views. This value
-can be changed in the UI; defaults to 1.}
+\item{launch.browser}{Open a browser when the app is ready.}
 
-\item{percentage_cells_to_show}{Default percentage of cells shown in every
-cell scatter view. This value can be changed independently in each page;
-defaults to 100.}
+\item{remote_image_hosts}{Host names allowed for remote microscopy images.}
 
-\item{projections_show_hover_info}{Show hover information in projections. This
-setting can be changed in the UI; defaults to TRUE.}
-
-\item{require_token}{Require a fresh per-run access token. The default,
-\code{NULL}, enables it for open-mode Viewers bound to a loopback address
-(for example \code{127.0.0.1}). The authorized URL is printed in the R
-console and used when the App opens its browser. \code{TRUE} requires a
-token on any address; \code{FALSE} explicitly disables it, for example
-behind an authenticated reverse proxy. Loopback binding alone is not
-authentication. Tokens travel in the URL: keep it private and use HTTPS
-for remote access. Closed-mode and generated standalone Viewers are
-unchanged by default.
-This default is a breaking change for open-mode launches behind a reverse
-proxy that also binds to loopback. Set \code{require_token = FALSE} for an
-intentionally public or externally authenticated deployment; proxy headers
-are not used to disable protection automatically.}
-
-\item{...}{Further parameters that are used by \code{shiny::runApp}, e.g.
-\code{host} or \code{port}.}
+\item{linked_image_dirs}{Directories allowed for linked local images.}
 }
 \value{
-Shiny application.
+Runs the Shiny application until stopped.
 }
 \description{
-Launch the CerebroNexus Shiny application.
-}
-\details{
-To answer the first request sooner, start the App with the file
-\code{start.R} of the installed package instead of calling this function:
-\code{Rscript <package directory>/start.R --port=3838 data.crb}, with
-\code{system.file(package = "CerebroNexus")} as the package directory, or
-\code{source(system.file("start.R", package = "CerebroNexus"));
-cerebroStart("data.crb", port = 3838)} in R. It starts a small web server
-before CerebroNexus is loaded, which sends the page of the previous run,
-its files and the first view of the Projection page, and then runs
-\code{launchCerebro()} behind it; the App keeps the address it was given.
-The first start of an installation has no page to send yet and starts as
-\code{launchCerebro()} does.
-
-The cached HTML interface remains public, including the early page served
-by \code{cerebroStart()}. Without the token it cannot start a working Shiny
-session: uploads, analyses and session data remain inaccessible. Cached
-plot previews contain data, so their URLs remain private. No token needs
-to be entered manually; it is included in the browser URL automatically.
-If you start the returned App yourself with
-\code{shiny::runApp(..., launch.browser = TRUE)}, use the authorized URL
-printed in the console instead of the bare address. To control browser
-opening while retaining the automatic authorized URL, pass
-\code{options = list(launch.browser = FALSE)} (or a browser function) to
-\code{launchCerebro()}. \code{cerebroStart()} accepts \code{require_token}
-too; its command-line equivalent is \code{--require-token=auto},
-\code{--require-token=true} or \code{--require-token=false}.
-}
-\examples{
-if ( interactive() ) {
-  launchCerebro(
-    mode = "open",
-    maxFileSize = 800
-  )
-}
-
+Open CNX datasets in the Viewer
 }

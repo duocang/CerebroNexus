@@ -25,7 +25,7 @@ print(system.time(paths <- downloadDemoData(c(names(.demo_datasets), ids))))
 print(system.time(again <- downloadDemoData(names(paths))))
 stopifnot(length(paths) == 8L, identical(paths, again))
 print(names(paths))
-vapp_launch(paths, initial_page = "data_info", port = as.integer(Sys.getenv("APP_PORT")), launch.browser = FALSE)
+launchCerebro(paths, initial_page = "data_info", port = as.integer(Sys.getenv("APP_PORT")), launch.browser = FALSE)
 RS
 app=$!
 ready=false
