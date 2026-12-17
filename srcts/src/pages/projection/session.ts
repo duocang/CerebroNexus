@@ -551,7 +551,7 @@ export class ProjectionSession {
 
   private take(result: Selection): void {
     this.state.value = setSelection(this.state.value, { n: result.n, words: result.words });
-    this.push();
+    this.push("selection");
   }
 
   private currentKey(): string | null {
@@ -609,7 +609,7 @@ export class ProjectionSession {
 
   clearSelection(): void {
     this.state.value = clearSelection(this.state.value);
-    this.push();
+    this.push("selection");
   }
 
   /** Loads what the state asks for (a newer ask makes an older one give up), then draws. */
@@ -734,7 +734,7 @@ export class ProjectionSession {
   }
 
   /** Tells the renderer the current state; cheap, and only what changed is uploaded. */
-  private push(): void {
+  private push(change: "all" | "selection" = "all"): void {
     const s = this.state.value;
     const panel = s.panels[0];
     if (panel === undefined || this.status.value !== "ready") return;
@@ -744,7 +744,10 @@ export class ProjectionSession {
     const columns = this.columns();
     const n = this.manifest.n_cells;
     // the share of cells shown is the renderer's: flags carry only hidden and selected
-    const mask = onlyOnSpace(computeMask(n, this.activeHidden(s), s.filters, { pct: 100 }, columns, this.rank), space);
+    // Picking changes membership only. At full share the drawn mask is also
+    // the visibility mask. At lower shares keep hidden and sampled-out distinct.
+    const previous = change === "selection" && this.viewedSpace === space.id && s.appearance.pct === 100 ? this.drawnNow : null;
+    const mask = previous ?? onlyOnSpace(computeMask(n, this.activeHidden(s), s.filters, { pct: 100 }, columns, this.rank), space);
     const flags = new Uint8Array(n);
     for (let i = 0; i < n; i++) if (mask[i] === 0) flags[i] = FLAG_HIDDEN;
     if (s.selection !== null) {
@@ -753,6 +756,10 @@ export class ProjectionSession {
     }
     this.renderer.setFlags(key, flags);
     this.drawPanel();
+    if (previous !== null) {
+      this.summarise(s.selection, mask, columns);
+      return;
+    }
     const group = panel.colorBy.kind === "meta" ? this.groupData.get(panel.colorBy.column) : undefined;
     // what the legend and the status line say counts the cells that are drawn
     const shown = s.appearance.pct === 100 ? mask : onlyOnSpace(computeMask(n, this.activeHidden(s), s.filters, s.appearance, columns, this.rank), space);
