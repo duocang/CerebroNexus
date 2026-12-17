@@ -5,6 +5,10 @@
 # The shell page: a mount point and the Viewer's script. `boot` is what the
 # page needs to start before R has told it anything.
 vapp_ui <- function(config, service) {
+  files <- readLines(file.path(vapp_web_dir(), "viewer-imports.txt"), warn = FALSE)
+  modules <- lapply(files[nzchar(files)], function(file) {
+    htmltools::tags$link(rel = "modulepreload", href = paste0("cnx-web/", file))
+  })
   boot <- list(
     name = config$name,
     initial_page = config$initial_page,
@@ -24,6 +28,7 @@ vapp_ui <- function(config, service) {
         # no favicon request that ends in a 404
         htmltools::tags$link(rel = "icon", href = "data:,"),
         htmltools::tags$link(rel = "stylesheet", href = "cnx-web/viewer.css"),
+        modules,
         service$preload(),
         htmltools::tags$script(
           type = "application/json",
