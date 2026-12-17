@@ -97,6 +97,30 @@ export interface ViolinInput {
   sample?: number;
 }
 
+// Counts such as nUMI have many repeated small integers. Keep exactly
+// the same sorted doubles and quantile code, with bounded scratch space.
+function sortCounts(values: Float64Array): void {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i] as number;
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
+  if (hi - lo >= Math.min(65536, values.length)) {
+    values.sort();
+    return;
+  }
+  const counts = new Uint32Array(hi - lo + 1);
+  for (let i = 0; i < values.length; i++) counts[(values[i] as number) - lo]!++;
+  let at = 0;
+  for (let i = 0; i < counts.length; i++) {
+    const n = counts[i] as number;
+    if (n) values.fill(lo + i, at, at + n);
+    at += n;
+  }
+}
+
 /**
  * The violins of one numeric column by the levels of a group. n, mean,
  * quartiles, fences (Tukey: the most extreme values within 1.5 IQR of the box),
@@ -128,7 +152,8 @@ export function violinPanelOf(input: ViolinInput): ViolinPanel {
     const sorted = new Float64Array(n);
     const tail = sorted.subarray(zeroCount);
     tail.set(list);
-    tail.sort();
+    if (values instanceof Int32Array && tail.length >= 4096) sortCounts(tail);
+    else tail.sort();
     if (zeroCount && tail.length && (tail[0]! < 0 || Object.is(tail[0], -0))) {
       let neg = 0;
       while (neg < tail.length && (tail[neg]! < 0 || Object.is(tail[neg], -0))) neg++;
