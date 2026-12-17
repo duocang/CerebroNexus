@@ -336,7 +336,12 @@ export function registerNativeTableBinding(): void {
   };
   if (!w.Shiny?.OutputBinding || !w.Shiny?.outputBindings) return;
   const binding = new w.Shiny.OutputBinding();
-  binding.find = (scope: ParentNode) => scope.querySelectorAll(".cnx-table-output");
+  binding.find = (scope: unknown) => {
+    const s = scope as { find?: (sel: string) => ArrayLike<HTMLElement>; querySelectorAll?: (sel: string) => ArrayLike<HTMLElement> };
+    if (typeof s.find === "function") return s.find(".cnx-table-output");
+    if (typeof s.querySelectorAll === "function") return s.querySelectorAll(".cnx-table-output");
+    return [];
+  };
   binding.getId = (el: HTMLElement) => el.id;
   binding.renderValue = (el: HTMLElement, data: TablePayload | null) => {
     if (!data) {
