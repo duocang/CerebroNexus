@@ -27,6 +27,7 @@ export function RPage({ page, shell, dataset, bridge, report }: PageProps & { pa
   }, [block]);
 
   // the colors the first column of a table takes are the ones in use
+  const opened = useRef<typeof dataset | null>(null);
   const colors = shell.palette.value;
   useEffect(() => {
     if (bridge === null) return;
@@ -36,6 +37,12 @@ export function RPage({ page, shell, dataset, bridge, report }: PageProps & { pa
       selection: null,
       palette: Object.fromEntries(Object.entries(colors).map(([k, v]) => [k, [...v]])),
     });
+    // A newly mounted R page needs this view to start loading its table.
+    // Keep the normal coalescing for subsequent palette changes.
+    if (opened.current !== dataset && (page === "marker_genes" || page === "most_expressed_genes" || page === "enriched_pathways")) {
+      opened.current = dataset;
+      bridge.flushView();
+    }
   }, [bridge, dataset, page, colors]);
 
   useEffect(() => {
