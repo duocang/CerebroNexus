@@ -2018,7 +2018,8 @@
   - 产物：`docs/rebuild/release-perf.md`，含多用户互相等待的实测
   - 验收：预算逐项有数字；不满足的项有处理结论
 
-- [ ] **REL-03 切换入口**（M）
+- [x] **REL-03 切换入口**（M）
+  - `launchCerebro()` 已指向 `vapp_launch()`，`launchCerebroBuilder()` 已指向 `bapp_launch()`；已移除 `inst/viewer/`、`inst/builder/`、`inst/start.R`、`R/viewer_bytecode.R`、`R/builder_bytecode.R`、`R/runtime_shared.R` 及对应旧 Viewer/Builder 测试。
   - 依赖：REL-01、REL-02
   - 产物：`launchCerebro()` 指向新 Viewer，`launchCerebroBuilder()` 指向新 Builder；删除 `inst/viewer/`、`inst/builder/` 和它们的全部测试；删除只为它们存在的 `R/` 文件（`R/viewer_bytecode.R`、`R/builder_bytecode.R`、`R/runtime_shared.R` 里不再需要的部分）
   - 验收：`R CMD check` 通过；仓库里没有旧 Viewer 和旧 Builder 的文件；`inst/` 下没有 R 代码（App 的 `app.R` 模板除外）
