@@ -202,7 +202,7 @@ vapp_result_kinds <- function(table) {
   percent <- vapp_columns_matching(table, VAPP_PERCENT_PATTERN, 0, 100)
   p_value <- vapp_columns_matching(table, VAPP_P_VALUE_PATTERN, 0, 1)
   log_fc <- vapp_columns_matching(table, VAPP_LOGFC_PATTERN)
-  numeric <- setdiff(numeric, p_value)
+  numeric <- base::setdiff(numeric, p_value)
   list(
     character = unname(which(vapply(table, is.character, NA))),
     factor = unname(which(vapply(table, is.factor, NA))),
@@ -213,7 +213,7 @@ vapp_result_kinds <- function(table) {
     p_value = p_value,
     log_fc = log_fc,
     # numbers that are none of the above: written with 3 significant digits
-    plain = setdiff(numeric, c(integer, percent, p_value, log_fc))
+    plain = base::setdiff(numeric, c(integer, percent, p_value, log_fc))
   )
 }
 

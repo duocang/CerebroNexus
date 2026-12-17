@@ -141,7 +141,7 @@ vapp_stat_pages_session <- function(input, registry, config = list()) {
       args$config <- config
     }
     do.call(p$server, args)
-    if (p$page %in% c("marker_genes", "most_expressed_genes", "enriched_pathways")) {
+    if (p$page %in% c("marker_genes", "most_expressed_genes", "enriched_pathways", "gene_id_conversion")) {
       # The initial table and its conditional panel can arrive together.
       # Keep normal Shiny suspension when the user has left this page.
       output <- shiny::getDefaultReactiveDomain()$output

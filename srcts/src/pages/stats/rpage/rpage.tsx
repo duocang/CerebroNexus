@@ -39,7 +39,7 @@ export function RPage({ page, shell, dataset, bridge, report }: PageProps & { pa
     });
     // A newly mounted R page needs this view to start loading its table.
     // Keep the normal coalescing for subsequent palette changes.
-    if (opened.current !== dataset && (page === "marker_genes" || page === "most_expressed_genes" || page === "enriched_pathways")) {
+    if (opened.current !== dataset && (page === "marker_genes" || page === "most_expressed_genes" || page === "enriched_pathways" || page === "gene_id_conversion")) {
       opened.current = dataset;
       bridge.flushView();
     }
