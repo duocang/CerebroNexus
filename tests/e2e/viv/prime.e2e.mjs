@@ -6,18 +6,20 @@ import { openSettings, settled, startAppOn, startBrowser } from "../projection/h
 
 const source = process.env.CNX_PRIME;
 test("Prime 5K displays the four focus channels and restores cell polygons after zoom", { skip: !source }, async (t) => {
-  const app = await startAppOn(source);
+  const published = process.env.CNX_DEMO_APP;
+  const tilePath = published ? "/cnx-tiles-v1/" : "/tile/";
+  const app = await startAppOn(source, { published });
   t.after(() => app.stop());
   const browser = await startBrowser();
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   let requests = 0;
-  page.on("request", r => { if (r.url().includes("/tile/")) requests++; });
+  page.on("request", r => { if (r.url().includes(tilePath)) requests++; });
   const tiles = [];
   page.on("response", r => {
-    if (r.url().includes("/tile/")) tiles.push(r.status());
+    if (r.url().includes(tilePath)) tiles.push(r.status());
   });
-  await page.goto(app.url + "?page=spatial&dataset=a", { waitUntil: "networkidle" });
+  await page.goto(app.url + "?page=spatial&dataset=" + (published ? "d01" : "a"), { waitUntil: "networkidle" });
   await settled(page, 600);
   const panel = () => page.evaluate(() => window.__cnxProbe.panels()[0]);
   assert.equal((await panel()).nPoints, 63162);
@@ -84,7 +86,9 @@ test("Prime 5K displays the four focus channels and restores cell polygons after
 
 // Reopen in an independent browser context so session memory cannot mask a missing field.
 test("Prime 5K Linked views restores channel colours and split choices from JSON", { skip: !source }, async (t) => {
-  const app = await startAppOn(source);
+  const published = process.env.CNX_DEMO_APP;
+  const tilePath = published ? "/cnx-tiles-v1/" : "/tile/";
+  const app = await startAppOn(source, { published });
   t.after(() => app.stop());
   const browser = await startBrowser();
   t.after(() => browser.close());

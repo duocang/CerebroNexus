@@ -33,10 +33,15 @@ print(got)
 stopifnot(identical(names(got),name),validateCerebro(unname(got),level="full")$ok)
 stopifnot(identical(got,downloadDemoData(name)))
 writeLines(unname(got),file.path(base,"dataset"))
+app <- createShinyApp(unname(got), file.path(base, "published"), initial_page = "spatial")
+cfg <- vapp_read_config(file.path(app, "config.json"))$config
+stopifnot(length(cfg$datasets) == 1L, dir.exists(cfg$datasets[[1]]$tile_dir))
+print(cfg$datasets[[1]]$tile_dir)
 EOF
 test "$(grep -c "GET /$DEMO_NAME.cnx.tar" "$BASE/http.log")" = 1
 echo 'verified one transfer for two calls'
 export CNX_TASK_WORKERS=0 CNX_PRIME=$(cat "$BASE/dataset") CNX_E2E_TMP=$(mktemp -d)
+export CNX_DEMO_APP="$BASE/published"
 export CNX_XENIUM="$CNX_PRIME"
 cd srcts
 node --test --test-timeout=240000 ../tests/e2e/viv/"$suite".e2e.mjs

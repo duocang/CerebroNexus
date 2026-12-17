@@ -113,3 +113,14 @@ e79d6572e、cdb610ae5。缺字段、重名、部分匹配的键、非整数字�
 普通演示镜像通过 `options(CerebroNexus.demo_mirror = "https://images.example.org/cnx")` 配置。目录保留 `v<版本>/inst/extdata/examples/cnx/` 和 `master/inst/extdata/examples/cnx/`，大小和 MD5 仍来自包内清单。损坏的安装副本不会被覆盖，只修复用户缓存。两个显微图仍用独立的显式配置。
 
 finish17/demo.log 的 mirror、large-cnx 22 条断言通过。demo_local.sh 不再替换包的内部地址绑定。实际构建源码包、安装到临时目录、Shiny Server 仅监听回环，六套全部核对细胞数和基因数通过。共七次成功 GET（六个初次包、一次相同大小损坏修复），缺版本路径回退一次。未将外部正式托管、公开入口切换计入本次验收。
+
+### VIV-21 · 本机归档到静态图层（2026-12-17）
+
+WSL 的 ~/tmp_cerebro/20261217_viv_data/local-demo 保留两份本机测试归档和 checksums.md5，不在仓库中。未发布。
+
+| 文件 | 字节 | MD5 |
+|---|---:|---|
+| xenium.cnx.tar | 2138498560 | 45c4d66cc025c132eac215cede659929 |
+| xenium5k.cnx.tar | 2115112960 | 0f7c4f33cec11756b7fb8a0331d6d467 |
+
+tools/verify/hosting/prime_local.sh 从本机回环服务调用 downloadDemoData 两次，每包只有一次 GET。full 校验后为单个样本构建临时应用，检查图层目录，再由浏览器通过 config.json 打开。V1 分辨率、Prime 通道与轮廓、Linked views 颜色和分隔线恢复共 3/3。见 finish17/vivdemo.log、persistdemo.log。这一步覆盖应用配置读取，不经过旧 launchCerebro。公开入口和正式地址仍待 A-03 / REL-03。

@@ -6,21 +6,23 @@ import { settled, startAppOn, startBrowser } from "../projection/harness.mjs";
 
 const source = process.env.CNX_XENIUM;
 test("V1 changes resolution without losing the field of view", { skip: !source }, async t => {
-  const app = await startAppOn(source);
+  const published = process.env.CNX_DEMO_APP;
+  const tilePath = published ? "/cnx-tiles-v1/" : "/tile/";
+  const app = await startAppOn(source, { published });
   t.after(() => app.stop());
   const browser = await startBrowser();
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const errors = [], tiles = [];
   page.on("pageerror", e => errors.push(e.message));
-  page.on("response", r => { if (r.url().includes("/tile/")) tiles.push(r.status()); });
+  page.on("response", r => { if (r.url().includes(tilePath)) tiles.push(r.status()); });
   const panel = () => page.evaluate(() => window.__cnxProbe.panels()[0]);
   const pick = async option => {
     await page.locator(".cnx-select", { has: page.locator(".cnx-label", { hasText: "Background image" }) }).first().locator("button").click();
     await page.locator("[role=option]", { hasText: option }).first().click();
     await settled(page, 800);
   };
-  await page.goto(app.url + "?page=spatial&dataset=a", { waitUntil: "networkidle" });
+  await page.goto(app.url + "?page=spatial&dataset=" + (published ? "d01" : "a"), { waitUntil: "networkidle" });
   await settled(page, 600);
   assert.equal((await panel()).nPoints, 2000);
   assert.equal((await panel()).image.id, "000");
