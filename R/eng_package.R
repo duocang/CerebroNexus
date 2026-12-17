@@ -99,7 +99,7 @@ eng_run_package <- function(ctx) {
   fingerprints <- character()
   for (i in seq_along(ids)) {
     dir <- ctx$deps[[paste0(ids[[i]], "/assemble")]]
-    eng_link_tree(
+    eng_app_dataset(
       file.path(dir, "dataset.cnx"),
       file.path(app, "datasets", paste0(files[[i]], ".cnx"))
     )

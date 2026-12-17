@@ -20,6 +20,7 @@ export interface DatasetEntry {
   fingerprint: string;
   /** `<prefix>/<fingerprint>`: the address of the data set's folder, no slash at the end. */
   base_url: string;
+  static_tiles?: readonly string[];
 }
 
 /** Says which application is running and which protocol it speaks. */

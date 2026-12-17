@@ -53,6 +53,10 @@ export class Dataset {
     return this.store;
   }
 
+  staticTiles(section: string, image: string): boolean {
+    return this.entry.static_tiles?.includes(`${section}/${image}`) === true;
+  }
+
   /** The address of a resource; a path that is already a whole address (a derived value's) stays as it is. */
   url(res: { path: string }): string {
     if (/^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(res.path) || res.path.startsWith("/")) return res.path;
@@ -67,6 +71,9 @@ export class Dataset {
     const tail = `/${this.entry.fingerprint}`;
     if (!this.entry.base_url.endsWith(tail)) throw new ProtocolError(`${this.entry.base_url} does not end with the fingerprint ${this.entry.fingerprint}: the tile route cannot be found`);
     if (q.channels.length === 0) throw new ProtocolError("a tile request names at least one channel");
+    if (q.channels.length === 1 && this.staticTiles(section, image)) {
+      return `${this.entry.base_url.slice(0, -tail.length)}/cnx-tiles-v1/${this.entry.fingerprint}/${section}/${image}/${q.level}-${q.z ?? 0}-${q.t ?? 0}/${q.x}-${q.y}-${q.channels[0]}.bin`;
+    }
     const query = [`l=${q.level}`, `x=${q.x}`, `y=${q.y}`, `c=${q.channels.join(",")}`];
     if (q.z !== undefined) query.push(`z=${q.z}`);
     if (q.t !== undefined) query.push(`t=${q.t}`);

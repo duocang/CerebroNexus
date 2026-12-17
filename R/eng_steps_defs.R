@@ -145,7 +145,7 @@ eng_steps <- function() {
       scope = "recipe",
       fields = "output",
       except = "output.dir",
-      params = function() list(package = eng_package_version()),
+      params = function() list(package = eng_package_version(), static_tiles = 1L),
       deps = "assemble",
       run = eng_run_package
     )

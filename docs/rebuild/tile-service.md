@@ -67,3 +67,11 @@ GET <前缀>/tile/<指纹>/<sid>/<iid>?l=<层>&x=<列>&y=<行>&c=<通道,通道,
 ## 6. 浏览器端怎么拼地址（VIV-13e，`Dataset.tileUrl()`）
 
 数据集的 `base_url`（`cnx_datasets` 消息，第 9.1 节）是 `<前缀>/<指纹>`，没有末尾斜杠；瓦片路由在它旁边：`<前缀>/tile/<指纹>/<sid>/<iid>`。`tileUrl(section, image, {level, x, y, channels, z?, t?})` 去掉 `base_url` 末尾的 `/<指纹>` 得到 `<前缀>`；`base_url` 不以指纹结尾时报 `ProtocolError`（不猜）。参数次序固定为 `l、x、y、c、z、t`，与 `tests/protocol-samples/tile/samples.json` 的查询逐字相同；`z`、`t` 只有图真有这条轴（清单 `size_z`、`size_t` 大于 1）时才写。调度器（`srcts/src/pages/spatial/tilesource.ts`）默认把一块瓦片缺的通道并成一个请求（`c=0,2,3`，一次最多 64 个，多的分成几个请求）；`batch: false` 时逐通道一个请求。
+
+## 2026-12-17 · 决定 27 的静态图块
+
+独立导出 App 和 Builder 的 App 步骤都在发布前生成图块。单独的 CNX 不增加文件。图片来自数据集内的 TIFF、多文件 TIFF 或本地 Zarr 时，应用在 `datasets/名称.cnx` 旁建立 `名称.cnx.tiles`，主文件仍保留。发布时需一起复制，磁盘另计。仅链接或远程图片不切块，不增加原图的下载或分发。
+
+- `pictures.txt` 第一行是数据集指纹，随后每行是 `section/image`。仅相对路径配置且指纹一致时启用。登录会话用自己的前缀和私有缓存头，结束后撤销同一组路径。
+- `cnx_datasets` 增加可选 `static_tiles` 数组，元素是上述图片标识。`<prefix>/cnx-tiles-v1/<fingerprint>/<section>/<image>/<level>-<z>-<t>/<x>-<y>-<channel>.bin`。各下标从 0 开始。每个响应只含单通道，编码与同一参数的原图块路由相同。浏览器按需要读取各通道，合成、色带和对比度仍在本地。
+- 对其余图片沿用本文的范围服务。构建过程中任何图块写入失败都不能发布半成品。发布后如手工改动副本中的文件，需重新生成应用。应用外层的静态图块不计入单独 CNX 的完整性校验。

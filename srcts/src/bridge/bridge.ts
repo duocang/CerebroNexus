@@ -77,7 +77,14 @@ export function parseDatasets(payload: unknown): DatasetEntry[] {
       if (typeof e[k] !== "string" || e[k] === "") throw new BridgeError(`cnx_datasets[${i}].${k} is not a text`);
     }
     if ((e.base_url as string).endsWith("/")) throw new BridgeError(`cnx_datasets[${i}].base_url ends with a slash`);
-    return { key: e.key as string, label: e.label as string, fingerprint: e.fingerprint as string, base_url: e.base_url as string };
+    const tiles = e.static_tiles;
+    if (tiles !== undefined && (!Array.isArray(tiles) || !tiles.every((key: unknown) => typeof key === "string" && /^[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/.test(key)))) {
+      throw new BridgeError(`cnx_datasets[${i}].static_tiles is invalid`);
+    }
+    return {
+      key: e.key as string, label: e.label as string, fingerprint: e.fingerprint as string, base_url: e.base_url as string,
+      ...(tiles === undefined ? {} : { static_tiles: tiles as string[] }),
+    };
   });
 }
 

@@ -325,3 +325,37 @@ test_that("after signing in a session gets its own address, and the address is g
   }
   expect_equal(status, 404L)
 })
+
+test_that("a static image belongs to one dataset revision and each login prefix", {
+  r <- registry_of(
+    1L,
+    login = list(credentials = "auth/credentials.sqlite", passphrase_env = "X")
+  )
+  d <- r$config$datasets[[1]]
+  tiles <- paste0(d$dir, ".tiles")
+  dir.create(tiles)
+  index <- file.path(tiles, "pictures.txt")
+  writeLines(c("stale", "000/000"), index)
+  config <- function() vapp_read_config(file.path(r$dir, "config.json"))$config
+  expect_null(config()$datasets[[1]]$tile_dir)
+  writeLines(c(d$fingerprint, "000/000"), index)
+  cfg <- config()
+  service <- vapp_data_service(cfg, vapp_registry(cfg))
+  server <- fake_server()
+  shiny::shinyOptions(server = server)
+  a <- fake_session()
+  b <- fake_session()
+  path <- function(session) {
+    paste0("/", service$start_session(session), "/cnx-tiles-v1/", d$fingerprint)
+  }
+  pa <- path(a)
+  pb <- path(b)
+  expect_false(identical(pa, pb))
+  expect_true(all(c(pa, pb) %in% server$paths))
+  expect_identical(a$messages[[1]]$message[[1]]$static_tiles, list("000/000"))
+  a$end()
+  expect_false(pa %in% server$paths)
+  expect_true(pb %in% server$paths)
+  b$end()
+  expect_length(server$paths, 0L)
+})

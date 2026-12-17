@@ -275,7 +275,7 @@ eng_app_link <- function(dirs, files, auth) {
   function(from, to) {
     eng_link_tree(from, to)
     for (i in seq_along(dirs)) {
-      eng_link_tree(
+      eng_app_dataset(
         dirs[[i]],
         file.path(to, "datasets", paste0(files[[i]], ".cnx"))
       )
