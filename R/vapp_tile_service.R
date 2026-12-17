@@ -144,6 +144,7 @@ vapp_tile_service <- function(config, registry) {
   live <- new.env(parent = emptyenv())
   images <- new.env(parent = emptyenv())
   recent <- vapp_tile_recent()
+  web <- vapp_tile_web_cache()
   cache_control <- paste0(
     if (login) "private" else "public",
     ", max-age=31536000, immutable"
@@ -190,14 +191,26 @@ vapp_tile_service <- function(config, registry) {
         "a tile is asked for as tile/<fingerprint>/<section>/<picture>"
       )
     }
-    p <- vapp_tile_params(query)
     if (!segments[[1L]] %in% allowed) {
       vapp_tile_fail(404L, "no such data set")
     }
+    # Only an exact, previously validated request can hit. Do not intern
+    # arbitrarily long query strings as environment keys.
+    key <- if (nchar(query %||% "", type = "bytes") <= 1024L) paste0(rest, "?", query)
+    if (!is.null(key)) {
+      cached <- web$lookup(key)
+      if (!is.null(cached)) return(cached)
+    }
+    p <- vapp_tile_params(query)
     rt <- runtime(segments[[1L]], segments[[2L]], segments[[3L]])
     vapp_tile_check_range(rt, p)
     if (identical(rt$kind, "remote")) {
-      vapp_tile_remote_body(rt, p, hosts)
+      result <- vapp_tile_remote_body(rt, p, hosts)
+      if (!is.null(key) && identical(rt$manifest$source$format, "ome-tiff")) {
+        web$save(key, result)
+      } else {
+        result
+      }
     } else if (
       identical(rt$kind, "tiff") && !is.null(rt$root) && length(rt$paths) == 1L
     ) {
