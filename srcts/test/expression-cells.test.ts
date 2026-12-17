@@ -139,16 +139,17 @@ afterAll(async () => {
 });
 
 interface Calls {
+  order: Uint32Array | null;
   panels: Map<string, PanelSpec>;
   flags: Uint8Array[];
 }
 function fakeRenderer(): { port: RendererPort; calls: Calls } {
-  const calls: Calls = { panels: new Map(), flags: [] };
+  const calls: Calls = { order: null, panels: new Map(), flags: [] };
   const port: RendererPort = {
     addSpace: () => undefined,
     removeSpace: () => undefined,
     setFlags: (_id, flags) => void calls.flags.push(flags),
-    setOrder: () => undefined,
+    setOrder: (_id, order) => { calls.order = order; },
     setPanel: (id, spec) => void calls.panels.set(id, spec),
     removePanel: (id) => void calls.panels.delete(id),
     invalidate: () => undefined,
@@ -502,5 +503,21 @@ it("reuses ordered local means without merging repeated genes or RGB channel ide
   expect(rgb.spec.panels[1]!.title).toContain("G");
   expect(rgb.spec.panels[0]!.colors).not.toEqual(rgb.spec.panels[1]!.colors);
   expect(rgb.spec.panels[0]!.mean).toEqual(before.spec.panels[0]!.mean);
+  session.dispose();
+});
+
+it("reuses the order only for the matching column and respects the top-first switch", async () => {
+  const { session, calls } = await opened();
+  await session.setGenes(["G001"]);
+  const order = calls.order;
+  expect(order).toBeInstanceOf(Uint32Array);
+  await session.setGenes(["G002"]);
+  expect(calls.order).not.toBe(order);
+  await session.setGenes(["G001"]);
+  expect(calls.order).toBe(order);
+  await session.setTopFirst(false);
+  expect(calls.order).toBeNull();
+  await session.setTopFirst(true);
+  expect(calls.order).toBe(order);
   session.dispose();
 });

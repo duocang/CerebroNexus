@@ -113,6 +113,10 @@ export class ExpressionSession {
   private index: GeneIndex | null = null;
   private spaceId = "";
   private space_key = "";
+  // Orders belong to immutable expression columns. Do not retain the
+  // columns themselves, or more than 16 MiB of derived index arrays.
+  private orders = new WeakMap<Float32Array, { max: number; order: Uint32Array }>();
+  private orderBytes = 0;
   // Every entry is one dense Float32 column. Gene indices and mean keys
   // have distinct types, so both can share the same per-session LRU budget.
   private readonly dense = new Map<number | string, Promise<Float32Array>>();
@@ -270,6 +274,8 @@ export class ExpressionSession {
     if (this.previewTimer !== null) clearTimeout(this.previewTimer);
     this.groups.clear(this.renderer, this.picker);
     this.dense.clear();
+    this.orders = new WeakMap();
+    this.orderBytes = 0;
     this.releaseUnused([]);
     this.tools.dispose();
     this.summary.dispose();
@@ -426,6 +432,22 @@ export class ExpressionSession {
     return at;
   }
 
+  private drawOrder(values: Float32Array, max: number): Uint32Array {
+    const hit = this.orders.get(values);
+    if (hit && hit.max === max) return hit.order;
+    const order = ascendingOrder(values, max);
+    const budget = 16 * 1024 * 1024;
+    if (order.byteLength <= budget) {
+      if (this.orderBytes + order.byteLength > budget) {
+        this.orders = new WeakMap();
+        this.orderBytes = 0;
+      }
+      this.orders.set(values, { max, order });
+      this.orderBytes += order.byteLength;
+    }
+    return order;
+  }
+
   private cached(key: number | string, load: () => Promise<Float32Array>): Promise<Float32Array> {
     const hit = this.dense.get(key);
     const value = hit ?? load();
@@ -559,7 +581,7 @@ export class ExpressionSession {
       }
       if (ticket !== this.ticket || this.disposed) return;
       // the highest values on top: a draw order for each panel that has one value per cell
-      for (const r of rows) r.order = this.topFirst.value && r.values !== null ? ascendingOrder(r.values, r.range[1]) : null;
+      for (const r of rows) r.order = this.topFirst.value && r.values !== null ? this.drawOrder(r.values, r.range[1]) : null;
       const by = this.splitBy.value;
       const group = by ? await this.tools.reader.group(by) : null;
       if (ticket !== this.ticket || this.disposed || !this.space) return;
