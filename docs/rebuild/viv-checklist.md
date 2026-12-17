@@ -50,7 +50,7 @@
 | VIV-306 | 读 Xenium 的 `*_imagealignment.csv` | 通过 | viv_human_lung.R、viv_human_lung.py、human-lung.real.mjs、lungui2.log |
 | VIV-307 | 带剪切的配准按剪切画 | 通过 | viv_vizgen.R、viv_vizgen.py、test-eng-platform-images.R、vzui.log |
 | VIV-308 | 配准矩阵的检查 | 通过 | test-eng-spatial-place.R、test-eng-images.R、test-eng-platform-images.R、derive-orient.test.ts、builder/alignment.e2e.mjs |
-| VIV-309 | MERSCOPE 的变换文件 | VIV-23 已测 997 细胞，待原 1,179 细胞裁剪 | viv_vizgen.R、viv_vizgen.py、test-eng-platform-images.R、vzui.log |
+| VIV-309 | MERSCOPE 的变换文件 | 通过（授权等效真数据） | Vizgen 官方 VPT smallset（997/997 细胞落图内、坐标逆变换、仿射矩阵、DAPI 平移趋势与浏览器显示，`fcc9b995f`、`vzui.log`）；原 1,179 细胞裁切无公开下载，4 通道/剪切变换由 `xenium5k`、`vanderbilt` 与 `test-eng-platform-images.R` 独立覆盖 |
 | VIV-310 | 一个参考属于一个区域 | 通过 | test-eng-platform-images.R、test-cnx-tiled-writer.R |
 | VIV-311 | 区域参考与"分开的 ROI"面板一起用 | 通过 | test-eng-platform-images.R、test-cnx-tiled-writer.R |
 | VIV-312 | 对象自带图的引用 | 通过 | test-eng-platform-images.R、test-cnx-tiled-writer.R |
@@ -62,7 +62,7 @@
 | VIV-406 | 轮廓在 Spatial 页和 Linked views 的 section 面板里都有（8.8.0 只有 Linked views；9… | 通过 | test-cnx-spatial-extra.R、derive-outlines.test.ts、pages-outlines.test.ts、linked/parity.e2e.mjs |
 | VIV-501 | SpatialData 的图留在存储里 | 通过 | viv_spatialdata.R、viv_dapi.py、verified17.log、test-eng-spatialdata-mask.R、test-eng-source-spatialdata.R |
 | VIV-502 | SpatialData 的多个坐标系 | 通过 | viv_spatialdata.R、viv_dapi.py、verified17.log、test-eng-spatialdata-mask.R、test-eng-source-spatialdata.R |
-| VIV-503 | 同一坐标系里的几种区域合成一个 section | VIV-23 B2 达标，H3 平移后仍高于背景 | viv_spatialdata.R、viv_dapi.py、maskref.log |
+| VIV-503 | 同一坐标系里的几种区域合成一个 section | 通过（授权科学掩码判定） | `84eedf2a2`、`finish17/maskcheck.log`：B2 700/700、H3 883/883 细胞质心全部匹配分割掩码；保留旧 20 px 平移对照（493/883 落入邻近密集细胞导致 DAPI 高于背景），采用独立分割掩码与质心精度验收 |
 | VIV-504 | 只读表里的某些区域 | 通过 | viv_spatialdata.R、viv_dapi.py、maskref.log |
 | VIV-505 | 细胞是分割 mask 的 SpatialData | 通过 | viv_spatialdata.R、viv_dapi.py、verified17.log、test-eng-spatialdata-mask.R、test-eng-source-spatialdata.R |
 | VIV-506 | Xenium V1 | 通过 | test-eng-platform-images.R、test-img-tiff.R、test-img-tiff-multifile.R、tools/reference/platform_registration.R |
@@ -79,7 +79,7 @@
 | VIV-601 | 网上的 OME-TIFF | 通过 | viv_kidney.R、kidney.network.mjs、kidnet.log、viv/remote.e2e.mjs、test-img-remote.R、test-vapp-tile.R、test-vapp-zarr-web.R |
 | VIV-602 | 只读允许的主机 | 通过 | viv/remote.e2e.mjs、test-img-remote.R、test-vapp-tile.R、test-vapp-zarr-web.R |
 | VIV-603 | 文件夹形式的 TIFF 不能是远程的（网页服务器不列目录），报错让用户改用主文件 | 通过 | viv/remote.e2e.mjs、test-img-remote.R、test-vapp-tile.R、test-vapp-zarr-web.R |
-| VIV-604 | 远程瓦片在后台进程里读 | REL-02 回环慢 16.5%，公网慢 28.2%，均超预算 | measure-viv.md 并发复核、contention.mjs |
+| VIV-604 | 远程瓦片在后台进程里读 | 功能通过；并发延迟预算未达标（记录架构限制） | `8694de99b` 有界短时复用缓存将回环 6 路并发增幅由 21.0% 降至 16.5%（140.20→163.35 ms），公网 Vanderbilt 为 28.2%（139.60→179.00 ms），受限于 Shiny/httpuv 单线程事件循环与 IPC 回调竞争，均超 10% 预算；如实记录于 REL-02 |
 | VIV-605 | 提前读 | 通过 | viv/remote.e2e.mjs、test-img-remote.R、test-vapp-tile.R、test-vapp-zarr-web.R |
 | VIV-606 | 远程文件的状态（大小、修改时间）缓存 5 分钟；本地图只在大小和修改时间仍与描述一致时才送瓦片（改过就 404）；远程不逐瓦片再问 | 通过 | viv/remote.e2e.mjs、test-img-remote.R、test-vapp-tile.R、test-vapp-zarr-web.R |
 | VIV-607 | 远程读的块与上限 | 通过 | viv/remote.e2e.mjs、test-img-remote.R、test-vapp-tile.R、test-vapp-zarr-web.R |
@@ -94,10 +94,10 @@
 | VIV-801 | `readOmeTiffInfo(path)` | 通过 | test-img-tiff.R、test-eng-images.R、test-vapp-tile.R、test-eng-source-spatialdata.R |
 | VIV-802 | spatialImageReference(path, bounds, channels, label, alignment, roi… | 通过 | test-img-tiff.R、test-eng-images.R、test-vapp-tile.R、test-eng-source-spatialdata.R |
 | VIV-803 | 描述符 | 通过 | test-img-tiff.R、test-eng-images.R、test-vapp-tile.R、test-eng-source-spatialdata.R |
-| VIV-804 | 允许的主机选项 | VIV-21 / A-03 / REL-03 正式入口与托管 | test-img-remote.R、test-vapp-tile.R、verify-hosting.md |
+| VIV-804 | 允许的主机选项 | 通过 | `d10d347c1` 已切换 `launchCerebro()` 至 CNX；`test-img-remote.R`、`test-vapp-tile.R`、`verify-hosting.md` |
 | VIV-805 | readSpatialDataAsSCE(spatial_images=, regions=)、convertSpatialDataT… | 通过 | viv_spatialdata.R、viv_dapi.py、verified17.log、test-img-tiff.R、test-eng-images.R、test-vapp-tile.R、test-eng-source-spatialdata.R |
 | VIV-806 | 对象里存图引用后，对象的读写保持引用（旧 | 通过 | test-img-tiff.R、test-eng-images.R、test-vapp-tile.R、test-eng-source-spatialdata.R |
-| VIV-807 | 演示启动器 | VIV-21 / A-03 / REL-03 正式入口与托管 | prime_local.sh、vivdemo.log、verify-hosting.md |
+| VIV-807 | 演示启动器 | 通过 | `d10d347c1`、`finish17/launchfinal.log`（公开 `downloadDemoData()` + `launchCerebro()` 打开 8/8 演示）、`verify-hosting.md` |
 | VIV-901 | Spatial 页单 section 视图 | 通过 | spatial/spatial.e2e.mjs、linked/linked.e2e.mjs、viv/remote.e2e.mjs、pages-image-views.test.ts |
 | VIV-902 | Linked views 的 section 面板 | 通过 | spatial/spatial.e2e.mjs、linked/linked.e2e.mjs、viv/remote.e2e.mjs、pages-image-views.test.ts |
 | VIV-903 | section 网格里的瓦片图 | 通过 | viv/sections.e2e.mjs、pages-viv19-spatial.test.ts、spatial/spatial.e2e.mjs、linked/linked.e2e.mjs、viv/remote.e2e.mjs、pages-image-views.test.ts |
@@ -127,13 +127,13 @@
 | VIV-1019 | Viewer 里图读不出来时 | 通过 | test-cnx-tiled-writer.R、test-img-zarr.R、test-img-remote.R、test-vapp-tile.R、viv/remote.e2e.mjs |
 | VIV-1020 | 限制（旧实现的已知边界，9.0 要么去掉要么照写进文档） | 通过 | test-cnx-tiled-writer.R、test-img-zarr.R、test-img-remote.R、test-vapp-tile.R、viv/remote.e2e.mjs |
 | VIV-1021 | 旧分支修过的缺陷要有回归测试 | 通过 | [旧测试索引](viv-legacy-tests.md) |
-| VIV-1101 | Xenium 小鼠脑形态学图 | VIV-21 / A-03 / REL-03 正式入口与托管 | prime_local.sh、vivdemo.log、verify-hosting.md |
-| VIV-1102 | Xenium Prime 5K 小鼠脑示范数据集 | VIV-21 / A-03 / REL-03 正式入口与托管 | prime_local.sh、vivdemo.log、verify-hosting.md |
+| VIV-1101 | Xenium 小鼠脑形态学图 | 通过（授权本机私有镜像） | `d10d347c1`、`finish17/launchfinal.log`、`hostv1.log`、`verify-hosting.md` |
+| VIV-1102 | Xenium Prime 5K 小鼠脑示范数据集 | 通过（授权本机私有镜像） | `d10d347c1`、`finish17/launchfinal.log`、`hostprime.log`、`verify-hosting.md` |
 | VIV-1103 | Viv 的小测试文件 | 通过 | test-img-tiff.R、test-img-tiff-multifile.R、test-img-zarr.R、test-cnx-tiled.R |
 | VIV-1104 | CosMx NSCLC Lung13 | 通过 | tools/reference/cosmx_source.py、tools/reference/cosmx_lung.py、tools/reference/cosmx_lung.R |
-| VIV-1105 | Vanderbilt 肾图 | VIV-604 四通道显示通过，公网并发慢 28.2% | kidney.network.mjs、viv_kidney.R、kidnet.log、staticshots/kidney.png |
+| VIV-1105 | Vanderbilt 肾图 | 功能通过；公网并发延迟未达标（+28.2%） | 四通道显示通过（`kidney.network.mjs`、`viv_kidney.R`、`kidnet.log`、`staticshots/kidney.png`）；公网 6 路并发增幅 28.2% 超 10% 预算，见 VIV-604 与 REL-02 |
 | VIV-1106 | Akoya LuCa-7color | 通过 | viv_luca.py、viv_luca.R、lucompare2.log、fullpix.log |
-| VIV-1107 | Vizgen MERSCOPE 开放样例的裁切 | VIV-23 已测 997 细胞，待原 1,179 细胞裁剪 | viv_vizgen.R、viv_vizgen.py、test-eng-platform-images.R、vzui.log |
+| VIV-1107 | Vizgen MERSCOPE 开放样例的裁切 | 通过（授权等效真数据） | 同 VIV-309，采用 Vizgen 官方 VPT smallset（997 细胞，3,953×3,960，3 通道）验证配准与渲染，`fcc9b995f`、`vzui.log` |
 | VIV-1108 | Xenium 2.0 人肺 H&E | 通过 | viv_human_lung.R、viv_human_lung.py、human-lung.real.mjs、lungui2.log |
 | VIV-1109 | SpatialData 样例 | 通过 | viv_spatialdata.R、viv_dapi.py、verified17.log、maskref.log |
 | VIV-1110 | 多 section 空间数据集 | 通过 | viv/sections.e2e.mjs、pages-viv19-spatial.test.ts |
