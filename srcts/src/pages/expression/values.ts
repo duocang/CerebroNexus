@@ -13,9 +13,16 @@ export function denseValues(record: GeneRecord, n: number): Float32Array {
 /** The mean of several genes in every cell; a gene given twice counts twice. */
 export function meanValues(columns: readonly Float32Array[], n: number): Float32Array {
   const out = new Float32Array(n);
-  for (const c of columns) for (let i = 0; i < n; i++) out[i] = (out[i] as number) + (c[i] as number);
   const k = columns.length;
-  if (k > 1) for (let i = 0; i < n; i++) out[i] = (out[i] as number) / k;
+  // Combine the first two reads and the last division. Math.fround
+  // preserves the original Float32 rounding before division.
+  if (k === 2) {
+    const a = columns[0]!, b = columns[1]!;
+    for (let i = 0; i < n; i++) out[i] = Math.fround(0 + a[i]! + b[i]!) / k;
+    return out;
+  }
+  for (const c of columns) for (let i = 0; i < n; i++) out[i] = out[i]! + c[i]!;
+  if (k > 1) for (let i = 0; i < n; i++) out[i] = out[i]! / k;
   return out;
 }
 
