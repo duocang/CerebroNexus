@@ -95,3 +95,7 @@ flipverify.log 从隔离安装打开测试应用。宽度 128，原点位移 (7,
 ### FP-10 第 5 项 · 真实远程图像的本机复核
 
 2026-12-17，finish17/fp3.log，隔离安装，microscopy.e2e.mjs 1/1 通过。用 ranges.py 在回环端口 39867 提供已获准的 Xenium V1 文件。设置 CNX_E2E_REMOTE_SLIDE=http://127.0.0.1:39867/v1.ome.tif。测试检查显式许可、保留远程地址、构建后清单指向原地址、单通道与 Viewer 启动。远程图的实际图块与焦面切换见 measure-viv.md 的 VIV-25。没有外发或访问外部站点。仿射断言仅把 IEEE 754 的 -0 与 0 视为相等，其余五项仍精确比较。
+
+### 第 11 项 · Trekker 标题与图例
+
+issues-fp06-trekker.md 第 7 节第 8 条已复核。真实 1,000 个核的夹具，在 1440 × 900 窗口，图例及子元素底部 227.25，Spatial、UMAP 两个标题上沿均 240.25。1024 × 900 下分别为 250.5 与 263.5。两次间隔均 13 CSS 像素，未见旧截图里的遮挡。新增 tests/e2e/specialist/trekker.e2e.mjs 断言。整份文件 15 项通过，无跳过。原始记录 finish17/trk2.log，截图 finish17/shots/trekker-titles-{1024,1440}.png。
