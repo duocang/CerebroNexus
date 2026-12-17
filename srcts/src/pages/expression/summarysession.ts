@@ -115,15 +115,22 @@ export class ExpressionSummary {
   /** What these charts are about changed: they are made again when they are in view. */
   refresh(parts: readonly Part[] = ALL): void {
     for (const p of parts) this.dirty.add(p);
-    if (this.visible.value) this.schedule();
+    if (!this.visible.value) return;
+    // Give the point layer a frame before a single-gene summary. Keep the
+    // debounce for bursts, multi-gene changes, filters and selections.
+    if (parts === GENE_PARTS && this.timer === null && this.busy.value === 0 && this.src.series().length === 1) {
+      this.schedule(32);
+    } else {
+      this.schedule();
+    }
   }
 
-  private schedule(): void {
+  private schedule(delay = SUMMARY_SETTLE_MS): void {
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       this.timer = null;
       this.flush();
-    }, SUMMARY_SETTLE_MS);
+    }, delay);
   }
 
   private flush(): void {
