@@ -391,7 +391,7 @@ export class ProjectionSession {
 
   private move(camera: Camera): void {
     this.state.value = setCamera(this.state.value, 0, camera);
-    this.push();
+    this.drawPanel();
   }
 
   /** Drag the picture by screen pixels. */
@@ -706,6 +706,33 @@ export class ProjectionSession {
     return `${this.dataset.fingerprint}:${id}`;
   }
 
+  // Moving the camera leaves visibility, selection and the picker mask unchanged.
+  private drawPanel(): void {
+    const s = this.state.value;
+    const panel = s.panels[0];
+    if (panel === undefined || this.status.value !== "ready") return;
+    const space = this.spaces.get(panel.space.id);
+    if (space === undefined) return;
+    const key = this.spaceKey(space.id);
+    const group = panel.colorBy.kind === "meta" ? this.groupData.get(panel.colorBy.column) : undefined;
+    const coloring = group === undefined
+      ? ({ kind: "none", color: this.tokens.pointNone } as const)
+      : ({ kind: "cat", codes: group.column.codes as Uint8Array | Uint16Array, colors: group.colors, hidden: s.hidden[group.name] ?? [] } as const);
+    this.renderer.setPanel(PANEL_ID, {
+      space: key,
+      rect: { x: 0, y: 0, width: this.size.width, height: this.size.height },
+      camera: panel.camera,
+      coloring,
+      size: this.base.pointSize * s.appearance.pointSize,
+      opacity: s.appearance.opacity,
+      share: s.appearance.pct / 100,
+      ...(space.trajectory?.overlay != null ? { overlay: space.trajectory.overlay } : {}),
+      border: this.look.border.value,
+      dimUnselected: s.selection !== null,
+    });
+    this.renderer.invalidate(PANEL_ID);
+  }
+
   /** Tells the renderer the current state; cheap, and only what changed is uploaded. */
   private push(): void {
     const s = this.state.value;
@@ -725,23 +752,8 @@ export class ProjectionSession {
       for (let i = 0; i < n; i++) if (((w[i >>> 5] as number) >>> (i & 31)) & 1) flags[i] = (flags[i] as number) | FLAG_SELECTED;
     }
     this.renderer.setFlags(key, flags);
+    this.drawPanel();
     const group = panel.colorBy.kind === "meta" ? this.groupData.get(panel.colorBy.column) : undefined;
-    const coloring = group === undefined
-      ? ({ kind: "none", color: this.tokens.pointNone } as const)
-      : ({ kind: "cat", codes: group.column.codes as Uint8Array | Uint16Array, colors: group.colors, hidden: s.hidden[group.name] ?? [] } as const);
-    this.renderer.setPanel(PANEL_ID, {
-      space: key,
-      rect: { x: 0, y: 0, width: this.size.width, height: this.size.height },
-      camera: panel.camera,
-      coloring,
-      size: this.base.pointSize * s.appearance.pointSize,
-      opacity: s.appearance.opacity,
-      share: s.appearance.pct / 100,
-      ...(space.trajectory?.overlay != null ? { overlay: space.trajectory.overlay } : {}),
-      border: this.look.border.value,
-      dimUnselected: s.selection !== null,
-    });
-    this.renderer.invalidate(PANEL_ID);
     // what the legend and the status line say counts the cells that are drawn
     const shown = s.appearance.pct === 100 ? mask : onlyOnSpace(computeMask(n, this.activeHidden(s), s.filters, s.appearance, columns, this.rank), space);
     this.shown.value = countShown(shown);
