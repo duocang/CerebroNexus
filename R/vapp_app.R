@@ -156,8 +156,7 @@ vapp_web_dir <- function() {
 # gives the handle, kept for the life of the process (7.1).
 vapp_registry <- function(config) {
   handles <- new.env(parent = emptyenv())
-  initial <- attr(config, "initial_handle", exact = TRUE)
-  if (!is.null(initial)) handles[[initial$fingerprint]] <- initial
+  checked <- attr(config, "checked_handles", exact = TRUE)
   # data sets visitors uploaded, by fingerprint; the process keeps them for the
   # derived values (spec 7.1: process level, by fingerprint)
   uploaded <- new.env(parent = emptyenv())
@@ -182,7 +181,12 @@ vapp_registry <- function(config) {
         )
       }
       if (is.null(handles[[fingerprint]])) {
-        handles[[fingerprint]] <- cnx_open_dataset(dir)
+        known <- checked[[fingerprint]]
+        handles[[fingerprint]] <- if (!is.null(known) && identical(known$path, dir)) {
+          known
+        } else {
+          cnx_open_dataset(dir)
+        }
       }
       handles[[fingerprint]]
     },

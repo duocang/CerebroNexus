@@ -156,6 +156,12 @@ test_that("the registry opens a data set once and refuses an unknown id", {
   a <- registry$open("d01")
   expect_s3_class(a, "cnx_dataset")
   expect_identical(registry$open("d01"), a)
+  for (id in registry$ids) {
+    ds <- registry$open(id)
+    expect_identical(ds, attr(config, "checked_handles")[[ds$fingerprint]])
+  }
+  attr(config, "checked_handles") <- NULL
+  expect_identical(vapp_registry(config)$open("d01")$manifest, a$manifest)
   expect_error(registry$open("zzz"), class = "vapp_no_dataset")
 })
 
