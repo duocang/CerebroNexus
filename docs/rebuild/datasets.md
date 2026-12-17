@@ -355,3 +355,11 @@ CNX_PRIME 指向该目录时，tests/e2e/viv/prime.e2e.mjs 在 1440 × 900 窗�
 ### VIV-016、1106 五波段格式对照
 
 tools/verify/viv-platforms.py 通过 tifffile 使用已随包的 Viv multi-channel.ome.tif（MIT，见 tests/testthat/fixtures/platform-images/ATTRIBUTION.md）。把三个通道平移生成五个可区分波段，同一组值分别写入带缩略图与总览的 Deflate QPTIFF 和无压缩 OME-TIFF。两次生成的两个文件各自 SHA-256 一致。test-img-platform-formats.R 逐块解码比较 118×62 和 59×31 两层全部 50 块，包括不满 32 像素的边缘。此测试未使用 Akoya 厂商原图，不证明真实设备兼容。
+
+### 2026-12-17 授权后的真实样本复核
+
+本节更新上表 1105、1106、1109 的缺件记录。工作目录为 WSL ~/tmp_cerebro/20261217_viv_data。原件和衍生文件均不入库。
+- [Viv 肾图](https://viv-demo.storage.googleapis.com/Vanderbilt-Spraggins-Kidney-MxIF.ome.tif)，8,448,652,550 字节。仅范围读取。
+- [Open Microscopy LuCa 原件](https://downloads.openmicroscopy.org/images/Vectra-QPTIFF/perkinelmer/PKI_scans/LuCa-7color_Scan1.qptiff)，2,090,277,544 字节，SHA-256 为 0a0558670a479d826f13e467fd7e50cb6d691c9b4009d86bf579d1a0f3c526dc。以 LuCa.qptiff 存放。
+- [scverse 示例](https://spatialdata.scverse.org/en/latest/tutorials/notebooks/datasets/README.html) 从 https://exampledata.scverse.org/spatialdata/spatialdata-sandbox/ 取 {样本名}_spatialdata_0.7.1.zip 和 .checksum，SHA-256 校验通过后解到 {样本名}/data.zarr。使用 merfish、mibitof、mouse_liver、spacem_helanih3t3 和 visium_hd_4.0.1_io。另取的 visium_hd_3.0.0_io 只有网格表，未当作小鼠脑分割数据。
+- 1107、1108 仍缺指定的 1,179 细胞裁剪和人肺 H&E 配准对。10x 官方 Xenium_V1_human_Lung_2fov_outs.zip 目录仅有形态图，见 lungdir2.log。

@@ -631,11 +631,6 @@ readSpatialDataAsSCE <- function(
     }
     if (all(is.na(matrix_xy))) {
       coordinates <- NULL
-      message(
-        "[INFO] No spatial coordinates found for the cells of `",
-        table,
-        "`."
-      )
     } else {
       dimnames(matrix_xy) <- list(colnames(sce), c("x", "y"))
       coordinates <- matrix_xy
@@ -689,7 +684,11 @@ readSpatialDataAsSCE <- function(
   if (length(images)) {
     sce@metadata$spatial_images <- images
   }
-  eng_sd_labels(sce, path, spatial_images = if (archive) FALSE else spatial_images, table = table)
+  sce <- eng_sd_labels(sce, path, spatial_images = if (archive) FALSE else spatial_images, table = table)
+  if (!"spatial" %in% SingleCellExperiment::reducedDimNames(sce)) {
+    message("[INFO] No spatial coordinates found for the cells of `", table, "`.")
+  }
+  sce
 }
 
 #' Convert a SpatialData store to a CNX data set

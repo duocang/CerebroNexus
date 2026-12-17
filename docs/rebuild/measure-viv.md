@@ -28,8 +28,8 @@
 | 1110、903 | 四套多切片数据只读所选切片，滚动释放合成大图 | viv/sections.e2e.mjs、pages-viv19-spatial.test.ts |
 | 807、1101–1102 | 大包、缓存与真实图 | tools/verify/hosting/prime_local.sh、tests/e2e/viv/{xenium-v1,prime}.e2e.mjs，正式入口另见 A-03 |
 | 1104 | Lung13 原始表、20 个视野和现有导出 | tools/reference/cosmx_source.py、tools/reference/cosmx_lung.py、tools/reference/cosmx_lung.R |
-| 016、1106 | 五波段 QPTIFF 与 OME-TIFF 全部分块比对，使用构造样本 | test-img-platform-formats.R，finish17/five2.log 共 76 条通过，仍缺 LuCa-7color 原件 |
-| 1105、1107–1109 | 真实样本和外部夹具 | datasets.md、test-img-tiff-multifile.R、test-eng-source-spatialdata.R。缺少原始样本和托管的项目未验收 |
+| 016、1106 | 构造样本全部图块和真实 LuCa 抽样比对 | test-img-platform-formats.R、viv_luca.R、viv_luca.py，见下方原件复核 |
+| 1105、1107–1109 | 真实样本和外部夹具 | datasets.md、test-img-tiff-multifile.R、test-eng-source-spatialdata.R。肾图和 SpatialData 见原件复核，1107、1108 待原件 |
 | 901–905 | 网格、联动切片、背景选择和编辑 | spatial/spatial.e2e.mjs、linked/linked.e2e.mjs、viv/remote.e2e.mjs、pages-image-views.test.ts |
 | 906–908 | Canvas 2D 后备、PNG、切换时取消请求 | spatial/tiled.e2e.mjs、viv/tile-render.e2e.mjs |
 | 1001–1011 | 文件和编码错误、伴随文件、尺寸 | test-img-tiff.R、test-img-tiff-multifile.R、test-eng-images.R、tile-samples.test.ts |
@@ -186,3 +186,15 @@ finish17/latency.txt 的应用首页请求在本地图块下由 285 到 304 ms�
 原始文件 direct、steady、control、paced 各 0 至 2。不限速仍超出 10%，不能按限速结果签署。实际用户不施加此速率限制。并发回归同时运行，单次绝对时长有波动。static-current.log 的单面板 53.20 / 51.66 fps，static-current-linked.log 双面板 42.52 / 43.34 fps；五次通道改变均无新请求或原图上传。两种面板均过 30 fps，相对轮廓目标仍有差距。静态文件和动态服务只改变传输，未降低绘制精度。
 
 staticr.log 覆盖打包、托管、数据服务和应用 320 条，authcache.log 单独核对指纹变化、两个登录前缀和会话退出 84 条；stat4.log 覆盖本地 TIFF、链接不复制、Zarr 解码 25 条。首版把图片分块放在 CNX 内导致完整校验失败，现放在同级目录，原 CNX 保持不变。
+
+## 2026-12-17 原件与浏览器复核
+
+原件位置见 datasets.md。日志路径相对 catch/rebuild/finish17。复测时设置 CNX_SD_ROOT 为解压根目录，从仓库根执行 tools/reference 下的 R 脚本。Python 脚本以该解压根目录为当前目录，需 numpy、zarr、tifffile 和 imagecodecs。
+
+- VIV-016、509、1106。先运行 viv_luca.py，再运行 viv_luca.R。LuCa 原图的 5 个波段各 24,960 × 34,560，独立转换全分辨率逐像素一致（fullpix.log）。项目读取代码在每个波段取 5 个位置，左上、右下与内部共 25 块，有效区域逐像素一致（lucompare2.log）。首次测试误把条带末级算入 QPTIFF，核对 33 页目录后按 VIV-016 排除，仅用 5 个分块层。OME 对照图有 6 层，只比较全分辨率。
+- VIV-501、502、504、505、511、805、1109。viv_spatialdata.R 从真实存储读出首块。Visium HD cell_segmentations 为 84,031 个细胞，hires 与 lowres 范围从零起到 21318 × 19513.08 和 21318 × 19505.97，高度差不到一个低分辨率像素。MERFISH 2,389、MIBI-TOF 3,309（三个视野）、鼠肝 3,375（6432 × 6432）、SpaceM 14,425 行。见 verified17.log。
+- VIV-503。viv_dapi.py 用图像元数据独立映射 R 读出的质心。B2 和 H3 分别筛出 700、883 个细胞。以质心外接矩形内全部像素均值为均匀随机期望，原位 DAPI 为背景 8.95、9.81 倍。向右移 20 像素后为 20.29、50.89，背景 22.20、20.86。H3 其余三个方向也高于背景（shifts.log），只确认明显下降，不签署两区都回到背景。
+- VIV-601、1105。srcts 下执行 node --test ../tests/e2e/viv/kidney.network.mjs，显式联网，不加入离线套件。viv_kidney.R 读取四个中心图块，分别 347258、327652、299520、278355 字节。浏览器成功加载，首个图块响应 68965 字节。见 kidnet.log 和 staticshots/kidney.png。使用合成坐标，仅验证远程底图。未以首次响应推算并发预算。
+- VIV-807、1101、1102。见 verify-hosting.md 的两套本机归档验证。
+
+补充独立核对见 maskref.log。viv_dapi.py 使用 SciPy 最近邻核对原始分割掩码质心，每个细胞对应一个不同的掩码，B2 的 700 个和 H3 的 883 个全部匹配，最大坐标偏差分别为 7.72e-12 和 7.08e-11。因此没有为降低 H3 平移后的亮度而调整坐标。

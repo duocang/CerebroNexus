@@ -48,14 +48,14 @@ export async function startApp(extra = {}) {
 }
 
 /** One data set at `dir` (kept where it is), served as `a`. */
-export async function startAppOn(dir) {
+export async function startAppOn(dir, { published = null } = {}) {
   const tmp = mkdtempSync(path.join(process.env.CNX_E2E_TMP ?? os.tmpdir(), "cnx-e2e-"));
-  return serve(tmp, dir, null);
+  return serve(tmp, dir, null, { published });
 }
 
 async function serve(tmp, a, b, options = {}) {
   // `beforeStart(tmp)` runs after config.json is written and before the process starts (login files, environment)
-  const { beforeStart, ...extra } = options;
+  const { beforeStart, published = null, ...extra } = options;
   const config = {
     config: 1,
     package_version: "9.0.0",
@@ -77,8 +77,9 @@ async function serve(tmp, a, b, options = {}) {
   };
   writeFileSync(path.join(tmp, "config.json"), JSON.stringify(config));
   await beforeStart?.(tmp, config);
+  const settings = published ? path.join(published, "config.json") : "config.json";
   const port = await freePort();
-  const proc = spawn("Rscript", [path.join(import.meta.dirname, "serve.R"), ROOT, "config.json", String(port)], { cwd: tmp, stdio: ["ignore", "pipe", "pipe"] });
+  const proc = spawn("Rscript", [path.join(import.meta.dirname, "serve.R"), ROOT, settings, String(port)], { cwd: tmp, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
   proc.stdout.on("data", (d) => (log += d));
   proc.stderr.on("data", (d) => (log += d));
