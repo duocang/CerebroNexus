@@ -220,3 +220,7 @@ staticr.log 覆盖打包、托管、数据服务和应用 320 条，authcache.lo
 ### VIV-307、309、1107 原厂 VPT 数据（2026-12-17）
 
 Rscript tools/reference/viv_vizgen.R 原件目录 新建的测试.cnx。整目录或单张 mosaic 图片均能发现上一层目录的变换文件，同目录优先。测试覆盖剪切矩阵的四个角。原厂 997 个中心全在图内，逆变换最大误差 5.69e-14 µm 以内，三通道 full 校验通过。原件目录下运行 viv_vizgen.py，保留左右 100 像素有余量的 967 个中心，向右移动 0、5、10、20、40、60、100 像素后，DAPI 均值为 21755.72、21748.95、21585.99、20821.04、17885.71、14956.14、13826.99。设置 CNX_MERSCOPE 后运行 tests/e2e/viv/human-lung.real.mjs，真实图与细胞同屏。见 finish17/vztest.log、vzui.log、staticshots/vizgen.png。
+
+### VIV-1105 Vanderbilt 公网压力测试（2026-12-17）
+
+从 WSL 镜像运行 bash tools/perf/viv/serve-kidney.sh 39919，再从 Windows 运行三次 node tools/perf/viv/contention.mjs 指向playwright-core的package.json http://127.0.0.1:39919/ --six。在与回环测试相同的 Chrome D3D11 和 Marker genes 操作下，72 次空闲切换中位 139.60 ms，72 次并发切换 179.00 ms，增幅 28.2%，超出 10%。浏览器共收完 625 个响应，含服务端重复命中，不能当作公网取数次数。日志 finish17/kidserve08.log 和 kidload0 至 2.log。部分时段同时运行规则检查。数据集仅使用真实远程图及合成坐标，未把图像复制到应用目录。
