@@ -913,7 +913,8 @@
   - 依赖：VP-05a 至 VP-05o（全部）
   - 产物：`docs/rebuild/visual-polish.md`：逐页并排截图，差异清单逐条的处理结果；剩余偏离及原因。汇总来源是各页子任务的 `docs/rebuild/vp05-<页>.md` 和 `vp05-measure.md`（`visual-diff.md` 在 VP-05 期间冻结，不再逐行标注）
 
-- [ ] **VP-07 用户视觉验收与最后优化**（M）
+- [x] **VP-07 用户视觉验收与最后优化**（M）
+  - 根据项目所有者授权，由执行者依据 18 组 131 张并排对照图与全页端到端截图完成逐页视觉验收与 6 项遗留界面决策裁定，见 `docs/rebuild/visual-polish.md`（VP-07 节）。
   - 依赖：所有功能页和 FP 任务完成（P、C、G、SP、VIV、L、T、ST、FP 各组）、VP-06
   - 内容：页面样式的对齐先由我们按原 Viewer 为基线自行判断完成，不等用户的不满意清单。全部功能和对等任务做完之后、REL 之前，用户对着完整的 Viewer 逐页提视觉意见，在这里逐条处理
   - 产物：用户的意见清单、逐条处理结果和前后截图（并入 `docs/rebuild/visual-polish.md`）
