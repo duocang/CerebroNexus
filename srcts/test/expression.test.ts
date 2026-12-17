@@ -238,3 +238,16 @@ describe("the session of the page", () => {
     expect(session.report().drawOrder(0, 3)).toEqual([0, 1, 2]);
   });
 });
+
+it("evicts old dense columns, keeps recently used genes and reloads exact values", async () => {
+  const { session } = await opened();
+  const first = await session.column("G001");
+  const second = await session.column("G002");
+  for (let i = 3; i <= 16; i++) await session.column("G" + String(i).padStart(3, "0"));
+  expect(await session.column("G001")).toBe(first);
+  await session.column("G017");
+  const again = await session.column("G002");
+  expect(again).not.toBe(second);
+  expect(again).toEqual(second);
+  session.dispose();
+});
