@@ -39,3 +39,33 @@ for pyramid in [False, True]:
         out.write(pixels, **opts)
         if pyramid:
             out.write(pixels[::2, ::2], subfiletype=1, **opts)
+
+# Five distinct planes. The two containers use different page layouts and
+# compression so the comparison checks decoded values, including edge tiles.
+bands = np.stack([np.roll(planes[i % 3], 7 * i, axis=1) for i in range(5)])
+bands = bands[:, :62, :118].astype(np.uint8)
+names = list("ABCDE")
+with tif.TiffWriter(output / "five.qptiff", byteorder="<") as out:
+    def write_band(kind, channel, step):
+        description = (
+            "<PerkinElmer-QPI-ImageDescription><DescriptionVersion>2</DescriptionVersion>"
+            f"<ImageType>{kind}</ImageType><Name>{names[channel]}</Name>"
+            "<Color>255,255,255</Color></PerkinElmer-QPI-ImageDescription>"
+        )
+        out.write(bands[channel, ::step, ::step], tile=(32, 32), compression=8,
+                  description=description, metadata=None, software="PerkinElmer-QPI",
+                  subfiletype=int(step > 1), photometric="minisblack")
+
+    for i in range(5):
+        write_band("FullResolution", i, 1)
+    write_band("Thumbnail", 0, 4)
+    for i in range(5):
+        write_band("ReducedResolution", i, 2)
+    write_band("Overview", 0, 4)
+
+with tif.TiffWriter(output / "five.ome.tif", ome=True, byteorder="<") as out:
+    out.write(bands, tile=(32, 32), photometric="minisblack", subifds=1,
+              metadata=dict(axes="CYX", Channel={"Name": names},
+                            UUID="urn:uuid:01301acf-b52c-453f-8277-91000ba01b05"))
+    out.write(bands[:, ::2, ::2], tile=(32, 32), photometric="minisblack",
+              subfiletype=1, metadata=None)
