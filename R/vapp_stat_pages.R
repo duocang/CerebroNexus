@@ -6,8 +6,8 @@
 # Groups) are not here.
 
 # `page` is the id of the page in the Viewer's page list.
-vapp_stat_pages <- function() {
-  list(
+vapp_stat_pages <- function(config = list()) {
+  pages <- list(
     list(
       page = "marker_genes",
       ui = vapp_markers_ui,
@@ -49,11 +49,24 @@ vapp_stat_pages <- function() {
       server = vapp_about_server
     )
   )
+  # Match the sidebar's manifest keys across all configured datasets.
+  # Uploads can introduce any page after the browser has received its UI.
+  available <- attr(config, "available_pages", exact = TRUE)
+  if (is.null(available) || !identical(config$upload_ui, FALSE)) return(pages)
+  keys <- list(
+    marker_genes = "markers", most_expressed_genes = "most_expressed",
+    enriched_pathways = "pathways", extra_material = "extra",
+    immune_repertoire = "immune", hla_tcr_motifs = "hla"
+  )
+  Filter(function(p) {
+    key <- keys[[p$page]]
+    is.null(key) || key %in% available
+  }, pages)
 }
 
 # The blocks of the pages, hidden until their page is opened.
-vapp_stat_pages_ui <- function() {
-  lapply(vapp_stat_pages(), function(p) {
+vapp_stat_pages_ui <- function(config = list()) {
+  lapply(vapp_stat_pages(config), function(p) {
     htmltools::tags$div(
       id = paste0("cnx-stat-", p$page),
       class = "cnx-stat-block",
@@ -143,7 +156,7 @@ vapp_stat_pages_session <- function(input, registry, config = list()) {
   # Register these observers only on first visit. Keep each module alive
   # for the rest of the session so its controls and uploads survive navigation.
   pending <- new.env(parent = emptyenv())
-  for (p in vapp_stat_pages()) {
+  for (p in vapp_stat_pages(config)) {
     if (p$page %in% c("immune_repertoire", "hla_tcr_motifs", "extra_material", "about")) {
       pending[[p$page]] <- p
     } else {

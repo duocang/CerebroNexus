@@ -34,7 +34,7 @@ vapp_ui <- function(config, service) {
       htmltools::tags$div(id = "cnx-app"),
       vapp_startup_cover(),
       vapp_upload_ui(config),
-      vapp_stat_pages_ui(),
+      vapp_stat_pages_ui(config),
       htmltools::tags$script(type = "module", src = "cnx-web/viewer.js")
     )
   }
@@ -151,6 +151,8 @@ vapp_web_dir <- function() {
 # gives the handle, kept for the life of the process (7.1).
 vapp_registry <- function(config) {
   handles <- new.env(parent = emptyenv())
+  initial <- attr(config, "initial_handle", exact = TRUE)
+  if (!is.null(initial)) handles[[initial$fingerprint]] <- initial
   # data sets visitors uploaded, by fingerprint; the process keeps them for the
   # derived values (spec 7.1: process level, by fingerprint)
   uploaded <- new.env(parent = emptyenv())

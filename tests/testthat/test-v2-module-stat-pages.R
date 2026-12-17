@@ -151,3 +151,15 @@ test_that("a deferred module is bound once and retains its session config", {
     expect_identical(output[["about-citation_version"]], "9.0.0")
   })
 })
+
+test_that("static statistics blocks match the union of all available pages", {
+  config <- list(upload_ui = FALSE)
+  attr(config, "available_pages") <- c("markers", "immune", "expression")
+  ids <- function(config) vapply(vapp_stat_pages(config), function(p) p$page, "")
+  expect_setequal(ids(config), c("marker_genes", "immune_repertoire", "about", "gene_id_conversion"))
+  html <- as.character(htmltools::renderTags(vapp_stat_pages_ui(config))$html)
+  expect_match(html, "cnx-stat-immune_repertoire")
+  expect_false(grepl("cnx-stat-hla_tcr_motifs", html))
+  config$upload_ui <- TRUE
+  expect_setequal(ids(config), ids(list()))
+})
