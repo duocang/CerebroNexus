@@ -124,3 +124,9 @@ WSL 的 ~/tmp_cerebro/20261217_viv_data/local-demo 保留两份本机测试归�
 | xenium5k.cnx.tar | 2115112960 | 0f7c4f33cec11756b7fb8a0331d6d467 |
 
 tools/verify/hosting/prime_local.sh 从本机回环服务调用 downloadDemoData 两次，每包只有一次 GET。full 校验后为单个样本构建临时应用，检查图层目录，再由浏览器通过 config.json 打开。V1 分辨率、Prime 通道与轮廓、Linked views 颜色和分隔线恢复共 3/3。见 finish17/vivdemo.log、persistdemo.log。这一步覆盖应用配置读取，不经过旧 launchCerebro。公开入口和正式地址仍待 A-03 / REL-03。
+
+### A-03 · 八套演示在同一 Viewer 打开（2026-12-17）
+
+从 WSL 源码镜像运行 bash tools/verify/hosting/launch_local.sh ~/tmp_cerebro/20261217_viv_data/local-demo。六套随源码提供的样本和两套本机回环归档进入同一 vapp_launch，直接打开缓存目录，无需另打包。保留 downloadDemoData 返回向量的名称，单个路径缺少名称时回退到目录名。八个独立浏览器页面逐套核对细胞和基因数通过，见 finish17/launch8c.log。
+
+初测在下载解包完成前超时，调整为显式检查服务启动，复用同一测试缓存。两个大包各一次 HTTP 获取。大包每次仍按字节数和 MD5 检查，进程中每个名称只保留一个已校验归档路径与清单指纹的对应关系。缓存目录改变、清单缺失或指纹不符不走快速返回。已有磁盘缓存时同一进程首次解析八套用 63.591 秒，再次 5.994 秒。这是演示解析耗时，不含 Viewer 启动。外部正式托管、REL-03 公共函数切换仍未完成。

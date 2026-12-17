@@ -48,8 +48,13 @@ vapp_config_from_paths <- function(
   if (!is.character(paths) || length(paths) == 0L || anyNA(paths)) {
     vapp_bad_config("give the path of at least one .cnx folder")
   }
+  labels <- names(paths)
   paths <- normalizePath(paths, winslash = "/", mustWork = FALSE)
   names <- sub("\\.cnx$", "", basename(paths))
+  if (!is.null(labels)) {
+    named <- !is.na(labels) & nzchar(trimws(labels))
+    names[named] <- labels[named]
+  }
   datasets <- lapply(seq_along(paths), function(i) {
     list(
       id = sprintf("d%02d", i),

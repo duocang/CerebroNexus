@@ -202,6 +202,27 @@
 # default download or use a cached archive from a different catalog entry.
 cnx_demo_large_names <- c("xenium", "xenium5k")
 
+# A large archive's verified MD5 is part of its path. Keep at most one
+# manifest identity per demo in this R process. Never skip archive verification.
+cnx_demo_resolve <- local({
+  recent <- new.env(parent = emptyenv())
+  function(file, name) {
+    if (!name %in% cnx_demo_large_names) return(cnx_resolve_dataset(file))
+    previous <- recent[[name]]
+    if (identical(previous$file, file)) {
+      dir <- file.path(cnx_cache_dir(), previous$id)
+      manifest <- file.path(dir, CNX_TAR_MANIFEST)
+      if (file.exists(manifest) &&
+          identical(paste0(CNX_FINGERPRINT_PREFIX, unname(tools::md5sum(manifest))), previous$id)) {
+        return(normalizePath(dir, winslash = "/", mustWork = TRUE))
+      }
+    }
+    dir <- cnx_resolve_dataset(file)
+    recent[[name]] <- list(file = file, id = basename(dir))
+    dir
+  }
+})
+
 cnx_demo_large_fetch <- function(name) {
   catalog <- getOption("CerebroNexus.large_demos", list())
   entry <- if (is.list(catalog) && sum(names(catalog) %in% name) == 1L) {
@@ -289,6 +310,8 @@ downloadDemoData <- function(datasets = names(.demo_datasets)) {
     }
     .demoDataFetch(unname(.demo_datasets[name]))
   }, character(1), USE.NAMES = FALSE)
-  folders <- vapply(files, cnx_resolve_dataset, character(1), USE.NAMES = FALSE)
+  folders <- vapply(seq_along(files), function(i) {
+    cnx_demo_resolve(files[[i]], datasets[[i]])
+  }, character(1), USE.NAMES = FALSE)
   invisible(stats::setNames(folders, datasets))
 }
