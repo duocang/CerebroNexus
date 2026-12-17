@@ -6,6 +6,12 @@ import type { SpatialSession } from "../../pages/spatial/session";
 import type { BuilderModel } from "../model";
 import { datasetPath, type RecipeDataset } from "../recipe";
 
+// Match R round() for exact half units, including negative positions.
+function whole(value = 0): number {
+  const lower = Math.floor(value);
+  return value - lower === 0.5 && lower % 2 === 0 ? lower : Math.round(value);
+}
+
 type Spatial = NonNullable<RecipeDataset["spatial"]>;
 type Picture = NonNullable<Spatial["images"]>[number];
 type Field = "opacity" | "rotation" | "scale_x" | "scale_y" | "dx" | "dy";
@@ -196,6 +202,9 @@ function Editor({ session, model, id, fingerprint, spatial, drag, panel, section
       <div class="bld-add-buttons">
         <button type="button" aria-pressed={moving} onClick={() => setMoving(!moving)}>
           Drag image
+        </button>
+        <button type="button" onClick={() => commit({ ...values, dx: whole(values.dx), dy: whole(values.dy) })}>
+          Round position
         </button>
         {(
           [
