@@ -116,6 +116,7 @@ vapp_stat_page_dataset <- function(inputs, page) {
 vapp_stat_pages_session <- function(input, registry, config = list()) {
   inputs <- vapp_stat_inputs(input, registry)
   start <- function(p) {
+    force(p)
     args <- list(
       p$page,
       vapp_stat_page_dataset(inputs, p$page),
@@ -127,6 +128,17 @@ vapp_stat_pages_session <- function(input, registry, config = list()) {
       args$config <- config
     }
     do.call(p$server, args)
+    if (p$page %in% c("marker_genes", "most_expressed_genes", "enriched_pathways")) {
+      # The initial table and its conditional panel can arrive together.
+      # Keep normal Shiny suspension when the user has left this page.
+      output <- shiny::getDefaultReactiveDomain()$output
+      shiny::observe({
+        shiny::outputOptions(
+          output, paste0(p$page, "-table"),
+          suspendWhenHidden = !identical(inputs$page(), p$page)
+        )
+      })
+    }
   }
   # Register these observers only on first visit. Keep each module alive
   # for the rest of the session so its controls and uploads survive navigation.
