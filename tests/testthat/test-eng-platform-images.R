@@ -80,3 +80,13 @@ test_that("CosMx positions follow field ids and the top row of each JPEG", {
   write("1,3,4", positions, append = TRUE)
   expect_error(eng_cosmx_refs(root, "lung", "roi"), class = "eng_bad_recipe")
 })
+
+test_that("Xenium H&E uses its sibling imagealignment file in the vendor direction", {
+  folder <- withr::local_tempdir()
+  path <- file.path(folder, "Lung_he_image.ome.tif")
+  writeLines(c("0,2,10", "-2,0,20", "0,0,1"), file.path(folder, "Lung_he_imagealignment.csv"))
+  reg <- eng_platform_registration(path, NULL)
+  expect_identical(reg$format, "xenium")
+  expect_equal(eng_image_registration(reg), c(0, -2, 2, 0, 10, 20) * 0.2125)
+  expect_null(eng_platform_registration(file.path(folder, "Another_he_image.ome.tif"), NULL))
+})

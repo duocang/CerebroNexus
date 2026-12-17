@@ -363,3 +363,7 @@ tools/verify/viv-platforms.py 通过 tifffile 使用已随包的 Viv multi-chann
 - [Open Microscopy LuCa 原件](https://downloads.openmicroscopy.org/images/Vectra-QPTIFF/perkinelmer/PKI_scans/LuCa-7color_Scan1.qptiff)，2,090,277,544 字节，SHA-256 为 0a0558670a479d826f13e467fd7e50cb6d691c9b4009d86bf579d1a0f3c526dc。以 LuCa.qptiff 存放。
 - [scverse 示例](https://spatialdata.scverse.org/en/latest/tutorials/notebooks/datasets/README.html) 从 https://exampledata.scverse.org/spatialdata/spatialdata-sandbox/ 取 {样本名}_spatialdata_0.7.1.zip 和 .checksum，SHA-256 校验通过后解到 {样本名}/data.zarr。使用 merfish、mibitof、mouse_liver、spacem_helanih3t3 和 visium_hd_4.0.1_io。另取的 visium_hd_3.0.0_io 只有网格表，未当作小鼠脑分割数据。
 - 1107、1108 仍缺指定的 1,179 细胞裁剪和人肺 H&E 配准对。10x 官方 Xenium_V1_human_Lung_2fov_outs.zip 目录仅有形态图，见 lungdir2.log。
+
+### VIV-1108 人肺原件（2026-12-17）
+
+从 [10x 官方预览页](https://www.10xgenomics.com/datasets/preview-data-ffpe-human-lung-cancer-with-xenium-multimodal-cell-segmentation-1-standard) 对应的 https://cf.10xgenomics.com/samples/xenium/2.0.0/Xenium_V1_humanLung_Cancer_FFPE/ 下载三个同名文件，公共前缀 Xenium_V1_humanLung_Cancer_FFPE。原件留在 WSL ~/tmp_cerebro/20261217_viv_data。he_image.ome.tif 1,190,771,046 字节，he_imagealignment.csv 126 字节，cells.csv.gz 8,761,571 字节。SHA-256 见 finish17/lungdata.log。此项更新前面缺人肺原件的记录。

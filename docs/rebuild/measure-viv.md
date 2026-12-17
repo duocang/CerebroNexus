@@ -210,3 +210,9 @@ staticr.log 覆盖打包、托管、数据服务和应用 320 条，authcache.lo
 | 完整请求复用 abfast | 140.20 | 163.35 | 16.5% | 1008 |
 
 两种复用结果相近，保留独立缓存实现以隔离本地文件校验。仍超 10%，没有按吞吐增加判为达标。finish17 下每组 0–2.log。webtest.log 记录规则检查、远程中断恢复与 Vanderbilt 浏览器 2/2，R 测试跳过另行启用的首页压力计时。
+
+### VIV-306、508、1108 人肺实测（2026-12-17）
+
+发现按文件名自动配准时多拼了一次 image，导致找不到实际的 _he_imagealignment.csv。修复后，test-eng-platform-images.R 验证矩阵方向和不同样本不串用。在仓库根执行 Rscript tools/reference/viv_human_lung.R 原件目录 新建的测试.cnx。11,580 × 45,087 的六层 H&E，配准用 0.2125 µm 换算。162,254 个中心回算最大误差 5.92e-12 µm 以内。161,331 个落在图内，923 个在原图外，保留原始位置。full 校验通过。
+
+在原件目录执行 viv_human_lung.py，用独立 tifffile 读取倒数第二层，在左右各平移 64 像素后仍在图内的 159,620 个中心上测量 255 减绿色分量的均值。原位 182.18，左移 131.23，右移 130.83。CNX_LUNG 指向测试目录，node --test tests/e2e/viv/human-lung.real.mjs 打开 Spatial，读到两块并显示。见 finish17/lung2.log、lungref.log、lungui2.log、staticshots/human-lung.png。

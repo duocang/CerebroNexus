@@ -63,6 +63,9 @@ eng_platform_registration <- function(path, declared) {
     ))
     if (grepl("^mosaic", stem, ignore.case = TRUE) && file.exists(candidates[2])) {
       declared <- candidates[2]
+    } else if (endsWith(stem, "_he_image") &&
+               file.exists(file.path(dirname(path), paste0(stem, "alignment.csv")))) {
+      declared <- file.path(dirname(path), paste0(stem, "alignment.csv"))
     } else if (file.exists(candidates[1])) {
       declared <- candidates[1]
     } else {
