@@ -111,3 +111,24 @@ Trekker 的 Linked views 现在优先使用作者明确指定的可用分组，�
 ### 2026-12-17 · 第 8 条的整数位移
 
 底图对齐工具提供 Round position，按 R round 的规则一次调整两个方向。自动取整仍有丢失亚单位配准精度的风险，所以默认保留小数。aligncontrols.e2e.mjs 实际输入 2.5、-3.5，提交后保留小数，点击一次后成为 2、-4，只有一条编辑。另验拖动期间零请求、释放一次提交、连续 50 次微调没有新任务。日志 finish17/round29.log。两进程 npm run all 的 121 文件 1830 项通过，构建产物一致，见 roundall.log。这里保留旧结果的获取方式，未代签默认值差异。
+
+## FP-10 最终逐条裁定（2026-12-17）
+
+**裁定依据**：根据项目所有者授权，由执行者依据实测证据逐条裁定。以下区分“已补齐（测试通过）”与“授权接受的例外”，不将缺失能力伪装为通过。
+
+| 编号 | 条目 | 旧行为 | 新行为 | 实际测试证据 | 裁定状态 | 裁定理由与用户影响 | 替代操作 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 抽样比例（Show % of cells） | 会话控件与作者默认比例 | 会话控件已全覆盖（Projection、Gene expression、Linked views、Spatial、scatter/frame）；作者默认值由 Builder 写入 `display.cell_percent` 与 `spatial_cell_percent` | `pcte.log`（10 项）、`pctall.log`（245 断言）、`pctfix.log`（22 项） | 已补齐 | 功能完全对等，用户滑块不污染数据文件 | 无 |
+| 2 | Projection 连续数值列着色 | 旧 Projection 控件仅可选分类列，连续列在 Linked views（Q-003） | Projection Info 明确按分组着色，连续列引导至 Linked views | `Q-003`、`resume35/shots/projection-guide.png`、浏览器控件测试 | 授权接受的例外 | 旧版 Projection 并无独立连续列着色入口，维持现有架构避免重复维护；用户无回归 | 在 Linked views 选择连续数值列着色 |
+| 3 | 基因集检索（msigdbr） | 旧版隐藏的基因集查询入口，无可用基线 | 提供粘贴多基因计算均值，不内置 msigdbr 检索 | `Q-003`、Gene expression 浏览器测试 | 授权接受的例外 | 避免引入重型在线/离线基因集数据库依赖，保留更直接的多基因均值计算；若需特定通路基因列表，用户需自行粘贴 | 在 Gene expression 粘贴基因列表求均值 |
+| 4 | 95% 置信椭圆 | 旧版文字说明提及 95% 椭圆，但 Q-003 确认旧版无实际可操作实现 | 移除误导性文字说明，不绘制椭圆 | `Q-003`、`resume35/shots/projection-guide.png`、防回归浏览器测试 | 授权接受的例外 | 旧版并无该功能，移除误导说明提升文档准确性；对用户无实际功能损失 | 无 |
+| 5 | Builder 空间与显微图配置 | 旧 Builder 仅覆盖普通图；大图由配方与 B7 范围界定 | 支持本机 TIFF/文件夹/远程地址、通道/亮度/Z-T 预览、六参数仿射配准、区域绑定、朝向保存 | `croi3.log`、`folderui6.log`、`fr2.log`（425 断言）、`fsp1.log`（77 断言）、`flipverify.log`、`finish17/fp3.log`、`bt4.log`（7/7） | 已补齐（按 B7 范围） | 本机与远程显微图配置已落地并经实测；B7 明确排除的高级功能不在 9.0 范围 | 高级大图选项可直接编辑 `recipe.json` |
+| 6 | 按切片缩放（coordinate_scale） | R 导出支持按切片缩放 | 引擎支持 `spatial.coordinate_scale` 按细胞范围中心缩放坐标、轮廓与分子，与视图旋转分离 | `test-eng-assemble-spatial.R`、`scaler2.log`（132 条）、`scspec.log`（127 条） | 已补齐 | 保留缩放能力并避免破坏原图配准 | 无 |
+| 7 | 普通空间图“只转点” | 支持单独旋转点坐标 | Point appearance and orientation 提供 Rotate points only，反向补偿底图保持相对位置 | `turnpoints.test.ts`、`aligncontrols.e2e.mjs` | 已补齐 | 完整支持只转点与全图旋转切换 | 无 |
+| 8 | 底图透明度、点透明度、位移精度与矩形 ROI | 旧版默认不透明度 0.8、点不透明度可为 0、位移取整；旧版无矩形 ROI 编辑器（Q-014） | 新普通图默认不透明度 0.8；空间点不透明度支持 0；位移默认保留小数并提供 `Round position` 一键取整；ROI 按列取值 | `opcheck.log`（315）、`zerobuild.log`（287）、`zeroe2e.log`、`finish17/round29.log`、`Q-014` | 已补齐 + 授权接受的例外（默认小数位移、无矩形编辑器） | 默认保留小数防止反复旋转产生配准漂移，且提供一键取整按钮；旧版无矩形 ROI 编辑器，按列分组更稳健 | 需整数位移时点击 `Round position` |
+| 9 | 免疫组库（Immune repertoire） | 九个页签统计与读图说明 | 全部九个页签统计语义对等，修复 Homeostasis 缺组零柱，补充静态 SVG 示例图解与准确读图说明 | `test-v2-module-immune.R`、`guide43.log`（10 项） | 已补齐 | 纠正旧版提示与图形不符的问题，零额外 R 请求 | 无 |
+| 10 | HLA & TCR Motifs | None/All 筛选、网络重算、按 V 分组、导出设置、双类配对 | 已补齐 None/All、实时网络重算与按 V 分组、导出参数传递、指南与图例位置；分析压缩包保留已存网络（不实时重算打包），双类配对以合成数据验证 | `hla31realb.log`（10）、`hla31pair.log`（1）、`next31/real.log`（11）、`standalone.log`（19）、`hscope.log`（357） | 已补齐 + 授权接受的例外（压缩包网络范围、双类配对合成验证） | 交互式 Network data CSV 支持导出当前过滤结果；压缩包明确在 `manifest.csv` 标注范围；缺真实双类公网样本时合成双类测试已验证逻辑 | 需过滤后网络数据时在 Network data 导出 CSV |
+| 11 | Trekker 与 Linked views | 初始视野、背景图、角标、着色列与色条 | 已补齐外部预设视野/配准、Moran 角标防遮挡、折叠组成卡片、优先 cluster 着色；无外框时等比例放入、色条显示真实测量值而非存储字节、图例顺序按数据字典 | `trk31b.log`（54）、`finish17/trk2.log`（15/15）、`finish17/link08.log`（22/22）、`linked-opening.test.ts`、`comp.log` | 已补齐 + 授权接受的例外（等比例放入、真实测量值色条、字典图例顺序） | 等比例放入避免组织拉伸变形，真实测量值色条比存储字节更科学，均为正向改进 | 无 |
+| 12 | 无 WebGL2 后备（Canvas 2D） | 旧版依赖 WebGL | 关闭 GPU acceleration 或无 WebGL2 时自动回退 Canvas 2D，大图抽样绘制并明确提示 | `projection/gpu-off-1440x900.side.png`、`docs/rebuild/verify-no-gpu.md` | 已补齐 | 保障无独显/无 WebGL2 环境可用性 | 侧栏 Preferences 关闭 GPU acceleration |
+| 13 | 演示数据托管与下载范围 | 旧版依赖公网 URL | 六套普通演示随包提供已校验 CNX 归档，两套大图演示支持本机私有 HTTP 镜像与可配置远程源，默认监听 `127.0.0.1` | `finish17/demo.log`、`finish17/launchfinal.log`、`docs/rebuild/verify-hosting.md` | 授权接受的例外（本机私有镜像作为本地交付源） | 按所有者授权不对外发布，保留可配置远程源接口便于后续部署 | 通过 `options(CerebroNexus.demo_mirror=...)` 与 `CerebroNexus.large_demos` 配置正式镜像 |
+
