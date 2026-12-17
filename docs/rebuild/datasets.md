@@ -351,3 +351,7 @@ CNX_PRIME 指向该目录时，tests/e2e/viv/prime.e2e.mjs 在 1440 × 900 窗�
 - 原图存放于 `C:/Users/wangx/Projects/data/large-examples/xenium-v1/source/`，2,136,455,319 字节，MD5 `f4cf6eb8469b95df228c089e63092b7e`，与历史来源记录一致。
 - `tools/reference/xenium_v1.R` 读取本机 content-inputs 里同组织的 2,000 个细胞与 DAPI 缩略图。原始对象不含轮廓。全分辨率 25,640 × 16,652，单通道，11 个焦面，七级分辨率。
 - 在 WSL 用 tifffile 读取最小级，沿焦面取最大值，将灰度 PNG 缩到 400 × 260。两图像素的 Pearson 相关系数为 0.821，上下翻转后为 −0.072。两张原始图方向一致，转换到查看器坐标时只做一次纵轴转换。
+
+### VIV-016、1106 五波段格式对照
+
+tools/verify/viv-platforms.py 通过 tifffile 使用已随包的 Viv multi-channel.ome.tif（MIT，见 tests/testthat/fixtures/platform-images/ATTRIBUTION.md）。把三个通道平移生成五个可区分波段，同一组值分别写入带缩略图与总览的 Deflate QPTIFF 和无压缩 OME-TIFF。两次生成的两个文件各自 SHA-256 一致。test-img-platform-formats.R 逐块解码比较 118×62 和 59×31 两层全部 50 块，包括不满 32 像素的边缘。此测试未使用 Akoya 厂商原图，不证明真实设备兼容。
