@@ -344,10 +344,10 @@ eng_default_dataset <- function(
   exclude_projections = character()
 ) {
   # What the user leaves out is not there to be chosen.
-  manifest$meta <- Filter(
-    function(m) !m$name %in% exclude_meta,
-    manifest$meta
-  )
+  if (length(exclude_meta)) {
+    columns <- vapply(manifest$meta, function(m) m$name, "")
+    manifest$meta <- manifest$meta[!columns %in% exclude_meta]
+  }
   manifest$projections <- Filter(
     function(p) !p$name %in% exclude_projections,
     manifest$projections
@@ -373,13 +373,10 @@ eng_default_dataset <- function(
     meta$groups <- as.list(chosen)
     meta$main_group <- chosen[[1L]]
   }
-  carried <- vapply(
-    manifest$meta,
-    function(m) {
-      m$name %in% groups$candidates && !is.null(m$colors)
-    },
-    NA
-  )
+  # Match all coloured columns at once, not once per metadata field.
+  colored <- vapply(manifest$meta, function(m) !is.null(m$colors), NA)
+  carried <- vapply(manifest$meta[colored], function(m) m$name, "") %in%
+    groups$candidates
   meta$palette <- if (any(carried)) "dataset" else "cerebro"
 
   assay <- out$expression$assay %||% ""

@@ -30,3 +30,7 @@
 ## 空间编辑
 
 WSL Chromium，spatial.log 四项通过。59 张切片组件同步挂载 16.4 ms，列表最多 13 个可见项。三次加图到预览 4137、3363、3656 ms，含模拟选择器。缩放提交到配方确认 188 ms，新增工作任务 0 个。首次构建后打开真实 Viewer 成功。这里测的是 Builder 交互，不能代替 Windows 图形性能数据。
+
+### 千列校验 · 2026-12-17
+
+finish17/full.log 中 `eng_issues on 1,000 columns: 56.0 ms`，超过原 50 ms；原代码单跑 28.9 ms（engissues.log）。分组候选由逐列匹配改为只对有颜色的列批量匹配，未排除列时免去整表筛选。未更改原断言。相同机器下 def1.log 为 16.0 ms，eng-assemble、eng-defaults 和 eng-issues 共 302 条断言通过。负载不同，不以单次比值报告提速。
