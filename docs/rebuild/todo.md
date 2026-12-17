@@ -2025,7 +2025,8 @@
   - 验收：`R CMD check` 通过；仓库里没有旧 Viewer 和旧 Builder 的文件；`inst/` 下没有 R 代码（App 的 `app.R` 模板除外）
   - 备注（A01）：删这些被 skip 的测试（A-01 换了 `createShinyApp()` 后它们依赖旧行为，已加 `skip("retired with the old Viewer/Builder in REL-03")`，文件保留）：`test-app-inst.R`（1 个）、`test-builder-app-bundle.R`（3 个）、`test-builder-build.R`（2 个）、`test-builder-coordinator.R`（8 个）、`test-coordinated-views.R`（1 个）、`test-package-check-contract.R`（1 个）、`test-smoke-production.R`（2 个）、`test-spatial.R`（5 个）、`test-viewer-color-config.R`（2 个）；同一批文件里别的测试和这些文件在 A-01 之前就失败的测试（`test-viewer-pack.R`、`test-export-data-integrity.R`、`test-h5-sidecar-checksum.R` 等，见 A01 的基线对照）没动；`helper-spatial-helpers.R` 里的 `.spatialImageBundleTarget` 调用随它们一起删
 
-- [ ] **REL-04 删除旧格式代码**（L）
+- [x] **REL-04 删除旧格式代码**（L）
+  - 已删除 `R/class-Cerebro.R`、`R/viewer_pack.R`、`R/cerebro_io.R`、`R/export_core.R`、`R/createShinyApp.R`、`R/spatial_point_settings.R` 及对应旧 CRB/ViewerPack 测试；`R/addPercentMtRibo.R` 改用 `system.file()`。
   - 规格：第 6.1 节
   - 依赖：REL-03
   - 产物：删除 `R/class-Cerebro.R`、`R/viewer_pack.R`、`R/cerebro_io.R` 里的存取与迁移、`R/export_core.R` 里与 H5 和附属文件有关的函数；删除下列为旧数据留的分支：`R/cerebro_io.R` 的 `.readLegacyCerebro`、`.upgradeLegacySpatialEntry`、`convertCerebro`，`R/export_builders.R:471-497`，`R/createShinyApp.R:2683-2753,3647-3659`
