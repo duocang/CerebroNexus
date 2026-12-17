@@ -41,12 +41,17 @@ vapp_dataset_entries <- function(registry, prefix) {
 
 vapp_entries_message <- function(entries, prefix) {
   unname(lapply(entries, function(d) {
-    list(
+    entry <- list(
       key = d$id,
       label = d$name,
       fingerprint = d$fingerprint,
       base_url = paste0(prefix, "/", d$fingerprint)
     )
+    if (!is.null(d[["tile_dir"]])) {
+      index <- file.path(d$tile_dir, "pictures.txt")
+      if (file.exists(index)) entry$static_tiles <- as.list(readLines(index)[-1L])
+    }
+    entry
   }))
 }
 
@@ -74,6 +79,13 @@ vapp_entry_paths <- function(entries, prefix, headers, derived_dir) {
       indexhtml = FALSE,
       headers = headers
     )
+    if (!is.null(d[["tile_dir"]])) {
+      paths[[paste0("/", prefix, "/cnx-tiles-v1/", d$fingerprint)]] <- httpuv::staticPath(
+        d$tile_dir,
+        indexhtml = FALSE,
+        headers = headers
+      )
+    }
     # what R made for it (spec 9.1): `<prefix>/derived/<fingerprint>/<hash>.<ext>`
     derived <- file.path(derived_dir, d$fingerprint)
     dir.create(derived, recursive = TRUE, showWarnings = FALSE)

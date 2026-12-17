@@ -247,6 +247,11 @@ vapp_check_config <- function(config, root) {
       vapp_bad_config("the data set folder of ", d$id, " is missing: ", d$path)
     }
     datasets[[i]]$dir <- normalizePath(dir, winslash = "/", mustWork = TRUE)
+    datasets[[i]][["tile_dir"]] <- NULL
+    index <- file.path(paste0(dir, ".tiles"), "pictures.txt")
+    if (!absolute && file.exists(index) && identical(readLines(index, n = 1L), d$fingerprint)) {
+      datasets[[i]]$tile_dir <- normalizePath(paste0(dir, ".tiles"), winslash = "/")
+    }
     if (!is.null(d$trekker_image)) {
       datasets[[i]]$trekker_image <- vapp_check_trekker_image(
         d$trekker_image,

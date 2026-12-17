@@ -545,6 +545,14 @@ describe("the address", () => {
     expect(r.store.inflight().every((c) => query(c).get("z") === "1")).toBe(true);
   });
 
+  it("uses the current session prefix for a static tile including Z, T and channel", () => {
+    const base = `${PREFIX}/${FP}`;
+    const ds = new Dataset({ key: "d", label: "d", fingerprint: FP, base_url: base, static_tiles: ["s001/i001"] }, {} as Store);
+    const q = { level: 2, x: 4, y: 1, z: 3, t: 5, channels: [7] };
+    expect(ds.tileUrl("s001", "i001", q)).toBe(`${PREFIX}/cnx-tiles-v1/${FP}/s001/i001/2-3-5/4-1-7.bin`);
+    expect(ds.tileUrl("s001", "other", q)).toContain("/tile/");
+  });
+
   it("is refused when the data set's address does not end with its fingerprint", () => {
     const ds = new Dataset({ key: "d", label: "d", fingerprint: FP, base_url: `${PREFIX}/other` }, {} as Store);
     expect(() => ds.tileUrl("s001", "i001", { level: 0, x: 0, y: 0, channels: [0] })).toThrow(ProtocolError);

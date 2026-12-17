@@ -44,7 +44,7 @@ export class TileSourceError extends Error {
 }
 
 export interface TileSourceOptions {
-  dataset: Pick<Dataset, "tileUrl" | "signal">;
+  dataset: Pick<Dataset, "tileUrl" | "signal"> & Partial<Pick<Dataset, "staticTiles">>;
   store: Pick<Store, "get">;
   /** The id of the section the picture is in (the tile address names it). */
   section: string;
@@ -134,7 +134,7 @@ export class TileSource {
 
   constructor(private readonly opt: TileSourceOptions) {
     this.gate = opt.gate ?? new TileGate();
-    this.batch = opt.batch ?? true;
+    this.batch = !opt.dataset.staticTiles?.(opt.section, opt.image.id) && (opt.batch ?? true);
     this.levels = opt.image.levels.map((l) => ({ width: l.width, height: l.height, tileW: l.tile_w, tileH: l.tile_h }));
     // an aborted data set takes every request back; what the store holds stays there
     opt.dataset.signal.addEventListener("abort", () => this.cancelAll(), { once: true });
