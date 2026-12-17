@@ -224,3 +224,7 @@ Rscript tools/reference/viv_vizgen.R 原件目录 新建的测试.cnx。整目�
 ### VIV-1105 Vanderbilt 公网压力测试（2026-12-17）
 
 从 WSL 镜像运行 bash tools/perf/viv/serve-kidney.sh 39919，再从 Windows 运行三次 node tools/perf/viv/contention.mjs 指向playwright-core的package.json http://127.0.0.1:39919/ --six。在与回环测试相同的 Chrome D3D11 和 Marker genes 操作下，72 次空闲切换中位 139.60 ms，72 次并发切换 179.00 ms，增幅 28.2%，超出 10%。浏览器共收完 625 个响应，含服务端重复命中，不能当作公网取数次数。日志 finish17/kidserve08.log 和 kidload0 至 2.log。部分时段同时运行规则检查。数据集仅使用真实远程图及合成坐标，未把图像复制到应用目录。
+
+### VIV-503 平移后落点复核（2026-12-17）
+
+从包含 spacem_helanih3t3 和导出坐标表的目录运行 python tools/reference/viv_dapi.py（脚本用绝对路径）。将亮度采样位置经图像和分割各自的坐标变换映射回分割编号，不过滤任何平移点。原位 B2 的 700 个和 H3 的 883 个中心均命中自己的细胞。向右移动 20 个原图像素后，B2 的 196、137、367 个点分别落在原细胞、其他细胞和空白处。H3 对应为 24、493、366 个，平均亮度分别是 19.00、81.77、11.39。H3 总均值 50.89 主要来自落进相邻细胞的采样点。该数值仍高于随机位置期望 20.86，保留原始差异。复验日志 finish17/maskcheck.log。
