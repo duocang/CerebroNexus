@@ -115,7 +115,7 @@ vapp_stat_page_dataset <- function(inputs, page) {
 # One session's pages.
 vapp_stat_pages_session <- function(input, registry, config = list()) {
   inputs <- vapp_stat_inputs(input, registry)
-  lapply(vapp_stat_pages(), function(p) {
+  start <- function(p) {
     args <- list(
       p$page,
       vapp_stat_page_dataset(inputs, p$page),
@@ -127,6 +127,26 @@ vapp_stat_pages_session <- function(input, registry, config = list()) {
       args$config <- config
     }
     do.call(p$server, args)
+  }
+  # Register these observers only on first visit. Keep each module alive
+  # for the rest of the session so its controls and uploads survive navigation.
+  pending <- new.env(parent = emptyenv())
+  for (p in vapp_stat_pages()) {
+    if (p$page %in% c("immune_repertoire", "hla_tcr_motifs", "extra_material", "about")) {
+      pending[[p$page]] <- p
+    } else {
+      start(p)
+    }
+  }
+  shiny::observeEvent(inputs$page(), {
+    id <- inputs$page()
+    if (is.character(id) && length(id) == 1L && !is.na(id) && nzchar(id)) {
+      module <- pending[[id]]
+      if (!is.null(module)) {
+        start(module)
+        pending[[id]] <- NULL
+      }
+    }
   })
   invisible(NULL)
 }

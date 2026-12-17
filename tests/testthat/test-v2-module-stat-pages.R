@@ -136,3 +136,18 @@ test_that("a page is given a data set only while it is the page open, and keeps 
     expect_equal(session$userData$mine()$fingerprint, fake$fingerprint)
   })
 })
+
+test_that("a deferred module is bound once and retains its session config", {
+  server <- function(input, output, session) {
+    registry <- list(open_fingerprint = function(fp) list(fingerprint = fp))
+    vapp_stat_pages_session(input, registry, list(package_version = "9.0.0"))
+  }
+  shiny::testServer(server, {
+    view <- function(page) list(page = page, fingerprint = "cnx1-x")
+    session$setInputs(cnx_view = view("about"))
+    expect_identical(output[["about-version"]], "9.0.0")
+    session$setInputs(cnx_view = view("projection"))
+    session$setInputs(cnx_view = view("about"))
+    expect_identical(output[["about-citation_version"]], "9.0.0")
+  })
+})
