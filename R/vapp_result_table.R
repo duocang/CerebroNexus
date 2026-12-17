@@ -1,4 +1,4 @@
-# The result tables as native Preact table payloads (zero DT dependency):
+# The result tables as native Preact table payloads:
 # paging, filter row, column visibility, number formats and highlighting.
 # What decides how a column is formatted is in `vapp_result_compute.R`.
 

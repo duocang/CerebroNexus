@@ -82,7 +82,7 @@ colMeans <- function(x, na.rm = FALSE, dims = 1L, ...) {
 ## cells) to 1.4 s.
 .lazy_imports_session <- c("mirai")
 
-## Packages only some pages need (plotly: the charts; DT: the tables; Matrix:
+## Packages only some pages need (plotly: the charts; Matrix:
 ## sparse expression). The Viewer loads them, and the packages they import, one
 ## at a time once a session has been quiet for a few seconds (`.idle_packages`
 ## in inst/viewer/shiny_server.R), so that the first of those pages does not

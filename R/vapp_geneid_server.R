@@ -1,5 +1,5 @@
-# Gene ID conversion: legacy R server entry (now served natively in browser
-# by srcts/src/pages/stats/geneid/geneid.tsx with zero DT dependency).
+# Gene ID conversion: server entry (served natively in the browser
+# by srcts/src/pages/stats/geneid/geneid.tsx).
 vapp_geneid_datatable <- function(table) {
   vapp_table_payload(
     table,

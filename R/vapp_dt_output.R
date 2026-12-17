@@ -1,5 +1,4 @@
-# Native Preact table output for statistics pages (zero DT dependency).
-# Replaces DT::DTOutput() and DT::renderDT() with a lightweight Shiny custom
+# Native Preact table output for statistics pages: a lightweight Shiny custom
 # output binding (`.cnx-table-output`) rendered by `NativeTable` in `srcts/`.
 
 vapp_dt_output <- function(id) {
