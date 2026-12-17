@@ -62,7 +62,9 @@ export function lassoBitmap(set: PointSet, poly: Float32Array): PickResult {
     if (x < xmin) xmin = x;
     if (x > xmax) xmax = x;
   }
-  const bands = Math.max(1, Math.min(1024, m));
+  // On large point sets the cost is dominated by per-point edge tests.
+  // Finer bands discard more irrelevant edges without changing the crossing test.
+  const bands = set.screen.length >= 100000 ? 1024 : Math.max(1, Math.min(1024, m));
   const bh = (ymax - ymin) / bands || 1;
   const band = (y: number): number => Math.min(bands - 1, Math.max(0, Math.floor((y - ymin) / bh)));
   // edges of each band, as a compressed list
