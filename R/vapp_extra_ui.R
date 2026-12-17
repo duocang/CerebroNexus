@@ -65,7 +65,7 @@ vapp_extra_ui <- function(id) {
             vapp_switch(ns("format"), "Automatically format numbers:", TRUE),
             vapp_switch(ns("highlight"), "Highlight values with colours:", TRUE)
           ),
-          DT::DTOutput(ns("table")),
+          vapp_dt_output(ns("table")),
           vapp_result_downloads(ns)
         ),
         panel(
