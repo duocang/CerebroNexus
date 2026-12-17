@@ -294,6 +294,7 @@ every instrument export works. Keep the original data for comparison.
 | Input | Evidence | What was checked |
 |---|---|---|
 | Xenium V1 | Original file | Mouse brain morphology, 11 focal planes, contrast and orientation |
+| Xenium 2.0 | Original files | Human lung cancer preview, H&E image registration and cell centroids |
 | Xenium Prime 5K | Original files | Four focus files, cell polygons and registered centroids |
 | CosMx | Original files | Lung13 field positions and JPEG overlays for 20 fields |
 | Visium | Original crop and format tests | Breast tissue preview and alignment. The crop does not test a full slide TIFF |
