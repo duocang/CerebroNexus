@@ -434,3 +434,26 @@ describe("TRK-C-08 the picture", () => {
     await page.close();
   });
 });
+
+test("Trekker keeps both panel titles clear of the cell type legend", async () => {
+  const page = await open();
+  try {
+    for (const width of [1440, 1024]) {
+      await page.setViewportSize({ width, height: 900 });
+      await settled(page, 500);
+      const positions = await page.evaluate(() => {
+        const row = document.querySelector(".cnx-legend-row");
+        const labels = [...document.querySelectorAll(".cnx-panel-label")].filter(el => el.clientWidth);
+        return {
+          legend: row && Math.max(row.getBoundingClientRect().bottom, ...[...row.querySelectorAll("*")].map(el => el.getBoundingClientRect().bottom)),
+          titles: labels.map(el => ({ text: el.textContent, top: el.getBoundingClientRect().top })),
+        };
+      });
+      console.log(width, JSON.stringify(positions));
+      await page.screenshot({path: path.join(SHOTS, `trekker-titles-${width}.png`)});
+      assert.ok(positions.legend > 0);
+      assert.deepEqual(positions.titles.map(t => t.text).sort(), ["Spatial", "UMAP"]);
+      for (const title of positions.titles) assert.ok(title.top >= positions.legend, title.text);
+    }
+  } finally { await page.close(); }
+});
