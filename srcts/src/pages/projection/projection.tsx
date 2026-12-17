@@ -174,7 +174,7 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
   useEffect(() => {
     if (split !== null) void split.setEveryPanel(showAll);
   }, [split, showAll]);
-  const flat = offerAllPanels(shell);
+  const flat = split !== null && offerAllPanels(shell);
   const square = split !== null ? split.square.value : (session?.look.square.value ?? false);
   const setSquare = (on: boolean): void => (split !== null ? split.setSquare(on) : session?.setLook({ square: on }));
 

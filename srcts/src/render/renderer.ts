@@ -170,7 +170,7 @@ export interface RendererOptions {
 interface Space extends SpaceInput {
   n: number;
   sphere: Sphere | null;
-  rankF: Float32Array;
+  rankF: Float32Array | null;
   flags: Uint8Array;
   order: Uint32Array | null;
 }
@@ -391,7 +391,19 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       g.uniform1f(info.loc.uMix ?? null, Math.min(1, Math.max(0, spec.mix ?? 0)));
       attrib(info.attr.aXY2 ?? -1, buffers.get(space.xy2), 2, g.FLOAT, false);
     }
-    attrib(info.attr.aRank ?? -1, buffers.get(space.rankF), 1, g.FLOAT, false);
+    // Every rank in a permutation passes at full share. Above 2^24
+    // preserve the original float rounding near 1.0 even for a full draw.
+    const rank = info.attr.aRank ?? -1;
+    if (spec.share === 1 && space.n <= 0x1000000) {
+      if (rank >= 0) g.vertexAttrib1f(rank, 0);
+    } else {
+      if (space.rankF === null) {
+        const values = new Float32Array(space.n);
+        for (let i = 0; i < space.n; i++) values[i] = (space.rank[i] as number) / space.n;
+        space.rankF = values;
+      }
+      attrib(rank, buffers.get(space.rankF), 1, g.FLOAT, false);
+    }
     attrib(info.attr.aFlag ?? -1, buffers.get(space.flags), 1, g.UNSIGNED_BYTE, true);
 
     if (c.kind === "cat") {
@@ -500,7 +512,7 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     if (space.z !== undefined) buffers.release(space.z);
     if (space.sizes !== undefined) buffers.release(space.sizes);
     if (space.xy2 !== undefined) buffers.release(space.xy2);
-    buffers.release(space.rankF);
+    if (space.rankF !== null) buffers.release(space.rankF);
     buffers.release(space.flags);
     if (space.order !== null) buffers.release(space.order);
   }
@@ -520,12 +532,10 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       check("rank", n, input.rank.length);
       const old = spaces.get(id);
       if (old !== undefined) dropSpace(old);
-      const rankF = new Float32Array(n);
-      for (let i = 0; i < n; i++) rankF[i] = (input.rank[i] as number) / n;
       if (input.z !== undefined) check("z", n, input.z.length);
       if (input.xy2 !== undefined) check("xy2", n * 2, input.xy2.length);
       const sphere = input.z === undefined ? null : sphereOf(input.xy, input.z);
-      spaces.set(id, { ...input, n, sphere, rankF, flags: new Uint8Array(n), order: null });
+      spaces.set(id, { ...input, n, sphere, rankF: null, flags: new Uint8Array(n), order: null });
       invalidateSpace(id);
     },
     removeSpace(id) {
