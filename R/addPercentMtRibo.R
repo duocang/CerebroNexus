@@ -98,7 +98,7 @@ addPercentMtRibo <- function(
   for (kind in c('mitochondrial', 'ribosomal')) {
     short <- if (kind == 'mitochondrial') 'mt' else 'ribo'
     genes <- utils::read.delim(
-      .cerebroPackageResource(
+      system.file(
         'extdata',
         paste0(
           'genes_',
@@ -108,7 +108,8 @@ addPercentMtRibo <- function(
           '_',
           gene_nomenclature,
           '.tsv.gz'
-        )
+        ),
+        package = 'CerebroNexus'
       ),
       sep = "\t",
       header = FALSE,
