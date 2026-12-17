@@ -48,9 +48,9 @@
 | VIV-304 | 对齐控件作用于瓦片图 | 通过 | test-eng-spatial-place.R、test-eng-images.R、test-eng-platform-images.R、derive-orient.test.ts、builder/alignment.e2e.mjs |
 | VIV-305 | 配准矩阵 `alignment` | 通过 | test-eng-spatial-place.R、test-eng-images.R、test-eng-platform-images.R、derive-orient.test.ts、builder/alignment.e2e.mjs |
 | VIV-306 | 读 Xenium 的 `*_imagealignment.csv` | 通过 | viv_human_lung.R、viv_human_lung.py、human-lung.real.mjs、lungui2.log |
-| VIV-307 | 带剪切的配准按剪切画 | VIV-23 指定 MERSCOPE 裁切与剪切实测 | test-eng-spatial-place.R、test-eng-images.R、test-eng-platform-images.R、derive-orient.test.ts、builder/alignment.e2e.mjs |
+| VIV-307 | 带剪切的配准按剪切画 | 通过 | viv_vizgen.R、viv_vizgen.py、test-eng-platform-images.R、vzui.log |
 | VIV-308 | 配准矩阵的检查 | 通过 | test-eng-spatial-place.R、test-eng-images.R、test-eng-platform-images.R、derive-orient.test.ts、builder/alignment.e2e.mjs |
-| VIV-309 | MERSCOPE 的变换文件 | VIV-23 指定 MERSCOPE 裁切与剪切实测 | test-eng-spatial-place.R、test-eng-images.R、test-eng-platform-images.R、derive-orient.test.ts、builder/alignment.e2e.mjs |
+| VIV-309 | MERSCOPE 的变换文件 | VIV-23 已测 997 细胞，待原 1,179 细胞裁剪 | viv_vizgen.R、viv_vizgen.py、test-eng-platform-images.R、vzui.log |
 | VIV-310 | 一个参考属于一个区域 | 通过 | test-eng-platform-images.R、test-cnx-tiled-writer.R |
 | VIV-311 | 区域参考与"分开的 ROI"面板一起用 | 通过 | test-eng-platform-images.R、test-cnx-tiled-writer.R |
 | VIV-312 | 对象自带图的引用 | 通过 | test-eng-platform-images.R、test-cnx-tiled-writer.R |
@@ -133,7 +133,7 @@
 | VIV-1104 | CosMx NSCLC Lung13 | 通过 | tools/reference/cosmx_source.py、tools/reference/cosmx_lung.py、tools/reference/cosmx_lung.R |
 | VIV-1105 | Vanderbilt 肾图 | REL-02 已读四通道，浏览器已显示，缺并发计时 | kidney.network.mjs、viv_kidney.R、kidnet.log、staticshots/kidney.png |
 | VIV-1106 | Akoya LuCa-7color | 通过 | viv_luca.py、viv_luca.R、lucompare2.log、fullpix.log |
-| VIV-1107 | Vizgen MERSCOPE 开放样例的裁切 | VIV-23 指定 MERSCOPE 裁切与剪切实测 | datasets.md、platform_registration.R、test-eng-spatial-place.R（构造矩阵） |
+| VIV-1107 | Vizgen MERSCOPE 开放样例的裁切 | VIV-23 已测 997 细胞，待原 1,179 细胞裁剪 | viv_vizgen.R、viv_vizgen.py、test-eng-platform-images.R、vzui.log |
 | VIV-1108 | Xenium 2.0 人肺 H&E | 通过 | viv_human_lung.R、viv_human_lung.py、human-lung.real.mjs、lungui2.log |
 | VIV-1109 | SpatialData 样例 | 通过 | viv_spatialdata.R、viv_dapi.py、verified17.log、maskref.log |
 | VIV-1110 | 多 section 空间数据集 | 通过 | viv/sections.e2e.mjs、pages-viv19-spatial.test.ts |

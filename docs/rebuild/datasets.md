@@ -367,3 +367,7 @@ tools/verify/viv-platforms.py 通过 tifffile 使用已随包的 Viv multi-chann
 ### VIV-1108 人肺原件（2026-12-17）
 
 从 [10x 官方预览页](https://www.10xgenomics.com/datasets/preview-data-ffpe-human-lung-cancer-with-xenium-multimodal-cell-segmentation-1-standard) 对应的 https://cf.10xgenomics.com/samples/xenium/2.0.0/Xenium_V1_humanLung_Cancer_FFPE/ 下载三个同名文件，公共前缀 Xenium_V1_humanLung_Cancer_FFPE。原件留在 WSL ~/tmp_cerebro/20261217_viv_data。he_image.ome.tif 1,190,771,046 字节，he_imagealignment.csv 126 字节，cells.csv.gz 8,761,571 字节。SHA-256 见 finish17/lungdata.log。此项更新前面缺人肺原件的记录。
+
+### VIV-1107 Vizgen 原厂裁切（2026-12-17）
+
+[厂家 VPT smallset](https://github.com/Vizgen/vizgen-postprocessing/tree/43858195547c68d6589e003ab3cc39d3ea2a4dd6/tests/vpt/data/smallset) 中的 cell_metadata.csv、micron_to_mosaic_pixel_transform.csv 和 images 下的三个 z0 文件。Git blob SHA-1 均与同一提交匹配，见 finish17/vzdown.log。保存在 WSL ~/tmp_cerebro/20261217_viv_data/merscope。997 个细胞，3953 × 3960，三染色。旧记录中的 1179 个细胞、3704 × 3704、四染色裁切没有可核对的原件地址，仍独立追踪。

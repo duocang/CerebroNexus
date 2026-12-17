@@ -13,10 +13,10 @@ test_that("VIV-516: format fixtures are distinguished from instrument files", {
   guide <- test_path("..", "..", "vignettes", "articles", "spatial_analysis.Rmd")
   skip_if_not(file.exists(guide), "The article is checked in the source checkout")
   lines <- readLines(guide, warn = FALSE)
-  for (name in c("MERSCOPE", "IMC", "COMET and Orion", "Stereo-seq")) {
+  for (name in c("IMC", "COMET and Orion", "Stereo-seq")) {
     expect_true(any(startsWith(lines, paste0("| ", name, " | Format only |"))))
   }
-  for (name in c("Xenium V1", "Xenium Prime 5K", "CosMx", "Akoya", "MIBI-TOF", "Visium HD")) {
+  for (name in c("Xenium V1", "Xenium Prime 5K", "CosMx", "MERSCOPE", "Xenium 2.0", "Visium HD", "Akoya", "MIBI-TOF")) {
     expect_true(any(startsWith(lines, paste0("| ", name, " | Original file"))))
   }
 })

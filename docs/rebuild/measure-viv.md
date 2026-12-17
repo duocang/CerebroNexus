@@ -216,3 +216,7 @@ staticr.log 覆盖打包、托管、数据服务和应用 320 条，authcache.lo
 发现按文件名自动配准时多拼了一次 image，导致找不到实际的 _he_imagealignment.csv。修复后，test-eng-platform-images.R 验证矩阵方向和不同样本不串用。在仓库根执行 Rscript tools/reference/viv_human_lung.R 原件目录 新建的测试.cnx。11,580 × 45,087 的六层 H&E，配准用 0.2125 µm 换算。162,254 个中心回算最大误差 5.92e-12 µm 以内。161,331 个落在图内，923 个在原图外，保留原始位置。full 校验通过。
 
 在原件目录执行 viv_human_lung.py，用独立 tifffile 读取倒数第二层，在左右各平移 64 像素后仍在图内的 159,620 个中心上测量 255 减绿色分量的均值。原位 182.18，左移 131.23，右移 130.83。CNX_LUNG 指向测试目录，node --test tests/e2e/viv/human-lung.real.mjs 打开 Spatial，读到两块并显示。见 finish17/lung2.log、lungref.log、lungui2.log、staticshots/human-lung.png。
+
+### VIV-307、309、1107 原厂 VPT 数据（2026-12-17）
+
+Rscript tools/reference/viv_vizgen.R 原件目录 新建的测试.cnx。整目录或单张 mosaic 图片均能发现上一层目录的变换文件，同目录优先。测试覆盖剪切矩阵的四个角。原厂 997 个中心全在图内，逆变换最大误差 5.69e-14 µm 以内，三通道 full 校验通过。原件目录下运行 viv_vizgen.py，保留左右 100 像素有余量的 967 个中心，向右移动 0、5、10、20、40、60、100 像素后，DAPI 均值为 21755.72、21748.95、21585.99、20821.04、17885.71、14956.14、13826.99。设置 CNX_MERSCOPE 后运行 tests/e2e/viv/human-lung.real.mjs，真实图与细胞同屏。见 finish17/vztest.log、vzui.log、staticshots/vizgen.png。

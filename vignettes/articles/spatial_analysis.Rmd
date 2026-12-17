@@ -300,7 +300,7 @@ every instrument export works. Keep the original data for comparison.
 | Visium | Original crop and format tests | Breast tissue preview and alignment. The crop does not test a full slide TIFF |
 | Visium HD | Original file | Space Ranger 4.0.1 mouse brain cell segmentations and both image scales |
 | Akoya | Original file | LuCa-7color QPTIFF, five bands and 25 full-resolution tiles compared with an independent OME-TIFF conversion |
-| MERSCOPE | Format only | A small mosaic and the transform from micrometres to pixels |
+| MERSCOPE | Original files | Vizgen VPT smallset, 997 cells and three stains with a shared transform |
 | MIBI-TOF | Original file | Three fields in the scverse SpatialData sample, including masks and image tiles |
 | IMC | Format only | SpatialData tables, masks and instance IDs |
 | COMET and Orion | Format only | Multichannel OME layout |
