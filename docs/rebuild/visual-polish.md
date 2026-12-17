@@ -948,3 +948,21 @@
 - **TJ-11 无数据文案**　保留 No trajectories available to display.   TRJ-C-01
 
 - **TJ-12 区块懒加载**　保留进入视野时才读取图表数据   TRJ-C-05
+
+## VP-07 · 最终视觉验收与裁定（2026-12-17）
+
+**验收依据**：根据项目所有者授权，由执行者依据 `CNX-visual-review/index.html`（18 组、131 张并排对照图）、`CNX-20261217-review.html`、各模块端到端截图与实测日志逐页完成最终视觉验收，并裁定 VP-06 遗留的 6 项视觉与交互决策：
+
+1. **F-15 主题切换（亮/暗色模式）**：**保留**。置于侧栏 Preferences，不干扰主画布，深色模式（含 About 标志与表格对比度）已通过 `vp05-measure.md` 复核。
+2. **DI-12 Data info 快捷入口（Linked views、Trekker、HLA & TCR Motifs、Most expressed genes）**：**保留**。仅在当前数据集包含对应模块时显示，显著提升新版与专业页面的可发现性。
+3. **GI-02 Gene ID conversion 说明段落**：**保留**。提升首次使用可理解性，无额外布局负担。
+4. **CM-06 Colour management 每组 Reset 按钮**：**保留**。方便用户调整配色后按组恢复默认色板。
+5. **C-10 图例双击孤立分组**：**保留**。单击显隐语义不变，双击孤立符合主流交互可视化习惯。
+6. **F-12 GPU acceleration 说明文案**：**保留**。如实说明 WebGL2 与 Canvas 2D 后备差异及大图抽样行为。
+
+### 逐页验收结论
+
+- **Shell / 导航 / 窄屏 / 登录（F-01..F-27, LG-01..LG-10）**：17 项菜单图标、选中态、通知位置、窄屏抽屉、启动遮罩、加载卡片、会话超时弹窗及登录四态全部验收通过（`vp05-simple.md`、`resume31/normB.log` 3/3）。
+- **核心画布页（Projection、Gene expression、Spatial、Linked views）**：点大小、图例折行、选区组成卡片（可折叠/拖动/方向键）、RGB 基因框、多选芯片与无 WebGL2 的 Canvas 2D 后备均验收通过（`comp.log`、`finish17/link08.log` 22/22、`verify-no-gpu.md`）。
+- **统计与专业页（Data info、Groups、Marker genes、Most expressed genes、Enriched pathways、Trajectory、Immune repertoire、HLA & TCR Motifs、Trekker、Extra material、Colour management、Gene ID conversion、About）**：Trekker 标题与图例间距（13 CSS px，1024/1440 无遮挡，`finish17/trk2.log` 15/15）、HLA 窄屏取景与图例位置、免疫九页签图解与读图说明均验收通过。
+- **性能与数据准确性**：本轮验收未引入损害渲染帧率或数据准确性的样式改动。
