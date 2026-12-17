@@ -216,7 +216,7 @@ export class ExpressionSummary {
             this.inserts++;
           }
           const title = series.length > 1 ? s.label : undefined;
-          parts.push({
+          parts.push(title === undefined && s.color === null ? result : {
             panel: {
               ...result.panel,
               ...(title === undefined ? {} : { title }),

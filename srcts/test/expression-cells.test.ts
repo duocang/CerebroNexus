@@ -482,3 +482,25 @@ it("reuses the unfiltered single-gene distribution only for the same grouping an
   expect(summary.byGroup.value!.spec.panels[0]).not.toBe(a.spec.panels[0]);
   session.dispose();
 });
+
+it("reuses ordered local means without merging repeated genes or RGB channel identities", async () => {
+  const { session } = await opened();
+  const a = await session.meanOf(["G001", "G002"]);
+  expect(await session.meanOf(["G001", "G002"])).toBe(a);
+  expect(await session.meanOf(["G002", "G001"])).not.toBe(a);
+  expect(await session.meanOf(["G001", "G002", "G001"])).not.toBe(a);
+  await session.setGenes(["G001", "G002"]);
+  await session.setFacets(true);
+  const summary = session.summary;
+  summary.setVisible(true);
+  await until(() => summary.byGroup.value?.spec.panels.length === 2);
+  const before = summary.byGroup.value!;
+  await session.setRgb(true);
+  await until(() => summary.byGroup.value !== before);
+  const rgb = summary.byGroup.value!;
+  expect(rgb.spec.panels[0]!.title).toContain("R");
+  expect(rgb.spec.panels[1]!.title).toContain("G");
+  expect(rgb.spec.panels[0]!.colors).not.toEqual(rgb.spec.panels[1]!.colors);
+  expect(rgb.spec.panels[0]!.mean).toEqual(before.spec.panels[0]!.mean);
+  session.dispose();
+});

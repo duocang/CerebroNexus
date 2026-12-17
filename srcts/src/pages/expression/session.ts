@@ -452,10 +452,14 @@ export class ExpressionSession {
   /** The mean of the genes in every cell: here for up to 9, from R for 10 and more (spec 9.3). */
   async meanOf(genes: readonly string[]): Promise<Float32Array> {
     if (genes.length === 1) return this.column(genes[0] as string);
-    if (genes.length < DERIVE_FROM || this.bridge === null) return meanValues(await Promise.all(genes.map((g) => this.column(g))), this.n);
+    const local = async () => meanValues(await Promise.all(genes.map((g) => this.column(g))), this.n);
+    // Keep local means in the existing byte-limited LRU. The exact input
+    // order matters for floating-point sums, including repeated genes.
+    if (genes.length < DERIVE_FROM) return this.cached("local:" + JSON.stringify(genes), local);
+    if (this.bridge === null) return local();
     const key = [...new Set(genes)].sort().join("\u0001");
     const bridge = this.bridge;
-    return this.cached(key, async () => {
+    return this.cached("derived:" + key, async () => {
       const res = await bridge.derive({ fingerprint: this.dataset.fingerprint, kind: "expr_mean", params: { genes: [...genes], space: this.spaceName } });
       if (typeof res.url !== "string") throw new Error("R answered without a file");
       return await this.dataset.file(new URL(res.url, document.baseURI).href, "f32") as Float32Array;
