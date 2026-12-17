@@ -190,52 +190,32 @@ extractMonocleTrajectory <- function(
   ## Prepare reducedDimK.
   ##--------------------------------------------------------------------------##
 
-  temp_reducedDimK <- monocle@reducedDimK %>%
-    t() %>%
-    as.data.frame() %>%
-    dplyr::rename(dim_1 = 1, dim_2 = 2)
+  temp_reducedDimK <- as.data.frame(t(monocle@reducedDimK))
+  names(temp_reducedDimK)[1:2] <- c("dim_1", "dim_2")
 
-  reduced_dim_K <- temp_reducedDimK %>%
-    dplyr::mutate(sample_name = rownames(temp_reducedDimK))
+  reduced_dim_K <- temp_reducedDimK
+  reduced_dim_K$sample_name <- rownames(temp_reducedDimK)
 
   ##--------------------------------------------------------------------------##
   ## Transform trajectory into plottable edges.
   ##--------------------------------------------------------------------------##
 
-  edges <- monocle@minSpanningTree %>%
-    igraph::as_data_frame() %>%
-    dplyr::rename(source = 'from', target = 'to')
+  edges <- igraph::as_data_frame(monocle@minSpanningTree)
+  names(edges)[names(edges) == "from"] <- "source"
+  names(edges)[names(edges) == "to"] <- "target"
 
-  edges <- dplyr::left_join(
-    edges,
-    reduced_dim_K %>%
-      dplyr::rename(
-        source = 'sample_name',
-        source_dim_1 = 'dim_1',
-        source_dim_2 = 'dim_2'
-      ),
-    by = 'source'
-  )
+  src_idx <- match(edges$source, reduced_dim_K$sample_name)
+  edges$source_dim_1 <- reduced_dim_K$dim_1[src_idx]
+  edges$source_dim_2 <- reduced_dim_K$dim_2[src_idx]
 
-  edges <- dplyr::left_join(
-    edges,
-    reduced_dim_K %>%
-      dplyr::rename(
-        target = 'sample_name',
-        target_dim_1 = 'dim_1',
-        target_dim_2 = 'dim_2'
-      ),
-    by = 'target'
-  ) %>%
-    dplyr::select(c(
-      'source',
-      'target',
-      'weight',
-      'source_dim_1',
-      'source_dim_2',
-      'target_dim_1',
-      'target_dim_2'
-    ))
+  tgt_idx <- match(edges$target, reduced_dim_K$sample_name)
+  edges$target_dim_1 <- reduced_dim_K$dim_1[tgt_idx]
+  edges$target_dim_2 <- reduced_dim_K$dim_2[tgt_idx]
+  edges <- edges[, c(
+    "source", "target", "weight",
+    "source_dim_1", "source_dim_2",
+    "target_dim_1", "target_dim_2"
+  ), drop = FALSE]
 
   ##--------------------------------------------------------------------------##
   ## Extract state and pseudotime info and cell position in projection.
@@ -249,29 +229,29 @@ extractMonocleTrajectory <- function(
     stringsAsFactors = FALSE
   )
 
-  temp_reducedDimS <- monocle@reducedDimS %>%
-    t() %>%
-    as.data.frame() %>%
-    dplyr::rename(DR_1 = 1, DR_2 = 2)
-
-  trajectory_info <- temp_reducedDimS %>%
-    dplyr::mutate(cell = rownames(temp_reducedDimS))
-
-  trajectory_info <- dplyr::left_join(
-    trajectory_info,
-    trajectory_meta_from_monocle,
-    by = 'cell'
+  temp_reducedDimS <- as.data.frame(t(monocle@reducedDimS))
+  names(temp_reducedDimS)[1:2] <- c("DR_1", "DR_2")
+  s_cells <- rownames(temp_reducedDimS)
+  meta_idx <- match(s_cells, trajectory_meta_from_monocle$cell)
+  merged_info <- data.frame(
+    DR_1 = temp_reducedDimS$DR_1,
+    DR_2 = temp_reducedDimS$DR_2,
+    pseudotime = trajectory_meta_from_monocle$pseudotime[meta_idx],
+    state = trajectory_meta_from_monocle$state[meta_idx],
+    cell = s_cells,
+    stringsAsFactors = FALSE
   )
 
-  trajectory_info <- dplyr::left_join(
-    seurat@meta.data %>% dplyr::mutate(cell = rownames(seurat@meta.data)),
-    trajectory_info,
-    by = 'cell'
-  ) %>%
-    dplyr::select(c('DR_1', 'DR_2', 'pseudotime', 'state', 'cell'))
-
-  rownames(trajectory_info) <- trajectory_info$cell
-  trajectory_info <- trajectory_info %>% dplyr::select(-'cell')
+  seurat_cells <- rownames(seurat@meta.data)
+  cell_idx <- match(seurat_cells, merged_info$cell)
+  trajectory_info <- data.frame(
+    DR_1 = merged_info$DR_1[cell_idx],
+    DR_2 = merged_info$DR_2[cell_idx],
+    pseudotime = merged_info$pseudotime[cell_idx],
+    state = merged_info$state[cell_idx],
+    row.names = seurat_cells,
+    stringsAsFactors = FALSE
+  )
 
   ##--------------------------------------------------------------------------##
   ## Add trajectory info to Seurat object.

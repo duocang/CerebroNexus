@@ -32,7 +32,6 @@ test_that("the packages loaded on first use are not NAMESPACE imports", {
   expect_setequal(
     lazy,
     c(
-      "dplyr",
       "DT",
       "plotly",
       "mirai",

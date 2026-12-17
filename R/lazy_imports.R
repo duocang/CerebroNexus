@@ -61,53 +61,6 @@ colMeans <- function(x, na.rm = FALSE, dims = 1L, ...) {
 ## Called by .onLoad() with the package namespace.
 .bindLazyImports <- function(namespace) {
   lazy <- function(name, value) .lazyBind(namespace, name, value)
-  ## dplyr: every export that R/ or the Viewer files refer to (a test compares
-  ## this list with the code). import(dplyr) bound all 284.
-  lazy("%>%", dplyr::`%>%`)
-  lazy("across", dplyr::across)
-  lazy("all_of", dplyr::all_of)
-  lazy("any_of", dplyr::any_of)
-  lazy("arrange", dplyr::arrange)
-  lazy("as_data_frame", dplyr::as_data_frame)
-  lazy("as_tibble", dplyr::as_tibble)
-  lazy("bind_cols", dplyr::bind_cols)
-  lazy("bind_rows", dplyr::bind_rows)
-  lazy("compute", dplyr::compute)
-  lazy("count", dplyr::count)
-  lazy("desc", dplyr::desc)
-  lazy("distinct", dplyr::distinct)
-  lazy("enquos", dplyr::enquos)
-  lazy("everything", dplyr::everything)
-  lazy("expr", dplyr::expr)
-  lazy("filter", dplyr::filter)
-  lazy("first", dplyr::first)
-  lazy("group_by", dplyr::group_by)
-  lazy("groups", dplyr::groups)
-  lazy("intersect", dplyr::intersect)
-  lazy("last", dplyr::last)
-  lazy("left_join", dplyr::left_join)
-  lazy("matches", dplyr::matches)
-  lazy("mutate", dplyr::mutate)
-  lazy("n", dplyr::n)
-  lazy("n_distinct", dplyr::n_distinct)
-  lazy("n_groups", dplyr::n_groups)
-  lazy("order_by", dplyr::order_by)
-  lazy("pick", dplyr::pick)
-  lazy("rename", dplyr::rename)
-  lazy("select", dplyr::select)
-  lazy("setdiff", dplyr::setdiff)
-  lazy("setequal", dplyr::setequal)
-  lazy("slice", dplyr::slice)
-  lazy("slice_max", dplyr::slice_max)
-  lazy("slice_min", dplyr::slice_min)
-  lazy("src", dplyr::src)
-  lazy("summarise", dplyr::summarise)
-  lazy("summarize", dplyr::summarize)
-  lazy("tally", dplyr::tally)
-  lazy("tibble", dplyr::tibble)
-  lazy("ungroup", dplyr::ungroup)
-  lazy("union", dplyr::union)
-  lazy("where", dplyr::where)
 
   lazy("datatable", DT::datatable)
   lazy("formatPercentage", DT::formatPercentage)
@@ -136,7 +89,7 @@ colMeans <- function(x, na.rm = FALSE, dims = 1L, ...) {
 ## cell CRB in memory the same loading runs into full garbage collections, and
 ## left to the first session it delayed the first view by 0.25 s (10,000
 ## cells) to 1.4 s.
-.lazy_imports_session <- c("dplyr", "mirai")
+.lazy_imports_session <- c("mirai")
 
 ## Packages only some pages need (plotly: the charts; DT: the tables; Matrix:
 ## sparse expression). The Viewer loads them, and the packages they import, one

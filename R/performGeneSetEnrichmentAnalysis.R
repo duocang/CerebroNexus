@@ -111,11 +111,12 @@ performGeneSetEnrichmentAnalysis <- function(
 
   ## make tibble that contains name and description for each set
   ## with the number of genes and the collapsed gene list of each set
-  gene_sets_tibble <- dplyr::tibble(
+  gene_sets_tibble <- data.frame(
     name = gene_sets$geneset.names,
     description = gene_sets$geneset.description,
     length = unname(lengths(gene_sets$genesets)),
-    genes = unname(vapply(gene_sets$genesets, paste, '', collapse = ','))
+    genes = unname(vapply(gene_sets$genesets, paste, '', collapse = ',')),
+    stringsAsFactors = FALSE
   )
 
   ## log message
@@ -194,23 +195,25 @@ performGeneSetEnrichmentAnalysis <- function(
       )
       enrichment_scores <- GSVA::gsva(gsva_param)
 
-      ## create empty tibble for results
-      results <- dplyr::tibble(
+      ## create empty data.frame for results
+      results <- data.frame(
         group = character(),
         name = character(),
         enrichment_score = numeric(),
         p_value = numeric(),
-        q_value = numeric()
+        q_value = numeric(),
+        stringsAsFactors = FALSE
       )
 
       ## calculate statistics for enrichment scores and filter those which don't
       ## pass the specified tresholds
       for (i in seq_len(ncol(enrichment_scores))) {
         ## collect enrichment scores
-        temp_results <- dplyr::tibble(
-          group = colnames(matrix_mean_by_group)[i],
+        temp_results <- data.frame(
+          group = rep(colnames(matrix_mean_by_group)[i], nrow(enrichment_scores)),
           name = rownames(enrichment_scores),
-          enrichment_score = enrichment_scores[, i]
+          enrichment_score = unname(enrichment_scores[, i]),
+          stringsAsFactors = FALSE
         )
 
         ## check how many gene sets are available
@@ -223,8 +226,8 @@ performGeneSetEnrichmentAnalysis <- function(
           )
 
           ## p- and q-value cannot be computed, add NA instead
-          temp_results <- temp_results %>%
-            dplyr::mutate(p_value = NA, q_value = NA)
+          temp_results$p_value <- NA_real_
+          temp_results$q_value <- NA_real_
 
           ## ... at least 2 gene sets are available
         } else if (nrow(temp_results) >= 2) {
@@ -237,37 +240,35 @@ performGeneSetEnrichmentAnalysis <- function(
           )
 
           ## assign p- and q-values and filter gene sets based on the results
-          temp_results <- temp_results %>%
-            dplyr::mutate(
-              p_value = temp_p_values,
-              q_value = temp_q_values
-            ) %>%
-            dplyr::filter(
-              .data$p_value <= thresh_p_val,
-              .data$q_value <= thresh_q_val
-            )
+          temp_results$p_value <- temp_p_values
+          temp_results$q_value <- temp_q_values
+          keep <- !is.na(temp_results$p_value) &
+            temp_results$p_value <= thresh_p_val &
+            !is.na(temp_results$q_value) &
+            temp_results$q_value <= thresh_q_val
+          temp_results <- temp_results[keep, , drop = FALSE]
         }
 
         ## merge and sort results
-        results <- dplyr::bind_rows(results, temp_results) %>%
-          dplyr::arrange(.data$q_value)
+        results <- rbind(results, temp_results)
+        if (nrow(results) > 0L) {
+          results <- results[order(results$q_value, na.last = TRUE), , drop = FALSE]
+        }
       }
 
       ## - add description, number of genes and list of genes to results
       ## - put columns in right order
       ## - rename group column
-      results <- dplyr::left_join(results, gene_sets_tibble, by = 'name') %>%
-        dplyr::select(c(
-          'group',
-          'name',
-          'description',
-          'length',
-          'genes',
-          'enrichment_score',
-          'p_value',
-          'q_value'
-        )) %>%
-        dplyr::rename(!!current_group := "group")
+      gs_idx <- match(results$name, gene_sets_tibble$name)
+      results$description <- gene_sets_tibble$description[gs_idx]
+      results$length <- gene_sets_tibble$length[gs_idx]
+      results$genes <- gene_sets_tibble$genes[gs_idx]
+      results <- results[, c(
+        'group', 'name', 'description', 'length', 'genes',
+        'enrichment_score', 'p_value', 'q_value'
+      ), drop = FALSE]
+      names(results)[names(results) == "group"] <- current_group
+      rownames(results) <- NULL
 
       ## factorize group column
       group_levels_with_results <- group_levels[

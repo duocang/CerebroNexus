@@ -250,11 +250,12 @@ eng_enrichr_terms <- function(answer, databases, settings) {
     }
     kept$db <- db
     if (nrow(kept) > settings$max_terms) {
-      kept <- dplyr::slice_min(
-        kept,
-        n = settings$max_terms,
-        order_by = .data$Adjusted.P.value
-      )
+      ord <- order(kept$Adjusted.P.value, na.last = NA)
+      if (length(ord) > settings$max_terms) {
+        cutoff <- kept$Adjusted.P.value[ord[settings$max_terms]]
+        ord <- ord[kept$Adjusted.P.value[ord] <= cutoff]
+      }
+      kept <- kept[ord, , drop = FALSE]
     }
     kept
   })

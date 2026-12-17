@@ -32,7 +32,6 @@ biocViews:
   Transcriptomics,
   Visualization
 Imports:
-  dplyr (>= 1.0.0),
   DT (>= 0.14.0),
   fs,
   htmltools,
