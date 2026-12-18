@@ -129,6 +129,11 @@ extractMonocleTrajectory <- function(
     )
   }
 
+  phenotype <- monocle@phenoData@data
+  monocle_cells <- rownames(phenotype)
+  seurat_cells <- rownames(seurat@meta.data)
+  same_cell_order <- identical(monocle_cells, seurat_cells)
+
   ## check if the monocle object contains more cells than the Seurat object
   ## (monocle object is only allowed to contain the same cells or a subset)
   if (nrow(monocle@phenoData@data) > nrow(seurat@meta.data)) {
@@ -146,13 +151,8 @@ extractMonocleTrajectory <- function(
 
   ## check if monocle object contains cells that are not present in the Seurat
   ## object
-  if (
-    length(which(
-      rownames(monocle@phenoData@data) %in%
-        rownames(seurat@meta.data)
-    )) !=
-      nrow(monocle@phenoData@data)
-  ) {
+  seurat_by_monocle <- if (!same_cell_order) match(monocle_cells, seurat_cells)
+  if (anyNA(seurat_by_monocle)) {
     stop(
       paste0(
         'Some cells provided in the Monocle object are not present in the ',
@@ -190,88 +190,68 @@ extractMonocleTrajectory <- function(
   ## Prepare reducedDimK.
   ##--------------------------------------------------------------------------##
 
-  temp_reducedDimK <- monocle@reducedDimK %>%
-    t() %>%
-    as.data.frame() %>%
-    dplyr::rename(dim_1 = 1, dim_2 = 2)
+  temp_reducedDimK <- as.data.frame(t(monocle@reducedDimK))
+  names(temp_reducedDimK)[1:2] <- c("dim_1", "dim_2")
 
-  reduced_dim_K <- temp_reducedDimK %>%
-    dplyr::mutate(sample_name = rownames(temp_reducedDimK))
+  reduced_dim_K <- temp_reducedDimK
+  reduced_dim_K$sample_name <- rownames(temp_reducedDimK)
 
   ##--------------------------------------------------------------------------##
   ## Transform trajectory into plottable edges.
   ##--------------------------------------------------------------------------##
 
-  edges <- monocle@minSpanningTree %>%
-    igraph::as_data_frame() %>%
-    dplyr::rename(source = 'from', target = 'to')
+  edges <- igraph::as_data_frame(monocle@minSpanningTree)
+  names(edges)[names(edges) == "from"] <- "source"
+  names(edges)[names(edges) == "to"] <- "target"
 
-  edges <- dplyr::left_join(
-    edges,
-    reduced_dim_K %>%
-      dplyr::rename(
-        source = 'sample_name',
-        source_dim_1 = 'dim_1',
-        source_dim_2 = 'dim_2'
-      ),
-    by = 'source'
-  )
+  src_idx <- match(edges$source, reduced_dim_K$sample_name)
+  edges$source_dim_1 <- reduced_dim_K$dim_1[src_idx]
+  edges$source_dim_2 <- reduced_dim_K$dim_2[src_idx]
 
-  edges <- dplyr::left_join(
-    edges,
-    reduced_dim_K %>%
-      dplyr::rename(
-        target = 'sample_name',
-        target_dim_1 = 'dim_1',
-        target_dim_2 = 'dim_2'
-      ),
-    by = 'target'
-  ) %>%
-    dplyr::select(c(
-      'source',
-      'target',
-      'weight',
-      'source_dim_1',
-      'source_dim_2',
-      'target_dim_1',
-      'target_dim_2'
-    ))
+  tgt_idx <- match(edges$target, reduced_dim_K$sample_name)
+  edges$target_dim_1 <- reduced_dim_K$dim_1[tgt_idx]
+  edges$target_dim_2 <- reduced_dim_K$dim_2[tgt_idx]
+  edges <- edges[, c(
+    "source", "target", "weight",
+    "source_dim_1", "source_dim_2",
+    "target_dim_1", "target_dim_2"
+  ), drop = FALSE]
 
   ##--------------------------------------------------------------------------##
   ## Extract state and pseudotime info and cell position in projection.
   ##--------------------------------------------------------------------------##
 
-  trajectory_meta_from_monocle <- data.frame(
-    cell = rownames(monocle@phenoData@data),
-    pseudotime = monocle@phenoData@data[[column_pseudotime]],
-    state = monocle@phenoData@data[[column_state]],
-    row.names = rownames(monocle@phenoData@data),
+  reduction <- monocle@reducedDimS
+  reduction_cells <- colnames(reduction)
+  monocle_by_seurat <- seq_along(seurat_cells)
+  if (!same_cell_order) {
+    monocle_by_seurat[] <- NA_integer_
+    monocle_by_seurat[seurat_by_monocle] <- seq_along(monocle_cells)
+  }
+
+  if (identical(reduction_cells, seurat_cells)) {
+    cell_idx <- seq_along(seurat_cells)
+  } else if (identical(reduction_cells, monocle_cells)) {
+    cell_idx <- monocle_by_seurat
+  } else {
+    # Preserve the row-name repair used by the former transposed data frame.
+    if (is.null(reduction_cells) || anyNA(reduction_cells) ||
+        anyDuplicated(reduction_cells)) {
+      reduction_cells <- rownames(as.data.frame(t(reduction)))
+    }
+    cell_idx <- match(seurat_cells, reduction_cells)
+    monocle_by_seurat[is.na(cell_idx)] <- NA_integer_
+  }
+
+  trajectory_info <- data.frame(
+    DR_1 = unname(reduction[1L, cell_idx]),
+    DR_2 = unname(reduction[2L, cell_idx]),
+    pseudotime = unname(phenotype[[column_pseudotime]][monocle_by_seurat]),
+    state = unname(phenotype[[column_state]][monocle_by_seurat]),
     stringsAsFactors = FALSE
   )
-
-  temp_reducedDimS <- monocle@reducedDimS %>%
-    t() %>%
-    as.data.frame() %>%
-    dplyr::rename(DR_1 = 1, DR_2 = 2)
-
-  trajectory_info <- temp_reducedDimS %>%
-    dplyr::mutate(cell = rownames(temp_reducedDimS))
-
-  trajectory_info <- dplyr::left_join(
-    trajectory_info,
-    trajectory_meta_from_monocle,
-    by = 'cell'
-  )
-
-  trajectory_info <- dplyr::left_join(
-    seurat@meta.data %>% dplyr::mutate(cell = rownames(seurat@meta.data)),
-    trajectory_info,
-    by = 'cell'
-  ) %>%
-    dplyr::select(c('DR_1', 'DR_2', 'pseudotime', 'state', 'cell'))
-
-  rownames(trajectory_info) <- trajectory_info$cell
-  trajectory_info <- trajectory_info %>% dplyr::select(-'cell')
+  # These row names already belong to a valid data frame in this exact order.
+  attr(trajectory_info, "row.names") <- seurat_cells
 
   ##--------------------------------------------------------------------------##
   ## Add trajectory info to Seurat object.
