@@ -41,7 +41,38 @@ export function drawPicture(g: Ctx, spec: PanelSpec, bounds: Bounds, yDown: bool
   g.restore();
 }
 
-function lines(g: Ctx, v: Axes, spec: PanelSpec, cx: number, cy: number, xy: Float32Array, segments: Uint32Array, color: string, opacity: number, width: number): void {
+// Chrome can antialias the fractional edges of a horizontal fillRect
+// beyond the panel's clip. At a cut end, paint at most two partial device
+// rows and one solid band, retaining the exact coverage of each row.
+function horizontalLine(g: Ctx, spec: PanelSpec, x: number, x2: number, y: number, width: number, dpr: number): void {
+  const left = Math.round(spec.rect.x * dpr);
+  const right = left + Math.round(spec.rect.width * dpr);
+  const start = Math.min(x, x2), end = Math.max(x, x2);
+  if (start * dpr > left && end * dpr < right) {
+    g.fillRect(x, y - width / 2, x2 - x, width);
+    return;
+  }
+  const x0 = Math.max(left / dpr, start);
+  const w = Math.min(right / dpr, end) - x0;
+  if (w <= 0) return;
+  const panelTop = Math.round(spec.rect.y * dpr);
+  const top = Math.max(panelTop, (y - width / 2) * dpr);
+  const bottom = Math.min(panelTop + Math.round(spec.rect.height * dpr), (y + width / 2) * dpr);
+  if (!(bottom > top)) return;
+  const alpha = g.globalAlpha;
+  const first = Math.floor(top);
+  const last = Math.ceil(bottom) - 1;
+  if (last > first + 1) g.fillRect(x0, (first + 1) / dpr, w, (last - first - 1) / dpr);
+  g.globalAlpha = alpha * (Math.min(first + 1, bottom) - top);
+  g.fillRect(x0, first / dpr, w, 1 / dpr);
+  if (last > first) {
+    g.globalAlpha = alpha * (bottom - last);
+    g.fillRect(x0, last / dpr, w, 1 / dpr);
+  }
+  g.globalAlpha = alpha;
+}
+
+function lines(g: Ctx, v: Axes, spec: PanelSpec, cx: number, cy: number, xy: Float32Array, segments: Uint32Array, color: string, opacity: number, width: number, dpr: number): void {
   if (segments.length === 0) return;
   const ox = spec.rect.x + spec.rect.width / 2;
   const oy = spec.rect.y + spec.rect.height / 2;
@@ -62,7 +93,7 @@ function lines(g: Ctx, v: Axes, spec: PanelSpec, cx: number, cy: number, xy: Flo
     // segments in one path so translucent joins are only painted once.
     if (segments.length === 2 && (x === x2 || y === y2)) {
       g.fillStyle = cssColor(color, opacity);
-      if (y === y2) g.fillRect(x, y - width / 2, x2 - x, width);
+      if (y === y2) horizontalLine(g, spec, x, x2, y, width, dpr);
       else g.fillRect(x - width / 2, y, width, y2 - y);
       return;
     }
@@ -76,7 +107,7 @@ function lines(g: Ctx, v: Axes, spec: PanelSpec, cx: number, cy: number, xy: Flo
 }
 
 /** The fills (one path of all the triangles, so the seams between them show nothing) and outlines of the cells' polygons. */
-function cellPasses(g: Ctx, v: Axes, spec: PanelSpec, cx: number, cy: number, xy: Float32Array, passes: readonly CellPass[]): void {
+function cellPasses(g: Ctx, v: Axes, spec: PanelSpec, cx: number, cy: number, xy: Float32Array, passes: readonly CellPass[], dpr: number): void {
   const ox = spec.rect.x + spec.rect.width / 2;
   const oy = spec.rect.y + spec.rect.height / 2;
   for (const pass of passes) {
@@ -98,7 +129,7 @@ function cellPasses(g: Ctx, v: Axes, spec: PanelSpec, cx: number, cy: number, xy
       g.fillStyle = cssColor(pass.color, pass.opacity);
       g.fill();
     }
-    if (pass.segments !== undefined) lines(g, v, spec, cx, cy, xy, pass.segments, pass.color, pass.opacity, pass.width ?? 1);
+    if (pass.segments !== undefined) lines(g, v, spec, cx, cy, xy, pass.segments, pass.color, pass.opacity, pass.width ?? 1, dpr);
   }
 }
 
@@ -114,7 +145,7 @@ export function drawOverlay(g: Ctx, spec: PanelSpec, bounds: Bounds, yDown: bool
   const ox = spec.rect.x + spec.rect.width / 2;
   const oy = spec.rect.y + spec.rect.height / 2;
   const cells = layer.cells;
-  if (cells !== undefined) cellPasses(g, v, spec, camera.cx, camera.cy, cells.xy, below ? cells.under : (cells.over ?? []));
+  if (cells !== undefined) cellPasses(g, v, spec, camera.cx, camera.cy, cells.xy, below ? cells.under : (cells.over ?? []), dpr);
   if (below) {
     for (const p of layer.polygons ?? []) {
       if (p.xy.length < 6) continue;
@@ -130,11 +161,11 @@ export function drawOverlay(g: Ctx, spec: PanelSpec, bounds: Bounds, yDown: bool
       g.closePath();
       g.fillStyle = cssColor(p.fill, p.fillOpacity);
       g.fill();
-      lines(g, v, spec, camera.cx, camera.cy, p.xy, p.ring, p.line, p.lineOpacity, p.lineWidth);
+      lines(g, v, spec, camera.cx, camera.cy, p.xy, p.ring, p.line, p.lineOpacity, p.lineWidth, dpr);
     }
   }
   const l = layer.lines;
-  if (l !== undefined && (l.below === true) === below) lines(g, v, spec, camera.cx, camera.cy, l.xy, l.segments, l.color, l.opacity, l.width ?? 1);
+  if (l !== undefined && (l.below === true) === below) lines(g, v, spec, camera.cx, camera.cy, l.xy, l.segments, l.color, l.opacity, l.width ?? 1, dpr);
   const pts = layer.points;
   if (!below && pts !== undefined && pts.xy.length > 0) {
     const r = Math.max(pts.size, 1 / dpr) / 2;

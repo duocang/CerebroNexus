@@ -110,7 +110,13 @@ async function serve(tmp, a, b, options = {}) {
 }
 
 export async function startBrowser() {
-  const { chromium } = require("playwright-core");
+  const { chromium, firefox, webkit } = require("playwright-core");
+  const engine = process.env.CNX_E2E_BROWSER ?? "chromium";
+  if (engine === "firefox") {
+    return firefox.launch({ headless: true, firefoxUserPrefs: { "webgl.force-enabled": true } });
+  }
+  if (engine === "webkit") return webkit.launch({ headless: true });
+  if (engine !== "chromium") throw new Error(`Unknown CNX_E2E_BROWSER: ${engine}`);
   return chromium.launch({
     channel: process.env.CNX_E2E_CHANNEL ?? "chrome",
     headless: true,
@@ -159,7 +165,13 @@ export async function settled(page, quiet = 300) {
     } else {
       since = Date.now();
     }
-    if (Date.now() - started > 20_000) throw new Error(`the page did not settle: ${JSON.stringify(state)}`);
+    if (Date.now() - started > 20_000) {
+      const probe = await page.evaluate(() => ({
+        page: window.__cnxProbe?.page(),
+        errors: window.__cnxProbe?.errors(),
+      }));
+      throw new Error(`the page did not settle: ${JSON.stringify({ state, ...probe, problems: page.problems })}`);
+    }
     await new Promise((r) => setTimeout(r, 50));
   }
 }

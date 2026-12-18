@@ -105,7 +105,15 @@ export function Select({ label, options, value, onChange, placeholder = "", stac
         aria-controls={listId}
         aria-labelledby={`${uid}-label`}
         aria-activedescendant={open && active >= 0 ? `${uid}-o${active}` : undefined}
-        onClick={() => (open ? setOpen(false) : show())}
+        onClick={(event) => {
+          if (open) {
+            setOpen(false);
+          } else {
+            // A pointer click does not focus buttons in every browser.
+            event.currentTarget.focus({ preventScroll: true });
+            show();
+          }
+        }}
         onKeyDown={onKey}
         onBlur={() => setOpen(false)}
       >
