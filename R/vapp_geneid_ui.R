@@ -44,7 +44,7 @@ vapp_geneid_ui <- function(id) {
           selectize = FALSE
         )
       ),
-      DT::DTOutput(ns("table"))
+      vapp_dt_output(ns("table"))
     )
   )
 }

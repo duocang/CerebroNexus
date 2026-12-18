@@ -36,7 +36,7 @@ import { ascendingOrder, denseValues, maxValue, meanValues } from "./values";
 
 export { RAMP };
 
-export type RendererPort = Pick<Renderer, "addSpace" | "removeSpace" | "setFlags" | "setOrder" | "setPanel" | "removePanel" | "invalidate"> & Partial<Pick<Renderer, "stats" | "device">>;
+export type RendererPort = Pick<Renderer, "addSpace" | "removeSpace" | "setFlags" | "setOrder" | "setPanel" | "removePanel" | "invalidate"> & Partial<Pick<Renderer, "stats" | "device" | "release">>;
 
 /** Most genes that can have a panel each (EXP-012). */
 export const MOST_FACETS = 9;
@@ -113,8 +113,13 @@ export class ExpressionSession {
   private index: GeneIndex | null = null;
   private spaceId = "";
   private space_key = "";
-  private readonly columns = new Map<number, Promise<Float32Array>>();
-  private readonly means = new Map<string, Promise<Float32Array>>();
+  // Orders belong to immutable expression columns. Do not retain the
+  // columns themselves, or more than 16 MiB of derived index arrays.
+  private orders = new WeakMap<Float32Array, { max: number; order: Uint32Array }>();
+  private orderBytes = 0;
+  // Every entry is one dense Float32 column. Gene indices and mean keys
+  // have distinct types, so both can share the same per-session LRU budget.
+  private readonly dense = new Map<number | string, Promise<Float32Array>>();
   readonly legendGroups = signal<{ label: string; color: string }[]>([]);
   readonly splitBy = signal("");
   readonly border = signal(false);
@@ -268,6 +273,10 @@ export class ExpressionSession {
     this.ticket++;
     if (this.previewTimer !== null) clearTimeout(this.previewTimer);
     this.groups.clear(this.renderer, this.picker);
+    this.dense.clear();
+    this.orders = new WeakMap();
+    this.orderBytes = 0;
+    this.releaseUnused([]);
     this.tools.dispose();
     this.summary.dispose();
   }
@@ -423,16 +432,38 @@ export class ExpressionSession {
     return at;
   }
 
-  /** The value of every cell for a gene, read once. */
+  private drawOrder(values: Float32Array, max: number): Uint32Array {
+    const hit = this.orders.get(values);
+    if (hit && hit.max === max) return hit.order;
+    const order = ascendingOrder(values, max);
+    const budget = 16 * 1024 * 1024;
+    if (order.byteLength <= budget) {
+      if (this.orderBytes + order.byteLength > budget) {
+        this.orders = new WeakMap();
+        this.orderBytes = 0;
+      }
+      this.orders.set(values, { max, order });
+      this.orderBytes += order.byteLength;
+    }
+    return order;
+  }
+
+  private cached(key: number | string, load: () => Promise<Float32Array>): Promise<Float32Array> {
+    const hit = this.dense.get(key);
+    const value = hit ?? load();
+    this.dense.delete(key);
+    this.dense.set(key, value);
+    const limit = Math.min(16, Math.floor((64 * 1024 * 1024) / (this.n * Float32Array.BYTES_PER_ELEMENT)));
+    if (this.dense.size > limit) this.dense.delete(this.dense.keys().next().value!);
+    if (!hit) value.catch(() => {
+      if (this.dense.get(key) === value) this.dense.delete(key);
+    });
+    return value;
+  }
+
   column(gene: string): Promise<Float32Array> {
     const at = this.geneNumber(gene);
-    let p = this.columns.get(at);
-    if (p === undefined) {
-      p = this.dataset.geneRecord(this.spaceName, at).then((r) => denseValues(r, this.n));
-      this.columns.set(at, p);
-      p.catch(() => this.columns.delete(at));
-    }
-    return p;
+    return this.cached(at, () => this.dataset.geneRecord(this.spaceName, at).then((r) => denseValues(r, this.n)));
   }
 
   /** The largest value of a gene, from the index; no cell is read. */
@@ -443,22 +474,25 @@ export class ExpressionSession {
   /** The mean of the genes in every cell: here for up to 9, from R for 10 and more (spec 9.3). */
   async meanOf(genes: readonly string[]): Promise<Float32Array> {
     if (genes.length === 1) return this.column(genes[0] as string);
-    if (genes.length < DERIVE_FROM || this.bridge === null) return meanValues(await Promise.all(genes.map((g) => this.column(g))), this.n);
+    const local = async () => meanValues(await Promise.all(genes.map((g) => this.column(g))), this.n);
+    // Keep local means in the existing byte-limited LRU. The exact input
+    // order matters for floating-point sums, including repeated genes.
+    if (genes.length < DERIVE_FROM) return this.cached("local:" + JSON.stringify(genes), local);
+    if (this.bridge === null) return local();
     const key = [...new Set(genes)].sort().join("\u0001");
-    let p = this.means.get(key);
-    if (p === undefined) {
-      const bridge = this.bridge;
-      p = bridge
-        .derive({ fingerprint: this.dataset.fingerprint, kind: "expr_mean", params: { genes: [...genes], space: this.spaceName } })
-        .then(async (res) => {
-          if (typeof res.url !== "string") throw new Error("R answered without a file");
-          const values = await this.dataset.file(new URL(res.url, document.baseURI).href, "f32");
-          return values as Float32Array;
-        });
-      this.means.set(key, p);
-      p.catch(() => this.means.delete(key));
-    }
-    return p;
+    const bridge = this.bridge;
+    return this.cached("derived:" + key, async () => {
+      const res = await bridge.derive({ fingerprint: this.dataset.fingerprint, kind: "expr_mean", params: { genes: [...genes], space: this.spaceName } });
+      if (typeof res.url !== "string") throw new Error("R answered without a file");
+      return await this.dataset.file(new URL(res.url, document.baseURI).href, "f32") as Float32Array;
+    });
+  }
+
+  private releaseUnused(next: readonly Drawn[]): void {
+    const arrays = (rows: readonly Drawn[]) => new Set(rows.flatMap(({ coloring: c }) =>
+      c.kind === "num" ? [c.values] : c.kind === "rgb" ? [...c.values] : []));
+    const retained = arrays(next);
+    for (const column of arrays(this.rows)) if (!retained.has(column)) this.renderer.release?.(column);
   }
 
   // ---- what is drawn ----
@@ -547,7 +581,7 @@ export class ExpressionSession {
       }
       if (ticket !== this.ticket || this.disposed) return;
       // the highest values on top: a draw order for each panel that has one value per cell
-      for (const r of rows) r.order = this.topFirst.value && r.values !== null ? ascendingOrder(r.values, r.range[1]) : null;
+      for (const r of rows) r.order = this.topFirst.value && r.values !== null ? this.drawOrder(r.values, r.range[1]) : null;
       const by = this.splitBy.value;
       const group = by ? await this.tools.reader.group(by) : null;
       if (ticket !== this.ticket || this.disposed || !this.space) return;
@@ -558,6 +592,7 @@ export class ExpressionSession {
       notice = panels.notice ?? notice;
       const rects = this.grid(rows.length);
       rows.forEach((row, i) => { row.rect = rects[i]!; });
+      this.releaseUnused(rows);
       this.rows = rows;
       this.notice.value = notice;
       this.drawn.value = rows.map((r) => ({ label: r.label, genes: r.genes, range: r.range, rect: r.rect }));

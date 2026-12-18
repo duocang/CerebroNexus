@@ -5,6 +5,10 @@
 # The shell page: a mount point and the Viewer's script. `boot` is what the
 # page needs to start before R has told it anything.
 vapp_ui <- function(config, service) {
+  files <- readLines(file.path(vapp_web_dir(), "viewer-imports.txt"), warn = FALSE)
+  modules <- lapply(files[nzchar(files)], function(file) {
+    htmltools::tags$link(rel = "modulepreload", href = paste0("cnx-web/", file))
+  })
   boot <- list(
     name = config$name,
     initial_page = config$initial_page,
@@ -24,6 +28,7 @@ vapp_ui <- function(config, service) {
         # no favicon request that ends in a 404
         htmltools::tags$link(rel = "icon", href = "data:,"),
         htmltools::tags$link(rel = "stylesheet", href = "cnx-web/viewer.css"),
+        modules,
         service$preload(),
         htmltools::tags$script(
           type = "application/json",
@@ -34,7 +39,7 @@ vapp_ui <- function(config, service) {
       htmltools::tags$div(id = "cnx-app"),
       vapp_startup_cover(),
       vapp_upload_ui(config),
-      vapp_stat_pages_ui(),
+      vapp_stat_pages_ui(config),
       htmltools::tags$script(type = "module", src = "cnx-web/viewer.js")
     )
   }
@@ -151,6 +156,7 @@ vapp_web_dir <- function() {
 # gives the handle, kept for the life of the process (7.1).
 vapp_registry <- function(config) {
   handles <- new.env(parent = emptyenv())
+  checked <- attr(config, "checked_handles", exact = TRUE)
   # data sets visitors uploaded, by fingerprint; the process keeps them for the
   # derived values (spec 7.1: process level, by fingerprint)
   uploaded <- new.env(parent = emptyenv())
@@ -175,7 +181,12 @@ vapp_registry <- function(config) {
         )
       }
       if (is.null(handles[[fingerprint]])) {
-        handles[[fingerprint]] <- cnx_open_dataset(dir)
+        known <- checked[[fingerprint]]
+        handles[[fingerprint]] <- if (!is.null(known) && identical(known$path, dir)) {
+          known
+        } else {
+          cnx_open_dataset(dir)
+        }
       }
       handles[[fingerprint]]
     },

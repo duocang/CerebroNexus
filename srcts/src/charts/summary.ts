@@ -64,9 +64,16 @@ export function violinShape(sample: ArrayLike<number>, lo: number, hi: number, p
   for (let k = 0; k < points; k++) {
     const at = lo + ((hi - lo) * k) / (points - 1);
     let acc = 0;
-    for (let i = 0; i < n; i++) {
-      const z = (at - (sample[i] as number)) / bandwidth;
-      acc += Math.exp(-0.5 * z * z);
+    // Equal neighbours have the same kernel. Keep the original addition
+    // order, including rounding at each step.
+    for (let i = 0; i < n;) {
+      const value = sample[i] as number;
+      const z = (at - value) / bandwidth;
+      const term = Math.exp(-0.5 * z * z);
+      do {
+        acc += term;
+        i++;
+      } while (i < n && sample[i] === value);
     }
     density[k] = acc;
     if (acc > top) top = acc;
@@ -90,6 +97,30 @@ export interface ViolinInput {
   sample?: number;
 }
 
+// Counts such as nUMI have many repeated small integers. Keep exactly
+// the same sorted doubles and quantile code, with bounded scratch space.
+function sortCounts(values: Float64Array): void {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i] as number;
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
+  if (hi - lo >= Math.min(65536, values.length)) {
+    values.sort();
+    return;
+  }
+  const counts = new Uint32Array(hi - lo + 1);
+  for (let i = 0; i < values.length; i++) counts[(values[i] as number) - lo]!++;
+  let at = 0;
+  for (let i = 0; i < counts.length; i++) {
+    const n = counts[i] as number;
+    if (n) values.fill(lo + i, at, at + n);
+    at += n;
+  }
+}
+
 /**
  * The violins of one numeric column by the levels of a group. n, mean,
  * quartiles, fences (Tukey: the most extreme values within 1.5 IQR of the box),
@@ -100,19 +131,35 @@ export interface ViolinInput {
 export function violinPanelOf(input: ViolinInput): ViolinPanel {
   const { values, group, mask } = input;
   const limit = input.sample ?? SHAPE_SAMPLE;
+  const zeros = new Uint32Array(group.nLevels);
   const per: number[][] = Array.from({ length: group.nLevels }, () => []);
   for (let i = 0; i < values.length; i++) {
     if (mask !== undefined && mask[i] !== 1) continue;
     const v = values[i] as number;
     if (!Number.isFinite(v) || (values instanceof Int32Array && v === MISSING_INT)) continue;
     const g = group.codes[i] as number;
-    if (g < group.nLevels) (per[g] as number[]).push(v);
+    if (g >= group.nLevels) continue;
+    if (Object.is(v, 0)) zeros[g]!++;
+    else (per[g] as number[]).push(v);
   }
   const out = { groups: [] as string[], colors: [] as string[], n: [] as number[], mean: [] as number[], q1: [] as number[], median: [] as number[], q3: [] as number[], lowerFence: [] as number[], upperFence: [] as number[], min: [] as number[], max: [] as number[], approximate: [] as boolean[], shapes: [] as (ViolinShape | null)[] };
   per.forEach((list, g) => {
-    if (list.length === 0) return;
-    const sorted = Float64Array.from(list).sort();
-    const n = sorted.length;
+    const zeroCount = zeros[g] as number;
+    const n = list.length + zeroCount;
+    if (n === 0) return;
+    // A dense expression column often has mostly zeros. Only sort the
+    // remaining values, keeping negatives and -0 before the implicit +0s.
+    const sorted = new Float64Array(n);
+    const tail = sorted.subarray(zeroCount);
+    tail.set(list);
+    if (values instanceof Int32Array && tail.length >= 4096) sortCounts(tail);
+    else tail.sort();
+    if (zeroCount && tail.length && (tail[0]! < 0 || Object.is(tail[0], -0))) {
+      let neg = 0;
+      while (neg < tail.length && (tail[neg]! < 0 || Object.is(tail[neg], -0))) neg++;
+      sorted.copyWithin(0, zeroCount, zeroCount + neg);
+      sorted.fill(0, neg, neg + zeroCount);
+    }
     const q1 = quantile7(sorted, 0.25);
     const q3 = quantile7(sorted, 0.75);
     const iqr = q3 - q1;
@@ -133,7 +180,8 @@ export function violinPanelOf(input: ViolinInput): ViolinPanel {
     let sum = 0;
     for (const v of list) sum += v;
     const approximate = n > limit;
-    const sample = approximate ? Float64Array.from({ length: limit }, (_, k) => quantile8(sorted, (k + 0.5) / limit)) : sorted;
+    const sample = approximate ? new Float64Array(limit) : sorted;
+    if (approximate) for (let k = 0; k < sample.length; k++) sample[k] = quantile8(sorted, (k + 0.5) / limit);
     out.groups.push(input.levels[g] ?? String(g));
     out.colors.push(input.colors[g] ?? "");
     out.n.push(n);

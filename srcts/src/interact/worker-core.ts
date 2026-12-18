@@ -3,7 +3,7 @@
 import { projectAll, sphereOf } from "@cnx/state";
 import type { Sphere } from "@cnx/state";
 import type { FromPick, SpaceMessage, ToPick, ViewMessage } from "./messages";
-import { boxBitmap, buildGrid, lassoBitmap, nearest } from "./pick";
+import { boxBitmap, buildGrid, lassoBitmap, lassoGrid, nearest } from "./pick";
 import type { Grid } from "./pick";
 
 /** The part of a worker's global scope this file uses. */
@@ -54,7 +54,9 @@ export function servePick(port: Port): void {
       const screen = screenOf(h, m);
       const set = { screen, skip: h.skip, rows: h.rows, total: h.total };
       if (m.t === "lasso" || m.t === "box") {
-        const r = m.t === "lasso" ? lassoBitmap(set, m.polygon) : boxBitmap(set, m.box);
+        const r = m.t === "box" ? boxBitmap(set, m.box)
+          : h.grid === null ? lassoBitmap(set, m.polygon)
+          : lassoGrid(set, m.polygon, h.grid.value, m.size.width, m.size.height);
         port.postMessage({ t: "bitmap", rid: m.rid, words: r.words, count: r.count }, [r.words.buffer]);
         return;
       }

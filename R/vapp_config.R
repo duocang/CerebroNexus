@@ -221,6 +221,8 @@ vapp_check_config <- function(config, root) {
     vapp_bad_config("config.json: `datasets` is empty")
   }
   ids <- character()
+  pages <- character()
+  checked_handles <- new.env(parent = emptyenv())
   for (i in seq_along(datasets)) {
     d <- datasets[[i]]
     for (field in c("id", "name", "path", "fingerprint")) {
@@ -264,8 +266,8 @@ vapp_check_config <- function(config, root) {
         root
       )
     }
-    found <- tryCatch(
-      cnx_open_dataset(datasets[[i]]$dir)$fingerprint,
+    checked <- tryCatch(
+      cnx_open_dataset(datasets[[i]]$dir),
       error = function(e) {
         vapp_bad_config(
           "the data set ",
@@ -275,6 +277,8 @@ vapp_check_config <- function(config, root) {
         )
       }
     )
+    pages <- base::union(pages, checked$pages)
+    found <- checked$fingerprint
     if (!identical(found, d$fingerprint)) {
       vapp_bad_config(
         "the data set ",
@@ -286,7 +290,10 @@ vapp_check_config <- function(config, root) {
         ")"
       )
     }
+    # Match the registry's first entry for a repeated fingerprint.
+    if (is.null(checked_handles[[found]])) checked_handles[[found]] <- checked
   }
+  attr(config, "checked_handles") <- checked_handles
   if (!config[["initial_dataset"]] %in% ids) {
     vapp_bad_config(
       "config.json: `initial_dataset` ",
@@ -294,6 +301,7 @@ vapp_check_config <- function(config, root) {
       " is not one of the data sets"
     )
   }
+  attr(config, "available_pages") <- pages
   config[["datasets"]] <- datasets
   config[["root"]] <- root
   # the hosts of config.json, or else the option the old versions had

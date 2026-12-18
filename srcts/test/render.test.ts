@@ -468,12 +468,15 @@ describe("render (pixels)", () => {
         }
         return out;
       };
+      const full = shown(1);
       const a = shown(0.3);
       const uploads = r.stats.bufferUploads;
       const b = shown(0.5);
-      return { a, b, same: r.stats.bufferUploads === uploads, rank: Array.from(rank) };
+      return { full, a, b, again: shown(1), same: r.stats.bufferUploads === uploads, rank: Array.from(rank) };
     });
     const want = (share: number) => got.rank.map((p, i) => [p, i] as const).filter(([p]) => p / 1000 < share).map(([, i]) => i);
+    expect(got.full).toEqual(want(1));
+    expect(got.again).toEqual(got.full);
     expect(got.a).toEqual(want(0.3));
     expect(got.a).toHaveLength(300);
     expect(got.b).toHaveLength(500);
@@ -509,8 +512,8 @@ describe("render (pixels)", () => {
       };
       return { uploads: r.stats.bufferUploads, a0: at(a, 0), a1: at(a, 1), b0: at(b, 0), b1: at(b, 1), apx: L.where(a, space, 2, 2), bpx: L.where(b, space, 2, 2) };
     });
-    // coordinates, rank, flags and the one code array: each once
-    expect(got.uploads).toBe(4);
+    // Full share needs coordinates, flags and codes once each, with no rank buffer.
+    expect(got.uploads).toBe(3);
     expect(got.a0).toEqual([255, 0, 0, 255]);
     expect(got.a1).toEqual([0, 255, 0, 255]);
     expect(got.b0).toEqual([0, 0, 255, 255]);

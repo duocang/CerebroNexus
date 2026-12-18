@@ -37,6 +37,27 @@ interface Counted {
   counts: Uint32Array;
 }
 
+const CROSS_CACHE_MAX = 16;
+const crossCache = new WeakMap<object, Map<string, Uint32Array>>();
+
+function cachedCrossCounts(dataset: object, first: LoadedAxis, second: LoadedAxis): Uint32Array {
+  let byPair = crossCache.get(dataset);
+  if (byPair === undefined) {
+    byPair = new Map();
+    crossCache.set(dataset, byPair);
+  }
+  const key = `${first.name}\0${second.name}`;
+  const hit = byPair.get(key);
+  if (hit !== undefined) return hit;
+  const counts = crossCounts(first.column, second.column);
+  if (byPair.size >= CROSS_CACHE_MAX) {
+    const oldest = byPair.keys().next().value;
+    if (oldest !== undefined) byPair.delete(oldest);
+  }
+  byPair.set(key, counts);
+  return counts;
+}
+
 export function GroupsPage({ shell, dataset, report }: PageProps): VNode {
   const reader = useRef<ColumnReader | null>(null);
   const [groups, setGroups] = useState<string[] | null>(null);
@@ -105,7 +126,7 @@ export function GroupsPage({ shell, dataset, report }: PageProps): VNode {
     void Promise.all([loadAxis(r, first), loadAxis(r, second)]).then(
       ([a, b]) => {
         if (!live) return;
-        setCounted({ first: a, second: b, counts: crossCounts(a.column, b.column) });
+        setCounted({ first: a, second: b, counts: cachedCrossCounts(dataset, a, b) });
       },
       (e: unknown) => live && setFailure(e instanceof Error ? e.message : String(e)),
     );

@@ -2,6 +2,7 @@
 // through the worker; the timings of one million points are printed.
 import { afterAll, describe, expect, it } from "vitest";
 import { boxBitmap, buildGrid, createPicker, lassoBitmap, nearest, pointInPolygon, SUPERSEDED } from "@cnx/interact";
+import { lassoGrid } from "../src/interact/pick";
 import type { PointSet } from "@cnx/interact";
 import { dataToPanel, fitCamera, projectAll } from "@cnx/state";
 import { lcg, pickWorkerFactory } from "./helpers/pick-harness";
@@ -241,4 +242,25 @@ describe("the picking worker", () => {
     expect(again.count).toBeGreaterThan(0);
     picker.close();
   }, 60000);
+});
+
+it("reuses the hover grid without changing any selection bits", () => {
+  const n = 90000;
+  const screen = cloud(n, 733, 512, 512);
+  screen.set([0, 0, 8, 8, 16, 16, 128, 128, 256, 256, 511, 511, 512, 32, -4, 20]);
+  const skip = Uint8Array.from({ length: n }, (_, i) => +(i % 5 === 4));
+  const rows = Uint32Array.from({ length: n }, (_, i) => n - i - 1);
+  const grid = buildGrid(screen, skip, 512, 512, 8);
+  const set = { screen, skip, rows, total: n };
+  const polygons = [
+    [0, 0, 256, 0, 256, 256, 0, 256],
+    [0, 0, 511, 511, 0, 511, 511, 0],
+    [8, 8, 8, 8, 8, 400, 500, 300, 128, 128],
+    [-10, 0, 530, 20, -8, 511],
+    [0, 10, 1, 10, 4, 10],
+  ];
+  for (const polygon of polygons) {
+    const poly = Float32Array.from(polygon);
+    expect(lassoGrid(set, poly, grid, 512, 512)).toEqual(lassoBitmap(set, poly));
+  }
 });

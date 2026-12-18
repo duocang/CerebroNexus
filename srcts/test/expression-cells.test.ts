@@ -139,16 +139,17 @@ afterAll(async () => {
 });
 
 interface Calls {
+  order: Uint32Array | null;
   panels: Map<string, PanelSpec>;
   flags: Uint8Array[];
 }
 function fakeRenderer(): { port: RendererPort; calls: Calls } {
-  const calls: Calls = { panels: new Map(), flags: [] };
+  const calls: Calls = { order: null, panels: new Map(), flags: [] };
   const port: RendererPort = {
     addSpace: () => undefined,
     removeSpace: () => undefined,
     setFlags: (_id, flags) => void calls.flags.push(flags),
-    setOrder: () => undefined,
+    setOrder: (_id, order) => { calls.order = order; },
     setPanel: (id, spec) => void calls.panels.set(id, spec),
     removePanel: (id) => void calls.panels.delete(id),
     invalidate: () => undefined,
@@ -461,3 +462,62 @@ async function until(test: () => boolean, ms = 3000): Promise<void> {
     await new Promise((r) => setTimeout(r, 10));
   }
 }
+
+it("reuses the unfiltered single-gene distribution only for the same grouping and palette", async () => {
+  const { session } = await opened();
+  await session.setGenes(["G001"]);
+  const summary = session.summary;
+  summary.setVisible(true);
+  await until(() => summary.byGroup.value !== null);
+  const a = summary.byGroup.value!;
+  await session.setGenes(["G002"]);
+  await until(() => summary.byGroup.value !== a);
+  const b = summary.byGroup.value!;
+  await session.setGenes(["G001"]);
+  await until(() => summary.byGroup.value !== b);
+  const again = summary.byGroup.value!;
+  expect(again.probe).toEqual(a.probe);
+  expect(again.spec.panels[0]).toBe(a.spec.panels[0]);
+  await session.addFilter("cell_type");
+  await until(() => summary.byGroup.value !== again);
+  expect(summary.byGroup.value!.spec.panels[0]).not.toBe(a.spec.panels[0]);
+  session.dispose();
+});
+
+it("reuses ordered local means without merging repeated genes or RGB channel identities", async () => {
+  const { session } = await opened();
+  const a = await session.meanOf(["G001", "G002"]);
+  expect(await session.meanOf(["G001", "G002"])).toBe(a);
+  expect(await session.meanOf(["G002", "G001"])).not.toBe(a);
+  expect(await session.meanOf(["G001", "G002", "G001"])).not.toBe(a);
+  await session.setGenes(["G001", "G002"]);
+  await session.setFacets(true);
+  const summary = session.summary;
+  summary.setVisible(true);
+  await until(() => summary.byGroup.value?.spec.panels.length === 2);
+  const before = summary.byGroup.value!;
+  await session.setRgb(true);
+  await until(() => summary.byGroup.value !== before);
+  const rgb = summary.byGroup.value!;
+  expect(rgb.spec.panels[0]!.title).toContain("R");
+  expect(rgb.spec.panels[1]!.title).toContain("G");
+  expect(rgb.spec.panels[0]!.colors).not.toEqual(rgb.spec.panels[1]!.colors);
+  expect(rgb.spec.panels[0]!.mean).toEqual(before.spec.panels[0]!.mean);
+  session.dispose();
+});
+
+it("reuses the order only for the matching column and respects the top-first switch", async () => {
+  const { session, calls } = await opened();
+  await session.setGenes(["G001"]);
+  const order = calls.order;
+  expect(order).toBeInstanceOf(Uint32Array);
+  await session.setGenes(["G002"]);
+  expect(calls.order).not.toBe(order);
+  await session.setGenes(["G001"]);
+  expect(calls.order).toBe(order);
+  await session.setTopFirst(false);
+  expect(calls.order).toBeNull();
+  await session.setTopFirst(true);
+  expect(calls.order).toBe(order);
+  session.dispose();
+});

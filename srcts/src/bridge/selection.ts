@@ -46,11 +46,9 @@ function cleaned(sel: Selection): Uint32Array {
   return words;
 }
 
-/** A 64-bit hash of the selected rows (two 32-bit lanes), as 16 hex digits. Not a secret: a key. */
-export function selectionHash(sel: Selection): string {
-  const words = cleaned(sel);
-  let h1 = 0x811c9dc5 ^ sel.n;
-  let h2 = 0x9747b28c + sel.n;
+function hashWords(words: Uint32Array, n: number): string {
+  let h1 = 0x811c9dc5 ^ n;
+  let h2 = 0x9747b28c + n;
   for (let i = 0; i < words.length; i++) {
     const w = words[i] as number;
     h1 = Math.imul(h1 ^ w, 0x01000193);
@@ -61,11 +59,16 @@ export function selectionHash(sel: Selection): string {
   return hex(h1 ^ (h2 >>> 7)) + hex(h2 ^ (h1 >>> 11));
 }
 
+/** A 64-bit hash of the selected rows (two 32-bit lanes), as 16 hex digits. Not a secret: a key. */
+export function selectionHash(sel: Selection): string {
+  return hashWords(cleaned(sel), sel.n);
+}
+
 export function encodeSelection(sel: Selection): EncodedSelection {
   const words = cleaned(sel);
   let count = 0;
   for (let i = 0; i < words.length; i++) count += popcount(words[i] as number);
-  const hash = selectionHash(sel);
+  const hash = hashWords(words, sel.n);
   if (count * ROWS_SHARE < sel.n) {
     const bytes = new Uint8Array(count * 4);
     const view = new DataView(bytes.buffer);

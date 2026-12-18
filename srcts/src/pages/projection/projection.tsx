@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { createPicker } from "@cnx/interact";
 import { browserPickWorker } from "@cnx/interact";
 import type { Picker } from "@cnx/interact";
+import { warmProjection } from "./data";
 import { createRenderer } from "@cnx/render";
 import type { Renderer } from "@cnx/render";
 import { CellCardView } from "./cardview";
@@ -89,6 +90,9 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
     const el = canvas.current;
     const box = frame.current;
     if (el === null || box === null) return;
+    // Queue the normal reads before building the per-cell rank. Reads already
+    // started by a dataset switch are coalesced by the store.
+    void warmProjection(dataset).catch(() => undefined);
     let renderer: Renderer;
     try {
       renderer = createRenderer(el);
@@ -174,7 +178,7 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
   useEffect(() => {
     if (split !== null) void split.setEveryPanel(showAll);
   }, [split, showAll]);
-  const flat = offerAllPanels(shell);
+  const flat = split !== null && offerAllPanels(shell);
   const square = split !== null ? split.square.value : (session?.look.square.value ?? false);
   const setSquare = (on: boolean): void => (split !== null ? split.setSquare(on) : session?.setLook({ square: on }));
 

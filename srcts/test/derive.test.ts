@@ -79,6 +79,8 @@ describe("the random order", () => {
     expect(randomRank(3001, "cnx1-once")).not.toBe(a);
     // the oldest of the few kept is forgotten, and made again the same
     for (const s of ["k1", "k2", "k3"]) randomRank(3000, s);
+    expect(randomRank(3000, "cnx1-once")).toBe(a);
+    for (let i = 0; i < 8; i++) randomRank(3000, "evict-" + i);
     const again = randomRank(3000, "cnx1-once");
     expect(again).not.toBe(a);
     expect(again).toEqual(a);

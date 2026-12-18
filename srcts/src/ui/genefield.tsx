@@ -21,7 +21,8 @@ export function matchGenes(names: GeneIndex, query: string, limit: number): numb
   if (query.trim() !== "") return names.search(query, limit);
   let order = alphabetical.get(names);
   if (order === undefined) {
-    order = Array.from({ length: names.size }, (_, i) => i).sort((a, b) => (names.names[a] as string).localeCompare(names.names[b] as string, "en", { numeric: true }));
+    const compare = new Intl.Collator("en", { numeric: true }).compare;
+    order = Array.from({ length: names.size }, (_, i) => i).sort((a, b) => compare(names.names[a] as string, names.names[b] as string));
     alphabetical.set(names, order);
   }
   return order.slice(0, limit);
