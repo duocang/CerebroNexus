@@ -29,6 +29,7 @@ vapp_ui <- function(config, service) {
         htmltools::tags$link(rel = "icon", href = "data:,"),
         htmltools::tags$link(rel = "stylesheet", href = "cnx-web/viewer.css"),
         modules,
+        htmltools::tags$link(rel = "modulepreload", href = "cnx-web/viewer.js"),
         service$preload(),
         htmltools::tags$script(
           type = "application/json",
@@ -40,7 +41,7 @@ vapp_ui <- function(config, service) {
       vapp_startup_cover(),
       vapp_upload_ui(config),
       vapp_stat_pages_ui(config),
-      htmltools::tags$script(type = "module", src = "cnx-web/viewer.js")
+      htmltools::tags$script(type = "module", src = "cnx-web/viewer-start.js")
     )
   }
 }

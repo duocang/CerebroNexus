@@ -223,6 +223,7 @@ vapp_data_service <- function(
         rel = "preload",
         as = "fetch",
         crossorigin = "anonymous",
+        `data-cnx-manifest` = "",
         href = paste0(
           VAPP_DATA_PREFIX,
           "/",

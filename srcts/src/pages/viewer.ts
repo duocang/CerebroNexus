@@ -2,7 +2,8 @@
 // page and starts the shell.
 import "./style.css";
 import { RequestLog, shinyPort } from "@cnx/bridge";
-import { browserWorker, createStore } from "@cnx/store";
+import { createStore } from "@cnx/store";
+import type { WorkerLike } from "@cnx/store";
 import { ColourManagementPage } from "./colours/colours";
 import { ExpressionPage } from "./expression";
 import { LinkedPage } from "./linked";
@@ -18,17 +19,16 @@ import { rPage } from "./stats/rpage";
 import { startViewer } from "./shell/start";
 import type { Boot } from "./shell/start";
 
-const text = document.getElementById("cnx-boot")?.textContent;
-if (text) {
-  const boot = JSON.parse(text) as Boot;
+export function mountViewer(boot: Boot, createWorker: () => WorkerLike): void {
   const log = new RequestLog();
   const store = createStore({
     onRequest: (r) => log.add({ kind: r.kind, url: r.url, ok: r.ok, bytes: r.bytes, ms: r.ms, ...(r.error === undefined ? {} : { error: r.error }) }),
-    createWorker: browserWorker,
+    createWorker,
+    preloadedManifest: document.querySelector<HTMLLinkElement>("link[data-cnx-manifest]")?.href ?? null,
     cores: navigator.hardwareConcurrency,
     maxBytes: 512 * 1024 * 1024,
   });
-  startViewer({ onSwitch(page, ds) {
-    if (page === "projection") void warmProjection(ds).catch(() => undefined);
+  startViewer({ onDatasetReady(page, ds, manifest) {
+    if (page === "projection") void warmProjection(ds, manifest).catch(() => undefined);
   }, doc: document, boot, store, port: shinyPort(), components: { data_info: DataInfoPage, groups: GroupsPage, marker_genes: rPage("marker_genes"), most_expressed_genes: rPage("most_expressed_genes"), enriched_pathways: rPage("enriched_pathways"), immune_repertoire: ImmunePage, hla_tcr_motifs: HlaPage, extra_material: rPage("extra_material"), gene_id_conversion: rPage("gene_id_conversion"), about: rPage("about"), projection: ProjectionPage, gene_expression: ExpressionPage, spatial: SpatialPage, linked_views: LinkedPage, trajectory: TrajectoryPage, trekker: TrekkerPage, color_management: ColourManagementPage }, log, probeTarget: window });
 }

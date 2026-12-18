@@ -132,7 +132,9 @@ export class ProjectionSession {
   private anchors: { key: string; list: ReturnType<typeof groupAnchors> } | null = null;
   /** The reader of the columns of the data set (the table and the plot of the selected cells read through it). */
   readonly reader: ColumnReader;
-  private rank: Uint32Array;
+  private rank: Uint32Array | undefined;
+  private readonly samplingRank = (): Uint32Array =>
+    this.rank ??= randomRank(this.n, this.dataset.fingerprint);
   private drawnNow: Uint8Array | null = null;
   readonly viewport = signal<Size>({ width: 600, height: 400 });
   private get size(): Size {
@@ -183,7 +185,6 @@ export class ProjectionSession {
       pointSize: manifest.defaults?.point_size ?? tokens.pointSize,
       opacity: manifest.defaults?.point_opacity ?? tokens.pointOpacity,
     };
-    this.rank = randomRank(manifest.n_cells, dataset.fingerprint);
     this.pointSize = computed(() => this.base.pointSize * this.state.value.appearance.pointSize);
   }
 
@@ -477,7 +478,7 @@ export class ProjectionSession {
       gpu: () => gpuReport(this.renderer),
       drawnRows: () => {
         const columns = this.columns();
-        const mask = onlyOnSpace(computeMask(this.n, this.activeHidden(s()), s().filters, s().appearance, columns, this.rank), this.space());
+        const mask = onlyOnSpace(computeMask(this.n, this.activeHidden(s()), s().filters, s().appearance, columns, s().appearance.pct === 100 ? undefined : this.samplingRank()), this.space());
         return Array.from(mask.keys()).filter((i) => mask[i] === 1);
       },
       card: () => this.card.report(),
@@ -628,7 +629,7 @@ export class ProjectionSession {
       if (ticket !== this.latest || this.disposed || this.dataset.closed) return;
       if (!this.spaces.has(spaceId)) {
         this.spaces.set(spaceId, space);
-        this.renderer.addSpace(this.spaceKey(spaceId), { xy: space.xy, rank: this.rank, bounds: space.bounds, yDown: false, ...(space.z === null ? {} : { z: space.z }) });
+        this.renderer.addSpace(this.spaceKey(spaceId), { xy: space.xy, rank: this.samplingRank, bounds: space.bounds, yDown: false, ...(space.z === null ? {} : { z: space.z }) });
         this.uploads.push(spaceId);
         this.picker?.setSpace({ id: this.spaceKey(spaceId), xy: space.xy, z: space.z, rows: null, total: this.n, bounds: space.bounds, yDown: false });
       }
@@ -747,7 +748,7 @@ export class ProjectionSession {
     // Picking changes membership only. At full share the drawn mask is also
     // the visibility mask. At lower shares keep hidden and sampled-out distinct.
     const previous = change === "selection" && this.viewedSpace === space.id && s.appearance.pct === 100 ? this.drawnNow : null;
-    const mask = previous ?? onlyOnSpace(computeMask(n, this.activeHidden(s), s.filters, { pct: 100 }, columns, this.rank), space);
+    const mask = previous ?? onlyOnSpace(computeMask(n, this.activeHidden(s), s.filters, { pct: 100 }, columns), space);
     const flags = new Uint8Array(n);
     for (let i = 0; i < n; i++) if (mask[i] === 0) flags[i] = FLAG_HIDDEN;
     if (s.selection !== null) {
@@ -762,7 +763,7 @@ export class ProjectionSession {
     }
     const group = panel.colorBy.kind === "meta" ? this.groupData.get(panel.colorBy.column) : undefined;
     // what the legend and the status line say counts the cells that are drawn
-    const shown = s.appearance.pct === 100 ? mask : onlyOnSpace(computeMask(n, this.activeHidden(s), s.filters, s.appearance, columns, this.rank), space);
+    const shown = s.appearance.pct === 100 ? mask : onlyOnSpace(computeMask(n, this.activeHidden(s), s.filters, s.appearance, columns, this.samplingRank()), space);
     this.shown.value = countShown(shown);
     this.drawnNow = shown;
     // points not drawn are not picked either

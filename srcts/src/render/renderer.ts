@@ -45,7 +45,7 @@ export interface SpaceInput {
   /** x, y of every point, y down for a spatial section. */
   xy: Float32Array;
   /** The place of each point in a fixed random order of all its cells (a permutation of 0..n-1). */
-  rank: Uint32Array;
+  rank: Uint32Array | (() => Uint32Array);
   bounds: Bounds;
   yDown: boolean;
   /** The third coordinate; a space that has it is drawn with a 3D camera. */
@@ -398,8 +398,10 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       if (rank >= 0) g.vertexAttrib1f(rank, 0);
     } else {
       if (space.rankF === null) {
+        const order = typeof space.rank === "function" ? space.rank() : space.rank;
+        check("rank", space.n, order.length);
         const values = new Float32Array(space.n);
-        for (let i = 0; i < space.n; i++) values[i] = (space.rank[i] as number) / space.n;
+        for (let i = 0; i < space.n; i++) values[i] = (order[i] as number) / space.n;
         space.rankF = values;
       }
       attrib(rank, buffers.get(space.rankF), 1, g.FLOAT, false);
@@ -529,7 +531,7 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     addSpace(id, input) {
       const n = input.xy.length / 2;
       if (!Number.isInteger(n)) throw new RenderError("xy needs two values per point");
-      check("rank", n, input.rank.length);
+      if (typeof input.rank !== "function") check("rank", n, input.rank.length);
       const old = spaces.get(id);
       if (old !== undefined) dropSpace(old);
       if (input.z !== undefined) check("z", n, input.z.length);

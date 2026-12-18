@@ -18,6 +18,7 @@ export async function buildAll(outdir = DEFAULT_OUT) {
     absWorkingDir: root,
     entryPoints: {
       viewer: "src/pages/viewer.ts",
+      "viewer-start": "src/pages/viewer-start.ts",
       builder: "src/builder/index.ts",
       "store-worker": "src/store/worker.ts",
       "pick-worker": "src/interact/worker.ts",
@@ -37,6 +38,8 @@ export async function buildAll(outdir = DEFAULT_OUT) {
     jsxImportSource: "preact",
     logLevel: "warning",
   });
+  // The host loads viewer.css for both entries; esbuild also emits a copy for the dynamic entry.
+  await rm(path.join(outdir, "viewer-start.css"), { force: true });
   // Advertise the viewer's static imports only. Worker and optional
   // modules must remain demand-loaded.
   const viewer = Object.values(result.metafile.outputs).find((file) => file.entryPoint === "src/pages/viewer.ts");
