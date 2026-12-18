@@ -52,6 +52,49 @@ async function shot(page, name) {
   if (process.env.CNX_E2E_SHOTS) await page.screenshot({ path: path.join(process.env.CNX_E2E_SHOTS, name + ".png"), fullPage: true });
 }
 
+test("A public Projection draws and switches datasets before the statistics session starts", async () => {
+  const page = await browser.newPage({ viewport: { width: 1100, height: 720 } });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  let release;
+  let requested;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const request = new Promise((resolve) => { requested = resolve; });
+  await page.route(/\/shiny(?:[.]min)?[.]js(?:[?]|$)/, async (route) => {
+    requested();
+    await gate;
+    await route.continue();
+  });
+  const manifests = [];
+  page.on("request", (r) => {
+    if (new URL(r.url()).pathname.endsWith("/manifest.json")) manifests.push(r.url());
+  });
+  try {
+    await page.goto(`${app.url}?page=projection&dataset=a`, { waitUntil: "commit" });
+    await settled(page);
+    const before = await probe(page);
+    assert.equal(before.fingerprint, app.a.fingerprint);
+    assert.ok(before.panels[0].drawCount > 0);
+    assert.equal(manifests.length, 1, "the large manifest uses its preloaded URL once");
+    await request;
+    assert.equal(await page.evaluate(() => typeof window.Shiny), "undefined");
+    await choose(page, "Dataset", "Beta");
+    await settled(page);
+    assert.equal((await probe(page)).fingerprint, app.b.fingerprint);
+    await page.locator('button[data-page="extra_material"]').click();
+    release();
+    await page.waitForFunction(() => {
+      const stats = window.__cnxProbe?.stats();
+      return stats?.ready === true && stats.tables.table?.rows[0]?.[0] === "cells";
+    });
+    assert.deepEqual(errors, []);
+  } finally {
+    release();
+    await page.close();
+  }
+});
+
 test("Projection uses its own canvas to detect GPU capability on first open", async () => {
   const page = await browser.newPage({ viewport: { width: 1100, height: 720 } });
   try {

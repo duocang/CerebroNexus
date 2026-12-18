@@ -20,30 +20,64 @@ vapp_ui <- function(config, service) {
     datasets = service$page_entries(),
     idle_seconds = vapp_idle_seconds()
   )
+  head <- htmltools::tagList(
+    htmltools::tags$title(config$name),
+    htmltools::tags$meta(charset = "utf-8"),
+    # no favicon request that ends in a 404
+    htmltools::tags$link(rel = "icon", href = "data:,"),
+    htmltools::tags$link(rel = "stylesheet", href = "cnx-web/viewer.css"),
+    modules,
+    htmltools::tags$link(rel = "modulepreload", href = "cnx-web/viewer.js"),
+    htmltools::tags$script(
+      type = "application/json",
+      id = "cnx-boot",
+      htmltools::HTML(vapp_json_for_html(boot))
+    )
+  )
   function(req) {
-    htmltools::tagList(
-      htmltools::tags$head(
-        htmltools::tags$title(config$name),
-        htmltools::tags$meta(charset = "utf-8"),
-        # no favicon request that ends in a 404
-        htmltools::tags$link(rel = "icon", href = "data:,"),
-        htmltools::tags$link(rel = "stylesheet", href = "cnx-web/viewer.css"),
-        modules,
-        htmltools::tags$link(rel = "modulepreload", href = "cnx-web/viewer.js"),
-        service$preload(),
-        htmltools::tags$script(
-          type = "application/json",
-          id = "cnx-boot",
-          htmltools::HTML(vapp_json_for_html(boot))
-        )
-      ),
+    body <- htmltools::tagList(
       htmltools::tags$div(id = "cnx-app"),
       vapp_startup_cover(),
       vapp_upload_ui(config),
       vapp_stat_pages_ui(config),
       htmltools::tags$script(type = "module", src = "cnx-web/viewer-start.js")
     )
+    if (!vapp_defer_shiny(config, req)) {
+      return(htmltools::tagList(htmltools::tags$head(head, service$preload()), body))
+    }
+    query <- shiny::parseQueryString(req$QUERY_STRING %||% "")
+    manifest <- service$inline_manifest(query$dataset %||% config$initial_dataset)
+    # Shiny supplies the same dependencies as usual, in an inert template
+    # that the bridge opens after the public projection has drawn.
+    htmltools::htmlTemplate(
+      text_ = paste0(
+        "<!DOCTYPE html><html><head>{{ viewer_head }}</head><body>",
+        "{{ viewer_body }}<template id=\"cnx-shiny-dependencies\">",
+        "{{ headContent() }}</template></body></html>"
+      ),
+      viewer_head = htmltools::tagList(head, manifest %||% service$preload()),
+      viewer_body = body,
+      document_ = TRUE
+    )
   }
+}
+
+# A private data set and pages that need Shiny from the outset use the
+# normal document. Match an unambiguous Projection address or its default.
+vapp_defer_shiny <- function(config, req) {
+  if (
+    !identical(config$login, FALSE) ||
+      isTRUE(config$upload_ui) ||
+      is.null(req) ||
+      !length(config$datasets) ||
+      isTRUE(shiny::getShinyOption("testmode", FALSE)) ||
+      !identical(shiny::getShinyOption("bookmarkStore", "disable"), "disable")
+  ) {
+    return(FALSE)
+  }
+  query <- shiny::parseQueryString(req$QUERY_STRING %||% "")
+  if (!is.null(query[["_showcase_"]])) return(FALSE)
+  identical(query$page %||% config$initial_page, "projection")
 }
 
 # The project's logo as the sidebar draws it: the dark letters take the text

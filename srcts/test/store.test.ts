@@ -59,6 +59,20 @@ const array = (rel: string, dtype: "f32" | "u8" | "u32" = "f32") => ({
 });
 
 describe("the Viewer manifest preload", () => {
+  it("uses the public inline manifest without requesting it", async () => {
+    const manifestUrl = url("manifest.json");
+    const store = createStore({
+      createWorker: factory.create,
+      workers: 1,
+      maxBytes: 64 * 1024 * 1024,
+      inlineManifest: { url: manifestUrl, text: JSON.stringify({ format: "cnx", version: 1 }) },
+    });
+    stores.push(store);
+    const before = hitsOf("manifest.json");
+    expect(await store.get({ kind: "json", url: manifestUrl, codec: "none" })).toEqual({ format: "cnx", version: 1 });
+    expect(hitsOf("manifest.json")).toBe(before);
+  });
+
   it("uses the document request, shares it and still runs binary reads in the worker", async () => {
     const manifestUrl = url("manifest.json");
     const posted: Task[] = [];

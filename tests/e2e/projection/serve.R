@@ -1,14 +1,20 @@
 # Starts the Viewer on an app folder for the end-to-end tests:
 #   Rscript serve.R <package root> <config.json> <port>
 args <- commandArgs(TRUE)
-pkgload::load_all(args[[1]], quiet = TRUE)
-# the worker processes of the long computations load this source tree (ST-16)
-options(
-  cerebro.viewer_task_init = eval(
-    bquote(function() pkgload::load_all(.(args[[1]]), quiet = TRUE)),
-    globalenv()
+installed <- Sys.getenv("CNX_E2E_LIB")
+if (nzchar(installed)) {
+  .libPaths(c(installed, .libPaths()))
+  vapp_app <- getFromNamespace("vapp_app", "CerebroNexus")
+} else {
+  pkgload::load_all(args[[1]], quiet = TRUE)
+  # the worker processes of the long computations load this source tree (ST-16)
+  options(
+    cerebro.viewer_task_init = eval(
+      bquote(function() pkgload::load_all(.(args[[1]]), quiet = TRUE)),
+      globalenv()
+    )
   )
-)
+}
 # CNX_TASK_WORKERS sets the number of workers (0: the computations run in the
 # process that serves the sessions), for the timing of ST-16
 workers <- Sys.getenv("CNX_TASK_WORKERS", "")

@@ -20,6 +20,8 @@ export interface StoreOptions {
   maxInFlight?: number;
   /** A manifest already preloaded in the document. Consume it there while the workers start. */
   preloadedManifest?: string | null;
+  /** A small manifest included with the public projection shell. */
+  inlineManifest?: { url: string; text: string };
   /** Told of every task a worker ran, once it is over (for the probe and for timing). */
   onRequest?: (request: StoreRequest) => void;
 }
@@ -73,17 +75,25 @@ export function createStore(options: StoreOptions): Store {
   });
   const cache = new ByteCache<unknown>(options.maxBytes);
   const flying = new Map<string, InFlight>();
-  let preloadedManifest = options.preloadedManifest;
+  let manifestUrl = options.inlineManifest?.url ?? options.preloadedManifest;
+  let inlineManifest = options.inlineManifest?.text;
   let started = 0;
   let shared = 0;
 
   function readPreloadedManifest(url: string) {
     const controller = new AbortController();
+    const text = inlineManifest;
+    const source = text === undefined
+      ? download(fetch, url, controller.signal).then((data) => ({ data, bytes: 2 * data.byteLength }))
+      : Promise.resolve({ data: text, bytes: 2 * text.length });
     return {
-      promise: download(fetch, url, controller.signal).then((bytes) => {
+      promise: source.then(({ data, bytes }) => {
         try {
-          const result: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-          return { result, bytes: 2 * bytes.byteLength };
+          const value = typeof data === "string"
+            ? data.replace(/^\uFEFF/, "")
+            : new TextDecoder("utf-8", { fatal: true }).decode(data);
+          const result: unknown = JSON.parse(value);
+          return { result, bytes };
         } catch (error) {
           throw new StoreError(error instanceof Error ? error.message : String(error));
         }
@@ -102,7 +112,7 @@ export function createStore(options: StoreOptions): Store {
       if (error !== undefined) record.error = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
       options.onRequest(record);
     };
-    const run = task.kind === "json" && task.codec === "none" && task.url === preloadedManifest
+    const run = task.kind === "json" && task.codec === "none" && task.url === manifestUrl
       ? readPreloadedManifest(task.url)
       : pool.run(task, affinity);
     // `entry` may have been replaced under the same key by a later call, once
@@ -189,9 +199,10 @@ export function createStore(options: StoreOptions): Store {
     }),
     clear: () => cache.clear(),
     close() {
-      if (preloadedManifest != null) {
-        flying.get(taskKey({ kind: "json", codec: "none", url: preloadedManifest }))?.cancel();
-        preloadedManifest = null;
+      if (manifestUrl != null) {
+        flying.get(taskKey({ kind: "json", codec: "none", url: manifestUrl }))?.cancel();
+        manifestUrl = null;
+        inlineManifest = undefined;
       }
       pool.close();
     },

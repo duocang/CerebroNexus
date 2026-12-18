@@ -1,7 +1,7 @@
 // Entry of the Viewer bundle (spec 8.1): reads what the server wrote into the
 // page and starts the shell.
 import "./style.css";
-import { RequestLog, shinyPort } from "@cnx/bridge";
+import { RequestLog, viewerShiny } from "@cnx/bridge";
 import { createStore } from "@cnx/store";
 import type { WorkerLike } from "@cnx/store";
 import { ColourManagementPage } from "./colours/colours";
@@ -23,15 +23,20 @@ import type { Boot } from "./shell/start";
 
 export function mountViewer(boot: Boot, createWorker: () => WorkerLike): void {
   const log = new RequestLog();
+  const inline = document.querySelector<HTMLScriptElement>("#cnx-initial-manifest");
+  const url = inline?.dataset.url;
   const store = createStore({
     onRequest: (r) => log.add({ kind: r.kind, url: r.url, ok: r.ok, bytes: r.bytes, ms: r.ms, ...(r.error === undefined ? {} : { error: r.error }) }),
     createWorker,
     preloadedManifest: document.querySelector<HTMLLinkElement>("link[data-cnx-manifest]")?.href ?? null,
+    ...(inline && url && { inlineManifest: { url: new URL(url, document.baseURI).href, text: inline.textContent ?? "" } }),
     cores: navigator.hardwareConcurrency,
     maxBytes: 512 * 1024 * 1024,
   });
-  registerNativeTableBinding();
-  startViewer({ onDatasetReady(page, ds, manifest) {
+  const shiny = viewerShiny(document, registerNativeTableBinding);
+  startViewer({ ...(shiny.start && { afterFirstFrame: shiny.start }), onPage(page) {
+    if (page !== "projection") shiny.start?.();
+  }, onDatasetReady(page, ds, manifest) {
     if (page === "projection") void warmProjection(ds, manifest).catch(() => undefined);
-  }, doc: document, boot, store, port: shinyPort(), components: { data_info: DataInfoPage, groups: GroupsPage, marker_genes: rPage("marker_genes"), most_expressed_genes: rPage("most_expressed_genes"), enriched_pathways: rPage("enriched_pathways"), immune_repertoire: ImmunePage, hla_tcr_motifs: HlaPage, extra_material: rPage("extra_material"), gene_id_conversion: geneIdPage(store), about: rPage("about"), projection: ProjectionPage, gene_expression: ExpressionPage, spatial: SpatialPage, linked_views: LinkedPage, trajectory: TrajectoryPage, trekker: TrekkerPage, color_management: ColourManagementPage }, log, probeTarget: window });
+  }, doc: document, boot, store, port: shiny.port, components: { data_info: DataInfoPage, groups: GroupsPage, marker_genes: rPage("marker_genes"), most_expressed_genes: rPage("most_expressed_genes"), enriched_pathways: rPage("enriched_pathways"), immune_repertoire: ImmunePage, hla_tcr_motifs: HlaPage, extra_material: rPage("extra_material"), gene_id_conversion: geneIdPage(store), about: rPage("about"), projection: ProjectionPage, gene_expression: ExpressionPage, spatial: SpatialPage, linked_views: LinkedPage, trajectory: TrajectoryPage, trekker: TrekkerPage, color_management: ColourManagementPage }, log, probeTarget: window });
 }
