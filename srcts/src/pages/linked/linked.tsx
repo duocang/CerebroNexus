@@ -52,7 +52,7 @@ interface Drag {
   y: number;
 }
 
-export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode {
+export function LinkedPage({ shell, dataset, bridge, report, afterFirstFrame }: PageProps): VNode {
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const [session, setSession] = useState<LinkedSession | null>(null);
@@ -68,7 +68,16 @@ export function LinkedPage({ shell, dataset, bridge, report }: PageProps): VNode
     if (el === null || box === null) return;
     let renderer: Renderer;
     try {
-      renderer = createRenderer(el);
+      let firstFrame = afterFirstFrame;
+      renderer = createRenderer(el, firstFrame === undefined ? undefined : {
+        raf: (draw) => requestAnimationFrame(() => {
+          draw();
+          if (firstFrame !== undefined && renderer.stats.panelDraws > 0) {
+            requestAnimationFrame(firstFrame);
+            firstFrame = undefined;
+          }
+        }),
+      });
     } catch (e) {
       setFailure(e instanceof Error ? e.message : String(e));
       return;

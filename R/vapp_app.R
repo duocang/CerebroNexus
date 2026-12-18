@@ -63,7 +63,8 @@ vapp_ui <- function(config, service) {
 }
 
 # A private data set and pages that need Shiny from the outset use the
-# normal document. Match an unambiguous Projection address or its default.
+# normal document. The static Viewer pages match an unambiguous address or
+# the app's own choice of first page.
 vapp_defer_shiny <- function(config, req) {
   if (
     !identical(config$login, FALSE) ||
@@ -77,7 +78,8 @@ vapp_defer_shiny <- function(config, req) {
   }
   query <- shiny::parseQueryString(req$QUERY_STRING %||% "")
   if (!is.null(query[["_showcase_"]])) return(FALSE)
-  identical(query$page %||% config$initial_page, "projection")
+  page <- query$page %||% config$initial_page
+  page %in% c("projection", "linked_views", "spatial")
 }
 
 # The project's logo as the sidebar draws it: the dark letters take the text
