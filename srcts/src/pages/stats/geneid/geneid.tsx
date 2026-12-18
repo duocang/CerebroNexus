@@ -3,8 +3,9 @@
 // client-side search, sorting, pagination, row selection, copy and CSV export.
 import type { VNode } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { Store } from "@cnx/store";
 import { Box, LoadingCard, PageHeader } from "@cnx/ui";
-import type { PageProps } from "../../shell/shell";
+import type { PageComponent, PageProps } from "../../shell/shell";
 import { statsReport } from "../report";
 
 export type Organism = "hg38" | "mm10";
@@ -23,20 +24,11 @@ function save(blob: Blob, name: string): void {
 
 const tableCache = new Map<Organism, string[][]>();
 
-async function loadGeneIdTable(organism: Organism): Promise<string[][]> {
+async function loadGeneIdTable(store: Store, organism: Organism): Promise<string[][]> {
   const cached = tableCache.get(organism);
   if (cached !== undefined) return cached;
-  const resp = await fetch(`cnx-geneid/${organism}.tsv.gz`);
-  if (!resp.ok) throw new Error(`Failed to load ${organism} gene ID table (${resp.status})`);
-  const buf = new Uint8Array(await resp.arrayBuffer());
-  let text: string;
-  if (buf.length >= 2 && buf[0] === 0x1f && buf[1] === 0x8b) {
-    const stream = new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"));
-    text = await new Response(stream).text();
-  } else {
-    text = new TextDecoder().decode(buf);
-  }
-  const lines = text.split(/\r?\n/);
+  const url = new URL(`cnx-geneid/${organism}.tsv.gz`, document.baseURI).href;
+  const lines = await store.get({ kind: "text", url, codec: "gzip" });
   const rows: string[][] = [];
   for (let i = 1; i < lines.length; i++) {
     const line = lines[i];
@@ -60,7 +52,11 @@ function toCsv(columns: readonly string[], rows: ReadonlyArray<readonly string[]
   return out.join("\r\n");
 }
 
-export function GeneIdPage({ report }: PageProps): VNode {
+export function geneIdPage(store: Store): PageComponent {
+  return ({ report }) => <GeneIdPage report={report} store={store} />;
+}
+
+function GeneIdPage({ report, store }: Pick<PageProps, "report"> & { store: Store }): VNode {
   const [organism, setOrganism] = useState<Organism>("mm10");
   const [rows, setRows] = useState<string[][] | null>(() => tableCache.get("mm10") ?? null);
   const [error, setError] = useState<string | null>(null);
@@ -85,7 +81,7 @@ export function GeneIdPage({ report }: PageProps): VNode {
     setError(null);
     setSelected(new Set());
     setPage(0);
-    void loadGeneIdTable(organism).then(
+    void loadGeneIdTable(store, organism).then(
       (data) => {
         if (!live) return;
         setRows(data);
@@ -98,7 +94,7 @@ export function GeneIdPage({ report }: PageProps): VNode {
     return () => {
       live = false;
     };
-  }, [organism]);
+  }, [organism, store]);
 
   useEffect(() => {
     report(statsReport("gene_id_conversion", () => snapshot.current));
