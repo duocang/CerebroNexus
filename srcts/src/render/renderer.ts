@@ -4,11 +4,11 @@
 // cannot make the context gets the Canvas 2D renderer instead (spec 8.7).
 import { rotation3, sphereOf } from "@cnx/state";
 import type { Camera, Sphere } from "@cnx/state";
-import { canvas2dOnly } from "./backend";
+import { canvas2dOnly, recordGpuCapability } from "./backend";
 import { createCanvas2dRenderer } from "./canvas2d";
 import { FLAG_HIDDEN, FLAG_SELECTED } from "./flags";
-import { BufferCache, compileProgram, makeTexture, newStats, rendererName, SOFTWARE_RENDERER, uploadRgba } from "./gl";
-import type { UploadStats } from "./gl";
+import { BufferCache, makeTexture, newStats, rendererName, queueProgram, SOFTWARE_RENDERER, uploadRgba } from "./gl";
+import type { PendingProgram, UploadStats } from "./gl";
 import { paletteBytes, parseColor, RAMPS, rampBytes, RenderError } from "./palette";
 import type { RampName } from "./palette";
 import { OverlayDrawer } from "./overlay";
@@ -45,7 +45,7 @@ export interface SpaceInput {
   /** x, y of every point, y down for a spatial section. */
   xy: Float32Array;
   /** The place of each point in a fixed random order of all its cells (a permutation of 0..n-1). */
-  rank: Uint32Array;
+  rank: Uint32Array | (() => Uint32Array);
   bounds: Bounds;
   yDown: boolean;
   /** The third coordinate; a space that has it is drawn with a 3D camera. */
@@ -226,6 +226,8 @@ export interface Renderer {
   setPanel(id: string, spec: PanelSpec): void;
   removePanel(id: string): void;
   /** Redraw `id`, or every panel. Frames are merged: this only marks. */
+  /** Queue the ordinary point shaders while the first projection data are being read. */
+  preparePoints?(mode: "none" | "cat", threeD: boolean): void;
   invalidate(id?: string): void;
   /** Draw the marked panels now; returns how many were drawn. */
   flush(): number;
@@ -251,12 +253,17 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     gl = null;
   }
   // a canvas that was refused a WebGL2 context can still be given a 2D one
-  if (gl === null) return createCanvas2dRenderer(canvas, options);
+  if (gl === null) {
+    // A caller asking specifically for hardware has not tested software WebGL.
+    if (options.failIfMajorPerformanceCaveat !== true) recordGpuCapability(false);
+    return createCanvas2dRenderer(canvas, options);
+  }
 
   const stats = Object.assign(newStats(), { frames: 0, panelDraws: 0 });
   const buffers = new BufferCache(gl, stats);
   const name = rendererName(gl);
   const device = { name, software: SOFTWARE_RENDERER.test(name), backend: "webgl2" as const };
+  recordGpuCapability(!device.software);
   const maxPoint = (gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array)[1] ?? 1;
 
   const tiles = new TileCache(gl, stats, {
@@ -265,6 +272,7 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
   });
   const overlay = new OverlayDrawer(gl, buffers, stats, maxPoint, () => dpr);
   const programs = new Map<string, ProgramInfo>();
+  const pendingPrograms = new Map<string, PendingProgram>();
   const spaces = new Map<string, Space>();
   const panels = new Map<string, PanelSpec>();
   const gpu = new Map<string, PanelGpu>();
@@ -277,11 +285,17 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
   const raf = options.raf ?? ((cb: () => void) => globalThis.requestAnimationFrame(cb));
   const cancelRaf = options.cancelRaf ?? ((h: number) => globalThis.cancelAnimationFrame(h));
 
+  function programKey(mode: Mode, space3d: boolean, sized: boolean, morph: boolean): string {
+    return `${mode}${space3d ? "3" : "2"}${sized ? "s" : ""}${morph ? "m" : ""}`;
+  }
+
   function program(mode: Mode, space3d: boolean, sized: boolean, morph: boolean): ProgramInfo {
-    const key = `${mode}${space3d ? "3" : "2"}${sized ? "s" : ""}${morph ? "m" : ""}`;
+    const key = programKey(mode, space3d, sized, morph);
     const have = programs.get(key);
     if (have !== undefined) return have;
-    const prog = compileProgram(gl as WebGL2RenderingContext, vertexSource(mode, space3d, sized, morph), fragmentSource());
+    const pending = pendingPrograms.get(key);
+    pendingPrograms.delete(key);
+    const prog = (pending ?? queueProgram(gl as WebGL2RenderingContext, vertexSource(mode, space3d, sized, morph), fragmentSource())).finish();
     const loc: ProgramInfo["loc"] = {};
     for (const u of UNIFORMS) loc[u] = (gl as WebGL2RenderingContext).getUniformLocation(prog, u);
     const attr: ProgramInfo["attr"] = {};
@@ -398,8 +412,10 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       if (rank >= 0) g.vertexAttrib1f(rank, 0);
     } else {
       if (space.rankF === null) {
+        const order = typeof space.rank === "function" ? space.rank() : space.rank;
+        check("rank", space.n, order.length);
         const values = new Float32Array(space.n);
-        for (let i = 0; i < space.n; i++) values[i] = (space.rank[i] as number) / space.n;
+        for (let i = 0; i < space.n; i++) values[i] = (order[i] as number) / space.n;
         space.rankF = values;
       }
       attrib(rank, buffers.get(space.rankF), 1, g.FLOAT, false);
@@ -529,7 +545,7 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
     addSpace(id, input) {
       const n = input.xy.length / 2;
       if (!Number.isInteger(n)) throw new RenderError("xy needs two values per point");
-      check("rank", n, input.rank.length);
+      if (typeof input.rank !== "function") check("rank", n, input.rank.length);
       const old = spaces.get(id);
       if (old !== undefined) dropSpace(old);
       if (input.z !== undefined) check("z", n, input.z.length);
@@ -600,6 +616,11 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       if (slot?.palette) (gl as WebGL2RenderingContext).deleteTexture(slot.palette);
       gpu.delete(id);
     },
+    preparePoints(mode, threeD) {
+      const key = programKey(mode, threeD, false, false);
+      if (programs.has(key) || pendingPrograms.has(key)) return;
+      pendingPrograms.set(key, queueProgram(gl, vertexSource(mode, threeD, false, false), fragmentSource()));
+    },
     invalidate,
     flush,
     release(column) {
@@ -628,6 +649,8 @@ export function createRenderer(canvas: HTMLCanvasElement | OffscreenCanvas, opti
       tiles.dispose();
       overlay.dispose();
       for (const slot of gpu.values()) if (slot.palette) (gl as WebGL2RenderingContext).deleteTexture(slot.palette);
+      for (const pending of pendingPrograms.values()) pending.dispose();
+      pendingPrograms.clear();
       programs.clear();
       spaces.clear();
       panels.clear();

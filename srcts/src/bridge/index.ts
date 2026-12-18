@@ -8,6 +8,6 @@ export type { BldAttached, BldContent, BldFile, BldTrajectory } from "./bldconte
 export type { BldAssay, BldBuild, BldColumn, BldDataset, BldDemo, BldDetected, BldDownload, BldExample, BldMeta, BldNote, BldPicture, BldProject, BldRecentProject, BldReduction, BldResult, BldIssue, BldJob, BldPreview, BldReply, BldState, BldUpload, BuilderBridge, BuildPhase, DatasetStatus, IssueLevel, JobState, ValuesState } from "./bldbridge";
 export { installBuilderProbe } from "./bldprobe";
 export type { BuilderProbe, BuilderProbeSource, ProbeBuildState, ProbeDataset, ProbeOutput, ProbePreview, ProbeProblem } from "./bldprobe";
-export { registerShinyOutput, setShinyInput, shinyPort } from "./shiny";
+export { registerShinyOutput, setShinyInput, shinyPort, viewerShiny } from "./shiny";
 export { installProbe, RequestLog } from "./probe";
 export type { PageReport, Probe, ProbeCard, ProbeChart, ProbeChartPanel, ProbeColorBy, ProbeExport, ProbeFileExport, ProbeFilters, ProbeJsonExport, ProbeLegend, ProbeLinkExport, ProbeOverlays, ProbePanel, ProbePngExport, ProbeSelection, ProbeSource, ProbeSummary, ProbeTable, RequestRecord } from "./probe";

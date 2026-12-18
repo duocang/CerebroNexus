@@ -232,7 +232,7 @@ export function createCanvas2dRenderer(canvas: HTMLCanvasElement | OffscreenCanv
     addSpace(id, input) {
       const n = input.xy.length / 2;
       if (!Number.isInteger(n)) throw new RenderError("xy needs two values per point");
-      check("rank", n, input.rank.length);
+      if (typeof input.rank !== "function") check("rank", n, input.rank.length);
       if (input.z !== undefined) check("z", n, input.z.length);
       if (input.xy2 !== undefined) check("xy2", n * 2, input.xy2.length);
       const sphere = input.z === undefined ? null : sphereOf(input.xy, input.z);

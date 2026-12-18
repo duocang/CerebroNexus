@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { createPicker } from "@cnx/interact";
 import { browserPickWorker } from "@cnx/interact";
 import type { Picker } from "@cnx/interact";
-import { warmProjection } from "./data";
+import { initialChoice, warmProjection } from "./data";
 import { createRenderer } from "@cnx/render";
 import type { Renderer } from "@cnx/render";
 import { CellCardView } from "./cardview";
@@ -68,7 +68,7 @@ function ProjectionInfo() {
   );
 }
 
-export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
+export function ProjectionPage({ shell, dataset, bridge, report, afterFirstFrame }: PageProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const [session, setSession] = useState<ProjectionSession | null>(null);
@@ -95,7 +95,16 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
     void warmProjection(dataset).catch(() => undefined);
     let renderer: Renderer;
     try {
-      renderer = createRenderer(el);
+      let firstFrame = afterFirstFrame;
+      renderer = createRenderer(el, firstFrame === undefined ? undefined : {
+        raf: (draw) => requestAnimationFrame(() => {
+          draw();
+          if (firstFrame !== undefined && renderer.stats.panelDraws > 0) {
+            requestAnimationFrame(firstFrame);
+            firstFrame = undefined;
+          }
+        }),
+      });
     } catch (e) {
       setFailure(e instanceof Error ? e.message : String(e));
       return;
@@ -114,6 +123,11 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
     };
     void dataset.manifest().then(async (m) => {
       if (!live) return;
+      if (m.projections.length !== 0 && renderer.preparePoints !== undefined) {
+        const { projection, group } = initialChoice(m);
+        const first = m.projections.find((p) => p.id === projection);
+        if (first !== undefined) renderer.preparePoints(group === null ? "none" : "cat", first.dims === 3);
+      }
       made = new ProjectionSession(dataset, m, renderer, picker, readTokens());
       made.usePalette(shell.palette.value);
       fit();

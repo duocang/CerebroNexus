@@ -1,5 +1,5 @@
 // What a worker does with a task: fetch, inflate, decode (spec 8.5). The page
-// never does any of it. `serve()` connects this to a port: a Web Worker's
+// only decodes the small manifest preloaded for Viewer startup. `serve()` connects this to a port: a Web Worker's
 // `self` in the browser, an adapter in tests.
 import {
   decodeJson,
@@ -11,6 +11,8 @@ import {
 } from "@cnx/protocol";
 import type { GeneRecord } from "@cnx/protocol";
 import { ByteCache } from "./cache";
+import { download } from "./download";
+import type { Fetcher } from "./download";
 import { createJ2kDecoder } from "./tile-j2k";
 import { decodeJpegWithBrowser } from "./tile-jpeg";
 import type { JpegDecoder } from "./tile-jpeg";
@@ -24,8 +26,6 @@ export interface Port {
   postMessage(message: FromWorker, transfer?: Transferable[]): void;
   onmessage: ((event: { data: ToWorker }) => void) | null;
 }
-
-export type Fetcher = (url: string, init: { signal: AbortSignal }) => Promise<Response>;
 
 export interface CoreOptions {
   fetch?: Fetcher;
@@ -53,18 +53,6 @@ interface Done {
   result: unknown;
   bytes: number;
   transfer: Transferable[];
-}
-
-async function download(fetchFn: Fetcher, url: string, signal: AbortSignal): Promise<Uint8Array> {
-  let res: Response;
-  try {
-    res = await fetchFn(url, { signal });
-  } catch (e) {
-    if (signal.aborted) throw e;
-    throw new StoreError(`${url}: ${e instanceof Error ? e.message : String(e)}`);
-  }
-  if (!res.ok) throw new StoreError(`${url}: HTTP ${res.status}`, res.status);
-  return new Uint8Array(await res.arrayBuffer());
 }
 
 function buffersOf(arrays: Iterable<ArrayBufferView>): ArrayBuffer[] {

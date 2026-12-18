@@ -6,7 +6,7 @@ import { axes2d, rotation3, scale3 } from "@cnx/state";
 import type { Bounds, Sphere } from "@cnx/state";
 import { FLAG_HIDDEN, FLAG_SELECTED } from "./flags";
 import { parseColor, RAMPS, rampBytes, RenderError } from "./palette";
-import type { Coloring, PanelSpec } from "./renderer";
+import type { Coloring, PanelSpec, SpaceInput } from "./renderer";
 
 export type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -14,7 +14,7 @@ export type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 export interface PointSpace {
   n: number;
   xy: Float32Array;
-  rank: Uint32Array;
+  rank: SpaceInput["rank"];
   bounds: Bounds;
   yDown: boolean;
   z?: Float32Array | undefined;
@@ -111,7 +111,9 @@ const rgbaText = (rgb: number, alpha: number): string => `rgba(${Math.floor(rgb 
  * of the canvas). At most `cap` points are drawn: of the ones to be drawn, those that come first in the fixed random order.
  */
 export function drawPoints(g: Ctx, spec: PanelSpec, space: PointSpace, dpr: number, cap: number): PointsResult {
-  const { n, flags, rank } = space;
+  const { n, flags } = space;
+  const rank = typeof space.rank === "function" ? space.rank() : space.rank;
+  check("rank", n, rank.length);
   const camera = spec.camera;
   if (space.sizes !== undefined) check("sizes", n, space.sizes.length);
   const keyOf = keyerOf(spec.coloring, n);
