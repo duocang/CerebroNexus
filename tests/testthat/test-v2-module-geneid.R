@@ -18,20 +18,10 @@ test_that("the table of the species chosen is the one shown, whole, with the fou
     session$setInputs(organism = "human")
     expect_false(is.null(output$table))
   })
-  widget <- vapp_geneid_datatable(vapp_geneid_table("human"))
-  options <- widget$x$options
-  expect_equal(unlist(options$buttons), c("copy", "excel", "csv", "print"))
-  expect_equal(options$pageLength, 50)
-  expect_true(options$scrollX)
-  expect_true(options$deferRender)
-  # the search box is there, the row of filters under the header is not
-  expect_match(options$dom, "f")
-  # there is no menu of page lengths, as on the old page
-  expect_false(grepl("l", options$dom, fixed = TRUE))
-  expect_equal(widget$x$filter, "none")
-  # every row goes to the browser
-  expect_equal(length(widget$x$data[[1L]]), nrow(vapp_geneid_table("human")))
-  expect_equal(options$select$style, "multi")
+  payload <- vapp_geneid_datatable(vapp_geneid_table("human"))
+  expect_identical(payload$pageLength, 50L)
+  expect_false(payload$filter)
+  expect_equal(length(payload$data[[1L]]), nrow(vapp_geneid_table("human")))
 })
 
 test_that("the page's table is the table of the species, as the old page read it", {
@@ -100,14 +90,20 @@ test_that("About has the names, the links that open in a new window, the citatio
   expect_false(grepl("browser", html, fixed = TRUE))
 })
 
-test_that("both packaged Gene ID tables preserve every escaped column", {
+test_that("the browser references preserve the original annotation and row order", {
   for (species in VAPP_GENEID_ORGANISMS) {
-    packed <- vapp_geneid_widget(species)
-    plain <- vapp_geneid_datatable(vapp_geneid_table(species))
-    encode <- function(w) {
-      jsonlite::toJSON(w$preRenderHook(w)$x, dataframe = "columns",
-                       na = "null", json_verbatim = TRUE, auto_unbox = TRUE)
-    }
-    expect_identical(encode(packed), encode(plain))
+    genome <- c(mouse = "mm10", human = "hg38")[[species]]
+    browser <- system.file(
+      "web",
+      "geneid",
+      paste0(genome, ".tsv.gz"),
+      package = "CerebroNexus"
+    )
+    source <- system.file(
+      "extdata",
+      VAPP_GENEID_FILES[[species]],
+      package = "CerebroNexus"
+    )
+    expect_identical(readLines(gzfile(browser)), readLines(xzfile(source)))
   }
 })

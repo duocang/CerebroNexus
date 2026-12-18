@@ -183,10 +183,7 @@ getMarkerGenes <- function(
           exists('genes_on_cell_surface', inherits = FALSE) &&
             "gene" %in% colnames(results)
         ) {
-          results <- results %>%
-            dplyr::mutate(
-              on_cell_surface = .data$gene %in% genes_on_cell_surface
-            )
+          results$on_cell_surface <- results$gene %in% genes_on_cell_surface
         }
       }
 
@@ -194,13 +191,9 @@ getMarkerGenes <- function(
       ##   column; not sure this will work with every test that can be selected
       ## - move "gene" column further to the front, if it exists
       if ("cluster" %in% colnames(results)) {
-        results <- results %>%
-          dplyr::rename(!!current_group := "cluster") %>%
-          dplyr::select(
-            dplyr::all_of(current_group),
-            dplyr::any_of("gene"),
-            dplyr::everything()
-          )
+        names(results)[names(results) == "cluster"] <- current_group
+        lead <- intersect(c(current_group, "gene"), colnames(results))
+        results <- results[, c(lead, setdiff(colnames(results), lead)), drop = FALSE]
       }
 
       ## add results to Seurat object

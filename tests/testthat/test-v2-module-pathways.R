@@ -87,14 +87,9 @@ test_that("an Enrichr table starts without its older p-value columns, which stay
       source_hidden <- vapp_pathways_hidden(x),
       c("Old.P.value", "Old.Adjusted.P.value")
     )
-    # the widget hides exactly them (0-based positions)
     w <- vapp_result_datatable(x, hide = source_hidden)
-    hidden <- unlist(lapply(
-      w$x$options$columnDefs,
-      function(d) if (isFALSE(d$visible)) d$targets
-    ))
-    expect_equal(hidden, match(source_hidden, names(x)) - 1L)
-    expect_match(output$table, "Old.P.value", fixed = TRUE)
+    expect_equal(unlist(w$hide), source_hidden)
+    expect_true("Old.P.value" %in% unlist(output$table$columns))
   })
 })
 

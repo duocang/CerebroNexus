@@ -14,11 +14,11 @@ test_that("each page has a hidden block with its own controls, made once", {
   expect_match(html, 'id="cnx-stat-hla_tcr_motifs"', fixed = TRUE)
   expect_match(html, 'id="hla_tcr_motifs-allele"', fixed = TRUE)
   expect_match(html, 'id="hla_tcr_motifs-summary-table"', fixed = TRUE)
-  for (page in c("extra_material", "gene_id_conversion", "about")) {
+  for (page in c("extra_material", "about")) {
     expect_match(html, sprintf('id="cnx-stat-%s"', page), fixed = TRUE)
   }
-  expect_equal(lengths(regmatches(html, gregexpr("cnx-stat-block", html))), 8L)
-  expect_equal(lengths(regmatches(html, gregexpr('hidden', html))) >= 8L, TRUE)
+  expect_equal(lengths(regmatches(html, gregexpr("cnx-stat-block", html))), 7L)
+  expect_equal(lengths(regmatches(html, gregexpr('hidden', html))) >= 7L, TRUE)
   # no control is made by the server (spec 7.3): the places the server writes
   # are the hosts of the immune and Extra material figures, so that plotly's
   # script comes with the first figure and not with every page
@@ -41,7 +41,6 @@ test_that("the pages of the app are the ones the Viewer lists, each with a serve
       "immune_repertoire",
       "hla_tcr_motifs",
       "extra_material",
-      "gene_id_conversion",
       "about"
     )
   )
@@ -55,7 +54,7 @@ test_that("the pages of the app are the ones the Viewer lists, each with a serve
   }
   expect_true(all(
     vapply(
-      pages[c(5L, 8L)],
+      pages[c(5L, 7L)],
       function(p) "config" %in% names(formals(p$server)),
       TRUE
     )
@@ -155,8 +154,10 @@ test_that("a deferred module is bound once and retains its session config", {
 test_that("static statistics blocks match the union of all available pages", {
   config <- list(upload_ui = FALSE)
   attr(config, "available_pages") <- c("markers", "immune", "expression")
-  ids <- function(config) vapply(vapp_stat_pages(config), function(p) p$page, "")
-  expect_setequal(ids(config), c("marker_genes", "immune_repertoire", "about", "gene_id_conversion"))
+  ids <- function(config) {
+    vapply(vapp_stat_pages(config), function(p) p$page, "")
+  }
+  expect_setequal(ids(config), c("marker_genes", "immune_repertoire", "about"))
   html <- as.character(htmltools::renderTags(vapp_stat_pages_ui(config))$html)
   expect_match(html, "cnx-stat-immune_repertoire")
   expect_false(grepl("cnx-stat-hla_tcr_motifs", html))

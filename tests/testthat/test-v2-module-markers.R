@@ -102,7 +102,7 @@ test_that("the table renders and the downloads hold the table as stored, in the 
   shiny::testServer(vapp_markers_server, args = module_args(ds), {
     session$setInputs(first = "seurat", second = "cluster", subgroup = "1")
     session$setInputs(show_all = TRUE)
-    expect_match(output$table, "avg_log2FC", fixed = TRUE)
+    expect_true("avg_log2FC" %in% unlist(output$table$columns))
     expect_equal(stem(), "marker_genes_by_seurat_cluster")
     csv <- output$csv
     x <- utils::read.csv(csv, check.names = FALSE)

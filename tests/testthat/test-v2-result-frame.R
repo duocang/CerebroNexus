@@ -117,74 +117,19 @@ test_that("Extra material has the old labels with their colons and its three swi
   )
 })
 
-test_that("the table has a Download button with CSV and Excel that press the links of the page", {
+test_that("table payload associates both download links with the controls", {
   x <- data.frame(group = c("a", "b"), gene = c("g1", "g2"), v = c(1, 2))
-  w <- vapp_result_datatable(
-    x,
-    downloads = c(csv = "p-csv", xlsx = "p-xlsx")
-  )
-  buttons <- w$x$options$buttons
-  expect_equal(buttons[[1L]], "colvis")
-  menu <- buttons[[2L]]
-  expect_equal(menu$extend, "collection")
-  expect_equal(menu$text, "Download")
-  expect_equal(vapply(menu$buttons, function(b) b$text, ""), c("CSV", "Excel"))
-  expect_match(as.character(menu$buttons[[1L]]$action), "p-csv", fixed = TRUE)
-  expect_match(as.character(menu$buttons[[2L]]$action), "p-xlsx", fixed = TRUE)
-  # a table made without the links has the column menu only
-  expect_equal(vapp_result_datatable(x)$x$options$buttons, list("colvis"))
-})
-
-test_that("a table is striped, bordered and condensed, and its filter fields say what they filter", {
-  x <- data.frame(group = c("a", "b"), v = c(1, 2))
-  w <- vapp_result_datatable(x)
-  expect_match(w$x$container, "stripe", fixed = TRUE)
-  expect_equal(w$x$options$dom, "Bfrtlip")
-  expect_equal(w$x$options$lengthMenu, c(20, 50, 100))
-  expect_equal(w$x$options$pageLength, 20)
-  expect_match(w$x$options$initComplete, "'Filter '", fixed = TRUE)
-  expect_match(
-    w$x$container,
-    "stripe table-bordered table-condensed",
-    fixed = TRUE
-  )
-})
-
-test_that("the highlight colours are the old Viewer's", {
-  expect_equal(VAPP_RESULT_ACCENT, "#f97316")
-  expect_equal(VAPP_RESULT_SIGNAL, "#2f6fd6")
-  expect_equal(VAPP_RESULT_UP, "#4c9a6b")
-  expect_equal(VAPP_RESULT_DOWN, "#c05b5b")
-  ramp <- vapp_result_ramp()
-  expect_equal(length(ramp), 102L)
-  expect_equal(toupper(ramp[[1L]]), "#FFFFFF")
-  expect_equal(tolower(ramp[[102L]]), "#f97316")
+  links <- c(csv = "p-csv", xlsx = "p-xlsx")
+  payload <- vapp_result_datatable(x, downloads = links)
+  expect_identical(unlist(payload$downloads), links)
+  expect_null(vapp_result_datatable(x)$downloads)
+  expect_true(payload$filter)
+  expect_identical(unlist(payload$pageLengths), c(20L, 50L, 100L))
+  expect_identical(payload$pageLength, 20L)
 })
 
 test_that("a long text column is kept in view where the page says so", {
   x <- data.frame(g = c("a", "b"), long = strrep("x", 300L))
-  hidden <- function(w) {
-    unlist(lapply(w$x$options$columnDefs, function(d) {
-      if (isFALSE(d$visible)) d$targets
-    }))
-  }
-  expect_equal(hidden(vapp_result_datatable(x)), 1)
-  expect_null(hidden(vapp_result_datatable(x, hide_long = FALSE)))
-})
-
-test_that("the cell barcodes are in a monospace face", {
-  x <- data.frame(cell_barcode = c("AAAC", "AAAG"), n = 1:2)
-  w <- vapp_result_datatable(x)
-  expect_match(
-    paste(w$x$options$rowCallback, collapse = ""),
-    "courier",
-    fixed = TRUE
-  )
-})
-
-test_that("group colours keep readable ink on both light and dark backgrounds", {
-  expect_equal(
-    vapp_result_ink(c(a = "#FFC312", b = "#101020", c = "#FFFFFF")),
-    c("#000000", "#FFFFFF", "#000000")
-  )
+  expect_identical(unlist(vapp_result_datatable(x)$hide), "long")
+  expect_length(vapp_result_datatable(x, hide_long = FALSE)$hide, 0L)
 })

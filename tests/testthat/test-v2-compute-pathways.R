@@ -59,11 +59,7 @@ test_that("the two older p-value columns of an Enrichr table start hidden, other
 test_that("a long text column of a GSVA table starts hidden through the length rule (ENR-003)", {
   x <- data.frame(group = "a", genes = strrep("G1,", 120), p = 0.1)
   w <- vapp_result_datatable(x)
-  hidden <- unlist(lapply(
-    w$x$options$columnDefs,
-    function(d) if (isFALSE(d$visible)) d$targets
-  ))
-  expect_equal(hidden, 1L)
+  expect_identical(unlist(w$hide), "genes")
 })
 
 test_that("the file is called enriched_pathways_by_<method>_<grouping> (ENR-006)", {

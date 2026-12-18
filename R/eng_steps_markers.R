@@ -250,11 +250,14 @@ eng_enrichr_terms <- function(answer, databases, settings) {
     }
     kept$db <- db
     if (nrow(kept) > settings$max_terms) {
-      kept <- dplyr::slice_min(
-        kept,
-        n = settings$max_terms,
-        order_by = .data$Adjusted.P.value
-      )
+      ord <- order(kept$Adjusted.P.value, na.last = NA)
+      if (settings$max_terms < 1L) {
+        ord <- integer()
+      } else if (length(ord) > settings$max_terms) {
+        cutoff <- kept$Adjusted.P.value[ord[settings$max_terms]]
+        ord <- ord[kept$Adjusted.P.value[ord] <= cutoff]
+      }
+      kept <- kept[ord, , drop = FALSE]
     }
     kept
   })
@@ -341,7 +344,6 @@ eng_marker_tables <- function(fragment, method, scratch) {
 
 eng_run_pathways <- function(ctx) {
   eng_need_package("httr", "to ask Enrichr")
-  eng_need_package("dplyr", "to filter Enrichr's answers")
   markers <- ctx$dataset$analyses$markers
   from <- if (identical(markers$mode, "import")) {
     "attach"

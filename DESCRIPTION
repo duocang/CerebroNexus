@@ -32,9 +32,6 @@ biocViews:
   Transcriptomics,
   Visualization
 Imports:
-  colourpicker (>= 1.0),
-  dplyr (>= 1.0.0),
-  DT (>= 0.14.0),
   fs,
   htmltools,
   jsonlite,
@@ -48,8 +45,6 @@ Imports:
   qs2,
   rlang (>= 1.0.0),
   shiny (>= 1.8.1),
-  shinycssloaders (>= 1.0.0),
-  shinyWidgets (>= 0.5.0),
   stats,
   utils
 Suggests:

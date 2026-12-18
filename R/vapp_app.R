@@ -232,6 +232,11 @@ vapp_app_object <- function(config) {
     onStart = function() {
       shiny::addResourcePath("cnx-web", web)
       shiny::onStop(function() shiny::removeResourcePath("cnx-web"))
+      geneid_dir <- system.file("web", "geneid", package = "CerebroNexus")
+      if (nzchar(geneid_dir) && dir.exists(geneid_dir)) {
+        shiny::addResourcePath("cnx-geneid", geneid_dir)
+        shiny::onStop(function() shiny::removeResourcePath("cnx-geneid"))
+      }
       # the worker processes of the long computations (ST-16) end with the app
       shiny::onStop(vapp_task_stop)
       shiny::onStop(vapp_tile_stop)

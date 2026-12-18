@@ -76,27 +76,27 @@ export function tableOf(root: ParentNode, id: string): TableState | null {
   const table = holder?.querySelector(".dataTables_scrollBody table.dataTable") ?? holder?.querySelector("table.dataTable") ?? null;
   if (holder === null || table === null || !visible(table)) return null;
   const head = table.closest(".dataTables_wrapper")?.querySelector(".dataTables_scrollHead table") ?? table;
-  const columns = Array.from(head.querySelectorAll("thead tr:first-child th")).map((th) => text(th));
+  const columns = Array.from(head.querySelectorAll("thead tr:first-child th")).map((th) => text(th.querySelector("button") ?? th).replace(/ [\u25be\u25b4]$/, ""));
   const rows = Array.from(table.querySelectorAll("tbody tr"))
-    .filter((tr) => tr.querySelector("td.dataTables_empty") === null)
+    .filter((tr) => tr.querySelector("td.dataTables_empty, td.cnx-table-empty") === null)
     .map((tr) => Array.from(tr.querySelectorAll("td")).map((td) => text(td)));
-  const info = text(holder.querySelector(".dataTables_info"));
+  const info = text(holder.querySelector(".cnx-paged-info, .dataTables_info"));
   // the rows of a server-side table come after the table is drawn
   if (!/^Showing/.test(info)) return null;
   const numbers = (info.match(/[\d,]+/g) ?? []).map(count);
   const total = numbers[2] ?? 0;
-  const length = holder.querySelector<HTMLSelectElement>(".dataTables_length select");
+  const length = holder.querySelector<HTMLSelectElement>(".cnx-paged-foot select, .dataTables_length select");
   return {
     columns,
     rows,
     info,
     total,
-    unfiltered: numbers[3] ?? total,
+    unfiltered: Number(holder.querySelector(".cnx-native-wrap")?.getAttribute("data-unfiltered") ?? numbers[3] ?? total),
     // A table without the length menu (dom "Bfrtip", as the old Gene ID page has) shows the page length in its info line.
     pageLength: length !== null ? Number(length.value) : numbers[0] === 1 && (numbers[1] ?? 0) < total ? (numbers[1] ?? null) : null,
-    filters: holder.querySelector(".dataTables_scrollHead thead tr:nth-child(2) input, thead tr:nth-child(2) input") !== null,
+    filters: holder.querySelector(".dataTables_scrollHead thead tr:nth-child(2) input, thead tr:nth-child(2) input, thead tr:nth-child(2) select") !== null,
     columnMenu: Array.from(holder.querySelectorAll("button")).some((b) => /column visibility/i.test(text(b))),
-    downloadMenu: Array.from(holder.querySelectorAll("button")).some((b) => /^download/i.test(text(b))),
+    downloadMenu: Array.from(holder.querySelectorAll("button")).some((b) => /^(Download|CSV|Excel)/i.test(text(b))),
   };
 }
 

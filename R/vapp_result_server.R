@@ -6,6 +6,7 @@
 # set, a table is read once for a (fingerprint, method, grouping) and cached.
 vapp_result_server <- function(id, dataset, palette, source) {
   shiny::moduleServer(id, function(input, output, session) {
+    table_cache <- new.env(parent = emptyenv())
     fingerprint <- shiny::reactive({
       ds <- dataset()
       if (is.null(ds)) NULL else ds$fingerprint
@@ -161,7 +162,7 @@ vapp_result_server <- function(id, dataset, palette, source) {
         x
       }
     })
-    output$table <- DT::renderDT({
+    output$table <- vapp_render_table({
       x <- shown()
       shiny::req(is.data.frame(x))
       ds <- open_ds()
@@ -176,6 +177,8 @@ vapp_result_server <- function(id, dataset, palette, source) {
           hide = source$hide(x),
           hide_long = !isFALSE(source$hide_long),
           downloads = c(csv = session$ns("csv"), xlsx = session$ns("xlsx")),
+          query = if (vapp_result_remote(x)) input$table_query,
+          cache = table_cache,
           colors = if (vapp_result_grouped(x, group())) {
             vapp_result_level_colors(ds, group(), palette())
           } else {
@@ -202,9 +205,22 @@ vapp_result_server <- function(id, dataset, palette, source) {
     download_frame <- function() {
       x <- shown()
       shiny::req(is.data.frame(x))
+      if (vapp_result_remote(x)) {
+        finite <- if (identical(table_cache$source, x)) {
+          table_cache$presentation$table
+        } else {
+          vapp_result_finite(x)
+        }
+        rows <- vapp_result_table_rows(finite, input$table_query, table_cache)
+        return(x[rows, , drop = FALSE])
+      }
       rows <- input$table_rows_all
       if (!is.null(rows)) {
-        x <- x[rows, , drop = FALSE]
+        x <- x[
+          rows[!is.na(rows) & rows >= 1L & rows <= nrow(x)],
+          ,
+          drop = FALSE
+        ]
       }
       x
     }

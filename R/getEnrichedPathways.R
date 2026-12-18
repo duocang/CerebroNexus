@@ -245,19 +245,24 @@ getEnrichedPathways <- function(
             simplify = FALSE,
             function(x) {
               ## apply cut-off of adj. p-value and add database info as column
-              table_filtered <- data_from_enrichr[[x]] %>%
-                dplyr::filter(.data$Adjusted.P.value <= adj_p_cutoff) %>%
-                dplyr::mutate(db = x)
+              tbl <- data_from_enrichr[[x]]
+              keep <- !is.na(tbl$Adjusted.P.value) &
+                tbl$Adjusted.P.value <= adj_p_cutoff
+              table_filtered <- tbl[keep, , drop = FALSE]
+              table_filtered$db <- rep(x, nrow(table_filtered))
 
               ## check if too many entries were received
               ## ... more entries than set in "max_terms" were found
               if (nrow(table_filtered) > max_terms) {
                 ## sort terms by adj. p-value and take top "max_terms" terms
-                table_filtered <- dplyr::slice_min(
-                  table_filtered,
-                  n = max_terms,
-                  order_by = .data$Adjusted.P.value
-                )
+                ord <- order(table_filtered$Adjusted.P.value, na.last = NA)
+                if (max_terms < 1L) {
+                  ord <- integer()
+                } else if (length(ord) > max_terms) {
+                  cutoff <- table_filtered$Adjusted.P.value[ord[max_terms]]
+                  ord <- ord[table_filtered$Adjusted.P.value[ord] <= cutoff]
+                }
+                table_filtered <- table_filtered[ord, , drop = FALSE]
 
                 ## ... no entries left after filtering
               } else if (nrow(table_filtered) == 0) {
@@ -313,17 +318,18 @@ getEnrichedPathways <- function(
       } else {
         ## add group level info as column
         for (i in names(results)) {
-          results[[i]] <- dplyr::mutate(results[[i]], !!current_group := i)
+          results[[i]][[current_group]] <- i
         }
 
         ## - merge results from different group levels into single table
         ## - put columns in right order
-        results <- do.call(rbind, results) %>%
-          dplyr::select(
-            dplyr::all_of(current_group),
-            'db',
-            dplyr::everything()
-          )
+        results <- do.call(rbind, results)
+        lead <- c(current_group, "db")
+        results <- results[,
+          c(lead, setdiff(colnames(results), lead)),
+          drop = FALSE
+        ]
+        rownames(results) <- NULL
 
         ## factorize group levels and databases
         group_levels_with_results <- group_levels[

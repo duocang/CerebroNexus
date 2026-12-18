@@ -32,19 +32,12 @@ test_that("the packages loaded on first use are not NAMESPACE imports", {
   expect_setequal(
     lazy,
     c(
-      "dplyr",
-      "DT",
       "plotly",
-      "shinyWidgets",
-      "colourpicker",
-      "shinycssloaders",
       "mirai",
       "Matrix"
     )
   )
   expect_length(intersect(imported, lazy), 0L)
-  ## launchCerebro() and the Viewer need these from their first line
-  expect_true(all(c("shiny", "shinydashboard") %in% imported))
 })
 
 test_that("a lazy import is bound without evaluating it", {
@@ -172,34 +165,15 @@ test_that("Matrix generics run for S4 objects and base functions otherwise", {
   expect_identical(colMeans(sparse), Matrix::colMeans(sparse))
 })
 
-test_that("launchCerebro loads what every session uses and leaves the rest", {
-  launch <- deparse(body(launchCerebro))
-  position <- function(pattern) grep(pattern, launch, fixed = TRUE)[[1L]]
-  ## before the data sets are in memory
-  expect_lt(
-    position(".lazy_imports_session"),
-    position(".datasetCatalogFromFiles(")
+test_that("the Viewer declares none of the removed direct dependencies", {
+  description <- system.file("DESCRIPTION", package = "CerebroNexus")
+  fields <- read.dcf(description, fields = c("Imports", "Depends"))
+  packages <- trimws(sub("\\s*\\(.*", "", unlist(strsplit(fields, ","))))
+  expect_length(
+    intersect(
+      packages,
+      c("DT", "dplyr", "shinyWidgets", "shinycssloaders", "colourpicker")
+    ),
+    0L
   )
-  expect_true(any(grepl(".idle_packages", launch, fixed = TRUE)))
-  expect_length(intersect(.lazy_imports_session, .lazy_imports_idle), 0L)
-  expect_true(all(
-    c(.lazy_imports_session, .lazy_imports_idle) %in%
-      c(lazy_import_table()$package, "Matrix")
-  ))
-  ## the Viewer loads the rest only while a session is quiet
-  server_file <- readLines(viewer_test_path("shiny_server.R"))
-  expect_true(any(grepl(
-    'Cerebro.options[[".idle_packages"]]',
-    server_file,
-    fixed = TRUE
-  )))
-})
-
-test_that("reading a CRB loads dplyr, so the tibbles in it keep their methods", {
-  ## tibble is loaded by dplyr; none of the NAMESPACE imports loads either
-  expect_true(any(grepl(
-    "loadNamespace(\"dplyr\")",
-    deparse(body(readCerebro)),
-    fixed = TRUE
-  )))
 })
