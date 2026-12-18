@@ -85,14 +85,23 @@ vapp_extra_server <- function(id, dataset, selection, palette) {
         format = !isFALSE(input$format),
         highlight = !isFALSE(input$highlight),
         filter = vapp_extra_filter(nrow(x), ncol(x)),
-        downloads = c(csv = ns("csv"), xlsx = ns("xlsx"))
+        downloads = c(csv = ns("csv"), xlsx = ns("xlsx")),
+        query = if (vapp_result_remote(x)) input$table_query
       )
     })
     download_frame <- function() {
       x <- table()
+      if (vapp_result_remote(x)) {
+        rows <- vapp_result_table_rows(vapp_result_finite(x), input$table_query)
+        return(x[rows, , drop = FALSE])
+      }
       rows <- input$table_rows_all
       if (!is.null(rows)) {
-        x <- x[rows, , drop = FALSE]
+        x <- x[
+          rows[!is.na(rows) & rows >= 1L & rows <= nrow(x)],
+          ,
+          drop = FALSE
+        ]
       }
       x
     }

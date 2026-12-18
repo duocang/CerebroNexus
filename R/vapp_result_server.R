@@ -176,6 +176,7 @@ vapp_result_server <- function(id, dataset, palette, source) {
           hide = source$hide(x),
           hide_long = !isFALSE(source$hide_long),
           downloads = c(csv = session$ns("csv"), xlsx = session$ns("xlsx")),
+          query = if (vapp_result_remote(x)) input$table_query,
           colors = if (vapp_result_grouped(x, group())) {
             vapp_result_level_colors(ds, group(), palette())
           } else {
@@ -202,9 +203,17 @@ vapp_result_server <- function(id, dataset, palette, source) {
     download_frame <- function() {
       x <- shown()
       shiny::req(is.data.frame(x))
+      if (vapp_result_remote(x)) {
+        rows <- vapp_result_table_rows(vapp_result_finite(x), input$table_query)
+        return(x[rows, , drop = FALSE])
+      }
       rows <- input$table_rows_all
       if (!is.null(rows)) {
-        x <- x[rows, , drop = FALSE]
+        x <- x[
+          rows[!is.na(rows) & rows >= 1L & rows <= nrow(x)],
+          ,
+          drop = FALSE
+        ]
       }
       x
     }

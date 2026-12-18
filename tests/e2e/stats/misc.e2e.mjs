@@ -3,10 +3,13 @@
 //
 //   CNX_E2E_TMP=<temp> node --test ../tests/e2e/stats/misc.e2e.mjs
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { startApp, startBrowser } from "../projection/harness.mjs";
-import { openStats, ready } from "./helpers.mjs";
+import { openStats, readZip, ready } from "./helpers.mjs";
 
 const SHOTS = process.env.CNX_E2E_SHOTS ?? "C:/Users/wangx/Projects/catch/rebuild/st2";
 
@@ -40,12 +43,51 @@ describe("Extra material", () => {
   });
 });
 
+test("large extra tables page and filter on the server and export the filtered rows", async () => {
+  const large = await startApp({ beforeStart(tmp, config) {
+    const dir = config.datasets[0].path;
+    const manifestFile = path.join(dir, "manifest.json");
+    const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
+    const entry = manifest.tables.find((item) => item.kind === "extra_table");
+    const file = path.join(dir, entry.res.path);
+    execFileSync("Rscript", ["-e", 'qs2::qs_save(data.frame(metric = sprintf("row-%05d", 1:50000), value = 1:50000), commandArgs(TRUE)[1])', file]);
+    const data = readFileSync(file);
+    entry.n_rows = 50000;
+    entry.res.bytes = data.length;
+    entry.res.hash = `md5:${createHash("md5").update(data).digest("hex")}`;
+    const json = JSON.stringify(manifest);
+    writeFileSync(manifestFile, json);
+    config.datasets[0].fingerprint = `cnx1-${createHash("md5").update(json).digest("hex")}`;
+    writeFileSync(path.join(tmp, "config.json"), JSON.stringify(config));
+  } });
+  try {
+    const page = await openStats(browser, large, "extra_material");
+    const first = await ready(page, (s) => s.tables.table?.total === 50000);
+    assert.equal(first.tables.table.rows.length, 20);
+    const table = page.locator('[id="extra_material-table"]');
+    await table.getByRole("button", { name: "Next", exact: true }).click();
+    await ready(page, (s) => s.tables.table?.rows[0]?.[0] === "row-00021");
+    await table.getByRole("button", { name: "value", exact: true }).click();
+    await table.getByRole("button", { name: "value", exact: true }).click();
+    await ready(page, (s) => s.tables.table?.rows[0]?.[0] === "row-50000");
+    await table.getByRole("searchbox").fill("row-49999");
+    await ready(page, (s) => s.tables.table?.total === 1);
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      table.getByRole("button", { name: "CSV", exact: true }).click(),
+    ]);
+    assert.match(readFileSync(await download.path(), "utf8"), /"row-49999",49999\n$/);
+    assert.deepEqual(page.problems, []);
+    await page.close();
+  } finally {
+    await large.stop();
+  }
+});
+
 describe("Gene ID conversion", () => {
   test("GID-001 to GID-003: the species table, the search box, no column filters, the four buttons", async () => {
     const page = await openStats(browser, app, "gene_id_conversion");
-    const t0 = Date.now();
     const s = await ready(page, (x) => x.tables.table !== undefined);
-    const drawn = Date.now() - t0;
     assert.deepEqual(page.problems, []);
     assert.deepEqual(s.tables.table.columns, ["gencode", "ensembl", "havana", "symbol", "type"]);
     assert.equal(s.tables.table.total, 53379);
@@ -54,17 +96,16 @@ describe("Gene ID conversion", () => {
     assert.equal(await grid.locator("tbody tr").count(), 50);
     assert.equal(s.tables.table.filters, false);
     assert.equal(s.controls.organism.value, "mouse");
-    const buttons = await page.locator('[id="gene_id_conversion-table"] .dt-buttons button').allInnerTexts();
+    const buttons = await page.locator(".cnx-geneid-toolbar button").allInnerTexts();
     assert.deepEqual(buttons, ["Copy", "Excel", "CSV", "Print"]);
-    assert.equal(await page.locator('[id="gene_id_conversion-table"] .dataTables_filter input').count(), 1);
+    assert.equal(await page.getByRole("searchbox").count(), 1);
     const box = await page.locator(".cnx-geneid .cnx-card").boundingBox();
-    const search = await grid.locator(".dataTables_filter input").boundingBox();
+    const search = await page.getByRole("searchbox").boundingBox();
     assert.ok(search.x + search.width <= box.x + box.width + 1);
     await page.screenshot({ path: `${SHOTS}/gene-id-mouse.png` });
     await page.locator('[id="gene_id_conversion-organism"]').selectOption("human");
     const h = await ready(page, (x) => x.tables.table?.total === 58288);
     assert.equal(h.tables.table.total, 58288);
-    console.log(`gene id table, mouse, until drawn: ${drawn} ms (other tasks running concurrently)`);
     await page.screenshot({ path: `${SHOTS}/gene-id.png` });
     await page.close();
   });
@@ -75,7 +116,21 @@ describe("Gene ID conversion", () => {
     const rows = page.locator('[id="gene_id_conversion-table"] tbody tr');
     await rows.nth(0).click();
     await rows.nth(2).click();
-    assert.equal(await page.locator('[id="gene_id_conversion-table"] tbody tr.selected').count(), 2);
+    const selected = page.locator('[id="gene_id_conversion-table"] tbody tr.selected');
+    assert.equal(await selected.count(), 2);
+    const chosen = await selected.locator("td:first-child").allInnerTexts();
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.getByRole("button", { name: /^Copy/ }).click();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    assert.deepEqual(copied.split("\n").slice(1).map((row) => row.split("\t")[0]), chosen);
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Excel", exact: true }).click(),
+    ]);
+    const files = readZip(await download.path());
+    assert.equal(download.suggestedFilename(), "gene_id_conversion_mouse.xlsx");
+    assert.equal((files["xl/worksheets/sheet1.xml"].match(/<row /g) ?? []).length, 3);
+    for (const id of chosen) assert.ok(files["xl/worksheets/sheet1.xml"].includes(id));
     await page.close();
   });
 });

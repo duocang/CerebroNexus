@@ -3,19 +3,23 @@
 // client-side search, sorting, pagination, row selection, copy and CSV export.
 import type { VNode } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { Box, LoadingCard, PageHeader, Select } from "@cnx/ui";
+import { Box, LoadingCard, PageHeader } from "@cnx/ui";
 import type { PageProps } from "../../shell/shell";
 import { statsReport } from "../report";
 
 export type Organism = "hg38" | "mm10";
 
-const ORGANISMS: ReadonlyArray<{ value: Organism; label: string }> = [
-  { value: "hg38", label: "Human (hg38)" },
-  { value: "mm10", label: "Mouse (mm10)" },
-];
+const COLUMNS = ["gencode", "ensembl", "havana", "symbol", "type"];
+const size = 50;
 
-const COLUMNS: readonly string[] = ["GENCODE", "Ensembl", "HAVANA", "Symbol", "Type"];
-const PAGE_SIZES: readonly number[] = [20, 50, 100, 500];
+function save(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 const tableCache = new Map<Organism, string[][]>();
 
@@ -26,7 +30,7 @@ async function loadGeneIdTable(organism: Organism): Promise<string[][]> {
   if (!resp.ok) throw new Error(`Failed to load ${organism} gene ID table (${resp.status})`);
   const buf = new Uint8Array(await resp.arrayBuffer());
   let text: string;
-  if (buf.length >= 2 && buf[0] === 0x1f && buf[1] === 0x8b && typeof DecompressionStream !== "undefined") {
+  if (buf.length >= 2 && buf[0] === 0x1f && buf[1] === 0x8b) {
     const stream = new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"));
     text = await new Response(stream).text();
   } else {
@@ -57,16 +61,16 @@ function toCsv(columns: readonly string[], rows: ReadonlyArray<readonly string[]
 }
 
 export function GeneIdPage({ report }: PageProps): VNode {
-  const [organism, setOrganism] = useState<Organism>("hg38");
-  const [rows, setRows] = useState<string[][] | null>(() => tableCache.get("hg38") ?? null);
+  const [organism, setOrganism] = useState<Organism>("mm10");
+  const [rows, setRows] = useState<string[][] | null>(() => tableCache.get("mm10") ?? null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<{ column: number; descending: boolean } | null>(null);
-  const [size, setSize] = useState(50);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string>();
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
-  const snapshot = useRef<Record<string, unknown>>({ kind: "gene_id_conversion", ready: false, rows: 0 });
-
+  const snapshot = useRef<Record<string, unknown>>({});
   useEffect(() => {
     let live = true;
     const cached = tableCache.get(organism);
@@ -75,7 +79,6 @@ export function GeneIdPage({ report }: PageProps): VNode {
       setError(null);
       setSelected(new Set());
       setPage(0);
-      snapshot.current = { kind: "gene_id_conversion", ready: true, organism, rows: cached.length };
       return;
     }
     setRows(null);
@@ -86,7 +89,6 @@ export function GeneIdPage({ report }: PageProps): VNode {
       (data) => {
         if (!live) return;
         setRows(data);
-        snapshot.current = { kind: "gene_id_conversion", ready: true, organism, rows: data.length };
       },
       (e: unknown) => {
         if (!live) return;
@@ -137,27 +139,80 @@ export function GeneIdPage({ report }: PageProps): VNode {
   const from = at * size;
   const shown = filtered.slice(from, from + size);
 
-  const exportRows = (): string[][] => {
-    if (rows === null) return [];
-    const ids = selected.size > 0 ? filtered.filter((i) => selected.has(i)) : filtered;
-    return ids.map((i) => rows[i]!);
+  const species = organism === "mm10" ? "mouse" : "human";
+  snapshot.current = {
+    kind: "gene_id_conversion",
+    ready: rows !== null,
+    error: error ?? undefined,
+    controls: { organism: { value: species } },
+    tables: rows === null ? {} : { table: { columns: COLUMNS, total: filtered.length, filters: false } },
   };
-
-  const handleCopy = () => {
-    const data = exportRows();
-    const tsv = [COLUMNS.join("\t"), ...data.map((r) => r.join("\t"))].join("\n");
-    void navigator.clipboard?.writeText(tsv);
+  const exportIndices = () => selected.size > 0 ? filtered.filter((i) => selected.has(i)) : filtered;
+  const exportRows = () => exportIndices().map((i) => rows![i]!);
+  const handleCopy = async () => {
+    const tsv = [COLUMNS.join("\t"), ...exportRows().map((r) => r.join("\t"))].join("\n");
+    try {
+      if (navigator.clipboard !== undefined) {
+        await navigator.clipboard.writeText(tsv);
+        return;
+      }
+    } catch {
+      // The legacy clipboard action also works on HTTP and in some frames.
+    }
+    const focus = document.activeElement;
+    const field = document.createElement("textarea");
+    field.value = tsv;
+    field.style.position = "fixed";
+    field.style.opacity = "0";
+    document.body.append(field);
+    try {
+      field.select();
+      if (!document.execCommand("copy")) setExportError("The browser denied clipboard access.");
+    } finally {
+      field.remove();
+      if (focus instanceof HTMLElement) focus.focus();
+    }
   };
-
   const handleCsv = () => {
     const csv = toCsv(COLUMNS, exportRows());
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `gene_id_conversion_${organism}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    save(new Blob([csv], { type: "text/csv;charset=utf-8" }), `gene_id_conversion_${species}.csv`);
+  };
+  const handleExcel = async () => {
+    setExportError(undefined);
+    setExporting(true);
+    const data = exportRows();
+    try {
+      const { geneIdWorkbook } = await import("./workbook");
+      save(geneIdWorkbook(COLUMNS, data), `gene_id_conversion_${species}.xlsx`);
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setExporting(false);
+    }
+  };
+  const handlePrint = () => {
+    const popup = window.open("", "_blank");
+    if (popup === null) {
+      setExportError("Allow pop-ups to print this table.");
+      return;
+    }
+    popup.opener = null;
+    const doc = popup.document;
+    doc.title = "Gene ID conversion";
+    const table = doc.createElement("table");
+    const header = table.createTHead().insertRow();
+    for (const column of COLUMNS) {
+      const cell = doc.createElement("th");
+      cell.textContent = column;
+      header.append(cell);
+    }
+    const body = table.createTBody();
+    for (const row of exportRows()) {
+      const tr = body.insertRow();
+      for (const value of row) tr.insertCell().textContent = value;
+    }
+    doc.body.append(table);
+    popup.print();
   };
 
   const toggleRow = (idx: number) => {
@@ -170,16 +225,18 @@ export function GeneIdPage({ report }: PageProps): VNode {
   };
 
   return (
-    <div id="cnx-stat-gene_id_conversion" class="cnx-page cnx-geneid-page">
+    <div id="cnx-stat-gene_id_conversion" class="cnx-page cnx-geneid">
       <PageHeader title="Gene ID conversion" />
-      <Box title="Reference table">
-        <div class="cnx-toolbar" style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap", marginBottom: "12px" }}>
-          <Select
-            label="Organism"
-            value={organism}
-            options={ORGANISMS.map((o) => ({ value: o.value, label: o.label }))}
-            onChange={(v) => setOrganism(v as Organism)}
-          />
+      <Box title="Convert gene ID ↔ gene symbol">
+        <div class="cnx-toolbar cnx-geneid-toolbar" style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap", marginBottom: "12px" }}>
+          <label>
+            Organism{" "}
+            <select id="gene_id_conversion-organism" value={species}
+              onChange={(e) => setOrganism(e.currentTarget.value === "mouse" ? "mm10" : "hg38")}>
+              <option value="mouse">mouse</option>
+              <option value="human">human</option>
+            </select>
+          </label>
           <label style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
             Search
             <input
@@ -192,19 +249,24 @@ export function GeneIdPage({ report }: PageProps): VNode {
               }}
             />
           </label>
-          <button type="button" onClick={handleCopy} disabled={rows === null}>
+          <button type="button" onClick={() => void handleCopy()} disabled={rows === null}>
             Copy{selected.size > 0 ? ` (${selected.size})` : ""}
+          </button>
+          <button type="button" onClick={() => void handleExcel()} disabled={rows === null || exporting}>
+            {exporting ? "Preparing Excel…" : "Excel"}
           </button>
           <button type="button" onClick={handleCsv} disabled={rows === null}>
             CSV{selected.size > 0 ? ` (${selected.size})` : ""}
           </button>
+          <button type="button" onClick={handlePrint} disabled={rows === null}>Print</button>
         </div>
+        {exportError && <p role="alert">{exportError}</p>}
         {error !== null ? (
           <p class="cnx-error">{error}</p>
         ) : rows === null ? (
           <LoadingCard text="Loading gene ID reference table..." />
         ) : (
-          <div class="cnx-paged" aria-label="Gene ID conversion table">
+          <div id="gene_id_conversion-table" class="cnx-paged" aria-label="Gene ID conversion table">
             <div class="cnx-paged-scroll">
               <table class="cnx-native-table">
                 <thead>
@@ -228,7 +290,7 @@ export function GeneIdPage({ report }: PageProps): VNode {
                     const r = rows[idx]!;
                     const isSel = selected.has(idx);
                     return (
-                      <tr key={idx} class={isSel ? "selected" : undefined} onClick={() => toggleRow(idx)}>
+                      <tr key={idx} aria-selected={isSel} class={isSel ? "selected" : undefined} onClick={() => toggleRow(idx)}>
                         {COLUMNS.map((_, k) => (
                           <td key={k}>{r[k] ?? ""}</td>
                         ))}
@@ -239,23 +301,6 @@ export function GeneIdPage({ report }: PageProps): VNode {
               </table>
             </div>
             <div class="cnx-paged-foot">
-              <label>
-                Show{" "}
-                <select
-                  value={String(size)}
-                  onChange={(e) => {
-                    setSize(Number((e.currentTarget as HTMLSelectElement).value));
-                    setPage(0);
-                  }}
-                >
-                  {PAGE_SIZES.map((s) => (
-                    <option key={s} value={String(s)}>
-                      {s}
-                    </option>
-                  ))}
-                </select>{" "}
-                entries
-              </label>
               <span class="cnx-paged-info">
                 {filtered.length === 0
                   ? "No entries"

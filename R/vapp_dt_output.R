@@ -21,17 +21,26 @@ vapp_render_table <- function(expr, env = parent.frame(), quoted = FALSE) {
 }
 
 vapp_table_column_type <- function(x) {
-  if (is.logical(x)) return("logical")
-  if (is.numeric(x)) return("numeric")
+  if (is.factor(x)) {
+    return("factor")
+  }
+  if (is.logical(x)) {
+    return("logical")
+  }
+  if (is.numeric(x)) {
+    return("numeric")
+  }
   "character"
 }
 
 vapp_table_column_values <- function(x) {
-  if (is.factor(x)) x <- as.character(x)
-  if (is.logical(x) || is.numeric(x) || is.character(x)) {
-    return(unname(as.list(x)))
+  if (is.factor(x)) {
+    x <- as.character(x)
   }
-  unname(as.list(as.character(x)))
+  if (is.logical(x) || is.numeric(x) || is.character(x)) {
+    return(I(unname(x)))
+  }
+  I(unname(as.character(x)))
 }
 
 vapp_table_payload <- function(
@@ -49,8 +58,17 @@ vapp_table_payload <- function(
   empty_text = "No data available in table"
 ) {
   table <- as.data.frame(table, stringsAsFactors = FALSE, check.names = FALSE)
-  cols <- if (is.null(headers)) as.character(names(table)) else as.character(headers)
-  types <- vapply(table, vapp_table_column_type, character(1L), USE.NAMES = FALSE)
+  cols <- if (is.null(headers)) {
+    as.character(names(table))
+  } else {
+    as.character(headers)
+  }
+  types <- vapply(
+    table,
+    vapp_table_column_type,
+    character(1L),
+    USE.NAMES = FALSE
+  )
   data <- lapply(unname(table), vapp_table_column_values)
   dl <- if (is.null(downloads) || !length(downloads)) {
     NULL

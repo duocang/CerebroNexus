@@ -12,6 +12,8 @@ export interface TablePayload {
   data: Array<Array<string | number | boolean | null>>;
   formats?: Record<string, string>;
   highlight?: boolean;
+  scales?: Record<string, [number, number]>;
+  bars?: string[];
   colors?: Record<string, string>;
   hide?: string[];
   filter?: boolean;
@@ -19,6 +21,7 @@ export interface TablePayload {
   pageLengths?: number[];
   downloads?: { csv?: string; xlsx?: string } | null;
   preservePage?: boolean;
+  remote?: { total: number; unfiltered: number; offset: number } | null;
   emptyText?: string;
 }
 
@@ -40,14 +43,18 @@ function formatCell(val: string | number | boolean | null | undefined, fmt: stri
   return String(val);
 }
 
+const collator = new Intl.Collator("en", { numeric: true });
+
 function badgeInk(bg: string): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(bg.trim());
   if (!m) return "#111";
   const n = parseInt(m[1]!, 16);
-  const r = (n >> 16) & 255;
-  const g = (n >> 8) & 255;
-  const b = n & 255;
-  return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? "#111" : "#fff";
+  const linear = (channel: number) => {
+    const value = (channel & 255) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = 0.2126 * linear(n >> 16) + 0.7152 * linear(n >> 8) + 0.0722 * linear(n);
+  return (luminance + 0.05) ** 2 > 0.0525 ? "#000" : "#fff";
 }
 
 function setShinyInput(name: string, value: unknown): void {
@@ -59,7 +66,9 @@ export function NativeTable({ id, payload }: { id: string; payload: TablePayload
   const cols = payload.columns ?? [];
   const types = payload.types ?? [];
   const data = payload.data ?? [];
+  const remote = payload.remote != null;
   const nRows = data.length > 0 ? (data[0]?.length ?? 0) : 0;
+  const sourceRows = payload.remote?.unfiltered ?? nRows;
   const sizes = payload.pageLengths && payload.pageLengths.length > 0 ? payload.pageLengths : [10, 20, 50, 100];
   const defaultSize = payload.pageLength ?? sizes[0] ?? 20;
 
@@ -69,26 +78,33 @@ export function NativeTable({ id, payload }: { id: string; payload: TablePayload
   const [search, setSearch] = useState("");
   const [colFilters, setColFilters] = useState<Record<number, string>>({});
   const [hidden, setHidden] = useState<Set<string>>(() => new Set(payload.hide ?? []));
+  const [order, setOrder] = useState<number[]>([]);
   const [showCols, setShowCols] = useState(false);
 
   useEffect(() => {
-    if (!payload.preservePage) {
+    if (!payload.preservePage && !remote) {
       setPage(0);
     }
-    setHidden(new Set(payload.hide ?? []));
-  }, [payload]);
+  }, [payload, remote]);
+  const defaultHidden = JSON.stringify(payload.hide ?? []);
+  useEffect(() => {
+    setHidden(new Set(JSON.parse(defaultHidden) as string[]));
+  }, [defaultHidden]);
 
   const visibleCols = useMemo(
-    () => cols.map((name, i) => ({ name, i })).filter((c) => !hidden.has(c.name)),
-    [cols, hidden],
+    () => (order.length === cols.length ? order : cols.map((_, i) => i))
+      .map((i) => ({ name: cols[i]!, i })).filter((c) => !hidden.has(c.name)),
+    [cols, hidden, order],
   );
 
   const filtered = useMemo(() => {
+    if (remote) return null;
     const q = search.trim().toLowerCase();
     const activeFilters = Object.entries(colFilters)
       .map(([k, v]) => [Number(k), v.trim().toLowerCase()] as const)
       .filter(([, v]) => v.length > 0);
 
+    if (!q && activeFilters.length === 0 && sort === null) return null;
     const indices: number[] = [];
     for (let r = 0; r < nRows; r++) {
       let ok = true;
@@ -132,23 +148,37 @@ export function NativeTable({ id, payload }: { id: string; payload: TablePayload
         }
         const sa = String(va);
         const sb = String(vb);
-        return sa === sb ? ia - ib : sign * sa.localeCompare(sb, "en", { numeric: true });
+        return sa === sb ? ia - ib : sign * collator.compare(sa, sb);
       });
     }
     return indices;
-  }, [nRows, data, cols.length, types, search, colFilters, sort]);
+  }, [remote, nRows, data, cols.length, types, search, colFilters, sort]);
 
   useEffect(() => {
-    if (payload.downloads) {
+    if (!remote && payload.downloads) {
       // 1-based row indices for R-side filtered CSV/Excel download handlers
-      setShinyInput(`${id}_rows_all`, filtered.map((i) => i + 1));
+      setShinyInput(`${id}_rows_all`, filtered === null ? null : filtered.length === 0 ? [0] : filtered.map((i) => i + 1));
     }
-  }, [id, filtered, payload.downloads]);
+  }, [id, filtered, payload.downloads, remote]);
 
-  const pages = Math.max(1, Math.ceil(filtered.length / size));
+  useEffect(() => {
+    if (!remote) return;
+    setShinyInput(`${id}_query`, {
+      search,
+      filters: Object.entries(colFilters).map(([column, text]) => ({ column: Number(column) + 1, text })),
+      sort: sort === null ? null : { column: sort.col + 1, desc: sort.desc },
+      size,
+      page,
+    });
+  }, [id, remote, search, colFilters, sort, size, page]);
+
+  const count = payload.remote?.total ?? filtered?.length ?? nRows;
+  const pages = Math.max(1, Math.ceil(count / size));
   const at = Math.min(page, pages - 1);
-  const from = at * size;
-  const shown = filtered.slice(from, from + size);
+  const from = payload.remote?.offset ?? at * size;
+  const shown = remote ? Array.from({ length: nRows }, (_, i) => i) : filtered === null
+    ? Array.from({ length: Math.min(size, count - from) }, (_, i) => from + i)
+    : filtered.slice(from, from + size);
 
   const clickDownload = (elId?: string) => {
     if (!elId) return;
@@ -157,8 +187,8 @@ export function NativeTable({ id, payload }: { id: string; payload: TablePayload
   };
 
   return (
-    <div class="cnx-paged cnx-native-wrap">
-      {(payload.filter !== false || payload.downloads || cols.length > 0) && (
+    <div class="cnx-paged cnx-native-wrap" data-unfiltered={sourceRows}>
+      {sourceRows > 0 && (
         <div class="cnx-toolbar" style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap", marginBottom: "8px" }}>
           {payload.downloads?.csv && (
             <button type="button" onClick={() => clickDownload(payload.downloads?.csv)}>
@@ -172,7 +202,7 @@ export function NativeTable({ id, payload }: { id: string; payload: TablePayload
           )}
           {cols.length > 1 && (
             <button type="button" onClick={() => setShowCols((v) => !v)}>
-              Columns
+              Column visibility
             </button>
           )}
           <input
@@ -187,7 +217,7 @@ export function NativeTable({ id, payload }: { id: string; payload: TablePayload
           />
         </div>
       )}
-      {showCols && (
+      {sourceRows > 0 && showCols && (
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "8px", fontSize: "12px" }}>
           {cols.map((name) => (
             <label key={name} style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
@@ -216,12 +246,34 @@ export function NativeTable({ id, payload }: { id: string; payload: TablePayload
                 <th
                   key={name + i}
                   class={types[i] === "numeric" ? "cnx-num" : undefined}
+                  draggable
+                  onDragStart={(event) => {
+                    event.dataTransfer?.setData("application/x-cnx-column", String(i));
+                  }}
+                  onDragOver={(event) => {
+                    if (event.dataTransfer?.types.includes("application/x-cnx-column")) event.preventDefault();
+                  }}
+                  onDrop={(event) => {
+                    const value = event.dataTransfer?.getData("application/x-cnx-column");
+                    if (!value) return;
+                    event.preventDefault();
+                    const source = Number(value);
+                    if (source === i || !Number.isInteger(source) || source < 0 || source >= cols.length) return;
+                    const next = order.length === cols.length ? [...order] : cols.map((_, col) => col);
+                    const target = next.indexOf(i);
+                    next.splice(next.indexOf(source), 1);
+                    next.splice(target, 0, source);
+                    setOrder(next);
+                  }}
                   aria-sort={sort?.col === i ? (sort.desc ? "descending" : "ascending") : "none"}
                 >
                   <button
                     type="button"
                     class="cnx-paged-sort"
-                    onClick={() => setSort(sort?.col === i ? { col: i, desc: !sort.desc } : { col: i, desc: false })}
+                    onClick={() => {
+                      setSort(sort?.col === i ? { col: i, desc: !sort.desc } : { col: i, desc: false });
+                      setPage(0);
+                    }}
                   >
                     {name}
                     {sort?.col === i && <span aria-hidden="true">{sort.desc ? " ▾" : " ▴"}</span>}
@@ -229,7 +281,7 @@ export function NativeTable({ id, payload }: { id: string; payload: TablePayload
                 </th>
               ))}
             </tr>
-            {payload.filter && nRows > 0 && (
+            {payload.filter && sourceRows > 0 && (
               <tr>
                 {visibleCols.map(({ name, i }) => (
                   <td key={`f-${name}-${i}`}>
@@ -253,20 +305,36 @@ export function NativeTable({ id, payload }: { id: string; payload: TablePayload
           <tbody>
             {shown.length === 0 ? (
               <tr>
-                <td colSpan={Math.max(1, visibleCols.length)}>{payload.emptyText ?? "No data available in table"}</td>
+                <td class="cnx-table-empty" colSpan={Math.max(1, visibleCols.length)}>{payload.emptyText ?? "No data available in table"}</td>
               </tr>
             ) : (
               shown.map((rIdx) => (
                 <tr key={rIdx}>
-                  {visibleCols.map(({ name, i }, visIdx) => {
+                  {visibleCols.map(({ name, i }) => {
                     const raw = data[i]?.[rIdx];
                     const fmt = payload.formats?.[name];
                     const text = formatCell(raw, fmt);
                     const style: Record<string, string> = {};
+                    if (name === "cell_barcode") style.fontFamily = "monospace";
+                    if (types[i] === "factor" || types[i] === "logical") style.textAlign = "center";
                     if (payload.highlight) {
-                      if (visIdx === 0 && payload.colors && typeof raw === "string" && payload.colors[raw]) {
+                      if (i === 0 && payload.colors && typeof raw === "string" && payload.colors[raw]) {
                         style.backgroundColor = payload.colors[raw]!;
                         style.color = badgeInk(payload.colors[raw]!);
+                        style.fontWeight = "bold";
+                      } else if (typeof raw === "number" && Number.isFinite(raw)) {
+                        const bounds = payload.scales?.[name];
+                        if (bounds) {
+                          const pct = 100 * Math.max(0, Math.min(1, (raw - bounds[0]) / (bounds[1] - bounds[0])));
+                          if (payload.bars?.includes(name)) {
+                            style.backgroundImage = `linear-gradient(90deg, #2f6fd6 0 ${pct}%, transparent ${pct}%)`;
+                            style.backgroundSize = "98% 88%";
+                            style.backgroundRepeat = "no-repeat";
+                            style.backgroundPosition = "center";
+                          } else {
+                            style.backgroundColor = `color-mix(in srgb, var(--cnx-color-surface), var(--cnx-color-result-high) ${pct}%)`;
+                          }
+                        }
                       } else if (typeof raw === "boolean") {
                         style.color = raw ? "#4c9a6b" : "#c05b5b";
                         style.fontWeight = raw ? "bold" : "normal";
@@ -285,7 +353,7 @@ export function NativeTable({ id, payload }: { id: string; payload: TablePayload
         </table>
       </div>
       <div class="cnx-paged-foot">
-        <label>
+        {sourceRows > 0 && <label>
           Show{" "}
           <select
             value={String(size)}
@@ -301,20 +369,20 @@ export function NativeTable({ id, payload }: { id: string; payload: TablePayload
             ))}
           </select>{" "}
           entries
-        </label>
+        </label>}
         <span class="cnx-paged-info">
-          {filtered.length === 0
+          {count === 0
             ? "Showing 0 to 0 of 0 entries"
-            : `Showing ${from + 1} to ${from + shown.length} of ${filtered.length.toLocaleString("en-US")} entries`}
+            : `Showing ${from + 1} to ${from + shown.length} of ${count.toLocaleString("en-US")} entries`}
         </span>
-        <span class="cnx-paged-nav">
+        {sourceRows > 0 && <span class="cnx-paged-nav">
           <button type="button" disabled={at === 0} onClick={() => setPage(at - 1)}>
             Previous
           </button>
           <button type="button" disabled={at >= pages - 1} onClick={() => setPage(at + 1)}>
             Next
           </button>
-        </span>
+        </span>}
       </div>
     </div>
   );
@@ -329,7 +397,6 @@ export function registerNativeTableBinding(): void {
         getId: (el: HTMLElement) => string;
         renderValue: (el: HTMLElement, data: TablePayload | null) => void;
         renderError: (el: HTMLElement, err: { message?: string }) => void;
-        clearError: (el: HTMLElement) => void;
       };
       outputBindings?: { register: (binding: unknown, name: string) => void };
     };
@@ -352,9 +419,6 @@ export function registerNativeTableBinding(): void {
   };
   binding.renderError = (el: HTMLElement, err: { message?: string }) => {
     render(<p class="cnx-error">{err?.message ?? "Table error"}</p>, el);
-  };
-  binding.clearError = (el: HTMLElement) => {
-    render(null, el);
   };
   w.Shiny.outputBindings.register(binding, "cnx.table");
 }

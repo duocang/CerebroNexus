@@ -14,27 +14,41 @@ test_that("vapp_table_payload serializes columnar data and options without loadi
     flag = c(TRUE, FALSE),
     stringsAsFactors = FALSE
   )
-  p <- vapp_table_payload(df, highlight = TRUE, colors = c(A = "#ff0000", B = "#00ff00"))
+  p <- vapp_table_payload(
+    df,
+    highlight = TRUE,
+    colors = c(A = "#ff0000", B = "#00ff00")
+  )
   expect_identical(unlist(p$columns), c("group", "gene", "p_val", "flag"))
-  expect_identical(unlist(p$types), c("character", "character", "numeric", "logical"))
+  expect_identical(
+    unlist(p$types),
+    c("factor", "character", "numeric", "logical")
+  )
   expect_length(p$data, 4L)
-  expect_identical(unlist(p$data[[1L]]), c("A", "B"))
+  expect_identical(as.vector(p$data[[1L]]), c("A", "B"))
   expect_true(p$highlight)
 })
 
 test_that("vapp_dt_output does not load the DT namespace in a fresh R process", {
-  rscript <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
+  rscript <- file.path(
+    R.home("bin"),
+    if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript"
+  )
   skip_if_not(file.exists(rscript))
   pkg_root <- normalizePath(testthat::test_path("..", ".."), winslash = "/")
   tf <- tempfile(fileext = ".R")
   on.exit(unlink(tf), add = TRUE)
-  writeLines(c(
-    "env <- new.env(parent = baseenv())",
-    sprintf("sys.source('%s/R/vapp_dt_output.R', envir = env)", pkg_root),
-    "out <- env$vapp_dt_output('tbl')",
-    "invisible(htmltools::renderTags(out))",
-    "cat('DT' %in% loadedNamespaces())"
-  ), tf)
+  writeLines(
+    c(
+      "env <- new.env(parent = baseenv())",
+      sprintf("sys.source('%s/R/vapp_dt_output.R', envir = env)", pkg_root),
+      "out <- env$vapp_dt_output('tbl')",
+      "invisible(htmltools::renderTags(out))",
+      "cat('DT' %in% loadedNamespaces())"
+    ),
+    tf
+  )
   res <- system2(rscript, c("--vanilla", tf), stdout = TRUE, stderr = TRUE)
-  expect_identical(trimws(paste(res, collapse = "")), "FALSE")
+  expect_identical(attr(res, "status"), NULL)
+  expect_identical(tail(trimws(res), 1L), "FALSE")
 })

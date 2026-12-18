@@ -212,33 +212,43 @@ test_that("the DT widget formats, highlights and hides as asked (TBL-004, TBL-00
     hide = "gene",
     colors = c(a = "#aa0000", b = "#00aa00", c = "#0000aa")
   )
-  expect_s3_class(rich, "datatables")
-  # the percent column is on 0-1 only when numbers are formatted
-  expect_equal(plain$x$data[[6L]], x$pct.1)
-  expect_equal(rich$x$data[[6L]], x$pct.1 / 100)
-  defs <- rich$x$options$columnDefs
-  hidden <- unlist(lapply(defs, function(d) if (isFALSE(d$visible)) d$targets))
-  # the gene column by name, the long text column by its length (0-based)
-  expect_setequal(hidden, c(1L, 6L))
-  plain_hidden <- unlist(lapply(
-    plain$x$options$columnDefs,
-    function(d) if (isFALSE(d$visible)) d$targets
-  ))
-  expect_equal(plain_hidden, 6L)
-  # the level colors are in the table's script only when asked for
-  expect_true(grepl("#aa0000", paste(rich$x$options$rowCallback), fixed = TRUE))
-  expect_false(grepl(
-    "#aa0000",
-    paste(plain$x$options$rowCallback),
-    fixed = TRUE
-  ))
+  expect_equal(as.vector(plain$data[[6L]]), x$pct.1)
+  expect_equal(as.vector(rich$data[[6L]]), x$pct.1 / 100)
+  expect_setequal(unlist(rich$hide), c("gene", "long"))
+  expect_identical(unlist(plain$hide), "long")
+  expect_equal(rich$colors$a, "#aa0000")
+  expect_null(plain$colors)
+  expect_equal(unlist(rich$scales$p_val), c(1, 0))
+  expect_equal(unlist(rich$scales$pct.1), c(0, 1))
+  expect_null(plain$scales)
 })
 
-test_that("a table with no rows is an empty table, not an error (TBL-011)", {
+test_that("a table with no rows retains its headers (TBL-011)", {
   x <- data.frame(group = character(), gene = character(), v = numeric())
-  w <- vapp_result_datatable(x)
-  expect_s3_class(w, "datatables")
-  expect_equal(nrow(w$x$data), 0L)
-  # the old empty table: the header and no filters, no message
-  expect_equal(w$x$options$dom, "Brtip")
+  payload <- vapp_result_datatable(x)
+  expect_identical(unlist(payload$columns), names(x))
+  expect_true(all(lengths(payload$data) == 0L))
+  expect_false(payload$filter)
+})
+
+test_that("large result sets serialize only the requested page with global scales", {
+  x <- data.frame(
+    label = sprintf("row-%05d", seq_len(50000L)),
+    value = seq_len(50000L)
+  )
+  table <- vapp_result_datatable(
+    x,
+    query = list(
+      search = "row-",
+      sort = list(column = 2L, desc = TRUE),
+      page = 1L,
+      size = 20L
+    )
+  )
+  expect_equal(
+    table$remote,
+    list(total = 50000L, unfiltered = 50000L, offset = 20L)
+  )
+  expect_identical(as.vector(table$data[[2L]]), 49980:49961)
+  expect_equal(unlist(table$scales$value), c(1, 50000))
 })

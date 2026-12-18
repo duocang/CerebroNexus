@@ -210,7 +210,10 @@ performGeneSetEnrichmentAnalysis <- function(
       for (i in seq_len(ncol(enrichment_scores))) {
         ## collect enrichment scores
         temp_results <- data.frame(
-          group = rep(colnames(matrix_mean_by_group)[i], nrow(enrichment_scores)),
+          group = rep(
+            colnames(matrix_mean_by_group)[i],
+            nrow(enrichment_scores)
+          ),
           name = rownames(enrichment_scores),
           enrichment_score = unname(enrichment_scores[, i]),
           stringsAsFactors = FALSE
@@ -252,21 +255,51 @@ performGeneSetEnrichmentAnalysis <- function(
         ## merge and sort results
         results <- rbind(results, temp_results)
         if (nrow(results) > 0L) {
-          results <- results[order(results$q_value, na.last = TRUE), , drop = FALSE]
+          results <- results[
+            order(results$q_value, na.last = TRUE),
+            ,
+            drop = FALSE
+          ]
         }
       }
 
       ## - add description, number of genes and list of genes to results
       ## - put columns in right order
       ## - rename group column
-      gs_idx <- match(results$name, gene_sets_tibble$name)
+      if (anyDuplicated(gene_sets_tibble$name)) {
+        groups_by_name <- split(
+          seq_len(nrow(gene_sets_tibble)),
+          match(gene_sets_tibble$name, unique(gene_sets_tibble$name))
+        )
+        keys <- match(results$name, unique(gene_sets_tibble$name))
+        matches <- lapply(keys, function(i) {
+          if (is.na(i)) NA_integer_ else groups_by_name[[i]]
+        })
+        results <- results[
+          rep(seq_len(nrow(results)), lengths(matches)),
+          ,
+          drop = FALSE
+        ]
+        gs_idx <- as.integer(unlist(matches, use.names = FALSE))
+      } else {
+        gs_idx <- match(results$name, gene_sets_tibble$name)
+      }
       results$description <- gene_sets_tibble$description[gs_idx]
       results$length <- gene_sets_tibble$length[gs_idx]
       results$genes <- gene_sets_tibble$genes[gs_idx]
-      results <- results[, c(
-        'group', 'name', 'description', 'length', 'genes',
-        'enrichment_score', 'p_value', 'q_value'
-      ), drop = FALSE]
+      results <- results[,
+        c(
+          'group',
+          'name',
+          'description',
+          'length',
+          'genes',
+          'enrichment_score',
+          'p_value',
+          'q_value'
+        ),
+        drop = FALSE
+      ]
       names(results)[names(results) == "group"] <- current_group
       rownames(results) <- NULL
 

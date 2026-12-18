@@ -246,7 +246,8 @@ getEnrichedPathways <- function(
             function(x) {
               ## apply cut-off of adj. p-value and add database info as column
               tbl <- data_from_enrichr[[x]]
-              keep <- !is.na(tbl$Adjusted.P.value) & tbl$Adjusted.P.value <= adj_p_cutoff
+              keep <- !is.na(tbl$Adjusted.P.value) &
+                tbl$Adjusted.P.value <= adj_p_cutoff
               table_filtered <- tbl[keep, , drop = FALSE]
               table_filtered$db <- rep(x, nrow(table_filtered))
 
@@ -255,7 +256,9 @@ getEnrichedPathways <- function(
               if (nrow(table_filtered) > max_terms) {
                 ## sort terms by adj. p-value and take top "max_terms" terms
                 ord <- order(table_filtered$Adjusted.P.value, na.last = NA)
-                if (length(ord) > max_terms) {
+                if (max_terms < 1L) {
+                  ord <- integer()
+                } else if (length(ord) > max_terms) {
                   cutoff <- table_filtered$Adjusted.P.value[ord[max_terms]]
                   ord <- ord[table_filtered$Adjusted.P.value[ord] <= cutoff]
                 }
@@ -322,7 +325,10 @@ getEnrichedPathways <- function(
         ## - put columns in right order
         results <- do.call(rbind, results)
         lead <- c(current_group, "db")
-        results <- results[, c(lead, setdiff(colnames(results), lead)), drop = FALSE]
+        results <- results[,
+          c(lead, setdiff(colnames(results), lead)),
+          drop = FALSE
+        ]
         rownames(results) <- NULL
 
         ## factorize group levels and databases

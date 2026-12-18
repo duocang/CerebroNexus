@@ -437,8 +437,7 @@ vapp_hla_server <- function(
       {
         shiny::req(associations(), has_typing())
         vapp_hla_datatable(vapp_hla_matrix(typing(), samples()))
-      },
-      server = FALSE
+      }
     )
 
     # --- the Data & QC tab
@@ -495,15 +494,13 @@ vapp_hla_server <- function(
           vapp_hla_coverage(typing()),
           headers = c("Sample", "# alleles", "Loci")
         )
-      },
-      server = FALSE
+      }
     )
     output[["preview-table"]] <- vapp_render_table(
       {
         shiny::req(data_qc(), has_typing())
         vapp_hla_datatable(typing(), page_length = 8L)
-      },
-      server = FALSE
+      }
     )
     output[["mapping-table"]] <- vapp_render_table(
       {
@@ -512,15 +509,13 @@ vapp_hla_server <- function(
           vapp_hla_unit_map(typing(), samples()),
           headers = c("IR sample", "Analysis unit", "Unit type")
         )
-      },
-      server = FALSE
+      }
     )
     output[["qc-table"]] <- vapp_render_table(
       {
         shiny::req(data_qc(), has_typing(), qc())
         vapp_hla_datatable(qc())
-      },
-      server = FALSE
+      }
     )
     output$normalized <- shiny::downloadHandler(
       filename = function() "hla_typing_normalized.csv",

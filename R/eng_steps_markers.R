@@ -251,7 +251,9 @@ eng_enrichr_terms <- function(answer, databases, settings) {
     kept$db <- db
     if (nrow(kept) > settings$max_terms) {
       ord <- order(kept$Adjusted.P.value, na.last = NA)
-      if (length(ord) > settings$max_terms) {
+      if (settings$max_terms < 1L) {
+        ord <- integer()
+      } else if (length(ord) > settings$max_terms) {
         cutoff <- kept$Adjusted.P.value[ord[settings$max_terms]]
         ord <- ord[kept$Adjusted.P.value[ord] <= cutoff]
       }
