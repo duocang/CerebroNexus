@@ -68,7 +68,7 @@ function ProjectionInfo() {
   );
 }
 
-export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
+export function ProjectionPage({ shell, dataset, bridge, report, afterFirstFrame }: PageProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const [session, setSession] = useState<ProjectionSession | null>(null);
@@ -95,7 +95,16 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
     void warmProjection(dataset).catch(() => undefined);
     let renderer: Renderer;
     try {
-      renderer = createRenderer(el);
+      let firstFrame = afterFirstFrame;
+      renderer = createRenderer(el, firstFrame === undefined ? undefined : {
+        raf: (draw) => requestAnimationFrame(() => {
+          draw();
+          if (firstFrame !== undefined && renderer.stats.panelDraws > 0) {
+            requestAnimationFrame(firstFrame);
+            firstFrame = undefined;
+          }
+        }),
+      });
     } catch (e) {
       setFailure(e instanceof Error ? e.message : String(e));
       return;

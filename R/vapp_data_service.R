@@ -213,6 +213,24 @@ vapp_data_service <- function(
     page_entries = function() {
       if (login) NULL else vapp_dataset_entries(registry, VAPP_DATA_PREFIX)
     },
+    # A small public manifest can travel with the initial projection shell.
+    # Large manifests still use their static URL.
+    inline_manifest = function(id) {
+      at <- match(id, registry$ids)
+      if (login || length(at) != 1L || is.na(at)) return(NULL)
+      entry <- registry$entries[[at]]
+      file <- file.path(entry$dir, "manifest.json")
+      bytes <- file.size(file)
+      if (is.na(bytes) || bytes > 8192L) return(NULL)
+      text <- readChar(file, bytes, useBytes = TRUE)
+      Encoding(text) <- "UTF-8"
+      htmltools::tags$script(
+        id = "cnx-initial-manifest",
+        type = "application/json",
+        `data-url` = paste0(VAPP_DATA_PREFIX, "/", entry$fingerprint, "/manifest.json"),
+        htmltools::HTML(gsub("<", "\\u003c", text, fixed = TRUE))
+      )
+    },
     # the manifest of the first data set, fetched while the script loads
     preload = function() {
       if (login) {

@@ -184,6 +184,15 @@ test_that("the shell page holds the mount point, the boot data and the script", 
   expect_false(grepl("</", boot, fixed = TRUE))
 })
 
+test_that("only public Projection can use deferred Shiny dependencies", {
+  config <- list(login = FALSE, upload_ui = FALSE, datasets = list(list(id = "a")), initial_page = "projection")
+  request <- list(QUERY_STRING = "")
+  expect_true(vapp_defer_shiny(config, request))
+  expect_false(vapp_defer_shiny(config, list(QUERY_STRING = "page=gene_id_conversion")))
+  expect_false(vapp_defer_shiny(utils::modifyList(config, list(upload_ui = TRUE)), request))
+  expect_false(vapp_defer_shiny(utils::modifyList(config, list(login = TRUE)), request))
+})
+
 test_that("the app starts and shows the empty shell, with the front end served", {
   dir <- vapp_test_app_dir()
   server <- vapp_test_serve(dir)

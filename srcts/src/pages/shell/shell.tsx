@@ -13,6 +13,7 @@ import { Brand, DatasetSwitcher, Menu, Preferences } from "./sidebar";
 import type { Shell } from "./state";
 
 export interface PageProps {
+  afterFirstFrame?: () => void;
   shell: Shell;
   /** The open data set; a page is shown only while there is one. */
   dataset: Dataset;
@@ -29,6 +30,7 @@ export interface PageProps {
 export type PageComponent = (props: PageProps) => VNode | null;
 
 export interface ShellViewProps {
+  afterFirstFrame?: () => void;
   shell: Shell;
   title: string;
   version?: string;
@@ -101,7 +103,7 @@ function Sidebar({ children, open, onClose }: { children: ComponentChildren; ope
   );
 }
 
-export function ShellView({ shell, title, version, logo, components, open, uploadSlot, welcome, bridge = null, report = () => undefined }: ShellViewProps): VNode {
+export function ShellView({ shell, title, version, logo, components, open, uploadSlot, welcome, afterFirstFrame, bridge = null, report = () => undefined }: ShellViewProps): VNode {
   const [nav, setNav] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [away, setAway] = useState(false);
@@ -127,7 +129,7 @@ export function ShellView({ shell, title, version, logo, components, open, uploa
     );
   } else if (!loading && ds !== null) {
     const Page = components[page];
-    body = Page !== undefined ? <Page key={gpu ? "gpu" : "canvas2d"} shell={shell} dataset={ds} bridge={bridge} report={report} uploadSlot={uploadSlot ?? null} welcome={welcome} /> : <Placeholder label={info?.label ?? page} />;
+    body = Page !== undefined ? <Page key={gpu ? "gpu" : "canvas2d"} shell={shell} dataset={ds} bridge={bridge} report={report} uploadSlot={uploadSlot ?? null} welcome={welcome} {...(afterFirstFrame && { afterFirstFrame })} /> : <Placeholder label={info?.label ?? page} />;
   }
   return (
     <div class="cnx-shell" data-collapsed={collapsed ? "true" : undefined} data-nav-away={away ? "true" : undefined}>
