@@ -288,9 +288,9 @@ test_that("small sort keys and server sorting match the former DT ordering", {
     value = c(3, 5, 1, 0, NA, 5)
   )
   keys <- vapp_result_datatable(x)$sortKeys
-  expect_equal(as.vector(keys[[1L]]), xtfrm(x$label))
-  expect_equal(as.vector(keys[[2L]]), xtfrm(x$group))
-  expect_null(keys[[3L]])
+  expect_identical(order(keys[[1L]]), order(xtfrm(x$label)))
+  expect_identical(order(keys[[2L]]), order(xtfrm(x$group)))
+  expect_identical(order(keys[[3L]]), order(x$value))
   expect_identical(
     vapp_result_find_rows(
       x,
@@ -306,5 +306,16 @@ test_that("small sort keys and server sorting match the former DT ordering", {
   expect_identical(
     vapp_result_find_rows(x, list(sort = list(column = 1L, desc = TRUE))),
     order(-xtfrm(x$label))
+  )
+})
+
+test_that("a local table sorts distinct doubles that Shiny displays identically", {
+  x <- data.frame(value = c(1 + .Machine$double.eps, 1, 1, NA_real_))
+  payload <- vapp_result_datatable(x)
+  wire <- jsonlite::fromJSON(shiny:::toJSON(payload), simplifyVector = FALSE)
+  expect_identical(wire$data[[1L]][1:3], list(1L, 1L, 1L))
+  expect_identical(
+    as.integer(unlist(wire$sortKeys[[1L]][1:3])),
+    c(3L, 1L, 1L)
   )
 })

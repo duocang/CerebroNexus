@@ -267,9 +267,17 @@ vapp_result_datatable <- function(
     page_lengths = VAPP_RESULT_PAGE_LENGTHS,
     downloads = downloads
   )
-  if (!remote && any(!vapply(table, is.numeric, logical(1L)))) {
+  if (!remote && any(!vapply(table, is.integer, logical(1L)))) {
+    # Shiny's JSON number formatting can collapse distinct doubles. Integer
+    # ranks retain their order and ties without sending another copy of a column.
     payload$sortKeys <- lapply(unname(table), function(column) {
-      if (!is.numeric(column)) I(unname(vapp_result_sort_key(column)))
+      if (!is.integer(column)) {
+        I(rank(
+          vapp_result_sort_key(column),
+          ties.method = "min",
+          na.last = "keep"
+        ))
+      }
     })
   }
   payload$remote <- page
