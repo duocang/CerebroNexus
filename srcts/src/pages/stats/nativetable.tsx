@@ -4,6 +4,7 @@
 import { render } from "preact";
 import type { VNode } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
+import { registerShinyOutput, setShinyInput } from "@cnx/bridge";
 
 export interface TablePayload {
   columns: string[];
@@ -72,11 +73,6 @@ function badgeInk(bg: string): string {
   };
   const luminance = 0.2126 * linear(n >> 16) + 0.7152 * linear(n >> 8) + 0.0722 * linear(n);
   return (luminance + 0.05) ** 2 > 0.0525 ? "#000" : "#fff";
-}
-
-function setShinyInput(name: string, value: unknown): void {
-  const w = window as unknown as { Shiny?: { setInputValue?: (k: string, v: unknown) => void } };
-  w.Shiny?.setInputValue?.(name, value);
 }
 
 export function NativeTable({ id, payload }: { id: string; payload: TablePayload }): VNode {
@@ -430,35 +426,10 @@ export function NativeTable({ id, payload }: { id: string; payload: TablePayload
 
 /** Register the Shiny OutputBinding for `.cnx-table-output` once. */
 export function registerNativeTableBinding(): void {
-  const w = window as unknown as {
-    Shiny?: {
-      OutputBinding?: new () => {
-        find: (scope: ParentNode) => ArrayLike<HTMLElement>;
-        getId: (el: HTMLElement) => string;
-        renderValue: (el: HTMLElement, data: TablePayload | null) => void;
-        renderError: (el: HTMLElement, err: { message?: string }) => void;
-      };
-      outputBindings?: { register: (binding: unknown, name: string) => void };
-    };
-  };
-  if (!w.Shiny?.OutputBinding || !w.Shiny?.outputBindings) return;
-  const binding = new w.Shiny.OutputBinding();
-  binding.find = (scope: unknown) => {
-    const s = scope as { find?: (sel: string) => ArrayLike<HTMLElement>; querySelectorAll?: (sel: string) => ArrayLike<HTMLElement> };
-    if (typeof s.find === "function") return s.find(".cnx-table-output");
-    if (typeof s.querySelectorAll === "function") return s.querySelectorAll(".cnx-table-output");
-    return [];
-  };
-  binding.getId = (el: HTMLElement) => el.id;
-  binding.renderValue = (el: HTMLElement, data: TablePayload | null) => {
-    if (!data) {
-      render(null, el);
-      return;
-    }
-    render(<NativeTable id={el.id} payload={data} />, el);
-  };
-  binding.renderError = (el: HTMLElement, err: { message?: string }) => {
-    render(<p class="cnx-error">{err?.message ?? "Table error"}</p>, el);
-  };
-  w.Shiny.outputBindings.register(binding, "cnx.table");
+  registerShinyOutput<TablePayload | null>(
+    "cnx.table",
+    ".cnx-table-output",
+    (el, data) => render(data ? <NativeTable id={el.id} payload={data} /> : null, el),
+    (el, err) => render(<p class="cnx-error">{err?.message ?? "Table error"}</p>, el),
+  );
 }
