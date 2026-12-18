@@ -10,6 +10,7 @@ export interface TablePayload {
   columns: string[];
   types: string[];
   choices?: string[][] | null;
+  sortKeys?: Array<Array<number | null> | null>;
   /** Columnar data: data[colIdx][rowIdx] */
   data: Array<Array<string | number | boolean | null>>;
   formats?: Record<string, string>;
@@ -87,7 +88,7 @@ export function NativeTable({ id, payload }: { id: string; payload: TablePayload
 
   const [size, setSize] = useState(defaultSize);
   const [page, setPage] = useState(0);
-  const [sort, setSort] = useState<{ col: number; desc: boolean } | null>(null);
+  const [sort, setSort] = useState<Array<{ col: number; desc: boolean }>>([]);
   const [search, setSearch] = useState("");
   const [colFilters, setColFilters] = useState<Record<number, ColumnFilter>>({});
   const [hidden, setHidden] = useState<Set<string>>(() => new Set(payload.hide ?? []));
@@ -117,7 +118,7 @@ export function NativeTable({ id, payload }: { id: string; payload: TablePayload
       .map(([index, filter]) => [Number(index), filter] as const)
       .filter(([, filter]) => filter.text || filter.values || filter.min !== undefined || filter.max !== undefined);
 
-    if (!q && activeFilters.length === 0 && sort === null) return null;
+    if (!q && activeFilters.length === 0 && sort.length === 0) return null;
     const indices: number[] = [];
     for (let r = 0; r < nRows; r++) {
       let ok = true;
@@ -141,30 +142,28 @@ export function NativeTable({ id, payload }: { id: string; payload: TablePayload
       indices.push(r);
     }
 
-    if (sort !== null) {
-      const c = sort.col;
-      const isNum = types[c] === "numeric";
-      const sign = sort.desc ? -1 : 1;
-      const colData = data[c] ?? [];
+    if (sort.length) {
+      const keys = sort.map(({ col, desc }) => ({
+        values: payload.sortKeys?.[col] ?? data[col] ?? [],
+        numeric: payload.sortKeys?.[col] != null || types[col] === "numeric",
+        sign: desc ? -1 : 1,
+      }));
       indices.sort((ia, ib) => {
-        const va = colData[ia];
-        const vb = colData[ib];
-        if (va === null || va === undefined) return vb === null || vb === undefined ? ia - ib : 1;
-        if (vb === null || vb === undefined) return -1;
-        if (isNum) {
-          const na = Number(va);
-          const nb = Number(vb);
-          if (Number.isNaN(na)) return Number.isNaN(nb) ? ia - ib : 1;
-          if (Number.isNaN(nb)) return -1;
-          return na === nb ? ia - ib : sign * (na - nb);
+        for (const { values, numeric, sign } of keys) {
+          const a = values[ia];
+          const b = values[ib];
+          if (a == null || b == null) {
+            if (a == null && b == null) continue;
+            return a == null ? 1 : -1;
+          }
+          const order = numeric ? Number(a) - Number(b) : collator.compare(String(a), String(b));
+          if (order) return sign * order;
         }
-        const sa = String(va);
-        const sb = String(vb);
-        return sa === sb ? ia - ib : sign * collator.compare(sa, sb);
+        return ia - ib;
       });
     }
     return indices;
-  }, [remote, nRows, data, cols.length, types, search, colFilters, sort]);
+  }, [remote, nRows, data, cols.length, types, payload.sortKeys, search, colFilters, sort]);
 
   useEffect(() => {
     if (!remote && payload.downloads) {
@@ -178,7 +177,7 @@ export function NativeTable({ id, payload }: { id: string; payload: TablePayload
     setShinyInput(`${id}_query`, {
       search,
       filters: Object.entries(colFilters).map(([column, filter]) => ({ column: Number(column) + 1, ...filter })),
-      sort: sort === null ? null : { column: sort.col + 1, desc: sort.desc },
+      sort: sort.map(({ col, desc }) => ({ column: col + 1, desc })),
       size,
       page,
     });
@@ -282,18 +281,24 @@ export function NativeTable({ id, payload }: { id: string; payload: TablePayload
                     next.splice(target, 0, source);
                     setOrder(next);
                   }}
-                  aria-sort={sort?.col === i ? (sort.desc ? "descending" : "ascending") : "none"}
+                  aria-sort={sort[0]?.col === i ? (sort[0].desc ? "descending" : "ascending") : "none"}
                 >
                   <button
                     type="button"
                     class="cnx-paged-sort"
-                    onClick={() => {
-                      setSort(sort?.col === i ? { col: i, desc: !sort.desc } : { col: i, desc: false });
+                    onClick={(event) => {
+                      const at = event.shiftKey ? sort.findIndex((key) => key.col === i) : sort[0]?.col === i ? 0 : -1;
+                      const key = { col: i, desc: at >= 0 && !sort[at]!.desc };
+                      if (!event.shiftKey) setSort([key]);
+                      else if (at < 0) setSort([...sort, key]);
+                      else setSort(sort.map((current, position) => position === at ? key : current));
                       setPage(0);
                     }}
                   >
                     {name}
-                    {sort?.col === i && <span aria-hidden="true">{sort.desc ? " ▾" : " ▴"}</span>}
+                    {sort.some((key) => key.col === i) && (
+                      <span aria-hidden="true">{sort.find((key) => key.col === i)?.desc ? " ▾" : " ▴"}</span>
+                    )}
                   </button>
                 </th>
               ))}

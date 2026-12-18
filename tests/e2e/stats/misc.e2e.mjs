@@ -45,19 +45,21 @@ describe("Extra material", () => {
 
 test("large extra tables page and filter on the server and export the filtered rows", async () => {
   const large = await startApp({ beforeStart(tmp, config) {
-    const dir = config.datasets[0].path;
-    const manifestFile = path.join(dir, "manifest.json");
-    const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
-    const entry = manifest.tables.find((item) => item.kind === "extra_table");
-    const file = path.join(dir, entry.res.path);
-    execFileSync("Rscript", ["-e", 'qs2::qs_save(data.frame(metric = sprintf("row-%05d", 1:50000), value = 1:50000), commandArgs(TRUE)[1])', file]);
-    const data = readFileSync(file);
-    entry.n_rows = 50000;
-    entry.res.bytes = data.length;
-    entry.res.hash = `md5:${createHash("md5").update(data).digest("hex")}`;
-    const json = JSON.stringify(manifest);
-    writeFileSync(manifestFile, json);
-    config.datasets[0].fingerprint = `cnx1-${createHash("md5").update(json).digest("hex")}`;
+    for (const [dataset, count] of [[config.datasets[0], 50000], [config.datasets[1], 6]]) {
+      const dir = dataset.path;
+      const manifestFile = path.join(dir, "manifest.json");
+      const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
+      const entry = manifest.tables.find((item) => item.kind === "extra_table");
+      const file = path.join(dir, entry.res.path);
+      execFileSync("Rscript", ["-e", 'args <- commandArgs(TRUE); rows <- seq_len(as.integer(args[2])); labels <- sprintf("row-%05d", rows); labels[1:4] <- c("group2", "group10", "group2", "group10"); qs2::qs_save(data.frame(metric = labels, value = rows), args[1])', file, String(count)]);
+      const data = readFileSync(file);
+      entry.n_rows = count;
+      entry.res.bytes = data.length;
+      entry.res.hash = `md5:${createHash("md5").update(data).digest("hex")}`;
+      const json = JSON.stringify(manifest);
+      writeFileSync(manifestFile, json);
+      dataset.fingerprint = `cnx1-${createHash("md5").update(json).digest("hex")}`;
+    }
     writeFileSync(path.join(tmp, "config.json"), JSON.stringify(config));
   } });
   try {
@@ -79,6 +81,25 @@ test("large extra tables page and filter on the server and export the filtered r
       table.getByRole("button", { name: "CSV", exact: true }).click(),
     ]);
     assert.match(readFileSync(await download.path(), "utf8"), /"row-49999",49999\n$/);
+    const smallPage = await openStats(browser, large, "extra_material", "b");
+    for (const sortedPage of [page, smallPage]) {
+      const sorted = sortedPage.locator('[id="extra_material-table"]');
+      await sorted.getByRole("spinbutton", { name: "Filter value min" }).fill("");
+      await sorted.getByRole("searchbox").fill("group");
+      await ready(sortedPage, (s) => s.tables.table?.total === 4);
+      await sorted.getByRole("button", { name: "metric", exact: true }).click();
+      const expectOrder = async (rows) => {
+        await ready(sortedPage, (s) => JSON.stringify(s.tables.table?.rows) === JSON.stringify(rows));
+      };
+      await expectOrder([["group10", "2"], ["group10", "4"], ["group2", "1"], ["group2", "3"]]);
+      await sorted.getByRole("button", { name: "metric", exact: true }).click();
+      await expectOrder([["group2", "1"], ["group2", "3"], ["group10", "2"], ["group10", "4"]]);
+      await sorted.getByRole("button", { name: "value", exact: true }).click({ modifiers: ["Shift"] });
+      await sorted.getByRole("button", { name: "value", exact: true }).click({ modifiers: ["Shift"] });
+      await expectOrder([["group2", "3"], ["group2", "1"], ["group10", "4"], ["group10", "2"]]);
+    }
+    assert.deepEqual(smallPage.problems, []);
+    await smallPage.close();
     assert.deepEqual(page.problems, []);
     await page.close();
   } finally {

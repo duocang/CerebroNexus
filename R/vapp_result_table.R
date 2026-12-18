@@ -27,6 +27,11 @@ vapp_result_table_rows <- function(table, query, cache = NULL) {
   rows
 }
 
+# DT sorted raw numeric values and xtfrm() keys for everything else.
+vapp_result_sort_key <- function(column) {
+  if (is.numeric(column)) column else xtfrm(column)
+}
+
 vapp_result_find_rows <- function(table, query) {
   rows <- seq_len(nrow(table))
   if (is.null(query)) {
@@ -86,24 +91,28 @@ vapp_result_find_rows <- function(table, query) {
       }
     }
   }
-  i <- query$sort$column
-  if (
-    length(i) == 1L &&
-      is.numeric(i) &&
-      is.finite(i) &&
-      i == floor(i) &&
-      i >= 1L &&
-      i <= ncol(table)
-  ) {
-    col <- table[[i]][rows]
-    if (is.factor(col)) {
-      col <- as.character(col)
+  sorts <- query$sort
+  if (!is.null(sorts$column)) {
+    sorts <- list(sorts)
+  }
+  keys <- lapply(sorts, function(sort) {
+    i <- sort$column
+    if (
+      length(i) != 1L ||
+        !is.numeric(i) ||
+        !is.finite(i) ||
+        i != floor(i) ||
+        i < 1L ||
+        i > ncol(table)
+    ) {
+      return(NULL)
     }
-    rows <- rows[order(
-      col,
-      decreasing = isTRUE(query$sort$desc),
-      na.last = TRUE
-    )]
+    key <- vapp_result_sort_key(table[[i]][rows])
+    if (isTRUE(sort$desc)) -key else key
+  })
+  keys <- Filter(Negate(is.null), keys)
+  if (length(keys)) {
+    rows <- rows[do.call(order, keys)]
   }
   rows
 }
@@ -258,6 +267,11 @@ vapp_result_datatable <- function(
     page_lengths = VAPP_RESULT_PAGE_LENGTHS,
     downloads = downloads
   )
+  if (!remote && any(!vapply(table, is.numeric, logical(1L)))) {
+    payload$sortKeys <- lapply(unname(table), function(column) {
+      if (!is.numeric(column)) I(unname(vapp_result_sort_key(column)))
+    })
+  }
   payload$remote <- page
   payload$scales <- presentation$scales
   payload$bars <- presentation$bars

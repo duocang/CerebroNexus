@@ -280,3 +280,31 @@ test_that("a cached result keeps typed filters while switching pages", {
     seq.int(101L, 109L, by = 2L)
   )
 })
+
+test_that("small sort keys and server sorting match the former DT ordering", {
+  x <- data.frame(
+    label = c("group2", "group10", "group10", NA, "group2", "group10"),
+    group = factor(c("B", "A", "B", NA, "A", "A"), levels = c("B", "A")),
+    value = c(3, 5, 1, 0, NA, 5)
+  )
+  keys <- vapp_result_datatable(x)$sortKeys
+  expect_equal(as.vector(keys[[1L]]), xtfrm(x$label))
+  expect_equal(as.vector(keys[[2L]]), xtfrm(x$group))
+  expect_null(keys[[3L]])
+  expect_identical(
+    vapp_result_find_rows(
+      x,
+      list(
+        sort = list(
+          list(column = 2L, desc = FALSE),
+          list(column = 3L, desc = TRUE)
+        )
+      )
+    ),
+    order(xtfrm(x$group), -x$value)
+  )
+  expect_identical(
+    vapp_result_find_rows(x, list(sort = list(column = 1L, desc = TRUE))),
+    order(-xtfrm(x$label))
+  )
+})
