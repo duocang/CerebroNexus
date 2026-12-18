@@ -21,34 +21,55 @@ export function newStats(): UploadStats {
   return { bufferUploads: 0, bufferBytes: 0, textureUploads: 0, tileTextures: 0, tileBytes: 0, tileUploads: 0, tileEvictions: 0, tilesDrawn: 0 };
 }
 
-export function compileProgram(gl: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram {
+export interface PendingProgram {
+  finish(): WebGLProgram;
+  dispose(): void;
+}
+
+/** Submit both shaders and the link without making the main thread wait for a status. */
+export function queueProgram(gl: WebGL2RenderingContext, vertex: string, fragment: string): PendingProgram {
   const make = (type: number, source: string): WebGLShader => {
     const sh = gl.createShader(type);
     if (sh === null) throw new RenderError("could not create a shader");
     gl.shaderSource(sh, source);
     gl.compileShader(sh);
-    if (gl.getShaderParameter(sh, gl.COMPILE_STATUS) !== true) {
-      const log = gl.getShaderInfoLog(sh) ?? "";
-      gl.deleteShader(sh);
-      throw new RenderError(`shader does not compile: ${log}`);
-    }
     return sh;
   };
-  const vs = make(gl.VERTEX_SHADER, vertex);
-  const fs = make(gl.FRAGMENT_SHADER, fragment);
   const prog = gl.createProgram();
   if (prog === null) throw new RenderError("could not create a program");
-  gl.attachShader(prog, vs);
-  gl.attachShader(prog, fs);
-  gl.linkProgram(prog);
-  gl.deleteShader(vs);
-  gl.deleteShader(fs);
-  if (gl.getProgramParameter(prog, gl.LINK_STATUS) !== true) {
-    const log = gl.getProgramInfoLog(prog) ?? "";
+  const shaders: WebGLShader[] = [];
+  const dispose = (): void => {
+    for (const sh of shaders) gl.deleteShader(sh);
     gl.deleteProgram(prog);
-    throw new RenderError(`program does not link: ${log}`);
+  };
+  try {
+    shaders.push(make(gl.VERTEX_SHADER, vertex));
+    shaders.push(make(gl.FRAGMENT_SHADER, fragment));
+    for (const sh of shaders) gl.attachShader(prog, sh);
+    gl.linkProgram(prog);
+  } catch (error) {
+    dispose();
+    throw error;
   }
-  return prog;
+  return {
+    finish() {
+      if (gl.getProgramParameter(prog, gl.LINK_STATUS) !== true) {
+        const failed = shaders.find((sh) => gl.getShaderParameter(sh, gl.COMPILE_STATUS) !== true);
+        const error = failed === undefined
+          ? `program does not link: ${gl.getProgramInfoLog(prog) ?? ""}`
+          : `shader does not compile: ${gl.getShaderInfoLog(failed) ?? ""}`;
+        dispose();
+        throw new RenderError(error);
+      }
+      for (const sh of shaders) gl.deleteShader(sh);
+      return prog;
+    },
+    dispose,
+  };
+}
+
+export function compileProgram(gl: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram {
+  return queueProgram(gl, vertex, fragment).finish();
 }
 
 /** A GPU copy of a typed array, made once for as long as the array lives. */
