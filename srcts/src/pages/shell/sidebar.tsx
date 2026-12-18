@@ -89,7 +89,9 @@ function ThemeToggle(): VNode {
 export function Preferences({ shell }: { shell: Shell }): VNode {
   const { gpu, showAllPanels, tooltips, highestOnTop } = shell.prefs;
   // the second switch is for a browser that has no GPU, or where the first one was turned off
-  const noGpu = offerAllPanels(shell);
+  // Projection opens its actual context once the manifest is ready. Let it
+  // report capability instead of synchronously probing a second canvas first.
+  const noGpu = offerAllPanels(shell, shell.page.value !== "projection" || shell.error.value !== null);
   return (
     <section class="cnx-preferences" aria-label="Preferences">
       <div class="cnx-preferences-heading">Preferences</div>

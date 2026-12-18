@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { createPicker } from "@cnx/interact";
 import { browserPickWorker } from "@cnx/interact";
 import type { Picker } from "@cnx/interact";
-import { warmProjection } from "./data";
+import { initialChoice, warmProjection } from "./data";
 import { createRenderer } from "@cnx/render";
 import type { Renderer } from "@cnx/render";
 import { CellCardView } from "./cardview";
@@ -114,6 +114,11 @@ export function ProjectionPage({ shell, dataset, bridge, report }: PageProps) {
     };
     void dataset.manifest().then(async (m) => {
       if (!live) return;
+      if (m.projections.length !== 0 && renderer.preparePoints !== undefined) {
+        const { projection, group } = initialChoice(m);
+        const first = m.projections.find((p) => p.id === projection);
+        if (first !== undefined) renderer.preparePoints(group === null ? "none" : "cat", first.dims === 3);
+      }
       made = new ProjectionSession(dataset, m, renderer, picker, readTokens());
       made.usePalette(shell.palette.value);
       fit();

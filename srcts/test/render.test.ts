@@ -21,6 +21,7 @@ describe("render (pixels)", () => {
   maybe("colours points by category from the palette", async () => {
     const got = await page().evaluate(() => {
       const r = L.mount(100, 100);
+      r.preparePoints?.("cat", false);
       const xy = new Float32Array([2, 2, 5, 5, 8, 8]);
       r.addSpace("s", { xy, rank: new Uint32Array([0, 1, 2]), bounds: [[0, 10], [0, 10]], yDown: false });
       const spec = {

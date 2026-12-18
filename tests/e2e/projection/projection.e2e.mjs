@@ -52,6 +52,26 @@ async function shot(page, name) {
   if (process.env.CNX_E2E_SHOTS) await page.screenshot({ path: path.join(process.env.CNX_E2E_SHOTS, name + ".png"), fullPage: true });
 }
 
+test("Projection uses its own canvas to detect GPU capability on first open", async () => {
+  const page = await browser.newPage({ viewport: { width: 1100, height: 720 } });
+  try {
+    await page.addInitScript(() => {
+      const canvases = [];
+      window.projectionGpuChecks = canvases;
+      const getContext = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (...args) {
+        if (args[0] === "webgl2") canvases.push(this.matches(".cnx-canvas-frame canvas"));
+        return getContext.apply(this, args);
+      };
+    });
+    await page.goto(`${app.url}?page=projection&dataset=a`);
+    await settled(page);
+    assert.deepEqual(await page.evaluate(() => window.projectionGpuChecks), [true]);
+  } finally {
+    await page.close();
+  }
+});
+
 test("PRJ-115 zoom reveals the overview, a click moves the camera and reset hides it", async () => {
   const page = await open("a");
   const map = page.locator(".cnx-point-overview");
