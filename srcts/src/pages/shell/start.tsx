@@ -42,7 +42,7 @@ export interface Started {
 }
 
 export interface StartOptions {
-  onSwitch?: ShellOptions["onSwitch"];
+  onDatasetReady?: ShellOptions["onDatasetReady"];
   doc: Document;
   boot: Boot;
   store: Store;
@@ -59,7 +59,7 @@ export function absolute(entries: readonly DatasetEntry[], base: string): Datase
   return entries.map((e) => ({ ...e, base_url: new URL(e.base_url, base).href }));
 }
 
-export function startViewer({ doc, boot, store, port, components = {}, onSwitch, log = new RequestLog(), probeTarget }: StartOptions): Started {
+export function startViewer({ doc, boot, store, port, components = {}, onDatasetReady, log = new RequestLog(), probeTarget }: StartOptions): Started {
   const root = doc.getElementById("cnx-app");
   if (root === null) throw new Error("the page has no #cnx-app");
   const catalog = new Catalog(store);
@@ -70,7 +70,7 @@ export function startViewer({ doc, boot, store, port, components = {}, onSwitch,
   const shell = createShell(catalog, {
     ...(boot.initial_dataset === undefined ? {} : { initialDataset: boot.initial_dataset }),
     ...(boot.initial_page === undefined ? {} : { initialPage: boot.initial_page }),
-    ...(onSwitch && { onSwitch }),
+    ...(onDatasetReady && { onDatasetReady }),
     upload,
     where,
     link: linkPayload(doc.location.hash),

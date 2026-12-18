@@ -171,7 +171,8 @@ test_that("the shell page holds the mount point, the boot data and the script", 
   service <- vapp_data_service(config, vapp_registry(config))
   rendered <- htmltools::renderTags(vapp_ui(config, service)(NULL))
   expect_match(rendered$html, 'id="cnx-app"', fixed = TRUE)
-  expect_match(rendered$html, "cnx-web/viewer.js", fixed = TRUE)
+  expect_match(rendered$html, 'src="cnx-web/viewer-start.js"', fixed = TRUE)
+  expect_match(rendered$head, 'href="cnx-web/viewer.js"', fixed = TRUE)
   # the cover that stands until the script has drawn the shell, and the logo for the sidebar
   expect_match(rendered$html, 'id="cnx-startup"', fixed = TRUE)
   expect_match(rendered$html, "Opening workspace", fixed = TRUE)

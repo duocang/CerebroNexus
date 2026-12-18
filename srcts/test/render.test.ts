@@ -445,7 +445,8 @@ describe("render (pixels)", () => {
       // a fixed permutation without a random generator: i * 37 mod n, 37 and n=1000 are coprime
       const rank = new Uint32Array(n);
       for (let i = 0; i < n; i++) rank[i] = (i * 37) % n;
-      r.addSpace("s", { xy, rank, bounds: [[0, nx], [0, ny]], yDown: false });
+      let rankReads = 0;
+      r.addSpace("s", { xy, rank: () => { rankReads++; return rank; }, bounds: [[0, nx], [0, ny]], yDown: false });
       const mk = (share: number) => ({
         space: "s",
         rect: { x: 0, y: 0, width: 400, height: 250 },
@@ -469,12 +470,15 @@ describe("render (pixels)", () => {
         return out;
       };
       const full = shown(1);
+      const firstRead = rankReads;
       const a = shown(0.3);
       const uploads = r.stats.bufferUploads;
       const b = shown(0.5);
-      return { full, a, b, again: shown(1), same: r.stats.bufferUploads === uploads, rank: Array.from(rank) };
+      return { firstRead, rankReads, full, a, b, again: shown(1), same: r.stats.bufferUploads === uploads, rank: Array.from(rank) };
     });
     const want = (share: number) => got.rank.map((p, i) => [p, i] as const).filter(([p]) => p / 1000 < share).map(([, i]) => i);
+    expect(got.firstRead).toBe(0);
+    expect(got.rankReads).toBe(1);
     expect(got.full).toEqual(want(1));
     expect(got.again).toEqual(got.full);
     expect(got.a).toEqual(want(0.3));

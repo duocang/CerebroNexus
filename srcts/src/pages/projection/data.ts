@@ -85,8 +85,8 @@ export function initialChoice(m: Manifest): { projection: string; group: string 
 /** Start the two default reads while the first canvas is being mounted. Dataset
  * coalesces pending requests and cancels them when the data set is closed.
  * The regular session still owns decoding, report state and error display. */
-export async function warmProjection(ds: Dataset): Promise<void> {
-  const m = await ds.manifest();
+export async function warmProjection(ds: Dataset, manifest?: Manifest): Promise<void> {
+  const m = manifest ?? await ds.manifest();
   if (ds.closed || !m.projections.length) return;
   const { projection, group } = initialChoice(m);
   const coords = m.projections.find((p) => p.id === projection);

@@ -4,7 +4,8 @@
 // cache has dropped it. A failure is not kept, so the next call tries again.
 import { ByteCache } from "./cache";
 import { abortError, defaultPoolSize, WorkerPool } from "./pool";
-import { taskKey } from "./types";
+import { download } from "./download";
+import { StoreError, taskKey } from "./types";
 import type { AnswerOf, Task, WorkerLike } from "./types";
 
 export interface StoreOptions {
@@ -17,6 +18,8 @@ export interface StoreOptions {
   /** Bytes of answers to keep. */
   maxBytes: number;
   maxInFlight?: number;
+  /** A manifest already preloaded in the document. Consume it there while the workers start. */
+  preloadedManifest?: string | null;
   /** Told of every task a worker ran, once it is over (for the probe and for timing). */
   onRequest?: (request: StoreRequest) => void;
 }
@@ -70,8 +73,24 @@ export function createStore(options: StoreOptions): Store {
   });
   const cache = new ByteCache<unknown>(options.maxBytes);
   const flying = new Map<string, InFlight>();
+  let preloadedManifest = options.preloadedManifest;
   let started = 0;
   let shared = 0;
+
+  function readPreloadedManifest(url: string) {
+    const controller = new AbortController();
+    return {
+      promise: download(fetch, url, controller.signal).then((bytes) => {
+        try {
+          const result: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+          return { result, bytes: 2 * bytes.byteLength };
+        } catch (error) {
+          throw new StoreError(error instanceof Error ? error.message : String(error));
+        }
+      }),
+      cancel: () => controller.abort(),
+    };
+  }
 
   function start(key: string, task: Task): InFlight {
     started++;
@@ -83,7 +102,9 @@ export function createStore(options: StoreOptions): Store {
       if (error !== undefined) record.error = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
       options.onRequest(record);
     };
-    const run = pool.run(task, affinity);
+    const run = task.kind === "json" && task.codec === "none" && task.url === preloadedManifest
+      ? readPreloadedManifest(task.url)
+      : pool.run(task, affinity);
     // `entry` may have been replaced under the same key by a later call, once
     // every waiter of this one had gone; it must then leave the new one alone
     const forget = () => {
@@ -167,6 +188,12 @@ export function createStore(options: StoreOptions): Store {
       evictions: cache.evictions,
     }),
     clear: () => cache.clear(),
-    close: () => pool.close(),
+    close() {
+      if (preloadedManifest != null) {
+        flying.get(taskKey({ kind: "json", codec: "none", url: preloadedManifest }))?.cancel();
+        preloadedManifest = null;
+      }
+      pool.close();
+    },
   };
 }

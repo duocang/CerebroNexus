@@ -58,6 +58,38 @@ const array = (rel: string, dtype: "f32" | "u8" | "u32" = "f32") => ({
   codec: "none" as const,
 });
 
+describe("the Viewer manifest preload", () => {
+  it("uses the document request, shares it and still runs binary reads in the worker", async () => {
+    const manifestUrl = url("manifest.json");
+    const posted: Task[] = [];
+    const store = createStore({
+      createWorker: () => {
+        const worker = factory.create();
+        const send = worker.postMessage.bind(worker);
+        worker.postMessage = (message) => {
+          if (message.type === "run") posted.push(message.task);
+          send(message);
+        };
+        return worker;
+      },
+      workers: 1,
+      maxBytes: 64 * 1024 * 1024,
+      preloadedManifest: manifestUrl,
+    });
+    stores.push(store);
+    const task = { kind: "json", url: manifestUrl, codec: "none" } as const;
+    const before = hitsOf("manifest.json");
+    const [a, b] = await Promise.all([store.get(task), store.get(task)]);
+    expect(a).toBe(b);
+    expect(a).toMatchObject({ format: "cnx", version: 1 });
+    expect(hitsOf("manifest.json") - before).toBe(1);
+    expect(posted).toEqual([]);
+    const coords = array("proj/000.f32");
+    expect(await store.get(coords)).toBeInstanceOf(Float32Array);
+    expect(posted).toEqual([coords]);
+  });
+});
+
 describe("what a task gives", () => {
   it("an array, as R read it", async () => {
     const store = makeStore();
