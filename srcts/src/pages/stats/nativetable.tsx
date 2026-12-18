@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 export interface TablePayload {
   columns: string[];
   types: string[];
+  choices?: string[][] | null;
   /** Columnar data: data[colIdx][rowIdx] */
   data: Array<Array<string | number | boolean | null>>;
   formats?: Record<string, string>;
@@ -23,6 +24,22 @@ export interface TablePayload {
   preservePage?: boolean;
   remote?: { total: number; unfiltered: number; offset: number } | null;
   emptyText?: string;
+}
+
+interface ColumnFilter {
+  text?: string;
+  min?: number | undefined;
+  max?: number | undefined;
+  values?: string[] | undefined;
+}
+
+function matchesColumn(value: string | number | boolean | null | undefined, filter: ColumnFilter): boolean {
+  if (filter.text && !String(value ?? "").toLowerCase().includes(filter.text.trim().toLowerCase())) return false;
+  if (filter.values && !filter.values.includes(String(value ?? ""))) return false;
+  if (filter.min !== undefined || filter.max !== undefined) {
+    return typeof value === "number" && value >= (filter.min ?? -Infinity) && value <= (filter.max ?? Infinity);
+  }
+  return true;
 }
 
 function formatCell(val: string | number | boolean | null | undefined, fmt: string | undefined): string {
@@ -76,7 +93,7 @@ export function NativeTable({ id, payload }: { id: string; payload: TablePayload
   const [page, setPage] = useState(0);
   const [sort, setSort] = useState<{ col: number; desc: boolean } | null>(null);
   const [search, setSearch] = useState("");
-  const [colFilters, setColFilters] = useState<Record<number, string>>({});
+  const [colFilters, setColFilters] = useState<Record<number, ColumnFilter>>({});
   const [hidden, setHidden] = useState<Set<string>>(() => new Set(payload.hide ?? []));
   const [order, setOrder] = useState<number[]>([]);
   const [showCols, setShowCols] = useState(false);
@@ -101,16 +118,15 @@ export function NativeTable({ id, payload }: { id: string; payload: TablePayload
     if (remote) return null;
     const q = search.trim().toLowerCase();
     const activeFilters = Object.entries(colFilters)
-      .map(([k, v]) => [Number(k), v.trim().toLowerCase()] as const)
-      .filter(([, v]) => v.length > 0);
+      .map(([index, filter]) => [Number(index), filter] as const)
+      .filter(([, filter]) => filter.text || filter.values || filter.min !== undefined || filter.max !== undefined);
 
     if (!q && activeFilters.length === 0 && sort === null) return null;
     const indices: number[] = [];
     for (let r = 0; r < nRows; r++) {
       let ok = true;
-      for (const [cIdx, fVal] of activeFilters) {
-        const cell = String(data[cIdx]?.[r] ?? "").toLowerCase();
-        if (!cell.includes(fVal)) {
+      for (const [i, filter] of activeFilters) {
+        if (!matchesColumn(data[i]?.[r], filter)) {
           ok = false;
           break;
         }
@@ -165,7 +181,7 @@ export function NativeTable({ id, payload }: { id: string; payload: TablePayload
     if (!remote) return;
     setShinyInput(`${id}_query`, {
       search,
-      filters: Object.entries(colFilters).map(([column, text]) => ({ column: Number(column) + 1, text })),
+      filters: Object.entries(colFilters).map(([column, filter]) => ({ column: Number(column) + 1, ...filter })),
       sort: sort === null ? null : { column: sort.col + 1, desc: sort.desc },
       size,
       page,
@@ -179,6 +195,11 @@ export function NativeTable({ id, payload }: { id: string; payload: TablePayload
   const shown = remote ? Array.from({ length: nRows }, (_, i) => i) : filtered === null
     ? Array.from({ length: Math.min(size, count - from) }, (_, i) => from + i)
     : filtered.slice(from, from + size);
+
+  const setColumnFilter = (index: number, patch: Partial<ColumnFilter>) => {
+    setColFilters((prev) => ({ ...prev, [index]: { ...prev[index], ...patch } }));
+    setPage(0);
+  };
 
   const clickDownload = (elId?: string) => {
     if (!elId) return;
@@ -285,18 +306,37 @@ export function NativeTable({ id, payload }: { id: string; payload: TablePayload
               <tr>
                 {visibleCols.map(({ name, i }) => (
                   <td key={`f-${name}-${i}`}>
-                    <input
-                      type="text"
-                      value={colFilters[i] ?? ""}
-                      aria-label={`Filter ${name}`}
-                      placeholder="Filter..."
-                      style={{ width: "100%", minWidth: "60px" }}
-                      onInput={(e) => {
-                        const v = (e.currentTarget as HTMLInputElement).value;
-                        setColFilters((prev) => ({ ...prev, [i]: v }));
-                        setPage(0);
-                      }}
-                    />
+                    {types[i] === "numeric" ? (
+                      <div style={{ display: "flex", gap: "4px" }}>
+                        {(["min", "max"] as const).map((bound) => (
+                          <input key={bound} type="number" step="any"
+                            value={colFilters[i]?.[bound] ?? ""}
+                            aria-label={`Filter ${name} ${bound}`} placeholder={bound}
+                            style={{ width: "5em" }}
+                            onInput={(event) => {
+                              const value = event.currentTarget.valueAsNumber;
+                              setColumnFilter(i, { [bound]: Number.isFinite(value) ? value : undefined });
+                            }}
+                          />
+                        ))}
+                      </div>
+                    ) : types[i] === "factor" ? (
+                      <select multiple size={2} aria-label={`Filter ${name}`}
+                        onChange={(event) => {
+                          const values = Array.from(event.currentTarget.selectedOptions, (option) => option.value);
+                          setColumnFilter(i, { values: values.length ? values : undefined });
+                        }}>
+                        {(payload.choices?.[i] ?? []).map((value) => (
+                          <option key={value} value={value} selected={colFilters[i]?.values?.includes(value)}>{value}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input type="text" value={colFilters[i]?.text ?? ""}
+                        aria-label={`Filter ${name}`} placeholder="Filter..."
+                        style={{ width: "100%", minWidth: "60px" }}
+                        onInput={(e) => setColumnFilter(i, { text: e.currentTarget.value })}
+                      />
+                    )}
                   </td>
                 ))}
               </tr>

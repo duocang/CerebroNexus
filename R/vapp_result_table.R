@@ -9,7 +9,25 @@ vapp_result_remote <- function(table) {
   as.double(nrow(table)) * ncol(table) >= 100000
 }
 
-vapp_result_table_rows <- function(table, query) {
+vapp_result_table_rows <- function(table, query, cache = NULL) {
+  key <- query[c("search", "filters", "sort")]
+  if (
+    !is.null(cache) &&
+      identical(cache$row_table, table) &&
+      identical(cache$row_query, key)
+  ) {
+    return(cache$rows)
+  }
+  rows <- vapp_result_find_rows(table, key)
+  if (!is.null(cache)) {
+    cache$row_table <- table
+    cache$row_query <- key
+    cache$rows <- rows
+  }
+  rows
+}
+
+vapp_result_find_rows <- function(table, query) {
   rows <- seq_len(nrow(table))
   if (is.null(query)) {
     return(rows)
@@ -21,25 +39,51 @@ vapp_result_table_rows <- function(table, query) {
   if (is.character(search) && length(search) == 1L && nzchar(trimws(search))) {
     hit <- rep(FALSE, length(rows))
     for (col in table) {
-      hit <- hit | matches(col, search)
+      pending <- which(!hit)
+      if (!length(pending)) {
+        break
+      }
+      hit[pending] <- matches(col[pending], search)
     }
     rows <- rows[hit]
   }
   for (filter in query$filters) {
     i <- filter$column
-    text <- filter$text
     if (
-      length(i) == 1L &&
-        is.numeric(i) &&
-        is.finite(i) &&
-        i == floor(i) &&
-        i >= 1L &&
-        i <= ncol(table) &&
-        is.character(text) &&
-        length(text) == 1L &&
-        nzchar(trimws(text))
+      length(i) != 1L ||
+        !is.numeric(i) ||
+        !is.finite(i) ||
+        i != floor(i) ||
+        i < 1L ||
+        i > ncol(table)
     ) {
-      rows <- rows[matches(table[[i]][rows], text)]
+      next
+    }
+    col <- table[[i]][rows]
+    text <- filter$text
+    if (is.character(text) && length(text) == 1L && nzchar(trimws(text))) {
+      rows <- rows[matches(col, text)]
+    }
+    values <- unlist(filter$values, use.names = FALSE)
+    if (length(values)) {
+      rows <- rows[as.character(col) %in% values]
+    }
+    if (is.numeric(col)) {
+      if (
+        is.numeric(filter$min) &&
+          length(filter$min) == 1L &&
+          is.finite(filter$min)
+      ) {
+        rows <- rows[!is.na(col) & col >= filter$min]
+        col <- table[[i]][rows]
+      }
+      if (
+        is.numeric(filter$max) &&
+          length(filter$max) == 1L &&
+          is.finite(filter$max)
+      ) {
+        rows <- rows[!is.na(col) & col <= filter$max]
+      }
     }
   }
   i <- query$sort$column
@@ -73,24 +117,13 @@ vapp_result_empty_table <- function(table) {
   )
 }
 
-vapp_result_datatable <- function(
+vapp_result_presentation <- function(
   table,
-  format = TRUE,
-  highlight = TRUE,
-  hide = character(),
-  colors = character(),
-  filter = TRUE,
-  hide_long = TRUE,
-  downloads = NULL,
-  query = NULL
+  format,
+  highlight,
+  hide,
+  hide_long
 ) {
-  table <- as.data.frame(table, stringsAsFactors = FALSE, check.names = FALSE)
-  if (!nrow(table)) {
-    return(vapp_result_empty_table(table))
-  }
-  table <- vapp_result_finite(table)
-  remote <- vapp_result_remote(table)
-  rows <- if (remote) vapp_result_table_rows(table, query)
   kinds <- vapp_result_kinds(table)
   columns <- names(table)
   hidden <- unique(c(
@@ -130,6 +163,70 @@ vapp_result_datatable <- function(
       scales[[col]] <- list(0, bounds)
     }
   }
+  list(
+    table = table,
+    formats = if (length(formats)) formats,
+    hide = hidden,
+    scales = if (length(scales)) scales,
+    bars = as.list(columns[unique(c(kinds$p_value, kinds$percent))])
+  )
+}
+
+vapp_result_datatable <- function(
+  table,
+  format = TRUE,
+  highlight = TRUE,
+  hide = character(),
+  colors = character(),
+  filter = TRUE,
+  hide_long = TRUE,
+  downloads = NULL,
+  query = NULL,
+  cache = NULL
+) {
+  table <- as.data.frame(table, stringsAsFactors = FALSE, check.names = FALSE)
+  if (!nrow(table)) {
+    return(vapp_result_empty_table(table))
+  }
+  remote <- vapp_result_remote(table)
+  if (!remote && !is.null(cache)) {
+    rm(list = ls(cache, all.names = TRUE), envir = cache)
+  }
+  finite <- table
+  if (remote && !is.null(cache)) {
+    if (!identical(cache$source, table)) {
+      rm(list = ls(cache, all.names = TRUE), envir = cache)
+      cache$source <- table
+      cache$finite <- vapp_result_finite(table)
+    }
+    finite <- cache$finite
+  } else {
+    finite <- vapp_result_finite(table)
+  }
+  settings <- list(format, highlight, hide, hide_long)
+  if (remote && !is.null(cache)) {
+    if (!identical(cache$settings, settings)) {
+      cache$presentation <- vapp_result_presentation(
+        finite,
+        format,
+        highlight,
+        hide,
+        hide_long
+      )
+      cache$settings <- settings
+    }
+    presentation <- cache$presentation
+  } else {
+    presentation <- vapp_result_presentation(
+      finite,
+      format,
+      highlight,
+      hide,
+      hide_long
+    )
+  }
+  table <- presentation$table
+  rows <- if (remote) vapp_result_table_rows(table, query, cache)
   page <- NULL
   if (remote) {
     size <- query$size
@@ -152,17 +249,17 @@ vapp_result_datatable <- function(
   }
   payload <- vapp_table_payload(
     table,
-    formats = if (length(formats)) formats,
+    formats = presentation$formats,
     highlight = isTRUE(highlight),
     colors = colors,
-    hide = hidden,
+    hide = presentation$hide,
     filter = isTRUE(filter),
     page_length = VAPP_RESULT_PAGE_LENGTHS[[1L]],
     page_lengths = VAPP_RESULT_PAGE_LENGTHS,
     downloads = downloads
   )
   payload$remote <- page
-  payload$scales <- if (length(scales)) scales
-  payload$bars <- as.list(columns[unique(c(kinds$p_value, kinds$percent))])
+  payload$scales <- presentation$scales
+  payload$bars <- presentation$bars
   payload
 }

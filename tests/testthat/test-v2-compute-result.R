@@ -252,3 +252,31 @@ test_that("large result sets serialize only the requested page with global scale
   expect_identical(as.vector(table$data[[2L]]), 49980:49961)
   expect_equal(unlist(table$scales$value), c(1, 50000))
 })
+
+test_that("a cached result keeps typed filters while switching pages", {
+  x <- data.frame(
+    label = factor(rep(c("A", "B"), 25000L)),
+    value = seq_len(50000L)
+  )
+  cache <- new.env(parent = emptyenv())
+  query <- list(
+    filters = list(
+      list(column = 1L, values = list("A")),
+      list(column = 2L, min = 100L)
+    ),
+    sort = list(column = 2L, desc = FALSE)
+  )
+  first <- vapp_result_datatable(x, query = query, cache = cache)
+  expect_identical(as.vector(first$data[[2L]]), seq.int(101L, 139L, by = 2L))
+  expect_identical(unlist(first$choices[[1L]]), c("A", "B"))
+  query$page <- 1L
+  second <- vapp_result_datatable(x, query = query, cache = cache)
+  expect_identical(as.vector(second$data[[2L]]), seq.int(141L, 179L, by = 2L))
+  query$filters[[2L]]$max <- 109L
+  expect_identical(
+    as.vector(vapp_result_datatable(x, query = query, cache = cache)$data[[
+      2L
+    ]]),
+    seq.int(101L, 109L, by = 2L)
+  )
+})

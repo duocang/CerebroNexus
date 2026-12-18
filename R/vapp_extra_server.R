@@ -10,6 +10,7 @@ VAPP_EXTRA_MESSAGES <- list(
 
 vapp_extra_server <- function(id, dataset, selection, palette) {
   shiny::moduleServer(id, function(input, output, session) {
+    table_cache <- new.env(parent = emptyenv())
     ns <- session$ns
     open_ds <- function() {
       ds <- dataset()
@@ -86,13 +87,19 @@ vapp_extra_server <- function(id, dataset, selection, palette) {
         highlight = !isFALSE(input$highlight),
         filter = vapp_extra_filter(nrow(x), ncol(x)),
         downloads = c(csv = ns("csv"), xlsx = ns("xlsx")),
-        query = if (vapp_result_remote(x)) input$table_query
+        query = if (vapp_result_remote(x)) input$table_query,
+        cache = table_cache
       )
     })
     download_frame <- function() {
       x <- table()
       if (vapp_result_remote(x)) {
-        rows <- vapp_result_table_rows(vapp_result_finite(x), input$table_query)
+        finite <- if (identical(table_cache$source, x)) {
+          table_cache$presentation$table
+        } else {
+          vapp_result_finite(x)
+        }
+        rows <- vapp_result_table_rows(finite, input$table_query, table_cache)
         return(x[rows, , drop = FALSE])
       }
       rows <- input$table_rows_all

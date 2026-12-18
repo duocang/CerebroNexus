@@ -83,6 +83,9 @@ vapp_table_payload <- function(
   list(
     columns = as.list(cols),
     types = as.list(types),
+    choices = if (isTRUE(filter) && any(types == "factor")) {
+      lapply(unname(table), function(x) as.list(levels(x)))
+    },
     data = data,
     formats = formats,
     highlight = isTRUE(highlight),

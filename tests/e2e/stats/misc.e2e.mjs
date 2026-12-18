@@ -70,6 +70,8 @@ test("large extra tables page and filter on the server and export the filtered r
     await table.getByRole("button", { name: "value", exact: true }).click();
     await table.getByRole("button", { name: "value", exact: true }).click();
     await ready(page, (s) => s.tables.table?.rows[0]?.[0] === "row-50000");
+    await table.getByRole("spinbutton", { name: "Filter value min" }).fill("49998");
+    await ready(page, (s) => s.tables.table?.total === 3);
     await table.getByRole("searchbox").fill("row-49999");
     await ready(page, (s) => s.tables.table?.total === 1);
     const [download] = await Promise.all([
@@ -96,6 +98,11 @@ describe("Gene ID conversion", () => {
     assert.equal(await grid.locator("tbody tr").count(), 50);
     assert.equal(s.tables.table.filters, false);
     assert.equal(s.controls.organism.value, "mouse");
+    await page.getByRole("button", { name: "About Gene ID/symbol conversion" }).click();
+    const info = page.getByRole("dialog", { name: "Gene ID/symbol conversion" });
+    assert.match(await info.innerText(), /mouse M16; human 27/);
+    await page.keyboard.press("Escape");
+
     const buttons = await page.locator(".cnx-geneid-toolbar button").allInnerTexts();
     assert.deepEqual(buttons, ["Copy", "Excel", "CSV", "Print"]);
     assert.equal(await page.getByRole("searchbox").count(), 1);

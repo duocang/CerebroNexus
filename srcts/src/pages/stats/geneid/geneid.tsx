@@ -227,7 +227,16 @@ export function GeneIdPage({ report }: PageProps): VNode {
   return (
     <div id="cnx-stat-gene_id_conversion" class="cnx-page cnx-geneid">
       <PageHeader title="Gene ID conversion" />
-      <Box title="Convert gene ID ↔ gene symbol">
+      <Box
+        title="Convert gene ID ↔ gene symbol"
+        infoTitle="Gene ID/symbol conversion"
+        info={
+          <>
+            <p>Map Gencode, Ensembl and Havana IDs to gene symbols and types. References: mouse M16; human 27.</p>
+            <p>Click rows to select them. Copy, save or print the selected rows, or all matching rows when none is selected.</p>
+          </>
+        }
+      >
         <div class="cnx-toolbar cnx-geneid-toolbar" style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap", marginBottom: "12px" }}>
           <label>
             Organism{" "}
