@@ -68,6 +68,7 @@ describe("TRJ-C-01 three data sets", () => {
   test("only the one with a supported trajectory has the page; a page that is listed but has nothing says so", async () => {
     for (const [id, has] of [["a", true], ["u", false], ["n", false]]) {
       const page = await openOn(browser, app, `dataset=${id}`);
+      await settled(page);
       assert.equal((await pages(page)).includes("trajectory"), has, id);
       await page.close();
     }

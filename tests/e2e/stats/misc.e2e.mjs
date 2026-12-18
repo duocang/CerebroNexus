@@ -126,9 +126,19 @@ describe("Gene ID conversion", () => {
     const selected = page.locator('[id="gene_id_conversion-table"] tbody tr.selected');
     assert.equal(await selected.count(), 2);
     const chosen = await selected.locator("td:first-child").allInnerTexts();
-    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    // Observe the actual write promise. Playwright's clipboard read permission
+    // is not available in every engine, and writing does not require reading.
+    await page.evaluate(() => {
+      const clipboard = navigator.clipboard;
+      const write = clipboard.writeText.bind(clipboard);
+      clipboard.writeText = async (value) => {
+        await write(value);
+        window.copiedGeneIds = value;
+      };
+    });
     await page.getByRole("button", { name: /^Copy/ }).click();
-    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    await page.waitForFunction(() => window.copiedGeneIds !== undefined, null, { timeout: 5000 });
+    const copied = await page.evaluate(() => window.copiedGeneIds);
     assert.deepEqual(copied.split("\n").slice(1).map((row) => row.split("\t")[0]), chosen);
     const [download] = await Promise.all([
       page.waitForEvent("download"),
