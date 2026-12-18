@@ -11,6 +11,7 @@ interface ShinyOutputBinding<T> {
 interface ShinyGlobal {
   OutputBinding?: new <T>() => ShinyOutputBinding<T>;
   outputBindings?: { register(binding: unknown, name: string): void };
+  bindAll?(scope: Document): void;
   shinyapp?: { isConnected(): boolean };
   addCustomMessageHandler(name: string, handler: (payload: unknown) => void): void;
   setInputValue(name: string, value: unknown, options?: { priority?: "event" | "immediate" | "deferred" }): void;
@@ -62,6 +63,9 @@ export function viewerShiny(doc: Document, beforeReady: () => void = () => undef
   const { content } = doc.querySelector<HTMLTemplateElement>("#cnx-shiny-dependencies") ?? {};
   if (content === undefined) {
     beforeReady();
+    // The Viewer module can load after Shiny has already bound the page.
+    // Bind the output the native table registration just added.
+    if (typeof Shiny !== "undefined") Shiny.bindAll?.(doc);
     return { port: shinyPort(doc) };
   }
 
