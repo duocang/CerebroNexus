@@ -132,7 +132,9 @@ export class ProjectionSession {
   private anchors: { key: string; list: ReturnType<typeof groupAnchors> } | null = null;
   /** The reader of the columns of the data set (the table and the plot of the selected cells read through it). */
   readonly reader: ColumnReader;
-  private rank: Uint32Array;
+  private rank: Uint32Array | undefined;
+  private readonly samplingRank = (): Uint32Array =>
+    this.rank ??= randomRank(this.n, this.dataset.fingerprint);
   private drawnNow: Uint8Array | null = null;
   readonly viewport = signal<Size>({ width: 600, height: 400 });
   private get size(): Size {
@@ -183,7 +185,6 @@ export class ProjectionSession {
       pointSize: manifest.defaults?.point_size ?? tokens.pointSize,
       opacity: manifest.defaults?.point_opacity ?? tokens.pointOpacity,
     };
-    this.rank = randomRank(manifest.n_cells, dataset.fingerprint);
     this.pointSize = computed(() => this.base.pointSize * this.state.value.appearance.pointSize);
   }
 
@@ -391,7 +392,7 @@ export class ProjectionSession {
 
   private move(camera: Camera): void {
     this.state.value = setCamera(this.state.value, 0, camera);
-    this.push();
+    this.drawPanel();
   }
 
   /** Drag the picture by screen pixels. */
@@ -477,7 +478,7 @@ export class ProjectionSession {
       gpu: () => gpuReport(this.renderer),
       drawnRows: () => {
         const columns = this.columns();
-        const mask = onlyOnSpace(computeMask(this.n, this.activeHidden(s()), s().filters, s().appearance, columns, this.rank), this.space());
+        const mask = onlyOnSpace(computeMask(this.n, this.activeHidden(s()), s().filters, s().appearance, columns, s().appearance.pct === 100 ? undefined : this.samplingRank()), this.space());
         return Array.from(mask.keys()).filter((i) => mask[i] === 1);
       },
       card: () => this.card.report(),
@@ -551,7 +552,7 @@ export class ProjectionSession {
 
   private take(result: Selection): void {
     this.state.value = setSelection(this.state.value, { n: result.n, words: result.words });
-    this.push();
+    this.push("selection");
   }
 
   private currentKey(): string | null {
@@ -609,7 +610,7 @@ export class ProjectionSession {
 
   clearSelection(): void {
     this.state.value = clearSelection(this.state.value);
-    this.push();
+    this.push("selection");
   }
 
   /** Loads what the state asks for (a newer ask makes an older one give up), then draws. */
@@ -628,7 +629,7 @@ export class ProjectionSession {
       if (ticket !== this.latest || this.disposed || this.dataset.closed) return;
       if (!this.spaces.has(spaceId)) {
         this.spaces.set(spaceId, space);
-        this.renderer.addSpace(this.spaceKey(spaceId), { xy: space.xy, rank: this.rank, bounds: space.bounds, yDown: false, ...(space.z === null ? {} : { z: space.z }) });
+        this.renderer.addSpace(this.spaceKey(spaceId), { xy: space.xy, rank: this.samplingRank, bounds: space.bounds, yDown: false, ...(space.z === null ? {} : { z: space.z }) });
         this.uploads.push(spaceId);
         this.picker?.setSpace({ id: this.spaceKey(spaceId), xy: space.xy, z: space.z, rows: null, total: this.n, bounds: space.bounds, yDown: false });
       }
@@ -706,25 +707,14 @@ export class ProjectionSession {
     return `${this.dataset.fingerprint}:${id}`;
   }
 
-  /** Tells the renderer the current state; cheap, and only what changed is uploaded. */
-  private push(): void {
+  // Moving the camera leaves visibility, selection and the picker mask unchanged.
+  private drawPanel(): void {
     const s = this.state.value;
     const panel = s.panels[0];
     if (panel === undefined || this.status.value !== "ready") return;
     const space = this.spaces.get(panel.space.id);
     if (space === undefined) return;
     const key = this.spaceKey(space.id);
-    const columns = this.columns();
-    const n = this.manifest.n_cells;
-    // the share of cells shown is the renderer's: flags carry only hidden and selected
-    const mask = onlyOnSpace(computeMask(n, this.activeHidden(s), s.filters, { pct: 100 }, columns, this.rank), space);
-    const flags = new Uint8Array(n);
-    for (let i = 0; i < n; i++) if (mask[i] === 0) flags[i] = FLAG_HIDDEN;
-    if (s.selection !== null) {
-      const w = s.selection.words;
-      for (let i = 0; i < n; i++) if (((w[i >>> 5] as number) >>> (i & 31)) & 1) flags[i] = (flags[i] as number) | FLAG_SELECTED;
-    }
-    this.renderer.setFlags(key, flags);
     const group = panel.colorBy.kind === "meta" ? this.groupData.get(panel.colorBy.column) : undefined;
     const coloring = group === undefined
       ? ({ kind: "none", color: this.tokens.pointNone } as const)
@@ -742,8 +732,38 @@ export class ProjectionSession {
       dimUnselected: s.selection !== null,
     });
     this.renderer.invalidate(PANEL_ID);
+  }
+
+  /** Tells the renderer the current state; cheap, and only what changed is uploaded. */
+  private push(change: "all" | "selection" = "all"): void {
+    const s = this.state.value;
+    const panel = s.panels[0];
+    if (panel === undefined || this.status.value !== "ready") return;
+    const space = this.spaces.get(panel.space.id);
+    if (space === undefined) return;
+    const key = this.spaceKey(space.id);
+    const columns = this.columns();
+    const n = this.manifest.n_cells;
+    // the share of cells shown is the renderer's: flags carry only hidden and selected
+    // Picking changes membership only. At full share the drawn mask is also
+    // the visibility mask. At lower shares keep hidden and sampled-out distinct.
+    const previous = change === "selection" && this.viewedSpace === space.id && s.appearance.pct === 100 ? this.drawnNow : null;
+    const mask = previous ?? onlyOnSpace(computeMask(n, this.activeHidden(s), s.filters, { pct: 100 }, columns), space);
+    const flags = new Uint8Array(n);
+    for (let i = 0; i < n; i++) if (mask[i] === 0) flags[i] = FLAG_HIDDEN;
+    if (s.selection !== null) {
+      const w = s.selection.words;
+      for (let i = 0; i < n; i++) if (((w[i >>> 5] as number) >>> (i & 31)) & 1) flags[i] = (flags[i] as number) | FLAG_SELECTED;
+    }
+    this.renderer.setFlags(key, flags);
+    this.drawPanel();
+    if (previous !== null) {
+      this.summarise(s.selection, mask, columns);
+      return;
+    }
+    const group = panel.colorBy.kind === "meta" ? this.groupData.get(panel.colorBy.column) : undefined;
     // what the legend and the status line say counts the cells that are drawn
-    const shown = s.appearance.pct === 100 ? mask : onlyOnSpace(computeMask(n, this.activeHidden(s), s.filters, s.appearance, columns, this.rank), space);
+    const shown = s.appearance.pct === 100 ? mask : onlyOnSpace(computeMask(n, this.activeHidden(s), s.filters, s.appearance, columns, this.samplingRank()), space);
     this.shown.value = countShown(shown);
     this.drawnNow = shown;
     // points not drawn are not picked either

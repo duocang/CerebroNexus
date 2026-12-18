@@ -13,9 +13,16 @@ export function denseValues(record: GeneRecord, n: number): Float32Array {
 /** The mean of several genes in every cell; a gene given twice counts twice. */
 export function meanValues(columns: readonly Float32Array[], n: number): Float32Array {
   const out = new Float32Array(n);
-  for (const c of columns) for (let i = 0; i < n; i++) out[i] = (out[i] as number) + (c[i] as number);
   const k = columns.length;
-  if (k > 1) for (let i = 0; i < n; i++) out[i] = (out[i] as number) / k;
+  // Combine the first two reads and the last division. Math.fround
+  // preserves the original Float32 rounding before division.
+  if (k === 2) {
+    const a = columns[0]!, b = columns[1]!;
+    for (let i = 0; i < n; i++) out[i] = Math.fround(0 + a[i]! + b[i]!) / k;
+    return out;
+  }
+  for (const c of columns) for (let i = 0; i < n; i++) out[i] = out[i]! + c[i]!;
+  if (k > 1) for (let i = 0; i < n; i++) out[i] = out[i]! / k;
   return out;
 }
 
@@ -32,9 +39,19 @@ export function ascendingOrder(values: Float32Array, max: number): Uint32Array {
   const scale = max > 0 ? (bins - 1) / max : 0;
   const count = new Uint32Array(bins + 1);
   const bin = (v: number): number => Math.min(bins - 1, Math.max(0, Math.floor(v * scale)));
-  for (let i = 0; i < values.length; i++) count[bin(values[i] as number) + 1]!++;
+  // Zero expression is common and always maps to the first bin.
+  let zeros = 0;
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i] as number;
+    if (v === 0) zeros++;
+    else count[bin(v) + 1]!++;
+  }
+  count[1]! += zeros;
   for (let b = 0; b < bins; b++) count[b + 1] = (count[b + 1] as number) + (count[b] as number);
   const out = new Uint32Array(values.length);
-  for (let i = 0; i < values.length; i++) out[count[bin(values[i] as number)]!++] = i;
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i] as number;
+    out[count[v === 0 ? 0 : bin(v)]!++] = i;
+  }
   return out;
 }

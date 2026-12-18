@@ -55,6 +55,10 @@ describe("the numbers of the colours", () => {
     expect(Array.from(dense)).toEqual([0, 2, 0, 4, 0]);
     const a = Float32Array.from([1, 2, 3, 4]);
     const b = Float32Array.from([3, 2, 1, 0]);
+    // Float32 overflow must occur before division. Preserve the
+    // accumulator's positive zero even for two negative zeros.
+    const edge = Float32Array.of(3e38, -0, 1e-40);
+    expect(meanValues([edge, edge], 3)).toEqual(Float32Array.of(Infinity, 0, 1e-40));
     expect(Array.from(meanValues([a, b], 4))).toEqual([2, 2, 2, 2]);
     expect(Array.from(meanValues([a], 4))).toEqual([1, 2, 3, 4]);
     expect(Array.from(meanValues([a, a], 4))).toEqual([1, 2, 3, 4]);
@@ -237,4 +241,17 @@ describe("the session of the page", () => {
     expect(calls.orders.at(-1)).toBeNull();
     expect(session.report().drawOrder(0, 3)).toEqual([0, 1, 2]);
   });
+});
+
+it("evicts old dense columns, keeps recently used genes and reloads exact values", async () => {
+  const { session } = await opened();
+  const first = await session.column("G001");
+  const second = await session.column("G002");
+  for (let i = 3; i <= 16; i++) await session.column("G" + String(i).padStart(3, "0"));
+  expect(await session.column("G001")).toBe(first);
+  await session.column("G017");
+  const again = await session.column("G002");
+  expect(again).not.toBe(second);
+  expect(again).toEqual(second);
+  session.dispose();
 });

@@ -5,6 +5,10 @@
 # The shell page: a mount point and the Viewer's script. `boot` is what the
 # page needs to start before R has told it anything.
 vapp_ui <- function(config, service) {
+  files <- readLines(file.path(vapp_web_dir(), "viewer-imports.txt"), warn = FALSE)
+  modules <- lapply(files[nzchar(files)], function(file) {
+    htmltools::tags$link(rel = "modulepreload", href = paste0("cnx-web/", file))
+  })
   boot <- list(
     name = config$name,
     initial_page = config$initial_page,
@@ -16,28 +20,66 @@ vapp_ui <- function(config, service) {
     datasets = service$page_entries(),
     idle_seconds = vapp_idle_seconds()
   )
+  head <- htmltools::tagList(
+    htmltools::tags$title(config$name),
+    htmltools::tags$meta(charset = "utf-8"),
+    # no favicon request that ends in a 404
+    htmltools::tags$link(rel = "icon", href = "data:,"),
+    htmltools::tags$link(rel = "stylesheet", href = "cnx-web/viewer.css"),
+    modules,
+    htmltools::tags$link(rel = "modulepreload", href = "cnx-web/viewer.js"),
+    htmltools::tags$script(
+      type = "application/json",
+      id = "cnx-boot",
+      htmltools::HTML(vapp_json_for_html(boot))
+    )
+  )
   function(req) {
-    htmltools::tagList(
-      htmltools::tags$head(
-        htmltools::tags$title(config$name),
-        htmltools::tags$meta(charset = "utf-8"),
-        # no favicon request that ends in a 404
-        htmltools::tags$link(rel = "icon", href = "data:,"),
-        htmltools::tags$link(rel = "stylesheet", href = "cnx-web/viewer.css"),
-        service$preload(),
-        htmltools::tags$script(
-          type = "application/json",
-          id = "cnx-boot",
-          htmltools::HTML(vapp_json_for_html(boot))
-        )
-      ),
+    body <- htmltools::tagList(
       htmltools::tags$div(id = "cnx-app"),
       vapp_startup_cover(),
       vapp_upload_ui(config),
-      vapp_stat_pages_ui(),
-      htmltools::tags$script(type = "module", src = "cnx-web/viewer.js")
+      vapp_stat_pages_ui(config),
+      htmltools::tags$script(type = "module", src = "cnx-web/viewer-start.js")
+    )
+    if (!vapp_defer_shiny(config, req)) {
+      return(htmltools::tagList(htmltools::tags$head(head, service$preload()), body))
+    }
+    query <- shiny::parseQueryString(req$QUERY_STRING %||% "")
+    manifest <- service$inline_manifest(query$dataset %||% config$initial_dataset)
+    # Shiny supplies the same dependencies as usual, in an inert template
+    # that the bridge opens after the public projection has drawn.
+    htmltools::htmlTemplate(
+      text_ = paste0(
+        "<!DOCTYPE html><html><head>{{ viewer_head }}</head><body>",
+        "{{ viewer_body }}<template id=\"cnx-shiny-dependencies\">",
+        "{{ headContent() }}</template></body></html>"
+      ),
+      viewer_head = htmltools::tagList(head, manifest %||% service$preload()),
+      viewer_body = body,
+      document_ = TRUE
     )
   }
+}
+
+# A private data set and pages that need Shiny from the outset use the
+# normal document. The static Viewer pages match an unambiguous address or
+# the app's own choice of first page.
+vapp_defer_shiny <- function(config, req) {
+  if (
+    !identical(config$login, FALSE) ||
+      isTRUE(config$upload_ui) ||
+      is.null(req) ||
+      !length(config$datasets) ||
+      isTRUE(shiny::getShinyOption("testmode", FALSE)) ||
+      !identical(shiny::getShinyOption("bookmarkStore", "disable"), "disable")
+  ) {
+    return(FALSE)
+  }
+  query <- shiny::parseQueryString(req$QUERY_STRING %||% "")
+  if (!is.null(query[["_showcase_"]])) return(FALSE)
+  page <- query$page %||% config$initial_page
+  page %in% c("projection", "linked_views", "spatial")
 }
 
 # The project's logo as the sidebar draws it: the dark letters take the text
@@ -151,6 +193,7 @@ vapp_web_dir <- function() {
 # gives the handle, kept for the life of the process (7.1).
 vapp_registry <- function(config) {
   handles <- new.env(parent = emptyenv())
+  checked <- attr(config, "checked_handles", exact = TRUE)
   # data sets visitors uploaded, by fingerprint; the process keeps them for the
   # derived values (spec 7.1: process level, by fingerprint)
   uploaded <- new.env(parent = emptyenv())
@@ -175,7 +218,12 @@ vapp_registry <- function(config) {
         )
       }
       if (is.null(handles[[fingerprint]])) {
-        handles[[fingerprint]] <- cnx_open_dataset(dir)
+        known <- checked[[fingerprint]]
+        handles[[fingerprint]] <- if (!is.null(known) && identical(known$path, dir)) {
+          known
+        } else {
+          cnx_open_dataset(dir)
+        }
       }
       handles[[fingerprint]]
     },

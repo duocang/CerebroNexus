@@ -34,14 +34,45 @@ vapp_geneid_datatable <- function(table) {
   widget
 }
 
+# The two shipped references never depend on a session. Read only the
+# requested species. Never cache widget state, user choices or callbacks.
+vapp_geneid_widget <- function(organism) {
+  shiny::req(length(organism) == 1L, organism %in% VAPP_GENEID_ORGANISMS)
+  key <- paste0("payload-", organism)
+  data <- vapp_geneid_store[[key]]
+  if (is.null(data)) {
+    path <- system.file(
+      "extdata", VAPP_GENEID_FILES[[organism]], package = "CerebroNexus"
+    )
+    file <- paste0(path, ".dt.rds")
+    if (!nzchar(path) || !file.exists(file)) {
+      return(vapp_geneid_datatable(vapp_geneid_table(organism)))
+    }
+    cached <- readRDS(file)
+    if (!identical(cached$source, unname(tools::md5sum(path)))) {
+      return(vapp_geneid_datatable(vapp_geneid_table(organism)))
+    }
+    data <- cached$data
+    vapp_geneid_store[[key]] <- data
+  }
+  empty <- data.frame(
+    gencode = character(), ensembl = character(), havana = character(),
+    symbol = character(), type = character()
+  )
+  widget <- vapp_geneid_datatable(empty)
+  draw <- widget$preRenderHook
+  widget$preRenderHook <- function(instance) {
+    instance <- draw(instance)
+    instance$x$data <- data
+    instance
+  }
+  widget
+}
+
 vapp_geneid_server <- function(id, dataset, selection, palette) {
   shiny::moduleServer(id, function(input, output, session) {
     output$table <- DT::renderDT(
-      {
-        table <- vapp_geneid_table(input$organism)
-        shiny::req(table)
-        vapp_geneid_datatable(table)
-      },
+      vapp_geneid_widget(input$organism),
       server = FALSE
     )
     invisible(NULL)

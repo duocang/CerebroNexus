@@ -2,7 +2,7 @@
 // first argument). Output is a function of the sources and the lock file only:
 // no timestamps, no absolute paths, no source maps.
 import { build } from "esbuild";
-import { cp, rm } from "node:fs/promises";
+import { cp, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -13,10 +13,12 @@ export const DEFAULT_OUT = path.resolve(root, "..", "inst", "web", "dist");
 
 export async function buildAll(outdir = DEFAULT_OUT) {
   await rm(outdir, { recursive: true, force: true });
-  await build({
+  const result = await build({
+    metafile: true,
     absWorkingDir: root,
     entryPoints: {
       viewer: "src/pages/viewer.ts",
+      "viewer-start": "src/pages/viewer-start.ts",
       builder: "src/builder/index.ts",
       "store-worker": "src/store/worker.ts",
       "pick-worker": "src/interact/worker.ts",
@@ -36,6 +38,13 @@ export async function buildAll(outdir = DEFAULT_OUT) {
     jsxImportSource: "preact",
     logLevel: "warning",
   });
+  // The host loads viewer.css for both entries; esbuild also emits a copy for the dynamic entry.
+  await rm(path.join(outdir, "viewer-start.css"), { force: true });
+  // Advertise the viewer's static imports only. Worker and optional
+  // modules must remain demand-loaded.
+  const viewer = Object.values(result.metafile.outputs).find((file) => file.entryPoint === "src/pages/viewer.ts");
+  const imports = viewer.imports.filter((i) => i.kind === "import-statement").map((i) => path.basename(i.path));
+  await writeFile(path.join(outdir, "viewer-imports.txt"), imports.join("\n") + "\n");
   // The JPEG 2000 decoder (OpenJPEG, BSD 2-clause) is not part of any bundle:
   // a store worker loads it from `j2k/` beside its script, when a tile needs it.
   await cp(path.join(root, "assets", "j2k"), path.join(outdir, "j2k"), { recursive: true });

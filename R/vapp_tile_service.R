@@ -151,7 +151,7 @@ vapp_tile_service <- function(config, registry) {
   )
 
   allow <- function(prefix, fingerprints) {
-    live[[prefix]] <- union(live[[prefix]], fingerprints)
+    live[[prefix]] <- base::union(live[[prefix]], fingerprints)
     invisible(NULL)
   }
   forget <- function(prefix) {

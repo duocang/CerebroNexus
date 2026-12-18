@@ -5,7 +5,7 @@
 // colors the page is shown for. The tables are the data set's own and need
 // neither a selection nor the cells.
 import type { VNode } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import type { PageProps } from "../../shell/shell";
 import { statsReport } from "../report";
 import { foldBox } from "./fold";
@@ -15,7 +15,9 @@ export function RPage({ page, shell, dataset, bridge, report }: PageProps & { pa
   const host = useRef<HTMLDivElement>(null);
   const block = typeof document === "undefined" ? null : document.getElementById(`cnx-stat-${page}`);
 
-  useEffect(() => {
+  // Restore an existing widget in the same frame as the page shell.
+  const ready = useRef(Boolean(block?.querySelector("table.dataTable")));
+  function attach() {
     const where = host.current;
     if (block === null || where === null) return undefined;
     where.append(block);
@@ -24,9 +26,12 @@ export function RPage({ page, shell, dataset, bridge, report }: PageProps & { pa
       block.hidden = true;
       document.body.append(block);
     };
-  }, [block]);
+  }
+  useLayoutEffect(() => ready.current ? attach() : undefined, [block]);
+  useEffect(() => ready.current ? undefined : attach(), [block]);
 
   // the colors the first column of a table takes are the ones in use
+  const opened = useRef<typeof dataset | null>(null);
   const colors = shell.palette.value;
   useEffect(() => {
     if (bridge === null) return;
@@ -36,6 +41,12 @@ export function RPage({ page, shell, dataset, bridge, report }: PageProps & { pa
       selection: null,
       palette: Object.fromEntries(Object.entries(colors).map(([k, v]) => [k, [...v]])),
     });
+    // A newly mounted R page needs this view to start loading its table.
+    // Keep the normal coalescing for subsequent palette changes.
+    if (opened.current !== dataset && (page === "marker_genes" || page === "most_expressed_genes" || page === "enriched_pathways" || page === "gene_id_conversion")) {
+      opened.current = dataset;
+      bridge.flushView();
+    }
   }, [bridge, dataset, page, colors]);
 
   useEffect(() => {

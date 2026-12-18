@@ -74,6 +74,10 @@ export class ExpressionSummary {
   readonly error = signal<string | null>(null);
   private readonly dirty = new Set<Part>(ALL);
   private readonly tickets: Record<Part, number> = { bars: 0, group: 0, selected: 0, variable: 0 };
+  // Only immutable, unfiltered expression columns. Weak keys do not pin
+  // the dense cache. Keep one grouping per column, capped at 16 inserts.
+  private panels = new WeakMap<Float32Array, { group: GroupData; colors: readonly string[]; result: ReturnType<typeof violinOne> }>();
+  private inserts = 0;
   private disposed = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -91,6 +95,7 @@ export class ExpressionSummary {
 
   dispose(): void {
     this.disposed = true;
+    this.panels = new WeakMap();
     if (this.timer !== null) clearTimeout(this.timer);
     for (const p of ALL) this.tickets[p]++;
   }
@@ -115,15 +120,24 @@ export class ExpressionSummary {
   /** What these charts are about changed: they are made again when they are in view. */
   refresh(parts: readonly Part[] = ALL): void {
     for (const p of parts) this.dirty.add(p);
-    if (this.visible.value) this.schedule();
+    if (!this.visible.value) return;
+    // Give the point layer a frame before a single-gene summary. Keep the
+    // debounce for bursts, multi-gene changes, filters and selections.
+    if (parts === GENE_PARTS && this.timer === null && this.busy.value === 0) {
+      const series = this.src.series();
+      const cached = series.length > 0 && this.src.mask() === null && series.every((s) => this.panels.has(s.values));
+      this.schedule(cached ? 0 : series.length === 1 ? 32 : SUMMARY_SETTLE_MS);
+    } else {
+      this.schedule();
+    }
   }
 
-  private schedule(): void {
+  private schedule(delay = SUMMARY_SETTLE_MS): void {
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       this.timer = null;
       this.flush();
-    }, SUMMARY_SETTLE_MS);
+    }, delay);
   }
 
   private flush(): void {
@@ -184,6 +198,41 @@ export class ExpressionSummary {
       const g = await this.src.group(column as string);
       if (stale()) return;
       input = { group: g.column, levels: g.levels, colors: this.src.colors(g), mask };
+      if (mask === null && g.levels.length <= 256) {
+        const parts = [];
+        for (const s of series) {
+          const hit = this.panels.get(s.values);
+          const colors = input.colors;
+          const reuse = hit && hit.group === g && hit.colors.length === colors.length && hit.colors.every((v, i) => v === colors[i]);
+          // Store only the unlabelled, palette-coloured statistics. A repeated
+          // gene may be in different channels or occupy several panels.
+          const result = reuse ? hit.result : violinOne({ ...s, color: null }, input, false);
+          if (!reuse) {
+            if (this.inserts === 16) {
+              this.panels = new WeakMap();
+              this.inserts = 0;
+            }
+            this.panels.set(s.values, { group: g, colors: colors.slice(), result });
+            this.inserts++;
+          }
+          const title = series.length > 1 ? s.label : undefined;
+          parts.push(title === undefined && s.color === null ? result : {
+            panel: {
+              ...result.panel,
+              ...(title === undefined ? {} : { title }),
+              ...(s.color === null ? {} : { colors: result.panel.groups.map(() => s.color as string) }),
+            },
+            probe: { ...result.probe, title: title ?? "" },
+          });
+          if (!reuse && series.length > 1) {
+            await tick();
+            if (stale()) return;
+          }
+        }
+        this.byGroup.value = assembleViolins(parts, "by_group");
+        this.error.value = null;
+        return;
+      }
       id = "by_group";
     } else {
       input = { group: selectedAgainstRest(selection as Selection, this.src.n), levels: SELECTED_LEVELS, colors: [SELECTED_COLOR, REST_COLOR], mask };

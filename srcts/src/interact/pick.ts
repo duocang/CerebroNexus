@@ -62,7 +62,9 @@ export function lassoBitmap(set: PointSet, poly: Float32Array): PickResult {
     if (x < xmin) xmin = x;
     if (x > xmax) xmax = x;
   }
-  const bands = Math.max(1, Math.min(1024, m));
+  // On large point sets the cost is dominated by per-point edge tests.
+  // Finer bands discard more irrelevant edges without changing the crossing test.
+  const bands = set.screen.length >= 100000 ? 1024 : Math.max(1, Math.min(1024, m));
   const bh = (ymax - ymin) / bands || 1;
   const band = (y: number): number => Math.min(bands - 1, Math.max(0, Math.floor((y - ymin) / bh)));
   // edges of each band, as a compressed list
@@ -203,4 +205,51 @@ export function nearest(grid: Grid, screen: Float32Array, x: number, y: number, 
     }
   }
   return best;
+}
+
+/** A hover grid already contains every visible point in the viewport. Only
+ * use it for an in-bounds polygon. Edges clipped to each row mark a
+ * conservative set of boundary cells. Elsewhere parity is constant, so a
+ * single test per square is enough. Cells touching an edge test each point. */
+export function lassoGrid(set: PointSet, poly: Float32Array, grid: Grid, width: number, height: number): PickResult {
+  const { nx, ny, cell, start, items } = grid;
+  if (!Number.isInteger(cell) || poly.length < 6 || poly.length > 256 || items.length < 50000) return lassoBitmap(set, poly);
+  for (let i = 0; i < poly.length; i += 2) {
+    if (!(poly[i]! >= 0 && poly[i]! < width && poly[i + 1]! >= 0 && poly[i + 1]! < height)) return lassoBitmap(set, poly);
+  }
+  const boundary = new Uint8Array(nx * ny);
+  for (let i = 0, j = poly.length - 2; i < poly.length; j = i, i += 2) {
+    const x = poly[i]!;
+    const y = poly[i + 1]!;
+    const px = poly[j]!;
+    const py = poly[j + 1]!;
+    const low = Math.min(y, py);
+    const high = Math.max(y, py);
+    // Same expression and edge direction as pointInPolygon. The crossing
+    // moves monotonically between the two clipped ends of each grid row.
+    const at = (v: number) => ((x - px) * (v - py)) / (y - py) + px;
+    for (let row = Math.floor(low / cell); row <= Math.floor(high / cell); row++) {
+      const left = y === py ? px : at(Math.max(low, row * cell));
+      const right = y === py ? x : at(Math.min(high, (row + 1) * cell));
+      const first = Math.max(0, Math.floor(Math.min(left, right) / cell));
+      const last = Math.min(nx - 1, Math.floor(Math.max(left, right) / cell));
+      boundary.fill(1, row * nx + first, row * nx + last + 1);
+    }
+  }
+  const words = newBitmap(set.total);
+  const { screen, rows } = set;
+  let count = 0;
+  for (let c = 0; c < boundary.length; c++) {
+    const end = start[c + 1]!;
+    if (start[c] === end) continue;
+    const mixed = boundary[c] === 1;
+    if (!mixed && !pointInPolygon((c % nx + 0.5) * cell, (Math.floor(c / nx) + 0.5) * cell, poly)) continue;
+    for (let i = start[c]!; i < end; i++) {
+      const p = items[i]!;
+      if (mixed && !pointInPolygon(screen[p * 2]!, screen[p * 2 + 1]!, poly)) continue;
+      setBit(words, rows === null ? p : rows[p]!);
+      count++;
+    }
+  }
+  return { words, count };
 }

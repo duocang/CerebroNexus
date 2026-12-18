@@ -21,6 +21,7 @@ describe("render (pixels)", () => {
   maybe("colours points by category from the palette", async () => {
     const got = await page().evaluate(() => {
       const r = L.mount(100, 100);
+      r.preparePoints?.("cat", false);
       const xy = new Float32Array([2, 2, 5, 5, 8, 8]);
       r.addSpace("s", { xy, rank: new Uint32Array([0, 1, 2]), bounds: [[0, 10], [0, 10]], yDown: false });
       const spec = {
@@ -445,7 +446,8 @@ describe("render (pixels)", () => {
       // a fixed permutation without a random generator: i * 37 mod n, 37 and n=1000 are coprime
       const rank = new Uint32Array(n);
       for (let i = 0; i < n; i++) rank[i] = (i * 37) % n;
-      r.addSpace("s", { xy, rank, bounds: [[0, nx], [0, ny]], yDown: false });
+      let rankReads = 0;
+      r.addSpace("s", { xy, rank: () => { rankReads++; return rank; }, bounds: [[0, nx], [0, ny]], yDown: false });
       const mk = (share: number) => ({
         space: "s",
         rect: { x: 0, y: 0, width: 400, height: 250 },
@@ -468,12 +470,18 @@ describe("render (pixels)", () => {
         }
         return out;
       };
+      const full = shown(1);
+      const firstRead = rankReads;
       const a = shown(0.3);
       const uploads = r.stats.bufferUploads;
       const b = shown(0.5);
-      return { a, b, same: r.stats.bufferUploads === uploads, rank: Array.from(rank) };
+      return { firstRead, rankReads, full, a, b, again: shown(1), same: r.stats.bufferUploads === uploads, rank: Array.from(rank) };
     });
     const want = (share: number) => got.rank.map((p, i) => [p, i] as const).filter(([p]) => p / 1000 < share).map(([, i]) => i);
+    expect(got.firstRead).toBe(0);
+    expect(got.rankReads).toBe(1);
+    expect(got.full).toEqual(want(1));
+    expect(got.again).toEqual(got.full);
     expect(got.a).toEqual(want(0.3));
     expect(got.a).toHaveLength(300);
     expect(got.b).toHaveLength(500);
@@ -509,8 +517,8 @@ describe("render (pixels)", () => {
       };
       return { uploads: r.stats.bufferUploads, a0: at(a, 0), a1: at(a, 1), b0: at(b, 0), b1: at(b, 1), apx: L.where(a, space, 2, 2), bpx: L.where(b, space, 2, 2) };
     });
-    // coordinates, rank, flags and the one code array: each once
-    expect(got.uploads).toBe(4);
+    // Full share needs coordinates, flags and codes once each, with no rank buffer.
+    expect(got.uploads).toBe(3);
     expect(got.a0).toEqual([255, 0, 0, 255]);
     expect(got.a1).toEqual([0, 255, 0, 255]);
     expect(got.b0).toEqual([0, 0, 255, 255]);

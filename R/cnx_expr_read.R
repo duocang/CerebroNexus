@@ -146,7 +146,10 @@ cnx_expr_row_lookup <- function(fs, rows) {
 # Decode the genes at positions `at` (1-based, may repeat) and call
 # `use(gene_position, rows, vals)` for each, one gene at a time, reading every
 # chunk once and only as far as the last record wanted in it.
-cnx_expr_each_gene <- function(fs, at, use) {
+# With sum_length, use returns one-based positions and weighted values.
+# Keep the accumulator local so R can update it without copying it per gene.
+cnx_expr_each_gene <- function(fs, at, use, sum_length = NULL) {
+  if (!is.null(sum_length)) total <- numeric(sum_length)
   idx <- cnx_expr_index(fs)
   wanted <- unique(at)
   has_values <- wanted[idx[["nnz"]][wanted] > 0]
@@ -172,9 +175,13 @@ cnx_expr_each_gene <- function(fs, at, use) {
     }
     for (g in genes_in) {
       rec <- cnx_expr_decode_record(bytes, idx[["offset"]][g], idx[["nnz"]][g])
-      use(g, rec$rows, rec$vals)
+      part <- use(g, rec$rows, rec$vals)
+      if (!is.null(sum_length)) {
+        total[part$i] <- total[part$i] + part$x
+      }
     }
   }
+  if (!is.null(sum_length)) return(total)
   invisible(NULL)
 }
 
@@ -239,11 +246,9 @@ cnx_expr_expression_mean <- function(fs, genes, rows = NULL) {
   }
   pos <- cnx_expr_row_lookup(fs, rows)
   n_out <- if (is.null(rows)) fs$n_cells else length(rows)
-  acc <- new.env(parent = emptyenv())
-  acc$total <- numeric(n_out)
   # a gene named twice counts twice, as in a mean of the list as given
   times <- table(at)
-  cnx_expr_each_gene(fs, at, function(g, r, v) {
+  total <- cnx_expr_each_gene(fs, at, function(g, r, v) {
     w <- times[[as.character(g)]]
     if (!is.null(pos)) {
       p <- pos[r + 1L]
@@ -251,9 +256,9 @@ cnx_expr_expression_mean <- function(fs, genes, rows = NULL) {
       r <- p[keep] - 1L
       v <- v[keep]
     }
-    acc$total[r + 1L] <- acc$total[r + 1L] + w * v
-  })
-  acc$total / length(at)
+    list(i = r + 1L, x = w * v)
+  }, sum_length = n_out)
+  total / length(at)
 }
 
 # The level names of a categorical metadata column.

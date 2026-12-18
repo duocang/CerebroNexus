@@ -36,12 +36,15 @@ export function computeMask(
   filters: readonly Filter[],
   appearance: Pick<Appearance, "pct">,
   columns: Columns,
-  rank: Uint32Array,
+  rank?: Uint32Array,
 ): Mask {
   const mask = new Uint8Array(n).fill(1);
-  if (rank.length !== n) throw new DeriveError(`the random order has ${rank.length} cells, not ${n}`);
+  if (rank !== undefined && rank.length !== n) throw new DeriveError(`the random order has ${rank.length} cells, not ${n}`);
   const limit = Math.round((n * Math.min(100, Math.max(0, appearance.pct))) / 100);
-  if (limit < n) for (let i = 0; i < n; i++) if ((rank[i] as number) >= limit) mask[i] = 0;
+  if (limit < n) {
+    if (rank === undefined) throw new DeriveError("a random order is needed to sample the cells");
+    for (let i = 0; i < n; i++) if ((rank[i] as number) >= limit) mask[i] = 0;
+  }
   for (const [name, levels] of Object.entries(hidden)) {
     if (levels.length === 0) continue;
     const col = categorical(columns, name);

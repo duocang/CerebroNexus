@@ -731,3 +731,15 @@ describe("the table of the selected cells (PRJ-006, PRJ-007)", () => {
     expect(session.lastExport.value).toBeNull();
   });
 });
+
+it("keeps cell flags and selection summaries on camera-only moves", async () => {
+  const { session, calls } = await opened();
+  const flags = calls.flags.length;
+  const panel = calls.panels.at(-1);
+  const legend = session.legend.value;
+  session.panPixels(12, 4);
+  session.zoom(1.2);
+  expect(calls.panels.at(-1)?.camera).not.toEqual(panel?.camera);
+  expect(calls.flags).toHaveLength(flags);
+  expect(session.legend.value).toBe(legend);
+});

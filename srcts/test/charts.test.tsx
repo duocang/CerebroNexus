@@ -717,3 +717,15 @@ describe("Chart", () => {
     await vi.waitFor(() => expect(el.querySelector('[role="alert"]')?.textContent).toBe("no picture"));
   });
 });
+
+it("keeps signed zeros, negative values and exact duplicate weights in grouped violins", () => {
+  const values = new Float32Array([0, -0, -2, 0, 0, 3, 0, -1, 0, 0, 0, 0]);
+  const group = { kind: "categorical" as const, codes: new Uint8Array(values.length), nLevels: 1 };
+  const panel = violinPanelOf({ values, group, levels: ["x"], colors: ["#000"] });
+  expect(panel.n).toEqual([12]);
+  expect(panel.mean).toEqual([0]);
+  expect(panel.min).toEqual([-2]);
+  expect(panel.max).toEqual([3]);
+  expect(panel.median).toEqual([0]);
+  expect(panel.shapes[0]).toEqual(violinShape(Float64Array.from(values).sort(), -2, 3));
+});

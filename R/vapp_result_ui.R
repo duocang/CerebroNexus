@@ -88,7 +88,7 @@ vapp_result_ui <- function(id, source) {
             selectize = FALSE
           )
         ),
-        DT::DTOutput(ns("table")),
+        vapp_dt_output(ns("table")),
         vapp_result_downloads(ns)
       )
     )

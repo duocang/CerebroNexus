@@ -1,0 +1,1 @@
+import{a as t}from"./shared-AYJN7PTV.js";var e=document.getElementById("cnx-boot")?.textContent;if(e){let n=JSON.parse(e),c=navigator.hardwareConcurrency>2?2:1,r=Array.from({length:c},t);import("./viewer.js").then(({mountViewer:o})=>{o(n,()=>r.shift()??t())}).catch(o=>{for(let s of r)s.terminate();console.error(o)})}

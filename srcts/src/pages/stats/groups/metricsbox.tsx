@@ -61,18 +61,23 @@ function painted(panel: ViolinPanel, colors: readonly string[], levels: readonly
   return { ...panel, colors: panel.groups.map((g) => colors[at.get(g) ?? -1] ?? "") };
 }
 
+// Only derived numbers and shapes survive navigation. Dataset identity
+// separates uploads and releases the cache when a dataset is replaced.
+const recent = new WeakMap<Dataset, Map<string, ViolinPanel>>();
+
 export function MetricsBox({ dataset, reader, groups, group, palette, style, onReport }: MetricsBoxProps): VNode {
   const [box, near] = useNearScreen();
   const [tabs, setTabs] = useState<MetricColumn[] | null>(null);
   const [tab, setTab] = useState<string | null>(null);
-  const [panels, setPanels] = useState<Readonly<Record<string, ViolinPanel>>>({});
+  const [current, setCurrent] = useState<{ dataset: Dataset; key: string; panel: ViolinPanel } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
     setTabs(null);
     setTab(null);
-    setPanels({});
+    setCurrent(null);
+    setFailure(null);
     void dataset.manifest().then((m) => {
       if (!live) return;
       const list = availableMetrics(m);
@@ -87,18 +92,31 @@ export function MetricsBox({ dataset, reader, groups, group, palette, style, onR
   // the violins of the shown metric by the grouping column, made once for the pair
   const active = tabs?.find((t) => t.key === tab) ?? null;
   const key = group === null || active === null ? null : `${group.name}|${active.key}`;
+  const panel = current?.dataset === dataset && current.key === key ? current.panel : undefined;
   useEffect(() => {
     const r = reader.current;
-    if (!near || r === null || group === null || active === null || key === null || panels[key] !== undefined) return;
+    if (!near || r === null || group === null || active === null || key === null || panel !== undefined) return;
+    const cached = recent.get(dataset)?.get(key);
+    if (cached) {
+      setCurrent({ dataset, key, panel: cached });
+      return;
+    }
     let live = true;
     void (async () => {
       try {
         const values = (await r.number(active.column)).values;
         // let the "Loading…" be drawn before a column of a million cells is sorted
         await new Promise((done) => setTimeout(done, 0));
+        if (!live || dataset.closed) return;
         const axis = axisOf(group);
         const panel = metricPanel(values, axis, undefined, active.title);
-        if (live) setPanels((p) => ({ ...p, [key]: panel }));
+        if (group.levels.length <= 256) {
+          const cache = recent.get(dataset) ?? new Map<string, ViolinPanel>();
+          if (cache.size >= 8) cache.delete(cache.keys().next().value as string);
+          cache.set(key, panel);
+          recent.set(dataset, cache);
+        }
+        setCurrent({ dataset, key, panel });
       } catch (e) {
         if (live) setFailure(e instanceof Error ? e.message : String(e));
       }
@@ -106,9 +124,8 @@ export function MetricsBox({ dataset, reader, groups, group, palette, style, onR
     return () => {
       live = false;
     };
-  }, [near, group, active, key, panels, reader]);
+  }, [near, group, active, key, panel, reader, dataset]);
 
-  const panel = key === null ? undefined : panels[key];
   const levelsColors = group === null ? [] : axisOf(group, palette[group.name]).colors;
   const shown = panel === undefined || group === null ? null : painted(panel, levelsColors, group.levels);
   const spec: ViolinSpec | null = shown === null || active === null ? null : { kind: "violin", panels: [shown], mode: active.mode, yTitle: active.yTitle };

@@ -156,6 +156,12 @@ test_that("the registry opens a data set once and refuses an unknown id", {
   a <- registry$open("d01")
   expect_s3_class(a, "cnx_dataset")
   expect_identical(registry$open("d01"), a)
+  for (id in registry$ids) {
+    ds <- registry$open(id)
+    expect_identical(ds, attr(config, "checked_handles")[[ds$fingerprint]])
+  }
+  attr(config, "checked_handles") <- NULL
+  expect_identical(vapp_registry(config)$open("d01")$manifest, a$manifest)
   expect_error(registry$open("zzz"), class = "vapp_no_dataset")
 })
 
@@ -165,7 +171,8 @@ test_that("the shell page holds the mount point, the boot data and the script", 
   service <- vapp_data_service(config, vapp_registry(config))
   rendered <- htmltools::renderTags(vapp_ui(config, service)(NULL))
   expect_match(rendered$html, 'id="cnx-app"', fixed = TRUE)
-  expect_match(rendered$html, "cnx-web/viewer.js", fixed = TRUE)
+  expect_match(rendered$html, 'src="cnx-web/viewer-start.js"', fixed = TRUE)
+  expect_match(rendered$head, 'href="cnx-web/viewer.js"', fixed = TRUE)
   # the cover that stands until the script has drawn the shell, and the logo for the sidebar
   expect_match(rendered$html, 'id="cnx-startup"', fixed = TRUE)
   expect_match(rendered$html, "Opening workspace", fixed = TRUE)
@@ -175,6 +182,17 @@ test_that("the shell page holds the mount point, the boot data and the script", 
   expect_match(rendered$head, '"initial_page":"projection"', fixed = TRUE)
   boot <- vapp_json_for_html(list(name = "</script><b>"))
   expect_false(grepl("</", boot, fixed = TRUE))
+})
+
+test_that("only public static Viewer pages can use deferred Shiny dependencies", {
+  config <- list(login = FALSE, upload_ui = FALSE, datasets = list(list(id = "a")), initial_page = "projection")
+  request <- list(QUERY_STRING = "")
+  expect_true(vapp_defer_shiny(config, request))
+  expect_true(vapp_defer_shiny(config, list(QUERY_STRING = "page=linked_views")))
+  expect_true(vapp_defer_shiny(config, list(QUERY_STRING = "page=spatial")))
+  expect_false(vapp_defer_shiny(config, list(QUERY_STRING = "page=gene_id_conversion")))
+  expect_false(vapp_defer_shiny(utils::modifyList(config, list(upload_ui = TRUE)), request))
+  expect_false(vapp_defer_shiny(utils::modifyList(config, list(login = TRUE)), request))
 })
 
 test_that("the app starts and shows the empty shell, with the front end served", {

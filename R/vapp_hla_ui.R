@@ -40,7 +40,7 @@ vapp_hla_ui <- function(id) {
   note <- function(output, class = "cnx-result-note") {
     htmltools::tags$p(class = class, shiny::textOutput(ns(output)))
   }
-  table <- function(name) DT::DTOutput(ns(paste0(name, "-table")))
+  table <- function(name) vapp_dt_output(ns(paste0(name, "-table")))
   associations <- panel(
     "input.tab === 'associations'",
     panel(
