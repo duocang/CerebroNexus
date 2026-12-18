@@ -1,7 +1,17 @@
 // The one place that touches the global `Shiny` object.
 import type { ShinyPort } from "./bridge";
 
+interface ShinyOutputBinding<T> {
+  find(scope: unknown): ArrayLike<HTMLElement>;
+  getId(el: HTMLElement): string;
+  renderValue(el: HTMLElement, value: T): void;
+  renderError(el: HTMLElement, error: { message?: string }): void;
+}
+
 interface ShinyGlobal {
+  OutputBinding?: new <T>() => ShinyOutputBinding<T>;
+  outputBindings?: { register(binding: unknown, name: string): void };
+  bindAll?(scope: Document): void;
   shinyapp?: { isConnected(): boolean };
   addCustomMessageHandler(name: string, handler: (payload: unknown) => void): void;
   setInputValue(name: string, value: unknown, options?: { priority?: "event" | "immediate" | "deferred" }): void;
@@ -25,11 +35,37 @@ export function shinyPort(doc: Document = document): ShinyPort {
   };
 }
 
+/** Sends a form input using Shiny's normal batching and duplicate suppression. */
+export function setShinyInput(name: string, value: unknown): void {
+  if (typeof Shiny !== "undefined") Shiny.setInputValue(name, value);
+}
+
+export function registerShinyOutput<T>(
+  name: string,
+  selector: string,
+  renderValue: ShinyOutputBinding<T>["renderValue"],
+  renderError: ShinyOutputBinding<T>["renderError"],
+): void {
+  if (typeof Shiny === "undefined" || !Shiny.OutputBinding || !Shiny.outputBindings) return;
+  const binding = new Shiny.OutputBinding<T>();
+  binding.find = (scope) => {
+    const s = scope as { find?: (sel: string) => ArrayLike<HTMLElement>; querySelectorAll?: (sel: string) => ArrayLike<HTMLElement> };
+    return s.find?.(selector) ?? s.querySelectorAll?.(selector) ?? [];
+  };
+  binding.getId = (el) => el.id;
+  binding.renderValue = renderValue;
+  binding.renderError = renderError;
+  Shiny.outputBindings.register(binding, name);
+}
+
 /** Public Projection can draw before loading the scripts that start its R session. */
 export function viewerShiny(doc: Document, beforeReady: () => void = () => undefined): { port: ShinyPort; start?(): void } {
   const { content } = doc.querySelector<HTMLTemplateElement>("#cnx-shiny-dependencies") ?? {};
   if (content === undefined) {
     beforeReady();
+    // The Viewer module can load after Shiny has already bound the page.
+    // Bind the output the native table registration just added.
+    if (typeof Shiny !== "undefined") Shiny.bindAll?.(doc);
     return { port: shinyPort(doc) };
   }
 

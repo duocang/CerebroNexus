@@ -103,12 +103,12 @@ describe("the HLA & TCR motifs page", () => {
     assert.equal(rows(s, "matrix").length, 3);
     // the widget stays when the feature changes: only its rows are swapped
     await page.evaluate(() => {
-      document.querySelector('[id="hla_tcr_motifs-breadth-table"] .dataTables_wrapper').dataset.kept = "yes";
+      document.querySelector('[id="hla_tcr_motifs-breadth-table"] .cnx-native-wrap').dataset.kept = "yes";
     });
     await pick(page, "feature", "M13_1");
     const t = await ready(page, (x) => rows(x, "breadth")[0]?.[5] === "20");
     assert.equal(t.tables.breadth.rows.length, 3);
-    const kept = await page.evaluate(() => document.querySelector('[id="hla_tcr_motifs-breadth-table"] .dataTables_wrapper').dataset.kept);
+    const kept = await page.evaluate(() => document.querySelector('[id="hla_tcr_motifs-breadth-table"] .cnx-native-wrap').dataset.kept);
     assert.equal(kept, "yes");
     await page.screenshot({ path: `${SHOTS}/hla-associations.png` });
     await page.close();

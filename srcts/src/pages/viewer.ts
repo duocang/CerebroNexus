@@ -14,7 +14,9 @@ import { HlaPage } from "./hla";
 import { TrekkerPage } from "./trekker";
 import { TrajectoryPage } from "./trajectory";
 import { DataInfoPage } from "./stats/datainfo";
+import { geneIdPage } from "./stats/geneid/geneid";
 import { GroupsPage } from "./stats/groups";
+import { registerNativeTableBinding } from "./stats/nativetable";
 import { rPage } from "./stats/rpage";
 import { startViewer } from "./shell/start";
 import type { Boot } from "./shell/start";
@@ -31,7 +33,7 @@ export function mountViewer(boot: Boot, createWorker: () => WorkerLike): void {
     cores: navigator.hardwareConcurrency,
     maxBytes: 512 * 1024 * 1024,
   });
-  const shiny = viewerShiny(document);
+  const shiny = viewerShiny(document, registerNativeTableBinding);
   // Pages that draw from the browser's own store can wait for their first
   // frame before the R session starts. Any other page starts it at once.
   const staticPages = new Set(["projection", "linked_views", "spatial"]);
@@ -39,5 +41,5 @@ export function mountViewer(boot: Boot, createWorker: () => WorkerLike): void {
     if (!staticPages.has(page)) shiny.start?.();
   }, onDatasetReady(page, ds, manifest) {
     if (page === "projection") void warmProjection(ds, manifest).catch(() => undefined);
-  }, doc: document, boot, store, port: shiny.port, components: { data_info: DataInfoPage, groups: GroupsPage, marker_genes: rPage("marker_genes"), most_expressed_genes: rPage("most_expressed_genes"), enriched_pathways: rPage("enriched_pathways"), immune_repertoire: ImmunePage, hla_tcr_motifs: HlaPage, extra_material: rPage("extra_material"), gene_id_conversion: rPage("gene_id_conversion"), about: rPage("about"), projection: ProjectionPage, gene_expression: ExpressionPage, spatial: SpatialPage, linked_views: LinkedPage, trajectory: TrajectoryPage, trekker: TrekkerPage, color_management: ColourManagementPage }, log, probeTarget: window });
+  }, doc: document, boot, store, port: shiny.port, components: { data_info: DataInfoPage, groups: GroupsPage, marker_genes: rPage("marker_genes"), most_expressed_genes: rPage("most_expressed_genes"), enriched_pathways: rPage("enriched_pathways"), immune_repertoire: ImmunePage, hla_tcr_motifs: HlaPage, extra_material: rPage("extra_material"), gene_id_conversion: geneIdPage(store), about: rPage("about"), projection: ProjectionPage, gene_expression: ExpressionPage, spatial: SpatialPage, linked_views: LinkedPage, trajectory: TrajectoryPage, trekker: TrekkerPage, color_management: ColourManagementPage }, log, probeTarget: window });
 }

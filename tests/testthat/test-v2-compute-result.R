@@ -212,33 +212,110 @@ test_that("the DT widget formats, highlights and hides as asked (TBL-004, TBL-00
     hide = "gene",
     colors = c(a = "#aa0000", b = "#00aa00", c = "#0000aa")
   )
-  expect_s3_class(rich, "datatables")
-  # the percent column is on 0-1 only when numbers are formatted
-  expect_equal(plain$x$data[[6L]], x$pct.1)
-  expect_equal(rich$x$data[[6L]], x$pct.1 / 100)
-  defs <- rich$x$options$columnDefs
-  hidden <- unlist(lapply(defs, function(d) if (isFALSE(d$visible)) d$targets))
-  # the gene column by name, the long text column by its length (0-based)
-  expect_setequal(hidden, c(1L, 6L))
-  plain_hidden <- unlist(lapply(
-    plain$x$options$columnDefs,
-    function(d) if (isFALSE(d$visible)) d$targets
-  ))
-  expect_equal(plain_hidden, 6L)
-  # the level colors are in the table's script only when asked for
-  expect_true(grepl("#aa0000", paste(rich$x$options$rowCallback), fixed = TRUE))
-  expect_false(grepl(
-    "#aa0000",
-    paste(plain$x$options$rowCallback),
-    fixed = TRUE
-  ))
+  expect_equal(as.vector(plain$data[[6L]]), x$pct.1)
+  expect_equal(as.vector(rich$data[[6L]]), x$pct.1 / 100)
+  expect_setequal(unlist(rich$hide), c("gene", "long"))
+  expect_identical(unlist(plain$hide), "long")
+  expect_equal(rich$colors$a, "#aa0000")
+  expect_null(plain$colors)
+  expect_equal(unlist(rich$scales$p_val), c(1, 0))
+  expect_equal(unlist(rich$scales$pct.1), c(0, 1))
+  expect_null(plain$scales)
 })
 
-test_that("a table with no rows is an empty table, not an error (TBL-011)", {
+test_that("a table with no rows retains its headers (TBL-011)", {
   x <- data.frame(group = character(), gene = character(), v = numeric())
-  w <- vapp_result_datatable(x)
-  expect_s3_class(w, "datatables")
-  expect_equal(nrow(w$x$data), 0L)
-  # the old empty table: the header and no filters, no message
-  expect_equal(w$x$options$dom, "Brtip")
+  payload <- vapp_result_datatable(x)
+  expect_identical(unlist(payload$columns), names(x))
+  expect_true(all(lengths(payload$data) == 0L))
+  expect_false(payload$filter)
+})
+
+test_that("large result sets serialize only the requested page with global scales", {
+  x <- data.frame(
+    label = sprintf("row-%05d", seq_len(50000L)),
+    value = seq_len(50000L)
+  )
+  table <- vapp_result_datatable(
+    x,
+    query = list(
+      search = "row-",
+      sort = list(column = 2L, desc = TRUE),
+      page = 1L,
+      size = 20L
+    )
+  )
+  expect_equal(
+    table$remote,
+    list(total = 50000L, unfiltered = 50000L, offset = 20L)
+  )
+  expect_identical(as.vector(table$data[[2L]]), 49980:49961)
+  expect_equal(unlist(table$scales$value), c(1, 50000))
+})
+
+test_that("a cached result keeps typed filters while switching pages", {
+  x <- data.frame(
+    label = factor(rep(c("A", "B"), 25000L)),
+    value = seq_len(50000L)
+  )
+  cache <- new.env(parent = emptyenv())
+  query <- list(
+    filters = list(
+      list(column = 1L, values = list("A")),
+      list(column = 2L, min = 100L)
+    ),
+    sort = list(column = 2L, desc = FALSE)
+  )
+  first <- vapp_result_datatable(x, query = query, cache = cache)
+  expect_identical(as.vector(first$data[[2L]]), seq.int(101L, 139L, by = 2L))
+  expect_identical(unlist(first$choices[[1L]]), c("A", "B"))
+  query$page <- 1L
+  second <- vapp_result_datatable(x, query = query, cache = cache)
+  expect_identical(as.vector(second$data[[2L]]), seq.int(141L, 179L, by = 2L))
+  query$filters[[2L]]$max <- 109L
+  expect_identical(
+    as.vector(vapp_result_datatable(x, query = query, cache = cache)$data[[
+      2L
+    ]]),
+    seq.int(101L, 109L, by = 2L)
+  )
+})
+
+test_that("small sort keys and server sorting match the former DT ordering", {
+  x <- data.frame(
+    label = c("group2", "group10", "group10", NA, "group2", "group10"),
+    group = factor(c("B", "A", "B", NA, "A", "A"), levels = c("B", "A")),
+    value = c(3, 5, 1, 0, NA, 5)
+  )
+  keys <- vapp_result_datatable(x)$sortKeys
+  expect_identical(order(keys[[1L]]), order(xtfrm(x$label)))
+  expect_identical(order(keys[[2L]]), order(xtfrm(x$group)))
+  expect_identical(order(keys[[3L]]), order(x$value))
+  expect_identical(
+    vapp_result_find_rows(
+      x,
+      list(
+        sort = list(
+          list(column = 2L, desc = FALSE),
+          list(column = 3L, desc = TRUE)
+        )
+      )
+    ),
+    order(xtfrm(x$group), -x$value)
+  )
+  expect_identical(
+    vapp_result_find_rows(x, list(sort = list(column = 1L, desc = TRUE))),
+    order(-xtfrm(x$label))
+  )
+})
+
+test_that("a local table sorts distinct doubles that Shiny displays identically", {
+  x <- data.frame(value = c(1 + .Machine$double.eps, 1, 1, NA_real_))
+  payload <- vapp_result_datatable(x)
+  wire <- jsonlite::fromJSON(shiny:::toJSON(payload), simplifyVector = FALSE)
+  expect_identical(wire$data[[1L]][1:3], list(1L, 1L, 1L))
+  expect_identical(
+    as.integer(unlist(wire$sortKeys[[1L]][1:3])),
+    c(3L, 1L, 1L)
+  )
 })

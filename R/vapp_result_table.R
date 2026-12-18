@@ -1,114 +1,186 @@
-# The result tables as DT widgets (TBL-001 to TBL-011): paging, a filter row, a
-# column menu, column order by dragging, number formats and highlighting. What
-# decides how a column is formatted is in `vapp_result_compute.R`.
+# The result tables as native Preact table payloads:
+# paging, filter row, column visibility, number formats and highlighting.
+# What decides how a column is formatted is in `vapp_result_compute.R`.
 
-VAPP_RESULT_PAGE_LENGTHS <- c(20, 50, 100)
+VAPP_RESULT_PAGE_LENGTHS <- c(20L, 50L, 100L)
 
-# The colours of the highlighted tables, those of the old Viewer's chart theme
-# (`cerebro_plotly_theme()`): the ramp ends in the accent, bars are the signal
-# blue, a logical is a muted green or a muted brick.
-VAPP_RESULT_ACCENT <- "#f97316"
-VAPP_RESULT_SIGNAL <- "#2f6fd6"
-VAPP_RESULT_UP <- "#4c9a6b"
-VAPP_RESULT_DOWN <- "#c05b5b"
-
-# 101 steps from white to the accent colour of the Viewer.
-vapp_result_ramp <- function(n = 102L) {
-  grDevices::colorRampPalette(c("white", VAPP_RESULT_ACCENT))(n)
+# Bound the initial Shiny payload for wide or long result tables.
+vapp_result_remote <- function(table) {
+  as.double(nrow(table)) * ncol(table) >= 100000
 }
 
-# A background colour for each value, by steps over the column's own range.
-vapp_result_style_steps <- function(range, colors) {
-  cuts <- seq(range[[1L]], range[[2L]], length.out = length(colors) - 1L)
-  quoted <- paste0("\"", colors, "\"")
-  # 15 significant digits: every cut point stays its own
-  DT::JS(paste0(
-    "isNaN(parseFloat(value)) ? '' : ",
-    paste0(
-      "value <= ",
-      sprintf("%.15g", cuts),
-      " ? ",
-      quoted[-length(quoted)],
-      " : ",
-      collapse = ""
-    ),
-    quoted[[length(quoted)]]
-  ))
+vapp_result_table_rows <- function(table, query, cache = NULL) {
+  key <- query[c("search", "filters", "sort")]
+  if (
+    !is.null(cache) &&
+      identical(cache$row_table, table) &&
+      identical(cache$row_query, key)
+  ) {
+    return(cache$rows)
+  }
+  rows <- vapp_result_find_rows(table, key)
+  if (!is.null(cache)) {
+    cache$row_table <- table
+    cache$row_query <- key
+    cache$rows <- rows
+  }
+  rows
 }
 
-# The class of the old tables: striped, bordered and condensed (Bootstrap's
-# names; the Viewer's stylesheet draws them, the page has no Bootstrap).
-VAPP_RESULT_TABLE_CLASS <- "stripe table-bordered table-condensed"
+# DT sorted raw numeric values and xtfrm() keys for everything else.
+vapp_result_sort_key <- function(column) {
+  if (is.numeric(column)) column else xtfrm(column)
+}
 
-# The table of a page with nothing in it: the header only, as the old page had.
+vapp_result_find_rows <- function(table, query) {
+  rows <- seq_len(nrow(table))
+  if (is.null(query)) {
+    return(rows)
+  }
+  matches <- function(x, text) {
+    grepl(tolower(trimws(text)), tolower(as.character(x)), fixed = TRUE)
+  }
+  search <- query$search
+  if (is.character(search) && length(search) == 1L && nzchar(trimws(search))) {
+    hit <- rep(FALSE, length(rows))
+    for (col in table) {
+      pending <- which(!hit)
+      if (!length(pending)) {
+        break
+      }
+      hit[pending] <- matches(col[pending], search)
+    }
+    rows <- rows[hit]
+  }
+  for (filter in query$filters) {
+    i <- filter$column
+    if (
+      length(i) != 1L ||
+        !is.numeric(i) ||
+        !is.finite(i) ||
+        i != floor(i) ||
+        i < 1L ||
+        i > ncol(table)
+    ) {
+      next
+    }
+    col <- table[[i]][rows]
+    text <- filter$text
+    if (is.character(text) && length(text) == 1L && nzchar(trimws(text))) {
+      rows <- rows[matches(col, text)]
+    }
+    values <- unlist(filter$values, use.names = FALSE)
+    if (length(values)) {
+      rows <- rows[as.character(col) %in% values]
+    }
+    if (is.numeric(col)) {
+      if (
+        is.numeric(filter$min) &&
+          length(filter$min) == 1L &&
+          is.finite(filter$min)
+      ) {
+        rows <- rows[!is.na(col) & col >= filter$min]
+        col <- table[[i]][rows]
+      }
+      if (
+        is.numeric(filter$max) &&
+          length(filter$max) == 1L &&
+          is.finite(filter$max)
+      ) {
+        rows <- rows[!is.na(col) & col <= filter$max]
+      }
+    }
+  }
+  sorts <- query$sort
+  if (!is.null(sorts$column)) {
+    sorts <- list(sorts)
+  }
+  keys <- lapply(sorts, function(sort) {
+    i <- sort$column
+    if (
+      length(i) != 1L ||
+        !is.numeric(i) ||
+        !is.finite(i) ||
+        i != floor(i) ||
+        i < 1L ||
+        i > ncol(table)
+    ) {
+      return(NULL)
+    }
+    key <- vapp_result_sort_key(table[[i]][rows])
+    if (isTRUE(sort$desc)) -key else key
+  })
+  keys <- Filter(Negate(is.null), keys)
+  if (length(keys)) {
+    rows <- rows[do.call(order, keys)]
+  }
+  rows
+}
+
 vapp_result_empty_table <- function(table) {
-  DT::datatable(
+  vapp_table_payload(
     table[0, , drop = FALSE],
-    rownames = FALSE,
-    selection = "none",
-    class = VAPP_RESULT_TABLE_CLASS,
-    filter = "none",
-    options = list(
-      dom = "Brtip",
-      lengthMenu = VAPP_RESULT_PAGE_LENGTHS,
-      pageLength = VAPP_RESULT_PAGE_LENGTHS[[1L]],
-      scrollX = TRUE
-    )
+    filter = FALSE,
+    page_length = VAPP_RESULT_PAGE_LENGTHS[[1L]],
+    page_lengths = VAPP_RESULT_PAGE_LENGTHS
   )
 }
 
-# The "Download" button of the table's toolbar, which opens "CSV" and "Excel".
-# The files are written by R (the table is paged on the server, so the
-# browser holds one page only): each entry presses the link of that download
-# (`ids`, the ids of the two links), which writes the rows the table shows
-# after its filters.
-vapp_result_download_buttons <- function(ids) {
-  press <- function(id) {
-    DT::JS(sprintf(
-      "function(e, dt, node, config) { var a = document.getElementById(%s); if (a) { a.click(); } }",
-      jsonlite::toJSON(id, auto_unbox = TRUE)
-    ))
+vapp_result_presentation <- function(
+  table,
+  format,
+  highlight,
+  hide,
+  hide_long
+) {
+  kinds <- vapp_result_kinds(table)
+  columns <- names(table)
+  hidden <- unique(c(
+    intersect(hide, columns),
+    if (isTRUE(hide_long)) {
+      columns[vapp_result_long_columns(table)]
+    } else {
+      character()
+    }
+  ))
+  formats <- list()
+  if (isTRUE(format)) {
+    for (kind in c("integer", "p_value", "log_fc", "percent", "plain")) {
+      for (col in columns[kinds[[kind]]]) {
+        formats[[col]] <- kind
+      }
+    }
+    table <- vapp_result_scale_percent(table, kinds$percent)
+  }
+  scales <- list()
+  if (isTRUE(highlight)) {
+    for (col in columns[unique(c(kinds$integer, kinds$log_fc, kinds$plain))]) {
+      bounds <- range(table[[col]], finite = TRUE)
+      if (all(is.finite(bounds)) && bounds[1L] != bounds[2L]) {
+        scales[[col]] <- as.list(bounds)
+      }
+    }
+    for (col in columns[kinds$p_value]) {
+      scales[[col]] <- list(1, 0)
+    }
+    for (col in columns[kinds$percent]) {
+      bounds <- if (!isTRUE(format) && any(table[[col]] > 1, na.rm = TRUE)) {
+        100
+      } else {
+        1
+      }
+      scales[[col]] <- list(0, bounds)
+    }
   }
   list(
-    "colvis",
-    list(
-      extend = "collection",
-      text = "Download",
-      buttons = list(
-        # `extend` names the button the entry is made from (DT wants one);
-        # `action` replaces what that button would do
-        list(extend = "csv", text = "CSV", action = press(ids[["csv"]])),
-        list(extend = "excel", text = "Excel", action = press(ids[["xlsx"]]))
-      )
-    )
+    table = table,
+    formats = if (length(formats)) formats,
+    hide = hidden,
+    scales = if (length(scales)) scales,
+    bars = as.list(columns[unique(c(kinds$p_value, kinds$percent))])
   )
 }
 
-# Puts the name of each column into the label of its filter, so that a screen
-# reader can say what the field filters.
-VAPP_RESULT_FILTER_LABELS <- paste(
-  "function() {",
-  "  var api = this.api();",
-  "  var table = $(api.table().container());",
-  "  var headers = api.columns().header().toArray();",
-  "  setTimeout(function() {",
-  "    table.find('thead tr:last-child, tfoot tr:first-child').each(function() {",
-  "      $(this).children('td').each(function(index) {",
-  "        var label = 'Filter ' + $(headers[index]).text().trim();",
-  "        $(this).find('input, select').attr('aria-label', label);",
-  "      });",
-  "    });",
-  "  }, 0);",
-  "}",
-  sep = "\n"
-)
-
-# The widget for `table`. `hide` names columns that start hidden, `colors` is
-# the colour of each level of the first column (a named vector, or empty);
-# `filter = FALSE` leaves out the row of filters under the header (TBL-004: a
-# very large table has none); `hide_long = FALSE` keeps a column with long text
-# in view; `downloads` are the ids of the links the "Download" button presses
-# (`c(csv =, xlsx =)`), none for a table without that button.
 vapp_result_datatable <- function(
   table,
   format = TRUE,
@@ -117,172 +189,99 @@ vapp_result_datatable <- function(
   colors = character(),
   filter = TRUE,
   hide_long = TRUE,
-  downloads = NULL
+  downloads = NULL,
+  query = NULL,
+  cache = NULL
 ) {
-  table <- as.data.frame(table, stringsAsFactors = FALSE)
+  table <- as.data.frame(table, stringsAsFactors = FALSE, check.names = FALSE)
   if (!nrow(table)) {
     return(vapp_result_empty_table(table))
   }
-  table <- vapp_result_finite(table)
-  original <- table
-  kinds <- vapp_result_kinds(table)
-  if (format) {
-    table <- vapp_result_scale_percent(table, kinds$percent)
+  remote <- vapp_result_remote(table)
+  if (!remote && !is.null(cache)) {
+    rm(list = ls(cache, all.names = TRUE), envir = cache)
   }
-  hidden <- unique(c(
-    match(hide, names(table)),
-    if (hide_long) vapp_result_long_columns(table)
-  ))
-  hidden <- hidden[!is.na(hidden)] - 1L
-  widget <- DT::datatable(
-    table,
-    class = VAPP_RESULT_TABLE_CLASS,
-    extensions = c("Buttons", "ColReorder"),
-    filter = if (filter) list(position = "top", clear = TRUE) else "none",
-    rownames = FALSE,
-    selection = "none",
-    options = list(
-      dom = "Bfrtlip",
-      buttons = if (is.null(downloads)) {
-        list("colvis")
-      } else {
-        vapp_result_download_buttons(downloads)
-      },
-      columnDefs = c(
-        list(list(targets = "_all", className = "dt-middle")),
-        if (length(hidden)) list(list(targets = hidden, visible = FALSE))
-      ),
-      colReorder = list(realtime = FALSE),
-      lengthMenu = VAPP_RESULT_PAGE_LENGTHS,
-      pageLength = VAPP_RESULT_PAGE_LENGTHS[[1L]],
-      scrollX = TRUE,
-      initComplete = DT::JS(VAPP_RESULT_FILTER_LABELS)
-    )
-  )
-  # barcodes in a monospace face
-  barcode <- match("cell_barcode", names(table))
-  if (!is.na(barcode)) {
-    widget <- DT::formatStyle(
-      widget,
-      columns = barcode,
-      target = "cell",
-      fontFamily = "courier"
-    )
-  }
-  align <- function(widget, columns, side) {
-    if (!length(columns)) {
-      return(widget)
+  finite <- table
+  if (remote && !is.null(cache)) {
+    if (!identical(cache$source, table)) {
+      rm(list = ls(cache, all.names = TRUE), envir = cache)
+      cache$source <- table
+      cache$finite <- vapp_result_finite(table)
     }
-    DT::formatStyle(
-      widget,
-      columns = columns,
-      textAlign = side,
-      "white-space" = "nowrap"
-    )
+    finite <- cache$finite
+  } else {
+    finite <- vapp_result_finite(table)
   }
-  widget <- align(widget, kinds$character, "left")
-  widget <- align(widget, c(kinds$factor, kinds$logical), "center")
-  widget <- align(widget, c(kinds$numeric, kinds$p_value), "right")
-  if (format) {
-    if (length(kinds$integer)) {
-      widget <- DT::formatRound(
-        widget,
-        kinds$integer,
-        digits = 0,
-        interval = 3,
-        mark = ","
+  settings <- list(format, highlight, hide, hide_long)
+  if (remote && !is.null(cache)) {
+    if (!identical(cache$settings, settings)) {
+      cache$presentation <- vapp_result_presentation(
+        finite,
+        format,
+        highlight,
+        hide,
+        hide_long
       )
+      cache$settings <- settings
     }
-    if (length(kinds$p_value)) {
-      widget <- DT::formatSignif(widget, kinds$p_value, digits = 3)
-    }
-    if (length(kinds$log_fc)) {
-      widget <- DT::formatRound(widget, kinds$log_fc, digits = 3)
-    }
-    if (length(kinds$percent)) {
-      widget <- DT::formatPercentage(widget, kinds$percent, digits = 2)
-    }
-    if (length(kinds$plain)) {
-      widget <- DT::formatSignif(widget, kinds$plain, digits = 3)
-    }
+    presentation <- cache$presentation
+  } else {
+    presentation <- vapp_result_presentation(
+      finite,
+      format,
+      highlight,
+      hide,
+      hide_long
+    )
   }
-  if (highlight) {
-    widget <- vapp_result_highlight(widget, original, kinds, colors)
+  table <- presentation$table
+  rows <- if (remote) vapp_result_table_rows(table, query, cache)
+  page <- NULL
+  if (remote) {
+    size <- query$size
+    if (length(size) != 1L || !size %in% VAPP_RESULT_PAGE_LENGTHS) {
+      size <- VAPP_RESULT_PAGE_LENGTHS[[1L]]
+    }
+    wanted <- query$page
+    if (length(wanted) != 1L || !is.numeric(wanted) || !is.finite(wanted)) {
+      wanted <- 0L
+    }
+    at <- max(0, min(floor(wanted), ceiling(length(rows) / size) - 1L))
+    offset <- at * size
+    page <- list(
+      total = length(rows),
+      unfiltered = nrow(table),
+      offset = offset
+    )
+    take <- seq_len(min(size, length(rows) - offset)) + offset
+    table <- table[rows[take], , drop = FALSE]
   }
-  widget
-}
-
-# Pick the more legible ink on a fixed group colour in either theme.
-vapp_result_ink <- function(colors) {
-  rgb <- grDevices::col2rgb(colors) / 255
-  linear <- ifelse(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055)^2.4)
-  luminance <- colSums(linear * c(0.2126, 0.7152, 0.0722))
-  unname(ifelse((luminance + 0.05)^2 > 0.0525, "#000000", "#FFFFFF"))
-}
-
-# The colours of TBL-008: a ramp over each number column's own range, bars for
-# p-values (1 to 0) and percentages (0 to 1), a colour for each logical, and
-# the levels of the first column in their own colours.
-vapp_result_highlight <- function(widget, original, kinds, colors) {
-  # Interpolate against the current theme without recomputing the table.
-  # At 100% the light theme reaches the original accent. Dark mode limits
-  # its intensity so white digits remain legible on the highest values.
-  ramp <- sprintf(
-    "color-mix(in srgb, var(--cnx-color-surface), var(--cnx-color-result-high) %.6f%%)",
-    seq(0, 100, length.out = length(vapp_result_ramp()))
+  payload <- vapp_table_payload(
+    table,
+    formats = presentation$formats,
+    highlight = isTRUE(highlight),
+    colors = colors,
+    hide = presentation$hide,
+    filter = isTRUE(filter),
+    page_length = VAPP_RESULT_PAGE_LENGTHS[[1L]],
+    page_lengths = VAPP_RESULT_PAGE_LENGTHS,
+    downloads = downloads
   )
-  steps <- function(widget, columns) {
-    for (i in columns) {
-      x <- original[[i]]
-      x <- x[is.finite(x)]
-      if (length(x) >= 2L && min(x) != max(x)) {
-        widget <- DT::formatStyle(
-          widget,
-          columns = i,
-          backgroundColor = vapp_result_style_steps(range(x), ramp)
-        )
+  if (!remote && any(!vapply(table, is.integer, logical(1L)))) {
+    # Shiny's JSON number formatting can collapse distinct doubles. Integer
+    # ranks retain their order and ties without sending another copy of a column.
+    payload$sortKeys <- lapply(unname(table), function(column) {
+      if (!is.integer(column)) {
+        I(rank(
+          vapp_result_sort_key(column),
+          ties.method = "min",
+          na.last = "keep"
+        ))
       }
-    }
-    widget
+    })
   }
-  bars <- function(widget, columns, range) {
-    if (!length(columns)) {
-      return(widget)
-    }
-    DT::formatStyle(
-      widget,
-      columns = columns,
-      background = DT::styleColorBar(range, VAPP_RESULT_SIGNAL),
-      backgroundSize = "98% 88%",
-      backgroundRepeat = "no-repeat",
-      backgroundPosition = "center"
-    )
-  }
-  widget <- steps(widget, kinds$integer)
-  widget <- bars(widget, kinds$p_value, c(1, 0))
-  widget <- steps(widget, kinds$log_fc)
-  widget <- bars(widget, kinds$percent, c(0, 1))
-  widget <- steps(widget, kinds$plain)
-  if (length(kinds$logical)) {
-    widget <- DT::formatStyle(
-      widget,
-      kinds$logical,
-      color = DT::styleEqual(
-        c(TRUE, FALSE),
-        c(VAPP_RESULT_UP, VAPP_RESULT_DOWN)
-      ),
-      fontWeight = DT::styleEqual(c(TRUE, FALSE), c("bold", "normal"))
-    )
-  }
-  first <- as.character(original[[1L]])
-  if (length(colors) && all(unique(first) %in% names(colors))) {
-    widget <- DT::formatStyle(
-      widget,
-      1L,
-      backgroundColor = DT::styleEqual(names(colors), unname(colors)),
-      color = DT::styleEqual(names(colors), vapp_result_ink(colors)),
-      fontWeight = "bold"
-    )
-  }
-  widget
+  payload$remote <- page
+  payload$scales <- presentation$scales
+  payload$bars <- presentation$bars
+  payload
 }

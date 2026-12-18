@@ -17,7 +17,7 @@ import { openStats, R_TAB, ready, stats } from "./helpers.mjs";
 const SHOTS = process.env.CNX_E2E_SHOTS ?? "C:/Users/wangx/Projects/catch/rebuild/st2";
 const DATA = process.env.CNX_E2E_IMMUNE ?? "C:/Users/wangx/Projects/catch/rebuild/st2/perf/immune187.cnx";
 const SKIP = existsSync(DATA) ? false : "no data set with a large repertoire (CNX_E2E_IMMUNE)";
-const INFO = '[id="gene_id_conversion-table"] .dataTables_info';
+const INFO = '[id="about-version"]';
 
 let browser;
 before(async () => {
@@ -28,16 +28,12 @@ after(async () => {
   await browser?.close();
 });
 
-/** The other organism on the Gene ID conversion page; the milliseconds until R has answered and the table shows it (a round trip to R and a table of tens of thousands of rows). */
-async function switchOrganism(page, to) {
-  const before = await page.locator(INFO).innerText();
-  const t0 = performance.now();
-  await page.locator('[id="gene_id_conversion-organism"]').selectOption(to);
-  await page.waitForFunction(([sel, old]) => {
-    const e = document.querySelector(sel);
-    return e !== null && e.textContent !== old && e.textContent.startsWith("Showing");
-  }, [INFO, before], { timeout: 120_000, polling: 10 });
-  return performance.now() - t0;
+/** A server response, including the time spent waiting for R. */
+async function ping(page) {
+  const started = performance.now();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction((sel) => Boolean(document.querySelector(sel)?.textContent?.trim()), INFO);
+  return performance.now() - started;
 }
 
 const summarise = (xs) => {
@@ -52,12 +48,12 @@ async function run(workers) {
   const app = await startAppOn(DATA);
   try {
     const a = await openStats(browser, app, "data_info");
-    const b = await openStats(browser, app, "gene_id_conversion");
+    const b = await openStats(browser, app, "about");
     await b.waitForSelector(INFO);
     // B's answers while nothing else happens (the first one is the table's first draw)
     const idle = [];
     let i = 0;
-    for (; i < 9; i++) idle.push(await switchOrganism(b, ["human", "mouse"][i % 2]));
+    for (; i < 9; i++) idle.push(await ping(b));
     idle.shift();
     // A asks for the repertoire; B switches until A has its figure
     const offset = app.log().length;
@@ -72,7 +68,7 @@ async function run(workers) {
     const during = [];
     await Promise.all([opened, (async () => {
       while (done === null) {
-        during.push(await switchOrganism(b, ["human", "mouse"][i++ % 2]));
+        during.push(await ping(b));
       }
     })()]);
     const end = app.log().length;

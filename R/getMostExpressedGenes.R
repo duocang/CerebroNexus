@@ -65,10 +65,11 @@ getMostExpressedGenes <- function(
       transcripts_counts_per_gene / sum(transcripts_counts_per_gene),
       decreasing = TRUE
     )
-    dplyr::tibble(
-      group = level,
+    data.frame(
+      group = rep(level, 100L),
       gene = names(transcripts_percent_per_gene)[1:100],
-      pct = transcripts_percent_per_gene[1:100]
+      pct = unname(transcripts_percent_per_gene[1:100]),
+      stringsAsFactors = FALSE
     )
   }
 
@@ -110,12 +111,11 @@ getMostExpressedGenes <- function(
     }
 
     ## merge tables with results and factorize group levels
-    object@misc[["most_expressed_genes"]][[current_group]] <- do.call(
-      rbind,
-      results
-    ) %>%
-      dplyr::mutate(group = factor(group, levels = group_levels)) %>%
-      dplyr::rename(!!current_group := group)
+    merged <- do.call(rbind, results)
+    merged$group <- factor(merged$group, levels = group_levels)
+    names(merged)[names(merged) == "group"] <- current_group
+    rownames(merged) <- NULL
+    object@misc[["most_expressed_genes"]][[current_group]] <- merged
   }
 
   return(object)

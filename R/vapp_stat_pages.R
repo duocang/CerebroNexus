@@ -39,11 +39,6 @@ vapp_stat_pages <- function(config = list()) {
       server = vapp_extra_server
     ),
     list(
-      page = "gene_id_conversion",
-      ui = vapp_geneid_ui,
-      server = vapp_geneid_server
-    ),
-    list(
       page = "about",
       ui = vapp_about_ui,
       server = vapp_about_server
@@ -154,7 +149,7 @@ vapp_stat_pages_session <- function(input, registry, config = list()) {
     }
   }
   # Register all statistics modules only on first visit so session startup
-  # does not eagerly load DT or bind unused tables. Keep each module alive
+  # does not eagerly bind unused tables. Keep each module alive
   # for the rest of the session so its controls and uploads survive navigation.
   pending <- new.env(parent = emptyenv())
   for (p in vapp_stat_pages(config)) {

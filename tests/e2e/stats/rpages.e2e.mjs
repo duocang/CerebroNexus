@@ -25,12 +25,9 @@ const pick = async (page, id, value) => {
 const check = async (page, id, on) => {
   await page.locator(`[id="${id}"]`).setChecked(on);
 };
-// The table's "Download" button opens the menu with CSV and Excel; the
-// entries press the server's download links. id is "<page>-csv" or "<page>-xlsx".
 const download = async (page, id) => {
   const [name, kind] = id.split(/-(?=[^-]+$)/);
-  await page.locator(`[id="${name}-table"] button`, { hasText: /^Download/ }).click();
-  const entry = page.locator("div.dt-button-collection button", { hasText: kind === "csv" ? /^CSV$/ : /^Excel$/ });
+  const entry = page.locator(`[id="${name}-table"]`).getByRole("button", { name: kind === "csv" ? "CSV" : "Excel", exact: true });
   const [file] = await Promise.all([page.waitForEvent("download"), entry.click()]);
   return { name: file.suggestedFilename(), text: readFileSync(await file.path(), "utf8") };
 };
@@ -87,8 +84,8 @@ describe("the committed sample", () => {
   test("MRK-005: formatting and highlighting can be switched off", async () => {
     const page = await openStats(browser, app, "marker_genes");
     await ready(page, (x) => x.table !== null);
-    const colored = await page.locator(".dataTables_scrollBody table.dataTable tbody tr").first().locator("td").nth(2).evaluate((e) => getComputedStyle(e).backgroundColor);
-    const numeric = page.locator(".dataTables_scrollBody tbody tr td:nth-child(3)").first();
+    const colored = await page.locator(".cnx-paged-scroll table.dataTable tbody tr").first().locator("td").nth(2).evaluate((e) => getComputedStyle(e).backgroundColor);
+    const numeric = page.locator(".cnx-paged-scroll tbody tr td:nth-child(3)").first();
     const background = () => numeric.evaluate((e) => getComputedStyle(e).backgroundColor);
     assert.notEqual(colored, "rgba(0, 0, 0, 0)");
     await page.emulateMedia({ colorScheme: "dark" });
@@ -106,7 +103,7 @@ describe("the committed sample", () => {
     await ready(page, (x) => x.highlight === false && x.table !== null);
     // the table is drawn again after the switch: wait until the cell has lost its colour
     await page.waitForFunction((was) => {
-      const td = document.querySelector(".dataTables_scrollBody table.dataTable tbody tr td:nth-child(3)");
+      const td = document.querySelector(".cnx-paged-scroll table.dataTable tbody tr td:nth-child(3)");
       return td !== null && getComputedStyle(td).backgroundColor !== was;
     }, colored, { timeout: 30_000 });
     await page.close();
@@ -122,7 +119,7 @@ describe("the committed sample", () => {
     assert.equal(lines(csv.text).length, 13);
     assert.equal(lines(csv.text)[0], '"cluster","gene","avg_log2FC"');
     // a filter typed in the table limits the rows that are downloaded
-    await page.locator(".dataTables_scrollHead thead tr:nth-child(2) td").nth(1).locator("input").fill("G003");
+    await page.locator(".cnx-native-table thead tr:nth-child(2) td").nth(1).locator("input").fill("G003");
     await ready(page, (x) => x.table?.total === 1);
     const some = await download(page, "marker_genes-csv");
     assert.equal(lines(some.text).length, 2);
