@@ -4,13 +4,13 @@
 # that only the statistics pages need. DT::renderDT() still writes the table,
 # and the page already has its binding.
 vapp_dt_dependencies <- local({
-  cache <- NULL
-  checked <- FALSE
+  state <- new.env(parent = emptyenv())
+  state$checked <- FALSE
   function() {
-    if (checked) {
-      return(cache)
+    if (state$checked) {
+      return(state$deps)
     }
-    checked <<- TRUE
+    state$checked <- TRUE
     dep <- function(name, package, src, script = NULL,
                     stylesheet = NULL, version = NULL, all_files = TRUE) {
       src_dir <- system.file(src, package = package)
@@ -51,11 +51,11 @@ vapp_dt_dependencies <- local({
           stylesheet = "css/crosstalk.min.css")
     )
     if (any(vapply(deps, is.null, logical(1L)))) {
-      cache <<- NULL
+      state$deps <- NULL
       return(NULL)
     }
-    cache <<- deps
-    cache
+    state$deps <- deps
+    deps
   }
 })
 
