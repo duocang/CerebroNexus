@@ -103,10 +103,16 @@ export class CellCard {
     this.view.value = { stage, row, x, y, title: null, summary: [], details: null, sections: null, heading: "Cell", lead: this.src.titleLead ?? "" };
     const column = this.src.colorColumn();
     const own = this.src.summary;
-    const [names, value] = await Promise.all([
+    const result = await Promise.all([
       this.src.dataset.cellNames(),
       own !== undefined ? Promise.resolve(own(row)) : column === null ? Promise.resolve(null) : this.value(column, row),
-    ]);
+    ]).catch((error: unknown) => {
+      // Switching datasets cancels a pending barcode or metadata read.
+      if (this.src.dataset.closed && error instanceof DOMException && error.name === "AbortError") return null;
+      throw error;
+    });
+    if (result === null) return;
+    const [names, value] = result;
     const now = this.view.value;
     if (ticket !== this.latest || now.row !== row || now.stage === "none") return;
     const base: Array<[string, string]> = Array.isArray(value) ? value : column === null || value === null ? [] : [[column, value]];

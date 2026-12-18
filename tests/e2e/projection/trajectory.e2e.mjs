@@ -51,6 +51,7 @@ const listOf = async (page, label) => {
   await page.locator(".cnx-select", { has: page.locator(".cnx-label", { hasText: label }) }).locator("button").click();
   const items = await page.locator("[role=listbox]:not(.cnx-gene-list) > li").evaluateAll((els) => els.map((e) => ({ role: e.getAttribute("role"), text: e.textContent.trim() })));
   await page.keyboard.press("Escape");
+  await page.locator("[role=listbox]:not(.cnx-gene-list)").waitFor({ state: "hidden" });
   return items;
 };
 const pick = async (page, label, option) => {

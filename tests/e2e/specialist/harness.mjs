@@ -61,7 +61,7 @@ export async function startMany(make, page = "projection") {
   };
   writeFileSync(path.join(tmp, "config.json"), JSON.stringify(config));
   const port = await freePort();
-  const proc = spawn("Rscript", [path.join(ROOT, "tests", "e2e", "projection", "serve.R"), ROOT, "config.json", String(port)], { cwd: tmp, stdio: ["ignore", "pipe", "pipe"] });
+  const proc = spawn("Rscript", [path.join(ROOT, "tests", "e2e", "projection", "serve.R"), process.env.CNX_E2E_CHECKOUT ?? ROOT, "config.json", String(port)], { cwd: tmp, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
   proc.stdout.on("data", (d) => (log += d));
   proc.stderr.on("data", (d) => (log += d));
