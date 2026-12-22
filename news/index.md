@@ -1,5 +1,37 @@
 # Changelog
 
+## CerebroNexus 8.5.24
+
+- **Most expressed genes** now lets you switch between one subgroup and
+  all subgroups for both metrics in converted datasets.
+- **Most expressed genes**, **Marker genes** and **Enriched pathways**
+  no longer open empty when subgroups have no name, or briefly show “No
+  data available” after a change of group.
+- **Most expressed genes** keeps the chosen subgroup when you change the
+  metric or turn all subgroups on and off.
+- **Marker genes** imported from scanpy can be filtered by subgroup even
+  if their grouping is not one of the data set’s groups.
+
+## CerebroNexus 8.5.23
+
+- **Gene names that differ only in case stay distinct.** Builder now
+  accepts data sets containing both `Pisd` and `PISD`. Viewer uses the
+  exact spelling first and ignores case only when there is a single
+  match. If you enter `pisd` and both genes exist, choose one from the
+  list with the mouse or use the arrow keys and press Enter.
+
+## CerebroNexus 8.5.22
+
+- **The Spatial page’s Sample field follows the section shown.** With
+  one section shown, the Sample field listed the samples of every
+  section, while the Sections field chose the section. Choosing a
+  section of another sample left the field on the old one: it read S01
+  over section S24, and the page took its ROI and Split by choices from
+  S01’s section. The field now lists the samples of the section shown,
+  and appears only when that section holds more than one sample (several
+  tissues on one slide). A section of one sample is shown whole, without
+  the field.
+
 ## CerebroNexus 8.5.21
 
 Fixes for the points CRAN’s review of 8.0.0 raised, so later versions
