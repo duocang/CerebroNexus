@@ -5471,15 +5471,13 @@
     });
   }
   // `holder` keeps whether the table is open across rebuilt boxes.
-  function mountSelectionTable(twin, n, columns, table, spec, holder) {
+  function mountSelectionTable(twin, n, columns, table, spec) {
     var formatting = $(table.formatting), highlighting = $(table.highlighting);
     window.CerebroSelectionTable.mount(twin, {
       n: n, columns: columns, fileName: table.file,
       numberFormatting: !formatting || formatting.checked,
       colorHighlighting: !highlighting || highlighting.checked,
-      colors: spec.table_colors,
-      open: !!holder._clientTableOpen,
-      onToggle: function (open) { holder._clientTableOpen = open; }
+      colors: spec.table_colors
     });
   }
   var clientTableSerial = 0;
@@ -5530,7 +5528,7 @@
         columns.push({ name: 'cell_index', kind: 'numeric',
           value: function (i) { return rows[i] + 1; } });
       }
-      mountSelectionTable(twin, rows.length, columns, table, spec, view);
+      mountSelectionTable(twin, rows.length, columns, table, spec);
     }).catch(function () { clientSummaryFailed(id); });
   }
   // Gene expression's "Expression in selected cells" for one flat panel: the
@@ -5632,7 +5630,7 @@
       var cellNames = loaded[0].names;
       mountSelectionTable(tableTwin, rows.length, [{ name: 'cell_barcode', kind: 'text',
         value: function (i) { return cellNames[rows[i]]; } }]
-        .concat(metadataTableColumns(loaded.slice(1), rows)), LINKED_SELECTION, spec, LINKED_SELECTION);
+        .concat(metadataTableColumns(loaded.slice(1), rows)), LINKED_SELECTION, spec);
     }).catch(linkedSelectionFailed);
   }
   function renderClientSelectionPlot(id) {

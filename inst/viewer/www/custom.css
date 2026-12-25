@@ -494,10 +494,24 @@ body.skin-blue .sidebar-menu > li > a > .ion {
   transition: color var(--dur) var(--ease);
 }
 
-/* Keep categorical colour in the plot and legend. */
-body.skin-blue .sidebar-menu > li.active > a > i {
-  color: var(--c-amber-700) !important;
-}
+/* Stable page colours; the active pill and text still mark navigation. */
+body.skin-blue .sidebar-menu > li > a[data-value="loadData"] > i { color: #3b82f6 !important; }
+body.skin-blue .sidebar-menu > li > a[data-value="overview"] > i { color: #f59e0b !important; }
+body.skin-blue .sidebar-menu > li > a[data-value="groups"] > i { color: #10b981 !important; }
+body.skin-blue .sidebar-menu > li > a[data-value="markerGenes"] > i { color: #8b5cf6 !important; }
+body.skin-blue .sidebar-menu > li > a[data-value="mostExpressedGenes"] > i { color: #ec4899 !important; }
+body.skin-blue .sidebar-menu > li > a[data-value="enrichedPathways"] > i { color: #14b8a6 !important; }
+body.skin-blue .sidebar-menu > li > a[data-value="extra_material"] > i { color: #ca8a04 !important; }
+body.skin-blue .sidebar-menu > li > a[data-value="immune_repertoire"] > i { color: #ef4444 !important; }
+body.skin-blue .sidebar-menu > li > a[data-value="spatial"] > i { color: #0891b2 !important; }
+body.skin-blue .sidebar-menu > li > a[data-value="trajectory"] > i { color: #06b6d4 !important; }
+body.skin-blue .sidebar-menu > li > a[data-value="geneExpression"] > i { color: #6366f1 !important; }
+body.skin-blue .sidebar-menu > li > a[data-value="geneIdConversion"] > i { color: #84cc16 !important; }
+body.skin-blue .sidebar-menu > li > a[data-value="color_management"] > i { color: #d946ef !important; }
+body.skin-blue .sidebar-menu > li > a[data-value="about"] > i { color: #64748b !important; }
+body.skin-blue .sidebar-menu > li > a[data-value='coordinated_views'] > i { color: #0d9488 !important; }
+body.skin-blue .sidebar-menu > li > a[data-value='trekker'] > i { color: #2563eb !important; }
+body.skin-blue .sidebar-menu > li > a[data-value='hla_tcr_motifs'] > i { color: #be185d !important; }
 body.skin-blue .sidebar-menu > li.active > a {
   box-shadow: inset 0 0 0 1px var(--c-amber-200);
 }
@@ -2899,7 +2913,7 @@ body .shiny-bound-output.cerebro-output-waiting {
   z-index: 7;
   left: 12px;
   bottom: 12px;
-  width: min(300px, calc(100% - 24px));
+  width: min(228px, calc(100% - 24px));
 }
 .cerebro-selection-composition-card {
   padding: 11px 12px 10px;
@@ -2970,7 +2984,7 @@ body .shiny-bound-output.cerebro-output-waiting {
 }
 .cerebro-selection-composition-row {
   display: grid;
-  grid-template-columns: minmax(76px, 1fr) minmax(54px, .8fr) 64px;
+  grid-template-columns: minmax(0, 1fr) minmax(26px, .65fr) max-content;
   align-items: center;
   gap: 7px;
   font-size: 10.5px;
@@ -3085,7 +3099,7 @@ body.cerebro-composition-collapsed .cerebro-selection-composition-row {
 @media (max-width: 700px) {
   .cerebro-selection-composition-slot {
     position: static;
-    width: 100%;
+    width: min(228px, 100%);
     margin-top: 8px;
   }
   .cerebro-selection-composition-head {
@@ -3534,25 +3548,7 @@ body.cerebro-composition-collapsed .cerebro-selection-composition-row {
 
 /* Table of selected cells built in the browser (www/selection-table.js), in
    the layout and look of the DT tables above. */
-.cerebro-selection-table .cst-collapsed {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--c-text-2);
-  font-size: 13px;
-}
 .cerebro-selection-table .dt-buttons { margin-bottom: 8px; }
-.cerebro-selection-table .cst-close { float: right; }
-.cerebro-selection-table .cst-close,
-.cerebro-selection-table .cst-open {
-  background: var(--c-surface);
-  border: 1px solid var(--c-border-2);
-  color: var(--c-text);
-  border-radius: var(--r-sm);
-  padding: 6px 12px;
-  font-size: 13px;
-  font-weight: 600;
-}
 .cerebro-selection-table .dt-buttons .buttons-collection::after {
   content: "";
   display: inline-block;

@@ -1700,3 +1700,6 @@ html.cv-touch-drag .coordviews-page .cv-panes.cv-focus-grid > .cv-pane.cv-focus-
   .cv-clone-content { padding: 12px; }
   #cv-clone-dialog .cv-ctable :is(th,td) { padding: 7px 3px; font-size: 11px; white-space: normal; }
 }
+
+/* Match the gap between the plot and table only when results exist. */
+.cv-secondary-analysis:has(.box) { padding-top: 18px; }
