@@ -9,7 +9,7 @@
 ##   --data=IDS          Comma-separated demo IDs (default: 1m)
 ##                       Single-cell:   1m, ren, tcell
 ##                       Spatial multi: cosmx, allen, eae, ms
-##                       Spatial 1-sec: xenium-prime
+##                       Spatial 1-sec: xenium-prime, slide-tags-melanoma
 ##                       Visium multi:  dlpfc, mouse_brain, breast, prostate
 ##   --stage=STAGE       Stop after preparing stage: source | builder | viewer
 ##                       (omitting --stage prepares viewer/ and launches the app)
