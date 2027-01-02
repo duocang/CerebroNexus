@@ -34,7 +34,9 @@ convertSeuratToCerebro(
   tcr_file = NULL,
   h5_compression_level = 1L,
   immune_sidecar = c("auto", "always", "never"),
-  immune_sidecar_threshold = 100000L
+  immune_sidecar_threshold = 100000L,
+  viewer_binary = c("auto", "always", "never"),
+  viewer_binary_threshold = 100000L
 )
 ```
 
@@ -192,6 +194,13 @@ convertSeuratToCerebro(
   whether and from which size the immune repertoire is stored in a
   sibling file.
 
+- viewer_binary, viewer_binary_threshold:
+
+  Passed to
+  [`exportFromSeurat`](https://www.mheming.com/CerebroNexus/reference/exportFromSeurat.md):
+  whether and from which number of cells the Viewer Pack is built beside
+  the CRB.
+
 ## Value
 
 This function does not return a value. It saves a Cerebro object (.crb
@@ -251,31 +260,31 @@ if (requireNamespace("SeuratObject", quietly = TRUE)) {
   )
   # Creates cerebro_pbmc_seurat.crb in result_dir.
 }
-#> [21:36:22] Calculating most expressed genes and mean expression for each group...
-#> [21:36:22] Processing group: sample
-#> [21:36:22] Processing group: cluster
-#> [21:36:22] Most expressed genes and mean expression calculation completed.
+#> [19:31:26] Calculating most expressed genes and mean expression for each group...
+#> [19:31:26] Processing group: sample
+#> [19:31:26] Processing group: cluster
+#> [19:31:26] Most expressed genes and mean expression calculation completed.
 #> [INFO] No scRepertoire columns found in metadata, skipping repertoire extraction.
 #> [INFO] No immune repertoire data to add; object returned unchanged.
-#> [21:36:22] expression_matrix_mode = "auto": 80 cells, so "embedded".
-#> [21:36:22] Initializing Cerebro object...
-#> [21:36:22] Adding expression data (embedded)...
-#> [21:36:22] Collecting available meta data...
-#> [21:36:22] Extracting all meta data columns...
-#> [21:36:22] Extracting dimensional reductions...
-#> [21:36:22] Will export the following dimensional reductions: umap
-#> [21:36:22] Extracting tables of most expressed genes...
-#> [21:36:22] Extracting tables of mean expression...
-#> [21:36:22] Extracting marker genes table...
-#> [21:36:22] No trajectories to extract...
-#> [21:36:22] Checking for spatial data...
-#> [21:36:22] Overview of Cerebro object:
+#> [19:31:26] expression_matrix_mode = "auto": 80 cells, so "embedded".
+#> [19:31:26] Initializing Cerebro object...
+#> [19:31:26] Adding expression data (embedded)...
+#> [19:31:26] Collecting available meta data...
+#> [19:31:26] Extracting all meta data columns...
+#> [19:31:26] Extracting dimensional reductions...
+#> [19:31:26] Will export the following dimensional reductions: umap
+#> [19:31:26] Extracting tables of most expressed genes...
+#> [19:31:26] Extracting tables of mean expression...
+#> [19:31:26] Extracting marker genes table...
+#> [19:31:26] No trajectories to extract...
+#> [19:31:26] Checking for spatial data...
+#> [19:31:26] Overview of Cerebro object:
 #> class: Cerebro
-#> exporter package version: 8.5.24
+#> exporter package version: 8.6.6
 #> experiment name: PBMC example
 #> organism: Human
 #> date of analysis: 
-#> date of export: 2026-12-22
+#> date of export: 2027-01-02
 #> number of cells: 80
 #> number of genes: 230
 #> grouping variables (2): sample, cluster
@@ -291,8 +300,8 @@ if (requireNamespace("SeuratObject", quietly = TRUE)) {
 #> Immune repertoire:
 #> HLA typing: none
 #> Spatial data:
-#> [21:36:22] Saving Cerebro object to: /tmp/nix-shell-4529-2224994801/RtmpKndy6s/output/cerebro_pbmc_seurat.crb
-#> [21:36:22] Done!
+#> [19:31:26] Saving Cerebro object to: /tmp/nix-shell-4510-4079462375/RtmpMM1HVR/output/cerebro_pbmc_seurat.crb
+#> [19:31:26] Done!
 #> Successfully exported: cerebro_pbmc_seurat.crb
 # }
 ```

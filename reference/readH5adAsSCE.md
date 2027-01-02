@@ -165,9 +165,14 @@ The mapping is:
   with its image as an embedded PNG and its extent in spot-coordinate
   space: spot coordinates (`obsm["spatial"]`) are full-resolution pixels
   and an image is the full-resolution picture scaled by its
-  `tissue_*_scalef`, so it covers `[0, width/scale]` by
-  `[0, height/scale]`. The image keeps its own orientation (row 0 on
-  top); flip it for display in the Spatial tab, as for Seurat objects.
+  `tissue_*_scalef`. Pixel rows count downwards while the Viewer draws y
+  upwards, so when the file has Visium scale factors the spot
+  coordinates are read as `(pxl_col, -pxl_row)` and an image covers
+  `[0, width/scale]` by `[-height/scale, 0]`. Spots and image then line
+  up without any flip, the right way up, and
+  `metadata(sce)$spatial_coordinate_frame` is `"pixels_y_negated"`
+  ([`exportToH5ad`](https://www.mheming.com/CerebroNexus/reference/exportToH5ad.md)
+  writes the pixel rows back).
 
 Sparse `X` (CSR or CSC) and dense `X` are supported. A CSR matrix is
 used as it is, because the CSR of cells x genes is the CSC of genes x
@@ -198,27 +203,27 @@ if (requireNamespace("rhdf5", quietly = TRUE) &&
   )
 }
 #> [INFO] Not exported to h5ad: immune repertoire (no chains found for the cells); trajectory layouts and edges (pseudotime is in obs); enriched pathways; extra material.
-#> [21:36:41] Calculating most expressed genes and mean expression for each group...
-#> [21:36:41] Processing group: sample
-#> [21:36:41] Most expressed genes and mean expression calculation completed.
-#> [21:36:41] expression_matrix_mode = "auto": 1,000 cells, so "embedded".
-#> [21:36:41] Initializing Cerebro object...
-#> [21:36:41] Adding expression data (embedded)...
-#> [21:36:42] Collecting available meta data...
-#> [21:36:42] Extracting all meta data columns...
-#> [21:36:42] Extracting dimensional reductions...
-#> [21:36:42] Will export the following dimensional reductions: UMAP
-#> [21:36:42] Extracting tables of most expressed genes...
-#> [21:36:42] Extracting tables of mean expression...
-#> [21:36:42] Extracting marker genes table...
-#> [21:36:42] Will export the following trajectories: monocle2_B_cell_maturation_pseudotime
-#> [21:36:42] Overview of Cerebro object:
+#> [19:31:46] Calculating most expressed genes and mean expression for each group...
+#> [19:31:46] Processing group: sample
+#> [19:31:46] Most expressed genes and mean expression calculation completed.
+#> [19:31:46] expression_matrix_mode = "auto": 1,000 cells, so "embedded".
+#> [19:31:46] Initializing Cerebro object...
+#> [19:31:46] Adding expression data (embedded)...
+#> [19:31:46] Collecting available meta data...
+#> [19:31:46] Extracting all meta data columns...
+#> [19:31:46] Extracting dimensional reductions...
+#> [19:31:46] Will export the following dimensional reductions: UMAP
+#> [19:31:46] Extracting tables of most expressed genes...
+#> [19:31:46] Extracting tables of mean expression...
+#> [19:31:46] Extracting marker genes table...
+#> [19:31:46] Will export the following trajectories: monocle2_B_cell_maturation_pseudotime
+#> [19:31:46] Overview of Cerebro object:
 #> class: Cerebro
-#> exporter package version: 8.5.24
+#> exporter package version: 8.6.6
 #> experiment name: SingleCellExperiment
 #> organism: Human
 #> date of analysis: 
-#> date of export: 2026-12-22
+#> date of export: 2027-01-02
 #> number of cells: 1,000
 #> number of genes: 100
 #> grouping variables (1): sample
@@ -235,8 +240,8 @@ if (requireNamespace("rhdf5", quietly = TRUE) &&
 #> Immune repertoire:
 #> HLA typing: none
 #> Spatial data:
-#> [21:36:42] Saving Cerebro object to: /tmp/nix-shell-4529-2224994801/RtmpKndy6s/output/cerebro_SingleCellExperiment.crb
-#> [21:36:42] Done!
+#> [19:31:46] Saving Cerebro object to: /tmp/nix-shell-4510-4079462375/RtmpMM1HVR/output/cerebro_SingleCellExperiment.crb
+#> [19:31:46] Done!
 #> Successfully exported: cerebro_SingleCellExperiment.crb
 # }
 ```

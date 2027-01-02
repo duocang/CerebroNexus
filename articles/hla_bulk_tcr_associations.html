@@ -42,7 +42,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">CerebroNexus</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">8.5.24</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">8.6.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -115,7 +115,7 @@
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="../logo.png" class="logo" alt=""><h1>HLA Associations on bulk TCRβ with real donor HLA</h1>
             
-            <h4 data-toc-skip class="date">22 December, 2026</h4>
+            <h4 data-toc-skip class="date">02 January, 2027</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/mihem/CerebroNexus/blob/master/vignettes/articles/hla_bulk_tcr_associations.Rmd" class="external-link"><code>vignettes/articles/hla_bulk_tcr_associations.Rmd</code></a></small>
       <div class="d-none name"><code>hla_bulk_tcr_associations.Rmd</code></div>
@@ -218,23 +218,22 @@ and <code>hla_long</code>, and shows each one.</p>
 distributed as <code>pubtcrs_data_v1.tgz</code> on Zenodo record <a href="https://zenodo.org/records/1248193" class="external-link">1248193</a>. It holds 630
 donors’ real HLA typing, roughly 11 million public TCRβ chains, and the
 paper’s own table of HLA-associated receptors.
-<code>data-raw/build_hla_tcr_bulk_demo.R</code> in the repository
-downloads and assembles all of it into a <code>.crb</code> — it is kept
-as a working, runnable pipeline even though the resulting object is no
-longer shipped:</p>
-<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="co"># ~349 MB download; see data-raw/build_hla_tcr_bulk_demo.R for the full pipeline</span></span>
+<code>data-raw/bundled/hla_tcr_bulk.R</code> in the repository downloads
+and assembles all of it into a <code>.crb</code> — it is kept as a
+working, runnable pipeline even though the resulting object is no longer
+shipped:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="co"># ~349 MB download; see data-raw/bundled/hla_tcr_bulk.R for the full pipeline</span></span>
 <span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>mkdir <span class="sc">-</span>p data<span class="sc">-</span>raw<span class="sc">/</span>pubtcrs</span>
 <span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>curl <span class="sc">-</span>fL <span class="sc">-</span>o data<span class="sc">-</span>raw<span class="sc">/</span>pubtcrs<span class="sc">/</span>pubtcrs_data_v1.tgz \</span>
 <span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>  <span class="st">"https://zenodo.org/api/records/1248193/files/pubtcrs_data_v1.tgz/content"</span></span>
 <span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a>tar xzf data<span class="sc">-</span>raw<span class="sc">/</span>pubtcrs<span class="sc">/</span>pubtcrs_data_v1.tgz <span class="sc">-</span>C data<span class="sc">-</span>raw<span class="sc">/</span>pubtcrs</span>
-<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a><span class="co"># then: Rscript data-raw/build_hla_tcr_bulk_demo.R</span></span></code></pre></div>
+<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a><span class="co"># then: Rscript data-raw/bundled/hla_tcr_bulk.R</span></span></code></pre></div>
 <div class="section level4">
 <h4 id="what-the-raw-data-looks-like">What the raw data looks like<a class="anchor" aria-label="anchor" href="#what-the-raw-data-looks-like"></a>
 </h4>
-<p>The build (<code>data-raw/build_hla_tcr_bulk_demo.R</code>) reads
-three plain-text files out of <code>pubtcrs_data/</code>. Seeing their
-shape makes clear where each field of the <code>.crb</code> comes
-from.</p>
+<p>The build (<code>data-raw/bundled/hla_tcr_bulk.R</code>) reads three
+plain-text files out of <code>pubtcrs_data/</code>. Seeing their shape
+makes clear where each field of the <code>.crb</code> comes from.</p>
 <p><code>HLA_features.txt</code> — one line per allele, listing the
 <em>indices</em> of the donors who carry it. The build inverts this into
 donor → alleles, so a donor’s genotype is the set of alleles whose lists
@@ -593,7 +592,7 @@ data to an interactive app</a> — the single-cell workflow (Seurat →
 single-cell TCR demo, end to end</a> — how the shipped single-cell HLA
 demo is built from public 10x data.</li>
 <li>
-<code>data-raw/build_hla_tcr_bulk_demo.R</code> — the real pubtcrs →
+<code>data-raw/bundled/hla_tcr_bulk.R</code> — the real pubtcrs →
 <code>.crb</code> pipeline.</li>
 <li>
 <code>data-raw/DATASETS.md</code> — provenance for the shipped HLA
@@ -615,12 +614,12 @@ demo, and for the two demos this package no longer ships.</li>
 </h2>
 <div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/sessionInfo.html" class="external-link">sessionInfo</a></span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="co">#&gt; R version 4.6.1 (2026-06-24)</span></span>
+<span><span class="co">#&gt; R version 4.6.2 (2026-10-29)</span></span>
 <span><span class="co">#&gt; Platform: x86_64-pc-linux-gnu</span></span>
 <span><span class="co">#&gt; Running under: Ubuntu 26.04.1 LTS</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Matrix products: default</span></span>
-<span><span class="co">#&gt; BLAS/LAPACK: /nix/store/ng27llpbryivpkczdy0yf5kx76kiq9b7-blas-3/lib/libblas.so.3;  LAPACK version 3.12.0</span></span>
+<span><span class="co">#&gt; BLAS/LAPACK: /nix/store/4lixkfjhgxz1cjb359wpvwvyqs9a3hb6-blas-3/lib/libblas.so.3;  LAPACK version 3.12.0</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; locale:</span></span>
 <span><span class="co">#&gt;  [1] LC_CTYPE=en_US.UTF-8       LC_NUMERIC=C              </span></span>
@@ -638,11 +637,11 @@ demo, and for the two demos this package no longer ships.</li>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; loaded via a namespace (and not attached):</span></span>
 <span><span class="co">#&gt;  [1] digest_0.6.39     desc_1.4.3        R6_2.6.1          fastmap_1.2.0    </span></span>
-<span><span class="co">#&gt;  [5] xfun_0.63         cachem_1.1.0      knitr_1.52        htmltools_0.5.9  </span></span>
-<span><span class="co">#&gt;  [9] rmarkdown_2.32    lifecycle_1.0.5   cli_3.6.6         sass_0.5.0       </span></span>
-<span><span class="co">#&gt; [13] pkgdown_2.2.1     textshaping_1.1.0 jquerylib_0.1.4   systemfonts_1.3.5</span></span>
-<span><span class="co">#&gt; [17] compiler_4.6.1    tools_4.6.1       ragg_1.5.2        bslib_0.12.0     </span></span>
-<span><span class="co">#&gt; [21] evaluate_1.0.5    yaml_2.3.12       otel_0.3.0        jsonlite_2.0.0   </span></span>
+<span><span class="co">#&gt;  [5] xfun_0.64         cachem_1.1.0      knitr_1.52        htmltools_0.5.9  </span></span>
+<span><span class="co">#&gt;  [9] rmarkdown_2.33    lifecycle_1.0.5   cli_3.6.6         sass_0.5.0       </span></span>
+<span><span class="co">#&gt; [13] pkgdown_2.2.1     textshaping_1.1.0 jquerylib_0.1.4   systemfonts_1.3.6</span></span>
+<span><span class="co">#&gt; [17] compiler_4.6.2    tools_4.6.2       ragg_1.6.0        bslib_0.12.0     </span></span>
+<span><span class="co">#&gt; [21] evaluate_1.0.5    yaml_2.3.12       otel_0.3.0        jsonlite_2.1.0   </span></span>
 <span><span class="co">#&gt; [25] rlang_1.3.0       fs_2.1.0          htmlwidgets_1.6.4</span></span></code></pre></div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
@@ -652,7 +651,7 @@ demo, and for the two demos this package no longer ships.</li>
 
 
     <footer><div class="pkgdown-footer-left">
-  <p>Developed by Michael Heming, Xuesong Wang.</p>
+  <p>Developed by Xuesong Wang, Michael Heming.</p>
 </div>
 
 <div class="pkgdown-footer-right">

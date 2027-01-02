@@ -6,9 +6,9 @@ This is an end-to-end, reproducible walk-through of the **Trekker**
 page: what the data is, where it comes from, what is inside the
 download, and exactly how the shipped demo `.crb` is built from it.
 Every code block is the real build recipe (it lives in
-`data-raw/build_trekker_demo.R`); it is shown with `eval = FALSE`
-because the raw input is a multi-gigabyte, access-gated vendor bundle,
-not something a vignette can fetch.
+`data-raw/bundled/trekker.R`); it is shown with `eval = FALSE` because
+the raw input is a multi-gigabyte, access-gated vendor bundle, not
+something a vignette can fetch.
 
 **The Trekker demo is real measured data** — down-sampled, but not
 invented. So this guide is also, unavoidably, a guide to reading it
@@ -112,8 +112,8 @@ discrepancy is visible rather than hidden.
 
 ## Build the demo .crb
 
-The rest of this section is `data-raw/build_trekker_demo.R`, narrated.
-It needs `Seurat`, `Matrix`, the `magick` and `base64enc` packages
+The rest of this section is `data-raw/bundled/trekker.R`, narrated. It
+needs `Seurat`, `Matrix`, the `magick` and `base64enc` packages
 (build-time only), and the in-tree CerebroNexus (for the new `trekker`
 slot on `Cerebro`).
 
@@ -276,17 +276,17 @@ expression matrix’s internal column order.
 \
 `crb`` ``<-`` `[`readCerebro`](https://www.mheming.com/CerebroNexus/reference/readCerebro.md)`(``"inst/extdata/examples/demo_trekker.crb"``)`\
 `crb``$``addTrekker``(``trekker``)`\
-[`source`](https://rdrr.io/r/base/source.html)`(``"data-raw/demo_gene_panel.R"``)`\
+[`source`](https://rdrr.io/r/base/source.html)`(``"data-raw/bundled/gene_panel.R"``)`\
 `save_demo_crb``(``crb``, ``"inst/extdata/examples/demo_trekker.crb"``)`
 
 The whole build is one command:
 
 \
-`# TREKKER_OUTPUT_DIR=/path/.../output Rscript data-raw/build_trekker_demo.R`\
+`# TREKKER_OUTPUT_DIR=/path/.../output Rscript data-raw/bundled/trekker.R`\
 `# -> inst/extdata/examples/demo_trekker.crb  (2,536 nuclei x 100 genes,`\
 `#                                         50 embedded evidence images)`\
 `# The shipped file is then cut to 1,000 nuclei x 100 genes with`\
-`# data-raw/subsample_demos.R.`
+`# data-raw/bundled/subsample.R.`
 
 ## Load it in the app
 
@@ -339,13 +339,12 @@ I](img/trekker_data_qc.png)
   2+-location rate (22.56%) is above the manual’s `<20%`. The page shows
   “below vendor reference range” and does **not** adjudicate sample
   usability for you.
-- **Moran’s I is the upstream value**, computed differently from
-  Cerebro’s own (Euclidean 6-NN); the two are labelled separately and
-  are not interchangeable.
+- **Moran’s I is the upstream value.** CerebroNexus shows it as the
+  vendor computed it and calculates no score of its own.
 - The demo is a **down-sampled subset** of one reaction, shown so the
   page works out of the box — not a biological result to read off.
 
-See `data-raw/trekker.md` for the full design notes and
+See `data-raw/bundled/docs/trekker.md` for the full design notes and
 `data-raw/DATASETS.md` for the one-line provenance entry. For the
 **Spatial** tab and for preparing other spatial data, such as Xenium or
 Visium, see [Spatial Transcriptomics
@@ -353,12 +352,12 @@ Analysis](https://www.mheming.com/CerebroNexus/articles/spatial_analysis.md).
 
 \
 [`sessionInfo`](https://rdrr.io/r/utils/sessionInfo.html)`(``)`\
-`#> R version 4.6.1 (2026-06-24)`\
+`#> R version 4.6.2 (2026-10-29)`\
 `#> Platform: x86_64-pc-linux-gnu`\
 `#> Running under: Ubuntu 26.04.1 LTS`\
 `#> `\
 `#> Matrix products: default`\
-`#> BLAS/LAPACK: /nix/store/ng27llpbryivpkczdy0yf5kx76kiq9b7-blas-3/lib/libblas.so.3;  LAPACK version 3.12.0`\
+`#> BLAS/LAPACK: /nix/store/4lixkfjhgxz1cjb359wpvwvyqs9a3hb6-blas-3/lib/libblas.so.3;  LAPACK version 3.12.0`\
 `#> `\
 `#> locale:`\
 `#>  [1] LC_CTYPE=en_US.UTF-8       LC_NUMERIC=C              `\
@@ -376,9 +375,9 @@ Analysis](https://www.mheming.com/CerebroNexus/articles/spatial_analysis.md).
 `#> `\
 `#> loaded via a namespace (and not attached):`\
 `#>  [1] digest_0.6.39     desc_1.4.3        R6_2.6.1          fastmap_1.2.0    `\
-`#>  [5] xfun_0.63         cachem_1.1.0      knitr_1.52        htmltools_0.5.9  `\
-`#>  [9] rmarkdown_2.32    lifecycle_1.0.5   cli_3.6.6         sass_0.5.0       `\
-`#> [13] pkgdown_2.2.1     textshaping_1.1.0 jquerylib_0.1.4   systemfonts_1.3.5`\
-`#> [17] compiler_4.6.1    tools_4.6.1       ragg_1.5.2        bslib_0.12.0     `\
-`#> [21] evaluate_1.0.5    yaml_2.3.12       otel_0.3.0        jsonlite_2.0.0   `\
+`#>  [5] xfun_0.64         cachem_1.1.0      knitr_1.52        htmltools_0.5.9  `\
+`#>  [9] rmarkdown_2.33    lifecycle_1.0.5   cli_3.6.6         sass_0.5.0       `\
+`#> [13] pkgdown_2.2.1     textshaping_1.1.0 jquerylib_0.1.4   systemfonts_1.3.6`\
+`#> [17] compiler_4.6.2    tools_4.6.2       ragg_1.6.0        bslib_0.12.0     `\
+`#> [21] evaluate_1.0.5    yaml_2.3.12       otel_0.3.0        jsonlite_2.1.0   `\
 `#> [25] rlang_1.3.0       fs_2.1.0          htmlwidgets_1.6.4`

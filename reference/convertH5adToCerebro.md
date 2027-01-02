@@ -157,13 +157,14 @@ Category colours (`uns["<column>_colors"]`) are kept as the groups'
 default colours in the Viewer. Visium tissue images are embedded and
 drawn behind the spots; when a file has the images of several libraries
 (`obs["library_id"]`) each library becomes one section with its own
-image. The Viewer's Spatial plot has the y axis pointing up, so a Visium
-image, stored with row 0 on top, needs the vertical flip to line up with
-the spots: build the app with
-`createShinyApp(..., spatial_image_settings = list(<dataset label> = list(spatial = list(hires = list(flip_y = TRUE)))))`.
-As for Seurat Visium objects, the coordinates are the file's, so the
-whole picture is then the mirror image (top to bottom) of the slide as
-drawn by scanpy.
+image. Each image is placed by its scale factor alone. The Viewer's
+Spatial plot has the y axis pointing up while pixel rows count down, so
+the spots are kept as `(pxl_col, -pxl_row)` (see
+[`readH5adAsSCE`](https://www.mheming.com/CerebroNexus/reference/readH5adAsSCE.md)):
+image and spots line up without any flip or manual alignment, and the
+section is shown the way up scanpy draws it.
+[`exportToH5ad`](https://www.mheming.com/CerebroNexus/reference/exportToH5ad.md)
+writes the pixel rows back.
 
 scanpy's `rank_genes_groups` results, if present, are exported as marker
 genes. Embeddings in `obsm` (`X_umap`, `X_tsne`, `X_pca`, ...) become
@@ -195,27 +196,27 @@ if (requireNamespace("rhdf5", quietly = TRUE) &&
   )
 }
 #> [INFO] Not exported to h5ad: immune repertoire (no chains found for the cells); trajectory layouts and edges (pseudotime is in obs); enriched pathways; extra material.
-#> [21:36:19] Calculating most expressed genes and mean expression for each group...
-#> [21:36:19] Processing group: seurat_clusters
-#> [21:36:19] Processing group: sample
-#> [21:36:19] Most expressed genes and mean expression calculation completed.
-#> [21:36:20] Initializing Cerebro object...
-#> [21:36:20] Writing expression matrix to TENx HDF5 file: /tmp/nix-shell-4529-2224994801/RtmpKndy6s/output/.crb-stage-11ee16890df9/cerebro_file11ee66a85734.h5
-#> [21:36:20] Collecting available meta data...
-#> [21:36:20] Extracting all meta data columns...
-#> [21:36:20] Extracting dimensional reductions...
-#> [21:36:20] Will export the following dimensional reductions: UMAP
-#> [21:36:20] Extracting tables of most expressed genes...
-#> [21:36:20] Extracting tables of mean expression...
-#> [21:36:20] Extracting marker genes table...
-#> [21:36:20] Will export the following trajectories: monocle2_B_cell_maturation_pseudotime
-#> [21:36:20] Overview of Cerebro object:
+#> [19:31:23] Calculating most expressed genes and mean expression for each group...
+#> [19:31:23] Processing group: seurat_clusters
+#> [19:31:23] Processing group: sample
+#> [19:31:23] Most expressed genes and mean expression calculation completed.
+#> [19:31:24] Initializing Cerebro object...
+#> [19:31:24] Writing expression matrix to TENx HDF5 file: /tmp/nix-shell-4510-4079462375/RtmpMM1HVR/output/.crb-stage-120c6e132136/cerebro_file120c57478874.h5
+#> [19:31:24] Collecting available meta data...
+#> [19:31:24] Extracting all meta data columns...
+#> [19:31:24] Extracting dimensional reductions...
+#> [19:31:24] Will export the following dimensional reductions: UMAP
+#> [19:31:24] Extracting tables of most expressed genes...
+#> [19:31:24] Extracting tables of mean expression...
+#> [19:31:24] Extracting marker genes table...
+#> [19:31:24] Will export the following trajectories: monocle2_B_cell_maturation_pseudotime
+#> [19:31:24] Overview of Cerebro object:
 #> class: Cerebro
-#> exporter package version: 8.5.24
-#> experiment name: file11ee66a85734
+#> exporter package version: 8.6.6
+#> experiment name: file120c57478874
 #> organism: Human
 #> date of analysis: 
-#> date of export: 2026-12-22
+#> date of export: 2027-01-02
 #> number of cells: NULL
 #> number of genes: NULL
 #> grouping variables (2): seurat_clusters, sample
@@ -232,8 +233,8 @@ if (requireNamespace("rhdf5", quietly = TRUE) &&
 #> Immune repertoire:
 #> HLA typing: none
 #> Spatial data:
-#> [21:36:20] Saving Cerebro object to: /tmp/nix-shell-4529-2224994801/RtmpKndy6s/output/cerebro_file11ee66a85734.crb
-#> [21:36:20] Done!
-#> Successfully exported: cerebro_file11ee66a85734.crb
+#> [19:31:24] Saving Cerebro object to: /tmp/nix-shell-4510-4079462375/RtmpMM1HVR/output/cerebro_file120c57478874.crb
+#> [19:31:24] Done!
+#> Successfully exported: cerebro_file120c57478874.crb
 # }
 ```

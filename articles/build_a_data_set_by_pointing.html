@@ -42,7 +42,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">CerebroNexus</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">8.5.24</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">8.6.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -115,7 +115,7 @@
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="../logo.png" class="logo" alt=""><h1>Build a data set without writing code</h1>
             
-            <h4 data-toc-skip class="date">22 December, 2026</h4>
+            <h4 data-toc-skip class="date">02 January, 2027</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/mihem/CerebroNexus/blob/master/vignettes/articles/build_a_data_set_by_pointing.Rmd" class="external-link"><code>vignettes/articles/build_a_data_set_by_pointing.Rmd</code></a></small>
       <div class="d-none name"><code>build_a_data_set_by_pointing.Rmd</code></div>
@@ -347,6 +347,23 @@ can own several labelled images (for example H&amp;E and DAPI). The
 alignment view overlays one selected PNG or JPEG on its FOV and records
 its own bounds and transform. Coordinates-only FOVs remain valid. TIFF
 and OME-TIFF require conversion before import.</p>
+<p><strong>Draw subset.</strong> A slide can carry several tissues (a
+Trekker or Slide-seq slide, a Visium capture area with more than one
+section). In the same card, choose <strong>Draw subset</strong>, click
+the corners of a shape on the canvas, close it by double-clicking or by
+clicking its first corner, then choose <strong>Create subset</strong>.
+The built CRB contains only the cells inside the shapes of that section;
+cells of other sections are not touched, and groups that no remaining
+cell has are not listed. Shapes belong to the section’s own coordinates,
+so rotating or scaling the points afterwards does not move them, and
+they are saved with the Project. <strong>Clear</strong> and
+<strong>Clear all</strong> bring the cells back. Each section can have
+its own region, unless it shows the same cells as a section that already
+has one. Drawing needs the <strong>All ROIs</strong> view. A region
+cannot yet be combined with trajectories or immune repertoire tables:
+untick the trajectories, and use <strong>Exclude from CRB</strong> on
+the immune repertoire. The Moran’s I and per-type summaries of a Trekker
+slide still describe the whole slide.</p>
 <p>Selected analysis failures are never presented as successful partial
 work. The result becomes <strong>Needs decision</strong>: retry the
 failed item with its dependency closure, or remove it explicitly, return
@@ -504,7 +521,7 @@ can actually support.</p>
 
 
     <footer><div class="pkgdown-footer-left">
-  <p>Developed by Michael Heming, Xuesong Wang.</p>
+  <p>Developed by Xuesong Wang, Michael Heming.</p>
 </div>
 
 <div class="pkgdown-footer-right">

@@ -173,7 +173,12 @@ to the single spatial entry, and with `spatial_split_by` each section
 takes the images of the library named like its level. Both are filled in
 by
 [`readH5adAsSCE`](https://www.mheming.com/CerebroNexus/reference/readH5adAsSCE.md)
-from scanpy's `uns`.
+from scanpy's `uns`, which also sets
+`metadata(object)$spatial_coordinate_frame` to `"pixels_y_negated"` when
+the spots are Visium pixels read as `(pxl_col, -pxl_row)`; the frame is
+recorded with the spatial data so
+[`exportToH5ad`](https://www.mheming.com/CerebroNexus/reference/exportToH5ad.md)
+can write the pixel rows back.
 
 ## Examples
 
@@ -194,21 +199,21 @@ if (requireNamespace("SingleCellExperiment", quietly = TRUE)) {
     verbose = TRUE
   )
 }
-#> [21:36:26] expression_matrix_mode = "auto": 80 cells, so "embedded".
-#> [21:36:26] Initializing Cerebro object...
-#> [21:36:26] Adding expression data (embedded)...
-#> [21:36:26] Collecting available meta data...
-#> [21:36:26] Extracting all meta data columns...
-#> [21:36:26] Extracting dimensional reductions...
-#> [21:36:26] Will export the following dimensional reductions: UMAP
-#> [21:36:26] No trajectories to extract...
-#> [21:36:26] Overview of Cerebro object:
+#> [19:31:33] expression_matrix_mode = "auto": 80 cells, so "embedded".
+#> [19:31:33] Initializing Cerebro object...
+#> [19:31:33] Adding expression data (embedded)...
+#> [19:31:33] Collecting available meta data...
+#> [19:31:33] Extracting all meta data columns...
+#> [19:31:33] Extracting dimensional reductions...
+#> [19:31:33] Will export the following dimensional reductions: UMAP
+#> [19:31:33] No trajectories to extract...
+#> [19:31:33] Overview of Cerebro object:
 #> class: Cerebro
-#> exporter package version: 8.5.24
+#> exporter package version: 8.6.6
 #> experiment name: PBMC
 #> organism: hg
 #> date of analysis: 
-#> date of export: 2026-12-22
+#> date of export: 2027-01-02
 #> number of cells: 80
 #> number of genes: 230
 #> grouping variables (2): sample, cluster
@@ -223,7 +228,7 @@ if (requireNamespace("SingleCellExperiment", quietly = TRUE)) {
 #> Immune repertoire:
 #> HLA typing: none
 #> Spatial data:
-#> [21:36:26] Saving Cerebro object to: /tmp/nix-shell-4529-2224994801/RtmpKndy6s/pbmc_SCE.crb
-#> [21:36:26] Done!
+#> [19:31:33] Saving Cerebro object to: /tmp/nix-shell-4510-4079462375/RtmpMM1HVR/pbmc_SCE.crb
+#> [19:31:33] Done!
 # }
 ```

@@ -86,23 +86,23 @@ as cleaned by DeWitt et al. (*eLife* 2018), distributed as
 `pubtcrs_data_v1.tgz` on Zenodo record
 [1248193](https://zenodo.org/records/1248193). It holds 630 donors’ real
 HLA typing, roughly 11 million public TCRβ chains, and the paper’s own
-table of HLA-associated receptors. `data-raw/build_hla_tcr_bulk_demo.R`
-in the repository downloads and assembles all of it into a `.crb` — it
-is kept as a working, runnable pipeline even though the resulting object
-is no longer shipped:
+table of HLA-associated receptors. `data-raw/bundled/hla_tcr_bulk.R` in
+the repository downloads and assembles all of it into a `.crb` — it is
+kept as a working, runnable pipeline even though the resulting object is
+no longer shipped:
 
 ``` r
-# ~349 MB download; see data-raw/build_hla_tcr_bulk_demo.R for the full pipeline
+# ~349 MB download; see data-raw/bundled/hla_tcr_bulk.R for the full pipeline
 mkdir -p data-raw/pubtcrs
 curl -fL -o data-raw/pubtcrs/pubtcrs_data_v1.tgz \
   "https://zenodo.org/api/records/1248193/files/pubtcrs_data_v1.tgz/content"
 tar xzf data-raw/pubtcrs/pubtcrs_data_v1.tgz -C data-raw/pubtcrs
-# then: Rscript data-raw/build_hla_tcr_bulk_demo.R
+# then: Rscript data-raw/bundled/hla_tcr_bulk.R
 ```
 
 #### What the raw data looks like
 
-The build (`data-raw/build_hla_tcr_bulk_demo.R`) reads three plain-text
+The build (`data-raw/bundled/hla_tcr_bulk.R`) reads three plain-text
 files out of `pubtcrs_data/`. Seeing their shape makes clear where each
 field of the `.crb` comes from.
 
@@ -432,7 +432,7 @@ key is `v_gene+cdr3` rather than CDR3 alone.
 - [A real antigen-selected single-cell TCR demo, end to
   end](https://www.mheming.com/CerebroNexus/articles/hla_tcr_antigen_selected.md)
   — how the shipped single-cell HLA demo is built from public 10x data.
-- `data-raw/build_hla_tcr_bulk_demo.R` — the real pubtcrs → `.crb`
+- `data-raw/bundled/hla_tcr_bulk.R` — the real pubtcrs → `.crb`
   pipeline.
 - `data-raw/DATASETS.md` — provenance for the shipped HLA demo, and for
   the two demos this package no longer ships.
@@ -449,12 +449,12 @@ key is `v_gene+cdr3` rather than CDR3 alone.
 
 \
 [`sessionInfo`](https://rdrr.io/r/utils/sessionInfo.html)`(``)`\
-`#> R version 4.6.1 (2026-06-24)`\
+`#> R version 4.6.2 (2026-10-29)`\
 `#> Platform: x86_64-pc-linux-gnu`\
 `#> Running under: Ubuntu 26.04.1 LTS`\
 `#> `\
 `#> Matrix products: default`\
-`#> BLAS/LAPACK: /nix/store/ng27llpbryivpkczdy0yf5kx76kiq9b7-blas-3/lib/libblas.so.3;  LAPACK version 3.12.0`\
+`#> BLAS/LAPACK: /nix/store/4lixkfjhgxz1cjb359wpvwvyqs9a3hb6-blas-3/lib/libblas.so.3;  LAPACK version 3.12.0`\
 `#> `\
 `#> locale:`\
 `#>  [1] LC_CTYPE=en_US.UTF-8       LC_NUMERIC=C              `\
@@ -472,9 +472,9 @@ key is `v_gene+cdr3` rather than CDR3 alone.
 `#> `\
 `#> loaded via a namespace (and not attached):`\
 `#>  [1] digest_0.6.39     desc_1.4.3        R6_2.6.1          fastmap_1.2.0    `\
-`#>  [5] xfun_0.63         cachem_1.1.0      knitr_1.52        htmltools_0.5.9  `\
-`#>  [9] rmarkdown_2.32    lifecycle_1.0.5   cli_3.6.6         sass_0.5.0       `\
-`#> [13] pkgdown_2.2.1     textshaping_1.1.0 jquerylib_0.1.4   systemfonts_1.3.5`\
-`#> [17] compiler_4.6.1    tools_4.6.1       ragg_1.5.2        bslib_0.12.0     `\
-`#> [21] evaluate_1.0.5    yaml_2.3.12       otel_0.3.0        jsonlite_2.0.0   `\
+`#>  [5] xfun_0.64         cachem_1.1.0      knitr_1.52        htmltools_0.5.9  `\
+`#>  [9] rmarkdown_2.33    lifecycle_1.0.5   cli_3.6.6         sass_0.5.0       `\
+`#> [13] pkgdown_2.2.1     textshaping_1.1.0 jquerylib_0.1.4   systemfonts_1.3.6`\
+`#> [17] compiler_4.6.2    tools_4.6.2       ragg_1.6.0        bslib_0.12.0     `\
+`#> [21] evaluate_1.0.5    yaml_2.3.12       otel_0.3.0        jsonlite_2.1.0   `\
 `#> [25] rlang_1.3.0       fs_2.1.0          htmlwidgets_1.6.4`

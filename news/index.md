@@ -1,5 +1,180 @@
 # Changelog
 
+## CerebroNexus 8.6.6
+
+- **Builder: regions stay in the section menu.** A region drawn with
+  “Draw subset” disappeared from the “FOV / section” menu as soon as you
+  switched to another section. It now stays there, below its section as
+  “Subset of …”, and choosing it opens its section with the region.
+- **Builder: one region per slide.** Sections can show the same cells,
+  often turned or mirrored, as in Trekker data. A second region there
+  mostly failed with “The drawn regions leave no cells to keep”. Such a
+  section now names the one with the region, and “Clear” removes it from
+  there too. Sections with different cells can still each have their own
+  region.
+- **Builder: the section menu shows the section on screen.** Two quick
+  choices one after the other could make the page switch back and forth
+  without end, also between “Separate ROIs” and “All ROIs”. After
+  opening another data set with sections of the same names, the menu
+  could name the wrong one.
+- **Builder: smaller coordinate settings.** In the Spatial alignment
+  card, each slider now shares one line with its label and its value, so
+  all of them fit without scrolling.
+
+## CerebroNexus 8.6.5
+
+- **Pictures inside the CRB.** The Builder and
+  [`exportFromSeurat()`](https://www.mheming.com/CerebroNexus/reference/exportFromSeurat.md)
+  no longer stop with “coordinates outside its declared bounds” when a
+  section with such a picture is rotated or scaled.
+- **Projects with a login.** A Project prepares the CRB of a data set
+  with separate picture files also when the app’s login is switched on.
+- **Reopened Projects.** An app can be built again from a Project whose
+  data sets were opened from the cache. The Build failed with “The App
+  publication expectation is invalid”, because the group colours were
+  lost.
+
+## CerebroNexus 8.6.4
+
+- **Shiny 1.16: tables no longer go blank while they update.** Shiny
+  1.16 shows its own busy indicators by default: it hid a table during
+  each update, faded plots almost completely and drew a moving line at
+  the top of the page. The Viewer and the Builder have their own loading
+  display, so Shiny’s is now off.
+
+## CerebroNexus 8.6.3
+
+- **Logo.** The final version of the logo, in the README, on the
+  documentation site and on the Viewer’s About page.
+- **About page.** It cites CerebroNexus the way
+  `citation("CerebroNexus")` does, with Xuesong Wang first and the
+  Zenodo DOI, and links the Builder demo and the two videos. It now
+  names the colour palettes that are really used for groups: the Dutch
+  and Spanish ones of Flat UI Colors. A hidden debug button is gone.
+- `citation("CerebroNexus")` and `CITATION.cff` give the Zenodo DOI of
+  all versions.
+
+## CerebroNexus 8.6.2
+
+- **New Enrichr client.**
+  [`getEnrichedPathways()`](https://www.mheming.com/CerebroNexus/reference/getEnrichedPathways.md)
+  now talks to Enrichr with our own code, written from the Enrichr API
+  documentation. It replaces a function derived from the ‘enrichR’
+  package, which has a different license (GPL). The results are the
+  same, except that Greek letters in pathway names are no longer garbled
+  (“IKKε” instead of “IKKÎµ”).
+- **Enrichr failures are reported.** If Enrichr could not be reached or
+  refused the requests,
+  [`getEnrichedPathways()`](https://www.mheming.com/CerebroNexus/reference/getEnrichedPathways.md)
+  stored “no pathways found”, and the Builder and the Viewer showed that
+  as a result. It now tries again with growing pauses and then stops
+  with an error that names the group; the Builder shows it as a failed
+  step. If you saw “no enriched pathways” without a good reason, run the
+  analysis again.
+- [`getEnrichedPathways()`](https://www.mheming.com/CerebroNexus/reference/getEnrichedPathways.md)
+  no longer gives a group it has to skip (no marker table, or no gene or
+  group column) the pathways of the group before it. Such a group is now
+  left out. Numeric group columns and gene names stored as factors work.
+
+## CerebroNexus 8.6.1
+
+- **Citation.** `citation("CerebroNexus")` now gives CerebroNexus by
+  Xuesong Wang and Michael Heming. Until now it gave only the 2020 paper
+  on Cerebro, the software CerebroNexus started from. That paper is now
+  linked in the Viewer’s About tab and in the README. A new
+  `CITATION.cff` gives GitHub and Zenodo the same authors and the MIT
+  license.
+- The license names the years 2019-2026, so it covers the original
+  Cerebro code.
+
+## CerebroNexus 8.6.0
+
+- **Keep one tissue of a spatial slide in the Builder.** In the Spatial
+  alignment card, “Draw subset” draws one or more shapes on the cells of
+  the section on screen (Slide-seq/Trekker slides with several tissues,
+  Visium, Xenium, …). “Create subset” stores the shapes with the
+  dataset, and the built CRB then contains only those cells: expression,
+  metadata, coordinates, projections, selected analyses and the Trekker
+  content follow the kept cells, pre-existing whole-slide analysis
+  tables are cleared so they are not exported out of step, and groups
+  left without a cell are no longer listed. Shapes are stored in the
+  section’s own coordinates, so rotating or scaling the points
+  afterwards does not move them, and any section rotation, scale and
+  aligned histology image keep their pre-cut frame. “Clear” and “Clear
+  all” remove the shapes. Flipped pictures are cropped. For a picture it
+  cannot cut, such as a rotated one, the Builder warns that it keeps the
+  full image. Other sections keep all their cells. The regions are saved
+  with the Project. A region cannot yet be combined with trajectories or
+  immune repertoire tables: “Finish Checking” says so, and the immune
+  repertoire can be left out with “Exclude from CRB”. The Moran’s I and
+  per-type summaries of a Trekker slide still describe the whole slide.
+  The default share of cells the overview and linked views draw follows
+  the kept number of cells and returns to the full-size default when the
+  region is cleared; a value you set yourself is left alone.
+- **Large demos: one path from public data to a Viewer app.**
+  `run-demo.R` turns 12 public data sets into Builder inputs and Viewer
+  files, and with `--export-app=DIR` into a standalone Viewer app. Each
+  data set goes through `source/` (the official download, size and
+  checksum checked), `builder/` (the object its own reader gives:
+  Seurat, SpatialExperiment, AnnData or SpatialData) and `viewer/`
+  (CerebroNexus converters). Finished steps are reused. `--data-dir` (or
+  `CEREBRO_DATA_DIR`) is required: the full set takes about 160 GB, so
+  there is no default place. `--pictures` keeps tissue pictures inside
+  the CRB or in files beside it.
+- **Visium coordinates use the negated pixel frame.** Visium spots read
+  from h5ad, Seurat, SingleCellExperiment/SpatialExperiment and
+  SpatialData now use `(column, -row)` so they line up with the tissue
+  picture without a `flip_y` setting. Remove any compensating
+  `flip_y = TRUE` on new exports to avoid flipping the picture twice.
+- The Builder restores its full-width dataset rail and refines the
+  Configure and Review layouts.
+- **Builder: what the 12 data sets needed.**
+  - The plan keeps the full section names (the preview cap of 32 is only
+    for the screen), so data sets with dozens of sections build.
+  - Table content the plan filters out stays out of the CRB.
+  - Visium sections and their pictures are read from SpatialExperiment,
+    Seurat and SpatialData objects.
+  - Builder h5ad files are written with the package’s AnnData writer, so
+    anndata opens them.
+
+## CerebroNexus 8.5.27
+
+- **Linked views**: “Details” on a cell shows its name and metadata
+  again. It showed “false” and “Cell metadata unavailable.” for every
+  data set.
+
+## CerebroNexus 8.5.26
+
+- The **Trekker** page shows **Trekker insights** again: the cell
+  inspector with the positioning evidence, the QC figures and the table
+  of spatially variable genes. They were only in Linked views. “Show in
+  plot” colours the page by that gene.
+- On both pages a button next to the selection row opens **Trekker
+  insights** above the plots. The section used to be below them and was
+  easy to miss.
+- **Settings** on the Trekker page offers **Spatial mapping** again:
+  dissolve the least confident nuclei, set the niche radius and mark
+  positioning evidence. The choices stay when you change the colouring.
+
+## CerebroNexus 8.5.25
+
+- **The Builder shows all cells of a data set of up to 50,000 cells.** A
+  new App used to open its projections with 20% of the cells, or about
+  1,000 of a small data set: 38% of a Visium section of 2,695 spots. A
+  larger data set now starts with 50,000 cells or 20%, whichever is
+  more. “Initial cells shown” still changes it, and saved projects keep
+  the value they were saved with.
+- **The Moran’s I score is gone from the Spatial page and Linked
+  views.** With separate RGB channels every panel showed the score of
+  the first channel’s gene, and after a change of gene the panel kept
+  the score of the previous one. Spatial could also show two different
+  values for one gene, because each came from another sample of the
+  cells. The map shows the pattern itself. The table of genes by Moran’s
+  I in Trekker data comes from the vendor and stays.
+- **The panel title on Spatial follows the gene.** After a change of
+  gene it still named the previous one; the Moran’s I box used to cover
+  it.
+
 ## CerebroNexus 8.5.24
 
 - **Most expressed genes** now lets you switch between one subgroup and
