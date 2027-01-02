@@ -1,3 +1,12 @@
+# CerebroNexus 8.6.7
+
+- **Builder: spatial cell selection.** Duplicate a dataset from its loaded
+  source with fresh settings, choose sections directly, and preview the cells
+  retained by one or more shapes. Confirm one selection per dataset for both
+  Viewer App and standalone CRB exports.
+- **Builder: return to Review.** Both links from Build restore the confirmed
+  review, including the selected output format.
+
 # CerebroNexus 8.6.6
 
 - **Builder: regions stay in the section menu.** A region drawn with "Draw
